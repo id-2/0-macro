@@ -265,13 +265,18 @@ export function newDefaultBookingLink(
   userId: string,
   firstName: string
 ): EventType {
-  const displayName = firstName || t('scheduling.defaultMy');
-  const title = t('scheduling.defaultLinkTitle', { name: displayName });
+  const trimmedName = firstName.trim();
+  const title = trimmedName
+    ? t('scheduling.defaultLinkTitle', { name: trimmedName })
+    : t('scheduling.defaultLinkTitleSelf');
+  const description = trimmedName
+    ? t('scheduling.defaultLinkDescription', { name: trimmedName })
+    : t('scheduling.defaultLinkDescriptionSelf');
   return {
     id: crypto.randomUUID(),
     title,
     slug: slugify(title) || 'booking',
-    description: t('scheduling.defaultLinkDescription', { name: displayName }),
+    description,
     durationMinutes: 30,
     location: '',
     roxCall: true,

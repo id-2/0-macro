@@ -381,13 +381,13 @@ export function EventTypesPanel(props: {
                           .with('individual', () => (
                             <>
                               <User aria-hidden="true" class="size-3" />
-                              Individual
+                              {t('scheduling.individual')}
                             </>
                           ))
                           .with('collective', () => (
                             <>
                               <Users aria-hidden="true" class="size-3" />
-                              Collective
+                              {t('scheduling.collective')}
                             </>
                           ))
                           .with('roundRobin', () => (
@@ -396,16 +396,20 @@ export function EventTypesPanel(props: {
                                 aria-hidden="true"
                                 class="size-3"
                               />
-                              Round robin
+                              {t('scheduling.roundRobin')}
                             </>
                           ))
                           .exhaustive(() => null)}
                       </Badge>
                       <Dropdown>
                         <Dropdown.Trigger
-                          aria-label={`Options for ${event.title}`}
+                          aria-label={t('scheduling.optionsForLink', {
+                            title: event.title,
+                          })}
                           tooltip={{
-                            content: `Options for ${event.title}`,
+                            content: t('scheduling.optionsForLink', {
+                              title: event.title,
+                            }),
                             disabled: true,
                           }}
                           variant="ghost"

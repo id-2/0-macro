@@ -314,7 +314,7 @@ export function AvailabilityPanel(props: {
                         <Show when={defaultId() === schedule.id}>
                           <Badge variant="outline" class="gap-1 text-xs">
                             <Check class="size-3" />
-                            Default
+                            {t('scheduling.defaultBadge')}
                           </Badge>
                         </Show>
                       </div>
@@ -331,8 +331,12 @@ export function AvailabilityPanel(props: {
                     <Show when={props.canEdit}>
                       <Dropdown>
                         <Dropdown.Trigger
-                          aria-label={`Actions for ${schedule.name}`}
-                          tooltip={`Actions for ${schedule.name}`}
+                          aria-label={t('scheduling.actionsForSchedule', {
+                            name: schedule.name,
+                          })}
+                          tooltip={t('scheduling.actionsForSchedule', {
+                            name: schedule.name,
+                          })}
                           ref={actionsButton}
                           variant="ghost"
                           size="icon-sm"
@@ -569,15 +573,19 @@ function SchedulePreview(props: {
       modal={false}
     >
       <Popover.Trigger
-        aria-label={`Preview ${props.schedule.name}`}
-        tooltip={`Preview ${props.schedule.name}`}
+        aria-label={t('scheduling.previewSchedule', {
+          name: props.schedule.name,
+        })}
+        tooltip={t('scheduling.previewSchedule', {
+          name: props.schedule.name,
+        })}
         as={Button}
         ref={setTrigger}
         variant="ghost"
         size="sm"
       >
         <Eye class="size-3.5" />
-        Preview
+        {t('scheduling.previewAction')}
       </Popover.Trigger>
       <Popover.Portal
         mount={trigger()?.closest<HTMLElement>('.portal-scope') ?? undefined}
@@ -595,7 +603,7 @@ function SchedulePreview(props: {
           <div class="min-h-0 overflow-y-auto overscroll-contain p-4">
             <h3 class="mb-3 flex items-center gap-2 font-medium text-ink-muted">
               <Clock class="size-4" />
-              Weekly hours
+              {t('scheduling.weeklyHours')}
             </h3>
             <dl class="flex flex-col gap-3">
               <For each={props.groups}>

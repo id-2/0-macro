@@ -49,19 +49,19 @@ export function formatGuestMonth(month: Date): string {
   });
 }
 
-/** Sunday-first weekdays for a month grid's heading row: one letter, and the full name. */
+/** Monday-first weekdays for a month grid's heading row: short label, and the full name. */
 export function guestWeekdays(): { initial: string; name: string }[] {
   const initial = new Intl.DateTimeFormat(formatLocale(), {
     timeZone: 'UTC',
-    weekday: 'narrow',
+    weekday: 'short',
   });
   const name = new Intl.DateTimeFormat(formatLocale(), {
     timeZone: 'UTC',
     weekday: 'long',
   });
-  // 2023-01-01 was a Sunday.
+  // 2023-01-02 was a Monday, matching CorvuCalendar startOfWeek={1}.
   return Array.from({ length: 7 }, (_, day) => {
-    const date = new Date(Date.UTC(2023, 0, 1 + day));
+    const date = new Date(Date.UTC(2023, 0, 2 + day));
     return { initial: initial.format(date), name: name.format(date) };
   });
 }

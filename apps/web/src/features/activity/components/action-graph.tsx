@@ -1,3 +1,4 @@
+import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { cn, Layer, Skeleton, Tooltip } from '@ui';
 import { format } from 'date-fns';
@@ -23,29 +24,84 @@ import {
 import type { ActivityOverview } from '../core/event';
 import type { ActivityIntensity } from '../core/intensity';
 
-const WEEKDAY_LABELS = ['', 'M', '', 'W', '', 'F', ''];
+function weekdayLabels(): string[] {
+  return [
+    '',
+    t('activity.weekdayMon'),
+    '',
+    t('activity.weekdayWed'),
+    '',
+    t('activity.weekdayFri'),
+    '',
+  ];
+}
 
 function dateLabel(date: string): string {
-  return format(parseOverviewDate(date), 'EEE, MMM d, yyyy', {
-    in: OVERVIEW_TZ,
-  });
+  if (interfaceLanguage() === 'en') {
+    return format(parseOverviewDate(date), 'EEE, MMM d, yyyy', {
+      in: OVERVIEW_TZ,
+    });
+  }
+  return new Intl.DateTimeFormat(formatLocale(), {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(parseOverviewDate(date));
 }
 
 function actionLabel(day: ContributionDay): string {
-  const noun = day.count === 1 ? 'action' : 'actions';
-  return `${day.count.toLocaleString()} ${noun} on ${dateLabel(day.date)}`;
+  return t('activity.actionsOnDate', {
+    count: day.count,
+    date: dateLabel(day.date),
+  });
 }
 
-function monthLetter(label: string): string {
-  return label.slice(0, 1);
+function localizedMonthLetter(
+  week: ContributionWeek,
+  fallback: string
+): string {
+  if (interfaceLanguage() === 'en') return fallback.slice(0, 1);
+  const firstVisible = week.find((day): day is ContributionDay => day !== null);
+  const firstOfMonth = week.find(
+    (day): day is ContributionDay => day !== null && day.date.endsWith('-01')
+  );
+  const target = firstOfMonth ?? firstVisible;
+  if (!target) return fallback.slice(0, 1);
+  const shortMonth = new Intl.DateTimeFormat(formatLocale(), {
+    timeZone: 'UTC',
+    month: 'short',
+  }).format(parseOverviewDate(target.date));
+  return shortMonth.slice(0, 1).toUpperCase();
 }
 
 function monthStat(yearMonth: string | null): string {
-  return yearMonth ? formatMonthName(yearMonth) : '—';
+  if (!yearMonth) return '—';
+  if (interfaceLanguage() === 'en') return formatMonthName(yearMonth);
+  const formatted = new Intl.DateTimeFormat(formatLocale(), {
+    timeZone: 'UTC',
+    month: 'long',
+  }).format(parseOverviewDate(`${yearMonth}-01`));
+  return formatted.length > 0
+    ? formatted[0].toUpperCase() + formatted.slice(1)
+    : formatted;
 }
 
 function dayStat(date: string | null): string {
-  return date ? formatDayLabel(date) : '—';
+  if (!date) return '—';
+  if (interfaceLanguage() === 'en') return formatDayLabel(date);
+  return new Intl.DateTimeFormat(formatLocale(), {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(parseOverviewDate(date));
+}
+
+function streakStat(days: number): string {
+  if (interfaceLanguage() === 'en') return formatStreak(days);
+  return `${days}${t('activity.streakUnit')}`;
 }
 
 /**
@@ -78,7 +134,7 @@ export function ActionGraph(props: {
       new Map(
         grid().monthLabels.map(({ label, weekIndex }) => [
           weekIndex,
-          monthLetter(label),
+          localizedMonthLetter(grid().weeks[weekIndex] ?? [], label),
         ])
       )
   );
@@ -108,7 +164,7 @@ export function ActionGraph(props: {
   return (
     <Layer depth={2}>
       <Show when={skeleton()} fallback={card()}>
-        <Skeleton.Root label="Loading activity overview">
+        <Skeleton.Root label={t('activity.loadingOverview')}>
           {card()}
         </Skeleton.Root>
       </Show>
@@ -133,7 +189,7 @@ function ActionGraphHeader(props: { total: number; skeleton: boolean }) {
         id="activity-actions-heading"
         class="font-semibold text-ink-muted text-xs"
       >
-        Actions{' '}
+        {t('activity.actions')}{' '}
         <Show when={!props.skeleton} fallback={<SkeletonText width={32} />}>
           <span class="text-ink-extra-muted tabular-nums">
             ({props.total.toLocaleString()})
@@ -148,13 +204,13 @@ function ActionGraphHeader(props: { total: number; skeleton: boolean }) {
 function IntensityLegend() {
   return (
     <div class="ml-auto flex shrink-0 items-center gap-1 text-ink-extra-muted">
-      <span class="@max-md/u-list:hidden">Fewer</span>
+      <span class="@max-md/u-list:hidden">{t('activity.fewer')}</span>
       <For each={[0, 1, 2, 3, 4] as const}>
         {(level) => (
           <IntensitySwatch level={level} class="size-2.5 rounded-[3px]" />
         )}
       </For>
-      <span class="@max-md/u-list:hidden">More</span>
+      <span class="@max-md/u-list:hidden">{t('activity.more')}</span>
     </div>
   );
 }
@@ -240,7 +296,7 @@ function WeekdayGutter() {
   return (
     <div class="mr-1.5 flex w-3.5 shrink-0 flex-col gap-(--heatmap-gap) text-ink-extra-muted text-xs">
       <span aria-hidden class="mb-1 h-3 shrink-0" />
-      <For each={WEEKDAY_LABELS}>
+      <For each={weekdayLabels()}>
         {(label) => (
           <span class="flex h-(--heatmap-cell) items-center leading-none">
             {label}
@@ -327,23 +383,23 @@ function ActionGraphStats(props: { stats: ActivityStats; skeleton: boolean }) {
   return (
     <dl class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 @max-2xl/u-list:grid @max-2xl/u-list:grid-cols-2 @max-md/u-list:gap-y-2">
       <Stat
-        label="Most active month"
+        label={t('activity.mostActiveMonth')}
         value={monthStat(props.stats.mostActiveMonth)}
         skeleton={props.skeleton}
       />
       <Stat
-        label="Most active day"
+        label={t('activity.mostActiveDay')}
         value={dayStat(props.stats.mostActiveDay)}
         skeleton={props.skeleton}
       />
       <Stat
-        label="Longest streak"
-        value={formatStreak(props.stats.longestStreak)}
+        label={t('activity.longestStreak')}
+        value={streakStat(props.stats.longestStreak)}
         skeleton={props.skeleton}
       />
       <Stat
-        label="Current streak"
-        value={formatStreak(props.stats.currentStreak)}
+        label={t('activity.currentStreak')}
+        value={streakStat(props.stats.currentStreak)}
         skeleton={props.skeleton}
       />
     </dl>
