@@ -1,5 +1,5 @@
 //! Authorized reads of a message's original RFC 822 source, for `.eml` download.
-//! Access matches attachment reads; originals come from local storage or the owner provider.
+//! Access matches attachment reads; originals come from object storage or the owner provider.
 use super::{draft_attachments::AttachmentError, mailbox::MailboxKey, ports::EmailUserRepo};
 use email_types::service::link::Link;
 use entity_access_core::{models::ViewAccessLevel, ports::EntityAccessService};

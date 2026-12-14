@@ -9,6 +9,10 @@ const fixture = '/tests/functional/settings-navigation/index.html';
 
 async function openFixture(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
+  // The app defaults to Russian independently of the browser locale.
+  await page.addInitScript(() => {
+    localStorage.setItem('interface-language-v1', 'en');
+  });
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('https://**', (route) => route.abort());
   await page.route('**/__macro_dev/**', (route) => route.abort());
@@ -114,213 +118,265 @@ test('keeps docked navigation open on wide viewports when picking a search resul
 });
 
 for (const width of [390, 1280]) {
-  test(`imports EML only after approval and resumes matching pending content (${width}px)`, async ({
-    page,
-  }, testInfo) => {
-    const pageErrors: string[] = [];
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-    let job: ImportJob | undefined;
-    let manifest: CreateImport | undefined;
-    const uploads: { key: string; bytes: Buffer }[] = [];
-    let failFirstUpload = true;
-    const summarize = (value: ImportJob): ImportJob => ({
-      ...value,
-      counts: {
-        total: value.entries.length,
-        pending: value.entries.filter((item) => item.state === 'pending')
-          .length,
-        imported: value.entries.filter((item) => item.state === 'imported')
-          .length,
-        failed: value.entries.filter((item) => item.state === 'failed').length,
-        total_bytes: value.entries.reduce(
-          (sum, item) => sum + item.entry.size,
-          0
-        ),
-        imported_bytes: value.entries
-          .filter((item) => item.state === 'imported')
-          .reduce((sum, item) => sum + item.entry.size, 0),
-      },
+  test.describe(`mail import at ${width}px`, () => {
+    test.use({
+      viewport: { width, height: 844 },
+      isMobile: width < 600,
+      hasTouch: width < 600,
     });
-    await page.route('**/email/imports**', async (route) => {
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      if (request.method() === 'POST' && path === '/email/imports') {
-        manifest = request.postDataJSON() as CreateImport;
-        job = summarize({
-          id: manifest.id,
-          target_link_id: manifest.target_link_id,
-          fallback_received_at: manifest.fallback_received_at,
-          created_at: manifest.fallback_received_at,
-          updated_at: manifest.fallback_received_at,
-          state: 'planned',
-          entries: manifest.entries.map((entry) => ({
-            entry,
-            state: 'pending',
-            deleted: false,
-            error: null,
-            message_id: null,
-            thread_id: null,
-          })),
-          counts: {
-            total: 0,
-            pending: 0,
-            imported: 0,
-            failed: 0,
-            total_bytes: 0,
-            imported_bytes: 0,
-          },
-        });
-      } else if (
-        request.method() === 'POST' &&
-        path.endsWith('/control') &&
-        job
-      ) {
-        const { action } = request.postDataJSON();
-        job = {
-          ...job,
-          state:
-            action === 'pause'
-              ? 'paused'
-              : action === 'cancel'
-                ? 'cancelled'
-                : 'running',
-        };
-      } else if (request.method() === 'PUT' && job) {
-        const key = path.split('/').at(-1)!;
-        const bytes = request.postDataBuffer()!;
-        uploads.push({ key, bytes });
-        if (failFirstUpload) {
-          failFirstUpload = false;
-          await route.fulfill({
-            status: 503,
-            json: { error: 'storage_unavailable' },
-          });
-          return;
-        }
-        const entry = job.entries.find((item) => item.entry.key === key)!;
-        expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-          entry.entry.sha256
-        );
-        expect(bytes.length).toBe(entry.entry.size);
-        job = summarize({
-          ...job,
-          entries: job.entries.map((item) =>
-            item === entry
-              ? { ...item, state: 'imported', message_id: key, thread_id: key }
-              : item
-          ),
-        });
-        if (job.counts.pending === 0) job = { ...job, state: 'completed' };
-      }
-      await route.fulfill({
-        json:
-          path === '/email/imports' && request.method() === 'GET'
-            ? { jobs: job ? [job] : [] }
-            : job,
+    test(`imports EML only after approval and resumes matching pending content (${width}px)`, async ({
+      page,
+    }, testInfo) => {
+      const pageErrors: string[] = [];
+      const consoleErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') consoleErrors.push(message.text());
       });
-    });
-    await openFixture(page, width, 844);
-    if (width < 600)
-      await page.getByRole('button', { name: 'Show navigation' }).click();
-    await page.getByRole('button', { name: 'Email', exact: true }).click();
-    const first = Buffer.from(
-      'From: sender@example.test\r\nTo: archive@example.test\r\nSubject: First\r\n\r\nStored message one.'
-    );
-    const second = Buffer.from(
-      'From: sender@example.test\r\nTo: archive@example.test\r\nSubject: Second\r\n\r\nStored message two.'
-    );
-    const input = page.locator('input[type="file"]');
-    await input.setInputFiles([
-      { name: 'first.eml', mimeType: 'message/rfc822', buffer: first },
-      { name: 'second.eml', mimeType: 'message/rfc822', buffer: second },
-    ]);
-    const confirm = page.getByRole('button', {
-      name: 'Import 2 messages',
-      exact: true,
-    });
-    await expect(confirm).toBeEnabled();
-    expect(uploads).toHaveLength(0);
-    expect(manifest?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
-    expect(
-      manifest?.entries.map((entry) => ({
-        sha256: entry.sha256,
-        read: entry.is_read,
-        starred: entry.is_starred,
-      }))
-    ).toEqual([
-      {
-        sha256: createHash('sha256').update(first).digest('hex'),
-        read: true,
-        starred: false,
-      },
-      {
-        sha256: createHash('sha256').update(second).digest('hex'),
-        read: true,
-        starred: false,
-      },
-    ]);
-    await confirm.scrollIntoViewIfNeeded();
-    await expect(confirm).toBeInViewport();
-    await page.screenshot({
-      path: testInfo.outputPath(`mail-import-plan-${width}.png`),
-    });
-    await confirm.click();
-    await expect(
-      page.getByText('1 imported · 0 failed · 1 remaining')
-    ).toBeVisible();
-    expect(uploads).toHaveLength(2);
-    await page
-      .getByRole('button', { name: 'Refresh', exact: true })
-      .first()
-      .click();
-    await expect(
-      page.getByRole('button', {
-        name: 'Continue with 0 messages',
+      let job: ImportJob | undefined;
+      let manifest: CreateImport | undefined;
+      const plans: CreateImport[] = [];
+      let failFirstPlan = true;
+      const uploads: { key: string; bytes: Buffer }[] = [];
+      let failFirstUpload = true;
+      const summarize = (value: ImportJob): ImportJob => ({
+        ...value,
+        counts: {
+          total: value.entries.length,
+          pending: value.entries.filter((item) => item.state === 'pending')
+            .length,
+          imported: value.entries.filter((item) => item.state === 'imported')
+            .length,
+          failed: value.entries.filter((item) => item.state === 'failed')
+            .length,
+          total_bytes: value.entries.reduce(
+            (sum, item) => sum + item.entry.size,
+            0
+          ),
+          imported_bytes: value.entries
+            .filter((item) => item.state === 'imported')
+            .reduce((sum, item) => sum + item.entry.size, 0),
+        },
+      });
+      await page.route('**/email/imports**', async (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        if (request.method() === 'POST' && path === '/email/imports') {
+          manifest = request.postDataJSON() as CreateImport;
+          plans.push(manifest);
+          job = summarize({
+            id: manifest.id,
+            target_link_id: manifest.target_link_id,
+            fallback_received_at: manifest.fallback_received_at,
+            created_at: manifest.fallback_received_at,
+            updated_at: manifest.fallback_received_at,
+            state: 'planned',
+            entries: manifest.entries.map((entry) => ({
+              entry,
+              state: 'pending',
+              deleted: false,
+              error: null,
+              message_id: null,
+              thread_id: null,
+            })),
+            counts: {
+              total: 0,
+              pending: 0,
+              imported: 0,
+              failed: 0,
+              total_bytes: 0,
+              imported_bytes: 0,
+            },
+          });
+          if (failFirstPlan) {
+            failFirstPlan = false;
+            await route.fulfill({
+              status: 503,
+              json: { error: 'receipt_lost' },
+            });
+            return;
+          }
+        } else if (
+          request.method() === 'POST' &&
+          path.endsWith('/control') &&
+          job
+        ) {
+          const { action } = request.postDataJSON();
+          let state: ImportJob['state'] = 'running';
+          if (action === 'pause') state = 'paused';
+          if (action === 'cancel') state = 'cancelled';
+          job = { ...job, state };
+        } else if (request.method() === 'PUT' && job) {
+          const key = path.split('/').at(-1)!;
+          const bytes = request.postDataBuffer()!;
+          uploads.push({ key, bytes });
+          if (failFirstUpload) {
+            failFirstUpload = false;
+            await route.fulfill({
+              status: 503,
+              json: { error: 'storage_unavailable' },
+            });
+            return;
+          }
+          const entry = job.entries.find((item) => item.entry.key === key)!;
+          expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+            entry.entry.sha256
+          );
+          expect(bytes.length).toBe(entry.entry.size);
+          job = summarize({
+            ...job,
+            entries: job.entries.map((item) =>
+              item === entry
+                ? {
+                    ...item,
+                    state: 'imported',
+                    message_id: key,
+                    thread_id: key,
+                  }
+                : item
+            ),
+          });
+          if (job.counts.pending === 0) job = { ...job, state: 'completed' };
+        }
+        await route.fulfill({
+          json:
+            path === '/email/imports' && request.method() === 'GET'
+              ? { jobs: job ? [job] : [] }
+              : job,
+        });
+      });
+      await openFixture(page, width, 844);
+      if (width < 600)
+        await page.getByRole('button', { name: 'Show navigation' }).click();
+      await page.getByRole('button', { name: 'Email', exact: true }).click();
+      const first = Buffer.from(
+        'From: sender@example.test\r\nTo: archive@example.test\r\nSubject: First\r\n\r\nStored message one.'
+      );
+      const second = Buffer.from(
+        'From: sender@example.test\r\nTo: archive@example.test\r\nSubject: Second\r\n\r\nStored message two.'
+      );
+      const input = page.locator('input[type="file"]');
+      await input.setInputFiles([
+        { name: 'first.eml', mimeType: 'message/rfc822', buffer: first },
+        { name: 'second.eml', mimeType: 'message/rfc822', buffer: second },
+      ]);
+      await expect(
+        page.getByRole('button', { name: 'Retry this plan', exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('combobox', { name: 'Destination inbox' })
+      ).toHaveCount(0);
+      // The native file input also has a button role; the visible chooser is gone.
+      await expect(
+        page
+          .getByRole('button', { name: 'Choose EML files', exact: true })
+          .and(page.locator('button'))
+      ).toHaveCount(0);
+      await input.setInputFiles({
+        name: 'replacement.eml',
+        mimeType: 'message/rfc822',
+        buffer: Buffer.from(first.toString().replace('First', 'Other')),
+      });
+      expect(plans).toHaveLength(1);
+      expect(uploads).toHaveLength(0);
+      await page
+        .getByRole('button', { name: 'Retry this plan', exact: true })
+        .click();
+      const confirm = page.getByRole('button', {
+        name: 'Import 2 messages',
         exact: true,
-      })
-    ).toBeDisabled();
-    await input.setInputFiles({
-      name: 'first.eml',
-      mimeType: 'message/rfc822',
-      buffer: Buffer.from(first.toString().replace('First', 'Other')),
+      });
+      await expect(confirm).toBeEnabled();
+      expect(plans).toHaveLength(2);
+      expect(plans[1]).toEqual(plans[0]);
+      expect(uploads).toHaveLength(0);
+      expect(await page.evaluate(() => window.innerWidth)).toBe(width);
+      expect(manifest?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+      expect(
+        manifest?.entries.map((entry) => ({
+          sha256: entry.sha256,
+          read: entry.is_read,
+          starred: entry.is_starred,
+        }))
+      ).toEqual([
+        {
+          sha256: createHash('sha256').update(first).digest('hex'),
+          read: true,
+          starred: false,
+        },
+        {
+          sha256: createHash('sha256').update(second).digest('hex'),
+          read: true,
+          starred: false,
+        },
+      ]);
+      await confirm.scrollIntoViewIfNeeded();
+      await expect(confirm).toBeInViewport();
+      await page.screenshot({
+        path: testInfo.outputPath(`mail-import-plan-${width}.png`),
+      });
+      await confirm.click();
+      await expect(
+        page.getByText('1 imported · 0 failed · 1 remaining')
+      ).toBeVisible();
+      expect(uploads).toHaveLength(2);
+      await page
+        .getByRole('button', { name: 'Refresh', exact: true })
+        .first()
+        .click();
+      await expect(
+        page.getByRole('button', {
+          name: 'Continue with 0 messages',
+          exact: true,
+        })
+      ).toBeDisabled();
+      await input.setInputFiles({
+        name: 'first.eml',
+        mimeType: 'message/rfc822',
+        buffer: Buffer.from(first.toString().replace('First', 'Other')),
+      });
+      await expect(
+        page.getByRole('button', {
+          name: 'Continue with 0 messages',
+          exact: true,
+        })
+      ).toBeDisabled();
+      await input.setInputFiles({
+        name: 'renamed.eml',
+        mimeType: 'message/rfc822',
+        buffer: first,
+      });
+      await page
+        .getByRole('button', { name: 'Continue with 1 message', exact: true })
+        .click();
+      await expect(
+        page.getByText('2 imported · 0 failed · 0 remaining')
+      ).toBeVisible();
+      expect(uploads).toHaveLength(3);
+      expect(job?.entries.map((item) => item.state)).toEqual([
+        'imported',
+        'imported',
+      ]);
+      await page
+        .getByRole('button', { name: 'Open message', exact: true })
+        .first()
+        .click();
+      await expect(page.getByTestId('opened-import-thread')).toHaveText(
+        `/app/mail/${manifest!.entries[0].key}`
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth
+        )
+      ).toBe(true);
+      await page.screenshot({
+        path: testInfo.outputPath(`mail-import-completed-${width}.png`),
+      });
+      await testInfo.attach('browser-console-errors', {
+        body: JSON.stringify(consoleErrors, null, 2),
+        contentType: 'application/json',
+      });
+      expect(pageErrors).toEqual([]);
     });
-    await expect(
-      page.getByRole('button', {
-        name: 'Continue with 0 messages',
-        exact: true,
-      })
-    ).toBeDisabled();
-    await input.setInputFiles({
-      name: 'renamed.eml',
-      mimeType: 'message/rfc822',
-      buffer: first,
-    });
-    await page
-      .getByRole('button', { name: 'Continue with 1 message', exact: true })
-      .click();
-    await expect(
-      page.getByText('2 imported · 0 failed · 0 remaining')
-    ).toBeVisible();
-    expect(uploads).toHaveLength(3);
-    expect(job?.entries.map((item) => item.state)).toEqual([
-      'imported',
-      'imported',
-    ]);
-    await page
-      .getByRole('button', { name: 'Open message', exact: true })
-      .first()
-      .click();
-    await expect(page.getByTestId('opened-import-thread')).toHaveText(
-      `/app/mail/${manifest!.entries[0].key}`
-    );
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth
-      )
-    ).toBe(true);
-    await page.screenshot({
-      path: testInfo.outputPath(`mail-import-completed-${width}.png`),
-    });
-    expect(pageErrors).toEqual([]);
   });
 }

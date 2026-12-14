@@ -17,6 +17,7 @@ import { mailImportKeys } from './queries/keys';
 import {
   toMailImportJob,
   toMailImportRequest,
+  updateMailImportHistory,
 } from './queries/mail-import-source';
 
 function historyQueryOptions(account: QueryAccount, trace?: TraceContext) {
@@ -62,13 +63,15 @@ export function createMailImportSource(
       return err('request-failed');
     if (result.isErr()) return err('request-failed');
     const job = toMailImportJob(result.value);
-    queryClient.setQueryData<readonly MailImportJob[]>(
-      mailImportKeys.history(account.userId, account.session).queryKey,
-      (previous) =>
-        [job, ...(previous ?? []).filter((entry) => entry.id !== job.id)].sort(
-          (left, right) => right.createdAt.localeCompare(left.createdAt)
-        )
-    );
+    if (
+      !(await updateMailImportHistory(
+        queryClient,
+        mailImportKeys.history(account.userId, account.session).queryKey,
+        job,
+        () => !signal.aborted && isCurrentQueryAccount(account)
+      ))
+    )
+      return err('request-failed');
     return ok(job);
   }
   return {

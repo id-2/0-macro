@@ -44,6 +44,16 @@ async fn begin(pool: &PgPool) -> Result<Transaction<'static, Postgres>, ImportEr
         .map_err(database)?;
     Ok(tx)
 }
+
+/// The manifest, state and occurrence receipts in one response share a snapshot.
+async fn begin_read(pool: &PgPool) -> Result<Transaction<'static, Postgres>, ImportError> {
+    let mut tx = begin(pool).await?;
+    sqlx::query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *tx)
+        .await
+        .map_err(database)?;
+    Ok(tx)
+}
 fn state(value: &str) -> Result<ImportState, ImportError> {
     serde_json::from_value(serde_json::Value::String(value.to_owned())).map_err(infrastructure)
 }
@@ -59,7 +69,7 @@ fn state_name(state: ImportState) -> &'static str {
 
 async fn owner_lock(conn: &mut PgConnection, actor: &str, target: Uuid) -> Result<(), ImportError> {
     let owner = sqlx::query!(
-        "SELECT rox_id, provider::text AS provider, disconnect_requested_at, deleting_at FROM email_links WHERE id = $1 FOR UPDATE",
+        "SELECT rox_id, provider::text AS provider, disconnect_requested_at, deleting_at FROM email_links WHERE id = $1 FOR NO KEY UPDATE",
         target,
     ).fetch_optional(&mut *conn).await.map_err(database)?.ok_or(ImportError::NotFound)?;
     authorize_target(
@@ -105,6 +115,7 @@ async fn item_state(conn: &mut PgConnection, id: Uuid, key: &str) -> Result<Stri
     .ok_or(ImportError::NotFound)
 }
 
+#[tracing::instrument(name = "assemble_mail_import", skip_all)]
 async fn assemble(
     conn: &mut PgConnection,
     rows: Vec<JobRow>,
@@ -247,7 +258,7 @@ impl ImportRepository for EmailPgRepo {
     }
 
     async fn list(&self, actor: &RoxUserIdStr<'static>) -> Result<Vec<ImportJob>, ImportError> {
-        let mut tx = begin(&self.pool).await?;
+        let mut tx = begin_read(&self.pool).await?;
         let rows = sqlx::query_as!(JobRow, r#"
             SELECT j.id,j.owner_id,j.target_link_id,j.manifest,j.state,j.created_at,j.updated_at
             FROM email_import_jobs j JOIN email_links l ON l.id = j.target_link_id
@@ -260,7 +271,7 @@ impl ImportRepository for EmailPgRepo {
     }
 
     async fn get(&self, actor: &RoxUserIdStr<'static>, id: Uuid) -> Result<ImportJob, ImportError> {
-        let mut tx = begin(&self.pool).await?;
+        let mut tx = begin_read(&self.pool).await?;
         let row = sqlx::query_as!(JobRow, r#"
             SELECT j.id,j.owner_id,j.target_link_id,j.manifest,j.state,j.created_at,j.updated_at
             FROM email_import_jobs j JOIN email_links l ON l.id = j.target_link_id
@@ -366,16 +377,6 @@ impl ImportRepository for EmailPgRepo {
             ));
         }
         validate_blobs(&message, &item.entry, blobs)?;
-        // Existing email-owned helper, outside the transaction by its lock-order
-        // contract. These are email address facts, never CRM contacts.
-        let recipients =
-            email_db_client::contacts::upsert_message::parse_and_upsert_message_contacts(
-                &self.pool,
-                before.target_link_id,
-                email_db_client::parse::service_to_db::addresses_from_message(&message),
-            )
-            .await
-            .map_err(infrastructure)?;
         let mut tx = begin(&self.pool).await?;
         let mut job = locked_job(&mut tx, actor.as_ref(), id).await?;
         if item_state(&mut tx, id, key).await? != "pending" {
@@ -402,6 +403,27 @@ impl ImportRepository for EmailPgRepo {
         if safe.len() != keys.len() {
             return Err(ImportError::Busy);
         }
+        // These email address facts share the message's transaction: a paused,
+        // cancelled, disconnected or retried import cannot leave contact writes
+        // behind. The link lock allows concurrent inserts' FK key-share locks.
+        let recipients =
+            email_db_client::contacts::upsert_message::parse_and_upsert_message_contacts_with_connection(
+                &mut tx,
+                job.target_link_id,
+                email_db_client::parse::service_to_db::addresses_from_message(&message),
+            )
+            .await
+            .map_err(|error| {
+                if error
+                    .chain()
+                    .filter_map(|cause| cause.downcast_ref::<sqlx::Error>())
+                    .any(super::is_lock_timeout)
+                {
+                    ImportError::Busy
+                } else {
+                    ImportError::Infrastructure
+                }
+            })?;
         let thread = Thread {
             db_id: message.thread_db_id,
             provider_id: Some(identity),

@@ -12,6 +12,7 @@ pub struct ImportEntry {
     pub key: String,
     pub filename: String,
     pub sha256: String,
+    #[schema(minimum = 1, maximum = 33554432)]
     pub size: u64,
     #[serde(default, deserialize_with = "optional_received_date")]
     pub received_at: Option<DateTime<Utc>>,
@@ -29,6 +30,7 @@ pub struct CreateImport {
     /// Client-generated UUID. Retrying the same immutable manifest is safe.
     pub id: Uuid,
     pub target_link_id: Uuid,
+    #[schema(min_items = 1, max_items = 1000)]
     pub entries: Vec<ImportEntry>,
     #[serde(deserialize_with = "received_date")]
     pub fallback_received_at: DateTime<Utc>,
@@ -95,6 +97,7 @@ pub struct ImportJob {
     pub id: Uuid,
     pub target_link_id: Uuid,
     pub state: ImportState,
+    #[schema(min_items = 1, max_items = 1000)]
     pub entries: Vec<ImportItem>,
     pub counts: ImportCounts,
     pub fallback_received_at: DateTime<Utc>,

@@ -28,6 +28,7 @@ pub(super) fn parse(
         },
         bytes,
         false,
+        None,
     )
     .map(|parsed| parsed.content)
 }

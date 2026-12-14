@@ -7,6 +7,10 @@
 import type { ImportEntry } from './importEntry';
 
 export interface CreateImport {
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
   entries: ImportEntry[];
   fallback_received_at: string;
   /** Client-generated UUID. Retrying the same immutable manifest is safe. */

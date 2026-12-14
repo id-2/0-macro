@@ -1,10 +1,37 @@
+import { fireAndForget } from '@core/util/fireAndForget';
 import type { CreateImport, ImportJob } from '@service-email/generated/schemas';
+import type { QueryClient, QueryKey } from '@tanstack/query-core';
 import { match } from 'ts-pattern';
 import type {
   MailImportJob,
   MailImportPlan,
   MailImportState,
 } from '../core/mail-import';
+
+/** A single receipt can update a known history, but cannot stand in for its list. */
+export async function updateMailImportHistory(
+  client: QueryClient,
+  queryKey: QueryKey,
+  job: MailImportJob,
+  isCurrent: () => boolean
+): Promise<boolean> {
+  await client.cancelQueries({ queryKey, exact: true });
+  if (!isCurrent()) return false;
+  const known = client.getQueryData(queryKey) !== undefined;
+  client.setQueryData<readonly MailImportJob[]>(queryKey, (previous) =>
+    previous === undefined
+      ? undefined
+      : [job, ...previous.filter((entry) => entry.id !== job.id)].sort(
+          (left, right) => right.createdAt.localeCompare(left.createdAt)
+        )
+  );
+  if (!known)
+    fireAndForget(
+      client.invalidateQueries({ queryKey, exact: true }),
+      'mail-import'
+    );
+  return true;
+}
 
 export function toMailImportJob(job: ImportJob): MailImportJob {
   return {

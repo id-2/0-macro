@@ -4,6 +4,7 @@ import {
   type UiOperation,
 } from '@app/observability/ui-operation';
 import { useSettingsState } from '@core/constant/SettingsState';
+import { fireAndForget } from '@core/util/fireAndForget';
 import {
   isCurrentQueryAccount,
   type QueryAccount,
@@ -109,10 +110,18 @@ function MailImportForAccount(props: { account: QueryAccount }) {
           .map((link) => ({ id: link.id, address: link.email_address }))
       : [];
 
+  const inboxStatus = () => {
+    if (queryReadyGate(links)) return 'ready';
+    if (links.isError) return 'failed';
+    return 'loading';
+  };
+
   return (
     <MailImportPanel
       display={flow.display()}
       inboxes={inboxes()}
+      inboxStatus={inboxStatus()}
+      onRefreshInboxes={() => fireAndForget(links.refetch(), 'mail-import')}
       jobs={history.jobs()}
       historyLoading={history.loading()}
       historyFailed={history.failed()}

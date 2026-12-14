@@ -12,8 +12,8 @@ impl MessageSourceRepository for EmailPgRepo {
         let Some(row) = sqlx::query!(
             r#"SELECT m.thread_id, m.link_id, m.provider_id AS "provider_id!", m.subject,
                 l.sync_generation, l.grant_generation,
-                b.object_key AS source_key, b.sha256 AS source_sha256,
-                b.size_bytes AS source_size
+                b.object_key AS "source_key?", b.sha256 AS "source_sha256?",
+                b.size_bytes AS "source_size?"
             FROM email_messages m JOIN email_links l ON l.id = m.link_id
             LEFT JOIN email_message_source_blobs b ON b.message_id = m.id
             WHERE m.id = $1 AND NOT m.is_draft AND m.provider_id IS NOT NULL"#,

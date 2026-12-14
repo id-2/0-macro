@@ -314,7 +314,7 @@ async fn all_mail_excludes_synced_macro_drafts_in_junk_and_trash(
 mod historical_import {
     use super::*;
     use email_core::mail_import::{ImportBlob, ImportError, ImportRepository, models::*};
-    use email_types::service::{attachment::Attachment, message::Message};
+    use email_types::service::{address::ContactInfo, attachment::Attachment, message::Message};
     use sha2::{Digest, Sha256};
 
     const RAW: &[u8] = b"Subject: Historical\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nHistorical body\r\n--x\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=bytes.bin\r\nContent-Transfer-Encoding: base64\r\n\r\nAAH/\r\n--x--\r\n";
@@ -413,6 +413,39 @@ mod historical_import {
         ]
     }
 
+    fn message_with_contacts(manifest: &CreateImport, entry: &ImportEntry) -> Message {
+        let mut message = message(manifest, entry);
+        message.from = Some(ContactInfo {
+            email: "sender@example.invalid".into(),
+            name: Some("Archive sender".into()),
+            photo_url: None,
+        });
+        message.to.push(ContactInfo {
+            email: "recipient@example.invalid".into(),
+            name: Some("Archive recipient".into()),
+            photo_url: None,
+        });
+        message
+    }
+
+    struct ImportCheckpoint {
+        name: &'static str,
+        reached: tokio::sync::watch::Sender<usize>,
+    }
+
+    impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for ImportCheckpoint {
+        fn on_new_span(
+            &self,
+            attrs: &tracing::span::Attributes<'_>,
+            _id: &tracing::span::Id,
+            _ctx: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            if attrs.metadata().name() == self.name {
+                self.reached.send_modify(|count| *count += 1);
+            }
+        }
+    }
+
     #[sqlx::test(
         migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../../../fixtures", scripts("email_message"))
@@ -481,8 +514,43 @@ mod historical_import {
         let message_id = receipt.message_id.unwrap();
         let thread_id = receipt.thread_id.unwrap();
         assert_eq!(committed.counts.imported, 1);
+        let source = email_core::message_source::MessageSourceRepository::message_source_record(
+            &repo, message_id,
+        )
+        .await?
+        .unwrap();
+        assert_eq!(source.blob.unwrap().key, references[0].key);
+        let provider_source =
+            email_core::message_source::MessageSourceRepository::message_source_record(
+                &repo,
+                uuid::uuid!("ee000001-0000-0000-0000-000000000001"),
+            )
+            .await?
+            .unwrap();
+        assert!(provider_source.blob.is_none());
+        assert_eq!(provider_source.message_provider_id, "provider-msg-1");
         let object_keys: Vec<_> = references.iter().map(|blob| blob.key.clone()).collect();
         assert_eq!(sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM email_draft_object_cleanup WHERE object_key = ANY($1)"#, &object_keys).fetch_one(&pool).await?, 0);
+
+        // A stale cleanup request must not lease the exact original while its
+        // live message still references it, even when the queue row is due.
+        sqlx::query!("INSERT INTO email_draft_object_cleanup (object_key,available_at) VALUES ($1,now() + interval '1 day') ON CONFLICT DO NOTHING", references[0].key)
+            .execute(&pool)
+            .await?;
+        sqlx::query!(
+            "UPDATE email_draft_object_cleanup SET available_at = now() WHERE object_key = $1",
+            references[0].key
+        )
+        .execute(&pool)
+        .await?;
+        assert!(
+            email_core::attachment_cleanup::DraftObjectCleanupRepository::claim_object_cleanup(
+                &repo,
+                Uuid::now_v7(),
+            )
+            .await?
+            .is_none()
+        );
 
         let facts = sqlx::query!(r#"SELECT m.is_read,m.is_starred,m.is_draft,m.is_sent,t.inbox_visible,t.latest_non_spam_message_ts,
             b.sha256,b.size_bytes FROM email_messages m JOIN email_threads t ON t.id = m.thread_id
@@ -618,6 +686,13 @@ mod historical_import {
         let input = manifest(target);
         let entry = &input.entries[0];
         let references = blobs(&input, entry);
+        sqlx::query!(
+            "INSERT INTO email_contacts (id,link_id,email_address) VALUES ($1,$2,'recipient@example.invalid')",
+            Uuid::now_v7(),
+            target
+        )
+        .execute(&pool)
+        .await?;
         ImportRepository::create(&repo, &owner, &input).await?;
         repo.control(&owner, input.id, ImportAction::Start).await?;
         repo.stage(&owner, input.id, &entry.key, &references)
@@ -633,7 +708,7 @@ mod historical_import {
                 &owner,
                 input.id,
                 &entry.key,
-                message(&input, entry),
+                message_with_contacts(&input, entry),
                 &references
             )
             .await,
@@ -644,10 +719,37 @@ mod historical_import {
         sqlx::query!("UPDATE email_draft_object_cleanup SET lease_id = $2,lease_until = now() - interval '1 minute' WHERE object_key = $1",
             &fresh[0].key, Uuid::now_v7()).execute(&pool).await?;
         assert!(matches!(
-            repo.commit(&owner, input.id, &entry.key, message(&input, entry), &fresh)
-                .await,
+            repo.commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message_with_contacts(&input, entry),
+                &fresh
+            )
+            .await,
             Err(ImportError::Busy)
         ));
+        // Fail after contacts were written, proving their changes roll back
+        // with the message rather than committing in an earlier pool call.
+        let rollback_blobs = blobs(&input, entry);
+        repo.stage(&owner, input.id, &entry.key, &rollback_blobs)
+            .await?;
+        let mut duplicate_id = message_with_contacts(&input, entry);
+        duplicate_id.db_id = uuid::uuid!("ee000001-0000-0000-0000-000000000001");
+        assert!(matches!(
+            repo.commit(&owner, input.id, &entry.key, duplicate_id, &rollback_blobs)
+                .await,
+            Err(ImportError::Infrastructure)
+        ));
+        let contacts = sqlx::query!(
+            "SELECT email_address,name FROM email_contacts WHERE link_id = $1 ORDER BY email_address",
+            target
+        )
+        .fetch_all(&pool)
+        .await?;
+        assert_eq!(contacts.len(), 1);
+        assert_eq!(contacts[0].email_address, "recipient@example.invalid");
+        assert!(contacts[0].name.is_none());
         repo.control(&owner, input.id, ImportAction::Cancel).await?;
         assert!(matches!(
             repo.commit(&owner, input.id, &entry.key, message(&input, entry), &fresh)
@@ -681,6 +783,153 @@ mod historical_import {
         ));
         Ok(())
     }
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
+    async fn historical_import_contact_transaction_allows_concurrent_fk_inserts(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        use tracing_subscriber::layer::SubscriberExt;
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        let input = manifest(target);
+        let entry = input.entries[0].clone();
+        let references = blobs(&input, &entry);
+        ImportRepository::create(&repo, &owner, &input).await?;
+        repo.control(&owner, input.id, ImportAction::Start).await?;
+        repo.stage(&owner, input.id, &entry.key, &references)
+            .await?;
+
+        let mut concurrent = pool.begin().await?;
+        sqlx::query!(
+            "INSERT INTO email_contacts (id,link_id,email_address) VALUES ($1,$2,'sender@example.invalid')",
+            Uuid::now_v7(), target
+        )
+        .execute(&mut *concurrent)
+        .await?;
+        let imported_message = message_with_contacts(&input, &entry);
+        let (reached, mut checkpoint) = tokio::sync::watch::channel(0);
+        let _guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(
+            ImportCheckpoint {
+                name: "insert_new_contacts",
+                reached,
+            },
+        ));
+        tracing::callsite::rebuild_interest_cache();
+        let commit = repo.commit(&owner, input.id, &entry.key, imported_message, &references);
+        // The import must pass the link lock and wait on this transaction's
+        // contact key. FOR UPDATE would block earlier on its FK key-share.
+        let finish_contact_writer = async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                checkpoint.wait_for(|count| *count > 0),
+            )
+            .await??;
+            sqlx::query!(
+                "INSERT INTO email_contacts (id,link_id,email_address) VALUES ($1,$2,'concurrent@example.invalid')",
+                Uuid::now_v7(), target
+            )
+            .execute(&mut *concurrent)
+            .await?;
+            concurrent.commit().await?;
+            Ok::<_, anyhow::Error>(())
+        };
+        let (imported, writer) = tokio::join!(commit, finish_contact_writer);
+        writer?;
+        let imported = imported?;
+        assert_eq!(imported.counts.imported, 1);
+        assert_eq!(imported.counts.pending, 1);
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
+    async fn historical_import_get_and_list_read_one_snapshot(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        use tracing_subscriber::layer::SubscriberExt;
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        for list in [false, true] {
+            let input = manifest(target);
+            ImportRepository::create(&repo, &owner, &input).await?;
+            repo.control(&owner, input.id, ImportAction::Start).await?;
+            let mut writer = pool.begin().await?;
+            sqlx::query!("LOCK TABLE email_import_items IN ACCESS EXCLUSIVE MODE")
+                .execute(&mut *writer)
+                .await?;
+            let (reached, mut checkpoint) = tokio::sync::watch::channel(0);
+            let _guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(
+                ImportCheckpoint {
+                    name: "assemble_mail_import",
+                    reached,
+                },
+            ));
+            tracing::callsite::rebuild_interest_cache();
+            let read = async {
+                if list {
+                    ImportRepository::list(&repo, &owner)
+                        .await?
+                        .into_iter()
+                        .find(|job| job.id == input.id)
+                        .ok_or(ImportError::NotFound)
+                } else {
+                    ImportRepository::get(&repo, &owner, input.id).await
+                }
+            };
+            // The first SELECT has read the running job. Hold the receipt
+            // SELECT while a writer commits a terminal state and item rows.
+            let complete_after_job_read = async {
+                tokio::time::timeout(
+                    std::time::Duration::from_secs(10),
+                    checkpoint.wait_for(|count| *count > 0),
+                )
+                .await??;
+                sqlx::query!(
+                    "UPDATE email_import_items SET state = 'failed',error = 'invalid_mime' WHERE job_id = $1",
+                    input.id
+                )
+                .execute(&mut *writer).await?;
+                sqlx::query!(
+                    "UPDATE email_import_jobs SET state = 'completed',updated_at = now() WHERE id = $1",
+                    input.id
+                )
+                .execute(&mut *writer)
+                .await?;
+                writer.commit().await?;
+                Ok::<_, anyhow::Error>(())
+            };
+            let (snapshot, completed) = tokio::join!(read, complete_after_job_read);
+            completed?;
+            let snapshot = snapshot?;
+            assert_eq!(snapshot.state, ImportState::Running);
+            assert_eq!((snapshot.counts.pending, snapshot.counts.failed), (2, 0));
+            let current = ImportRepository::get(&repo, &owner, input.id).await?;
+            assert_eq!(current.state, ImportState::Completed);
+            assert_eq!((current.counts.pending, current.counts.failed), (0, 2));
+        }
+        Ok(())
+    }
+
     #[sqlx::test(
         migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../../../fixtures", scripts("email_message"))

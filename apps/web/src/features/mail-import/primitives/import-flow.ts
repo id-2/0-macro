@@ -124,6 +124,9 @@ function transition(
     .with({ t: 'select' }, ({ files, plan }) => {
       if (state.t !== 'idle' && state.t !== 'failed' && state.t !== 'job')
         return;
+      // A lost create receipt may still have committed this exact manifest.
+      // Require an explicit reset before selecting a different destination/files.
+      if (state.t === 'failed' && state.plan) return;
       const failure = validateMailFiles(files);
       if (failure)
         return {
@@ -192,7 +195,9 @@ function transition(
         return {
           state: ready(
             state.job,
-            'selected' in state ? state.selected : state.files,
+            'selected' in state
+              ? bindFiles(state.job, state.selected)
+              : state.files,
             failure
           ),
         };
@@ -421,12 +426,12 @@ export function createMailImportFlow(
             const key = state.queue[0];
             const selected = state.files.find((file) => file.itemKey === key);
             if (!selected) return send({ t: 'uploaded' });
-            const result = await source.upload(
-              state.job.id,
-              key,
-              selected.file,
-              signal
+            const attempt = await ResultAsync.fromPromise(
+              (async () =>
+                source.upload(state.job.id, key, selected.file, signal))(),
+              () => 'request-failed' as const
             );
+            const result = attempt.andThen((value) => value);
             if (result.isOk())
               return send({ t: 'uploaded', job: result.value });
             if (signal.aborted || !isCurrentAccount()) {
@@ -466,7 +471,7 @@ export function createMailImportFlow(
         .with({ t: 'failed' }, (state) => ({
           kind: 'failed',
           failure: state.failure,
-          retryPlan: !!state.plan,
+          planTargetLinkId: state.plan?.targetLinkId,
         }))
         .with({ t: 'loading' }, () => ({ kind: 'loading' }))
         .with({ t: 'planning' }, () => ({ kind: 'planning' }))

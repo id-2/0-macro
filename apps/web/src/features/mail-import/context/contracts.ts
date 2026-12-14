@@ -63,7 +63,11 @@ export type MailImportDisplay =
   | { kind: 'idle' }
   | { kind: 'hashing'; done: number; total: number }
   | { kind: 'planning' | 'loading' }
-  | { kind: 'failed'; failure: MailImportFailure; retryPlan: boolean }
+  | {
+      kind: 'failed';
+      failure: MailImportFailure;
+      planTargetLinkId?: string;
+    }
   | {
       kind: 'job';
       job: MailImportJob;

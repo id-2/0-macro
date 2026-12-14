@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.thread_id, m.link_id, m.provider_id AS \"provider_id!\", m.subject,\n                l.sync_generation, l.grant_generation,\n                b.object_key AS source_key, b.sha256 AS source_sha256,\n                b.size_bytes AS source_size\n            FROM email_messages m JOIN email_links l ON l.id = m.link_id\n            LEFT JOIN email_message_source_blobs b ON b.message_id = m.id\n            WHERE m.id = $1 AND NOT m.is_draft AND m.provider_id IS NOT NULL",
+  "query": "SELECT m.thread_id, m.link_id, m.provider_id AS \"provider_id!\", m.subject,\n                l.sync_generation, l.grant_generation,\n                b.object_key AS \"source_key?\", b.sha256 AS \"source_sha256?\",\n                b.size_bytes AS \"source_size?\"\n            FROM email_messages m JOIN email_links l ON l.id = m.link_id\n            LEFT JOIN email_message_source_blobs b ON b.message_id = m.id\n            WHERE m.id = $1 AND NOT m.is_draft AND m.provider_id IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -35,17 +35,17 @@
       },
       {
         "ordinal": 6,
-        "name": "source_key",
+        "name": "source_key?",
         "type_info": "Text"
       },
       {
         "ordinal": 7,
-        "name": "source_sha256",
+        "name": "source_sha256?",
         "type_info": "Text"
       },
       {
         "ordinal": 8,
-        "name": "source_size",
+        "name": "source_size?",
         "type_info": "Int8"
       }
     ],
@@ -66,5 +66,5 @@
       false
     ]
   },
-  "hash": "02810d4604d4248b92c003bb0af3aec0722e08272212af9586f74b831c2d7f6c"
+  "hash": "90c2c4b29a807d71c3fcbb965fe19d5b7fffdb3cc7850936e6f052f97e97b66e"
 }

@@ -166,30 +166,42 @@ fn historical_import_reuses_mime_parser_and_preserves_decoded_attachments_withou
 fn historical_import_bounds_delimiters_before_multipart_tree_allocation() {
     use crate::outbound::mail_import::ImportMimeParser;
     use email_core::mail_import::{ImportError, ImportParser, models::ImportEntry};
-    let raw = format!(
-        "Subject: bounded\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n{}--x--\r\n",
-        "--x\r\nContent-Type: text/plain\r\n\r\nbody\r\n".repeat(1025)
-    );
-    let entry = ImportEntry {
-        key: "many".into(),
-        filename: "many.eml".into(),
-        sha256: String::new(),
-        size: u64::try_from(raw.len()).unwrap(),
-        received_at: None,
-        is_read: false,
-        is_starred: false,
-        folders: Vec::new(),
-    };
-    assert!(matches!(
-        ImportMimeParser.parse(
+    // The final closing delimiter counts too: 1023 children have exactly
+    // 1024 boundary lines and 1024 MIME nodes including the root.
+    for children in [1023, 1024] {
+        let raw = format!(
+            "Subject: bounded\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n{}--x--\r\n",
+            "--x\r\nContent-Type: text/plain\r\n\r\nbody\r\n".repeat(children)
+        );
+        let entry = ImportEntry {
+            key: "many".into(),
+            filename: "many.eml".into(),
+            sha256: String::new(),
+            size: u64::try_from(raw.len()).unwrap(),
+            received_at: None,
+            is_read: false,
+            is_starred: false,
+            folders: Vec::new(),
+        };
+        let parsed = ImportMimeParser.parse(
             Uuid::now_v7(),
             Uuid::now_v7(),
             &entry,
             Utc::now(),
-            raw.as_bytes()
-        ),
-        Err(ImportError::Invalid("too many MIME boundary lines"))
-    ));
+            raw.as_bytes(),
+        );
+        if children == 1023 {
+            assert_eq!(
+                parsed.unwrap().message.body_text.as_deref().map(str::trim),
+                Some("body")
+            );
+        } else {
+            assert!(matches!(
+                parsed,
+                Err(ImportError::Invalid("too many MIME boundary lines"))
+            ));
+        }
+    }
 }
 
 #[test]
@@ -220,4 +232,95 @@ fn historical_eml_uses_header_date_unless_manifest_provides_received_date() {
         .parse(Uuid::now_v7(), Uuid::now_v7(), &entry, fallback, raw)
         .unwrap();
     assert_eq!(parsed.message.internal_date_ts, Some(fallback));
+    entry.received_at = None;
+    let undated = b"Subject: Undated\r\n\r\nbody";
+    entry.size = undated.len() as u64;
+    let parsed = ImportMimeParser
+        .parse(Uuid::now_v7(), Uuid::now_v7(), &entry, fallback, undated)
+        .unwrap();
+    assert_eq!(parsed.message.internal_date_ts, Some(fallback));
+}
+
+#[test]
+fn historical_import_uses_the_first_header_separator_when_body_line_endings_differ() {
+    use crate::outbound::mail_import::ImportMimeParser;
+    use email_core::mail_import::{ImportParser, models::ImportEntry};
+    let raw = format!(
+        "Subject: LF archive\nContent-Type: text/plain\n\n{}\r\n\r\nlast paragraph",
+        "a".repeat(260 * 1024)
+    );
+    let entry = ImportEntry {
+        key: "mixed-line-endings".into(),
+        filename: "mixed-line-endings.eml".into(),
+        sha256: String::new(),
+        size: u64::try_from(raw.len()).unwrap(),
+        received_at: None,
+        is_read: false,
+        is_starred: false,
+        folders: Vec::new(),
+    };
+    let parsed = ImportMimeParser
+        .parse(
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            &entry,
+            Utc::now(),
+            raw.as_bytes(),
+        )
+        .unwrap();
+    assert_eq!(parsed.message.subject.as_deref(), Some("LF archive"));
+    assert!(
+        parsed
+            .message
+            .body_text
+            .unwrap()
+            .ends_with("last paragraph")
+    );
+}
+
+#[test]
+fn archive_part_limit_does_not_change_existing_imap_parsing() {
+    use crate::outbound::mail_import::ImportMimeParser;
+    use email_core::mail_import::{ImportError, ImportParser, models::ImportEntry};
+    let raw = format!(
+        "Subject: many parts\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n{}--x--\r\n",
+        "--x\r\nContent-Type: text/plain\r\n\r\nbody\r\n".repeat(1024)
+    );
+    let source = models::Message {
+        id: imap_engine_core::models::MessageId::new("m:many-parts").unwrap(),
+        thread_id: imap_engine_core::models::ThreadId::new("t:many-parts").unwrap(),
+        folder_id: imap_engine_core::models::FolderId::new("inbox").unwrap(),
+        flags: Vec::new(),
+        tags: Vec::new(),
+        version: "v1".into(),
+        mime_base64: String::new(),
+        size: u32::try_from(raw.len()).unwrap(),
+        source_complete: true,
+        received_at: Utc::now(),
+        is_sent: false,
+        draft_correlation: None,
+        classification: None,
+    };
+    let message = parse(Uuid::now_v7(), &source, raw.as_bytes()).unwrap();
+    assert_eq!(message.message.subject.as_deref(), Some("many parts"));
+    let entry = ImportEntry {
+        key: "many-parts".into(),
+        filename: "many-parts.eml".into(),
+        sha256: String::new(),
+        size: u64::try_from(raw.len()).unwrap(),
+        received_at: None,
+        is_read: false,
+        is_starred: false,
+        folders: Vec::new(),
+    };
+    assert!(matches!(
+        ImportMimeParser.parse(
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            &entry,
+            Utc::now(),
+            raw.as_bytes()
+        ),
+        Err(ImportError::Invalid("too many MIME boundary lines"))
+    ));
 }

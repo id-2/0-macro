@@ -27,9 +27,11 @@ import {
   SettingsSection,
 } from '@app/features/settings/primitives';
 import { macroLightTheme } from '@app/features/theme/themes/rox-light';
-import { themeCssVars } from '@app/features/theme/utils/themeCssVars';
+import { applyTheme } from '@app/features/theme/utils/themeUtils';
 import type { SettingsTab } from '@core/constant/SettingsState';
 import { SETTINGS_TAB_GROUPS } from '@core/constant/settingsTabsConfig';
+import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { createMemo, createSignal, onMount, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 
@@ -42,7 +44,7 @@ function SettingsNavigationBar() {
   const shell = useViewShell();
   return (
     <Show when={shell.aside.isCollapsed() || shell.aside.isOverlay()}>
-      <ViewShell.TopBar />
+      <ViewShell.TopBar touch />
     </Show>
   );
 }
@@ -53,15 +55,25 @@ function MailImportFixture() {
   const [loading, setLoading] = createSignal(true);
   const [failed, setFailed] = createSignal(false);
   const [opened, setOpened] = createSignal('');
+  const loadReceipt = async (
+    path: string,
+    init: RequestInit
+  ): Promise<ImportJob> => {
+    const response = await fetch(path, init);
+    if (!response.ok) throw new Error('HTTP boundary rejected request');
+    return response.json();
+  };
+  const loadHistory = async (): Promise<ListImportsResponse> => {
+    const response = await fetch('/email/imports');
+    if (!response.ok) throw new Error('History unavailable');
+    return response.json();
+  };
   const receive = async (
     path: string,
     init: RequestInit
   ): Promise<Result<MailImportJob, MailImportFailure>> => {
     const response = await ResultAsync.fromPromise(
-      fetch(path, init).then(async (result) => {
-        if (!result.ok) throw new Error('HTTP boundary rejected request');
-        return (await result.json()) as ImportJob;
-      }),
+      loadReceipt(path, init),
       () => 'request-failed' as const
     );
     return response.map((wire) => {
@@ -101,10 +113,7 @@ function MailImportFixture() {
   const refresh = async () => {
     setLoading(true);
     const result = await ResultAsync.fromPromise(
-      fetch('/email/imports').then(async (response) => {
-        if (!response.ok) throw new Error('History unavailable');
-        return (await response.json()) as ListImportsResponse;
-      }),
+      loadHistory(),
       () => 'request-failed' as const
     );
     setLoading(false);
@@ -112,13 +121,15 @@ function MailImportFixture() {
     if (result.isOk()) setJobs(result.value.jobs.map(toMailImportJob));
   };
   onMount(() => {
-    void refresh();
+    fireAndForget(refresh(), 'mail-import-fixture');
   });
   return (
     <SettingsPage title="Email">
       <MailImportPanel
         display={flow.display()}
         inboxes={[{ id: 'archive-inbox', address: 'archive@example.test' }]}
+        inboxStatus="ready"
+        onRefreshInboxes={() => {}}
         jobs={jobs()}
         historyLoading={loading()}
         historyFailed={failed()}
@@ -130,7 +141,7 @@ function MailImportFixture() {
         onRetryPlan={() => flow.dispatch({ t: 'retry-plan' })}
         onOpenJob={(id) => flow.dispatch({ t: 'open', id })}
         onRefreshHistory={() => {
-          void refresh();
+          fireAndForget(refresh(), 'mail-import-fixture');
         }}
         onOpenThread={(id) => setOpened(`/app/mail/${encodeURIComponent(id)}`)}
       />
@@ -230,9 +241,8 @@ function SettingsNavigationFixture() {
   );
 }
 
-for (const [key, token] of Object.entries(themeCssVars(macroLightTheme))) {
-  document.documentElement.style.setProperty(key, token);
-}
+document.documentElement.dataset.touchDevice = String(isTouchDevice());
+applyTheme(macroLightTheme.id);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing fixture root');

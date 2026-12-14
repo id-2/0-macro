@@ -218,14 +218,19 @@ IMAP, MBOX, and Proton exports are prepared with the companion
 archive transfer tool; this browser picker accepts EML only.
 
 The screen validates at most 1,000 occurrences, 32 MiB per message, and 2 GiB
-per job before reading file contents. It hashes files sequentially on the
-current device. Preparing a plan sends filenames, sizes, digests and import
+per job before reading file contents. Empty files, filenames longer than 255
+UTF-8 bytes, and control characters in filenames are rejected before planning.
+While inboxes load, the destination shows a loading state; an inbox request
+failure offers **Retry inboxes**, rather than claiming no mailbox exists.
+It hashes files sequentially on the current device. Preparing a plan sends filenames, sizes, digests and import
 metadata to the existing email service, without sending message bodies. The
 saved plan names the destination and explains that its existing inbox access
 applies: readers with inbox access can read imported content. Only the job's
 owner can operate its import session. A fresh client-generated UUIDv7 is the
 job's idempotency key; **Retry this plan** preserves that key and the immutable
-manifest if the create response was lost.
+manifest if the create response was lost. The destination remains visible and
+fixed during this retry; choose **Back to imports** before preparing different
+files or a different inbox.
 
 **Import N messages** confirms the plan and starts sequential uploads. The
 browser imports as read and without a star, preserving separate occurrences
@@ -240,6 +245,7 @@ import** ends the job while preserving messages already committed. An upload
 already accepted by the server may have completed when its browser request is
 cancelled, so **Refresh** reads the server ledger. Transient request/storage
 failures leave an occurrence pending; other selected occurrences continue.
+A thrown transport failure also reconciles the saved receipt before continuing.
 Permanent content failures are recorded as failed. A completed job can contain
 both imported and failed items; failed bytes require a new corrected import,
 not resume of the terminal manifest.
@@ -249,10 +255,14 @@ new uploads. Recent jobs are loaded from the service, not from local storage.
 Reopen a job and choose its remaining files to continue: both SHA-256 and size
 must match each pending occurrence. A selected file can satisfy one occurrence
 only, even when multiple pending items have equal contents. Different filenames
-are allowed when the contents match. Choosing files never starts upload without
+are allowed when the contents match. If a later file cannot be read, already
+hashed matching files remain available for an explicitly confirmed partial upload.
+Choosing files never starts upload without
 another explicit confirmation. Switching accounts disposes the old controller,
 aborts its active request, drops its local file handles and ignores late
-responses. No source bytes are written to browser persistence.
+responses. An older in-flight history list cannot replace a newer receipt, and
+an unknown history is fetched as a list instead of being populated from one job.
+No source bytes are written to browser persistence.
 
 Historical ingestion uses its own import service, which has no CRM, model or
 calendar automation ports. Uploading an archive does not pass messages through
@@ -281,7 +291,8 @@ Check a desktop viewport and a 390 px phone viewport: plan without uploads,
 confirm and inspect per-item results, refresh a partially successful job,
 reselect one matching occurrence, and verify completion without horizontal
 page overflow. The existing import-jobs tests cover local hashing, immutable
-plan retry, duplicate occurrence matching, partial outcomes, pause, account
+plan retry with a fixed destination, duplicate occurrence matching, partial
+hash failures, lost and rejected receipts, history-query races, pause, account
 disposal and explicit phase context after asynchronous boundaries.
 
 ## Account changes

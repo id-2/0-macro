@@ -1,7 +1,7 @@
-import { File as NodeFile } from 'node:buffer';
 import { webcrypto } from 'node:crypto';
 import type { ImportRun } from '@service-cognition/import';
-import { err, ok, type Result } from 'neverthrow';
+import { QueryClient } from '@tanstack/query-core';
+import { err, ok, type Result, ResultAsync } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -15,6 +15,7 @@ import type {
   MailImportPlan,
 } from '../../mail-import/core/mail-import';
 import { createMailImportFlow } from '../../mail-import/primitives/import-flow';
+import { updateMailImportHistory } from '../../mail-import/queries/mail-import-source';
 import { createImportJobs } from './import-jobs';
 
 beforeEach(() => {
@@ -310,8 +311,14 @@ describe('historical mail uploads', () => {
   const eml = (
     name: string,
     body = 'From: source@example.com\r\nSubject: Archive\r\n\r\nOriginal'
-  ) =>
-    new NodeFile([body], name, { type: 'message/rfc822' }) as unknown as File;
+  ) => {
+    const bytes = new TextEncoder().encode(body);
+    const file = new File([bytes], name, { type: 'message/rfc822' });
+    // jsdom's File lacks this browser IO method; the controller receives a
+    // real File with deterministic bytes through its explicit input boundary.
+    file.arrayBuffer = async () => bytes.buffer;
+    return file;
+  };
   const fromPlan = (plan: MailImportPlan): MailImportJob => ({
     id: plan.id,
     targetLinkId: plan.targetLinkId,
@@ -530,9 +537,6 @@ describe('historical mail uploads', () => {
         );
         expect(api.source.get).toHaveBeenCalledOnce();
         expect(api.source.upload).toHaveBeenCalledTimes(2);
-        flow.dispatch({ t: 'confirm' });
-        flow.select([eml('invalid.eml')], 'archive');
-        expect(api.source.upload).toHaveBeenCalledTimes(2);
       } finally {
         dispose();
       }
@@ -598,9 +602,15 @@ describe('historical mail uploads', () => {
       await vi.waitFor(() =>
         expect(flow.display()).toMatchObject({
           kind: 'failed',
-          retryPlan: true,
+          planTargetLinkId: 'archive',
         })
       );
+      flow.select([eml('different.eml')], 'another-inbox');
+      expect(flow.display()).toMatchObject({
+        kind: 'failed',
+        planTargetLinkId: 'archive',
+      });
+      expect(api.source.create).toHaveBeenCalledOnce();
       flow.dispatch({ t: 'retry-plan' });
       await ready(flow);
       const calls = vi.mocked(api.source.create).mock.calls;
@@ -608,6 +618,113 @@ describe('historical mail uploads', () => {
       expect(api.source.upload).not.toHaveBeenCalled();
     } finally {
       dispose();
+    }
+  });
+
+  it('reconciles a committed upload whose transport unexpectedly rejects', async () => {
+    const api = transport();
+    const upload = api.source.upload;
+    api.source.upload = async (...args) => {
+      await upload(...args);
+      throw new Error('Receipt projection failed after commit');
+    };
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.select([eml('one.eml')], 'archive');
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        job: { state: 'completed' },
+        failure: undefined,
+      });
+      expect(api.current().items[0].state).toBe('imported');
+      expect(api.source.get).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('can upload the matched subset when a later reselected file cannot be read', async () => {
+    const api = transport();
+    const first = mount(api.source);
+    first.flow.select(
+      [eml('one.eml'), eml('two.eml', 'Second message')],
+      'archive'
+    );
+    await ready(first.flow);
+    const planned = api.current();
+    first.dispose();
+    api.save({ ...planned, state: 'paused' });
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.dispatch({ t: 'open', id: planned.id });
+      await ready(flow);
+      const unreadable = eml('two.eml', 'Second message');
+      unreadable.arrayBuffer = async () => {
+        throw new Error('File unavailable');
+      };
+      flow.select([eml('renamed.eml'), unreadable], 'archive');
+      await ready(flow);
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        available: 1,
+        failure: 'read-failed',
+      });
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.current().items.map((item) => item.state)).toEqual([
+        'imported',
+        'pending',
+      ]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it('keeps unknown history incomplete and prevents an older list from replacing a receipt', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const queryKey = ['mail-import-history'];
+    const job: MailImportJob = {
+      id: 'new-job',
+      targetLinkId: 'archive',
+      state: 'completed',
+      items: [],
+      createdAt: '2026-12-14T12:00:00Z',
+      fallbackReceivedAt: '2026-12-14T12:00:00Z',
+    };
+    try {
+      await updateMailImportHistory(client, queryKey, job, () => true);
+      expect(client.getQueryData(queryKey)).toBeUndefined();
+      const older = { ...job, id: 'older', state: 'paused' as const };
+      client.setQueryData(queryKey, [older]);
+      let settle!: (jobs: MailImportJob[]) => void;
+      const oldList = new Promise<MailImportJob[]>((resolve) => {
+        settle = resolve;
+      });
+      const request = ResultAsync.fromPromise(
+        client.fetchQuery({
+          queryKey,
+          queryFn: () => oldList,
+        }),
+        () => 'cancelled'
+      );
+      await updateMailImportHistory(client, queryKey, job, () => true);
+      settle([]);
+      await request;
+      expect(client.getQueryData(queryKey)).toEqual([job, older]);
+      await updateMailImportHistory(
+        client,
+        queryKey,
+        { ...job, state: 'cancelled' },
+        () => false
+      );
+      expect(client.getQueryData(queryKey)).toEqual([job, older]);
+    } finally {
+      client.clear();
     }
   });
 

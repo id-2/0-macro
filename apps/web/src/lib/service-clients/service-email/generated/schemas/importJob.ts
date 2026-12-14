@@ -11,6 +11,10 @@ import type { ImportState } from './importState';
 export interface ImportJob {
   counts: ImportCounts;
   created_at: string;
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
   entries: ImportItem[];
   fallback_received_at: string;
   id: string;

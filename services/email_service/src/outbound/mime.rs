@@ -22,11 +22,20 @@ pub(crate) struct ParsedMime {
     pub attachment_bytes: Vec<(String, Vec<u8>)>,
 }
 
+/// Additional bounds for archive uploads. Existing provider sync retains its
+/// depth limit without adopting the archive endpoint's upload policy.
+#[derive(Clone, Copy)]
+pub(crate) struct MimeLimits {
+    pub max_parts: usize,
+    pub max_decoded_attachment_bytes: usize,
+}
+
 pub(crate) fn parse(
     link: Uuid,
     source: &MimeSource<'_>,
     bytes: &[u8],
     retain_attachment_bytes: bool,
+    limits: Option<MimeLimits>,
 ) -> Result<ParsedMime, EmailApiError> {
     let mail = mailparse::parse_mail(bytes).map_err(|_| invalid_mime())?;
     let mut text = None;
@@ -39,7 +48,7 @@ pub(crate) fn parse(
     let mut stack = vec![(&mail, "0".to_owned(), 0_u8)];
     while let Some((part, path, depth)) = stack.pop() {
         part_count += 1;
-        if depth > 32 || part_count > 1024 {
+        if depth > 32 || limits.is_some_and(|limits| part_count > limits.max_parts) {
             return Err(invalid_mime());
         }
         let disposition = part.get_content_disposition();
@@ -75,7 +84,7 @@ pub(crate) fn parse(
             decoded_size = decoded_size
                 .checked_add(decoded.len())
                 .ok_or_else(invalid_mime)?;
-            if decoded_size > 64 * 1024 * 1024 {
+            if limits.is_some_and(|limits| decoded_size > limits.max_decoded_attachment_bytes) {
                 return Err(invalid_mime());
             }
             let size = i64::try_from(decoded.len()).map_err(|_| invalid_mime())?;

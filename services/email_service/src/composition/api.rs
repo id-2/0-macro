@@ -520,17 +520,17 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
             },
             access: entity_access_service.as_ref().clone(),
         }),
-        mail_imports: Arc::new(email_core::mail_import::MailImportService {
-            repository: EmailPgRepo::new(
+        mail_imports: Arc::new(email_core::mail_import::MailImportService::new(
+            EmailPgRepo::new(
                 db.clone(),
                 std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(db.clone())),
             ),
-            parser: crate::outbound::mail_import::ImportMimeParser,
-            storage: crate::outbound::mail_import::S3ImportStorage {
+            crate::outbound::mail_import::ImportMimeParser,
+            crate::outbound::mail_import::S3ImportStorage {
                 s3: s3_client.clone(),
                 bucket: config.attachment_bucket.to_string(),
             },
-        }),
+        )),
         attachment_reads: Arc::new(email_core::attachment_access::AttachmentReadService {
             repository: EmailPgRepo::new(
                 db.clone(),

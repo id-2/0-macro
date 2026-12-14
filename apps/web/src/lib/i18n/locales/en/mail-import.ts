@@ -8,6 +8,9 @@ export default {
   noInbox: 'A Rox inbox is required',
   noInboxDescription:
     'Set up your Rox mailbox above before importing historical mail.',
+  loadingInboxes: 'Loading inboxes',
+  inboxesFailed: 'Could not load destination inboxes.',
+  retryInboxes: 'Retry inboxes',
   archiveFiles: 'EML files',
   limits:
     'Up to 1,000 files, 32 MiB per message and 2 GiB in total. IMAP, MBOX and Proton exports use the archive transfer tool.',
@@ -37,14 +40,16 @@ export default {
   resultCounts:
     '{{imported}} imported · {{failed}} failed · {{pending}} remaining',
   planDetails: {
+    one: '{{count}} message, {{bytes}}. Messages are imported as read and without a star. Equal files remain separate occurrences.',
     other:
-      '{{count}} messages, {{bytes}} bytes. Messages are imported as read and without a star. Equal files remain separate occurrences.',
+      '{{count}} messages, {{bytes}}. Messages are imported as read and without a star. Equal files remain separate occurrences.',
   },
   fallbackDate:
     'The message date is used when available. Otherwise the import date is {{date}}.',
   keepTabOpen:
     'Keep this tab open while uploading. Closing it stops further uploads. You can return and select the remaining files; their contents must match the saved plan.',
   matchedFiles: {
+    one: '{{count}} selected file matches a remaining message ({{pending}} remaining).',
     other: '{{count}} selected files match the {{pending}} remaining messages.',
   },
   failedFilesRemain:
@@ -74,7 +79,7 @@ export default {
   viewImport: 'View import',
   noFiles: 'Select at least one EML file.',
   invalidFiles:
-    'Choose EML files. Other archive formats use the transfer tool.',
+    'Choose non-empty EML files with filenames up to 255 bytes and no control characters. Other archive formats use the transfer tool.',
   tooManyFiles: 'Choose no more than 1,000 EML files per import.',
   fileTooLarge: 'An EML file exceeds the 32 MiB limit.',
   archiveTooLarge: 'The selected files exceed the 2 GiB total limit.',

@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { humanFileSize } from '@core/util/humanFileSize';
 import { Button, ProgressPill, Skeleton } from '@ui';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
@@ -52,7 +53,7 @@ function ImportItems(props: {
   onOpenThread: (id: string) => void;
 }) {
   return (
-    <div class="h-64 min-w-0" aria-label={t('mailImport.files')}>
+    <div class="h-64 min-w-0" role="region" aria-label={t('mailImport.files')}>
       <VList data={props.job.items} style={{ height: '100%' }}>
         {(item) => (
           <div class="flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-4 py-2">
@@ -94,6 +95,8 @@ function ImportItems(props: {
 export function MailImportPanel(props: {
   display: MailImportDisplay;
   inboxes: readonly MailImportInbox[];
+  inboxStatus: 'loading' | 'failed' | 'ready';
+  onRefreshInboxes: () => void;
   jobs: readonly MailImportJob[];
   historyLoading: boolean;
   historyFailed: boolean;
@@ -115,6 +118,10 @@ export function MailImportPanel(props: {
     '';
   const jobDisplay = () =>
     props.display.kind === 'job' ? props.display : undefined;
+  const retryTarget = () =>
+    props.display.kind === 'failed'
+      ? props.display.planTargetLinkId
+      : undefined;
   const busy = () =>
     !['idle', 'failed', 'job'].includes(props.display.kind) ||
     !!jobDisplay()?.busy;
@@ -145,46 +152,70 @@ export function MailImportPanel(props: {
         }}
       />
       <SettingsCard>
-        <Show
-          when={props.inboxes.length > 0}
-          fallback={
-            <SettingsRow
-              label={t('mailImport.noInbox')}
-              description={t('mailImport.noInboxDescription')}
-            />
-          }
-        >
+        <Show when={props.inboxStatus === 'loading'}>
+          <div class="p-4">
+            <Skeleton.Root label={t('mailImport.loadingInboxes')}>
+              <Skeleton.Line size="base" width="3/4" />
+            </Skeleton.Root>
+          </div>
+        </Show>
+        <Show when={props.inboxStatus === 'failed'}>
+          <SettingsRow
+            stackOnNarrow
+            label={<span role="alert">{t('mailImport.inboxesFailed')}</span>}
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={props.onRefreshInboxes}
+            >
+              {t('mailImport.retryInboxes')}
+            </Button>
+          </SettingsRow>
+        </Show>
+        <Show when={props.inboxStatus === 'ready'}>
           <Show
-            when={
-              props.display.kind === 'idle' || props.display.kind === 'failed'
+            when={props.inboxes.length > 0}
+            fallback={
+              <SettingsRow
+                label={t('mailImport.noInbox')}
+                description={t('mailImport.noInboxDescription')}
+              />
             }
           >
-            <SettingsRow
-              stackOnNarrow
-              label={t('mailImport.destination')}
-              description={t('mailImport.inboxAccess')}
+            <Show
+              when={
+                props.display.kind === 'idle' ||
+                (props.display.kind === 'failed' && !retryTarget())
+              }
             >
-              <div class="ph-no-capture min-w-0 w-full @[460px]:w-64">
-                <SettingsSelect
-                  label={t('mailImport.destination')}
-                  options={props.inboxes.map((inbox) => ({
-                    id: inbox.id,
-                    name: inbox.address,
-                  }))}
-                  value={selectedTarget()}
-                  onChange={setTarget}
-                />
-              </div>
-            </SettingsRow>
-            <SettingsRow
-              stackOnNarrow
-              label={t('mailImport.archiveFiles')}
-              description={t('mailImport.limits')}
-            >
-              <Button size="sm" onClick={chooseFiles}>
-                {t('mailImport.chooseFiles')}
-              </Button>
-            </SettingsRow>
+              <SettingsRow
+                stackOnNarrow
+                label={t('mailImport.destination')}
+                description={t('mailImport.inboxAccess')}
+              >
+                <div class="ph-no-capture min-w-0 w-full @[460px]:w-64">
+                  <SettingsSelect
+                    label={t('mailImport.destination')}
+                    options={props.inboxes.map((inbox) => ({
+                      id: inbox.id,
+                      name: inbox.address,
+                    }))}
+                    value={selectedTarget()}
+                    onChange={setTarget}
+                  />
+                </div>
+              </SettingsRow>
+              <SettingsRow
+                stackOnNarrow
+                label={t('mailImport.archiveFiles')}
+                description={t('mailImport.limits')}
+              >
+                <Button size="sm" onClick={chooseFiles}>
+                  {t('mailImport.chooseFiles')}
+                </Button>
+              </SettingsRow>
+            </Show>
           </Show>
         </Show>
         <Switch>
@@ -224,15 +255,31 @@ export function MailImportPanel(props: {
               <SettingsRow
                 stackOnNarrow
                 label={<span role="alert">{failureText(state().failure)}</span>}
+                description={
+                  retryTarget()
+                    ? (props.inboxes.find((inbox) => inbox.id === retryTarget())
+                        ?.address ?? t('mailImport.destinationUnavailable'))
+                    : undefined
+                }
               >
-                <Show when={state().retryPlan}>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={props.onRetryPlan}
-                  >
-                    {t('mailImport.retryPlan')}
-                  </Button>
+                <Show when={retryTarget()}>
+                  <div class="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={
+                        !props.inboxes.some(
+                          (inbox) => inbox.id === retryTarget()
+                        )
+                      }
+                      onClick={props.onRetryPlan}
+                    >
+                      {t('mailImport.retryPlan')}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={props.onReset}>
+                      {t('mailImport.closeDetails')}
+                    </Button>
+                  </div>
                 </Show>
               </SettingsRow>
             )}
@@ -281,7 +328,7 @@ export function MailImportPanel(props: {
                       <p>
                         {t('mailImport.planDetails', {
                           count: progress().total,
-                          bytes: progress().bytes,
+                          bytes: humanFileSize(progress().bytes, false),
                         })}
                       </p>
                       <p>{t('mailImport.inboxAccess')}</p>

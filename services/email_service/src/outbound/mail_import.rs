@@ -1,5 +1,5 @@
 //! Historical archive adapters. No provider gateway or live projection effects.
-use super::mime::{self, MimeSource};
+use super::mime::{self, MimeLimits, MimeSource};
 use chrono::{DateTime, Utc};
 use email_core::mail_import::{
     ImportError, ImportObject, ImportParser, ImportStorage, ParsedImport, models::ImportEntry,
@@ -21,7 +21,9 @@ impl ImportParser for ImportMimeParser {
         let headers_end = bytes
             .windows(4)
             .position(|bytes| bytes == b"\r\n\r\n")
-            .or_else(|| bytes.windows(2).position(|bytes| bytes == b"\n\n"));
+            .into_iter()
+            .chain(bytes.windows(2).position(|bytes| bytes == b"\n\n"))
+            .min();
         if headers_end.is_none_or(|end| end == 0 || end > 256 * 1024) {
             return Err(ImportError::Invalid(
                 "a bounded RFC 5322 header block is required",
@@ -55,6 +57,10 @@ impl ImportParser for ImportMimeParser {
             },
             bytes,
             true,
+            Some(MimeLimits {
+                max_parts: 1024,
+                max_decoded_attachment_bytes: 64 * 1024 * 1024,
+            }),
         )
         .map_err(|_| ImportError::Invalid("message MIME is invalid or exceeds parsing limits"))?;
         // EML has no IMAP INTERNALDATE sidecar by default. Retain its Date

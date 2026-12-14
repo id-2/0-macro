@@ -15,7 +15,10 @@ conflicts. The manifest accepts 1–1000 occurrences, at most 32 MiB per message
 MIME parsing bounds headers to 256 KiB, possible delimiter lines to 1024,
 traversal to 1024 parts/32 levels, decoded attachments to 64 MiB and recipients
 to 1000. The delimiter preflight is conservative: a text body with more than
-1024 lines starting `--` is rejected too. Folders are validated source-path
+1024 lines starting `--` is rejected too. Header bounds use the first blank line,
+including archives whose headers and body use different line endings. The
+part-count and decoded-attachment budgets apply only to archive uploads; IMAP
+sync keeps its existing depth limit and parsing behavior. Folders are validated source-path
 provenance. This stage does not create or
 rename destination folders, preserve a provider's conversation grouping, or
 provision a mail host. Existing first-party sending, incoming delivery and
@@ -41,11 +44,21 @@ its report may contain both imported and failed occurrences. A corrected
 permanent failure needs a new manifest. Cancelling stops further commits and
 retains mail already imported.
 
+SHA-256 checks, MIME decoding and attachment hashing run on a blocking worker,
+outside the async request executor. Each service instance admits at most two
+uploads through parsing, object storage and commit; excess requests receive a
+retryable `busy` response. The worker owns its permit and bytes, so cancelling
+the HTTP request does not admit more work while that parser is still running.
+Terminal retries also verify their supplied bytes on the bounded worker.
+
 ## Authorization and ownership
 
 The email domain owns import policy (`authorize_target`) and state transitions. `EmailPgRepo`
 rechecks direct owner, `ROX` provider and non-removing inbox state under the
 link/job locks before mutations. Delegated/shared read access cannot import.
+Malformed JSON, invalid path parameters and body-limit rejections use the same
+bounded JSON error envelope as domain failures; provider errors and request
+contents are not reflected in these responses.
 The immutable occurrence ledger is checked before calling the existing message
 upsert, which would otherwise overwrite flags and body on conflict.
 
@@ -65,9 +78,13 @@ requires every reservation to exist, remain in the future and have no cleanup
 lease; a missing or previously leased reservation is unsafe. A delayed cleaner
 for an earlier attempt cannot touch a new attempt's keys.
 
-The commit locks the inbox before the job, repeats owner/state checks, then
-atomically writes the message/thread, source and attachment references, and
-receipt. Successful commits remove staging reservations so worker polls do not scan
+The commit locks the inbox before the job, repeats owner/state and reservation
+checks, then atomically writes email address facts, the message/thread, source
+and attachment references, and receipt. The inbox uses `FOR NO KEY UPDATE`:
+lifecycle writes remain excluded while concurrent contact inserts can acquire
+their foreign-key `KEY SHARE` locks. Contact changes roll back with the message,
+and rejected commits do not create contacts or fill their names. Successful
+commits remove staging reservations so worker polls do not scan
 live archives. The source row retains the bounded attachment-key list because
 FK cascades may delete attachment rows first. A trigger on this new source table
 re-enqueues the original and attachment keys when the message is deleted;
@@ -76,7 +93,9 @@ attempts keep their delayed reservations and become collectible. MIME bytes are 
 
 SQL reads are scoped by owner/job/occurrence, bounded by 20 recent jobs and
 1000 items per job, with a 15-second statement timeout and a 5-second lock
-wait. The additive migration uses a 1-second DDL lock timeout; it neither
+wait. Get/list responses read the job and its occurrence receipts in one
+read-only repeatable-read snapshot, so concurrent completion or deletion cannot
+mix states from different points in time. The additive migration uses a 1-second DDL lock timeout; it neither
 rewrites historical email tables nor changes existing rows.
 
 ## Validation boundaries
@@ -84,9 +103,14 @@ rewrites historical email tables nor changes existing rows.
 Repository regressions extend `email_pg_repo/test/all_mail.rs`: owner fences,
 manifest retries, ordinary All Mail visibility, atomic blob references, local
 flag preservation, deletion tombstones, pause/cancel/completion, cleanup races,
-removal fences, and permanent versus retryable failure accounting. MIME tests
+live-original cleanup protection, removal fences, contact rollback, concurrent
+contact foreign-key inserts, consistent get/list snapshots, and permanent versus retryable failure accounting. MIME tests
 extend the existing IMAP MIME test file because both adapters share the same
-neutral parser. Core tests cover bounded manifests and terminal transitions.
+neutral parser. They cover the exact 1024/1025 boundary-line threshold, mixed
+header/body line endings, date fallbacks and unchanged IMAP part handling.
+Core tests cover bounded manifests, terminal transitions and bounded blocking
+parsing whose permit survives request cancellation. API tests cover the personal
+session guard and bounded JSON rejection responses.
 
 A complete production rollout additionally requires the service's ordinary
 build/database gates and infrastructure configuration. This module adds no

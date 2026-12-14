@@ -4,7 +4,10 @@ use crate::api::context::{ApiContext, AuthorizationService};
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path, State},
+    extract::{
+        DefaultBodyLimit, Path, State,
+        rejection::{BytesRejection, JsonRejection, PathRejection},
+    },
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post, put},
@@ -47,6 +50,32 @@ pub(crate) struct ImportApiError(ImportError);
 impl From<ImportError> for ImportApiError {
     fn from(error: ImportError) -> Self {
         Self(error)
+    }
+}
+
+impl From<JsonRejection> for ImportApiError {
+    fn from(error: JsonRejection) -> Self {
+        if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            Self(ImportError::TooLarge)
+        } else {
+            Self(ImportError::Invalid("invalid JSON request"))
+        }
+    }
+}
+
+impl From<PathRejection> for ImportApiError {
+    fn from(_: PathRejection) -> Self {
+        Self(ImportError::Invalid("invalid import path"))
+    }
+}
+
+impl From<BytesRejection> for ImportApiError {
+    fn from(error: BytesRejection) -> Self {
+        if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            Self(ImportError::TooLarge)
+        } else {
+            Self(ImportError::Invalid("invalid message body"))
+        }
     }
 }
 
@@ -121,14 +150,16 @@ pub(crate) fn require_owner_session(
         (status = 503, body = ImportErrorResponse)
     )
 )]
-#[tracing::instrument(skip_all, fields(import_id = %body.id))]
+#[tracing::instrument(skip_all, fields(import_id))]
 pub(crate) async fn create(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
     headers: HeaderMap,
-    Json(body): Json<CreateImport>,
+    body: Result<Json<CreateImport>, JsonRejection>,
 ) -> Result<Json<ImportJob>, ImportApiError> {
     require_owner_session(&authorization.authorization, &headers)?;
+    let Json(body) = body?;
+    tracing::Span::current().record("import_id", tracing::field::display(body.id));
     Ok(Json(
         ctx.mail_imports
             .create(&authorization.authorization.rox_user_id, &body)
@@ -173,14 +204,16 @@ pub(crate) async fn list(
         (status = 503, body = ImportErrorResponse)
     )
 )]
-#[tracing::instrument(skip_all, fields(import_id = %id))]
+#[tracing::instrument(skip_all, fields(import_id))]
 pub(crate) async fn get_job(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
     headers: HeaderMap,
-    Path(id): Path<Uuid>,
+    path: Result<Path<Uuid>, PathRejection>,
 ) -> Result<Json<ImportJob>, ImportApiError> {
     require_owner_session(&authorization.authorization, &headers)?;
+    let Path(id) = path?;
+    tracing::Span::current().record("import_id", tracing::field::display(id));
     Ok(Json(
         ctx.mail_imports
             .get(&authorization.authorization.rox_user_id, id)
@@ -202,15 +235,18 @@ pub(crate) async fn get_job(
         (status = 503, body = ImportErrorResponse)
     )
 )]
-#[tracing::instrument(skip_all, fields(import_id = %id))]
+#[tracing::instrument(skip_all, fields(import_id))]
 pub(crate) async fn control(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
     headers: HeaderMap,
-    Path(id): Path<Uuid>,
-    Json(body): Json<ImportControl>,
+    path: Result<Path<Uuid>, PathRejection>,
+    body: Result<Json<ImportControl>, JsonRejection>,
 ) -> Result<Json<ImportJob>, ImportApiError> {
     require_owner_session(&authorization.authorization, &headers)?;
+    let Path(id) = path?;
+    let Json(body) = body?;
+    tracing::Span::current().record("import_id", tracing::field::display(id));
     Ok(Json(
         ctx.mail_imports
             .control(&authorization.authorization.rox_user_id, id, body.action)
@@ -237,22 +273,26 @@ pub(crate) async fn control(
         (status = 503, body = ImportErrorResponse)
     )
 )]
-#[tracing::instrument(skip_all, fields(import_id = %id, import_bytes = body.len()))]
+#[tracing::instrument(skip_all, fields(import_id, import_bytes))]
 pub(crate) async fn upload(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
     headers: HeaderMap,
-    Path((id, key)): Path<(Uuid, String)>,
-    body: Bytes,
+    path: Result<Path<(Uuid, String)>, PathRejection>,
+    body: Result<Bytes, BytesRejection>,
 ) -> Result<Json<ImportJob>, ImportApiError> {
     require_owner_session(&authorization.authorization, &headers)?;
+    let Path((id, key)) = path?;
+    let body = body?;
+    tracing::Span::current().record("import_id", tracing::field::display(id));
+    tracing::Span::current().record("import_bytes", body.len());
     Ok(Json(
         ctx.mail_imports
             .upload(
                 &authorization.authorization.rox_user_id,
                 id,
                 &key,
-                body.to_vec(),
+                Vec::from(body),
             )
             .await?,
     ))

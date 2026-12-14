@@ -7,7 +7,7 @@ use email_types::service::message::Message;
 use models::*;
 use rox_user_id::user_id::RoxUserIdStr;
 use sha2::{Digest, Sha256};
-use std::{collections::HashSet, future::Future, time::Duration};
+use std::{collections::HashSet, future::Future, sync::Arc, time::Duration};
 use uuid::Uuid;
 
 pub const MAX_IMPORT_ENTRIES: usize = 1000;
@@ -15,6 +15,7 @@ pub const MAX_IMPORT_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_IMPORT_TOTAL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_IMPORT_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
 pub const IMPORT_LIST_LIMIT: i64 = 20;
+const MAX_CONCURRENT_IMPORT_UPLOADS: usize = 2;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImportError {
@@ -117,7 +118,10 @@ pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
             return Err(ImportError::Invalid("sha256 must be lowercase hexadecimal"));
         }
         let entry_size = usize::try_from(entry.size).map_err(|_| ImportError::TooLarge)?;
-        if entry_size == 0 || entry_size > MAX_IMPORT_MESSAGE_BYTES {
+        if entry_size == 0 {
+            return Err(ImportError::Invalid("messages must not be empty"));
+        }
+        if entry_size > MAX_IMPORT_MESSAGE_BYTES {
             return Err(ImportError::TooLarge);
         }
         size = size.checked_add(entry.size).ok_or(ImportError::TooLarge)?;
@@ -254,11 +258,21 @@ pub trait ImportStorage: Send + Sync + 'static {
 }
 
 pub struct MailImportService<R, P, S> {
-    pub repository: R,
-    pub parser: P,
-    pub storage: S,
+    repository: R,
+    parser: Arc<P>,
+    storage: S,
+    uploads: Arc<tokio::sync::Semaphore>,
 }
 impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R, P, S> {
+    pub fn new(repository: R, parser: P, storage: S) -> Self {
+        Self {
+            repository,
+            parser: Arc::new(parser),
+            storage,
+            uploads: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_IMPORT_UPLOADS)),
+        }
+    }
+
     pub async fn create(
         &self,
         actor: &RoxUserIdStr<'static>,
@@ -302,14 +316,18 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
             item.state,
             ImportItemState::Imported | ImportItemState::Failed
         ) {
-            if bytes.len() > MAX_IMPORT_MESSAGE_BYTES {
-                return Err(ImportError::TooLarge);
-            }
-            if usize::try_from(item.entry.size).map_err(|_| ImportError::TooLarge)? != bytes.len()
-                || format!("{:x}", Sha256::digest(&bytes)) != item.entry.sha256
-            {
-                return Err(ImportError::Integrity);
-            }
+            let entry = item.entry.clone();
+            let permit = self
+                .uploads
+                .clone()
+                .try_acquire_owned()
+                .map_err(|_| ImportError::Busy)?;
+            tokio::task::spawn_blocking(move || {
+                let _permit = permit;
+                verify_bytes(&entry, &bytes)
+            })
+            .await
+            .map_err(|_| ImportError::Infrastructure)??;
             // A lost HTTP response or a later user edit must never run the writer again.
             return Ok(job);
         }
@@ -343,28 +361,30 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
         entry: &ImportEntry,
         bytes: Vec<u8>,
     ) -> Result<ImportJob, ImportError> {
-        if bytes.len() > MAX_IMPORT_MESSAGE_BYTES {
-            return Err(ImportError::TooLarge);
-        }
-        if usize::try_from(entry.size).map_err(|_| ImportError::TooLarge)? != bytes.len()
-            || format!("{:x}", Sha256::digest(&bytes)) != entry.sha256
-        {
-            return Err(ImportError::Integrity);
-        }
-        let parsed = self.parser.parse(
-            job.target_link_id,
-            job.id,
-            entry,
-            job.fallback_received_at,
-            &bytes,
-        )?;
-        // Fresh attempt identity means a delayed garbage collector from an
-        // earlier attempt can never delete this upload's objects.
-        let attempt = rox_uuid::generate_uuid_v7();
-        let mut objects = vec![object(job.id, &entry.key, attempt, None, bytes)?];
-        for (part, bytes) in parsed.attachments {
-            objects.push(object(job.id, &entry.key, attempt, Some(part), bytes)?);
-        }
+        // Own the bytes and permit on the blocking worker. Cancelling the HTTP
+        // future cannot free a slot while its MIME parsing is still running.
+        let permit = self
+            .uploads
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| ImportError::Busy)?;
+        let parser = self.parser.clone();
+        let work_entry = entry.clone();
+        let (target, id, fallback) = (job.target_link_id, job.id, job.fallback_received_at);
+        let (message, objects, _permit) = tokio::task::spawn_blocking(move || {
+            verify_bytes(&work_entry, &bytes)?;
+            let parsed = parser.parse(target, id, &work_entry, fallback, &bytes)?;
+            // Fresh attempt identity keeps an earlier attempt's delayed
+            // garbage collector away from this upload's objects.
+            let attempt = rox_uuid::generate_uuid_v7();
+            let mut objects = vec![object(id, &work_entry.key, attempt, None, bytes)?];
+            for (part, bytes) in parsed.attachments {
+                objects.push(object(id, &work_entry.key, attempt, Some(part), bytes)?);
+            }
+            Ok::<_, ImportError>((parsed.message, objects, permit))
+        })
+        .await
+        .map_err(|_| ImportError::Infrastructure)??;
         let references: Vec<_> = objects
             .iter()
             .map(|object| object.reference.clone())
@@ -387,9 +407,21 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
         .await
         .map_err(|_| ImportError::Infrastructure)??;
         self.repository
-            .commit(actor, job.id, &entry.key, parsed.message, &references)
+            .commit(actor, job.id, &entry.key, message, &references)
             .await
     }
+}
+
+fn verify_bytes(entry: &ImportEntry, bytes: &[u8]) -> Result<(), ImportError> {
+    if bytes.len() > MAX_IMPORT_MESSAGE_BYTES {
+        return Err(ImportError::TooLarge);
+    }
+    if usize::try_from(entry.size).map_err(|_| ImportError::TooLarge)? != bytes.len()
+        || format!("{:x}", Sha256::digest(bytes)) != entry.sha256
+    {
+        return Err(ImportError::Integrity);
+    }
+    Ok(())
 }
 
 fn object(

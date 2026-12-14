@@ -35,6 +35,9 @@ fn historical_import_requires_a_personal_non_program_session() -> anyhow::Result
         assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
     }
     user.origin = CredentialOrigin::Session;
+    user.agent_id = Some(uuid::Uuid::now_v7().to_string().parse()?);
+    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    user.agent_id = None;
     user.routine_id = Some(uuid::Uuid::now_v7());
     assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
     user.routine_id = None;
@@ -43,6 +46,110 @@ fn historical_import_requires_a_personal_non_program_session() -> anyhow::Result
     user.artifact_id = None;
     headers.insert("x-macro-code-execution", "true".parse()?);
     assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    Ok(())
+}
+
+#[tokio::test]
+async fn historical_import_extractor_failures_keep_the_bounded_json_contract() -> anyhow::Result<()>
+{
+    use super::email::imports::ImportApiError;
+    use axum::{
+        Json,
+        body::Bytes,
+        extract::{
+            DefaultBodyLimit, Path,
+            rejection::{BytesRejection, JsonRejection, PathRejection},
+        },
+        http::Method,
+        routing::{post, put},
+    };
+    use email_core::mail_import::models::ImportControl;
+
+    async fn json_body(
+        body: Result<Json<ImportControl>, JsonRejection>,
+    ) -> Result<(), ImportApiError> {
+        let _ = body?;
+        Ok(())
+    }
+    async fn path(path: Result<Path<uuid::Uuid>, PathRejection>) -> Result<(), ImportApiError> {
+        let _ = path?;
+        Ok(())
+    }
+    async fn bytes(body: Result<Bytes, BytesRejection>) -> Result<(), ImportApiError> {
+        let _ = body?;
+        Ok(())
+    }
+    let app = Router::new()
+        .route("/control", post(json_body).layer(DefaultBodyLimit::max(64)))
+        .route("/job/{id}", get(path))
+        .route("/upload", put(bytes).layer(DefaultBodyLimit::max(4)));
+    for (method, path, content_type, body, status, code) in [
+        (
+            Method::POST,
+            "/control",
+            Some("application/json"),
+            b"{".to_vec(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::POST,
+            "/control",
+            Some("application/json"),
+            br#"{"action":"do-not-reflect"}"#.to_vec(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::POST,
+            "/control",
+            None,
+            br#"{"action":"start"}"#.to_vec(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::POST,
+            "/control",
+            Some("application/json"),
+            vec![b' '; 65],
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "too_large",
+        ),
+        (
+            Method::GET,
+            "/job/not-a-uuid",
+            None,
+            Vec::new(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::PUT,
+            "/upload",
+            Some("application/octet-stream"),
+            vec![0; 5],
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "too_large",
+        ),
+    ] {
+        let mut request = Request::builder().method(method).uri(path);
+        if let Some(content_type) = content_type {
+            request = request.header("content-type", content_type);
+        }
+        let response = app.clone().oneshot(request.body(Body::from(body))?).await?;
+        assert_eq!(response.status(), status);
+        assert_eq!(response.headers()["content-type"], "application/json");
+        let body = axum::body::to_bytes(response.into_body(), 1024).await?;
+        let json: serde_json::Value = serde_json::from_slice(&body)?;
+        assert_eq!(json["code"], code);
+        assert!(
+            json["message"]
+                .as_str()
+                .is_some_and(|text| text.len() <= 128)
+        );
+        assert!(!String::from_utf8_lossy(&body).contains("do-not-reflect"));
+    }
     Ok(())
 }
 

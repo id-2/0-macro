@@ -20,6 +20,9 @@ arrivals or alter existing destination folders. */
   key: string;
   received_at?: ImportEntryReceivedAt;
   sha256: string;
-  /** @minimum 0 */
+  /**
+   * @minimum 1
+   * @maximum 33554432
+   */
   size: number;
 }

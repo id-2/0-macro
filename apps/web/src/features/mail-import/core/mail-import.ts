@@ -61,7 +61,16 @@ export function validateMailFiles(
 ): MailImportFailure | undefined {
   if (files.length === 0) return 'no-files';
   if (files.length > MAX_EML_FILES) return 'too-many-files';
-  if (files.some((file) => !file.name.toLowerCase().endsWith('.eml')))
+  if (
+    files.some(
+      (file) =>
+        !file.name.toLowerCase().endsWith('.eml') ||
+        new TextEncoder().encode(file.name).byteLength > 255 ||
+        /\p{Cc}/u.test(file.name) ||
+        !Number.isSafeInteger(file.size) ||
+        file.size <= 0
+    )
+  )
     return 'invalid-files';
   if (files.some((file) => file.size > MAX_EML_BYTES)) return 'file-too-large';
   if (files.reduce((bytes, file) => bytes + file.size, 0) > MAX_ARCHIVE_BYTES)

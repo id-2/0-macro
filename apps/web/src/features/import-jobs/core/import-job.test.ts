@@ -254,6 +254,23 @@ describe('historical mail import planning', () => {
     ).toBe('archive-too-large');
   });
 
+  it('rejects empty content and filenames the service cannot accept', () => {
+    for (const file of [
+      { name: 'empty.eml', size: 0 },
+      { name: 'bad\u0001.eml', size: 1 },
+      { name: 'bad\u0085.eml', size: 1 },
+      { name: `${'a'.repeat(252)}.eml`, size: 1 },
+      { name: `${'Ж'.repeat(126)}.eml`, size: 1 },
+    ])
+      expect(validateMailFiles([file])).toBe('invalid-files');
+    expect(
+      validateMailFiles([{ name: `${'a'.repeat(251)}.eml`, size: 1 }])
+    ).toBeUndefined();
+    expect(
+      validateMailFiles([{ name: `${'Ж'.repeat(125)}.eml`, size: 1 }])
+    ).toBeUndefined();
+  });
+
   it('matches each pending occurrence once by both content hash and size', () => {
     const job: MailImportJob = {
       id: 'job',
