@@ -12,7 +12,7 @@ import { type DisplacedText, replayListInsertions } from './list-insertion';
 export type RecoveredListEdit = { local: string; incoming: string };
 export type ListEditHistory = Map<
   string,
-  { id: ContainerID; version: Frontiers }
+  { id: ContainerID; version: Frontiers; inserted?: number }
 >;
 
 function stableId(node: LoroMap) {
@@ -81,7 +81,10 @@ export function observeListEdits(
   function rememberLocalEdits(batch: LoroEventBatch) {
     // A replay is still this writer's text. Track its new container if a
     // peer moves the item again before receiving the recovered insertion.
-    if (batch.origin !== 'to-loro' && batch.origin !== 'list-insertion') return;
+    const authored =
+      batch.origin === 'to-loro' || batch.origin === 'list-insertion';
+    // Loro uses this origin for both Undo and Redo.
+    const historic = batch.origin === 'undo';
     for (const event of batch.events) {
       if (
         event.diff.type !== 'text' ||
@@ -91,7 +94,41 @@ export function observeListEdits(
       const text = doc.getContainerById(event.target);
       if (!(text instanceof LoroText)) continue;
       const key = listTextKey(text);
-      if (key) edits.set(key, { id: event.target, version: batch.to });
+      if (!key) continue;
+      const prior = edits.get(key);
+      if (!authored && !historic) {
+        // An untracked local edit can also be undone; its deletion must
+        // never cancel the accounting for an earlier authored insertion.
+        if (prior) prior.inserted = undefined;
+        continue;
+      }
+      // Count only a known history of our own insertions, in the UTF-16
+      // units used by Loro events. Remote insertions never enter this count.
+      // Mixed edits remain a conservative copy instead of guessing ownership.
+      let inserted = prior?.id === event.target ? prior.inserted : 0;
+      // A remount can start observing inside an older Undo group. A mixed
+      // reversal may restore unseen edits, so its net length proves nothing.
+      if (
+        historic &&
+        event.diff.diff.some((part) => part.insert) &&
+        event.diff.diff.some((part) => part.delete)
+      )
+        inserted = undefined;
+      for (const part of event.diff.diff) {
+        if (part.delete)
+          inserted =
+            historic && inserted !== undefined
+              ? inserted - part.delete
+              : undefined;
+        if (part.insert && inserted !== undefined)
+          inserted += part.insert.length;
+      }
+      if (inserted === 0) {
+        edits.delete(key);
+        continue;
+      }
+      if (inserted !== undefined && inserted < 0) inserted = undefined;
+      edits.set(key, { id: event.target, version: batch.to, inserted });
     }
   }
 

@@ -340,12 +340,17 @@ copy the text manually. Each **Dismiss this copy** action removes one notice.
 Viewing, copying and dismissing never write to the shared document.
 
 This is a temporary copy in the editing pane. Copy before closing the pane,
-switching accounts or losing edit access. It covers concurrent replacement
-of text in a list item, including text inside links and comment marks,
+opening History, switching accounts or losing edit access. It covers concurrent
+replacement of text in a list item, including text inside links and comment marks,
 when both the item and text node IDs survive.
 Deleting the item, replacing its IDs or reopening the document does not
-produce a recovery notice. Resetting the live document or previewing history
-clears visible notices and cancels queued writes from the previous instance.
+produce a recovery notice. Resetting the live document clears visible notices
+and cancels queued writes from the previous instance. Opening History, including
+its **Current version** preview, clears recovery notices and stops that pane's
+recovery observer, cancelling its queued replays. The live editor stays mounted
+and continues receiving remote updates. Closing History starts a new recovery
+observer for subsequent local edits; it does not revive earlier notices or
+queued replays.
 
 ## Images in lists
 
@@ -454,8 +459,10 @@ Results use 15 significant digits. Use the results for approximate
 comparisons. Renaming an input field requires updating the formula.
 
 Combine up to twelve conditions with **all** or **any** in addition to tag
-and text search. Greater and less comparisons use numeric values or dates
-in YYYY-MM-DD format. Use **Apply to view** to preview changes locally.
+and text search. Greater and less comparisons accept numbers for numeric
+properties and calculations, or YYYY-MM-DD values for date properties.
+Text and tag conditions do not support those comparisons.
+Use **Apply to view** to preview changes locally.
 Save or update the named view to share up to eight calculated columns and
 the conditions. Opening a shared view does not write derived values back
 to the blocks. Tables and galleries can group or sort by a calculation.

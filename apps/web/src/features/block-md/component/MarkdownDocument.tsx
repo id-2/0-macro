@@ -43,7 +43,7 @@ import {
   createMarkdownDocumentState,
   type MarkdownDocumentState,
 } from '../context/markdown-document-state';
-import { HistoryProvider } from '../history/HistoryContext';
+import { HistoryProvider, useHistory } from '../history/HistoryContext';
 import { HistoryWorkspace } from '../history/HistoryWorkspace';
 import { stampLoroSnapshotState } from '../observability';
 import type { MarkdownDocumentKind, MarkdownDocumentSource } from '../types';
@@ -466,11 +466,15 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
 
 function ListRecoveryForViewer(props: { manager: MarkdownLoroManager }) {
   const { kind, documentSource, permissions } = useMarkdownDocument();
+  // History keeps the live editor mounted. Only the recovery observer
+  // must stop, so its queued replay cannot write behind the preview.
+  const history = useHistory();
   const viewer = useUserId();
   const isAuthenticated = useIsAuthenticated();
   return (
     <Show
       when={
+        !history.isOpen() &&
         kind() === 'document' &&
         documentSource().type === 'sync' &&
         permissions.canEdit() &&
@@ -483,6 +487,7 @@ function ListRecoveryForViewer(props: { manager: MarkdownLoroManager }) {
         <ListEditRecovery
           manager={props.manager}
           canReplay={() =>
+            !history.isOpen() &&
             viewer() === activeViewer &&
             isAuthenticated() === true &&
             permissions.canEdit() === true &&

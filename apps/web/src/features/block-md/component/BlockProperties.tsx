@@ -5,6 +5,7 @@ import {
   type BlockData,
   type Field,
   MAX_BLOCK_FIELDS,
+  MAX_BLOCK_TAGS,
   MAX_TAG_TEMPLATES,
   splitTags,
   validateBlockData,
@@ -35,10 +36,12 @@ export function BlockProperties(props: {
   onMount(() => first?.focus());
 
   function applyTags(value: string) {
-    const next = withTemplates(
-      { tags: splitTags(value), fields: fields() },
-      workspace.templates
-    );
+    const tags = splitTags(value);
+    if (tags.length > Math.max(MAX_BLOCK_TAGS, data.tags.length)) {
+      setError(t('markdownEditor.wsTagLimit'));
+      return false;
+    }
+    const next = withTemplates({ tags, fields: fields() }, workspace.templates);
     const overflow =
       next.fields.length > Math.max(MAX_BLOCK_FIELDS, data.fields.length);
     setTemplateOverflow(overflow);
@@ -58,6 +61,10 @@ export function BlockProperties(props: {
   function save() {
     if (templateOverflow() && !applyTags(names())) return;
     const tags = splitTags(names());
+    if (tags.length > Math.max(MAX_BLOCK_TAGS, data.tags.length)) {
+      setError(t('markdownEditor.wsTagLimit'));
+      return;
+    }
     const value = validateBlockData({ tags, fields: fields() }, data);
     if (!value || (remember() && !tags.length)) {
       setError(t('markdownEditor.wsInvalid'));

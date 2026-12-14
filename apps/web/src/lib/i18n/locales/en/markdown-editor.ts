@@ -3,7 +3,7 @@ export default {
   rulesCalculations: 'Calculated columns',
   rulesAddFormula: 'Add calculation',
   rulesHelp:
-    'Use numeric fields in braces, parentheses and + - * /. A dash means a missing number or an undefined result. Calculations never overwrite fields.',
+    'Reference numeric fields in braces; use parentheses and +, -, *, / to combine them. A dash means a missing number or an undefined result. Calculations never overwrite fields.',
   rulesName: 'Column name',
   rulesExpression: 'Formula',
   rulesExample: '{Price} * {Quantity}',
@@ -83,6 +83,7 @@ export default {
   wsChanged:
     'Data changed or the block is unavailable. Reopen to review the latest version.',
   wsInvalid: 'Check the field values and use unique names.',
+  wsTagLimit: 'Tag limit reached. Remove tags before adding more.',
   wsFieldLimit:
     'A block can have at most 64 fields. Remove fields or tags before applying this template.',
   wsViewLimit:

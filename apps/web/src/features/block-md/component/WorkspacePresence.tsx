@@ -10,6 +10,7 @@ import {
   Show,
   useContext,
 } from 'solid-js';
+import { AI_AUTHOR_PREFIX } from '../history/utils';
 
 export const WorkspaceConnection =
   createContext<Accessor<SyncSourceStatus | undefined>>();
@@ -30,7 +31,11 @@ export function WorkspacePresence(props: { editor: LexicalEditor }) {
       user: { userId },
     } of documentParticipants(props.editor)) {
       if (!userId) continue;
-      const agent = isBotPrincipalId(userId) || userId.startsWith('ai|');
+      // AI writers use the same label contract as the remote cursor overlay.
+      const agent =
+        isBotPrincipalId(userId) ||
+        userId.startsWith(AI_AUTHOR_PREFIX) ||
+        userId.endsWith('(AI)');
       (agent ? agents : people).add(userId);
     }
     return { people: people.size, agents: agents.size };

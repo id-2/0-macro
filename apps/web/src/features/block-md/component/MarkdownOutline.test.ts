@@ -1436,6 +1436,77 @@ it('isolates corrupt notes and refuses ambiguous source ids or replacement of un
 });
 
 describe('outline and workspace review regressions', () => {
+  it.each(['bullet', 'number', 'check'] as const)(
+    'indents and outdents the first %s item with its complete subtree',
+    (kind) => {
+      const editor = createEditor({ nodes: [ListNode, ListItemNode] });
+      const items: ListItemNode[] = [];
+      editor.update(
+        () => {
+          for (const [index, label] of [
+            'parent',
+            'child',
+            'grandchild',
+            'after',
+          ].entries()) {
+            const item = $createListItemNode(index % 2 === 0).append(
+              $createTextNode(label)
+            );
+            $setId(item, label);
+            items.push(item);
+          }
+          $getRoot().append($createListNode(kind).append(...items));
+          items[1].setIndent(1);
+          items[2].setIndent(2);
+        },
+        { discrete: true }
+      );
+      const state = () => editor.getEditorState().read($readBlockOutline);
+      const indents = () =>
+        editor
+          .getEditorState()
+          .read(() => items.map((item) => item.getIndent()));
+      const flags = () =>
+        editor
+          .getEditorState()
+          .read(() => items.map((item) => item.getChecked()));
+      const before = state().map((row) => [row.id, row.text]);
+      const snapshot = editor.getEditorState().toJSON();
+      const checked = flags();
+      expect(state().map((row) => row.depth)).toEqual([0, 1, 2, 0]);
+      expect(indents()).toEqual([0, 1, 2, 0]);
+      expect(
+        editor.getEditorState().read(() => $outlineOptions(state()[0])?.indent)
+      ).toBe(true);
+      for (const [direction, expected] of [
+        ['indent', [1, 2, 3, 0]],
+        ['indent', [2, 3, 4, 0]],
+        ['outdent', [1, 2, 3, 0]],
+        ['outdent', [0, 1, 2, 0]],
+      ] as const) {
+        expect(
+          applyOutlineChange(editor, () => true, {
+            type: 'move',
+            row: state()[0],
+            direction,
+          })
+        ).toBe(true);
+        // The outline hides empty wrappers with no preceding parent. Physical
+        // indentation, not its normalized display depth, proves the move.
+        expect(indents()).toEqual(expected);
+        expect(state().map((row) => row.depth)).toEqual([0, 1, 2, 0]);
+        expect(state().map((row) => [row.id, row.text])).toEqual(before);
+        expect(flags()).toEqual(checked);
+        expect(
+          editor
+            .getEditorState()
+            .read(() => items.every((item) => item.isAttached()))
+        ).toBe(true);
+      }
+      expect(editor.getEditorState().toJSON()).toEqual(snapshot);
+    }
+  );
+
   it('moves a peer above the previous nested subtree without separating its child', () => {
     const editor = createEditor({ nodes: [ListNode, ListItemNode] });
     editor.update(

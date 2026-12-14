@@ -66,6 +66,16 @@ export function BlockRuleEditor(props: {
   );
   const [active, setActive] = createSignal(0);
   const [error, setError] = createSignal(false);
+  const formulaNames: HTMLInputElement[] = [];
+  const conditionColumns: HTMLSelectElement[] = [];
+  let addFormulaButton: HTMLButtonElement | undefined;
+  let addConditionButton: HTMLButtonElement | undefined;
+  function focusControl(control: () => HTMLElement | undefined) {
+    queueMicrotask(() => {
+      const element = control();
+      if (element?.isConnected) element.focus();
+    });
+  }
   const columns = createMemo(() => [
     { key: 'text', label: t('markdownEditor.viewBlock') },
     { key: 'tag', label: t('markdownEditor.viewFirstTag') },
@@ -88,6 +98,7 @@ export function BlockRuleEditor(props: {
     index: number,
     values: Partial<BlockRules['formulas'][number]>
   ) {
+    setError(false);
     setFormulas((list) =>
       list.map((item, i) => (i === index ? { ...item, ...values } : item))
     );
@@ -96,6 +107,7 @@ export function BlockRuleEditor(props: {
     index: number,
     values: Partial<BlockRules['conditions'][number]>
   ) {
+    setError(false);
     setConditions((list) =>
       list.map((item, i) => (i === index ? { ...item, ...values } : item))
     );
@@ -136,15 +148,21 @@ export function BlockRuleEditor(props: {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-medium">{t('markdownEditor.rulesCalculations')}</h3>
           <Button
+            ref={(element) => {
+              addFormulaButton = element;
+            }}
             size="sm"
             variant="secondary"
             disabled={formulas().length >= MAX_FORMULAS}
             onClick={() => {
-              setActive(formulas().length);
+              const index = formulas().length;
+              setError(false);
+              setActive(index);
               setFormulas((v) => [
                 ...v,
                 { id: 'draft:' + sequence++, name: '', expression: '' },
               ]);
+              focusControl(() => formulaNames[index]);
             }}
           >
             {t('markdownEditor.rulesAddFormula')}
@@ -158,6 +176,9 @@ export function BlockRuleEditor(props: {
             <div class="flex flex-wrap items-center gap-2">
               <div class="min-w-24 grow basis-28">
                 <Input
+                  ref={(element) => {
+                    formulaNames[i] = element;
+                  }}
                   size="sm"
                   maxlength={80}
                   aria-label={t('markdownEditor.rulesName')}
@@ -187,8 +208,13 @@ export function BlockRuleEditor(props: {
                 variant="ghost"
                 aria-label={t('markdownEditor.rulesRemoveFormula')}
                 onClick={() => {
+                  setError(false);
                   setFormulas((list) => list.filter((_, n) => n !== i));
-                  setActive(0);
+                  const next = Math.min(i, formulas().length - 1);
+                  setActive(Math.max(0, next));
+                  focusControl(() =>
+                    next >= 0 ? formulaNames[next] : addFormulaButton
+                  );
                 }}
               >
                 <Trash class="size-4" />
@@ -219,15 +245,21 @@ export function BlockRuleEditor(props: {
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-edge-muted pt-3">
           <h3 class="font-medium">{t('markdownEditor.rulesConditions')}</h3>
           <Button
+            ref={(element) => {
+              addConditionButton = element;
+            }}
             size="sm"
             variant="secondary"
             disabled={conditions().length >= MAX_CONDITIONS}
-            onClick={() =>
+            onClick={() => {
+              const index = conditions().length;
+              setError(false);
               setConditions((v) => [
                 ...v,
                 { column: 'text', op: 'contains', value: '' },
-              ])
-            }
+              ]);
+              focusControl(() => conditionColumns[index]);
+            }}
           >
             {t('markdownEditor.rulesAddCondition')}
           </Button>
@@ -237,9 +269,10 @@ export function BlockRuleEditor(props: {
             class="min-w-0 max-w-full rounded-md border border-edge-muted bg-surface px-2 py-1 text-sm"
             aria-label={t('markdownEditor.rulesMatch')}
             value={match()}
-            onChange={(e) =>
-              setMatch(e.currentTarget.value === 'all' ? 'all' : 'any')
-            }
+            onChange={(e) => {
+              setError(false);
+              setMatch(e.currentTarget.value === 'all' ? 'all' : 'any');
+            }}
           >
             <option value="all">{t('markdownEditor.rulesAll')}</option>
             <option value="any">{t('markdownEditor.rulesAny')}</option>
@@ -249,6 +282,9 @@ export function BlockRuleEditor(props: {
           {(condition, i) => (
             <div class="flex flex-wrap items-center gap-2">
               <select
+                ref={(element) => {
+                  conditionColumns[i] = element;
+                }}
                 class="min-w-0 max-w-full rounded-md border border-edge-muted bg-surface px-2 py-1 text-sm grow basis-28"
                 aria-label={t('markdownEditor.rulesColumn')}
                 onChange={(e) => {
@@ -329,9 +365,14 @@ export function BlockRuleEditor(props: {
                 size="icon-sm"
                 variant="ghost"
                 aria-label={t('markdownEditor.rulesRemoveCondition')}
-                onClick={() =>
-                  setConditions((list) => list.filter((_, n) => n !== i))
-                }
+                onClick={() => {
+                  setError(false);
+                  setConditions((list) => list.filter((_, n) => n !== i));
+                  const next = Math.min(i, conditions().length - 1);
+                  focusControl(() =>
+                    next >= 0 ? conditionColumns[next] : addConditionButton
+                  );
+                }}
               >
                 <Trash class="size-4" />
               </Button>

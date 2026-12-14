@@ -249,7 +249,9 @@ export function OutlineActions(props: {
                 canEdit={props.canEdit}
               />
             </Show>
-            <Show when={props.canEdit && options()?.text === undefined}>
+            <Show
+              when={props.canEdit && options() && options()?.text === undefined}
+            >
               <p class="w-full text-xs text-ink-muted">
                 {t('markdownEditor.outlineRich')}
               </p>

@@ -723,7 +723,7 @@ export class Mirror<S extends SchemaType> {
   ) {
     // Two peers can initialize an absent child at the same time. Creating
     // independent maps would hide one whole branch behind the parent's LWW
-    // register. Existing regular maps retain their original identity.
+    // register. Existing regular maps are updated by the normal diff path.
     if (
       schema?.type === 'loro-map' &&
       schema.options.mergeable &&

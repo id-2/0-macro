@@ -367,7 +367,7 @@ export function BlockViews(props: ViewProps) {
     setExpanded({ config: props.config, limit: start + PAGE_SIZE });
     // When the final page removes the button, keyboard focus should land on
     // the first new result, including when this crosses a group boundary.
-    if (event.detail === 0)
+    if (event.detail === 0 && limit() >= projection().visible.length)
       queueMicrotask(() => {
         const opened =
           section.querySelectorAll<HTMLButtonElement>('[data-view-source]');

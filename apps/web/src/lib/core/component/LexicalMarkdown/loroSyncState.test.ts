@@ -28,7 +28,13 @@ import {
   type SerializedEditorState,
   TextNode,
 } from 'lexical';
-import { LoroDoc, LoroMap, LoroMovableList, LoroText } from 'loro-crdt';
+import {
+  LoroDoc,
+  LoroMap,
+  LoroMovableList,
+  LoroText,
+  UndoManager,
+} from 'loro-crdt';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type ListEditHistory,
@@ -688,6 +694,21 @@ describe('concurrent list text recovery', () => {
     { change: 'comment-mark', incoming: 'draft', notify: true },
     { change: 'reset snapshot', incoming: 'draft', notify: true },
     { change: 'reset without local edit', incoming: 'draft', notify: false },
+    { change: 'undo insertion', incoming: 'revised', notify: false },
+    { change: 'undo one insertion', incoming: 'draft', notify: true },
+    { change: 'redo insertion', incoming: 'draft', notify: true },
+    {
+      change: 'undo after remote insertion',
+      incoming: 'revised',
+      notify: false,
+    },
+    { change: 'undo emoji insertion', incoming: 'revised', notify: false },
+    { change: 'undo other origin', incoming: 'draft', notify: true },
+    {
+      change: 'undo mixed group after remount',
+      incoming: 'drafX',
+      notify: true,
+    },
   ])(
     'handles $change replacement with "$incoming"',
     async ({ change, incoming, notify }) => {
@@ -720,6 +741,20 @@ describe('concurrent list text recovery', () => {
       const mover = author.fork();
       const notices: RecoveredListEdit[] = [];
       const history: ListEditHistory = new Map();
+      const undo =
+        change.startsWith('undo ') || change === 'redo insertion'
+          ? new UndoManager(author, { mergeInterval: 0 })
+          : undefined;
+      if (change === 'undo mixed group after remount') {
+        // The live Undo manager survives an observer remount, e.g. History.
+        undo?.groupStart();
+        original.delete(4, 1);
+        original.insert(4, 'X');
+        author.commit({ origin: 'to-loro' });
+        await Promise.resolve();
+        mover.import(author.export({ mode: 'update' }));
+        await Promise.resolve();
+      }
       let stop = observeListEdits(
         author,
         (edits) => notices.push(...edits),
@@ -728,6 +763,7 @@ describe('concurrent list text recovery', () => {
       );
       cleanups.push(() => {
         stop();
+        undo?.free();
         author.free();
         mover.free();
       });
@@ -735,10 +771,30 @@ describe('concurrent list text recovery', () => {
       if (change === 'format') {
         author.configTextStyle({ bold: { expand: 'after' } });
         original.mark({ start: 0, end: 3 }, 'bold', true);
-      } else original.insert(5, '!');
+      } else original.insert(5, change === 'undo emoji insertion' ? '😀' : '!');
       second?.insert(5, '?');
       author.commit({ origin: 'to-loro' });
       await Promise.resolve();
+      if (change === 'undo one insertion' || change === 'undo other origin') {
+        original.insert(6, '?');
+        author.commit({
+          origin: change === 'undo other origin' ? 'maintenance' : 'to-loro',
+        });
+        await Promise.resolve();
+      }
+      if (change === 'undo after remote insertion') {
+        mover.getText(original.id).insert(0, 'R');
+        mover.commit();
+        author.import(mover.export({ mode: 'update' }));
+        await Promise.resolve();
+      }
+      if (change === 'undo mixed group after remount') undo?.groupEnd();
+      undo?.undo();
+      if (undo) await Promise.resolve();
+      if (change === 'redo insertion') {
+        undo?.redo();
+        await Promise.resolve();
+      }
       if (
         change === 'reset snapshot' ||
         change === 'reset without local edit'
@@ -771,18 +827,20 @@ describe('concurrent list text recovery', () => {
       }
       const packet = mover.export({ mode: 'update' });
       const control = author.fork();
+      cleanups.push(() => control.free());
       control.import(packet);
       author.import(packet);
       author.import(packet);
       await Promise.resolve();
-      const expected = notify ? [{ local: 'draft!', incoming }] : [];
+      const local =
+        change === 'undo mixed group after remount' ? 'draft' : 'draft!';
+      const expected = notify ? [{ local, incoming }] : [];
       if (second) expected.push({ local: 'other?', incoming: 'other' });
       expect(notices).toHaveLength(expected.length);
       expect(notices).toEqual(expect.arrayContaining(expected));
       expect(history.size).toBe(0);
       expect(author.toJSON()).toEqual(control.toJSON());
       expect(author.frontiers()).toEqual(control.frontiers());
-      control.free();
     }
   );
 });
@@ -791,6 +849,7 @@ describe('replaying a local insertion in a moved list item', () => {
   it.each([
     'move',
     'move twice',
+    'undo replay',
     'revoked',
     'detached',
     'same parent',
@@ -858,14 +917,20 @@ describe('replaying a local insertion in a moved list item', () => {
     const notices: RecoveredListEdit[] = [];
     let canEdit = true;
     let current = true;
+    const history: ListEditHistory = new Map();
+    const undo =
+      scenario === 'undo replay'
+        ? new UndoManager(author, { mergeInterval: 0 })
+        : undefined;
     const stop = observeListEdits(
       author,
       (entries) => notices.push(...entries),
       () => canEdit,
-      { isCurrent: () => current }
+      { history, isCurrent: () => current }
     );
     cleanups.push(() => {
       stop();
+      undo?.free();
       author.free();
       mover.free();
     });
@@ -917,6 +982,14 @@ describe('replaying a local insertion in a moved list item', () => {
     await Promise.resolve();
     await Promise.resolve();
 
+    if (undo) {
+      undo.undo();
+      undo.undo();
+      await Promise.resolve();
+      imported = author.frontiers();
+      expect(history.size).toBe(0);
+    }
+
     if (scenario === 'move twice') {
       const moved = mover.getByPath('root/children/1/children');
       if (!(moved instanceof LoroMovableList))
@@ -949,6 +1022,7 @@ describe('replaying a local insertion in a moved list item', () => {
     );
     const manual =
       !replays &&
+      scenario !== 'undo replay' &&
       scenario !== 'dismissed session' &&
       scenario !== 'replaced session' &&
       scenario !== 'checkout before replay' &&

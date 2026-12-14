@@ -142,7 +142,7 @@ export function $outlineOptions(row: OutlineBlock) {
     insert: list || $isHeadingNode(node) || $isParagraphNode(node),
     up: !!$movePair(node, true),
     down: !!$movePair(node, false),
-    indent: list && !!node.getPreviousSibling() && $canIndentListItem(node),
+    indent: list && $canIndentListItem(node),
     outdent: list && $canOutdentListItem(node),
   };
 }
@@ -194,11 +194,7 @@ function $applyChange(change: Change) {
 
 function $move(node: LexicalNode, direction: OutlineMove) {
   if (direction === 'indent')
-    return (
-      $isListItemNode(node) &&
-      !!node.getPreviousSibling() &&
-      $indentListItem(node)
-    );
+    return $isListItemNode(node) && $indentListItem(node);
   if (direction === 'outdent')
     return $isListItemNode(node) && $outdentListItem(node);
   const swap = $movePair(node, direction === 'up');
