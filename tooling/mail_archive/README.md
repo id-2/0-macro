@@ -30,8 +30,10 @@ python3 tooling/mail_archive/archive.py export ./archive.db ./restored
   Identity includes the relative path and zero-based position. Only use
   this mode for known mboxrd files. Other dialects may split incorrectly.
 
-The limit is 32 MiB **per file**, including an entire mboxrd file. Each file
-is read into memory. A successful MIME parse and transfer decoding catch
+The limit is 32 MiB **per message or metadata file**. Mboxrd is streamed,
+so the whole archive can be larger. An oversized or malformed record is
+reported separately and later records are still considered. EML files are
+read into memory one at a time. A successful MIME parse and transfer decoding catch
 common defects but do not validate all possible messages or attachments.
 Never open untrusted contents with a renderer during validation.
 
@@ -56,6 +58,13 @@ This is a neutral export. It does not recreate the source directory layout
 or a provider backup. Discard incomplete output after a failed export.
 Compare hashes and counts against an independent inventory. The manifest
 alone cannot prove completeness, authenticity or delivery to a mailbox.
+
+## Network transfer
+
+[TRANSFER.md](TRANSFER.md) describes planning and verifying delivery to an
+explicit JMAP account with a durable journal. [IMAP.md](IMAP.md) describes
+read-only source snapshots. The commands are opt-in and keep credentials
+separate from both the archive and its manifest.
 
 ## Executable example
 

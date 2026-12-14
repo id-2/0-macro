@@ -14,7 +14,7 @@ from email.parser import BytesParser
 from pathlib import Path
 
 APPLICATION_ID = 0x524D4149
-LIMIT = 32 * 1024 * 1024  # per input file, including mbox
+LIMIT = 32 * 1024 * 1024  # per message or metadata file
 
 
 def digest(data: bytes) -> str:
@@ -64,6 +64,50 @@ def mboxrd(data: bytes):
             yield None
             continue
         yield re.sub(rb"(?m)^>(>*From )", rb"\1", raw)
+
+
+def mboxrd_file(path: Path):
+    """Stream a stationary mboxrd with a bounded buffer for each message."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("not_regular")
+    current = bytearray()
+    seen = False
+    at_start = True
+    error = None
+    with path.open("rb") as stream:
+        while chunk := stream.readline(1024 * 1024):
+            if at_start and chunk.startswith(b"From "):
+                if seen:
+                    yield (
+                        (None, error)
+                        if error
+                        else (re.sub(rb"(?m)^>(>*From )", rb"\1", bytes(current)), None)
+                    )
+                current.clear()
+                seen = True
+                error = (
+                    None
+                    if chunk.endswith(b"\n") and chunk[5:].strip()
+                    else "invalid_envelope"
+                )
+            else:
+                if not seen:
+                    raise ValueError("missing_envelope")
+                if not error:
+                    if len(current) + len(chunk) > LIMIT:
+                        error = "oversize"
+                        current.clear()
+                    else:
+                        current.extend(chunk)
+            # A partial line cannot introduce an envelope on the next chunk.
+            at_start = chunk.endswith(b"\n")
+    if not seen:
+        raise ValueError("missing_envelope")
+    yield (
+        (None, error)
+        if error
+        else (re.sub(rb"(?m)^>(>*From )", rb"\1", bytes(current)), None)
+    )
 
 
 def validate_mime(raw: bytes) -> None:
@@ -239,10 +283,10 @@ def ingest(root, db, source, kind="eml"):
                 elif kind == "eml" and p.suffix.lower() == ".eml":
                     add(ref, read(p))
                 elif kind == "mboxrd" and p.suffix.lower() in (".mbox", ".mboxrd"):
-                    for i, raw in enumerate(mboxrd(read(p))):
+                    for i, (raw, error) in enumerate(mboxrd_file(p)):
                         occurrence = key(source, kind, rel, i)
-                        if raw is None:
-                            err(occurrence, "invalid_envelope")
+                        if error:
+                            err(occurrence, error)
                         else:
                             add(occurrence, raw)
                 else:
