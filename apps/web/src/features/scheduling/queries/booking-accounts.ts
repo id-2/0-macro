@@ -23,6 +23,7 @@ export function useLoadedBookingAccounts(): Accessor<
       return undefined;
     const links = linksQuery.data.links;
     const accounts: BookingAccount[] = [];
+    let roxIndex = -1;
     for (const calendar of calendarsQuery.data) {
       if (
         !calendar.isPrimary ||
@@ -30,6 +31,9 @@ export function useLoadedBookingAccounts(): Accessor<
         accounts.some((account) => account.emailLinkId === calendar.emailLinkId)
       )
         continue;
+      if (calendar.provider === 'rox' && roxIndex === -1) {
+        roxIndex = accounts.length;
+      }
       accounts.push({
         emailLinkId: calendar.emailLinkId,
         emailAddress: calendar.emailAddress,
@@ -39,6 +43,9 @@ export function useLoadedBookingAccounts(): Accessor<
         ),
         videoMeetings: !!calendar.capabilities.conferenceProvider,
       });
+    }
+    if (roxIndex !== -1 && !accounts.some((account) => account.primary)) {
+      accounts[roxIndex].primary = true;
     }
     return accounts;
   });

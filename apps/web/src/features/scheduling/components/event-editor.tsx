@@ -23,6 +23,7 @@ import {
 } from 'solid-js';
 import {
   type BookingAccount,
+  bookingAccountFor,
   bookingAccountLabel,
 } from '../core/booking-account';
 import { MINUTE_UNITS } from '../core/booking-units';
@@ -205,6 +206,13 @@ export function EventEditor(props: EventEditorProps) {
     EVENT_EDITOR_STEPS.findIndex((entry) => entry.id === props.step);
   const schedule = () =>
     props.schedules.find((item) => item.id === props.draft.scheduleId);
+  const selectedAccount = () =>
+    props.team ? undefined : bookingAccountFor(props.draft, props.accounts);
+  const videoMeetingUnavailable = () =>
+    !props.team &&
+    !!selectedAccount() &&
+    !selectedAccount()!.videoMeetings &&
+    !props.draft.googleMeet;
   const accountLabel = () =>
     props.team ? undefined : bookingAccountLabel(props.draft, props.accounts);
   const missingHosts = () =>
@@ -478,6 +486,11 @@ export function EventEditor(props: EventEditorProps) {
                             size="md"
                             variant="ghost"
                             aria-pressed={selected()}
+                            disabled={
+                              props.saving ||
+                              (option.kind === 'google' &&
+                                videoMeetingUnavailable())
+                            }
                             class={`rounded-full border px-4 ${
                               selected()
                                 ? 'border-accent/30 bg-accent/10 text-accent not-touch:not-disabled:hover:bg-accent/15 not-touch:not-disabled:hover:text-accent'

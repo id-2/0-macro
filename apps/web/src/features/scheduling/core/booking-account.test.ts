@@ -63,4 +63,22 @@ describe('booking accounts', () => {
       ])
     ).toBe(undefined);
   });
+
+  it('refuses a video meeting on a primary built-in Rox account without video support', () => {
+    const roxPrimary: BookingAccount = {
+      emailLinkId: 'rox-personal',
+      emailAddress: 'alex@rox.one',
+      primary: true,
+      needsReconnect: false,
+      videoMeetings: false,
+    };
+    expect(
+      bookingAccountIssue({ emailLinkId: null, googleMeet: true }, [roxPrimary])
+    ).toMatch("can't add video meetings");
+    expect(
+      bookingAccountIssue({ emailLinkId: null, googleMeet: false }, [
+        roxPrimary,
+      ])
+    ).toBe(undefined);
+  });
 });

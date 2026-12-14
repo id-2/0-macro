@@ -52,11 +52,11 @@ export function bookingAccountIssue(
   event: Pick<EventType, 'emailLinkId' | 'googleMeet'>,
   accounts: readonly BookingAccount[]
 ): string | undefined {
-  if (!event.emailLinkId || !accounts.length) return undefined;
+  if (!accounts.length) return undefined;
   const account = bookingAccountFor(event, accounts);
-  if (!account)
+  if (event.emailLinkId && !account)
     return 'This account is no longer connected. Choose another account for bookings.';
-  if (event.googleMeet && !account.videoMeetings)
+  if (event.googleMeet && account && !account.videoMeetings)
     return `${account.emailAddress} can't add video meetings. Choose a Rox call or a custom location.`;
   return undefined;
 }
