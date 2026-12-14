@@ -621,9 +621,10 @@ impl CalendarSharingRepository for PgCalendarSharingRepository {
                 COALESCE(ov.location, ev.location, src.location) AS location,
                 CASE
                     WHEN ev.visibility IN ('private', 'confidential') THEN ev.visibility
-                    ELSE COALESCE(ov.visibility, ev.visibility, src.visibility, 'default')
+                    WHEN src.visibility IN ('private', 'confidential') THEN src.visibility
+                    ELSE COALESCE(ev.visibility, src.visibility, 'default')
                 END AS visibility,
-                COALESCE(ov.transparency, ev.transparency, src.transparency, 'opaque') AS transparency,
+                COALESCE(ev.transparency, src.transparency, 'opaque') AS transparency,
                 COALESCE(ev.event_type, src.event_type, 'default') AS event_type,
                 COALESCE(ov.status, ev.status, 'confirmed') AS status
             FROM calendar_event_sources src
@@ -693,7 +694,10 @@ impl CalendarSharingRepository for PgCalendarSharingRepository {
     ) -> Result<Option<bool>, CalendarSharingError> {
         let row: Option<(bool,)> = sqlx::query_as(
             r#"
-            SELECT (ev.visibility IN ('private', 'confidential')) AS is_private
+            SELECT (
+                ev.visibility IN ('private', 'confidential')
+                OR COALESCE(src.visibility, 'default') IN ('private', 'confidential')
+            ) AS is_private
             FROM calendar_event_sources src
             JOIN calendar_events ev ON ev.id = src.event_id
             WHERE src.event_id = $1
