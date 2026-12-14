@@ -30,6 +30,22 @@ Merge to `main` -> Linear commit-linking webhook + `linear-release` tracking
 
 ## Linear Integration Contracts Implemented
 
+### Release boundary
+
+The Python worker finishes at `in_review`. The `linear-release` workflow records
+release metadata; it does not build or deploy the self-hosted frontend. The
+explicit `rox_automation.release` CLI provides the version-pinned build,
+publication, public verification, and rollback operations described in
+[production-rox-one.md](production-rox-one.md#10-build-and-deploy).
+
+No webhook or reconciler invokes this adapter automatically. Before connecting
+it, the controller must prove one active dispatcher, a current authorized task
+revision, a fenced claim, current independent review and CI evidence for its own
+PR, and the actual merged SHA. The live target, access, snapshot, and public
+verification must then pass. An absent capability leaves release blocked;
+`published` is a filesystem result, not user-flow acceptance. Existing backlog,
+foreign PRs, and a second scheduler are outside this adapter's scope.
+
 - **Guide 01 (`01-create-issue-with-labels`):** Resolves team UUID via `team(id:)`, resolves workflow states by `state.type`, pre-resolves/creates label groups (`isGroup: true`, e.g., `Source` -> `source:slack` | `source:github` | `source:linear`) enforcing max 1 child per group before calling `issueCreate`.
 - **Guide 02 (`02-update-issue`):** Non-destructive label updates always fetch existing `labels.nodes`, compute set union/difference, and submit the complete `labelIds` array.
 - **Guide 03 (`03-webhooks`):** Verifies raw-body HMAC-SHA256 `Linear-Signature` with `hmac.compare_digest`, deduplicates durably by `webhookId` + `(id, updatedAt)`, and returns HTTP `200` on ignored/duplicate events.

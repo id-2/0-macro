@@ -156,33 +156,112 @@ defaults:
 
 ## 10. Build and deploy
 
-Web bundle (run on the server, from `/opt/0-macro/apps/web`):
+### Frontend: an explicit, version-pinned operation
 
-```sh
-nix develop --command bash -lc '
-  cd apps/web &&
-  MODE=development NODE_ENV=production \
-  VITE_LOCAL_BACKEND_ORIGIN=https://app.rox.one \
-  VITE_LOCAL_STACK=true VITE_LOCAL_SERVERS=ALL VITE_LOCAL_ONLY=true \
-  NODE_OPTIONS=--max-old-space-size=4096 \
-  nice -n 19 taskset -c 0,1 bun run build
-'
+Use `tooling/rox-automation/rox_automation/release.py` from an approved control
+checkout. It is an adapter for the existing controller, not another scheduler.
+It does not authorize or merge PRs. Before calling it, the controller must bind
+the current approved task, independent review and passing required checks to
+the exact PR head and merge result. A stale approval, foreign PR, stop flag,
+missing access, or unfinished prerequisite blocks release.
+
+Keep one local JSON configuration outside the repository. Use actual values
+read from the serving container's bind mount; these are illustrative paths:
+
+```json
+{
+  "live": "/srv/rox/frontend",
+  "releases": "/var/lib/rox/frontend-releases",
+  "lock": "/run/lock/rox-frontend.lock",
+  "container": "frontend-proxy",
+  "mount": "/srv/frontend",
+  "origin": "https://app.example.com"
+}
 ```
 
-Then:
+All six fields are required. No credential, token, database URL, environment
+file, or shell command belongs in this file. The directories and lock parent
+must already exist. The release tree and live tree must be separate, without
+symlinks in their paths. Docker inspection must confirm the running container
+and exact bind mount before a serving-directory operation.
+
+Create `releases/<release-id>/source` as a **clean detached Git worktree** of the
+full, authorized merge SHA. Keep the original service checkout untouched. The
+release ID is unique; reuse never creates a second snapshot. Set the following
+operator variables to the approved control checkout, local configuration,
+release source, and full SHA; they are command arguments, not daemon settings:
 
 ```sh
-# The cache WASM package is generated, not committed.
-mkdir -p apps/web/dist/wasm
-cp -a apps/web/src/lib/graphql-cache/wasm/. apps/web/dist/wasm/
-rsync -a --delete apps/web/dist/ infra/local/generated/macro/frontend/
-# Keep the emitted alias.
-cp infra/local/generated/macro/frontend/rox-mark.png \
-   infra/local/generated/macro/frontend/approx-mark.png
-docker restart macro-proxy-1
+export PYTHONPATH="$ROX_CONTROL_CHECKOUT/tooling/rox-automation"
+
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" build \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
+
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" inspect \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
 ```
 
-Rust services:
+Build as an unprivileged build user with the locked Nix toolchain available.
+Do not source `production.env`. The adapter constructs a new child environment,
+discards the Nix shell hook and inherited runtime credentials, and keeps logs
+and build configuration private. This is environment isolation, not a
+filesystem sandbox; the build user must not have access to production secrets.
+
+The build runs a frozen filtered Bun install, all ten Wasm recipes sequentially,
+then the canonical `just bundle development` with the configured local backend
+origin and `VITE_LOCAL_STACK`, `VITE_LOCAL_SERVERS`, and `VITE_LOCAL_ONLY` flags.
+This self-hosted mode deliberately differs from the upstream SaaS build.
+The package recipe produces the hashed cache JavaScript, Wasm, and compressed
+sidecar together; do not copy a separate legacy Wasm directory over it. The
+icon alias is checked as part of the same artifact.
+
+The build limits compilation parallelism to three and reserves 3 GiB of disk,
+checked during long subprocesses. A fresh isolated Nix/Cargo build can require
+much more disk and memory than an incremental build: provision headroom and run
+under the host's CPU/memory limits before activating the adapter. The standard
+bundle recipe has an 8 GiB JavaScript heap. A resource failure stops only this
+build's process group and records its exit code. It does not change serving
+files or delete older releases. Full toolchain builds and host resource limits
+must be accepted on the target host; unit tests do not establish them.
+
+`frontend-build.json` binds successful completion to the full SHA, Git tree,
+public origin, actual bundle build number, and digest of every artifact file. Retain it with
+the private logs. A failed or interrupted build requires inspection and a fresh
+release directory; it is never silently resumed or treated as publishable.
+
+Capture `currentIndexSha256` from `inspect` as `ROX_EXPECTED_INDEX`. Review that
+preflight identity, then use a privileged publisher with access to Docker and
+the existing serving directory:
+
+```sh
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" publish \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA" \
+  --expected-index "$ROX_EXPECTED_INDEX"
+
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" verify \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
+```
+
+Publication holds one filesystem lock, checks the exact artifact and current
+index, preserves a verified `previous-frontend` snapshot including ownership
+and modes, and writes a durable `frontend-publish.json` receipt before changing
+serving files. It copies assets atomically, retains prior hashed assets, and
+switches `index.html` last. It preserves the existing bind mount and requires
+no proxy restart. A retry returns the existing receipt only if the source,
+artifact, live files, and snapshot still match; an incomplete receipt requires
+inspection or rollback.
+
+Git inspection trusts only the validated release checkout path for that
+invocation, allowing a publisher to read a build-user-owned checkout without
+changing global Git trust. The two-user handoff still needs a real host check;
+its test is skipped when the test runner cannot create distinct ownership.
+
+The publisher reserves 1 GiB beyond its conservative copy budget on each
+affected filesystem. Do not use `rsync --delete`: clients with an older index
+may still need the previous hashed assets. Retention cleanup is a separate,
+explicit operation after the rollback and client-cache windows have expired.
+
+### Rust services remain a separate release scope
 
 ```sh
 nix develop --command bash -lc '
@@ -192,18 +271,29 @@ nix develop --command bash -lc '
 docker restart macro-authentication-service-1 macro-agent_harness_service-1
 ```
 
-After deploy, purge stale Cloudflare cache if needed and verify §11.
+Do not restart services as part of a frontend-only release. After an authorized
+service change, verify its health and user flow separately. Purge only when
+stale edge bytes are actually observed, then repeat verification.
 
 ## 11. Required verification
 
-Run all of these after a deploy:
+`verify` checks the public index, manifest, version, entry module, cache
+JavaScript/Wasm, and icon bytes against the published artifact. It requires
+the expected MIME types, hashes and sizes, normal HTTPS validation, and no
+redirects. HTTP 200 alone is insufficient: an SPA fallback can return HTML for
+a missing script or Wasm file. An edge 403 or unreachable origin leaves
+verification blocked; do not disable TLS checks or call it a successful release.
 
-```sh
-curl -fsS -o /dev/null -w 'app %{http_code}\n' https://app.rox.one/app/
-curl -fsS -o /dev/null -w 'auth %{http_code}\n' https://app.rox.one/auth/health
-curl -fsS -o /dev/null -w 'wasm %{http_code} %{size_download}\n' https://app.rox.one/wasm/cache_wasm.js
-curl -fsS -o /dev/null -w 'icon %{http_code} %{size_download}\n' https://app.rox.one/approx-mark.png
-```
+The resulting `frontend-verification.json` records the checked origin and means
+**public static files match**. A new failed attempt replaces its previous
+success state. Each asset has a bounded read deadline and the operation has a
+five-minute budget, with at most one in-flight asset timeout beyond that budget.
+It does not establish authentication, backend health, or product acceptance.
+Verify `/auth/health` and other changed service endpoints separately. In a
+normal browser, open the public manifest and confirm its full SHA/build, then
+run the task's acceptance scenario against that same version. Record real
+platforms, actual outcomes, and untested cases in the task. A restored snapshot
+must pass public and user-flow verification as well.
 
 Then in a browser with a fresh account:
 1. Login screens are English; email code flow opens.
@@ -216,11 +306,34 @@ Then in a browser with a fresh account:
 
 ## 12. Rollback
 
-- The previous `app.rox.one` tunnel (`rox-web-dallas`) remains in Cloudflare.
-  Reverting the CNAME to that tunnel and its old ingress restores the prior app.
-- Revert the web bundle by restoring the previous
-  `infra/local/generated/macro/frontend/` snapshot, then restart
-  `macro-proxy-1`.
-- Revert Rust services by restoring the previous `/opt/0-macro/target/debug`
-  binaries and restarting the two services.
-- Keep `/opt/rox-stack/production.env` out of Git in every case.
+For a frontend regression or interrupted publication, use the same source,
+full SHA, and configuration that produced the publication receipt:
+
+```sh
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" rollback \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
+
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" verify \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
+```
+
+Rollback validates the snapshot, refuses an unrelated newer live index or
+concurrent file change, restores ownership/modes, and switches the prior index
+last. New hashed assets remain available. It also handles `prepared` receipts
+whose metadata switch was interrupted. A repeated rollback verifies the
+already-restored version instead of making another snapshot. Do not edit the
+receipt to force a refusal through.
+
+Do not switch DNS/tunnels or restart the proxy to roll back frontend files.
+For an independently authorized Rust-service rollback, restore its captured
+binary version and restart only the affected services. Keep production secrets
+out of Git and out of release artifacts in every case.
+
+### Activation boundary
+
+These commands are not wired to the daemon's `in_review` state or GitHub push
+events. Before enabling unattended execution, accept the installed intake
+version, single dispatcher, claim fencing, review/CI gates, authorized host
+access, host resource limits, and a complete release/verification/recovery run.
+Missing evidence leaves the release blocked; adding a schedule does not satisfy
+this boundary. The adapter neither grants access nor changes existing ACLs.
