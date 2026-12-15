@@ -1011,7 +1011,7 @@ describe('PR source context cache ownership', () => {
       items: [
         {
           providerId: 'PR_12',
-          macroPrId: entity.id,
+          roxPrId: entity.id,
           number: 12,
           title: 'REST stack must not replace Soup',
           status: 'closed',

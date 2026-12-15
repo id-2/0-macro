@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT EXISTS (\n                        SELECT 1 FROM kb_group_meta gm\n                        JOIN \"Project\" p ON p.id = gm.project_id AND p.\"deletedAt\" IS NULL\n                        WHERE gm.project_id = $1 AND gm.kb_database_id = $2\n                    ) AS \"valid!\"\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "valid!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b3e4cf489b04e5f12282a5a7d9f91f6867dcf6b1c619b20f10d89d5bac68dd12"
+}

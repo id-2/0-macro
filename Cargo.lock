@@ -2342,6 +2342,9 @@ dependencies = [
  "item_filters",
  "jev_classifier_core",
  "jev_classifier_outbound",
+ "kb_core",
+ "kb_inbound",
+ "kb_outbound",
  "lexical_client",
  "lexical_mention_extractor",
  "memory_core",
@@ -10081,6 +10084,9 @@ dependencies = [
  "item_filters",
  "jsonwebtoken 10.3.0",
  "kafka_util",
+ "kb_core",
+ "kb_inbound",
+ "kb_outbound",
  "lexical_client",
  "lexical_mention_extractor",
  "lru 0.16.4",
@@ -17392,6 +17398,85 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-opentelemetry",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "kb_core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "flate2",
+ "hex",
+ "model_file_type",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "kb_inbound"
+version = "0.1.0"
+dependencies = [
+ "agent_attribution",
+ "ai_toolset",
+ "anyhow",
+ "async-trait",
+ "axum",
+ "chrono",
+ "http-body-util",
+ "kb_core",
+ "kb_outbound",
+ "model_error_response",
+ "model_user",
+ "rootcause",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "rox_db_migrator",
+ "rox_user_id",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower 0.5.3",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "kb_outbound"
+version = "0.1.0"
+dependencies = [
+ "agent_attribution",
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "entity_access_db_utils",
+ "hex",
+ "kb_core",
+ "pgvector",
+ "rox_db_migrator",
+ "rox_uuid",
+ "saved_views_core",
+ "saved_views_outbound",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "tokio",
+ "tracing",
  "uuid",
  "workspace-hack",
 ]

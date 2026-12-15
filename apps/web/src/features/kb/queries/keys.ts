@@ -1,0 +1,29 @@
+import { createQueryKeys } from '@lukemorales/query-key-factory';
+import type { KbSmartGroupPredicate } from '@service-storage/generated/schemas/kbSmartGroupPredicate';
+import type { KbSortField } from '@service-storage/generated/schemas/kbSortField';
+import type { KbSortDirection } from '@service-storage/kb';
+
+export type KbScope =
+  | { kind: 'inbox' }
+  | { kind: 'database'; databaseId: string }
+  | { kind: 'group'; groupId: string; databaseId: string }
+  | { kind: 'smartGroup'; smartGroupId: string }
+  | { kind: 'tag'; tagName: string };
+
+export const kbKeys = createQueryKeys('kb', {
+  bootstrap: (accountId: string | undefined) => [accountId],
+  records: (
+    accountId: string | undefined,
+    params: {
+      scope: KbScope;
+      query: string;
+      sort: KbSortField | undefined;
+      sortDirection: KbSortDirection | undefined;
+      smartGroupPredicate: KbSmartGroupPredicate | null | undefined;
+    }
+  ) => [accountId, params],
+  detail: (accountId: string | undefined, recordId: string | undefined) => [
+    accountId,
+    recordId,
+  ],
+});

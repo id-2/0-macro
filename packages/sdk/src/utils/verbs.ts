@@ -249,7 +249,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       getCrmPipeline getCrmPipelinePermissions getCrmPipelineStageRequirements getCrmPipelineTable
       getCrmEmailPolicy getCrmEmailPrivacy getCrmEmailRulePreview getCrmEmailRuleRevision
       getCrmMemberAccess getCrmTeamSettings getCrmTeamStages getDatabase getDatabasePermissions getDatabaseRowHistory
-      getDatabaseViewPositions getDocumentByTeamSlug getDocumentPermissionsToken
+      getDatabaseViewPositions getDocumentByTeamSlug getDocumentPermissionsToken kbBootstrap kbGetRecord
       getBatchPreviewHandler getDocument getDocumentBranchName getDocumentGithubPullRequests
       getDocumentShortId getSkillDescription getDocumentTeamShare getDocumentTextContent
       getDocumentVersion accessRequestsState getEntityPermission externalChat externalChatDelivery
@@ -283,7 +283,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       listPlannedSessions listTaskPlannedSessions
     `,
     searched: `
-      searchContacts taskSimilaritySearchHandler passwordsAgentSearch
+      searchContacts taskSimilaritySearchHandler passwordsAgentSearch kbSearch
       findCrmPipelineEntries searchCrmPipelineEntries
     `,
     queried: `
@@ -306,7 +306,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       createTaskHandler externalChatAdd createForm createHarnessPairing createInitiative
       entityMessageCreate createProjectHandler createUserApiKey createWebhook
       createSavedViewDefinition createSpreadsheet createPresentation saveDatabaseQuery startCall
-      createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate
+      createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate kbCreateDatabase kbCreateGroup kbCreateRecord kbCreateSmartGroup
     `,
     edited: `
       passwordsAgentUpdate passwordsAgentSetTotp
@@ -324,7 +324,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       patchWebhook
       setDatabaseAppearance setDocumentAppearance setFormAppearance setInitiativeAppearance
       applyCanvasEdits editCanvasWithAi editCrmPipeline editPresentation editSpreadsheet editSpreadsheetWithAi editWordDocument patchAgent addCrmContactEmail removeCrmContactEmail setCrmContactEmail addCrmCompanyDomain removeCrmCompanyDomain updateCrmPipelineEntries updateSavedViewDefinition setSavedViewAppearance writeDocumentMarkdown
-      updateTaskTemplate updateProjectTemplate updateTimeEntry commitCrmMerge
+      updateTaskTemplate updateProjectTemplate updateTimeEntry commitCrmMerge kbUpdateRecord kbUpdateSmartGroup
     `,
     renamed: 'renameChannelLabel renameCrmPipeline',
     deleted: `
@@ -334,7 +334,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       externalChatRemove deleteDatabaseWebhook deleteSelfHarness deleteHarness deleteInitiative
       entityMessageDeleteMessage entityMessageDeleteThread deleteProjectHandler
       permanentlyDeleteProject deleteUserApiKey deleteWebhook
-      deleteSavedViewDefinition
+      deleteSavedViewDefinition kbDeleteSmartGroup
       deleteTaskTemplate deleteProjectTemplate deleteTimeEntry deletePlannedSession
     `,
     removed: `
@@ -394,9 +394,9 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       reorderFavorites reorderPinsHandler
       reorderSavedViewDefinitions
     `,
-    labeled: 'setChannelLabel',
+    labeled: 'setChannelLabel kbUpdateRecordTags',
     marked: 'setEmailFollowup externalChatRead',
-    ran: 'claimAccountManagerToken startTimer',
+    ran: 'claimAccountManagerToken startTimer kbRunSmartGroup',
     stopped: 'stopTimer',
     scheduled: 'planTime',
     moved: 'updatePlannedSession',

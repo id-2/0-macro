@@ -43,6 +43,7 @@ export const entityDirectories: readonly string[] = [
   'favorites',
   'foreign',
   'forms',
+  'kb',
   'notifications',
   'pins',
   'projects',

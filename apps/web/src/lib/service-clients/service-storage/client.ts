@@ -198,6 +198,7 @@ import type { View } from './generated/schemas/view';
 import type { ViewsResponse } from './generated/schemas/viewsResponse';
 import { saveDocumentHandlerResponse } from './generated/zod';
 import type { ItemType } from './itemType';
+import { createKbClient } from './kb';
 
 export type { HistoryItemType, ItemType } from './itemType';
 export {
@@ -2716,6 +2717,7 @@ export const storageServiceClient = {
   },
 
   channelLabels: createChannelLabelsClient(dssFetch, '/channel-labels'),
+  kb: createKbClient(dssFetch),
   channelSections: createChannelLabelsClient(dssFetch, '/channel-sections'),
   reminders: {
     async listEmailReminders(params: ListEmailRemindersParams) {

@@ -22,6 +22,7 @@ verified live against a local stack (`just run_local`, which needs no terminal: 
 | [calendar.md](calendar.md) | Calendar views, Scheduling workspace, booking links, events, and invitations in email |
 | [search.md](search.md) | Search |
 | [files.md](files.md) | Files (Drive) |
+| [kb.md](kb.md) | Knowledge Base: `/kb` split panes, capture, Smart Groups, `rox://kb/<id>`, and `Cmd+K` |
 | [calls.md](calls.md) | Calls, call links, guests, and sharing |
 | [agent-screen.md](agent-screen.md) | An agent teammate's computer screen: route, entry points, watching, take over and hand back |
 | [crm.md](crm.md) | Customers (CRM) |

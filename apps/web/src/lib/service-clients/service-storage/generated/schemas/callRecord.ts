@@ -56,7 +56,7 @@ on standalone meeting calls, never on channel calls. */
   guests: CallRecordGuest[];
   /** Whether the call is currently active (from `calls` table). */
   isActive: boolean;
-  /** Macro-account participants (both active and historic). */
+  /** Rox-account participants (both active and historic). */
   participants: CallRecordParticipant[];
   /** Whether the call's owner recorded it. When false, no recording,
 transcript or AI summary was made. Imported calls are always true. */

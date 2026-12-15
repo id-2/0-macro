@@ -109,3 +109,16 @@ fn illustrator_documents_keep_their_extension_and_media_type() {
     assert_eq!(FileType::Ai.mime_type(), "application/postscript");
     assert_eq!(FileType::Ai.rox_app_path().to_string(), "vector");
 }
+
+#[test]
+fn eml_email_files_parse_and_map_to_rfc822() {
+    assert_eq!(FileType::from_str("eml").unwrap(), FileType::Eml);
+    assert_eq!(FileType::from_str(".EML").unwrap(), FileType::Eml);
+    assert_eq!(FileType::Eml.as_str(), "eml");
+    assert_eq!(FileType::Eml.mime_type(), "message/rfc822");
+    assert_eq!(FileType::Eml.rox_app_path().to_string(), "document");
+    assert_eq!(
+        ContentType::from_str("message/rfc822").unwrap(),
+        ContentType::Eml
+    );
+}

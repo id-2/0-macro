@@ -9,9 +9,9 @@ use documents_core::models::DocumentError;
 use documents_core::ports::DocumentService as _;
 use entity_access_core::ports::EntityAccessService as _;
 use folder_core::ports::ProjectService as _;
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::UpdateSharePermissionRequestV2;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::project::request::{CreateProjectRequest, PatchProjectRequestV2};
 use uuid::Uuid;
 use {
@@ -862,10 +862,7 @@ impl import_core::ports::WorkspaceWriter for ToolEntityCreator {
     }
 
     #[tracing::instrument(skip(self, user), err)]
-    async fn team_members(
-        &self,
-        user: &RoxUserIdStr<'static>,
-    ) -> anyhow::Result<Vec<TeamMember>> {
+    async fn team_members(&self, user: &RoxUserIdStr<'static>) -> anyhow::Result<Vec<TeamMember>> {
         let (_, roster) = self.team_roster(user).await;
         Ok(roster
             .into_iter()

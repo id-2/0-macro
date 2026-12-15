@@ -521,6 +521,7 @@ export const FileTypeMap = {
   doc: { extension: 'doc', mime: 'application/msword', app: 'document' },
   pptx: { extension: 'pptx', mime: 'application/xml', app: 'document' },
   xlsx: { extension: 'xlsx', mime: 'application/xml', app: 'document' },
+  eml: { extension: 'eml', mime: 'message/rfc822', app: 'document' },
   db: { extension: 'db', mime: 'application/octet-stream', app: 'database' },
   sqlite: {
     extension: 'sqlite',

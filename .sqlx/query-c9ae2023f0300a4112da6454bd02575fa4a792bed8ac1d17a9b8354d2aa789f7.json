@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                sv.id,\n                sv.name,\n                sv.user_id,\n                sv.shared_team_id,\n                sv.revision,\n                sv.config,\n                sv.created_at,\n                sv.updated_at\n            FROM saved_view sv\n            LEFT JOIN saved_view_position svp\n              ON svp.saved_view_id = sv.id AND svp.user_id = $1\n            WHERE sv.config->>'kind' = $2\n              AND (\n                  sv.user_id = $1\n                  OR (sv.shared_team_id IS NOT NULL AND sv.shared_team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))\n              )\n            ORDER BY COALESCE(svp.position, 2147483647) ASC, sv.created_at ASC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "shared_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "config",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c9ae2023f0300a4112da6454bd02575fa4a792bed8ac1d17a9b8354d2aa789f7"
+}

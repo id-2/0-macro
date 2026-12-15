@@ -30,10 +30,10 @@ use entity_registry_core::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
 use frecency_core::services::FrecencyQueryServiceImpl;
 use frecency_outbound::postgres::FrecencyPgStorage;
-use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use notification_outbound::queue::SqsQueue;
 use notification_outbound::repository::DbNotificationRepository;
 use readonly_pool::ReadOnlyPool;
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use search_service_client::SearchServiceClient;
 use service_urls::{
     AppServiceUrl, AuthServiceUrl, CalendarServiceUrl, ConnectionGatewayUrl,
@@ -56,17 +56,17 @@ use {
     github_pull_requests_outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
 };
 use {
-    rox_authorization_core::models::InternalAuthConfig,
-    rox_authorization_core::service::RoxAuthorizationServiceImpl,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
-    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
-    rox_authorization_outbound::PgUserApiKeyAuthorizer,
-};
-use {
     notification_core::service::NotificationReaderService,
     notification_core::service::PlatformArnConfig,
     notification_core::service::SqsNotificationIngress,
+};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 
 use std::sync::Arc;
@@ -971,6 +971,7 @@ pub async fn build(
             favorites_service,
             entity_access_service.clone(),
         ),
+        kb_tool_context: agent_tools::build_kb_tool_context(db.clone()),
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: agent_tools::build_team_tool_context(db.clone()),

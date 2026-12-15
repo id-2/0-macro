@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO comms_entity_mentions (\n                id, entity_type, entity_id, source_entity_type, source_entity_id, user_id\n            )\n            VALUES ($1, 'document', $2, 'document', $3, $4)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a7747d17ac3c54db2f803b3d450bb544c9347b49f01a2e06c68a1e5ab9e68760"
+}

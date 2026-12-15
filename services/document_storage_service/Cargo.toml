@@ -303,6 +303,9 @@ github_pull_requests_outbound = {workspace = true, features = ["schema", "servic
 harnesses_core = {workspace = true, features = ["schema"], default-features = true}
 harnesses_inbound = {workspace = true,  default-features = true}
 harnesses_outbound = {workspace = true, features = ["schema"], default-features = true}
+kb_core = { workspace = true }
+kb_inbound = { workspace = true }
+kb_outbound = { workspace = true, features = ["postgres"] }
 import_outbound = {workspace = true, default-features = false}
 project_core = {workspace = true, features = ["schema"], default-features = false}
 project_inbound = {workspace = true, default-features = false}

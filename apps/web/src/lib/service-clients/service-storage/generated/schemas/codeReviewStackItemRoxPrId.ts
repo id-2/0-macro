@@ -8,4 +8,4 @@
 /**
  * A visible record in the anchor's source; absent for unindexed or inaccessible records.
  */
-export type CodeReviewStackItemMacroPrId = string | null;
+export type CodeReviewStackItemRoxPrId = string | null;

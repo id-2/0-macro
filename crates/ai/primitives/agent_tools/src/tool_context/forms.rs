@@ -9,9 +9,9 @@ use {
 };
 use {
     calendar_scheduling_core::service::Service as SchedulingService,
+    calendar_scheduling_outbound::postgres::PostgresRepository,
     calendar_scheduling_outbound::rox_services::RoxCalendars,
     calendar_scheduling_outbound::rox_services::RoxDirectory,
-    calendar_scheduling_outbound::postgres::PostgresRepository,
 };
 use {
     collab_surface_outbound::PgCollabSurfaceService,

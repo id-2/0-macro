@@ -31,12 +31,12 @@ use entity_registry_core::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
 use folder_inbound::toolset::ProjectToolContext;
 use lexical_mention_extractor::LexicalMentionExtractor;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::service::SqsNotificationIngress;
 use notification_inbound::ai_tool::NotificationToolContext;
 use properties_inbound::toolset::PropertiesToolContext;
 use properties_types::service::property_change_source::PropertyChangeSource;
 use properties_types::service::property_value::PropertyValue;
+use rox_user_id::user_id::RoxUserIdStr;
 use skills_inbound::toolset::SkillToolContext;
 use std::sync::Arc;
 use {
@@ -81,9 +81,9 @@ use {
     github_pull_requests_outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
 };
 use {
-    rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEvent,
-    rox_event_broker_core::RoxEventBroker, rox_event_broker_core::RoxEventBrokerService,
-    rox_event_broker_core::NoopMacroEventBroker,
+    rox_event_broker_core::EventBrokerError, rox_event_broker_core::NoopMacroEventBroker,
+    rox_event_broker_core::RoxEvent, rox_event_broker_core::RoxEventBroker,
+    rox_event_broker_core::RoxEventBrokerService,
     rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
 use {soup_core::service::SoupImpl, soup_inbound::toolset::SoupToolContext};
@@ -159,10 +159,8 @@ pub type ToolEmailService = EmailServiceImpl<
 
 /// Event broker used by AI tools, with spawned publish tasks tracked for
 /// graceful shutdown by the hosting process.
-pub type ToolEventBroker = RoxEventBrokerService<
-    KafkaEventPublisher,
-    rox_event_broker_outbound::spawner::TrackedSpawner,
->;
+pub type ToolEventBroker =
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::TrackedSpawner>;
 
 /// Event broker for tool domains (bots, properties, databases) across hosts that either do or do
 /// not have Kafka lifecycle publishing configured.
@@ -606,9 +604,7 @@ pub fn build_booking_link_tool_context(
                     calendar_events_outbound::pg::PgCalendarRepository::new(pool.clone()),
                 ),
             )),
-            calendar_scheduling_outbound::rox_services::RoxDirectory(TeamRepositoryImpl::new(
-                pool,
-            )),
+            calendar_scheduling_outbound::rox_services::RoxDirectory(TeamRepositoryImpl::new(pool)),
         )),
         public_origin: match environment {
             rox_env::Environment::Production => "https://rox.one",
@@ -1777,6 +1773,19 @@ pub type ToolFavoritesToolContext = favorites_inbound::toolset::FavoritesToolCon
     >,
 >;
 
+/// Type alias for the Knowledge Base service used by AI tools.
+pub type ToolKbService = kb_core::service::KbServiceImpl<kb_outbound::pg_kb_repo::PgKbRepo>;
+
+/// Type alias for the Knowledge Base tool context.
+pub type ToolKbToolContext = kb_inbound::toolset::KbToolContext<ToolKbService>;
+
+/// Build the Knowledge Base tool context.
+pub fn build_kb_tool_context(pool: sqlx::PgPool) -> ToolKbToolContext {
+    kb_inbound::toolset::KbToolContext::new(Arc::new(kb_core::service::KbServiceImpl::new(
+        kb_outbound::pg_kb_repo::PgKbRepo::new(pool),
+    )))
+}
+
 /// Build the favorites service shared by the favorites tools and soup.
 pub fn build_favorites_service(pool: sqlx::PgPool) -> Arc<ToolFavoritesService> {
     Arc::new(favorites_core::service::FavoritesServiceImpl::new(
@@ -2490,6 +2499,8 @@ pub struct ToolServiceContext {
     pub project_tool_context: ToolProjectToolContext,
     /// Favorite toggles; the same favorites back `soup_service`'s favorites filter.
     pub favorites_tool_context: ToolFavoritesToolContext,
+    /// Knowledge Base search, get, capture, tag, and Smart Group execution.
+    pub kb_tool_context: ToolKbToolContext,
     /// The Discussion of any item: the same message service the document
     /// tools comment through.
     pub message_tool_context: ToolMessageToolContext,

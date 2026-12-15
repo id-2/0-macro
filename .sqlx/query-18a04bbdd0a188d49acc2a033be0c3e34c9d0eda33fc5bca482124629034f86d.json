@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE \"Document\"\n                SET name = $2,\n                    \"fileType\" = $3,\n                    \"projectId\" = $4,\n                    \"updatedAt\" = NOW()\n                WHERE id = $1\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "18a04bbdd0a188d49acc2a033be0c3e34c9d0eda33fc5bca482124629034f86d"
+}

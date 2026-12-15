@@ -22,7 +22,7 @@ import type { StoredGithubPullRequestDescription } from './storedGithubPullReque
 import type { StoredGithubPullRequestGithubCreatedAt } from './storedGithubPullRequestGithubCreatedAt';
 import type { StoredGithubPullRequestGithubUpdatedAt } from './storedGithubPullRequestGithubUpdatedAt';
 import type { StoredGithubPullRequestHead } from './storedGithubPullRequestHead';
-import type { StoredGithubPullRequestLinkedMacroUsers } from './storedGithubPullRequestLinkedMacroUsers';
+import type { StoredGithubPullRequestLinkedRoxUsers } from './storedGithubPullRequestLinkedRoxUsers';
 import type { StoredGithubPullRequestMergedAt } from './storedGithubPullRequestMergedAt';
 import type { StoredGithubPullRequestMergedBy } from './storedGithubPullRequestMergedBy';
 import type { StoredGithubPullRequestReviewDecision } from './storedGithubPullRequestReviewDecision';
@@ -78,7 +78,7 @@ convert it to a decimal string before comparing it with `authorGithubUserId`. */
   /** The pull request's labels. */
   labels: GithubPullRequestLabel[];
   /** GitHub user ids linked to Macro users within the record's source, resolved at read time. */
-  linkedRoxUsers?: StoredGithubPullRequestLinkedMacroUsers;
+  linkedRoxUsers?: StoredGithubPullRequestLinkedRoxUsers;
   /** When GitHub merged the pull request. */
   mergedAt?: StoredGithubPullRequestMergedAt;
   mergedBy?: StoredGithubPullRequestMergedBy;

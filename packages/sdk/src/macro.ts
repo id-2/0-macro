@@ -28,6 +28,7 @@ import { HarnessNamespace } from './entities/harnesses/namespace';
 import { ImagesNamespace } from './entities/images/namespace';
 import { ImportNamespace } from './entities/imports/namespace';
 import { InitiativeNamespace } from './entities/initiatives/namespace';
+import { KbNamespace } from './entities/kb/namespace';
 import { MeNamespace } from './entities/me/namespace';
 import { MeetingNamespace } from './entities/meetings/namespace';
 import { MemoryNamespace } from './entities/memory/namespace';
@@ -160,8 +161,8 @@ export {
   type ConvertIntoNewColumnOptions,
   type CreateDatabaseOptions,
   type Database,
-  RoxOpRefusedError,
   type OpResultOf,
+  RoxOpRefusedError,
 } from './entities/databases/database';
 export type { DatabaseRow } from './entities/databases/row';
 export type { DatabaseTable } from './entities/databases/table';
@@ -361,6 +362,8 @@ export class Macro<T extends RoxOpts = RoxOpts> {
   readonly audio: AudioNamespace;
   /** The import ledger: external items proposed for, or copied into, Macro. */
   readonly imports: ImportNamespace;
+  /** Knowledge Base: Universal Inbox, databases, Groups, Smart Groups, tags, and search. */
+  readonly kb: KbNamespace;
   /** Search the public web and read web pages. */
   readonly web: WebNamespace;
 
@@ -461,6 +464,7 @@ export class Macro<T extends RoxOpts = RoxOpts> {
     this.images = new ImagesNamespace(client);
     this.audio = new AudioNamespace(client);
     this.imports = new ImportNamespace(client);
+    this.kb = new KbNamespace(client);
     this.web = new WebNamespace(client);
     this.memory = new MemoryNamespace(client);
     this.activity = new ActivityNamespace(client);
@@ -563,10 +567,6 @@ export type {
   SessionAutoArchive,
 } from './entities/agent-sessions/agent-session';
 export type { CodeResult } from './entities/agent-sessions/code-execution';
-export type {
-  ConversationDefault,
-  ConversationDefaults,
-} from './entities/agents/conversation-defaults';
 export {
   AgentConversation,
   ConversationTurn,
@@ -592,6 +592,10 @@ export {
   type AgentOptions,
   type AgentPatch,
 } from './entities/agents/agent';
+export type {
+  ConversationDefault,
+  ConversationDefaults,
+} from './entities/agents/conversation-defaults';
 export type { CodingAgent } from './entities/agents/namespace';
 export { UserApiKey } from './entities/api-keys/api-key';
 export { StaticAudio } from './entities/audio/audio';
@@ -750,6 +754,27 @@ export type {
   InitiativeStatus,
   InitiativeSummary,
 } from './entities/initiatives/namespace';
+export {
+  type CaptureKbRecordOptions,
+  type CreateKbDatabaseOptions,
+  type CreateKbGroupOptions,
+  type CreateKbSmartGroupOptions,
+  KbDatabase,
+  KbGroup,
+  KbNamespace,
+  KbRecord,
+  type KbRecordHit,
+  type KbSearchPage,
+  type KbSeeAlsoHit,
+  KbSmartGroup,
+  type KbSmartGroupExecution,
+  type KbSmartGroupFilter,
+  type KbWorkspaceState,
+  type SearchKbOptions,
+  type UpdateKbRecordOptions,
+  type UpdateKbRecordTagsOptions,
+  type UpdateKbSmartGroupOptions,
+} from './entities/kb';
 export {
   MeNamespace,
   type UpdateMeOptions,

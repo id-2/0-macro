@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO kb_group_meta (project_id, kb_database_id, is_inbox_group, icon, created_at, updated_at)\n            VALUES ($1, $2, FALSE, $3, $4, $4)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2a7adcb70a249f1411174e534dc0a21d9dac4f2bd09a6a43e02c94f0e1f74294"
+}

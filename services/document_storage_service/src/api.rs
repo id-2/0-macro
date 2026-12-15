@@ -379,6 +379,10 @@ fn api_router(state: ApiContext) -> Router {
             favorites_inbound::axum_router::favorites_router(state.favorites_state.clone()),
         )
         .nest(
+            "/kb/v1",
+            kb_inbound::axum_router::kb_router(state.kb_state.clone()),
+        )
+        .nest(
             "/channel-labels",
             channel_labels_inbound::axum_router::channel_labels_router(
                 state.channel_labels_state.clone(),
@@ -576,10 +580,9 @@ fn api_router(state: ApiContext) -> Router {
         )
         .nest(
             "/extensions",
-            extensions::inbound::http::router::router(state.extensions_state.clone())
-                .merge(crate::extensions_runtime::router(
-                    state.extensions_runtime_state.clone(),
-                )),
+            extensions::inbound::http::router::router(state.extensions_state.clone()).merge(
+                crate::extensions_runtime::router(state.extensions_runtime_state.clone()),
+            ),
         )
         .nest(
             "/extensions/curator",

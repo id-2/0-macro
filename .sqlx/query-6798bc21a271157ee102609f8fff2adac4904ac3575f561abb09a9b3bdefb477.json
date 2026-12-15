@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE kb_record_meta\n            SET kb_database_id = $2,\n                inbox_state = $3,\n                updated_at = NOW()\n            WHERE document_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6798bc21a271157ee102609f8fff2adac4904ac3575f561abb09a9b3bdefb477"
+}

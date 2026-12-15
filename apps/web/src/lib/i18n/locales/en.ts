@@ -99,6 +99,7 @@ import extWorkspaceEditor from './en/extWorkspaceEditor';
 import githubConnect from './en/github-connect';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
+import kb from './en/kb';
 import localRuntime from './en/local-runtime';
 import mailImport from './en/mail-import';
 import markdownEditor from './en/markdown-editor';
@@ -248,6 +249,7 @@ export default {
   githubConnect,
   imap,
   importJobs,
+  kb,
   localRuntime,
   markdownEditor,
   messageActions,

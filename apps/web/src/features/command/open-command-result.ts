@@ -17,16 +17,20 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { useOpenDirectMessage } from '@core/util/open-direct-message';
 import { openExternalUrl } from '@core/util/url';
 import { isGithubPrEntity } from '@entity';
+import { useNavigate } from '@solidjs/router';
 import { projectRouteId } from '../projects/core/route';
 import { routineContent } from '../routines/routine-navigation';
 import {
   categorySearchIndex,
   getCategorySearchFilters,
 } from './category-search-filters';
+import { buildKbOpenPath } from './kb-items';
 import {
   type CommandMenuItem,
   isAskAiItem,
   isEntityItem,
+  isKbCommandItem,
+  isKbUriItem,
   isSearchItem,
   isUserItem,
 } from './useCommandItems';
@@ -36,6 +40,7 @@ export function createCommandResultOpener(
   referredFrom: ReferredFrom = 'kommand-menu'
 ) {
   const { openWithSplit } = useSplitLayout();
+  const navigate = useNavigate();
   const navigateSearch = createGlobalSearchOpener(referredFrom);
   const openDm = useOpenDirectMessage();
   // A person without a conversation yet: open one, as the user card does.
@@ -155,6 +160,41 @@ export function createCommandResultOpener(
     }
 
     if (isSearchItem(item)) return openSearch(item, openInNewSplit);
+
+    const openKbRecord = (recordId: string, inNewSplit: boolean) => {
+      if (inNewSplit) {
+        openWithSplit(
+          {
+            type: 'component',
+            id: 'kb',
+            preserveParams: true,
+            params: { recordId },
+          },
+          {
+            referredFrom,
+            preferNewSplit: true,
+            allowDuplicate: true,
+            duplicateWhenRoom: true,
+          }
+        );
+      } else {
+        navigate(buildKbOpenPath({ recordId }));
+      }
+    };
+
+    if (isKbUriItem(item)) {
+      if (item.rejected) {
+        toast.failure(t('commandMenu.kbUnsupportedItemLink'));
+        return false;
+      }
+      openKbRecord(item.recordId, openInNewSplit);
+      return true;
+    }
+
+    if (isKbCommandItem(item)) {
+      openKbRecord(item.recordId, openInNewSplit);
+      return true;
+    }
 
     if (isAskAiItem(item)) {
       fireAndForget(openChatWithMessage(item.query), 'command-menu');

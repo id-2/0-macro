@@ -4,15 +4,13 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
-import type { CodeReviewStackItemMacroPrId } from './codeReviewStackItemMacroPrId';
+import type { CodeReviewStackItemRoxPrId } from './codeReviewStackItemRoxPrId';
 import type { CodeReviewStackStatus } from './codeReviewStackStatus';
 
 /**
  * One member of an ordered stack.
  */
 export interface CodeReviewStackItem {
-  /** A visible record in the anchor's source; absent for unindexed or inaccessible records. */
-  macroPrId?: CodeReviewStackItemMacroPrId;
   /**
    * Provider review number.
    * @minimum 0
@@ -20,6 +18,8 @@ export interface CodeReviewStackItem {
   number: number;
   /** Stable opaque provider identity; never use this as a Macro navigation ID. */
   providerId: string;
+  /** A visible record in the anchor's source; absent for unindexed or inaccessible records. */
+  roxPrId?: CodeReviewStackItemRoxPrId;
   /** Normalized review state. */
   status: CodeReviewStackStatus;
   /** Review title. */

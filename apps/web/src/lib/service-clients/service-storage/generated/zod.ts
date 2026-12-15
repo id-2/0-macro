@@ -5150,13 +5150,13 @@ export const getCallRecordResponse = zod
               .describe(
                 'When the user left (None if still in an active call).'
               ),
-            userId: zod.string().describe('The Macro user id.'),
+            userId: zod.string().describe('The Rox user id.'),
           })
           .describe(
             'A participant as returned in a [`CallRecord`] (historic — includes `left_at`).'
           )
       )
-      .describe('Macro-account participants (both active and historic).'),
+      .describe('Rox-account participants (both active and historic).'),
     recordingEnabled: zod
       .boolean()
       .describe(
@@ -5607,7 +5607,7 @@ export const getCallParticipantsResponse = zod
             userId: zod
               .string()
               .nullish()
-              .describe('Macro account identifier, if this is a user.'),
+              .describe('Rox account identifier, if this is a user.'),
           })
           .describe('A connected participant in an RTC room.')
       )
@@ -31137,6 +31137,7 @@ export const editDocumentBody = zod
                     'doc',
                     'pptx',
                     'xlsx',
+                    'eml',
                     'db',
                     'sqlite',
                     'sqlite3',
@@ -45672,6 +45673,1229 @@ export const streamEventsQueryParams = zod.object({
 });
 
 /**
+ * @summary Search the catalog of packages this build contains and the signed index allows.
+ */
+export const extensionsCatalogQueryParams = zod.object({
+  query: zod
+    .string()
+    .optional()
+    .describe('Free text over name, summary and keywords.'),
+  category: zod
+    .string()
+    .optional()
+    .describe('Category id from the manifest vocabulary.'),
+  profileId: zod
+    .uuid()
+    .optional()
+    .describe(
+      'Profile whose install state fills `installed`; access-checked like any profile read.'
+    ),
+});
+
+export const extensionsCatalogResponseShownMin = 0;
+
+export const extensionsCatalogResponseTotalMin = 0;
+
+export const extensionsCatalogResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            categories: zod.array(zod.string()).describe('Category ids.'),
+            compatibility: zod
+              .object({
+                code: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'Refusal code when incompatible, such as `sdk_too_old` or `platform_unsupported`.'
+                  ),
+                ok: zod
+                  .boolean()
+                  .describe('Whether this build can run the release.'),
+              })
+              .describe(
+                'Compatibility verdict of one release for the running Rox build.'
+              ),
+            installedVersion: zod
+              .string()
+              .nullish()
+              .describe(
+                'Installed version in the requested profile, when a profile was given and it is installed.'
+              ),
+            latestVersion: zod
+              .string()
+              .describe('Newest release the index allows for this build.'),
+            nameKey: zod.string().describe('i18n key of the display name.'),
+            packageId: zod
+              .string()
+              .describe('Package id, for example `rox.team-tasks`.'),
+            policy: zod
+              .object({
+                allowed: zod
+                  .boolean()
+                  .describe('Whether team policy allows the package.'),
+                code: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'Refusal code when disallowed, such as `policy_denied`.'
+                  ),
+              })
+              .describe(
+                "Team policy verdict for one package in the caller's context."
+              ),
+            publisher: zod.string().describe('Publisher id.'),
+            revocationReason: zod
+              .string()
+              .nullish()
+              .describe(
+                'Revocation reason code or message key when `revoked` is true.'
+              ),
+            revoked: zod
+              .boolean()
+              .describe(
+                'Whether the latest release is revoked by the signed index.'
+              ),
+            summaryKey: zod
+              .string()
+              .describe('i18n key of the one-line summary.'),
+          })
+          .describe('One catalog row.')
+      )
+      .describe('Matching items.'),
+    shown: zod
+      .number()
+      .min(extensionsCatalogResponseShownMin)
+      .describe('Count of items in this page.'),
+    total: zod
+      .number()
+      .min(extensionsCatalogResponseTotalMin)
+      .describe('Count of all matches.'),
+  })
+  .describe('One page of catalog search.');
+
+/**
+ * @summary Read one package card, with install and grant state when a profile is given.
+ */
+export const extensionsPackageParams = zod.object({
+  package: zod.string(),
+});
+
+export const extensionsPackageQueryParams = zod.object({
+  profileId: zod
+    .uuid()
+    .optional()
+    .describe(
+      'Profile whose install and grants fill `installed` and `granted`.'
+    ),
+});
+
+export const extensionsPackageResponse = zod
+  .object({
+    bundledVersions: zod
+      .array(zod.string())
+      .describe(
+        'Releases contained in this build, newest first (at most two, lead decision 2).'
+      ),
+    dependencies: zod
+      .array(zod.string())
+      .describe('Package ids the release depends on.'),
+    item: zod
+      .object({
+        categories: zod.array(zod.string()).describe('Category ids.'),
+        compatibility: zod
+          .object({
+            code: zod
+              .string()
+              .nullish()
+              .describe(
+                'Refusal code when incompatible, such as `sdk_too_old` or `platform_unsupported`.'
+              ),
+            ok: zod
+              .boolean()
+              .describe('Whether this build can run the release.'),
+          })
+          .describe(
+            'Compatibility verdict of one release for the running Rox build.'
+          ),
+        installedVersion: zod
+          .string()
+          .nullish()
+          .describe(
+            'Installed version in the requested profile, when a profile was given and it is installed.'
+          ),
+        latestVersion: zod
+          .string()
+          .describe('Newest release the index allows for this build.'),
+        nameKey: zod.string().describe('i18n key of the display name.'),
+        packageId: zod
+          .string()
+          .describe('Package id, for example `rox.team-tasks`.'),
+        policy: zod
+          .object({
+            allowed: zod
+              .boolean()
+              .describe('Whether team policy allows the package.'),
+            code: zod
+              .string()
+              .nullish()
+              .describe(
+                'Refusal code when disallowed, such as `policy_denied`.'
+              ),
+          })
+          .describe(
+            "Team policy verdict for one package in the caller's context."
+          ),
+        publisher: zod.string().describe('Publisher id.'),
+        revocationReason: zod
+          .string()
+          .nullish()
+          .describe(
+            'Revocation reason code or message key when `revoked` is true.'
+          ),
+        revoked: zod
+          .boolean()
+          .describe(
+            'Whether the latest release is revoked by the signed index.'
+          ),
+        summaryKey: zod.string().describe('i18n key of the one-line summary.'),
+      })
+      .describe('One catalog row.'),
+    parts: zod
+      .array(
+        zod
+          .object({
+            enabled: zod
+              .boolean()
+              .describe(
+                'Whether the part is enabled in the requested profile.'
+              ),
+            id: zod.string().describe('Part id from the manifest.'),
+            nameKey: zod.string().describe('i18n key of the part name.'),
+          })
+          .describe('A separately enabled group of contributions.')
+      )
+      .describe('Parts of the latest release.'),
+    permissions: zod
+      .array(
+        zod
+          .object({
+            capability: zod
+              .string()
+              .describe('Capability name from the closed vocabulary.'),
+            granted: zod
+              .boolean()
+              .describe(
+                'Whether a live grant exists in the requested profile; false without a profile.'
+              ),
+            reasonKey: zod
+              .string()
+              .describe('i18n key of the reason text the manifest gives.'),
+            scope: zod.string().describe('Scope string from the manifest.'),
+          })
+          .describe(
+            'A capability a release requests, with its state in the requested profile.'
+          )
+      )
+      .describe('Capabilities of the latest release.'),
+    releases: zod
+      .array(
+        zod
+          .object({
+            contentHash: zod
+              .string()
+              .describe('Content hash from the signed release metadata.'),
+            publishedAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe('When the signed index published this release.'),
+            revocationReason: zod
+              .string()
+              .nullish()
+              .describe(
+                'Revocation reason code or message key when `revoked` is true.'
+              ),
+            revoked: zod
+              .boolean()
+              .describe('Whether the signed index revoked this release.'),
+            version: zod.string().describe('Release version.'),
+          })
+          .describe('Metadata of one bundled release of a package.')
+      )
+      .describe(
+        'Metadata for each bundled release (`publishedAt`, `contentHash`, `revoked`, `revocationReason`).'
+      ),
+  })
+  .describe('Package card.');
+
+/**
+ * @summary Resolve the caller's effective set of enabled, policy-admitted packages (team installs win over personal).
+ */
+export const extensionsEffectiveResponse = zod
+  .object({
+    identity: zod
+      .object({
+        profileId: zod
+          .uuid()
+          .describe('Selected (or default) personal profile id.'),
+        teamId: zod
+          .uuid()
+          .nullish()
+          .describe(
+            'Active team id, when the caller belongs to a team with a profile.'
+          ),
+        userId: zod.string().describe('Signed-in user id.'),
+      })
+      .describe(
+        "Identity context of the caller's effective extension set (`GET \/extensions\/effective`)."
+      ),
+    packages: zod
+      .array(
+        zod
+          .object({
+            grantedCapabilities: zod
+              .array(zod.string())
+              .describe('Live granted capabilities admitted by team policy.'),
+            id: zod.string().describe('Package id.'),
+            installId: zod
+              .uuid()
+              .describe(
+                'Winning install id (team install wins over personal install).'
+              ),
+            profileId: zod
+              .uuid()
+              .describe('Profile holding the winning install.'),
+            version: zod.string().describe('Active release version.'),
+          })
+          .describe(
+            "One enabled, policy-admitted package in the caller's effective set."
+          )
+      )
+      .describe('Enabled, policy-admitted packages sorted by package id.'),
+  })
+  .describe(
+    "The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,\nand packages denied by team policy are excluded."
+  );
+
+/**
+ * @summary List the caller's personal profiles and the profiles of the caller's teams.
+ */
+export const extensionsProfilesResponseEnabledInstallsMin = 0;
+
+export const extensionsProfilesResponseInstallsMin = 0;
+
+export const extensionsProfilesResponseItem = zod
+  .object({
+    canManage: zod
+      .boolean()
+      .describe(
+        'Whether the caller may change it: owner of a personal profile, team `Admin` or `Owner`.'
+      ),
+    enabledInstalls: zod
+      .number()
+      .min(extensionsProfilesResponseEnabledInstallsMin)
+      .describe('Number of live enabled installs.'),
+    installs: zod
+      .number()
+      .min(extensionsProfilesResponseInstallsMin)
+      .describe('Number of live installs.'),
+    isDefault: zod
+      .boolean()
+      .describe("Whether this is the user's default personal profile."),
+    kind: zod.enum(['personal', 'team']).describe('Owner kind of a profile.'),
+    name: zod.string().describe('Display name the owner chose.'),
+    profileId: zod.uuid().describe('Profile id.'),
+    revision: zod
+      .number()
+      .describe(
+        'Profile revision; a plan records it and goes stale when it moves.'
+      ),
+    selected: zod
+      .boolean()
+      .describe("Whether the caller's sessions use this personal profile now."),
+    teamId: zod
+      .uuid()
+      .nullish()
+      .describe('Team id of a team profile; absent for a personal profile.'),
+  })
+  .describe('A profile visible to the caller.');
+export const extensionsProfilesResponse = zod.array(
+  extensionsProfilesResponseItem
+);
+
+/**
+ * @summary One page of the profile's audit journal, newest first. Profile managers only.
+ */
+export const extensionsAuditParams = zod.object({
+  profile: zod.uuid(),
+});
+
+export const extensionsAuditQueryLimitMin = 0;
+
+export const extensionsAuditQueryParams = zod.object({
+  cursor: zod
+    .string()
+    .optional()
+    .describe('Opaque cursor from the previous page.'),
+  limit: zod
+    .number()
+    .min(extensionsAuditQueryLimitMin)
+    .optional()
+    .describe('Page size, 1 to 200; default 50.'),
+  packageId: zod.string().optional().describe('Limit to one package.'),
+});
+
+export const extensionsAuditResponse = zod
+  .object({
+    entries: zod
+      .array(
+        zod
+          .object({
+            action: zod.string().describe('Action from contract 8.5.'),
+            actorId: zod
+              .string()
+              .nullish()
+              .describe('Acting user id; shown only to profile managers.'),
+            correlationId: zod
+              .uuid()
+              .nullish()
+              .describe('Correlation id joining rows of one flow.'),
+            decision: zod.string().describe('`allow` or `deny`.'),
+            id: zod.uuid().describe('Row id.'),
+            installId: zod.uuid().nullish().describe('Install id.'),
+            occurredAt: zod.iso.datetime({}).describe('When it happened.'),
+            operationId: zod.uuid().nullish().describe('Operation id.'),
+            packageId: zod.string().nullish().describe('Package id.'),
+            resultCode: zod.string().nullish().describe('Contract 6.6 code.'),
+            version: zod.string().nullish().describe('Release.'),
+          })
+          .describe('One audit row. Codes and opaque ids only (contract 8.5).')
+      )
+      .describe('Rows, newest first.'),
+    nextCursor: zod
+      .string()
+      .nullish()
+      .describe('Cursor of the next page; absent on the last page.'),
+  })
+  .describe('One audit page.');
+
+/**
+ * @summary Server health of the profile's installs. Codes and counts only.
+ */
+export const extensionsDiagnosticsParams = zod.object({
+  profile: zod.uuid(),
+});
+
+export const extensionsDiagnosticsQueryParams = zod.object({
+  packageId: zod.string().optional().describe('Limit to one package.'),
+});
+
+export const extensionsDiagnosticsResponseLeasesActiveMin = 0;
+
+export const extensionsDiagnosticsResponseLeasesCleanupDueMin = 0;
+
+export const extensionsDiagnosticsResponseRegistrationsAgentToolsMin = 0;
+
+export const extensionsDiagnosticsResponseRegistrationsBackgroundTasksMin = 0;
+
+export const extensionsDiagnosticsResponseRegistrationsExecutorAdaptersMin = 0;
+
+export const extensionsDiagnosticsResponseRegistrationsServerEventHandlersMin = 0;
+
+export const extensionsDiagnosticsResponseItem = zod
+  .object({
+    activeVersion: zod.string().nullish().describe('Active release.'),
+    availableUpdate: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            compatible: zod
+              .boolean()
+              .describe(
+                'Whether the newer release is compatible with this Rox build and not revoked.'
+              ),
+            version: zod.string().describe('Newer bundled release version.'),
+            widens: zod
+              .boolean()
+              .describe(
+                'Whether updating to this release adds permissions not yet granted on the install.'
+              ),
+          })
+          .describe(
+            'Update available for an installed package, relative to its live grants.'
+          ),
+      ])
+      .optional(),
+    enabled: zod.boolean().describe('Enabled flag.'),
+    installId: zod.uuid().describe('Install id.'),
+    lastError: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            at: zod.iso.datetime({}).describe('When it happened.'),
+            code: zod.string().describe('Error code.'),
+          })
+          .describe('Last error of an install.'),
+      ])
+      .optional(),
+    lastOperation: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            code: zod
+              .string()
+              .nullish()
+              .describe('Error code, when it failed.'),
+            operationId: zod.uuid().describe('Operation id.'),
+            phase: zod.string().describe('Phase name from contract 6.4.'),
+          })
+          .describe('Last operation of an install.'),
+      ])
+      .optional(),
+    leases: zod
+      .object({
+        active: zod
+          .number()
+          .min(extensionsDiagnosticsResponseLeasesActiveMin)
+          .describe('Active leases.'),
+        cleanupDue: zod
+          .number()
+          .min(extensionsDiagnosticsResponseLeasesCleanupDueMin)
+          .describe('Leases whose cleanup is due.'),
+      })
+      .describe('Lease counts of an install.'),
+    packageId: zod.string().describe('Package id.'),
+    policy: zod
+      .object({
+        allowed: zod
+          .boolean()
+          .describe('Whether team policy allows the package.'),
+        code: zod
+          .string()
+          .nullish()
+          .describe('Refusal code when disallowed, such as `policy_denied`.'),
+      })
+      .describe("Team policy verdict for one package in the caller's context."),
+    previousVersion: zod
+      .string()
+      .nullish()
+      .describe('Previous release, the rollback target.'),
+    registrations: zod
+      .object({
+        agentTools: zod
+          .number()
+          .min(extensionsDiagnosticsResponseRegistrationsAgentToolsMin)
+          .describe('Agent tools.'),
+        backgroundTasks: zod
+          .number()
+          .min(extensionsDiagnosticsResponseRegistrationsBackgroundTasksMin)
+          .describe('Background tasks.'),
+        executorAdapters: zod
+          .number()
+          .min(extensionsDiagnosticsResponseRegistrationsExecutorAdaptersMin)
+          .describe('Executor adapters.'),
+        serverEventHandlers: zod
+          .number()
+          .min(extensionsDiagnosticsResponseRegistrationsServerEventHandlersMin)
+          .describe('Server event handlers.'),
+      })
+      .describe('Server registration counts of an install.'),
+    restartPending: zod
+      .enum(['none', 'client_reload', 'agent_session', 'computer'])
+      .describe('Restart need after apply.'),
+    state: zod
+      .string()
+      .describe(
+        'Durable row state: `installing`, `installed`, `needs_attention`, `removing`, `removed`.'
+      ),
+    status: zod
+      .enum(['ok', 'degraded', 'failed'])
+      .describe('Health status of one install.'),
+  })
+  .describe('Server health record of one install (contract 14). Codes only.');
+export const extensionsDiagnosticsResponse = zod.array(
+  extensionsDiagnosticsResponseItem
+);
+
+/**
+ * @summary Apply a stored `disable` plan. Keeps settings and data.
+ */
+export const extensionsDisableParams = zod.object({
+  profile: zod.uuid(),
+  package: zod.string(),
+});
+
+export const extensionsDisableHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsDisableBody = zod
+  .object({
+    digest: zod.string().describe('Digest from the plan route.'),
+    planId: zod.uuid().describe('Plan id from the plan route.'),
+  })
+  .describe(
+    'Request body of consent and of every apply route: the plan and the digest the person saw.'
+  );
+
+export const extensionsDisableResponse = zod
+  .object({
+    activeVersion: zod
+      .string()
+      .nullish()
+      .describe('Active release after the operation, when installed.'),
+    application: zod
+      .enum([
+        'applied',
+        'restart_pending',
+        'confirmation_required',
+        'refused',
+        'failed',
+        'cancelled',
+        'unknown',
+      ])
+      .describe('Result class of an apply.'),
+    changed: zod
+      .boolean()
+      .describe('False when the state already equalled the request.'),
+    code: zod
+      .string()
+      .nullish()
+      .describe(
+        'Code for `refused` and `failed`, such as `activation_failed`.'
+      ),
+    planId: zod.uuid().describe('Plan id.'),
+    restart: zod
+      .enum(['none', 'client_reload', 'agent_session', 'computer'])
+      .describe('Restart need after apply.'),
+    restored: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'For `failed`: whether compensation restored the previous state.'
+      ),
+  })
+  .describe(
+    'Result of an apply route. Repeating the call returns the stored result.'
+  );
+
+/**
+ * @summary Apply a stored `enable` plan.
+ */
+export const extensionsEnableParams = zod.object({
+  profile: zod.uuid(),
+  package: zod.string(),
+});
+
+export const extensionsEnableHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsEnableBody = zod
+  .object({
+    digest: zod.string().describe('Digest from the plan route.'),
+    planId: zod.uuid().describe('Plan id from the plan route.'),
+  })
+  .describe(
+    'Request body of consent and of every apply route: the plan and the digest the person saw.'
+  );
+
+export const extensionsEnableResponse = zod
+  .object({
+    activeVersion: zod
+      .string()
+      .nullish()
+      .describe('Active release after the operation, when installed.'),
+    application: zod
+      .enum([
+        'applied',
+        'restart_pending',
+        'confirmation_required',
+        'refused',
+        'failed',
+        'cancelled',
+        'unknown',
+      ])
+      .describe('Result class of an apply.'),
+    changed: zod
+      .boolean()
+      .describe('False when the state already equalled the request.'),
+    code: zod
+      .string()
+      .nullish()
+      .describe(
+        'Code for `refused` and `failed`, such as `activation_failed`.'
+      ),
+    planId: zod.uuid().describe('Plan id.'),
+    restart: zod
+      .enum(['none', 'client_reload', 'agent_session', 'computer'])
+      .describe('Restart need after apply.'),
+    restored: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'For `failed`: whether compensation restored the previous state.'
+      ),
+  })
+  .describe(
+    'Result of an apply route. Repeating the call returns the stored result.'
+  );
+
+/**
+ * @summary Apply a stored `install` plan.
+ */
+export const extensionsInstallParams = zod.object({
+  profile: zod.uuid(),
+  package: zod.string(),
+});
+
+export const extensionsInstallHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsInstallBody = zod
+  .object({
+    digest: zod.string().describe('Digest from the plan route.'),
+    planId: zod.uuid().describe('Plan id from the plan route.'),
+  })
+  .describe(
+    'Request body of consent and of every apply route: the plan and the digest the person saw.'
+  );
+
+export const extensionsInstallResponse = zod
+  .object({
+    activeVersion: zod
+      .string()
+      .nullish()
+      .describe('Active release after the operation, when installed.'),
+    application: zod
+      .enum([
+        'applied',
+        'restart_pending',
+        'confirmation_required',
+        'refused',
+        'failed',
+        'cancelled',
+        'unknown',
+      ])
+      .describe('Result class of an apply.'),
+    changed: zod
+      .boolean()
+      .describe('False when the state already equalled the request.'),
+    code: zod
+      .string()
+      .nullish()
+      .describe(
+        'Code for `refused` and `failed`, such as `activation_failed`.'
+      ),
+    planId: zod.uuid().describe('Plan id.'),
+    restart: zod
+      .enum(['none', 'client_reload', 'agent_session', 'computer'])
+      .describe('Restart need after apply.'),
+    restored: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'For `failed`: whether compensation restored the previous state.'
+      ),
+  })
+  .describe(
+    'Result of an apply route. Repeating the call returns the stored result.'
+  );
+
+/**
+ * @summary Revoke capabilities of one install. Needs no consent; idempotent on `operationId`.
+ */
+export const extensionsRevokeParams = zod.object({
+  profile: zod.uuid(),
+  package: zod.string(),
+});
+
+export const extensionsRevokeHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsRevokeBody = zod
+  .object({
+    capabilities: zod
+      .array(zod.string())
+      .describe('One to 64 capability names.'),
+    operationId: zod
+      .uuid()
+      .describe(
+        'Caller-minted idempotency key; the same id with another body gives `idempotency_key_reused`.'
+      ),
+  })
+  .describe('Request body of the revoke route.');
+
+export const extensionsRevokeResponseStoppedLeasesMin = 0;
+
+export const extensionsRevokeResponse = zod
+  .object({
+    deactivatedParts: zod
+      .array(zod.string())
+      .describe('Parts deactivated because they need a revoked capability.'),
+    operationId: zod.uuid().describe('Operation id.'),
+    revoked: zod
+      .array(zod.string())
+      .describe('Capabilities whose grants got `revoked_at`.'),
+    stoppedLeases: zod
+      .number()
+      .min(extensionsRevokeResponseStoppedLeasesMin)
+      .describe('Leases moved to `stopping`.'),
+  })
+  .describe('Result of a revoke.');
+
+/**
+ * @summary Apply a stored `remove` plan. Revokes grants, stops leases, keeps data, writes a tombstone.
+ */
+export const extensionsRemoveParams = zod.object({
+  profile: zod.uuid(),
+  package: zod.string(),
+});
+
+export const extensionsRemoveHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsRemoveBody = zod
+  .object({
+    digest: zod.string().describe('Digest from the plan route.'),
+    planId: zod.uuid().describe('Plan id from the plan route.'),
+  })
+  .describe(
+    'Request body of consent and of every apply route: the plan and the digest the person saw.'
+  );
+
+export const extensionsRemoveResponse = zod
+  .object({
+    activeVersion: zod
+      .string()
+      .nullish()
+      .describe('Active release after the operation, when installed.'),
+    application: zod
+      .enum([
+        'applied',
+        'restart_pending',
+        'confirmation_required',
+        'refused',
+        'failed',
+        'cancelled',
+        'unknown',
+      ])
+      .describe('Result class of an apply.'),
+    changed: zod
+      .boolean()
+      .describe('False when the state already equalled the request.'),
+    code: zod
+      .string()
+      .nullish()
+      .describe(
+        'Code for `refused` and `failed`, such as `activation_failed`.'
+      ),
+    planId: zod.uuid().describe('Plan id.'),
+    restart: zod
+      .enum(['none', 'client_reload', 'agent_session', 'computer'])
+      .describe('Restart need after apply.'),
+    restored: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'For `failed`: whether compensation restored the previous state.'
+      ),
+  })
+  .describe(
+    'Result of an apply route. Repeating the call returns the stored result.'
+  );
+
+/**
+ * @summary Apply a stored `rollback` plan: pin the previous bundled release and restore its snapshot.
+ */
+export const extensionsRollbackParams = zod.object({
+  profile: zod.uuid(),
+  package: zod.string(),
+});
+
+export const extensionsRollbackHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsRollbackBody = zod
+  .object({
+    digest: zod.string().describe('Digest from the plan route.'),
+    planId: zod.uuid().describe('Plan id from the plan route.'),
+  })
+  .describe(
+    'Request body of consent and of every apply route: the plan and the digest the person saw.'
+  );
+
+export const extensionsRollbackResponse = zod
+  .object({
+    activeVersion: zod
+      .string()
+      .nullish()
+      .describe('Active release after the operation, when installed.'),
+    application: zod
+      .enum([
+        'applied',
+        'restart_pending',
+        'confirmation_required',
+        'refused',
+        'failed',
+        'cancelled',
+        'unknown',
+      ])
+      .describe('Result class of an apply.'),
+    changed: zod
+      .boolean()
+      .describe('False when the state already equalled the request.'),
+    code: zod
+      .string()
+      .nullish()
+      .describe(
+        'Code for `refused` and `failed`, such as `activation_failed`.'
+      ),
+    planId: zod.uuid().describe('Plan id.'),
+    restart: zod
+      .enum(['none', 'client_reload', 'agent_session', 'computer'])
+      .describe('Restart need after apply.'),
+    restored: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'For `failed`: whether compensation restored the previous state.'
+      ),
+  })
+  .describe(
+    'Result of an apply route. Repeating the call returns the stored result.'
+  );
+
+/**
+ * @summary Apply a stored `update` plan.
+ */
+export const extensionsUpdateParams = zod.object({
+  profile: zod.uuid(),
+  package: zod.string(),
+});
+
+export const extensionsUpdateHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsUpdateBody = zod
+  .object({
+    digest: zod.string().describe('Digest from the plan route.'),
+    planId: zod.uuid().describe('Plan id from the plan route.'),
+  })
+  .describe(
+    'Request body of consent and of every apply route: the plan and the digest the person saw.'
+  );
+
+export const extensionsUpdateResponse = zod
+  .object({
+    activeVersion: zod
+      .string()
+      .nullish()
+      .describe('Active release after the operation, when installed.'),
+    application: zod
+      .enum([
+        'applied',
+        'restart_pending',
+        'confirmation_required',
+        'refused',
+        'failed',
+        'cancelled',
+        'unknown',
+      ])
+      .describe('Result class of an apply.'),
+    changed: zod
+      .boolean()
+      .describe('False when the state already equalled the request.'),
+    code: zod
+      .string()
+      .nullish()
+      .describe(
+        'Code for `refused` and `failed`, such as `activation_failed`.'
+      ),
+    planId: zod.uuid().describe('Plan id.'),
+    restart: zod
+      .enum(['none', 'client_reload', 'agent_session', 'computer'])
+      .describe('Restart need after apply.'),
+    restored: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'For `failed`: whether compensation restored the previous state.'
+      ),
+  })
+  .describe(
+    'Result of an apply route. Repeating the call returns the stored result.'
+  );
+
+/**
+ * @summary List live grants of the profile's installs.
+ */
+export const extensionsPermissionsParams = zod.object({
+  profile: zod.uuid(),
+});
+
+export const extensionsPermissionsResponseItem = zod
+  .object({
+    audience: zod.string().describe('`self` or `team`.'),
+    capability: zod.string().describe('Capability name.'),
+    expiresAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('Expiry, when the grant is time-limited.'),
+    grantedAt: zod.iso.datetime({}).describe('Grant time.'),
+    grantedForVersion: zod.string().describe('Release the grant was made for.'),
+    installId: zod.uuid().describe('Install id.'),
+    packageId: zod.string().describe('Package id.'),
+    scope: zod.string().describe('Scope string.'),
+  })
+  .describe('Live grant of one install.');
+export const extensionsPermissionsResponse = zod.array(
+  extensionsPermissionsResponseItem
+);
+
+/**
+ * @summary Store a plan for one to 16 changes and return it with its digest. Changes no profile row.
+ */
+export const extensionsPlanParams = zod.object({
+  profile: zod.uuid(),
+});
+
+export const extensionsPlanHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsPlanBody = zod
+  .object({
+    changes: zod
+      .array(
+        zod
+          .object({
+            capabilities: zod
+              .array(zod.string())
+              .nullish()
+              .describe('Capabilities for `grant`.'),
+            kind: zod
+              .enum([
+                'install',
+                'enable',
+                'disable',
+                'update',
+                'rollback',
+                'remove',
+                'configure',
+                'grant',
+              ])
+              .describe('Kind of one requested change.'),
+            packageId: zod.string().describe('Package id.'),
+            parts: zod
+              .array(zod.string())
+              .nullish()
+              .describe(
+                'Parts for `enable` and `disable`; absent means the whole package.'
+              ),
+            settings: zod
+              .object({})
+              .nullish()
+              .describe(
+                'New setting values for `configure`; validated against the manifest by the service.'
+              ),
+            version: zod
+              .string()
+              .nullish()
+              .describe(
+                'Target release for `install` and `update`; absent means the newest allowed one.'
+              ),
+          })
+          .describe('One requested change of a plan.')
+      )
+      .describe('One to 16 changes.'),
+  })
+  .describe('Request body of the plan route.');
+
+export const extensionsPlanResponseEffectBlastRadiusAgentsAffectedMin = 0;
+
+export const extensionsPlanResponseEffectBlastRadiusComputersAffectedMin = 0;
+
+export const extensionsPlanResponseEffectBlastRadiusMembersAffectedMin = 0;
+
+export const extensionsPlanResponse = zod
+  .object({
+    changes: zod
+      .array(
+        zod
+          .object({
+            capabilities: zod
+              .array(zod.string())
+              .nullish()
+              .describe('Capabilities for `grant`.'),
+            kind: zod
+              .enum([
+                'install',
+                'enable',
+                'disable',
+                'update',
+                'rollback',
+                'remove',
+                'configure',
+                'grant',
+              ])
+              .describe('Kind of one requested change.'),
+            packageId: zod.string().describe('Package id.'),
+            parts: zod
+              .array(zod.string())
+              .nullish()
+              .describe(
+                'Parts for `enable` and `disable`; absent means the whole package.'
+              ),
+            settings: zod
+              .object({})
+              .nullish()
+              .describe(
+                'New setting values for `configure`; validated against the manifest by the service.'
+              ),
+            version: zod
+              .string()
+              .nullish()
+              .describe(
+                'Target release for `install` and `update`; absent means the newest allowed one.'
+              ),
+          })
+          .describe('One requested change of a plan.')
+      )
+      .describe('Changes as normalized by the service.'),
+    consent: zod
+      .enum(['not_required', 'required'])
+      .describe('Whether applying the plan needs a stored consent first.'),
+    digest: zod
+      .string()
+      .describe('Digest the caller sends back with consent and apply.'),
+    effect: zod
+      .object({
+        blastRadius: zod
+          .object({
+            agentsAffected: zod
+              .number()
+              .min(extensionsPlanResponseEffectBlastRadiusAgentsAffectedMin)
+              .describe('Agent teammates whose effective set changes.'),
+            computersAffected: zod
+              .number()
+              .min(extensionsPlanResponseEffectBlastRadiusComputersAffectedMin)
+              .describe('Computers whose runtime registrations change.'),
+            membersAffected: zod
+              .number()
+              .min(extensionsPlanResponseEffectBlastRadiusMembersAffectedMin)
+              .describe('People whose effective set changes.'),
+            profileKind: zod
+              .enum(['personal', 'team'])
+              .describe('Owner kind of a profile.'),
+          })
+          .describe('Who the plan touches.'),
+        blockedBy: zod
+          .array(
+            zod
+              .object({
+                code: zod
+                  .string()
+                  .describe(
+                    'Contract 6.6 code, for example `dependency_cycle`.'
+                  ),
+                packageId: zod
+                  .string()
+                  .describe('Package id the code concerns.'),
+              })
+              .describe(
+                'A reason the plan cannot apply, with the package it concerns.'
+              )
+          )
+          .describe('Reasons the plan cannot apply; empty when it can.'),
+        dependentsAffected: zod
+          .array(zod.string())
+          .describe('Installed packages that depend on a changed one.'),
+        newDependencies: zod
+          .array(zod.string())
+          .describe('Packages the plan installs as dependencies.'),
+        permissionsAdded: zod
+          .array(
+            zod
+              .object({
+                capability: zod.string().describe('Capability name.'),
+                packageId: zod.string().describe('Package id.'),
+                scope: zod.string().describe('Scope string.'),
+              })
+              .describe('A capability added or removed by a plan.')
+          )
+          .describe('Capabilities the plan adds.'),
+        permissionsRemoved: zod
+          .array(
+            zod
+              .object({
+                capability: zod.string().describe('Capability name.'),
+                packageId: zod.string().describe('Package id.'),
+                scope: zod.string().describe('Scope string.'),
+              })
+              .describe('A capability added or removed by a plan.')
+          )
+          .describe('Capabilities the plan removes.'),
+        policyDecisions: zod
+          .array(zod.string())
+          .describe('Team policy decision codes.'),
+        removalConsequences: zod
+          .array(zod.string())
+          .describe('Codes such as `listeners_removed`, `data_kept`.'),
+        restart: zod
+          .enum(['none', 'client_reload', 'agent_session', 'computer'])
+          .describe('Restart need after apply.'),
+        widens: zod.boolean().describe('Whether the plan widens permissions.'),
+      })
+      .describe('Effects of a plan (contract 6.5).'),
+    expiresAt: zod.iso
+      .datetime({})
+      .describe('After this instant consent and apply answer `plan_expired`.'),
+    planId: zod.uuid().describe('Operation row id; the service mints it.'),
+    profileId: zod.uuid().describe('Profile the plan targets.'),
+  })
+  .describe('A stored plan. It changes no profile row.');
+
+/**
+ * @summary Store a person's consent to one plan digest. Programs get `program_cannot_consent`.
+ */
+export const extensionsConsentParams = zod.object({
+  profile: zod.uuid(),
+  plan: zod.uuid(),
+});
+
+export const extensionsConsentHeader = zod.object({
+  'X-Rox-Extensions': zod.string().describe('Required CSRF header; send 1'),
+});
+
+export const extensionsConsentBody = zod
+  .object({
+    digest: zod
+      .string()
+      .describe('Digest from the plan route, as the person saw it.'),
+  })
+  .describe('Request body of the consent route; the plan id is in the path.');
+
+export const extensionsConsentResponse = zod
+  .object({
+    consentId: zod.uuid().describe('Consent row id.'),
+    expiresAt: zod.iso
+      .datetime({})
+      .describe('After this instant the consent is unusable.'),
+  })
+  .describe('A stored consent row.');
+
+/**
  * @summary List external chats the caller can view, including without a provider account.
  */
 export const externalChatsResponseBackfillImportedMin = 0;
@@ -53382,12 +54606,6 @@ export const getGithubPullRequestResponse = zod
               .array(
                 zod
                   .object({
-                    macroPrId: zod
-                      .uuid()
-                      .nullish()
-                      .describe(
-                        "A visible record in the anchor's source; absent for unindexed or inaccessible records."
-                      ),
                     number: zod
                       .number()
                       .min(getGithubPullRequestResponseStackItemsItemNumberMin)
@@ -53396,6 +54614,12 @@ export const getGithubPullRequestResponse = zod
                       .string()
                       .describe(
                         'Stable opaque provider identity; never use this as a Macro navigation ID.'
+                      ),
+                    roxPrId: zod
+                      .uuid()
+                      .nullish()
+                      .describe(
+                        "A visible record in the anchor's source; absent for unindexed or inaccessible records."
                       ),
                     status: zod
                       .enum(['open', 'draft', 'merged', 'closed'])
@@ -84638,6 +85862,1555 @@ export const postItemsSoupAstGroupedResponse = zod
   .describe('Response for grouped soup queries.');
 
 /**
+ * @summary Idempotently bootstrap the caller's Universal Inbox KB and return databases, groups, and Smart Groups.
+ */
+export const kbBootstrapResponse = zod
+  .object({
+    databases: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            description: zod.string().describe('Optional description.'),
+            id: zod.uuid().describe('Sidecar `kb_databases.id` (UUIDv7).'),
+            isDefaultInbox: zod
+              .boolean()
+              .describe(
+                "Whether this database is the user's Universal Inbox database."
+              ),
+            name: zod.string().describe('Display name.'),
+            rootProjectId: zod
+              .string()
+              .describe(
+                'Root `\"Project\".\"id\"` anchored 1:1 to this database.'
+              ),
+            teamId: zod.string().nullish().describe('Optional owning team ID.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            userId: zod.string().describe('Creator user ID.'),
+          })
+          .describe(
+            'A Knowledge Base container backed by a root `\"Project\"`.'
+          )
+      )
+      .describe('Accessible KB databases.'),
+    defaultDatabaseId: zod
+      .uuid()
+      .describe("Caller's default Universal Inbox database ID."),
+    groups: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            icon: zod.string().nullish().describe('Optional icon identifier.'),
+            isInboxGroup: zod
+              .boolean()
+              .describe(
+                'True if this group represents the Inbox holding area.'
+              ),
+            kbDatabaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+            name: zod.string().describe('Group name.'),
+            parentProjectId: zod
+              .string()
+              .nullish()
+              .describe('Parent `\"Project\".\"parentId\"`.'),
+            projectId: zod.string().describe('`\"Project\".\"id\"`.'),
+            recordCount: zod
+              .number()
+              .describe(
+                'Count of non-deleted KB records currently filed in this group.'
+              ),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+          })
+          .describe(
+            'A nested Group folder inside a Knowledge Base, backed by `\"Project\"`.'
+          )
+      )
+      .describe('Accessible KB groups across those databases.'),
+    inboxCount: zod
+      .number()
+      .describe('Count of accessible records currently in `inbox` state.'),
+    smartGroups: zod
+      .array(
+        zod
+          .object({
+            config: zod
+              .object({
+                kind: zod.string().describe('Must be `\"kb_smart_group\"`.'),
+                limit: zod
+                  .number()
+                  .optional()
+                  .describe(
+                    'Result page size (clamped to `1..=100`, default `25`).'
+                  ),
+                predicate: zod
+                  .object({
+                    databaseId: zod
+                      .uuid()
+                      .nullish()
+                      .describe('Restrict to a specific KB database.'),
+                    fileTypes: zod
+                      .array(zod.string())
+                      .optional()
+                      .describe(
+                        'Restrict to file extensions (e.g., `[\"pdf\", \"eml\"]`).'
+                      ),
+                    groupId: zod
+                      .string()
+                      .nullish()
+                      .describe(
+                        'Restrict to a specific Group `\"Project\".\"id\"`.'
+                      ),
+                    inboxState: zod
+                      .union([
+                        zod.null(),
+                        zod
+                          .enum(['inbox', 'filed', 'archived'])
+                          .describe(
+                            'Inbox triage lifecycle state for a KB record.'
+                          ),
+                      ])
+                      .optional(),
+                    query: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional full-text query string.'),
+                    tagNames: zod
+                      .array(zod.string())
+                      .optional()
+                      .describe(
+                        'Restrict to tag names (case-insensitive, e.g., `[\"research\"]`).'
+                      ),
+                    tagOptionIds: zod
+                      .array(zod.uuid())
+                      .optional()
+                      .describe('Restrict to explicit tag option UUIDs.'),
+                  })
+                  .optional()
+                  .describe(
+                    'Filter predicate stored inside a KB Smart Group (`saved_view.config`).'
+                  ),
+                sort: zod
+                  .enum(['rank', 'updated_at', 'created_at', 'name'])
+                  .optional()
+                  .describe(
+                    'Sort column for KB search and Smart Group execution.'
+                  ),
+                sortDirection: zod
+                  .enum(['asc', 'desc'])
+                  .optional()
+                  .describe(
+                    'Sort direction for KB search and Smart Group execution.'
+                  ),
+                version: zod.number().describe('Schema version (`1`).'),
+              })
+              .describe(
+                'Persisted configuration stored in `saved_view.config` for KB Smart Groups.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            id: zod.uuid().describe('`saved_view.id`.'),
+            matchCount: zod
+              .number()
+              .describe(
+                'Live accessible record count matching this Smart Group.'
+              ),
+            name: zod.string().describe('Smart Group display name.'),
+            revision: zod.number().describe('Optimistic revision number.'),
+            sharedTeamId: zod
+              .uuid()
+              .nullish()
+              .describe('Optional shared team ID.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            userId: zod.string().describe('Owner user ID.'),
+          })
+          .describe('A saved Smart Group backed by `public.saved_view`.')
+      )
+      .describe('Accessible KB Smart Groups with live batched counts.'),
+  })
+  .describe(
+    'Workspace bootstrap payload returning databases, groups, Smart Groups, and Inbox count.'
+  );
+
+/**
+ * @summary Create a personal or team-shared Knowledge Base database.
+ */
+export const kbCreateDatabaseBody = zod
+  .object({
+    description: zod.string().optional().describe('Optional description.'),
+    name: zod.string().describe('Display name for the database.'),
+    teamId: zod.uuid().nullish().describe('Optional team UUID to share with.'),
+  })
+  .describe('Command to create a new KB database.');
+
+export const kbCreateDatabaseResponse = zod
+  .object({
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    description: zod.string().describe('Optional description.'),
+    id: zod.uuid().describe('Sidecar `kb_databases.id` (UUIDv7).'),
+    isDefaultInbox: zod
+      .boolean()
+      .describe(
+        "Whether this database is the user's Universal Inbox database."
+      ),
+    name: zod.string().describe('Display name.'),
+    rootProjectId: zod
+      .string()
+      .describe('Root `\"Project\".\"id\"` anchored 1:1 to this database.'),
+    teamId: zod.string().nullish().describe('Optional owning team ID.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    userId: zod.string().describe('Creator user ID.'),
+  })
+  .describe('A Knowledge Base container backed by a root `\"Project\"`.');
+
+/**
+ * @summary Create a Group folder inside a Knowledge Base database.
+ */
+export const kbCreateGroupBody = zod
+  .object({
+    databaseId: zod.uuid().describe('Target KB database ID.'),
+    icon: zod.string().nullish().describe('Optional icon identifier.'),
+    name: zod.string().describe('Group name.'),
+    parentGroupId: zod
+      .string()
+      .nullish()
+      .describe(
+        'Optional parent Group `\"Project\".\"id\"` (defaults to database root project).'
+      ),
+  })
+  .describe('Command to create a new Group inside a KB database.');
+
+export const kbCreateGroupResponse = zod
+  .object({
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    icon: zod.string().nullish().describe('Optional icon identifier.'),
+    isInboxGroup: zod
+      .boolean()
+      .describe('True if this group represents the Inbox holding area.'),
+    kbDatabaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+    name: zod.string().describe('Group name.'),
+    parentProjectId: zod
+      .string()
+      .nullish()
+      .describe('Parent `\"Project\".\"parentId\"`.'),
+    projectId: zod.string().describe('`\"Project\".\"id\"`.'),
+    recordCount: zod
+      .number()
+      .describe(
+        'Count of non-deleted KB records currently filed in this group.'
+      ),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+  })
+  .describe(
+    'A nested Group folder inside a Knowledge Base, backed by `\"Project\"`.'
+  );
+
+/**
+ * @summary Capture a file, quick note, web clip, or forwarded email into the Knowledge Base.
+ */
+export const kbCreateRecordBody = zod
+  .object({
+    captureSource: zod
+      .union([
+        zod.null(),
+        zod
+          .enum([
+            'upload',
+            'drag_drop',
+            'quick_capture',
+            'web_clipper',
+            'mail_forward',
+            'share',
+            'mcp',
+            'seed',
+          ])
+          .describe(
+            'Provenance channel through which a KB record entered the workspace.'
+          ),
+      ])
+      .optional(),
+    content: zod.string().nullish().describe('Plain-text or Markdown content.'),
+    contentBase64: zod
+      .string()
+      .nullish()
+      .describe(
+        'Base64-encoded binary or text file payload (`pdf`, `png`, `eml`, `md`, `txt`).'
+      ),
+    databaseId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Target KB database ID (defaults to caller's Universal Inbox database)."
+      ),
+    documentId: zod
+      .string()
+      .nullish()
+      .describe(
+        'Existing `\"Document\".\"id\"` to wrap as a KB record, if already uploaded.'
+      ),
+    embedding: zod
+      .array(zod.number())
+      .nullish()
+      .describe('Optional 1536-dim embedding vector.'),
+    fileName: zod
+      .string()
+      .nullish()
+      .describe('Explicit filename if distinct from title.'),
+    fileType: zod
+      .string()
+      .nullish()
+      .describe(
+        'Normalized extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).'
+      ),
+    from: zod
+      .string()
+      .nullish()
+      .describe('Optional Mail Forward sender when sent as structured JSON.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe(
+        'Target Group `\"Project\".\"id\"` (if omitted, lands in `inbox` state).'
+      ),
+    html: zod
+      .string()
+      .nullish()
+      .describe('Raw HTML content (for Web Clipper payloads).'),
+    rawEml: zod
+      .string()
+      .nullish()
+      .describe(
+        'Raw RFC 5322 `.eml` message string (for Mail Forward payloads).'
+      ),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Origin URL (for Web Clipper payloads).'),
+    subject: zod
+      .string()
+      .nullish()
+      .describe('Optional Mail Forward subject when sent as structured JSON.'),
+    tags: zod
+      .array(zod.string())
+      .optional()
+      .describe('Initial tag names to apply immediately.'),
+    title: zod
+      .string()
+      .nullish()
+      .describe(
+        'Record title or filename (e.g., `\"notes.md\"` or `\"Research Paper\"`).'
+      ),
+    to: zod
+      .string()
+      .nullish()
+      .describe(
+        'Optional Mail Forward recipient when sent as structured JSON.'
+      ),
+  })
+  .describe(
+    'Command to capture a new KB record into Inbox or a specific Group.'
+  );
+
+export const kbCreateRecordResponse = zod
+  .object({
+    byteSize: zod.number().describe('Raw byte length of captured payload.'),
+    captureSource: zod
+      .enum([
+        'upload',
+        'drag_drop',
+        'quick_capture',
+        'web_clipper',
+        'mail_forward',
+        'share',
+        'mcp',
+        'seed',
+      ])
+      .describe(
+        'Provenance channel through which a KB record entered the workspace.'
+      ),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    fileType: zod
+      .string()
+      .describe(
+        'Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).'
+      ),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Current Group `\"Project\".\"id\"` when filed or scoped.'),
+    groupName: zod.string().nullish().describe('Current Group name.'),
+    id: zod.string().describe('`\"Document\".\"id\"`.'),
+    inboxState: zod
+      .enum(['inbox', 'filed', 'archived'])
+      .describe('Inbox triage lifecycle state for a KB record.'),
+    kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    name: zod.string().describe('Record title \/ filename.'),
+    rank: zod
+      .number()
+      .describe('Deterministic relevance score in `0.0..=1.0`.'),
+    snippet: zod
+      .string()
+      .describe('Short preview snippet from extracted text.'),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Optional origin URL (Web Clipper).'),
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Applied tags.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uri: zod.string().describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
+  })
+  .describe(
+    'Condensed KB record row returned in search, Inbox, and Smart Group lists.'
+  );
+
+/**
+ * @summary Fetch full Knowledge Base record details, tags, bidirectional `@links`, and `See Also` items.
+ */
+export const kbGetRecordParams = zod.object({
+  id: zod.string().describe('Document ID or canonical rox:\/\/kb\/<id> URI'),
+});
+
+export const kbGetRecordResponse = zod
+  .object({
+    byteSize: zod.number().describe('Payload size in bytes.'),
+    captureSource: zod
+      .enum([
+        'upload',
+        'drag_drop',
+        'quick_capture',
+        'web_clipper',
+        'mail_forward',
+        'share',
+        'mcp',
+        'seed',
+      ])
+      .describe(
+        'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentSha256: zod
+      .string()
+      .nullish()
+      .describe('SHA-256 hex digest of captured bytes\/text.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    emlHeaders: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            bodyHtml: zod
+              .string()
+              .nullish()
+              .describe('Optional raw HTML part when present.'),
+            bodyText: zod.string().describe('Extracted plain-text body.'),
+            date: zod.string().nullish().describe('`Date` header.'),
+            from: zod.string().nullish().describe('`From` header.'),
+            messageId: zod.string().nullish().describe('`Message-ID` header.'),
+            subject: zod.string().nullish().describe('`Subject` header.'),
+            to: zod.string().nullish().describe('`To` header.'),
+          })
+          .describe(
+            'Parsed RFC 5322 email headers and body for `.eml` previews.'
+          ),
+      ])
+      .optional(),
+    extractedText: zod.string().describe('Synchronously extracted plain text.'),
+    fileType: zod.string().describe('Normalized file type.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Group name if filed.'),
+    id: zod.string().describe('`\"Document\".\"id\"`.'),
+    inboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referencing this record (`Backlinks`).'),
+    inboxState: zod
+      .enum(['inbox', 'filed', 'archived'])
+      .describe('Inbox triage lifecycle state for a KB record.'),
+    kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    name: zod.string().describe('Title \/ filename.'),
+    outboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referenced by this record.'),
+    seeAlso: zod
+      .array(
+        zod
+          .object({
+            fileType: zod.string().describe('Document file type.'),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Group `\"Project\".\"id\"` if filed.'),
+            groupName: zod.string().nullish().describe('Group name if filed.'),
+            id: zod.string().describe('Related `\"Document\".\"id\"`.'),
+            name: zod.string().describe('Document title.'),
+            rank: zod.number().describe('Similarity rank in `0.0..=1.0`.'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Shared\/record tags.'),
+            uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+          })
+          .describe(
+            'Ranked related record surfaced in the `See Also` inspector tab.'
+          )
+      )
+      .describe('Top 10 ranked related KB records.'),
+    sourceMeta: zod
+      .unknown()
+      .describe(
+        'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Origin URL when captured from the web.'),
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Applied tags.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+  })
+  .describe(
+    'Full Knowledge Base record detail returned by `GET \/kb\/v1\/records\/{id}` and `kb_get`.'
+  );
+
+/**
+ * @summary Rename, move to a Group, change inbox state, or update content on a Knowledge Base record.
+ */
+export const kbUpdateRecordParams = zod.object({
+  id: zod.string().describe('Document ID'),
+});
+
+export const kbUpdateRecordBody = zod
+  .object({
+    clearGroup: zod
+      .boolean()
+      .optional()
+      .describe('Move back to database root \/ unfiled Inbox when true.'),
+    content: zod
+      .string()
+      .nullish()
+      .describe(
+        'Updated text body (re-extracts `@links` and updates `search_tsv`).'
+      ),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe(
+        'Destination Group `\"Project\".\"id\"` to file or move the record into (use `clearGroup: true` to return to unfiled Inbox).'
+      ),
+    inboxState: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['inbox', 'filed', 'archived'])
+          .describe('Inbox triage lifecycle state for a KB record.'),
+      ])
+      .optional(),
+    name: zod.string().nullish().describe('New title \/ name.'),
+  })
+  .describe('Command to update, rename, or file\/move a KB record.');
+
+export const kbUpdateRecordResponse = zod
+  .object({
+    byteSize: zod.number().describe('Payload size in bytes.'),
+    captureSource: zod
+      .enum([
+        'upload',
+        'drag_drop',
+        'quick_capture',
+        'web_clipper',
+        'mail_forward',
+        'share',
+        'mcp',
+        'seed',
+      ])
+      .describe(
+        'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentSha256: zod
+      .string()
+      .nullish()
+      .describe('SHA-256 hex digest of captured bytes\/text.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    emlHeaders: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            bodyHtml: zod
+              .string()
+              .nullish()
+              .describe('Optional raw HTML part when present.'),
+            bodyText: zod.string().describe('Extracted plain-text body.'),
+            date: zod.string().nullish().describe('`Date` header.'),
+            from: zod.string().nullish().describe('`From` header.'),
+            messageId: zod.string().nullish().describe('`Message-ID` header.'),
+            subject: zod.string().nullish().describe('`Subject` header.'),
+            to: zod.string().nullish().describe('`To` header.'),
+          })
+          .describe(
+            'Parsed RFC 5322 email headers and body for `.eml` previews.'
+          ),
+      ])
+      .optional(),
+    extractedText: zod.string().describe('Synchronously extracted plain text.'),
+    fileType: zod.string().describe('Normalized file type.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Group name if filed.'),
+    id: zod.string().describe('`\"Document\".\"id\"`.'),
+    inboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referencing this record (`Backlinks`).'),
+    inboxState: zod
+      .enum(['inbox', 'filed', 'archived'])
+      .describe('Inbox triage lifecycle state for a KB record.'),
+    kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    name: zod.string().describe('Title \/ filename.'),
+    outboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referenced by this record.'),
+    seeAlso: zod
+      .array(
+        zod
+          .object({
+            fileType: zod.string().describe('Document file type.'),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Group `\"Project\".\"id\"` if filed.'),
+            groupName: zod.string().nullish().describe('Group name if filed.'),
+            id: zod.string().describe('Related `\"Document\".\"id\"`.'),
+            name: zod.string().describe('Document title.'),
+            rank: zod.number().describe('Similarity rank in `0.0..=1.0`.'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Shared\/record tags.'),
+            uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+          })
+          .describe(
+            'Ranked related record surfaced in the `See Also` inspector tab.'
+          )
+      )
+      .describe('Top 10 ranked related KB records.'),
+    sourceMeta: zod
+      .unknown()
+      .describe(
+        'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Origin URL when captured from the web.'),
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Applied tags.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+  })
+  .describe(
+    'Full Knowledge Base record detail returned by `GET \/kb\/v1\/records\/{id}` and `kb_get`.'
+  );
+
+/**
+ * @summary Add or remove tags on a Knowledge Base record.
+ */
+export const kbUpdateRecordTagsParams = zod.object({
+  id: zod.string().describe('Document ID'),
+});
+
+export const kbUpdateRecordTagsBody = zod
+  .object({
+    add: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Tag names to add (auto-created in the selected Tag Set if missing).'
+      ),
+    remove: zod
+      .array(zod.string())
+      .optional()
+      .describe('Tag names to remove (case-insensitive).'),
+    scope: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['user', 'team'])
+          .describe('Tag Set scope for applying tags to KB records.'),
+      ])
+      .optional(),
+    setOptionIds: zod
+      .array(zod.uuid())
+      .nullish()
+      .describe('Explicit `property_options.id` UUIDs to replace or add.'),
+  })
+  .describe('Command to add or remove tags on a KB record.');
+
+export const kbUpdateRecordTagsResponse = zod
+  .object({
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Current tags applied to the record.'),
+  })
+  .describe('Response wrapper for tag update endpoint.');
+
+/**
+ * @summary Search accessible Knowledge Base records with full-text + metadata filters and explicit `rank`.
+ */
+export const kbSearchBody = zod
+  .object({
+    cursor: zod.string().nullish().describe('Opaque offset cursor.'),
+    databaseId: zod.uuid().nullish().describe('Optional KB database scope.'),
+    fileTypes: zod
+      .array(zod.string())
+      .optional()
+      .describe('Optional normalized file extension filters.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Optional Group `\"Project\".\"id\"` scope.'),
+    inboxState: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['inbox', 'filed', 'archived'])
+          .describe('Inbox triage lifecycle state for a KB record.'),
+      ])
+      .optional(),
+    limit: zod
+      .number()
+      .nullish()
+      .describe('Page size (`1..=100`, default `25`).'),
+    query: zod.string().nullish().describe('Free-text query string.'),
+    queryEmbedding: zod
+      .array(zod.number())
+      .nullish()
+      .describe('Optional 1536-dim query embedding for hybrid cosine rerank.'),
+    sort: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['rank', 'updated_at', 'created_at', 'name'])
+          .describe('Sort column for KB search and Smart Group execution.'),
+      ])
+      .optional(),
+    sortDirection: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['asc', 'desc'])
+          .describe('Sort direction for KB search and Smart Group execution.'),
+      ])
+      .optional(),
+    tagNames: zod
+      .array(zod.string())
+      .optional()
+      .describe('Optional case-insensitive tag name filters.'),
+    tagOptionIds: zod
+      .array(zod.uuid())
+      .optional()
+      .describe('Optional explicit tag option UUID filters.'),
+  })
+  .describe('Query parameters for `POST \/kb\/v1\/search`.');
+
+export const kbSearchResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            byteSize: zod
+              .number()
+              .describe('Raw byte length of captured payload.'),
+            captureSource: zod
+              .enum([
+                'upload',
+                'drag_drop',
+                'quick_capture',
+                'web_clipper',
+                'mail_forward',
+                'share',
+                'mcp',
+                'seed',
+              ])
+              .describe(
+                'Provenance channel through which a KB record entered the workspace.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            fileType: zod
+              .string()
+              .describe(
+                'Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).'
+              ),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe(
+                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+              ),
+            groupName: zod.string().nullish().describe('Current Group name.'),
+            id: zod.string().describe('`\"Document\".\"id\"`.'),
+            inboxState: zod
+              .enum(['inbox', 'filed', 'archived'])
+              .describe('Inbox triage lifecycle state for a KB record.'),
+            kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            name: zod.string().describe('Record title \/ filename.'),
+            rank: zod
+              .number()
+              .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            snippet: zod
+              .string()
+              .describe('Short preview snippet from extracted text.'),
+            sourceUrl: zod
+              .string()
+              .nullish()
+              .describe('Optional origin URL (Web Clipper).'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Applied tags.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uri: zod
+              .string()
+              .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
+          })
+          .describe(
+            'Condensed KB record row returned in search, Inbox, and Smart Group lists.'
+          )
+      )
+      .describe('Matched records ordered by `sort` and `sort_direction`.'),
+    nextCursor: zod
+      .string()
+      .nullish()
+      .describe('Opaque offset cursor for the next page, if any.'),
+    totalCount: zod.number().describe('Total accessible matching count.'),
+  })
+  .describe('Paginated KB search result.');
+
+/**
+ * @summary Create a Knowledge Base Smart Group persisted in `saved_view`.
+ */
+export const kbCreateSmartGroupBody = zod
+  .object({
+    limit: zod
+      .number()
+      .nullish()
+      .describe('Default page size (`1..=100`, default `25`).'),
+    name: zod.string().describe('Display name for the Smart Group.'),
+    predicate: zod
+      .object({
+        databaseId: zod
+          .uuid()
+          .nullish()
+          .describe('Restrict to a specific KB database.'),
+        fileTypes: zod
+          .array(zod.string())
+          .optional()
+          .describe(
+            'Restrict to file extensions (e.g., `[\"pdf\", \"eml\"]`).'
+          ),
+        groupId: zod
+          .string()
+          .nullish()
+          .describe('Restrict to a specific Group `\"Project\".\"id\"`.'),
+        inboxState: zod
+          .union([
+            zod.null(),
+            zod
+              .enum(['inbox', 'filed', 'archived'])
+              .describe('Inbox triage lifecycle state for a KB record.'),
+          ])
+          .optional(),
+        query: zod
+          .string()
+          .nullish()
+          .describe('Optional full-text query string.'),
+        tagNames: zod
+          .array(zod.string())
+          .optional()
+          .describe(
+            'Restrict to tag names (case-insensitive, e.g., `[\"research\"]`).'
+          ),
+        tagOptionIds: zod
+          .array(zod.uuid())
+          .optional()
+          .describe('Restrict to explicit tag option UUIDs.'),
+      })
+      .optional()
+      .describe(
+        'Filter predicate stored inside a KB Smart Group (`saved_view.config`).'
+      ),
+    sharedTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Optional team UUID to share with.'),
+    sort: zod
+      .enum(['rank', 'updated_at', 'created_at', 'name'])
+      .optional()
+      .describe('Sort column for KB search and Smart Group execution.'),
+    sortDirection: zod
+      .enum(['asc', 'desc'])
+      .optional()
+      .describe('Sort direction for KB search and Smart Group execution.'),
+  })
+  .describe('Command to create a KB Smart Group in `saved_view`.');
+
+export const kbCreateSmartGroupResponse = zod
+  .object({
+    config: zod
+      .object({
+        kind: zod.string().describe('Must be `\"kb_smart_group\"`.'),
+        limit: zod
+          .number()
+          .optional()
+          .describe('Result page size (clamped to `1..=100`, default `25`).'),
+        predicate: zod
+          .object({
+            databaseId: zod
+              .uuid()
+              .nullish()
+              .describe('Restrict to a specific KB database.'),
+            fileTypes: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Restrict to file extensions (e.g., `[\"pdf\", \"eml\"]`).'
+              ),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Restrict to a specific Group `\"Project\".\"id\"`.'),
+            inboxState: zod
+              .union([
+                zod.null(),
+                zod
+                  .enum(['inbox', 'filed', 'archived'])
+                  .describe('Inbox triage lifecycle state for a KB record.'),
+              ])
+              .optional(),
+            query: zod
+              .string()
+              .nullish()
+              .describe('Optional full-text query string.'),
+            tagNames: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Restrict to tag names (case-insensitive, e.g., `[\"research\"]`).'
+              ),
+            tagOptionIds: zod
+              .array(zod.uuid())
+              .optional()
+              .describe('Restrict to explicit tag option UUIDs.'),
+          })
+          .optional()
+          .describe(
+            'Filter predicate stored inside a KB Smart Group (`saved_view.config`).'
+          ),
+        sort: zod
+          .enum(['rank', 'updated_at', 'created_at', 'name'])
+          .optional()
+          .describe('Sort column for KB search and Smart Group execution.'),
+        sortDirection: zod
+          .enum(['asc', 'desc'])
+          .optional()
+          .describe('Sort direction for KB search and Smart Group execution.'),
+        version: zod.number().describe('Schema version (`1`).'),
+      })
+      .describe(
+        'Persisted configuration stored in `saved_view.config` for KB Smart Groups.'
+      ),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    id: zod.uuid().describe('`saved_view.id`.'),
+    matchCount: zod
+      .number()
+      .describe('Live accessible record count matching this Smart Group.'),
+    name: zod.string().describe('Smart Group display name.'),
+    revision: zod.number().describe('Optimistic revision number.'),
+    sharedTeamId: zod.uuid().nullish().describe('Optional shared team ID.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    userId: zod.string().describe('Owner user ID.'),
+  })
+  .describe('A saved Smart Group backed by `public.saved_view`.');
+
+/**
+ * @summary Delete an owner's Knowledge Base Smart Group.
+ */
+export const kbDeleteSmartGroupParams = zod.object({
+  id: zod.uuid().describe('Smart Group ID'),
+});
+
+export const kbDeleteSmartGroupResponseDefault = null;
+
+export const kbDeleteSmartGroupResponse = zod.unknown();
+
+/**
+ * @summary Update an owner's Knowledge Base Smart Group.
+ */
+export const kbUpdateSmartGroupParams = zod.object({
+  id: zod.uuid().describe('Smart Group ID'),
+});
+
+export const kbUpdateSmartGroupBody = zod
+  .object({
+    limit: zod.number().nullish().describe('Optional limit (`1..=100`).'),
+    name: zod.string().nullish().describe('Optional new name.'),
+    predicate: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            databaseId: zod
+              .uuid()
+              .nullish()
+              .describe('Restrict to a specific KB database.'),
+            fileTypes: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Restrict to file extensions (e.g., `[\"pdf\", \"eml\"]`).'
+              ),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Restrict to a specific Group `\"Project\".\"id\"`.'),
+            inboxState: zod
+              .union([
+                zod.null(),
+                zod
+                  .enum(['inbox', 'filed', 'archived'])
+                  .describe('Inbox triage lifecycle state for a KB record.'),
+              ])
+              .optional(),
+            query: zod
+              .string()
+              .nullish()
+              .describe('Optional full-text query string.'),
+            tagNames: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Restrict to tag names (case-insensitive, e.g., `[\"research\"]`).'
+              ),
+            tagOptionIds: zod
+              .array(zod.uuid())
+              .optional()
+              .describe('Restrict to explicit tag option UUIDs.'),
+          })
+          .describe(
+            'Filter predicate stored inside a KB Smart Group (`saved_view.config`).'
+          ),
+      ])
+      .optional(),
+    revision: zod
+      .number()
+      .nullish()
+      .describe(
+        'Optional expected revision for optimistic concurrency control.'
+      ),
+    sort: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['rank', 'updated_at', 'created_at', 'name'])
+          .describe('Sort column for KB search and Smart Group execution.'),
+      ])
+      .optional(),
+    sortDirection: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['asc', 'desc'])
+          .describe('Sort direction for KB search and Smart Group execution.'),
+      ])
+      .optional(),
+  })
+  .describe('Command to update an existing KB Smart Group.');
+
+export const kbUpdateSmartGroupResponse = zod
+  .object({
+    config: zod
+      .object({
+        kind: zod.string().describe('Must be `\"kb_smart_group\"`.'),
+        limit: zod
+          .number()
+          .optional()
+          .describe('Result page size (clamped to `1..=100`, default `25`).'),
+        predicate: zod
+          .object({
+            databaseId: zod
+              .uuid()
+              .nullish()
+              .describe('Restrict to a specific KB database.'),
+            fileTypes: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Restrict to file extensions (e.g., `[\"pdf\", \"eml\"]`).'
+              ),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Restrict to a specific Group `\"Project\".\"id\"`.'),
+            inboxState: zod
+              .union([
+                zod.null(),
+                zod
+                  .enum(['inbox', 'filed', 'archived'])
+                  .describe('Inbox triage lifecycle state for a KB record.'),
+              ])
+              .optional(),
+            query: zod
+              .string()
+              .nullish()
+              .describe('Optional full-text query string.'),
+            tagNames: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Restrict to tag names (case-insensitive, e.g., `[\"research\"]`).'
+              ),
+            tagOptionIds: zod
+              .array(zod.uuid())
+              .optional()
+              .describe('Restrict to explicit tag option UUIDs.'),
+          })
+          .optional()
+          .describe(
+            'Filter predicate stored inside a KB Smart Group (`saved_view.config`).'
+          ),
+        sort: zod
+          .enum(['rank', 'updated_at', 'created_at', 'name'])
+          .optional()
+          .describe('Sort column for KB search and Smart Group execution.'),
+        sortDirection: zod
+          .enum(['asc', 'desc'])
+          .optional()
+          .describe('Sort direction for KB search and Smart Group execution.'),
+        version: zod.number().describe('Schema version (`1`).'),
+      })
+      .describe(
+        'Persisted configuration stored in `saved_view.config` for KB Smart Groups.'
+      ),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    id: zod.uuid().describe('`saved_view.id`.'),
+    matchCount: zod
+      .number()
+      .describe('Live accessible record count matching this Smart Group.'),
+    name: zod.string().describe('Smart Group display name.'),
+    revision: zod.number().describe('Optimistic revision number.'),
+    sharedTeamId: zod.uuid().nullish().describe('Optional shared team ID.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    userId: zod.string().describe('Owner user ID.'),
+  })
+  .describe('A saved Smart Group backed by `public.saved_view`.');
+
+/**
+ * @summary Execute a Knowledge Base Smart Group returning ranked matching records.
+ */
+export const kbRunSmartGroupParams = zod.object({
+  id: zod.uuid().describe('Smart Group ID'),
+});
+
+export const kbRunSmartGroupBody = zod
+  .object({
+    cursor: zod.string().nullish().describe('Optional pagination cursor.'),
+    limit: zod
+      .number()
+      .nullish()
+      .describe(
+        "Optional page size override (`1..=100`, defaults to Smart Group's limit or 25)."
+      ),
+  })
+  .describe(
+    'Optional body for running a Smart Group with pagination overrides.'
+  );
+
+export const kbRunSmartGroupResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            byteSize: zod
+              .number()
+              .describe('Raw byte length of captured payload.'),
+            captureSource: zod
+              .enum([
+                'upload',
+                'drag_drop',
+                'quick_capture',
+                'web_clipper',
+                'mail_forward',
+                'share',
+                'mcp',
+                'seed',
+              ])
+              .describe(
+                'Provenance channel through which a KB record entered the workspace.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            fileType: zod
+              .string()
+              .describe(
+                'Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).'
+              ),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe(
+                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+              ),
+            groupName: zod.string().nullish().describe('Current Group name.'),
+            id: zod.string().describe('`\"Document\".\"id\"`.'),
+            inboxState: zod
+              .enum(['inbox', 'filed', 'archived'])
+              .describe('Inbox triage lifecycle state for a KB record.'),
+            kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            name: zod.string().describe('Record title \/ filename.'),
+            rank: zod
+              .number()
+              .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            snippet: zod
+              .string()
+              .describe('Short preview snippet from extracted text.'),
+            sourceUrl: zod
+              .string()
+              .nullish()
+              .describe('Optional origin URL (Web Clipper).'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Applied tags.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uri: zod
+              .string()
+              .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
+          })
+          .describe(
+            'Condensed KB record row returned in search, Inbox, and Smart Group lists.'
+          )
+      )
+      .describe('Matched records ordered per the Smart Group configuration.'),
+    nextCursor: zod
+      .string()
+      .nullish()
+      .describe('Opaque offset cursor for the next page, if any.'),
+    smartGroup: zod
+      .object({
+        config: zod
+          .object({
+            kind: zod.string().describe('Must be `\"kb_smart_group\"`.'),
+            limit: zod
+              .number()
+              .optional()
+              .describe(
+                'Result page size (clamped to `1..=100`, default `25`).'
+              ),
+            predicate: zod
+              .object({
+                databaseId: zod
+                  .uuid()
+                  .nullish()
+                  .describe('Restrict to a specific KB database.'),
+                fileTypes: zod
+                  .array(zod.string())
+                  .optional()
+                  .describe(
+                    'Restrict to file extensions (e.g., `[\"pdf\", \"eml\"]`).'
+                  ),
+                groupId: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'Restrict to a specific Group `\"Project\".\"id\"`.'
+                  ),
+                inboxState: zod
+                  .union([
+                    zod.null(),
+                    zod
+                      .enum(['inbox', 'filed', 'archived'])
+                      .describe(
+                        'Inbox triage lifecycle state for a KB record.'
+                      ),
+                  ])
+                  .optional(),
+                query: zod
+                  .string()
+                  .nullish()
+                  .describe('Optional full-text query string.'),
+                tagNames: zod
+                  .array(zod.string())
+                  .optional()
+                  .describe(
+                    'Restrict to tag names (case-insensitive, e.g., `[\"research\"]`).'
+                  ),
+                tagOptionIds: zod
+                  .array(zod.uuid())
+                  .optional()
+                  .describe('Restrict to explicit tag option UUIDs.'),
+              })
+              .optional()
+              .describe(
+                'Filter predicate stored inside a KB Smart Group (`saved_view.config`).'
+              ),
+            sort: zod
+              .enum(['rank', 'updated_at', 'created_at', 'name'])
+              .optional()
+              .describe('Sort column for KB search and Smart Group execution.'),
+            sortDirection: zod
+              .enum(['asc', 'desc'])
+              .optional()
+              .describe(
+                'Sort direction for KB search and Smart Group execution.'
+              ),
+            version: zod.number().describe('Schema version (`1`).'),
+          })
+          .describe(
+            'Persisted configuration stored in `saved_view.config` for KB Smart Groups.'
+          ),
+        createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+        id: zod.uuid().describe('`saved_view.id`.'),
+        matchCount: zod
+          .number()
+          .describe('Live accessible record count matching this Smart Group.'),
+        name: zod.string().describe('Smart Group display name.'),
+        revision: zod.number().describe('Optimistic revision number.'),
+        sharedTeamId: zod.uuid().nullish().describe('Optional shared team ID.'),
+        updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+        userId: zod.string().describe('Owner user ID.'),
+      })
+      .describe('A saved Smart Group backed by `public.saved_view`.'),
+    totalCount: zod.number().describe('Total accessible matching count.'),
+  })
+  .describe('Paginated Smart Group execution result.');
+
+/**
  * @summary Read a bounded timeline with lazy thread previews.
  */
 export const messageTimelineParams = zod.object({
@@ -97866,6 +100639,7 @@ export const uploadFolderHandlerBody = zod.object({
                 'doc',
                 'pptx',
                 'xlsx',
+                'eml',
                 'db',
                 'sqlite',
                 'sqlite3',
@@ -98372,6 +101146,7 @@ export const uploadFolderHandlerResponse = zod.object({
                     'doc',
                     'pptx',
                     'xlsx',
+                    'eml',
                     'db',
                     'sqlite',
                     'sqlite3',

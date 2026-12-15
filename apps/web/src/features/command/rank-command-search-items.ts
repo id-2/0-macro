@@ -36,6 +36,8 @@ function displayName(item: CommandMenuItem): string {
       { kind: 'search' },
       { kind: 'ask-ai' },
       { kind: 'new-project' },
+      { kind: 'kb-record' },
+      { kind: 'kb-uri' },
       (row) => row.searchText
     )
     .exhaustive();
@@ -380,6 +382,9 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
   // Match quality decides next. Among equally good matches, teammates and
   // conversations with them lead, then other Macro users and DMs, then
   // documents and channels.
+  const kbScore = (item: CommandMenuItem): number =>
+    item.kind === 'kb-record' ? item.rank : -1;
+
   const scored = search(eligible, query)
     .map((result) => {
       const nameMatchRank =
@@ -407,6 +412,7 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
       (left, right) =>
         right.group - left.group ||
         right.nameMatchRank - left.nameMatchRank ||
+        kbScore(right.item) - kbScore(left.item) ||
         Number(left.stranger) - Number(right.stranger) ||
         Number(withTeammate(right.item)) - Number(withTeammate(left.item)) ||
         Number(isMacroPerson(right.item)) - Number(isMacroPerson(left.item)) ||
@@ -443,17 +449,16 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
   };
   const preserved = (item: CommandMenuItem) =>
     options.preservedIds?.has(item.id) ||
+    item.kind === 'kb-record' ||
+    item.kind === 'kb-uri' ||
     (options.preserveAdditionalEntityMatches && item.kind === 'entity');
   // Cache search accepts broader subsequences than the menu's fuzzy matcher.
   // Keep these additional matches reachable after the regular ranked results,
   // and people outside the team after the team's additional matches too.
   const matchedIds = new Set(ranked.map((item) => item.id));
-  const additional =
-    options.preserveAdditionalEntityMatches || options.preservedIds?.size
-      ? items
-          .filter((item) => preserved(item) && !matchedIds.has(item.id))
-          .sort(compareRecency)
-      : [];
+  const additional = items
+    .filter((item) => preserved(item) && !matchedIds.has(item.id))
+    .sort(compareRecency);
   const listed = [...ranked, ...additional];
   // Each side keeps its window order on its own, so a person the window
   // holds but the ranking left out stays on their side of the team.

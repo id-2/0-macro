@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT rm.kb_database_id, rm.inbox_state, d.\"projectId\" AS current_project_id\n            FROM kb_record_meta rm\n            JOIN \"Document\" d ON d.id = rm.document_id\n            WHERE rm.document_id = $1 AND d.\"deletedAt\" IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kb_database_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "inbox_state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "current_project_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "35e323d9b5f73d2880881df86111c84c2f15f0ec19942d88d9bccb0076eac886"
+}

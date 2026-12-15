@@ -1,8 +1,8 @@
 //! Cross-domain composition tests: real reservations, onboarding ledger and channel persistence.
 
 use channels_outbound::pg_channels_repo::PgChannelsRepo;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{Query, SimpleSortMethod};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{
     collections::HashSet,
     sync::{
