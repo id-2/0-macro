@@ -2,7 +2,11 @@ import { match, P } from 'ts-pattern';
 import type { Macro } from '../../sdk/src/macro';
 import { RoxApiError, RoxError } from '../../sdk/src/utils/unwrap';
 import type { Catalog, Operation, PathStep } from './catalog';
-import { observePolicy, type PolicyAssessment } from './policy';
+import {
+  type PolicyAssessment,
+  type PolicyControl,
+  policyAllows,
+} from './policy';
 import { DEFAULT_MAX_ITEMS, MAX_ITEMS_INPUT } from './tools';
 import { HandleInput, type InputValidators } from './validate';
 
@@ -227,7 +231,9 @@ export async function runOperation(options: {
   catalog: Catalog;
   classes: HandleClasses;
   validators: InputValidators;
-  /** Opt in to hypothetical policy decisions on valid SDK inputs only. */
+  /** Host configuration only. Never read an authority from the tool input. */
+  policy?: PolicyControl;
+  /** Observe a copy of the decision for valid inputs. */
   observePolicy?: (assessment: PolicyAssessment) => void;
 }): Promise<OperationResult> {
   const { operation, input, macro, catalog, classes, validators } = options;
@@ -242,8 +248,19 @@ export async function runOperation(options: {
           )
           .join('; ')
       );
-    if (options.observePolicy)
-      void observePolicy(operation, parsed.data, options.observePolicy);
+    if (options.policy || options.observePolicy) {
+      const allowed = await policyAllows(
+        operation,
+        parsed.data,
+        options.policy,
+        options.observePolicy
+      );
+      if (!allowed)
+        throw new OperationError(
+          'forbidden',
+          'This action is not authorized by the effect policy.'
+        );
+    }
 
     const values = asObject(
       mint(parsed.data, macro._client, classes, catalog),

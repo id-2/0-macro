@@ -24,6 +24,17 @@ function byOperation(tools: Tool[]) {
   return lookup;
 }
 
+type Branch = {
+  kind: 'if' | 'ternary' | 'short-circuit';
+  arm: 'then' | 'else' | 'right';
+  line: number;
+};
+
+type RequestEvidence = NonNullable<ReturnType<typeof generatedRoute>> & {
+  callLine?: number;
+  branches?: Branch[];
+};
+
 type Definition = {
   file: string;
   line: number;
@@ -31,7 +42,7 @@ type Definition = {
   sha256: string;
   source?: string;
   calls: string[];
-  requests: NonNullable<ReturnType<typeof generatedRoute>>[];
+  requests: RequestEvidence[];
   boundaries: { line: number; expression: string }[];
 };
 
@@ -41,11 +52,52 @@ type FunctionNode =
   | ts.ArrowFunction
   | ts.FunctionExpression;
 
+// Record lexical conditions only. Earlier returns, caller predicates and
+// callback scheduling can still make a call conditional at runtime.
+function branchPath(expression: ts.CallExpression, owner: FunctionNode) {
+  const branches: Branch[] = [];
+  const file = expression.getSourceFile();
+  for (
+    let child: ts.Node = expression;
+    child !== owner && child.parent;
+    child = child.parent
+  ) {
+    const parent = child.parent;
+    const line = file.getLineAndCharacterOfPosition(parent.getStart()).line + 1;
+    if (ts.isIfStatement(parent) && child !== parent.expression) {
+      branches.push({
+        kind: 'if',
+        arm: child === parent.thenStatement ? 'then' : 'else',
+        line,
+      });
+    } else if (
+      ts.isConditionalExpression(parent) &&
+      child !== parent.condition
+    ) {
+      branches.push({
+        kind: 'ternary',
+        arm: child === parent.whenTrue ? 'then' : 'else',
+        line,
+      });
+    } else if (ts.isBinaryExpression(parent) && child === parent.right) {
+      const op = parent.operatorToken.kind;
+      if (
+        op === ts.SyntaxKind.AmpersandAmpersandToken ||
+        op === ts.SyntaxKind.BarBarToken ||
+        op === ts.SyntaxKind.QuestionQuestionToken
+      )
+        branches.push({ kind: 'short-circuit', arm: 'right', line });
+    }
+  }
+  return branches.reverse();
+}
+
 /** Traverse only resolved call signatures. A missing edge does not establish purity. */
 function definitionsFor(
   checker: ts.TypeChecker,
   sdkRoot: string,
-  includeSource: boolean
+  includeSource: boolean,
+  branchEvidence: boolean
 ) {
   const nodes = new Map<string, Definition>();
 
@@ -94,7 +146,18 @@ function definitionsFor(
         if (service && ts.isMethodDeclaration(target)) {
           const request = generatedRoute(service, target);
           if (request) {
-            definition.requests.push(request);
+            if (branchEvidence) {
+              const callLine =
+                file.getLineAndCharacterOfPosition(expression.getStart()).line +
+                1;
+              definition.requests.push({
+                ...request,
+                callLine,
+                branches: branchPath(expression, node),
+              });
+            } else {
+              definition.requests.push(request);
+            }
             return;
           }
         }
@@ -139,7 +202,11 @@ export function capabilityIndex(
   declarations: Map<string, ts.MethodDeclaration>,
   entityTools: Tool[],
   methodTools: Tool[],
-  { selected, sdkOnly }: { selected?: string; sdkOnly?: boolean } = {}
+  {
+    selected,
+    sdkOnly,
+    branchEvidence = false,
+  }: { selected?: string; sdkOnly?: boolean; branchEvidence?: boolean } = {}
 ) {
   const groups = byOperation(entityTools);
   const methods = byOperation(methodTools);
@@ -151,7 +218,8 @@ export function capabilityIndex(
   const { nodes, visit } = definitionsFor(
     checker,
     sdkRoot,
-    selected !== undefined
+    selected !== undefined,
+    branchEvidence
   );
   const operations = [];
   for (const [name, declaration] of declarations) {

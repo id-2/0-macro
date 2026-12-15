@@ -8,6 +8,7 @@
 	},
 	"scripts": {
 		"generate": "bun scripts/generate.ts",
+		"proposals": "bun scripts/generate.ts --proposals",
 		"policy": "bun scripts/generate.ts --policy",
 		"effects": "bun scripts/generate.ts --effects",
 		"capabilities": "bun scripts/generate.ts --capabilities",

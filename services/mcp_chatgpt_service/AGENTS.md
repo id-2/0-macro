@@ -22,11 +22,11 @@ is the MCP broker (`services/mcp_auth_proxy_service`).
   named stack.
 - `TOOL_GROUPING` switches between entity tools and one tool per operation;
   both lists are snapshotted in `packages/sdk-mcp`.
-- `EFFECT_POLICY_MODE` defaults to `off`. Set it to `shadow` to record
-  advisory decisions on the existing `mcp_chatgpt.tool_call` span for
-  validated SDK calls. Compare `mcp.policy.decision` with `mcp.outcome`.
-  Keep inputs and results out of these fields. The separate `people_read`
-  tool has no SDK rule. The server still checks access as usual.
+- `EFFECT_POLICY_MODE` defaults to `off`. Compare shadow decisions with
+  `mcp.outcome` on the tool span. Keep identifiers and inputs out of traces.
+  `enforce` requires the `EFFECT_POLICY_PROFILES` secret, denies
+  `people_read` and supports one-use agent approvals for permanent document
+  deletion only. See [profiles](../../docs/architecture/mcp-surfaces.md#worker-profiles).
 - `/.well-known/openai-apps-challenge` returns the `OPENAI_APPS_CHALLENGE`
   secret, which OpenAI checks to verify the domain before an app submission.
 - Each deploy first checks the env has the secrets in

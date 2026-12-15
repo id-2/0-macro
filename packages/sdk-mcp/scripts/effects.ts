@@ -118,6 +118,30 @@ REVIEWS.set('email.sendConfirmed', {
   effects: [{ kind: 'email.send' }],
 });
 
+// These receivers use the same permission lookup in entity.ts and the
+// storage get_entity_permission handler. A new receiver still needs review.
+for (const entity of [
+  'AgentSession',
+  'CallRecord',
+  'Channel',
+  'Chat',
+  'Company',
+  'Contact',
+  'Document',
+  'EmailThread',
+  'ExternalChat',
+  'ForeignEntity',
+  'Message',
+  'Project',
+  'User',
+]) {
+  REVIEWS.set(entity + '.permission', {
+    fingerprint:
+      '1b83cda28f7132f267b3132c03a25927047d6c7355b469a00cf98ea2433afabf',
+    effects: [{ kind: 'access.readPermission' }],
+  });
+}
+
 // Only these receivers were checked against the shared EntityAccess methods.
 for (const entity of [
   'AgentSession',

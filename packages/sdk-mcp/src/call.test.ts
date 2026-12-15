@@ -3,7 +3,11 @@ import type { BookingLinkDraft } from '../../sdk/generated/calendar/types.gen';
 import { Macro } from '../../sdk/src/macro';
 import { runOperation } from './call';
 import { catalog, handleClasses } from './generated/catalog';
-import { assessPolicy, type PolicyAssessment } from './policy';
+import {
+  assessPolicy,
+  type PolicyAssessment,
+  type PolicyControl,
+} from './policy';
 import { InputValidators } from './validate';
 
 const validators = new InputValidators(catalog);
@@ -465,5 +469,174 @@ describe('shadow policy', () => {
       reason: 'stale',
       effects: [],
     });
+  });
+});
+
+describe('host effect policy', () => {
+  const deletion = operation('Document.delete');
+  const purge = { document: 'doc-1', opts: { permanent: true } };
+  const enforce: PolicyControl = {
+    mode: 'enforce',
+    operations: [deletion.name],
+  };
+
+  function client() {
+    const { macro, requests } = macroAnswering(() => Response.json({}));
+    return {
+      requests,
+      options: {
+        macro,
+        catalog,
+        classes: handleClasses,
+        validators,
+        operation: deletion,
+        input: purge,
+      },
+    };
+  }
+
+  test('shadow reports a profile denial without prompting or blocking', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => false);
+    const observePolicy = vi.fn();
+    const result = await runOperation({
+      ...options,
+      policy: { mode: 'shadow', operations: [], confirm },
+      observePolicy,
+    });
+    expect(observePolicy).toHaveBeenCalledWith({
+      decision: 'deny',
+      reason: 'profile',
+      effects: [],
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(result.isError).toBeUndefined();
+    expect(requests).toHaveLength(1);
+  });
+
+  test('an empty profile denies a mapped action and input cannot supply grants', async () => {
+    const { options, requests } = client();
+    const observePolicy = vi.fn();
+    const restricted = {
+      ...options,
+      policy: { ...enforce, operations: [] },
+      observePolicy,
+    };
+    const input = { document: 'doc-1' };
+    const invalid = await runOperation({
+      ...restricted,
+      input: { ...input, policy: enforce },
+    });
+    expect(invalid.structuredContent).toMatchObject({
+      error: { code: 'invalid' },
+    });
+    expect(observePolicy).not.toHaveBeenCalled();
+    const denied = await runOperation({ ...restricted, input });
+    expect(denied.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(observePolicy).toHaveBeenCalledExactlyOnceWith({
+      decision: 'deny',
+      reason: 'profile',
+      effects: [],
+    });
+    expect(requests).toEqual([]);
+  });
+
+  test('an effect allowlist permits trash but refuses purge before confirmation', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => true);
+    const policy = { ...enforce, effects: ['document.trash'], confirm };
+    const trash = await runOperation({
+      ...options,
+      input: { document: 'doc-1' },
+      policy,
+    });
+    expect(trash.isError).toBeUndefined();
+    const result = await runOperation({
+      ...options,
+      policy,
+      observePolicy(assessment) {
+        assessment.decision = 'allow';
+      },
+    });
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(requests.map((request) => request.url)).toEqual([
+      'https://storage.test/documents/doc-1',
+    ]);
+  });
+
+  test('a confirmation sees the original decision and no input, even after observer mutation', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => true);
+    const result = await runOperation({
+      ...options,
+      policy: { ...enforce, confirm },
+      observePolicy(assessment) {
+        assessment.decision = 'allow';
+        Reflect.set(assessment.effects, 0, 'document.trash');
+      },
+    });
+    expect(confirm).toHaveBeenCalledExactlyOnceWith({
+      decision: 'confirm',
+      reason: 'mapped',
+      effects: ['document.purge'],
+    });
+    expect(result.isError).toBeUndefined();
+    expect(requests.map((request) => request.url)).toEqual([
+      'https://storage.test/documents/doc-1/permanent',
+    ]);
+  });
+
+  test.each([
+    { outcome: 'missing', confirm: undefined },
+    { outcome: 'declined', confirm: async () => false },
+    {
+      outcome: 'failed',
+      confirm: async () => {
+        throw new Error('private confirmation details');
+      },
+    },
+  ])('a $outcome confirmation prevents the request', async ({ confirm }) => {
+    const { options, requests } = client();
+    const result = await runOperation({
+      ...options,
+      policy: { ...enforce, confirm },
+    });
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(JSON.stringify(result)).not.toContain(
+      'private confirmation details'
+    );
+    expect(requests).toEqual([]);
+  });
+
+  test('neither proposals nor stale reviews can be confirmed into grants', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => true);
+    const observePolicy = vi.fn();
+    const favorite = operation('Document.favorite');
+    for (const candidate of [favorite, { ...deletion, shadowEffects: null }]) {
+      const result = await runOperation({
+        ...options,
+        operation: candidate,
+        input: { document: 'doc-1' },
+        policy: { ...enforce, operations: [candidate.name], confirm },
+        observePolicy,
+      });
+      expect(result.structuredContent).toMatchObject({
+        error: { code: 'forbidden' },
+      });
+    }
+    expect(observePolicy.mock.calls).toEqual([
+      [{ decision: 'deny', reason: 'unmapped', effects: [] }],
+      [{ decision: 'deny', reason: 'stale', effects: [] }],
+    ]);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
   });
 });

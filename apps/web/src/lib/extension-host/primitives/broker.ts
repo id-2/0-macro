@@ -48,7 +48,7 @@ export type BrokerTransport = {
   send(request: BrokerRequest): Promise<BrokerResponse>;
 };
 
-/** Every typed host call, `<group>.<method>`, and the one capability it needs. */
+/** Every typed host call, `<group>.<method>`, and its baseline broker capability. */
 export const DATA_CAPABILITIES = {
   'tasks.get': 'tasks.read',
   'tasks.list': 'tasks.read',
@@ -91,19 +91,56 @@ export const STORAGE_VALUE_MAX_BYTES = 256 * 1024;
 
 const IDENTITY_FIELDS = ['profileId', 'packageId', 'installId'] as const;
 
+/** Storage and settings are local host rights, never SDK manifest grants. */
+type LocalRight = 'storage.read' | 'storage.write' | 'settings.write';
+
+/** Trusted host lookup, re-read for each call. A missing entry denies access. */
+export type PackagePolicy = (
+  identity: Pick<ActivationContext, 'profileId' | 'packageId' | 'installId'>
+) => ReadonlySet<Capability | LocalRight> | undefined;
+
 /** What the broker needs to know about one activation. */
 export type BrokerScope = {
   context: ActivationContext;
+  packagePolicy?: PackagePolicy;
   /** Capabilities the manifest declares. */
   declared: ReadonlySet<Capability>;
   /** Capabilities the effective set grants now. */
   granted: () => ReadonlySet<Capability>;
 };
 
-/** Refuses unless the activation is live and the capability is declared and granted. */
+function allowedByPolicy(scope: BrokerScope, right: Capability | LocalRight) {
+  if (scope.packagePolicy === undefined) return true;
+  try {
+    const { profileId, packageId, installId } = scope.context;
+    return (
+      scope.packagePolicy({ profileId, packageId, installId })?.has(right) ===
+      true
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function authorizeLocal(scope: BrokerScope, right: LocalRight) {
+  if (scope.context.signal.aborted) throw new HostCallError('deactivated');
+  if (!allowedByPolicy(scope, right))
+    throw new HostCallError('permission_denied');
+}
+
+export function hasCapability(scope: BrokerScope, capability: Capability) {
+  return (
+    (scope.packagePolicy === undefined || !scope.context.signal.aborted) &&
+    scope.declared.has(capability) &&
+    scope.granted().has(capability) &&
+    allowedByPolicy(scope, capability)
+  );
+}
+
+/** Additional policy restrictions never substitute for a declaration or grant. */
 export function authorize(scope: BrokerScope, capability: Capability): void {
   if (scope.context.signal.aborted) throw new HostCallError('deactivated');
-  if (!scope.declared.has(capability) || !scope.granted().has(capability)) {
+  if (!hasCapability(scope, capability)) {
     throw new HostCallError('permission_denied', capability);
   }
 }
@@ -174,6 +211,10 @@ export function createBrokeredData(
   const { context } = scope;
   const call = async <T>(method: DataMethod, args: unknown[]): Promise<T> => {
     authorize(scope, DATA_CAPABILITIES[method]);
+    // Fork also reads the source session. Leave legacy grants unchanged
+    // when the host has not opted into a restrictive policy.
+    if (scope.packagePolicy && method === 'sessions.fork')
+      authorize(scope, 'sessions.read');
     refuseIdentityArguments(args);
     const body = await send(transport, {
       service: 'extensions',
@@ -190,6 +231,8 @@ export function createBrokeredData(
     taskId: string | null;
   }) => {
     authorize(scope, DATA_CAPABILITIES['sessions.setTask']);
+    // The broker requires tasks.write and the SDK specifies sessions.link.
+    if (scope.packagePolicy) authorize(scope, 'sessions.link');
     refuseIdentityArguments([request]);
     // The base route links only (`LinkTaskRequest.task_id` is required).
     if (request.taskId === null) throw new HostCallError('host_unavailable');
@@ -328,21 +371,18 @@ function byteLength(value: unknown): number {
 
 /**
  * `Host.storage` for one activation: package data of (profile, package). It
- * needs no capability (contract 5); it still refuses after deactivation.
+ * needs no manifest capability (contract 5). A host can narrow local rights.
  */
 export function createBrokeredStorage(
   scope: BrokerScope,
   transport: BrokerTransport
 ): Storage {
   const { context } = scope;
-  const live = () => {
-    if (context.signal.aborted) throw new HostCallError('deactivated');
-  };
   const base = `${packagePath(context)}/storage`;
   const install = `install=${seg(context.installId)}`;
   return {
     get: async <T = unknown>(key: string) => {
-      live();
+      authorizeLocal(scope, 'storage.read');
       checkKey(key);
       try {
         const body = await send(transport, {
@@ -359,7 +399,7 @@ export function createBrokeredStorage(
       }
     },
     set: async (key, value, options) => {
-      live();
+      authorizeLocal(scope, 'storage.write');
       checkKey(key);
       if (byteLength(value) > STORAGE_VALUE_MAX_BYTES)
         throw new HostCallError('quota_exceeded');
@@ -373,7 +413,7 @@ export function createBrokeredStorage(
       return body as { revision: number };
     },
     delete: async (key) => {
-      live();
+      authorizeLocal(scope, 'storage.write');
       checkKey(key);
       await send(transport, {
         service: 'extensions',
@@ -383,7 +423,7 @@ export function createBrokeredStorage(
       });
     },
     list: async (options) => {
-      live();
+      authorizeLocal(scope, 'storage.read');
       const query = [install];
       if (options?.prefix !== undefined)
         query.push(`prefix=${seg(options.prefix)}`);
@@ -407,7 +447,7 @@ export async function saveBrokeredSetting(
   key: string,
   value: unknown
 ): Promise<void> {
-  if (scope.context.signal.aborted) throw new HostCallError('deactivated');
+  authorizeLocal(scope, 'settings.write');
   checkKey(key);
   if (byteLength(value) > STORAGE_VALUE_MAX_BYTES)
     throw new HostCallError('quota_exceeded');

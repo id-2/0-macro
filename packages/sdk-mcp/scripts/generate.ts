@@ -925,8 +925,9 @@ const entities = buildTools(catalog, 'entity');
 const methods = buildTools(catalog, 'method');
 
 const REPORT_CAPABILITIES = process.argv[2] === '--capabilities';
+const REPORT_PROPOSALS = process.argv[2] === '--proposals';
 const REPORT_EFFECTS = process.argv[2] === '--effects';
-if (REPORT_CAPABILITIES && process.argv.length > 4)
+if ((REPORT_CAPABILITIES || REPORT_PROPOSALS) && process.argv.length > 4)
   throw new Error('Expected at most one operation name');
 if (!REPORT_CAPABILITIES && program.getSyntacticDiagnostics().length)
   throw new Error('Cannot report effects for invalid SDK syntax');
@@ -938,27 +939,27 @@ const SDK_INDEX = capabilityIndex(
   methods,
   {
     selected: REPORT_CAPABILITIES ? process.argv[3] : undefined,
+    branchEvidence: REPORT_PROPOSALS,
     sdkOnly: !REPORT_CAPABILITIES && !REPORT_EFFECTS,
   }
 );
-if (REPORT_EFFECTS || REPORT_CAPABILITIES) {
-  const report = REPORT_EFFECTS
-    ? (await import('./effect-report')).effectReport(
-        sdkRoot,
-        SDK_INDEX,
-        process.argv.slice(3)
-      )
-    : SDK_INDEX;
+async function printReport(report: unknown): Promise<never> {
   await Bun.write(Bun.stdout, JSON.stringify(report, null, 2) + '\n');
   process.exit(0);
+}
+if (REPORT_CAPABILITIES) await printReport(SDK_INDEX);
+if (REPORT_PROPOSALS) {
+  const { proposals } = await import('./proposals');
+  await printReport(proposals(sdkRoot, SDK_INDEX, process.argv[3]));
+}
+if (REPORT_EFFECTS) {
+  const { effectReport } = await import('./effect-report');
+  await printReport(effectReport(sdkRoot, SDK_INDEX, process.argv.slice(3)));
 }
 
 attachEffects(operations, SDK_INDEX);
-if (process.argv[2] === '--policy') {
-  const report = policyReport(operations, process.argv.slice(3));
-  await Bun.write(Bun.stdout, JSON.stringify(report, null, 2) + '\n');
-  process.exit(0);
-}
+if (process.argv[2] === '--policy')
+  await printReport(policyReport(operations, process.argv.slice(3)));
 
 const imports = [...handleDeclarations]
   .sort(([left], [right]) => left.localeCompare(right))

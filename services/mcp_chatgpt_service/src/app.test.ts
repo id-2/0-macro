@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createHandler } from './app';
+import { createHandler, handlerFor } from './app';
 import { parseConfig } from './config';
 
 const BINDINGS = {
@@ -172,7 +173,7 @@ describe('createHandler', () => {
       return { handle, fields };
     }
 
-    test('an unmapped entity call still runs once and returns the same result', async () => {
+    test('a reviewed entity call still runs once and returns the same result', async () => {
       const requests: string[] = [];
       vi.stubGlobal(
         'fetch',
@@ -206,9 +207,10 @@ describe('createHandler', () => {
       expect(shadow.fields).toEqual({
         ...regular.fields,
         'mcp.policy.mode': 'shadow',
-        'mcp.policy.version': '1',
-        'mcp.policy.decision': 'deny',
-        'mcp.policy.reason': 'unmapped',
+        'mcp.policy.version': '2',
+        'mcp.policy.decision': 'allow',
+        'mcp.policy.reason': 'mapped',
+        'mcp.policy.effects': 'access.readPermission',
       });
       expect(shadow.fields['mcp.outcome']).toBe('ok');
     });
@@ -243,7 +245,7 @@ describe('createHandler', () => {
         'mcp.operation': 'Document.delete',
         'mcp.hint': 'delete',
         'mcp.policy.mode': 'shadow',
-        'mcp.policy.version': '1',
+        'mcp.policy.version': '2',
         'mcp.policy.decision': 'confirm',
         'mcp.policy.reason': 'mapped',
         'mcp.policy.effects': 'document.purge',
@@ -251,8 +253,8 @@ describe('createHandler', () => {
       });
     });
 
-    test('invalid arguments have no policy decision and enforcement is not a mode', async () => {
-      expect(() => capture('method', 'enforce')).toThrow('EFFECT_POLICY_MODE');
+    test('invalid arguments have no policy decision and unknown modes fail', async () => {
+      expect(() => capture('method', 'invalid')).toThrow('EFFECT_POLICY_MODE');
       const { handle, fields } = capture('method', 'shadow');
       const response = await handle(
         rpc(
@@ -485,5 +487,284 @@ describe('createHandler', () => {
         parseConfig({ ...withoutKey, ROX_ENV: 'local' })
       ).not.toThrow();
     });
+  });
+});
+
+describe('operation profiles', () => {
+  const bearer = 'mak_test';
+  const other = 'mak_other';
+  const document = '00000000-0000-4000-8000-000000000001';
+  const channel = '00000000-0000-4000-8000-000000000002';
+  const requestId = '00000000-0000-4000-8000-000000000003';
+  const hash = (value: string) =>
+    createHash('sha256').update(value).digest('base64');
+  const profile = {
+    bearerHash: hash(bearer),
+    operations: [
+      'Document.permission',
+      'Document.delete',
+      'pins.list',
+      'Document.content',
+    ],
+    approval: { channel, key: btoa('s'.repeat(32)) },
+  };
+  const read = {
+    name: 'documents_read',
+    arguments: { op: 'Document.permission', document },
+  };
+  const purge = {
+    name: 'document-delete',
+    arguments: { document, opts: { permanent: true } },
+  };
+  const forbidden = {
+    isError: true,
+    structuredContent: { error: { code: 'forbidden' } },
+  };
+
+  function setup(entries: object[], grouping = 'entity', mode = 'enforce') {
+    const fields: Record<string, unknown> = {};
+    const config = parseConfig({
+      ...BINDINGS,
+      TOOL_GROUPING: grouping,
+      EFFECT_POLICY_MODE: mode,
+      EFFECT_POLICY_PROFILES: JSON.stringify(entries),
+    });
+    const handle = createHandler(config, (run) =>
+      run({
+        setAttr(name, value) {
+          fields[name] = value;
+        },
+      })
+    );
+    return {
+      fields,
+      async call(params: object, token = bearer) {
+        const response = await handle(rpc('tools/call', params, token));
+        return (await response.json()).result;
+      },
+    };
+  }
+
+  test('a new binding set cannot reuse a previous policy in the same isolate', async () => {
+    const fetch = vi.fn(async () => Response.json({ permission: 'view' }));
+    vi.stubGlobal('fetch', fetch);
+    const enabled = {
+      ...BINDINGS,
+      EFFECT_POLICY_MODE: 'enforce',
+      EFFECT_POLICY_PROFILES: JSON.stringify([profile]),
+    };
+    const revoked = {
+      ...enabled,
+      EFFECT_POLICY_PROFILES: JSON.stringify([{ ...profile, operations: [] }]),
+    };
+    const request = () => rpc('tools/call', read, bearer);
+    expect(handlerFor(enabled)).toBe(handlerFor({ ...enabled }));
+    for (const env of [BINDINGS, enabled]) {
+      const result = await handlerFor(env)(request());
+      expect((await result.json()).result.isError).toBeUndefined();
+    }
+    const denied = await handlerFor(revoked)(request());
+    expect((await denied.json()).result).toMatchObject(forbidden);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('requires well formed, unique profiles and keeps secrets out of diagnostics', () => {
+    expect(() =>
+      parseConfig({ ...BINDINGS, EFFECT_POLICY_MODE: 'enforce' })
+    ).toThrow('EFFECT_POLICY_PROFILES');
+    for (const entries of [
+      [],
+      [profile, profile],
+      [{ ...profile, bearerHash: bearer }],
+      [{ ...profile, operations: ['x', 'x'] }],
+      [{ ...profile, approval: { channel, key: 'invalid' } }],
+      [{ ...profile, admin: true }],
+    ]) {
+      expect(() => setup(entries)).toThrow(
+        'Invalid or duplicate policy profiles'
+      );
+      expect(() => setup(entries)).not.toThrow(profile.approval.key);
+    }
+    expect(() =>
+      parseConfig({ ...BINDINGS, EFFECT_POLICY_PROFILES: '{' })
+    ).toThrow('Invalid or duplicate policy profiles');
+  });
+
+  test('enforces exact names, rejects spoofed identity and never grants from proposals', async () => {
+    const fetch = vi.fn(async () => Response.json({ permission: 'view' }));
+    vi.stubGlobal('fetch', fetch);
+    const { call, fields } = setup([profile]);
+    expect(
+      await call({ ...read, _meta: { bearerHash: hash(bearer) } }, other)
+    ).toMatchObject(forbidden);
+    expect(fields['mcp.policy.reason']).toBe('profile');
+    expect(
+      await call({
+        name: 'documents_write',
+        arguments: { op: 'Document.restore', document },
+      })
+    ).toMatchObject(forbidden);
+    expect(
+      await call({ name: 'pins_read', arguments: { op: 'pins.list' } })
+    ).toMatchObject(forbidden);
+    expect(fields['mcp.policy.reason']).toBe('unmapped');
+    expect(
+      await call({
+        name: 'people_read',
+        arguments: { tokens: ['person_u_example'] },
+      })
+    ).toMatchObject(forbidden);
+    expect(
+      await call({
+        name: 'documents_read',
+        arguments: { op: 'Document.content', document },
+      })
+    ).toMatchObject(forbidden);
+    expect(fields['mcp.policy.decision']).toBe('confirm');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await call(read)).toMatchObject({
+      structuredContent: { result: { permission: 'view' } },
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fields['mcp.policy.decision']).toBe('allow');
+    expect(JSON.stringify(fields)).not.toContain(document);
+    expect(JSON.stringify(fields)).not.toContain(profile.bearerHash);
+  });
+
+  test('shadow predicts a missing grant without blocking or asking for approval', async () => {
+    const fetch = vi.fn(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    const { call, fields } = setup([profile], 'method', 'shadow');
+    expect((await call(purge, other)).isError).toBeUndefined();
+    expect(fields['mcp.policy.reason']).toBe('profile');
+    expect((await call(purge)).isError).toBeUndefined();
+    expect(fields['mcp.policy.decision']).toBe('confirm');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('restricts individual branches and refuses unconfigured confirmations', async () => {
+    const fetch = vi.fn(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetch);
+    const restricted = setup(
+      [{ ...profile, effects: ['document.trash'] }],
+      'method'
+    );
+    const noApproval = setup([{ ...profile, approval: undefined }], 'method');
+    expect(await restricted.call(purge)).toMatchObject(forbidden);
+    expect(restricted.fields['mcp.policy.reason']).toBe('profile');
+    expect(await noApproval.call(purge)).toMatchObject(forbidden);
+    expect(
+      await setup([profile], 'method').call({
+        ...purge,
+        arguments: { ...purge.arguments, document: 'unverified' },
+      })
+    ).toMatchObject(forbidden);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(
+      (
+        await restricted.call({
+          name: 'document-delete',
+          arguments: { document },
+        })
+      ).isError
+    ).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('only the same agent, profile, request and permanent target may spend once', async () => {
+    const requests: string[] = [];
+    const cards: unknown[] = [];
+    const route = '/agent-approvals/agent/requests';
+    const state = {
+      requestId,
+      danger: 'delete_data',
+      expiresAt: '2030-01-01T00:00:00Z',
+    };
+    let approved = false;
+    let used = false;
+    vi.stubGlobal(
+      'fetch',
+      async (input: Request | string, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        requests.push(request.method + ' ' + path);
+        if (path === route) {
+          cards.push(await request.json());
+          return Response.json({ ...state, status: 'open' }, { status: 201 });
+        }
+        if (path === route + '/' + requestId + '/use') {
+          if (!approved || used)
+            return Response.json(
+              { code: used ? 'already_used' : 'not_approved' },
+              { status: 409 }
+            );
+          used = true;
+          return Response.json({
+            ...state,
+            status: 'approved',
+            usedAt: '2029-12-31T23:59:00Z',
+          });
+        }
+        return Response.json({});
+      }
+    );
+    const { call, fields } = setup(
+      [profile, { ...profile, bearerHash: hash(other) }],
+      'method'
+    );
+    const pending = await call(purge);
+    expect(pending).toMatchObject(forbidden);
+    const receipt = pending._meta['rox/approval'];
+    expect(receipt).toMatchObject({ requestId, signature: expect.any(String) });
+    expect(fields['mcp.outcome']).toBe('confirmation_required');
+    expect(cards).toEqual([
+      expect.objectContaining({
+        channelId: channel,
+        danger: 'delete_data',
+        purpose: expect.stringContaining(document),
+      }),
+    ]);
+    expect(JSON.stringify(pending.structuredContent)).not.toContain(
+      receipt.signature
+    );
+    const retry = { ...purge, _meta: pending._meta };
+    expect(await call(retry, other)).toMatchObject(forbidden);
+    expect(
+      await call({
+        ...retry,
+        arguments: { ...purge.arguments, document: channel },
+      })
+    ).toMatchObject(forbidden);
+    expect(await call({ ...retry, arguments: { document } })).toMatchObject(
+      forbidden
+    );
+    expect(
+      await call({
+        ...retry,
+        _meta: { 'rox/approval': { ...receipt, requestId: channel } },
+      })
+    ).toMatchObject(forbidden);
+    expect(
+      await call({ ...retry, _meta: { 'rox/approval': { requestId } } })
+    ).toMatchObject(forbidden);
+    const changed = setup(
+      [{ ...profile, operations: ['Document.delete'] }],
+      'method'
+    );
+    expect(await changed.call(retry)).toMatchObject(forbidden);
+    expect(requests).toEqual(['POST ' + route]);
+    expect(await call(retry)).toMatchObject(forbidden);
+    approved = true;
+    const results = await Promise.all([call(retry), call(retry)]);
+    expect(results.filter((result) => !result.isError)).toHaveLength(1);
+    expect(results.find((result) => result.isError)).toMatchObject(forbidden);
+    expect(await call(retry)).toMatchObject(forbidden);
+    expect(
+      requests.filter((r) => r === 'POST ' + route + '/' + requestId + '/use')
+    ).toHaveLength(4);
+    expect(requests.filter((r) => r.startsWith('DELETE '))).toEqual([
+      'DELETE /documents/' + document + '/permanent',
+    ]);
+    expect(JSON.stringify(fields)).not.toContain(receipt.signature);
   });
 });

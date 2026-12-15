@@ -59,7 +59,7 @@ import {
   type RegistrationCounts,
 } from '../core/types';
 import { CARD_ANSWER_NAMESPACE, uuidV5 } from '../core/uuid-v5';
-import { type BrokerScope, postBrokeredCardAnswer } from './broker';
+import { authorize, type BrokerScope, postBrokeredCardAnswer } from './broker';
 import { createHostEventBus, type HostEventBus } from './event-bus';
 import { HostCallError } from './host-call-error';
 import { createPackageHost } from './package-host';
@@ -528,6 +528,7 @@ export function createExtensionHost(
     }, owner);
     const host: PackageHost = createPackageHost({
       manifest: record.manifest,
+      packagePolicy: services.packagePolicy,
       installId: record.enabled.installId,
       profileId: record.profileId,
       locale: services.locale?.() ?? 'en',
@@ -728,6 +729,7 @@ export function createExtensionHost(
       throw new HostCallError('invalid_input');
     }
     const scope: BrokerScope = {
+      packagePolicy: services.packagePolicy,
       context: {
         packageId: record.manifest.id,
         version: record.manifest.version,
@@ -739,12 +741,7 @@ export function createExtensionHost(
       declared: new Set(record.manifest.permissions.map((p) => p.capability)),
       granted: () => new Set(record.enabled.grantedCapabilities),
     };
-    if (
-      !scope.declared.has('sessions.write') ||
-      !scope.granted().has('sessions.write')
-    ) {
-      throw new HostCallError('permission_denied', 'sessions.write');
-    }
+    authorize(scope, 'sessions.write');
     if (!services.transport) throw new HostCallError('host_unavailable');
     const actionId = uuidV5(
       `${request.sessionId}:${request.turn}:${request.cardId}`,
@@ -789,7 +786,12 @@ export function createExtensionHost(
       const next = wanted.get(id);
       if (!next) {
         await disable(id, 'disabled');
-      } else if (next.version !== record.enabled.version) {
+      } else if (
+        next.version !== record.enabled.version ||
+        (services.packagePolicy && next.installId !== record.enabled.installId)
+      ) {
+        // A reinstall can replace the effective entry in one update. Never
+        // combine the old activation's install-bound policy with new grants.
         await disable(id, 'updated');
       } else if (missingGrants(record.manifest, next).length > 0) {
         await disable(id, 'permission-revoked');

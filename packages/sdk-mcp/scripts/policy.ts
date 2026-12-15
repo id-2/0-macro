@@ -15,6 +15,8 @@ export function attachEffects(
     if (!entry) throw new Error(`Missing SDK operation ${operation.name}`);
     const review = describeOperation(index, entry);
     if (review.status !== 'unmapped') operation.shadowEffects = review.effects;
+    if (review.status === 'mapped')
+      operation.reviewFingerprint = review.fingerprint;
   }
 }
 

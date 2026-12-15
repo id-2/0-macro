@@ -4,6 +4,7 @@ import type { Operation } from './catalog';
 export type Effect = {
   kind:
     | 'access.cancelRequest'
+    | 'access.readPermission'
     | 'access.readDirect'
     | 'access.readRequests'
     | 'access.request'
@@ -59,6 +60,7 @@ export function conditionFor(name: string, options: unknown) {
 // Exhaustive so that introducing an effect requires an explicit policy.
 const DECISIONS = {
   'access.cancelRequest': 'confirm',
+  'access.readPermission': 'allow',
   'access.readDirect': 'allow',
   'access.readRequests': 'allow',
   'access.request': 'confirm',
@@ -81,7 +83,13 @@ const DECISIONS = {
 
 export type PolicyAssessment = {
   decision: 'allow' | 'confirm' | 'deny';
-  reason: 'mapped' | 'conditional' | 'stale' | 'unmapped' | 'unsupported';
+  reason:
+    | 'profile'
+    | 'mapped'
+    | 'conditional'
+    | 'stale'
+    | 'unmapped'
+    | 'unsupported';
   effects: readonly Effect['kind'][];
 };
 
@@ -133,22 +141,61 @@ function assessInput(operation: Operation, input: unknown): PolicyAssessment {
   return assessPolicy(operation);
 }
 
-/** A broken rule or telemetry sink must never change or retry the SDK call. */
-export async function observePolicy(
+export type PolicyControl = {
+  mode: 'shadow' | 'enforce';
+  /** Trusted caller configuration. Empty lists grant nothing. */
+  operations: readonly string[];
+  /** Optional second allowlist to distinguish branches of one operation. */
+  effects?: readonly string[];
+  confirm?: (assessment: PolicyAssessment) => Promise<boolean>;
+};
+
+async function notify(
+  record: (assessment: PolicyAssessment) => void,
+  assessment: PolicyAssessment
+) {
+  try {
+    // Observers can never change a decision, even by mutating their copy.
+    await record({ ...assessment, effects: [...assessment.effects] });
+  } catch {
+    // Observer errors may contain private data.
+  }
+}
+
+/** Check the parsed input before constructing handles or invoking SDK methods. */
+export async function policyAllows(
   operation: Operation,
   input: unknown,
-  record: (assessment: PolicyAssessment) => void
+  control?: PolicyControl,
+  record?: (assessment: PolicyAssessment) => void
 ) {
   let assessment: PolicyAssessment;
   try {
-    assessment = assessInput(operation, input);
+    assessment =
+      control && !control.operations.includes(operation.name)
+        ? { decision: 'deny', reason: 'profile', effects: [] }
+        : assessInput(operation, input);
+    const allowed = control?.effects;
+    if (
+      allowed &&
+      assessment.effects.some((effect) => !allowed.includes(effect))
+    )
+      assessment = {
+        decision: 'deny',
+        reason: 'profile',
+        effects: assessment.effects,
+      };
   } catch {
-    // Some values accepted by the SDK (e.g. owner) lack a reviewed branch.
     assessment = { decision: 'deny', reason: 'unsupported', effects: [] };
   }
+  if (record) void notify(record, assessment);
+  if (!control || control.mode === 'shadow') return true;
+  if (control.mode !== 'enforce') return false;
+  if (assessment.decision === 'allow') return true;
+  if (assessment.decision !== 'confirm' || !control.confirm) return false;
   try {
-    await record(assessment);
+    return (await control.confirm(assessment)) === true;
   } catch {
-    // Do not log observer errors: their messages may contain private data.
+    return false;
   }
 }
