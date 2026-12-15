@@ -292,3 +292,517 @@ async fn revoke_disables_schedule_and_returns_revoked_consent(pool: PgPool) {
         .expect("schedule enabled flag should load");
     assert!(!enabled);
 }
+
+async fn spend(pool: &PgPool, action_id: Uuid, terms_version: i64) -> i64 {
+    sqlx::query_scalar(
+        "SELECT spent_micro_usd FROM scheduled_sponsorship_spend
+         WHERE action_id = $1 AND terms_version = $2",
+    )
+    .bind(action_id)
+    .bind(terms_version)
+    .fetch_one(pool)
+    .await
+    .expect("spend ledger should load")
+}
+
+async fn insert_usage(
+    pool: &PgPool,
+    user_profile: &str,
+    root_id: Option<Uuid>,
+    routine_id: Option<Uuid>,
+    session_id: Option<Uuid>,
+    total: Option<f32>,
+    count_usage: bool,
+    agent_api_key_id: Option<Uuid>,
+    created_at: DateTime<Utc>,
+) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO ai_usage (
+             id, feature, user_id, model, input_tokens, output_tokens, total, created_at,
+             count_usage, agent_api_key_id, agent_session_id, routine_id, routine_root_id
+         )
+         VALUES ($1, 'automation', $2, 'test-model', 0, 0, $3, $4, $5, $6, $7, $8, $9)",
+    )
+    .bind(id)
+    .bind(user_profile)
+    .bind(total)
+    .bind(created_at)
+    .bind(count_usage)
+    .bind(agent_api_key_id)
+    .bind(session_id)
+    .bind(routine_id)
+    .bind(root_id)
+    .execute(pool)
+    .await
+    .expect("usage should insert");
+    id
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn usage_rows_maintain_the_terms_ledger_once_and_respect_filters(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let account_id = Uuid::now_v7();
+    sqlx::query("INSERT INTO accounts (id, status) VALUES ($1, 'active')")
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("account should insert");
+    sqlx::query(
+        "INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)",
+    )
+    .bind(account_id)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .expect("account link should insert");
+    let actions = Arc::new(test_repo(pool.clone()));
+    let action_id = actions
+        .create_action(sample_action(user_owner(USER), "sponsored"), None)
+        .await
+        .expect("action should create")
+        .id
+        .unwrap();
+    let repo = PgSponsorshipRepo::new(pool.clone(), actions);
+    let term_start = Utc::now() - Duration::minutes(10);
+    let confirmed = repo
+        .insert_confirmed_consent(consent_starting_at(
+            action_id, 5_000_000, "digest", term_start,
+        ))
+        .await
+        .expect("consent should confirm");
+    let terms_version = confirmed.terms_version;
+    assert_eq!(spend(&pool, action_id, terms_version).await, 0);
+
+    // Before the term starts is never counted.
+    insert_usage(
+        &pool,
+        USER,
+        Some(action_id),
+        None,
+        None,
+        Some(0.0001),
+        true,
+        None,
+        term_start - Duration::seconds(1),
+    )
+    .await;
+    assert_eq!(spend(&pool, action_id, terms_version).await, 0);
+
+    // Either routine identifier counts once.
+    let root_usage = insert_usage(
+        &pool,
+        USER,
+        Some(action_id),
+        None,
+        None,
+        Some(0.0001),
+        true,
+        None,
+        term_start + Duration::seconds(1),
+    )
+    .await;
+    insert_usage(
+        &pool,
+        USER,
+        None,
+        Some(action_id),
+        None,
+        Some(0.0002),
+        true,
+        None,
+        term_start + Duration::seconds(2),
+    )
+    .await;
+    assert_eq!(spend(&pool, action_id, terms_version).await, 300);
+
+    // A session execution record counts once even when the routine id also matches.
+    let execution_id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO action_execution_record
+             (id, action_id, start_time, end_time, is_success)
+         VALUES ($1, $2, $3, $4, true)",
+    )
+    .bind(execution_id)
+    .bind(action_id)
+    .bind(term_start + Duration::minutes(1))
+    .bind(term_start + Duration::minutes(2))
+    .execute(&pool)
+    .await
+    .expect("execution record should insert");
+    let session_usage = insert_usage(
+        &pool,
+        USER,
+        Some(action_id),
+        None,
+        Some(execution_id),
+        Some(0.0003),
+        true,
+        None,
+        term_start + Duration::minutes(2),
+    )
+    .await;
+    assert_eq!(spend(&pool, action_id, terms_version).await, 600);
+
+    // Personal-key rows and non-counted rows never count.
+    let key_id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO bots (id, kind, name, handle, has_agent, owner_user_id)
+         VALUES ($1, 'owned', 'Agent', 'agent', true, $2)",
+    )
+    .bind(key_id)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .expect("bot should insert");
+    sqlx::query(
+        "INSERT INTO agent_api_keys
+             (bot_id, provider, key_ciphertext, encryption_version, kms_key_id, key_prefix)
+         VALUES ($1, 'anthropic', '\\x01'::bytea, 1, 'kms-key', 'sk-ant-')",
+    )
+    .bind(key_id)
+    .execute(&pool)
+    .await
+    .expect("agent key should insert");
+    insert_usage(
+        &pool,
+        USER,
+        Some(action_id),
+        None,
+        None,
+        Some(0.0004),
+        true,
+        Some(key_id),
+        term_start + Duration::minutes(3),
+    )
+    .await;
+    insert_usage(
+        &pool,
+        USER,
+        Some(action_id),
+        None,
+        None,
+        Some(0.0005),
+        false,
+        None,
+        term_start + Duration::minutes(3),
+    )
+    .await;
+    assert_eq!(spend(&pool, action_id, terms_version).await, 600);
+
+    // An unpriced row uses the same fallback token prices as the old query.
+    let fallback_id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO ai_usage (
+             id, feature, user_id, model, input_tokens, output_tokens,
+             cache_read_input_tokens, cache_write_input_tokens,
+             created_at, count_usage, routine_root_id
+         )
+         VALUES ($1, 'automation', $2, 'test-model', 2, 1, 2, 4, $3, true, $4)",
+    )
+    .bind(fallback_id)
+    .bind(USER)
+    .bind(term_start + Duration::minutes(4))
+    .bind(action_id)
+    .execute(&pool)
+    .await
+    .expect("fallback usage should insert");
+    assert_eq!(spend(&pool, action_id, terms_version).await, 661);
+
+    // Delete and price recalculation apply their deltas once.
+    sqlx::query("DELETE FROM ai_usage WHERE id = $1")
+        .bind(session_usage)
+        .execute(&pool)
+        .await
+        .expect("usage should delete");
+    assert_eq!(spend(&pool, action_id, terms_version).await, 361);
+    sqlx::query("UPDATE ai_usage SET total = 0.00025 WHERE id = $1")
+        .bind(root_usage)
+        .execute(&pool)
+        .await
+        .expect("usage should reprice");
+    assert_eq!(spend(&pool, action_id, terms_version).await, 511);
+
+    // The resolver reads the maintained ledger instead of summing history.
+    sqlx::query(
+        "UPDATE scheduled_sponsorship_spend SET spent_micro_usd = 999
+         WHERE action_id = $1 AND terms_version = $2",
+    )
+    .bind(action_id)
+    .bind(terms_version)
+    .execute(&pool)
+    .await
+    .expect("ledger should update");
+    let context = repo
+        .resolve_payer_context(&user(USER), Some(action_id), Some(term_start))
+        .await
+        .expect("payer context should resolve");
+    assert_eq!(context.spent_micro_usd, 999);
+
+    // A missing ledger row for confirmed terms refuses rather than reading zero.
+    sqlx::query(
+        "DELETE FROM scheduled_sponsorship_spend WHERE action_id = $1 AND terms_version = $2",
+    )
+    .bind(action_id)
+    .bind(terms_version)
+    .execute(&pool)
+    .await
+    .expect("ledger should delete");
+    let error = repo
+        .resolve_payer_context(&user(USER), Some(action_id), Some(term_start))
+        .await
+        .expect_err("missing ledger must refuse");
+    assert!(
+        error
+            .to_string()
+            .contains("missing sponsorship spend ledger")
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn migration_backfills_confirmed_terms_and_starts_empty_terms_at_zero(pool: PgPool) {
+    use sqlx::migrate::Migrator;
+    use std::borrow::Cow;
+
+    sqlx::raw_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        .execute(&pool)
+        .await
+        .expect("schema should reset");
+    Migrator {
+        migrations: Cow::Owned(
+            ROX_DB_MIGRATIONS
+                .iter()
+                .filter(|migration| migration.version < 20261215080000)
+                .cloned()
+                .collect(),
+        ),
+        ..Migrator::DEFAULT
+    }
+    .run(&pool)
+    .await
+    .expect("previous schema should migrate");
+
+    insert_user(&pool, USER).await;
+    let action_id = Uuid::now_v7();
+    let empty_action_id = Uuid::now_v7();
+    for id in [action_id, empty_action_id] {
+        sqlx::query(
+            "INSERT INTO scheduled_action
+                 (id, owner, name, schedule, kind, timezone, task, next_run_at, enabled)
+             VALUES ($1, $2, 'sponsored', '0 0 9 * * *', 'Agent', 'UTC', '{}'::jsonb, now(), true)",
+        )
+        .bind(id)
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .expect("scheduled action should insert");
+    }
+    let term_start = Utc::now() - Duration::minutes(10);
+    for id in [action_id, empty_action_id] {
+        let terms_version: i64 = sqlx::query_scalar(
+            "INSERT INTO scheduled_sponsorship_terms
+                 (action_id, configuration_revision, scope_digest, terms_digest, job_name,
+                  actions_snapshot, trigger_snapshot, user_id, payer_account_id,
+                  membership_generation, term_starts_at, ceiling_micro_usd)
+             VALUES ($1, 0, 'digest', 'digest', 'sponsored', '[]', '{}', $2, NULL, 0, $3, 5000000)
+             RETURNING terms_version",
+        )
+        .bind(id)
+        .bind(USER)
+        .bind(term_start)
+        .fetch_one(&pool)
+        .await
+        .expect("terms should insert");
+        sqlx::query(
+            "INSERT INTO scheduled_sponsorship_consents
+                 (action_id, terms_version, user_id, membership_generation, status, confirmed_by_user_id)
+             VALUES ($1, $2, $3, 0, 'confirmed', $3)",
+        )
+        .bind(id)
+        .bind(terms_version)
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .expect("consent should insert");
+    }
+
+    // The old predicate counted both matching rows after the term started;
+    // their sum is 2.8 micro-USD, which the old resolver truncated to 2.
+    for (total, at, counted) in [
+        (0.0001_f32, term_start - Duration::seconds(1), true),
+        (0.0000014_f32, term_start + Duration::seconds(1), true),
+        (0.0000014_f32, term_start + Duration::seconds(2), true),
+        (0.0009_f32, term_start + Duration::seconds(3), false),
+    ] {
+        sqlx::query(
+            "INSERT INTO ai_usage (
+                 id, feature, user_id, model, input_tokens, output_tokens, total, created_at,
+                 count_usage, routine_root_id
+             )
+             VALUES ($1, 'automation', $2, 'test-model', 0, 0, $3, $4, $5, $6)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(USER)
+        .bind(total)
+        .bind(at)
+        .bind(counted)
+        .bind(action_id)
+        .execute(&pool)
+        .await
+        .expect("usage should insert");
+    }
+
+    ROX_DB_MIGRATIONS
+        .run(&pool)
+        .await
+        .expect("new schema should migrate");
+
+    let versions: Vec<(Uuid, i64, i64)> = sqlx::query_as(
+        "SELECT action_id, terms_version, spent_micro_usd
+         FROM scheduled_sponsorship_spend
+         ORDER BY action_id",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("ledger rows should load");
+    let action_spend = versions
+        .iter()
+        .find(|(id, _, _)| *id == action_id)
+        .map(|(_, _, spent)| *spent);
+    let empty_spend = versions
+        .iter()
+        .find(|(id, _, _)| *id == empty_action_id)
+        .map(|(_, _, spent)| *spent);
+    assert_eq!(action_spend, Some(2));
+    assert_eq!(empty_spend, Some(0));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn reconfirmation_creates_a_zero_ledger_for_the_new_terms_version(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let account_id = Uuid::now_v7();
+    sqlx::query("INSERT INTO accounts (id, status) VALUES ($1, 'active')")
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("account should insert");
+    sqlx::query(
+        "INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)",
+    )
+    .bind(account_id)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .expect("account link should insert");
+    let actions = Arc::new(test_repo(pool.clone()));
+    let action_id = actions
+        .create_action(sample_action(user_owner(USER), "sponsored"), None)
+        .await
+        .expect("action should create")
+        .id
+        .unwrap();
+    let repo = PgSponsorshipRepo::new(pool.clone(), actions);
+    let first_start = Utc::now() - Duration::minutes(10);
+    let first = repo
+        .insert_confirmed_consent(consent_starting_at(
+            action_id,
+            5_000_000,
+            "digest-1",
+            first_start,
+        ))
+        .await
+        .expect("first consent should confirm");
+    insert_usage(
+        &pool,
+        USER,
+        Some(action_id),
+        None,
+        None,
+        Some(0.001),
+        true,
+        None,
+        first_start + Duration::minutes(1),
+    )
+    .await;
+    assert_eq!(spend(&pool, action_id, first.terms_version).await, 1000);
+
+    let second_start = Utc::now() - Duration::seconds(1);
+    let second = repo
+        .insert_confirmed_consent(consent_starting_at(
+            action_id,
+            5_000_000,
+            "digest-2",
+            second_start,
+        ))
+        .await
+        .expect("second consent should confirm");
+    assert_eq!(spend(&pool, action_id, first.terms_version).await, 1000);
+    assert_eq!(spend(&pool, action_id, second.terms_version).await, 0);
+    let context = repo
+        .resolve_payer_context(&user(USER), Some(action_id), Some(second_start))
+        .await
+        .expect("new terms payer context should resolve");
+    assert_eq!(context.spent_micro_usd, 0);
+
+    // A hold from the previous terms version settles its own ledger even when
+    // the later usage row would also match the current terms by action id.
+    let hold_id = Uuid::now_v7();
+    let invocation_id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO scheduled_sponsorship_holds
+             (id, action_id, terms_version, invocation_id, amount_micro_usd,
+              state, expires_at)
+         VALUES ($1, $2, $3, $4, 5000, 'held', now() + interval '10 minutes')",
+    )
+    .bind(hold_id)
+    .bind(action_id)
+    .bind(first.terms_version)
+    .bind(invocation_id)
+    .execute(&pool)
+    .await
+    .expect("hold should insert");
+    sqlx::query(
+        "UPDATE scheduled_sponsorship_spend SET held_micro_usd = 5000
+         WHERE action_id = $1 AND terms_version = $2",
+    )
+    .bind(action_id)
+    .bind(first.terms_version)
+    .execute(&pool)
+    .await
+    .expect("hold should be reserved in the ledger");
+    let usage_id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO ai_usage (
+             id, feature, user_id, model, input_tokens, output_tokens,
+             total, created_at, count_usage, routine_root_id, sponsorship_hold_id
+         )
+         VALUES ($1, 'automation', $2, 'test-model', 0, 0, $3, $4, true, $5, $6)",
+    )
+    .bind(usage_id)
+    .bind(USER)
+    .bind(0.002_f32)
+    .bind(Utc::now())
+    .bind(action_id)
+    .bind(hold_id)
+    .execute(&pool)
+    .await
+    .expect("held usage should insert");
+    assert_eq!(spend(&pool, action_id, first.terms_version).await, 3000);
+    assert_eq!(spend(&pool, action_id, second.terms_version).await, 0);
+    let (held, state, settled_usage): (i64, String, Option<Uuid>) = sqlx::query_as(
+        "SELECT s.held_micro_usd, h.state, h.usage_id
+         FROM scheduled_sponsorship_spend s
+         JOIN scheduled_sponsorship_holds h
+           ON h.action_id = s.action_id AND h.terms_version = s.terms_version
+         WHERE h.id = $1 AND s.action_id = $2 AND s.terms_version = $3",
+    )
+    .bind(hold_id)
+    .bind(action_id)
+    .bind(first.terms_version)
+    .fetch_one(&pool)
+    .await
+    .expect("hold should load");
+    assert_eq!(held, 0);
+    assert_eq!(state, "settled");
+    assert_eq!(settled_usage, Some(usage_id));
+}
