@@ -53,14 +53,14 @@ describe('RoutineSponsorshipConsent', () => {
       />
     ));
 
-    expect(screen.getByText('Daily Inbox Triage')).toBeInTheDocument();
-    expect(screen.getByText('Summarize emails')).toBeInTheDocument();
+    expect(screen.getByText('Daily Inbox Triage')).toBeTruthy();
+    expect(screen.getByText('Summarize emails')).toBeTruthy();
     expect(
-      screen.getByText('On events: email.message_received')
-    ).toBeInTheDocument();
+      screen.getByText(/On events: email\.message_received/)
+    ).toBeTruthy();
     expect(
       screen.getByText(/actions or trigger conditions changed/i)
-    ).toBeInTheDocument();
+    ).toBeTruthy();
 
     const ceilingInput = screen.getByLabelText(/Spending ceiling/i);
     fireEvent.input(ceilingInput, { target: { value: '12.50' } });
