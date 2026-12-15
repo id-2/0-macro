@@ -68,11 +68,48 @@ MAX_CONCURRENT_ISSUES=2
 PAUSE_AUTONOMOUS_DISPATCH=false
 ```
 
+## Upstash status
+
+The daemon can publish a queue summary to a dedicated Upstash Redis database.
+Leave `ROX_AUTO_UPSTASH_INSTANCE` unset to keep this off. To enable a development
+instance, add these entries to the daemon's private environment file.
+
+```bash
+ROX_AUTO_UPSTASH_INSTANCE=dev-1
+ROX_AUTO_UPSTASH_REST_URL=https://example.upstash.io
+ROX_AUTO_UPSTASH_REST_TOKEN=<write-token>
+```
+
+Use the database's HTTPS REST URL and a token with SET access to the status
+key. Choose a non-sensitive instance name per daemon, unique within the database.
+The key appears in diagnostic logs. Use 1–48
+lowercase letters, digits, underscores or hyphens, starting with a letter or
+digit. Invalid settings fail startup when enabled. The daemon consumes the
+token before starting child processes. Keep it out of shell profiles, build
+settings and repository files.
+
+After restart, inspect these commands in the database console or through
+the connected Redis integration with read access.
+
+```redis
+GET rox:automation:v1:dev-1
+TTL rox:automation:v1:dev-1
+```
+
+One SET at startup and every minute replaces the seven fields `observed_at`
+(Unix seconds), `paused`, `queued`, `active_workers`, `expired_leases`,
+`needs_human`, and `in_review`. Expired leases count tasks still marked running
+after their worker lease elapsed. These counts describe SQLite state. Check
+external APIs separately. The TTL should be positive and at most 180 seconds. A missing
+key means unknown status, never an empty queue. Check `automation.snapshot`
+warnings and the local health endpoint. Failures wait until the next round.
+To disable, remove the three entries and restart. The old key expires on its own.
+
 ## Operations & Kill-Switch
 
 - **Pause autonomous execution immediately:** Set `PAUSE_AUTONOMOUS_DISPATCH=true` in the service env file and reload (`systemctl restart rox-automation`). Intake and correlation continue safely without spawning workers.
 - **Health check:** `curl -sS https://hooks.rox.one/healthz`
 - **Run unit & integration tests:**
   ```bash
-  python3 -m unittest discover -s tooling/rox-automation/tests -v
+  PYTHONPATH=tooling/rox-automation python3 -m unittest discover -s tooling/rox-automation/tests -v
   ```
