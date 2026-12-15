@@ -858,17 +858,24 @@ class UpstashStatusTests(unittest.TestCase):
                 response.read.return_value = body
                 with self.assertLogs("rox_automation.upstash", level="WARNING") as logs:
                     self.assertFalse(status.publish(self.store, paused=False))
+                self.assertEqual(len(logs.output), 1)
                 self.assertNotIn("sample-secret", str(logs.output))
                 self.assertIn(f"http={code}", str(logs.output))
             conn.request.side_effect = TimeoutError("sample-secret")
             with self.assertLogs("rox_automation.upstash", level="WARNING") as logs:
                 self.assertFalse(status.publish(self.store, paused=False))
+            self.assertEqual(len(logs.output), 1)
             self.assertNotIn("sample-secret", str(logs.output))
             conn.request.side_effect = None
             response.read.return_value = b'{"result":"OK"}'
             self.assertTrue(status.publish(self.store, paused=False))
             self.assertEqual(conn.request.call_count, 6)
             self.assertEqual(conn.close.call_count, 6)
+        self.store.close()
+        with self.assertLogs("rox_automation.upstash", level="WARNING") as logs:
+            self.assertFalse(status.publish(self.store, paused=False))
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("result=ProgrammingError", logs.output[0])
 
 
 class HttpEndpointTests(unittest.TestCase):

@@ -49,11 +49,12 @@ class UpstashStatus:
             "Content-Type": "application/json",
             "traceparent": f"00-{trace_id}-{span_id}-01",
         }
-        conn = HTTPSConnection(self.host, timeout=3)
         started = time.monotonic()
         code = 0
         result = "transport_error"
+        conn: HTTPSConnection | None = None
         try:
+            conn = HTTPSConnection(self.host, timeout=3)
             conn.request("POST", "/", json.dumps(command), headers)
             response = conn.getresponse()
             code = response.status
@@ -68,7 +69,8 @@ class UpstashStatus:
             result = "ok"
             return True
         finally:
-            conn.close()
+            if conn is not None:
+                conn.close()
             LOG.log(
                 logging.DEBUG if result == "ok" else logging.WARNING,
                 "automation.snapshot.set key=%s trace_id=%s span_id=%s parent_id=%s duration_ms=%d http=%d result=%s",
@@ -78,6 +80,7 @@ class UpstashStatus:
     def publish(self, store: AutomationStore, paused: bool) -> bool:
         started = time.monotonic()
         trace_id, span_id = secrets.token_hex(16), secrets.token_hex(8)
+        write_attempted = False
         try:
             stats = store.stats()
             # Only these aggregate values may leave the host, even if healthz grows.
@@ -90,14 +93,16 @@ class UpstashStatus:
                 "needs_human": stats.get("status_needs_human", 0),
                 "in_review": stats.get("status_in_review", 0),
             }
-            ok = self._write(json.dumps(snapshot), trace_id, span_id)
+            payload = json.dumps(snapshot)
+            write_attempted = True
+            ok = self._write(payload, trace_id, span_id)
             outcome = "ok" if ok else "rejected"
         except Exception as exc:
             # Remote responses and exception messages can contain credentials.
             outcome = type(exc).__name__
             ok = False
         LOG.log(
-            logging.DEBUG if ok else logging.WARNING,
+            logging.DEBUG if (ok or write_attempted) else logging.WARNING,
             "automation.snapshot key=%s trace_id=%s span_id=%s duration_ms=%d result=%s",
             self.key, trace_id, span_id, (time.monotonic() - started) * 1000, outcome,
         )
