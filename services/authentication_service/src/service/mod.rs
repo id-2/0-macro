@@ -6,6 +6,7 @@ pub(crate) mod owner_change;
 pub(crate) mod owner_directory;
 pub(crate) mod owner_membership;
 pub(crate) mod owner_policy;
+pub mod owner_reporting;
 pub mod provisioning;
 pub mod signup_policy;
 pub mod subscription_checkout;
