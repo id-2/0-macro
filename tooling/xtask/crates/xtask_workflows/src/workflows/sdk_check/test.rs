@@ -28,3 +28,24 @@ fn the_package_job_needs_no_rust_toolchain() {
         "Rust changes reach the SDK through the web app's Generated Code Check: {yaml}"
     );
 }
+
+#[test]
+fn pr_package_checks_have_no_inherited_secrets_or_publishing_permissions() {
+    let workflow: serde_yaml::Value = serde_yaml::from_str(&rendered_yaml()).expect("SDK workflow");
+    let pr: serde_yaml::Value = serde_yaml::from_str(
+        &crate::workflows::pr_ci::pr_ci()
+            .to_string()
+            .expect("PR workflow"),
+    )
+    .expect("parsed PR workflow");
+
+    assert!(
+        pr["jobs"]["sdk"].is_mapping(),
+        "PR CI must define the SDK job"
+    );
+    assert!(pr["jobs"]["sdk"]["secrets"].is_null());
+    assert_eq!(
+        workflow["jobs"]["check-package"]["permissions"],
+        serde_yaml::from_str::<serde_yaml::Value>("contents: read").expect("read-only permissions")
+    );
+}
