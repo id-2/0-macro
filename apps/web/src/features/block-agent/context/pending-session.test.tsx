@@ -540,6 +540,74 @@ describe('first prompt on the create', () => {
     expect(pendingSession(id)?.sessionId()).toBe(id);
   });
 
+  it('holds a prompt-free model override in preflight until the runtime confirms that model', async () => {
+    const snapshot = modelSnapshot(null);
+    fold.readSession.mockResolvedValue(snapshot);
+    const id = startPendingSession({
+      initialInput: 'Draft context',
+      modelOverride: 'selected',
+    });
+    await settle();
+
+    expect(harness.create.mock.calls[0][0]).toEqual({ id, model: 'selected' });
+    expect(harness.control).not.toHaveBeenCalled();
+    expect(pendingSession(id)?.initialInput).toBe('Draft context');
+    expect(pendingSession(id)?.sessionId()).toBeUndefined();
+
+    reportModel(snapshot, 'default');
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'metadata', metadata: snapshot.metadata },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'initial-config-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(harness.control).toHaveBeenCalledOnce();
+    const request: ControlRequest = harness.control.mock.calls[0][1];
+    expect(request).toMatchObject({ type: 'setModel', model: 'selected' });
+    expect(pendingSession(id)?.sessionId()).toBeUndefined();
+
+    reportModel(snapshot, 'selected');
+    snapshot.messages.push({
+      agentSessionId: id,
+      key: '1:user',
+      turn: 1,
+      author: { kind: 'user', userId: null },
+      requestId: request.actionId ?? null,
+      pending: false,
+      parts: [
+        {
+          kind: 'control',
+          control: { kind: 'set_model', model: 'selected' },
+          outcome: { kind: 'accepted' },
+        },
+      ],
+      stop: null,
+      segments: [],
+      phase: null,
+      postedAt: null,
+    });
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'metadata', metadata: snapshot.metadata },
+      { kind: 'replace', messages: snapshot.messages },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'confirmed-model-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(pendingSession(id)?.sessionId()).toBe(id);
+    expect(pendingSession(id)?.failed()).toBe(false);
+    expect(harness.control).toHaveBeenCalledOnce();
+  });
+
   it('restores the draft without sending when an accepted model control reports a different model', async () => {
     const snapshot = modelSnapshot('different');
     reportModel(snapshot, 'different');

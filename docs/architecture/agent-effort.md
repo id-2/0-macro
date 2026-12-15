@@ -63,8 +63,9 @@ GPT-6.2 Sol and GPT-6 Luna November 24, 2026):
 - The new-conversation client also holds an explicitly selected model's first
   prompt until the runtime reports that exact model. If a model control is
   needed, both its correlated acceptance and the resulting model metadata must
-  agree. An accepted control that reports another model stops startup and
-  preserves the draft; it never authorizes a fallback model to receive it.
+  agree. Rejection or timeout of the control, or an accepted control that
+  reports another model, stops startup and preserves the draft; it never
+  authorizes a fallback model to receive the prompt.
 - An effort chosen at creation waits for the runtime's reported configuration,
   checks the effort choices, then confirms effort before sending the prompt.
   HTTP queue acceptance alone is insufficient. Rejection or timeout stops startup.

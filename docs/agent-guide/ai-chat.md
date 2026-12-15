@@ -121,14 +121,17 @@ The first visible output and the first answer text should appear as they arrive;
 later chunks can arrive in batches. Reasoning or a tool row should not delay the
 first prose. Verify a second prompt and a reload preserve the complete answer.
 A model selected before the first prompt is part of the create request. The
-client waits for the runtime to report that model before sending the prompt;
-a matching report needs no model change in the transcript. If the runtime
-starts on another model, a model control must be accepted and report the
-selected model before the prompt can proceed. Rejection, missing configuration,
-or a different reported model stops startup and restores the submitting draft.
-Verify that the prompt is absent from the create request for an explicit model,
-that it waits while configuration is unavailable, and that a rejected or
-mismatched model sends no prompt or attachments.
+client waits up to 60 seconds for non-empty `metadata.configOptions`
+(`sessionConfigReported`) before checking `metadata.model`; a matching
+`metadata.model` needs no model change in the transcript. If the runtime starts
+on another model, `setModel` must be confirmed within 60 seconds with a
+matching `metadata.model` before the prompt can proceed. Control rejection, a
+60-second configuration or control timeout, or a mismatching `metadata.model`
+stops startup and restores the submitting draft. Verify that the prompt is
+absent from the create request for an explicit model, that startup waits up to
+60 seconds while `metadata.configOptions` is empty, and that a rejected
+control, 60-second timeout, or mismatching `metadata.model` sends no prompt or
+attachments.
 Resuming or reconnecting a session also applies its saved model without a
 line — that is not a switch the user made. A selected effort is confirmed
 before the first prompt; settings the runtime already reports do not need
