@@ -86,6 +86,12 @@ const SETTINGS: Setting[] = [
   },
   {
     tab: 'Email',
+    title: 'Import mail',
+    target: 'Import mail',
+    keywords: 'eml archive transfer historical mail migration resume import',
+  },
+  {
+    tab: 'Email',
     title: 'Email row style',
     target: 'Display options',
     keywords:

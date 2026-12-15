@@ -5,7 +5,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * Macro body format.
- */
-export type ApiDraftInputBodyMacro = string | null;
+export type ImportItemMessageId = string | null;

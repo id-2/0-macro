@@ -13,6 +13,7 @@ impl DraftObjectCleanupRepository for EmailPgRepo {
                 WHERE c.available_at <= now() AND (c.lease_until IS NULL OR c.lease_until < now())
                     AND NOT EXISTS (SELECT 1 FROM email_attachments_drafts a WHERE a.s3_key = c.object_key)
                     AND NOT EXISTS (SELECT 1 FROM email_attachment_blobs b WHERE b.object_key = c.object_key)
+                    AND NOT EXISTS (SELECT 1 FROM email_message_source_blobs b WHERE b.object_key = c.object_key)
                     AND NOT EXISTS (SELECT 1 FROM email_mailbox_drafts d WHERE d.state NOT IN ('sent','deleted')
                         AND d.desired_content @> jsonb_build_object('_attachments',jsonb_build_object('uploads',jsonb_build_array(jsonb_build_object('s3_key',c.object_key)))))
                     AND NOT EXISTS (SELECT 1 FROM email_mailbox_drafts d WHERE d.state NOT IN ('sent','deleted')
