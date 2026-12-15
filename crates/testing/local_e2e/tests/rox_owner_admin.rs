@@ -565,6 +565,7 @@ async fn owner_sponsorship_consent_personal_payer() -> anyhow::Result<()> {
         &[
             "scheduled_sponsorship_terms",
             "scheduled_sponsorship_consents",
+            "scheduled_sponsorship_spend",
         ],
     )
     .await?
@@ -658,6 +659,43 @@ async fn sponsorship_scenario(
     .execute(pool)
     .await
     .context("recording sponsor consent")?;
+
+    // Usage rows settle against the confirmed consent's terms version.
+    sqlx::query(
+        "INSERT INTO scheduled_sponsorship_spend
+         (action_id, terms_version, spent_micro_usd, held_micro_usd)
+         VALUES ($1, $2, 0, 0)",
+    )
+    .bind(action_id)
+    .bind(terms_a)
+    .execute(pool)
+    .await
+    .context("creating sponsorship ledger row")?;
+    sqlx::query(
+        "INSERT INTO ai_usage
+         (id, feature, user_id, model, input_tokens, output_tokens,
+          total, count_usage, routine_root_id)
+         VALUES ($1, 'automation', $2, 'test-model', 0, 0, 0.0004, true, $3)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(&user_a)
+    .bind(action_id)
+    .execute(pool)
+    .await
+    .context("recording usage for sponsored action")?;
+    let spent: i64 = sqlx::query_scalar(
+        "SELECT spent_micro_usd FROM scheduled_sponsorship_spend
+         WHERE action_id = $1 AND terms_version = $2",
+    )
+    .bind(action_id)
+    .bind(terms_a)
+    .fetch_one(pool)
+    .await
+    .context("reading sponsorship ledger spend")?;
+    ensure!(
+        spent == 400,
+        "usage trigger did not settle spend: got {spent}"
+    );
 
     // Member leave pauses paid runs instead of silently continuing.
     sqlx::query(
@@ -766,6 +804,12 @@ async fn sponsorship_scenario(
 }
 
 async fn sponsorship_cleanup(pool: &PgPool, action_id: Uuid) -> anyhow::Result<()> {
+    let _ = sqlx::query(
+        "DELETE FROM ai_usage WHERE routine_root_id = $1 OR routine_id = $1",
+    )
+    .bind(action_id)
+    .execute(pool)
+    .await;
     let _ = sqlx::query("DELETE FROM scheduled_action WHERE id = $1")
         .bind(action_id)
         .execute(pool)

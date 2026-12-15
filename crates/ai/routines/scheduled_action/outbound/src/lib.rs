@@ -10,6 +10,7 @@ pub mod pg_code_upgrades;
 pub mod pg_draft_hand_backs;
 pub mod pg_event_run_repo;
 pub mod pg_inbox_delegates;
+pub mod pg_payer_resolver;
 pub mod pg_polling_dispatcher;
 pub mod pg_routine_template_repo;
 pub mod pg_routine_usage;

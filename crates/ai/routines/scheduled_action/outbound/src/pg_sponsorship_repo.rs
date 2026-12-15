@@ -1,105 +1,100 @@
-//! PostgreSQL persistence for scheduled routine sponsorship consent and U5 verification.
+//! PostgreSQL persistence for scheduled routine sponsorship consent.
 
-use ai_billing_core::FALLBACK_TOKEN_PRICES;
-use anyhow::{Context, Result, anyhow};
+#[cfg(test)]
+mod test;
+
+use std::sync::Arc;
+
+use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use futures::future::BoxFuture;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use scheduled_action_core::models::ScheduledAction;
-use scheduled_action_core::sponsorship::{
-    NewSponsorshipConsent, PayerContext, SponsorshipActionSummary, SponsorshipPauseReason,
-    SponsorshipRecord, SponsorshipRepository, SponsorshipStatus, SponsorshipTerm,
-    SponsorshipTriggerSummary,
-};
 use sqlx::PgPool;
 
-use crate::pg_scheduled_action_repo::ActionRow;
+use scheduled_action_core::models::ScheduledAction;
+use scheduled_action_core::ports::ScheduledActionRepo;
+use scheduled_action_core::sponsorship::{
+    NewSponsorshipConsent, PayerContext, SponsorshipPauseReason, SponsorshipRecord,
+    SponsorshipRepository, SponsorshipStatus, SponsorshipTerm,
+};
 
-/// PostgreSQL adapter for [`SponsorshipRepository`].
-#[derive(Clone)]
-pub struct PgSponsorshipRepo {
-    pool: PgPool,
+use crate::pg_payer_resolver::PgPayerResolver;
+use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
+
+/// Confirmed sponsorship plus the active membership generation, enforced
+/// before queue start and before each paid model/agent call.
+///
+/// [`PgSponsorshipRepo`] is the [`SponsorshipRepository`] over the
+/// `scheduled_sponsorship_*` tables plus `owner_team_membership_history` and
+/// the per-terms spend ledger. It only *uses* `scheduled_action_core::sponsorship`
+/// types and the membership history the auth service owns: digests,
+/// evaluation, and the pause reasons all come from there. Personal
+/// provider-keyed rows (`ai_usage.agent_api_key_id IS NOT NULL`) never count
+/// toward the ceiling, and a missing personal key fails closed upstream at
+/// the model router rather than falling back to any shared key.
+pub struct PgSponsorshipRepo<B: entity_registry_core::BotFacts + 'static> {
+    db: PgPool,
+    actions: Arc<PgScheduledActionRepo<B>>,
 }
 
-impl PgSponsorshipRepo {
-    /// Persist and verify scheduled sponsorship terms in `pool`.
+impl<B: entity_registry_core::BotFacts + 'static> PgSponsorshipRepo<B> {
+    /// Create a sponsorship repository over `db` and the scheduled-action store.
     #[must_use]
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(db: PgPool, actions: Arc<PgScheduledActionRepo<B>>) -> Self {
+        Self { db, actions }
     }
-}
 
-struct SponsorshipRow {
-    action_id: Uuid,
-    terms_version: i64,
-    configuration_revision: i64,
-    scope_digest: String,
-    terms_digest: String,
-    job_name: String,
-    actions_snapshot: serde_json::Value,
-    trigger_snapshot: serde_json::Value,
-    user_id: String,
-    payer_account_id: Option<Uuid>,
-    membership_generation: i64,
-    team_id: Option<Uuid>,
-    term_starts_at: DateTime<Utc>,
-    term_ends_at: Option<DateTime<Utc>>,
-    ceiling_micro_usd: i64,
-    status: String,
-    pause_reason: Option<String>,
-    confirmed_at: DateTime<Utc>,
-    revoked_at: Option<DateTime<Utc>>,
-}
-
-impl TryFrom<SponsorshipRow> for SponsorshipRecord {
-    type Error = anyhow::Error;
-
-    fn try_from(row: SponsorshipRow) -> Result<Self> {
-        let actions_snapshot: Vec<SponsorshipActionSummary> =
-            serde_json::from_value(row.actions_snapshot)
-                .context("invalid sponsorship actions snapshot")?;
-        let trigger_snapshot: SponsorshipTriggerSummary =
-            serde_json::from_value(row.trigger_snapshot)
-                .context("invalid sponsorship trigger snapshot")?;
-        let status = SponsorshipStatus::from_db(&row.status)
-            .ok_or_else(|| anyhow!("unknown sponsorship consent status `{}`", row.status))?;
-        let pause_reason = row
-            .pause_reason
-            .as_deref()
-            .map(|code| {
-                SponsorshipPauseReason::from_code(code)
-                    .ok_or_else(|| anyhow!("unknown sponsorship pause reason `{code}`"))
-            })
-            .transpose()?;
-
-        Ok(Self {
-            action_id: row.action_id,
-            terms_version: row.terms_version,
-            configuration_revision: row.configuration_revision,
-            scope_digest: row.scope_digest,
-            terms_digest: row.terms_digest,
-            job_name: row.job_name,
-            actions_snapshot,
-            trigger_snapshot,
-            payer_user_id: row.user_id,
-            payer_account_id: row.payer_account_id,
-            membership_generation: row.membership_generation,
-            team_id: row.team_id,
+    fn record(
+        terms_version: i64,
+        action_id: Uuid,
+        configuration_revision: i64,
+        scope_digest: String,
+        terms_digest: String,
+        job_name: String,
+        actions_snapshot: serde_json::Value,
+        trigger_snapshot: serde_json::Value,
+        payer_user_id: String,
+        payer_account_id: Option<Uuid>,
+        membership_generation: i64,
+        team_id: Option<Uuid>,
+        term_starts_at: DateTime<Utc>,
+        term_ends_at: Option<DateTime<Utc>>,
+        ceiling_micro_usd: i64,
+        status: &str,
+        pause_reason: Option<&str>,
+        confirmed_at: DateTime<Utc>,
+        revoked_at: Option<DateTime<Utc>>,
+    ) -> Result<SponsorshipRecord> {
+        Ok(SponsorshipRecord {
+            action_id,
+            terms_version,
+            configuration_revision,
+            scope_digest,
+            terms_digest,
+            job_name,
+            actions_snapshot: serde_json::from_value(actions_snapshot)
+                .context("stored sponsorship actions are not action summaries")?,
+            trigger_snapshot: serde_json::from_value(trigger_snapshot)
+                .context("stored sponsorship trigger is not a trigger summary")?,
+            payer_user_id,
+            payer_account_id,
+            membership_generation,
+            team_id,
             term: SponsorshipTerm {
-                starts_at: row.term_starts_at,
-                ends_at: row.term_ends_at,
+                starts_at: term_starts_at,
+                ends_at: term_ends_at,
             },
-            ceiling_micro_usd: row.ceiling_micro_usd,
-            status,
-            pause_reason,
-            confirmed_at: row.confirmed_at,
-            revoked_at: row.revoked_at,
+            ceiling_micro_usd,
+            status: SponsorshipStatus::from_db(status).context("unknown sponsorship status")?,
+            pause_reason: pause_reason.and_then(SponsorshipPauseReason::from_code),
+            confirmed_at,
+            revoked_at,
         })
     }
 }
 
-impl SponsorshipRepository for PgSponsorshipRepo {
+impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSponsorshipRepo<B> {
     fn resolve_payer_context<'a>(
         &'a self,
         owner: &'a RoxUserIdStr<'static>,
@@ -107,206 +102,146 @@ impl SponsorshipRepository for PgSponsorshipRepo {
         since: Option<DateTime<Utc>>,
     ) -> BoxFuture<'a, Result<PayerContext>> {
         Box::pin(async move {
-            let owner_id = owner.to_string();
-            let account = sqlx::query!(
-                r#"
-                SELECT a.id AS account_id, a.status
-                FROM account_user_links AS l
-                JOIN accounts AS a ON a.id = l.account_id
-                WHERE l.user_profile_id = $1
-                LIMIT 1
-                "#,
-                owner_id,
-            )
-            .fetch_optional(&self.pool)
-            .await?;
-
-            let (payer_account_id, membership_generation, team_id, payer_eligible) = match account {
-                Some(acc) => {
-                    let has_conflict = sqlx::query_scalar!(
-                        r#"
-                        SELECT EXISTS(
-                            SELECT 1
-                            FROM owner_team_membership_conflicts
-                            WHERE account_id = $1
-                        ) AS "exists!"
-                        "#,
-                        acc.account_id,
-                    )
-                    .fetch_one(&self.pool)
-                    .await?;
-
-                    let membership = sqlx::query!(
-                        r#"
-                        SELECT h.version, h.team_id, h.ended_version, t.archived_at
-                        FROM owner_team_membership_history AS h
-                        LEFT JOIN team AS t ON t.id = h.team_id
-                        WHERE h.account_id = $1
-                        ORDER BY h.version DESC
-                        LIMIT 1
-                        "#,
-                        acc.account_id,
-                    )
-                    .fetch_optional(&self.pool)
-                    .await?;
-
-                    let (membership_generation, team_id) = match membership {
-                        Some(row) if row.ended_version.is_none() && row.archived_at.is_none() => {
-                            (row.version, Some(row.team_id))
-                        }
-                        Some(row) => (row.ended_version.unwrap_or(row.version), None),
-                        None => (0, None),
-                    };
-
-                    (
-                        Some(acc.account_id),
-                        membership_generation,
-                        team_id,
-                        acc.status == "active" && !has_conflict,
-                    )
-                }
-                None => (None, 0, None, true),
-            };
-
-            let spent_micro_usd = match (action_id, since) {
-                (Some(action_id), Some(since)) => {
-                    let spent_usd = sqlx::query_scalar!(
-                        r#"
-                        SELECT COALESCE(SUM(
-                            COALESCE(
-                                u.total::float8,
-                                COALESCE(u.input_tokens::float8, 0.0) / 1000000.0 * $3
-                                + COALESCE(u.output_tokens::float8, 0.0) / 1000000.0 * $4
-                                + COALESCE(u.cache_read_input_tokens::float8, 0.0) / 1000000.0 * $5
-                                + COALESCE(u.cache_write_input_tokens::float8, 0.0) / 1000000.0 * $6
-                            )
-                        ), 0.0)::float8 AS "spent_usd!"
-                        FROM ai_usage AS u
-                        WHERE (u.routine_root_id = $1 OR u.routine_id = $1)
-                          AND u.created_at >= $2
-                          AND u.count_usage
-                          AND u.agent_api_key_id IS NULL
-                        "#,
-                        action_id,
-                        since,
-                        FALLBACK_TOKEN_PRICES.input,
-                        FALLBACK_TOKEN_PRICES.output,
-                        FALLBACK_TOKEN_PRICES.cache_read,
-                        FALLBACK_TOKEN_PRICES.cache_write,
-                    )
-                    .fetch_one(&self.pool)
-                    .await?;
-
-                    if spent_usd <= 0.0 {
-                        0
-                    } else {
-                        (spent_usd * 1_000_000.0).round() as i64
-                    }
-                }
-                _ => 0,
-            };
-
-            Ok(PayerContext {
-                payer_user_id: owner.clone(),
-                payer_account_id,
-                membership_generation,
-                team_id,
-                payer_eligible,
-                spent_micro_usd,
-            })
+            PgPayerResolver::new(self.db.clone())
+                .payer_context(owner, action_id, since)
+                .await
         })
     }
 
-    fn load_latest_for_action(
-        &self,
+    fn load_latest_for_action<'a>(
+        &'a self,
         action_id: Uuid,
-    ) -> BoxFuture<'_, Result<(Option<ScheduledAction>, Option<SponsorshipRecord>)>> {
+    ) -> BoxFuture<'a, Result<(Option<ScheduledAction>, Option<SponsorshipRecord>)>> {
         Box::pin(async move {
-            let action_row = sqlx::query_as!(
-                ActionRow,
-                r#"
-                SELECT id, owner, name, schedule, kind, timezone, task, claimed, created_at,
-                       updated_at, next_run_at, enabled, trigger_type, event_filters,
-                       configuration_revision, event_activated_at, trigger_config, run_visibility,
-                       template_id, appearance AS "appearance: _", suggestion_id,
-                       description, parent_id, created_by_run_id, child_key, paused_by_parent
-                FROM scheduled_action
-                WHERE id = $1
-                "#,
-                action_id,
+            use sqlx::Row as _;
+            let action = self
+                .actions
+                .get_action(&action_id)
+                .await
+                .context("could not read the scheduled action")?;
+            let row = sqlx::query(
+                r#"SELECT t.terms_version, t.configuration_revision, t.scope_digest,
+                          t.terms_digest, t.job_name, t.actions_snapshot, t.trigger_snapshot,
+                          t.user_id, t.payer_account_id,
+                          c.membership_generation, c.team_id,
+                          t.term_starts_at, t.term_ends_at, t.ceiling_micro_usd,
+                          c.status, c.pause_reason, c.confirmed_at, c.revoked_at
+                   FROM scheduled_sponsorship_terms t
+                   JOIN scheduled_sponsorship_consents c
+                     ON c.action_id = t.action_id AND c.terms_version = t.terms_version
+                   WHERE t.action_id = $1
+                   ORDER BY t.terms_version DESC LIMIT 1"#,
             )
-            .fetch_optional(&self.pool)
-            .await?;
-
-            let action = action_row.map(ScheduledAction::try_from).transpose()?;
-
-            let record_row = sqlx::query_as!(
-                SponsorshipRow,
-                r#"
-                SELECT
-                    t.action_id,
-                    t.terms_version,
-                    t.configuration_revision,
-                    t.scope_digest,
-                    t.terms_digest,
-                    t.job_name,
-                    t.actions_snapshot,
-                    t.trigger_snapshot,
-                    c.user_id,
-                    c.payer_account_id,
-                    c.membership_generation,
-                    c.team_id,
-                    t.term_starts_at,
-                    t.term_ends_at,
-                    t.ceiling_micro_usd,
-                    c.status,
-                    c.pause_reason,
-                    c.confirmed_at,
-                    c.revoked_at
-                FROM scheduled_sponsorship_consents AS c
-                JOIN scheduled_sponsorship_terms AS t
-                  ON t.action_id = c.action_id AND t.terms_version = c.terms_version
-                WHERE c.action_id = $1
-                ORDER BY c.terms_version DESC
-                LIMIT 1
-                "#,
+            .bind(action_id)
+            .fetch_optional(&self.db)
+            .await
+            .context("could not read the latest sponsorship consent")?;
+            let Some(row) = row else {
+                return Ok((action, None));
+            };
+            let record = Self::record(
+                row.get("terms_version"),
                 action_id,
-            )
-            .fetch_optional(&self.pool)
-            .await?;
-
-            let record = record_row.map(SponsorshipRecord::try_from).transpose()?;
-            Ok((action, record))
+                row.get("configuration_revision"),
+                row.get("scope_digest"),
+                row.get("terms_digest"),
+                row.get("job_name"),
+                row.get("actions_snapshot"),
+                row.get("trigger_snapshot"),
+                row.get("user_id"),
+                row.get("payer_account_id"),
+                row.get("membership_generation"),
+                row.get("team_id"),
+                row.get("term_starts_at"),
+                row.get("term_ends_at"),
+                row.get("ceiling_micro_usd"),
+                row.get("status"),
+                row.get::<Option<String>, _>("pause_reason").as_deref(),
+                row.get("confirmed_at"),
+                row.get("revoked_at"),
+            )?;
+            Ok((action, Some(record)))
         })
     }
 
-    fn insert_confirmed_consent(
-        &self,
+    fn insert_confirmed_consent<'a>(
+        &'a self,
         consent: NewSponsorshipConsent,
-    ) -> BoxFuture<'_, Result<SponsorshipRecord>> {
+    ) -> BoxFuture<'a, Result<SponsorshipRecord>> {
         Box::pin(async move {
-            let actions_snapshot = serde_json::to_value(&consent.actions_snapshot)?;
-            let trigger_snapshot = serde_json::to_value(&consent.trigger_snapshot)?;
-
-            let mut tx = self.pool.begin().await?;
-            let terms_version = sqlx::query_scalar!(
-                r#"
-                INSERT INTO scheduled_sponsorship_terms (
-                    action_id, configuration_revision, scope_digest, terms_digest,
-                    job_name, actions_snapshot, trigger_snapshot, user_id,
-                    payer_account_id, membership_generation, team_id,
-                    term_starts_at, term_ends_at, ceiling_micro_usd
-                )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-                RETURNING terms_version
-                "#,
+            let mut tx = self.db.begin().await.context("could not begin consent")?;
+            let terms_version: i64 = sqlx::query_scalar(
+                r#"INSERT INTO scheduled_sponsorship_terms
+                       (action_id, configuration_revision, scope_digest, terms_digest, job_name,
+                        actions_snapshot, trigger_snapshot, user_id, payer_account_id,
+                        membership_generation, team_id, term_starts_at, term_ends_at,
+                        ceiling_micro_usd)
+                   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+                   RETURNING terms_version"#,
+            )
+            .bind(consent.action_id)
+            .bind(consent.configuration_revision)
+            .bind(consent.scope_digest.as_str())
+            .bind(consent.terms_digest.as_str())
+            .bind(consent.job_name.as_str())
+            .bind(serde_json::to_value(&consent.actions_snapshot).context("actions snapshot")?)
+            .bind(serde_json::to_value(&consent.trigger_snapshot).context("trigger snapshot")?)
+            .bind(consent.payer_user_id.as_str())
+            .bind(consent.payer_account_id)
+            .bind(consent.membership_generation)
+            .bind(consent.team_id)
+            .bind(consent.term.starts_at)
+            .bind(consent.term.ends_at)
+            .bind(consent.ceiling_micro_usd)
+            .fetch_one(&mut *tx)
+            .await
+            .context("could not mint sponsorship terms")?;
+            // One confirmed consent per action: supersede, never duplicate.
+            sqlx::query(
+                r#"UPDATE scheduled_sponsorship_consents SET status = 'superseded', updated_at = now()
+                   WHERE action_id = $1 AND status = 'confirmed'"#,
+            )
+            .bind(consent.action_id)
+            .execute(&mut *tx)
+            .await
+            .context("could not supersede prior consent")?;
+            let confirmed_at: DateTime<Utc> = sqlx::query_scalar(
+                r#"INSERT INTO scheduled_sponsorship_consents
+                       (action_id, terms_version, user_id, payer_account_id,
+                        membership_generation, team_id, status, confirmed_by_user_id)
+                   VALUES ($1,$2,$3,$4,$5,$6,'confirmed',$7)
+                   RETURNING confirmed_at"#,
+            )
+            .bind(consent.action_id)
+            .bind(terms_version)
+            .bind(consent.payer_user_id.as_str())
+            .bind(consent.payer_account_id)
+            .bind(consent.membership_generation)
+            .bind(consent.team_id)
+            .bind(consent.confirmed_by_user_id.as_str())
+            .fetch_one(&mut *tx)
+            .await
+            .context("could not confirm sponsorship consent")?;
+            sqlx::query(
+                r#"INSERT INTO scheduled_sponsorship_spend
+                       (action_id, terms_version, spent_micro_usd, held_micro_usd)
+                   VALUES ($1, $2, 0, 0)"#,
+            )
+            .bind(consent.action_id)
+            .bind(terms_version)
+            .execute(&mut *tx)
+            .await
+            .context("could not create sponsorship spend ledger")?;
+            tx.commit().await.context("could not commit consent")?;
+            Self::record(
+                terms_version,
                 consent.action_id,
                 consent.configuration_revision,
                 consent.scope_digest,
                 consent.terms_digest,
                 consent.job_name,
-                actions_snapshot,
-                trigger_snapshot,
+                serde_json::to_value(&consent.actions_snapshot).context("actions snapshot")?,
+                serde_json::to_value(&consent.trigger_snapshot).context("trigger snapshot")?,
                 consent.payer_user_id,
                 consent.payer_account_id,
                 consent.membership_generation,
@@ -314,109 +249,37 @@ impl SponsorshipRepository for PgSponsorshipRepo {
                 consent.term.starts_at,
                 consent.term.ends_at,
                 consent.ceiling_micro_usd,
-            )
-            .fetch_one(&mut *tx)
-            .await?;
-
-            sqlx::query!(
-                r#"
-                UPDATE scheduled_sponsorship_consents
-                SET status = 'superseded',
-                    updated_at = now()
-                WHERE action_id = $1 AND status IN ('confirmed', 'paused')
-                "#,
-                consent.action_id,
-            )
-            .execute(&mut *tx)
-            .await?;
-
-            let confirmed_at = sqlx::query_scalar!(
-                r#"
-                INSERT INTO scheduled_sponsorship_consents (
-                    action_id, terms_version, user_id, payer_account_id,
-                    membership_generation, team_id, status, pause_reason,
-                    confirmed_by_user_id
-                )
-                VALUES ($1, $2, $3, $4, $5, $6, 'confirmed', NULL, $7)
-                RETURNING confirmed_at
-                "#,
-                consent.action_id,
-                terms_version,
-                consent.payer_user_id,
-                consent.payer_account_id,
-                consent.membership_generation,
-                consent.team_id,
-                consent.confirmed_by_user_id,
-            )
-            .fetch_one(&mut *tx)
-            .await?;
-
-            tx.commit().await?;
-
-            Ok(SponsorshipRecord {
-                action_id: consent.action_id,
-                terms_version,
-                configuration_revision: consent.configuration_revision,
-                scope_digest: consent.scope_digest,
-                terms_digest: consent.terms_digest,
-                job_name: consent.job_name,
-                actions_snapshot: consent.actions_snapshot,
-                trigger_snapshot: consent.trigger_snapshot,
-                payer_user_id: consent.payer_user_id,
-                payer_account_id: consent.payer_account_id,
-                membership_generation: consent.membership_generation,
-                team_id: consent.team_id,
-                term: consent.term,
-                ceiling_micro_usd: consent.ceiling_micro_usd,
-                status: SponsorshipStatus::Confirmed,
-                pause_reason: None,
+                "confirmed",
+                None,
                 confirmed_at,
-                revoked_at: None,
-            })
+                None,
+            )
         })
     }
 
-    fn pause_paid_runs(
-        &self,
+    fn pause_paid_runs<'a>(
+        &'a self,
         action_id: Uuid,
         reason: SponsorshipPauseReason,
-    ) -> BoxFuture<'_, Result<()>> {
+    ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let mut tx = self.pool.begin().await?;
-            sqlx::query!(
-                r#"
-                UPDATE scheduled_sponsorship_consents
-                SET status = 'paused',
-                    pause_reason = $2,
-                    paused_at = COALESCE(paused_at, now()),
-                    updated_at = now()
-                WHERE action_id = $1
-                  AND terms_version = (
-                      SELECT terms_version
-                      FROM scheduled_sponsorship_consents
-                      WHERE action_id = $1
-                      ORDER BY terms_version DESC
-                      LIMIT 1
-                  )
-                  AND status IN ('confirmed', 'paused')
-                "#,
-                action_id,
-                reason.code(),
+            let mut tx = self.db.begin().await.context("could not begin pause")?;
+            sqlx::query(
+                r#"UPDATE scheduled_sponsorship_consents
+                   SET status = 'paused', pause_reason = $2, paused_at = now(), updated_at = now()
+                   WHERE action_id = $1 AND status IN ('confirmed', 'paused')"#,
             )
+            .bind(action_id)
+            .bind(reason.code())
             .execute(&mut *tx)
-            .await?;
-
-            sqlx::query!(
-                r#"
-                UPDATE scheduled_action
-                SET enabled = FALSE, updated_at = now()
-                WHERE id = $1 AND enabled
-                "#,
-                action_id,
-            )
-            .execute(&mut *tx)
-            .await?;
-            tx.commit().await?;
+            .await
+            .context("could not pause paid runs")?;
+            sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+                .bind(action_id)
+                .execute(&mut *tx)
+                .await
+                .context("could not disable the schedule")?;
+            tx.commit().await.context("could not commit pause")?;
             Ok(())
         })
     }
@@ -427,67 +290,32 @@ impl SponsorshipRepository for PgSponsorshipRepo {
         revoked_by: &'a RoxUserIdStr<'static>,
     ) -> BoxFuture<'a, Result<Option<SponsorshipRecord>>> {
         Box::pin(async move {
-            let mut tx = self.pool.begin().await?;
-            let row = sqlx::query_as!(
-                SponsorshipRow,
-                r#"
-                UPDATE scheduled_sponsorship_consents AS c
-                SET status = 'revoked',
-                    pause_reason = 'consent_revoked',
-                    revoked_at = now(),
-                    revoked_by_user_id = $2,
-                    updated_at = now()
-                FROM scheduled_sponsorship_terms AS t
-                WHERE c.action_id = $1
-                  AND c.terms_version = (
-                      SELECT terms_version
-                      FROM scheduled_sponsorship_consents
-                      WHERE action_id = $1
-                      ORDER BY terms_version DESC
-                      LIMIT 1
-                  )
-                  AND c.status <> 'superseded'
-                  AND t.action_id = c.action_id
-                  AND t.terms_version = c.terms_version
-                RETURNING
-                    t.action_id,
-                    t.terms_version,
-                    t.configuration_revision,
-                    t.scope_digest,
-                    t.terms_digest,
-                    t.job_name,
-                    t.actions_snapshot,
-                    t.trigger_snapshot,
-                    c.user_id,
-                    c.payer_account_id,
-                    c.membership_generation,
-                    c.team_id,
-                    t.term_starts_at,
-                    t.term_ends_at,
-                    t.ceiling_micro_usd,
-                    c.status,
-                    c.pause_reason,
-                    c.confirmed_at,
-                    c.revoked_at
-                "#,
-                action_id,
-                revoked_by.as_ref(),
+            use sqlx::Row as _;
+            let mut tx = self.db.begin().await.context("could not begin revoke")?;
+            let row = sqlx::query(
+                r#"UPDATE scheduled_sponsorship_consents
+                   SET status = 'revoked', pause_reason = 'consent_revoked',
+                       revoked_at = now(), revoked_by_user_id = $2, updated_at = now()
+                   WHERE action_id = $1 AND status IN ('confirmed', 'paused')
+                   RETURNING terms_version"#,
             )
+            .bind(action_id)
+            .bind(revoked_by.as_ref())
             .fetch_optional(&mut *tx)
-            .await?;
-
-            sqlx::query!(
-                r#"
-                UPDATE scheduled_action
-                SET enabled = FALSE, updated_at = now()
-                WHERE id = $1 AND enabled
-                "#,
-                action_id,
-            )
-            .execute(&mut *tx)
-            .await?;
-            tx.commit().await?;
-            row.map(SponsorshipRecord::try_from).transpose()
+            .await
+            .context("could not revoke consent")?;
+            sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+                .bind(action_id)
+                .execute(&mut *tx)
+                .await
+                .context("could not disable the schedule")?;
+            tx.commit().await.context("could not commit revoke")?;
+            let Some(row) = row else {
+                return Ok(None);
+            };
+            let _revoked_version: i64 = row.get("terms_version");
+            let (_, latest) = self.load_latest_for_action(action_id).await?;
+            Ok(latest)
         })
     }
 }
