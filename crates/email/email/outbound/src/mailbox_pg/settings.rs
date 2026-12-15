@@ -13,7 +13,7 @@ async fn authorized(
     link: Uuid,
 ) -> Result<SettingsMailbox, MailboxError> {
     let row = sqlx::query!(r#"SELECT sync_generation,grant_generation,provider::text AS "provider!" FROM email_links l
-        WHERE l.id=$1 AND l.is_sync_active AND l.disconnect_requested_at IS NULL
+        WHERE l.id=$1 AND (l.is_sync_active OR l.provider = 'ROX') AND l.disconnect_requested_at IS NULL
         AND (l.rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$2)) FOR UPDATE"#,link,actor.as_ref())
         .fetch_optional(tx).await.map_err(db_error)?.ok_or(EmailApiError::NotFound)?;
     settings_mailbox(
@@ -90,7 +90,7 @@ impl MailboxSettingsRepository for PgMailboxSync {
         // Only a pre-check: every write checks again under the link lock in its
         // own transaction, so the reads behind this never wait on that lock.
         let row = sqlx::query!(r#"SELECT sync_generation,grant_generation,provider::text AS "provider!" FROM email_links l
-            WHERE l.id=$1 AND l.is_sync_active AND l.disconnect_requested_at IS NULL
+            WHERE l.id=$1 AND (l.is_sync_active OR l.provider = 'ROX') AND l.disconnect_requested_at IS NULL
             AND (l.rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$2))"#,link,actor.as_ref())
             .fetch_optional(&self.db).await.map_err(db_error)?.ok_or(EmailApiError::NotFound)?;
         settings_mailbox(
@@ -202,6 +202,22 @@ impl MailboxSettingsRepository for PgMailboxSync {
         .await
         .map_err(db_error)?
         .ok_or(EmailApiError::NotFound)?;
+        if mailbox.provider == UserProvider::Rox {
+            sqlx::query!("DELETE FROM email_message_labels WHERE label_id=$1", label)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+            sqlx::query!(
+                "DELETE FROM email_labels WHERE id=$1 AND link_id=$2 AND type='User'",
+                label,
+                link
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(db_error)?;
+            changed(&mut tx, mailbox.key).await?;
+            return tx.commit().await.map_err(db_error);
+        }
         sqlx::query!(r#"INSERT INTO email_mailbox_settings_work(id,link_id,kind,resource_key) VALUES($1,$2,'delete_label',$3)
             ON CONFLICT(link_id,kind,resource_key) DO UPDATE SET revision=email_mailbox_settings_work.revision+1,next_run_at=now(),failure=NULL"#,
             rox_uuid::generate_uuid_v7(),link,row.provider_label_id).execute(&mut *tx).await.map_err(db_error)?;
@@ -247,7 +263,7 @@ impl MailboxSettingsRepository for PgMailboxSync {
         let rows=sqlx::query!(r#"SELECT s.id,s.kind,s.resource_key,s.desired,s.failure IS NOT NULL AS "failed!"
             FROM email_mailbox_settings_work s JOIN email_links l ON l.id=s.link_id
             WHERE l.id=$1 AND l.sync_generation=$2 AND l.grant_generation=$3
-                AND l.is_sync_active AND l.disconnect_requested_at IS NULL
+                AND (l.is_sync_active OR l.provider = 'ROX') AND l.disconnect_requested_at IS NULL
                 AND s.kind<>'catalog' AND s.completed_revision<s.revision ORDER BY s.kind,s.resource_key"#,
             mailbox.key.link_id,mailbox.key.sync_generation,mailbox.key.grant_generation).fetch_all(&self.db).await.map_err(db_error)?;
         rows.into_iter()

@@ -463,6 +463,31 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         &self,
         receipt: EntityAccessReceipt<ViewAccessLevel>,
     ) -> impl Future<Output = Result<Vec<super::knob_entities::UnusableKnob>>> + Send;
+
+    /// View payment sponsorship details, immutable terms, bindings, and pause reason.
+    /// Restricted to the responsible user in their own direct session.
+    fn view_sponsorship(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+    ) -> impl Future<Output = Result<super::sponsorship::SponsorshipView>> + Send;
+
+    /// Confirm payment sponsorship for the schedule's current scope, minting a new
+    /// immutable terms version bound to payer and membership generation.
+    fn confirm_sponsorship(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+        request: super::sponsorship::ConfirmSponsorshipRequest,
+    ) -> impl Future<Output = Result<super::sponsorship::SponsorshipView>> + Send;
+
+    /// Revoke payment sponsorship consent and pause paid runs immediately.
+    fn revoke_sponsorship(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+        request: super::sponsorship::RevokeSponsorshipRequest,
+    ) -> impl Future<Output = Result<super::sponsorship::SponsorshipView>> + Send;
 }
 
 /// A create's result: a new routine, or the sub-routine its key already named.

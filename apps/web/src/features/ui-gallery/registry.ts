@@ -37,10 +37,12 @@ const docSources = import.meta.glob<string>(
   { query: '?raw', import: 'default' }
 );
 
-/** Component files backing the `@ui` barrel, used by the coverage report. */
-const uiComponentModules = import.meta.glob(
-  '../../components/ui/components/**/*.tsx'
-);
+/** Component paths for coverage; exclude test/doc imports before bundling. */
+const uiComponentModules = import.meta.glob([
+  '../../components/ui/components/**/*.tsx',
+  '!../../components/ui/components/**/*.test.tsx',
+  '!../../components/ui/components/**/*.docs.tsx',
+]);
 
 /**
  * Raw text of the component files, so a page can read its guidance and prop
@@ -53,6 +55,8 @@ const componentSources = import.meta.glob<string>(
     '../../components/date-time-range/**/*.tsx',
     '../../components/app/mobile/Sheet*.tsx',
     '../../features/calendar/components/**/*.tsx',
+    '!../../**/*.test.tsx',
+    '!../../**/*.docs.tsx',
   ],
   { query: '?raw', import: 'default' }
 );

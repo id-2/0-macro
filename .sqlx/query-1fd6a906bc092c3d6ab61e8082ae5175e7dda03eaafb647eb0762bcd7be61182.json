@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT rox_id\n                    FROM email_links\n                    WHERE lower(email_address) = lower($1)\n                      AND provider = 'ROX'\n                      AND deleting_at IS NULL\n                    LIMIT 1\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1fd6a906bc092c3d6ab61e8082ae5175e7dda03eaafb647eb0762bcd7be61182"
+}

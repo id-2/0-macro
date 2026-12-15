@@ -57,6 +57,7 @@ fn access_token(expiration: usize) -> String {
         rox_user_id: TEST_USER_ID.to_string(),
         rox_organization_id: None,
         root_rox_id: None,
+        access_generation: None,
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("test-access-token".to_string());

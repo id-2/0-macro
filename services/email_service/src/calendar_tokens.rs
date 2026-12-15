@@ -37,6 +37,9 @@ impl CalendarAccessTokenProvider for CalendarTokenProviderAdapter {
         &self,
         identity: &CalendarLinkTokenIdentity,
     ) -> Result<String, CalendarTokenError> {
+        if identity.provider == CalendarProvider::Rox {
+            return Ok(String::new());
+        }
         if identity.provider == CalendarProvider::Outlook {
             let binding = identity.binding.ok_or_else(|| {
                 CalendarTokenError::ReauthRequired("Microsoft calendar binding is missing".into())

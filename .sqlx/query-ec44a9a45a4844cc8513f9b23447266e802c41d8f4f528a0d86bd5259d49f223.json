@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO comms_channels(id, name, channel_type, owner_id, team_id, auto_join_team)\n         VALUES ($1,'General','team',$2,$3,true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec44a9a45a4844cc8513f9b23447266e802c41d8f4f528a0d86bd5259d49f223"
+}

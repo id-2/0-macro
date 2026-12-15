@@ -42,6 +42,8 @@ mod message;
 mod sender_name;
 pub(super) use sender_name::stored_sender_name;
 #[cfg(feature = "mailbox")]
+mod mail_import;
+#[cfg(feature = "mailbox")]
 mod message_source;
 mod preview;
 mod preview_views;
@@ -347,8 +349,7 @@ impl EmailRepo for EmailPgRepo {
         rox_id: RoxUserIdStr<'_>,
         provider: UserProvider,
     ) -> Result<Option<Link>, Self::Err> {
-        link::link_by_fusionauth_and_rox_id(&self.pool, fusionauth_user_id, rox_id, provider)
-            .await
+        link::link_by_fusionauth_and_rox_id(&self.pool, fusionauth_user_id, rox_id, provider).await
     }
 
     async fn owned_link_for_thread(
@@ -359,10 +360,7 @@ impl EmailRepo for EmailPgRepo {
         link::owned_link_for_thread(&self.pool, thread_id, rox_id).await
     }
 
-    async fn inboxes_for_rox_id(
-        &self,
-        rox_id: RoxUserIdStr<'_>,
-    ) -> Result<Vec<Link>, Self::Err> {
+    async fn inboxes_for_rox_id(&self, rox_id: RoxUserIdStr<'_>) -> Result<Vec<Link>, Self::Err> {
         link::inboxes_for_rox_id(&self.pool, rox_id).await
     }
 

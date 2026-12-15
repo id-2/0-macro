@@ -45,6 +45,102 @@ impl CompletedMailboxGrantSource for MicrosoftGrantSource {
 #[derive(Clone)]
 pub struct PgMailboxInitialization(pub PgPool);
 
+/// System labels seeded for every first-party `@rox.one` mailbox link.
+const ROX_SYSTEM_LABELS: [&str; 8] = [
+    "INBOX",
+    "SENT",
+    "DRAFT",
+    "TRASH",
+    "SPAM",
+    "UNREAD",
+    "STARRED",
+    "IMPORTANT",
+];
+
+/// Seeds `email_settings`, system `email_labels`, and (when an `accounts` row
+/// exists) `rox_mailboxes` idempotently without overwriting `'blocked'` state.
+pub(crate) async fn ensure_rox_mailbox_state(
+    conn: &mut PgConnection,
+    link_id: Uuid,
+    handle: &rox_user_id::handle::MailboxHandle,
+    rox_id: &str,
+    fusionauth_user_id: &str,
+) -> anyhow::Result<()> {
+    sqlx::query!(
+        "INSERT INTO email_settings (link_id) VALUES ($1) ON CONFLICT (link_id) DO NOTHING",
+        link_id,
+    )
+    .execute(&mut *conn)
+    .await?;
+
+    let label_ids: Vec<Uuid> = (0..ROX_SYSTEM_LABELS.len())
+        .map(|_| rox_uuid::generate_uuid_v7())
+        .collect();
+    let label_names: Vec<String> = ROX_SYSTEM_LABELS.iter().map(|s| (*s).to_owned()).collect();
+    sqlx::query!(
+        r#"
+        INSERT INTO email_labels (id, link_id, provider_label_id, name, type)
+        SELECT id, $2, label, label, 'System'::email_label_type_enum
+        FROM UNNEST($1::uuid[], $3::text[]) AS t(id, label)
+        ON CONFLICT (link_id, provider_label_id) DO NOTHING
+        "#,
+        &label_ids,
+        link_id,
+        &label_names,
+    )
+    .execute(&mut *conn)
+    .await?;
+
+    let fusion_uuid = Uuid::parse_str(fusionauth_user_id).ok();
+    let account_id = sqlx::query_scalar!(
+        r#"
+        SELECT account_id
+        FROM account_user_links
+        WHERE user_profile_id = $1
+           OR ($2::uuid IS NOT NULL AND rox_user_id = $2)
+        ORDER BY (user_profile_id = $1) DESC
+        LIMIT 1
+        "#,
+        rox_id,
+        fusion_uuid,
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+
+    let Some(account_id) = account_id else {
+        return Ok(());
+    };
+
+    let existing_owner = sqlx::query_scalar!(
+        "SELECT account_id FROM rox_mailboxes WHERE handle = $1",
+        handle.as_str(),
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    if existing_owner.is_some_and(|owner| owner != account_id) {
+        anyhow::bail!("Rox mailbox handle belongs to a different account");
+    }
+
+    sqlx::query!(
+        r#"
+        INSERT INTO rox_mailboxes (account_id, handle, state, inbound_ready, outbound_ready, updated_at)
+        VALUES ($1, $2, 'outbound_ready', true, true, NOW())
+        ON CONFLICT (account_id) DO UPDATE
+        SET handle = EXCLUDED.handle,
+            state = CASE WHEN rox_mailboxes.state = 'blocked' THEN 'blocked' ELSE 'outbound_ready' END,
+            inbound_ready = CASE WHEN rox_mailboxes.state = 'blocked' THEN false ELSE true END,
+            outbound_ready = CASE WHEN rox_mailboxes.state = 'blocked' THEN false ELSE true END,
+            updated_at = NOW()
+        "#,
+        account_id,
+        handle.as_str(),
+    )
+    .execute(&mut *conn)
+    .await?;
+
+    Ok(())
+}
+
 /// Returns the existing first-party link or creates it from the claimed handle.
 /// No provider client is involved: Rox provisioning is a separate capability,
 /// and this link does not start a Gmail backfill or provider synchronization.
@@ -69,25 +165,15 @@ pub async fn ensure_rox_mailbox(
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
         }
+        let mut tx = db.begin().await?;
+        ensure_rox_mailbox_state(tx.as_mut(), link.id, &handle, rox_id.as_ref(), fusionauth_user_id)
+            .await?;
+        tx.commit().await?;
         return Ok(Some(link));
     }
     if !writers_enabled {
         return Ok(None);
     }
-    let email_address = rox_user_id::email::EmailStr::try_from(address.clone())?;
-    let link = Link {
-        id: rox_uuid::generate_uuid_v7(),
-        rox_id: rox_id.clone(),
-        fusionauth_user_id: fusionauth_user_id.to_owned(),
-        email_address,
-        provider: UserProvider::Rox,
-        is_sync_active: false,
-        is_primary: Link::derive_is_primary(UserProvider::Rox),
-        needs_reauth: false,
-        last_sync_error_at: None,
-        created_at: Default::default(),
-        updated_at: Default::default(),
-    };
 
     let mut tx = db.begin().await?;
     sqlx::query!(
@@ -115,16 +201,50 @@ pub async fn ensure_rox_mailbox(
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
         }
+        let mut tx = db.begin().await?;
+        ensure_rox_mailbox_state(tx.as_mut(), link.id, &handle, rox_id.as_ref(), fusionauth_user_id)
+            .await?;
+        tx.commit().await?;
         return Ok(Some(link));
     }
 
-    sqlx::query!(
-        "UPDATE email_links SET is_primary = false WHERE rox_id = $1 AND provider <> 'ROX'",
+    // Never demote an existing active external primary Gmail/Outlook/IMAP inbox.
+    // The `email_links_preserve_legacy_primary` trigger only demotes previous
+    // primaries when `NEW.is_primary` is true, so inserting ROX with
+    // `is_primary = false` preserves the active external primary.
+    let has_active_external_primary = sqlx::query_scalar!(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM email_links
+            WHERE rox_id = $1
+              AND is_primary
+              AND deleting_at IS NULL
+              AND provider <> 'ROX'
+        ) AS "exists!"
+        "#,
         rox_id.as_ref(),
     )
-    .execute(tx.as_mut())
+    .fetch_one(&mut *tx)
     .await?;
+
+    let email_address = rox_user_id::email::EmailStr::try_from(address)?;
+    let link = Link {
+        id: rox_uuid::generate_uuid_v7(),
+        rox_id: rox_id.clone(),
+        fusionauth_user_id: fusionauth_user_id.to_owned(),
+        email_address,
+        provider: UserProvider::Rox,
+        is_sync_active: false,
+        is_primary: !has_active_external_primary,
+        needs_reauth: false,
+        last_sync_error_at: None,
+        created_at: Default::default(),
+        updated_at: Default::default(),
+    };
     let link = email_db_client::links::insert::upsert_link(tx.as_mut(), link).await?;
+    ensure_rox_mailbox_state(tx.as_mut(), link.id, &handle, rox_id.as_ref(), fusionauth_user_id)
+        .await?;
     sqlx::query!(
         "INSERT INTO enterprise_audit (id, actor_id, action, resource_id, result) VALUES ($1, $2, $3, $4, 'local_link_created')",
         rox_uuid::generate_uuid_v7(),

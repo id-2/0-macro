@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE team_user\n            SET team_role = $3\n            WHERE team_id = $1 AND user_id = $2 AND team_role <> 'owner'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        {
+          "Custom": {
+            "name": "team_role",
+            "kind": {
+              "Enum": [
+                "member",
+                "admin",
+                "owner"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "664b9c7cf318dfac8be8b9fd3ca644518760409993923a85632d3bc4bf6b5a3b"
+}

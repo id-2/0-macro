@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE provisioning_operations SET state='revoked',updated_at=now() WHERE owner_kind='team' AND owner_id=$1 AND state IN ('pending','retryable')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c4f98d5636f2ed78d386389fbbf0f1e648a423e241152fcf6bab438ceae280a"
+}

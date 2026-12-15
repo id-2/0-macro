@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.user_id, m.team_role::text AS \"role!\",a.status, u.\"isAgent\" AS agent,\n                          l.rox_user_id AS subject, m.admission_id,\n                          (u.\"stripeCustomerId\" IS NOT NULL) AS \"has_stripe_customer!\",\n                          EXISTS(SELECT 1 FROM team_agents t WHERE t.user_id=m.user_id AND t.team_id=m.team_id)\n                              AS \"teammate!\",\n                          (u.rox_user_id IS NOT NULL AND u.rox_user_id IS NOT DISTINCT FROM l.rox_user_id) AS \"linked!\"\n                   FROM account_user_links l JOIN team_user m ON m.user_id=l.user_profile_id\n                   JOIN accounts a ON a.id=l.account_id JOIN \"User\" u ON u.id=m.user_id\n                   WHERE m.team_id=$1 AND l.account_id=$2 AND ($3::uuid IS NULL OR l.rox_user_id=$3)\n                   FOR UPDATE OF m,l,a,u NOWAIT",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "role!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "agent",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "subject",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "admission_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "has_stripe_customer!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "teammate!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "linked!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bec3990890d978553e64405cf184238bbbd2432a21a5285452e0eeb2ba78f6af"
+}

@@ -1276,6 +1276,8 @@ pub enum CalendarEventSource {
     Google(ProviderEventSource),
     /// Event fetched from Microsoft Outlook Calendar.
     Outlook(ProviderEventSource),
+    /// Event hosted natively on a Rox built-in calendar.
+    Rox(ProviderEventSource),
 }
 
 impl CalendarEventSource {
@@ -1284,18 +1286,19 @@ impl CalendarEventSource {
         match self {
             Self::Google(_) => "google",
             Self::Outlook(_) => "outlook",
+            Self::Rox(_) => "rox",
         }
     }
     /// Provider identity and raw source facts, independent of its transport.
     pub fn details(&self) -> &ProviderEventSource {
         match self {
-            Self::Google(source) | Self::Outlook(source) => source,
+            Self::Google(source) | Self::Outlook(source) | Self::Rox(source) => source,
         }
     }
     /// Mutable source facts used when constructing a normalized projection.
     pub fn details_mut(&mut self) -> &mut ProviderEventSource {
         match self {
-            Self::Google(source) | Self::Outlook(source) => source,
+            Self::Google(source) | Self::Outlook(source) | Self::Rox(source) => source,
         }
     }
 }
@@ -1310,6 +1313,8 @@ pub enum CalendarProvider {
     Google,
     /// Microsoft Graph calendar attached to an Outlook grant.
     Outlook,
+    /// Built-in Rox calendar attached to an `@rox.one` handle.
+    Rox,
 }
 impl CalendarProvider {
     /// Parse the owning email domain's stored provider discriminator.
@@ -1317,6 +1322,7 @@ impl CalendarProvider {
         match value {
             "GMAIL" => Some(Self::Google),
             "OUTLOOK" => Some(Self::Outlook),
+            "ROX" => Some(Self::Rox),
             _ => None,
         }
     }
@@ -1325,6 +1331,7 @@ impl CalendarProvider {
         match self {
             Self::Google => "GMAIL",
             Self::Outlook => "OUTLOOK",
+            Self::Rox => "ROX",
         }
     }
 }
@@ -1731,6 +1738,18 @@ impl CalendarCapabilities {
             email_reminders: true,
             custom_recurrence: false,
             reset_rsvp: false,
+            guest_policy: false,
+        }
+    }
+    /// Built-in Rox calendar editor capabilities.
+    pub fn rox() -> Self {
+        Self {
+            conference_provider: None,
+            remove_conference: false,
+            auto_decline: false,
+            email_reminders: true,
+            custom_recurrence: true,
+            reset_rsvp: true,
             guest_policy: false,
         }
     }

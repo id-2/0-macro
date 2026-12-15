@@ -1,9 +1,10 @@
-use super::{EmailBackfillStatus, EmailSyncStatus};
+use super::{EmailBackfillStatus, EmailSyncStatus, UserProvider};
 
 #[test]
 fn inactive_sync_takes_precedence_over_other_facts() {
     assert_eq!(
         EmailSyncStatus::derive(
+            UserProvider::Gmail,
             false,
             false,
             true,
@@ -18,6 +19,7 @@ fn inactive_sync_takes_precedence_over_other_facts() {
 fn reauthorization_takes_precedence_over_active_backfill_state() {
     assert_eq!(
         EmailSyncStatus::derive(
+            UserProvider::Gmail,
             false,
             true,
             true,
@@ -32,20 +34,35 @@ fn reauthorization_takes_precedence_over_active_backfill_state() {
 fn backfill_status_maps_to_the_user_facing_sync_state() {
     for status in [EmailBackfillStatus::Init, EmailBackfillStatus::InProgress] {
         assert_eq!(
-            EmailSyncStatus::derive(false, true, false, false, Some(status)),
+            EmailSyncStatus::derive(
+                UserProvider::Gmail,
+                false,
+                true,
+                false,
+                false,
+                Some(status)
+            ),
             EmailSyncStatus::Syncing
         );
     }
 
     for status in [EmailBackfillStatus::Failed, EmailBackfillStatus::Cancelled] {
         assert_eq!(
-            EmailSyncStatus::derive(false, true, false, false, Some(status)),
+            EmailSyncStatus::derive(
+                UserProvider::Gmail,
+                false,
+                true,
+                false,
+                false,
+                Some(status)
+            ),
             EmailSyncStatus::Error
         );
     }
 
     assert_eq!(
         EmailSyncStatus::derive(
+            UserProvider::Gmail,
             false,
             true,
             false,
@@ -55,7 +72,7 @@ fn backfill_status_maps_to_the_user_facing_sync_state() {
         EmailSyncStatus::UpToDate
     );
     assert_eq!(
-        EmailSyncStatus::derive(false, true, false, false, None),
+        EmailSyncStatus::derive(UserProvider::Gmail, false, true, false, false, None),
         EmailSyncStatus::UpToDate
     );
 }
@@ -64,6 +81,7 @@ fn backfill_status_maps_to_the_user_facing_sync_state() {
 fn a_missing_mailbox_takes_precedence_over_backfill_state_but_not_reauthorization() {
     assert_eq!(
         EmailSyncStatus::derive(
+            UserProvider::Outlook,
             false,
             true,
             false,
@@ -74,6 +92,7 @@ fn a_missing_mailbox_takes_precedence_over_backfill_state_but_not_reauthorizatio
     );
     assert_eq!(
         EmailSyncStatus::derive(
+            UserProvider::Outlook,
             false,
             true,
             true,
@@ -83,7 +102,7 @@ fn a_missing_mailbox_takes_precedence_over_backfill_state_but_not_reauthorizatio
         EmailSyncStatus::NeedsReauth
     );
     assert_eq!(
-        EmailSyncStatus::derive(false, false, false, true, None),
+        EmailSyncStatus::derive(UserProvider::Outlook, false, false, false, true, None),
         EmailSyncStatus::Inactive
     );
 }
@@ -91,17 +110,37 @@ fn a_missing_mailbox_takes_precedence_over_backfill_state_but_not_reauthorizatio
 #[test]
 fn removal_takes_precedence_over_every_other_fact() {
     assert_eq!(
-        EmailSyncStatus::derive(true, false, false, false, None),
+        EmailSyncStatus::derive(UserProvider::Gmail, true, false, false, false, None),
         EmailSyncStatus::Removing
     );
     assert_eq!(
         EmailSyncStatus::derive(
+            UserProvider::Gmail,
             true,
             true,
             true,
             true,
             Some(EmailBackfillStatus::InProgress)
         ),
+        EmailSyncStatus::Removing
+    );
+}
+
+#[test]
+fn rox_mailbox_derives_up_to_date_even_with_inactive_sync_unless_removing() {
+    assert_eq!(
+        EmailSyncStatus::derive(
+            UserProvider::Rox,
+            false,
+            false,
+            false,
+            false,
+            Some(EmailBackfillStatus::Init)
+        ),
+        EmailSyncStatus::UpToDate
+    );
+    assert_eq!(
+        EmailSyncStatus::derive(UserProvider::Rox, true, false, false, false, None),
         EmailSyncStatus::Removing
     );
 }

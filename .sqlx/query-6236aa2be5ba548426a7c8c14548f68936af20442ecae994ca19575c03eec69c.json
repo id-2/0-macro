@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE storage_accounts SET used_bytes=quota_bytes+50 WHERE owner_kind='team' AND owner_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6236aa2be5ba548426a7c8c14548f68936af20442ecae994ca19575c03eec69c"
+}

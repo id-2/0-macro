@@ -35,9 +35,9 @@ use {
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 use {
     rox_event_broker_core::RoxEventBrokerService,
@@ -129,7 +129,11 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
         crm_outbound::companies_repo::CompaniesRepositoryImpl::new(db.clone()),
         crm_outbound::no_op_resolver::NoOpCompanyMetadataResolver,
     );
-    let rox_inbound_store = Arc::new(PgInboundStore::new(db.clone()));
+    let rox_inbound_store = Arc::new(
+        PgInboundStore::new(db.clone())
+            .with_s3(s3_client.clone(), config.attachment_bucket.to_string())
+            .with_event_broker(rox_event_broker.clone()),
+    );
     let email_service = EmailRouterState::new(
         EmailServiceImpl::new(
             EmailPgRepo::new(
@@ -246,6 +250,7 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
                         .context("failed to build the google calendar mutation http client")?,
                     RedisCalendarRequestGate::new((*redis_client).clone()),
                 ),
+                rox: calendar_events_outbound::rox_provider::RoxCalendarProvider::new(db.clone()),
             },
             CalendarTokenProviderAdapter::new(redis_conn.clone(), auth_service_client.clone()),
             rox_event_broker.clone(),
@@ -494,6 +499,7 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
         recent_inbox: Arc::new(email_core::recent_inbox::RecentInboxService::new(
             crate::outbound::recent_inbox::PgRecentInboxes(db.clone()),
             crate::outbound::recent_inbox::ProviderRecentInbox {
+                db: db.clone(),
                 imap: imap_gateway.clone(),
                 gmail: email_api.clone(),
                 gmail_window,
@@ -506,12 +512,25 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
                 std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(db.clone())),
             ),
             provider: crate::outbound::message_source::ProviderMessageSource {
+                s3: s3_client.clone(),
+                bucket: config.attachment_bucket.to_string(),
                 imap: imap_gateway.clone(),
                 gmail: email_api.clone(),
                 outlook: outlook_api.clone(),
             },
             access: entity_access_service.as_ref().clone(),
         }),
+        mail_imports: Arc::new(email_core::mail_import::MailImportService::new(
+            EmailPgRepo::new(
+                db.clone(),
+                std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(db.clone())),
+            ),
+            crate::outbound::mail_import::ImportMimeParser,
+            crate::outbound::mail_import::S3ImportStorage {
+                s3: s3_client.clone(),
+                bucket: config.attachment_bucket.to_string(),
+            },
+        )),
         attachment_reads: Arc::new(email_core::attachment_access::AttachmentReadService {
             repository: EmailPgRepo::new(
                 db.clone(),
@@ -615,12 +634,32 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
 #[derive(Clone)]
 pub struct PgInboundStore {
     pool: sqlx::PgPool,
+    projection: crate::outbound::rox_inbound_projection::InboundProjectionDeps,
 }
 
 impl PgInboundStore {
     /// Creates a PostgreSQL-backed inbound directory and delivery store.
     pub fn new(pool: sqlx::PgPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            projection: Default::default(),
+        }
+    }
+
+    /// Configures S3 storage for raw MIME and decoded inbound attachments.
+    pub fn with_s3(mut self, s3_client: s3_client::S3, attachment_bucket: String) -> Self {
+        self.projection.s3_client = Some(s3_client);
+        self.projection.attachment_bucket = Some(attachment_bucket);
+        self
+    }
+
+    /// Configures Kafka event publication for newly projected inbound messages.
+    pub fn with_event_broker(
+        mut self,
+        broker: crate::outbound::rox_inbound_projection::ProjectionEventBroker,
+    ) -> Self {
+        self.projection.rox_event_broker = Some(broker);
+        self
     }
 }
 
@@ -834,7 +873,39 @@ impl crate::api::email::inbound::InboundMessageStore for PgInboundStore {
                 .try_get("received_at")
                 .map_err(|_| InboundEmailError::StorageUnavailable)?;
 
-            let thread_id = parent_thread_id.unwrap_or(stored_id);
+            let projected_draft = crate::api::email::inbound::InboundMessageDraft {
+                recipient_account_id: stored_account_id,
+                recipient_address: draft.recipient_address.clone(),
+                envelope_from: stored_from.clone(),
+                message_id: draft.message_id.clone(),
+                in_reply_to: draft.in_reply_to.clone(),
+                references: draft.references.clone(),
+                subject: stored_subject.clone(),
+                text_body: stored_text_body.clone(),
+                html_body: stored_html_body.clone(),
+                raw_mime: draft.raw_mime.clone(),
+                from_header: draft.from_header.clone(),
+                to_headers: draft.to_headers.clone(),
+                attachments: draft.attachments.clone(),
+                received_at_unix: stored_received_at.timestamp(),
+            };
+            let projected = crate::outbound::rox_inbound_projection::project_inbound_delivery(
+                &self.pool,
+                &self.projection,
+                stored_id,
+                &projected_draft,
+                stored_received_at,
+            )
+            .await
+            .map_err(|error| {
+                tracing::error!(?error, %stored_id, "failed to project @rox.one inbound delivery");
+                InboundEmailError::StorageUnavailable
+            })?;
+
+            let thread_id = projected
+                .map(|p| p.thread_id)
+                .or(parent_thread_id)
+                .unwrap_or(stored_id);
             Ok(DeliveryRecord {
                 message: StoredInboundMessage {
                     id: stored_id,

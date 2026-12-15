@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH page AS MATERIALIZED (\n                SELECT id,owner_id,target_link_id,manifest,state,created_at,updated_at\n                FROM email_import_jobs\n                WHERE owner_id = $1 AND (created_at,id) < (\n                    COALESCE($2::timestamptz,'infinity'::timestamptz),\n                    COALESCE($3::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)\n                )\n                ORDER BY created_at DESC,id DESC LIMIT $4\n            )\n            SELECT page.id AS \"id!\",page.owner_id AS \"owner_id!\",\n                page.target_link_id AS \"target_link_id!\",page.manifest AS \"manifest!\",\n                page.state AS \"state!\",page.created_at AS \"created_at!\",\n                page.updated_at AS \"updated_at!\",COALESCE(l.eligible,false) AS \"eligible!\"\n            FROM page\n            LEFT JOIN LATERAL (\n                SELECT rox_id = $1 AND provider = 'ROX'\n                    AND disconnect_requested_at IS NULL AND deleting_at IS NULL AS eligible\n                FROM email_links WHERE id = page.target_link_id OFFSET 0\n            ) l ON true\n            ORDER BY page.created_at DESC,page.id DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "target_link_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "manifest!",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "state!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "eligible!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "679e9354926eff8e607b8f13df1d1e4dac82ca5fbf2e3b9058d1eb6b45e8caa9"
+}

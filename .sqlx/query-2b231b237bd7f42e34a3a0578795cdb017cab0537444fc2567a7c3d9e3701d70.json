@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO team_storage_contributions(account_id,team_id,consented_cap_bytes,allocated_bytes)\n             VALUES ($1,$4,50,0),($2,$4,50,0),($3,$4,50,50)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2b231b237bd7f42e34a3a0578795cdb017cab0537444fc2567a7c3d9e3701d70"
+}

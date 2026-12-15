@@ -76,3 +76,32 @@ fn malformed_addresses_do_not_discard_healthy_aliases_or_change_verification() {
 fn an_entirely_malformed_catalog_is_empty_not_an_availability_error() {
     assert!(sender_addresses(&link(), vec![alias("invalid", None)]).is_empty());
 }
+
+struct PanickingTokenProvider;
+
+impl GmailTokenProvider for PanickingTokenProvider {
+    async fn fetch_gmail_access_token(&self, _link: &Link) -> Result<String, EmailErr> {
+        panic!("non-Gmail links must not request a Gmail access token");
+    }
+
+    async fn fetch_gmail_access_token_no_cache(&self, _link: &Link) -> Result<String, EmailErr> {
+        panic!("non-Gmail links must not request a Gmail access token");
+    }
+}
+
+#[tokio::test]
+async fn non_gmail_links_return_primary_sender_without_fetching_google_token() {
+    let provider = GmailSenderProvider::new(
+        gmail_client::GmailClient::without_watch(),
+        PanickingTokenProvider,
+    );
+    for kind in [UserProvider::Rox, UserProvider::Outlook, UserProvider::Imap] {
+        let mut inbox = link();
+        inbox.provider = kind;
+        inbox.email_address = EmailStr::try_from("owner@rox.one".to_owned()).unwrap();
+        let senders = provider.send_as(&inbox, true).await.unwrap();
+        assert_eq!(senders.len(), 1);
+        assert_eq!(senders[0].email_address.0.as_ref(), "owner@rox.one");
+        assert!(senders[0].verified);
+    }
+}

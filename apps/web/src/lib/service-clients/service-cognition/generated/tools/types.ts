@@ -3991,7 +3991,7 @@ export type AgentUpdateKind =
 /**
  * Provider selected from the persisted calendar account and email binding.
  */
-export type CalendarProvider = 'google' | 'outlook';
+export type CalendarProvider = 'google' | 'outlook' | 'rox';
 /**
  * The conferencing system backing an event's join URL.
  *

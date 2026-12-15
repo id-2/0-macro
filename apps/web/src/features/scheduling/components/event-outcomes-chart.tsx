@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import HashIcon from '@icon/system/regular/hash.svg';
 import PercentIcon from '@icon/system/regular/percent.svg';
 import { ButtonGroup } from '@ui';
@@ -46,7 +47,7 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
           viewBox="-100 -100 200 200"
           class="size-full"
           role="group"
-          aria-label="Event outcomes donut chart"
+          aria-label={t('scheduling.chartDonutAria')}
           onPointerLeave={() => setActive(undefined)}
         >
           <Show
@@ -85,7 +86,7 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
               {total().toLocaleString()}
             </tspan>
             <tspan x="0" y="22" class="fill-ink-muted text-xs">
-              Total events
+              {t('scheduling.metricTotalEvents')}
             </tspan>
           </text>
         </svg>
@@ -94,8 +95,8 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
         <div class="mb-4 flex justify-end">
           <ButtonGroup finish="raised" variant="secondary">
             <ButtonGroup.Button
-              aria-label="Show counts"
-              tooltip="Show counts"
+              aria-label={t('scheduling.chartShowCounts')}
+              tooltip={t('scheduling.chartShowCounts')}
               type="button"
               size="icon-md"
               aria-pressed={display() === 'count'}
@@ -104,8 +105,8 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
               <HashIcon class="size-4" />
             </ButtonGroup.Button>
             <ButtonGroup.Button
-              aria-label="Show percentages"
-              tooltip="Show percentages"
+              aria-label={t('scheduling.chartShowPercentages')}
+              tooltip={t('scheduling.chartShowPercentages')}
               type="button"
               size="icon-md"
               aria-pressed={display() === 'percent'}
@@ -116,7 +117,7 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
           </ButtonGroup>
         </div>
         <ul
-          aria-label="Event outcomes"
+          aria-label={t('scheduling.chartOutcomesAria')}
           class="grid gap-x-5 gap-y-3 @xl/insight-main:grid-cols-2"
         >
           <For each={props.rows}>
@@ -140,8 +141,8 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
           {selected()
             ? label(selected()!)
             : total()
-              ? 'Each booking appears in one outcome.'
-              : 'No events in this period.'}
+              ? t('scheduling.chartEachBookingOneOutcome')
+              : t('scheduling.chartNoEventsInPeriod')}
         </p>
       </div>
     </div>

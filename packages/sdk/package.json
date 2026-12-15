@@ -3,7 +3,7 @@
   "version": "0.8.1",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/macro-inc/macro.git",
+    "url": "git+https://github.com/id-2/0-macro.git",
     "directory": "packages/sdk"
   },
   "type": "module",

@@ -1191,7 +1191,9 @@ export type GraphqlCalendarProvider =
   /** Google Calendar. */
   | 'GOOGLE'
   /** Microsoft Outlook calendar. */
-  | 'OUTLOOK';
+  | 'OUTLOOK'
+  /** Built-in Rox calendar. */
+  | 'ROX';
 
 /** How much of a recurring series an RSVP applies to. */
 export type GraphqlCalendarRsvpScope =

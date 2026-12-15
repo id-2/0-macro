@@ -178,13 +178,14 @@ export function startPendingSession(
       }
     : undefined;
   // The default persona takes its first prompt on the create, so the agent
-  // hears it one round trip sooner. An effort or speed must be applied before
-  // the prompt, and another persona may run on its operator's machine, where
-  // the create cannot deliver one: those send it once the session exists.
+  // hears it one round trip sooner. Explicit model, effort and speed choices
+  // must be confirmed before the prompt, and another persona may run on its
+  // operator's machine, where the create cannot deliver one.
   const promptActionId =
     firstPrompt &&
     isFeatureEnabled(enableFirstPromptOnCreate) &&
     !options.botId &&
+    !options.modelOverride &&
     !options.effortOverride &&
     !options.speedOverride
       ? uuidv7()
@@ -300,18 +301,22 @@ export function startPendingSession(
               refreshCreatedAgentSession(created),
               'agent-session-lists'
             );
-            // The create already starts the session on `modelOverride`, so only
-            // an effort holds the block in preflight. Then adopt the session before
-            // issuing the first prompt so that prompt is folded speculatively while
-            // its POST is in flight.
+            // The create requests `modelOverride`; the runtime must confirm it
+            // before receiving the prompt. Then adopt the session so that prompt
+            // is folded speculatively while its POST is in flight.
             if (
+              options.modelOverride ||
               options.effortOverride ||
               options.speedOverride ||
               firstPrompt
             ) {
               const session = AgentSession.acquire(created);
               try {
-                if (options.effortOverride || options.speedOverride) {
+                if (
+                  options.modelOverride ||
+                  options.effortOverride ||
+                  options.speedOverride
+                ) {
                   await session.load();
                   trace?.stage('loaded');
                   await sessionConfigReported(session);

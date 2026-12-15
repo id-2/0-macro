@@ -66,6 +66,7 @@ fn probe(accessible: bool) -> Probe {
     let link = Uuid::now_v7();
     Probe {
         record: MessageSourceRecord {
+            blob: None,
             message_id: Uuid::now_v7(),
             thread_id: Uuid::now_v7(),
             message_provider_id: "provider-message".into(),

@@ -3,6 +3,7 @@ import {
   chosenEmailRowStyle,
   setEmailRowStyle,
 } from '@app/features/email-view/primitives/email-row-style';
+import { MailImportSettings } from '@app/features/mail-import/mail-import';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import {
@@ -84,6 +85,16 @@ export function EmailSettings(props: { displayOptions: boolean }) {
           <RoxMailboxSettings />
         </div>
       </SettingsSection>
+      <Suspense
+        fallback={
+          <SettingsRowsSkeleton
+            label={t('mailImport.loadingHistory')}
+            count={2}
+          />
+        }
+      >
+        <MailImportSettings />
+      </Suspense>
       <Show when={props.displayOptions}>
         <SettingsSection
           title={t('settingsEmail.displayOptions')}
@@ -324,10 +335,7 @@ function EmailSignatures() {
         >
           {(link) => (
             <Suspense fallback={<SignatureSkeleton />}>
-              <SignatureSection
-                link={link}
-                shared={link.rox_id !== userId()}
-              />
+              <SignatureSection link={link} shared={link.rox_id !== userId()} />
             </Suspense>
           )}
         </For>

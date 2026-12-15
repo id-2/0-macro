@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getInitialsFromName } from '@core/user/displayName';
 import { useSelectedFirst } from '@core/util/useSelectedFirst';
 import CaretDown from '@icon/system/regular/caret-down.svg';
@@ -30,9 +31,9 @@ function HostSearch(props: { ref: (input: HTMLInputElement) => void }) {
       <Search class="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
       <Combobox.Input
         ref={props.ref}
-        aria-label="Search team hosts"
+        aria-label={t('scheduling.searchTeamHosts')}
         aria-activedescendant={activeOptionId()}
-        placeholder="Search hosts…"
+        placeholder={t('scheduling.searchHostsPlaceholder')}
         class="min-w-0 flex-1 bg-transparent text-sm text-ink caret-accent outline-none placeholder:text-ink-placeholder"
       />
     </div>
@@ -44,7 +45,7 @@ function HostListbox() {
   let visibleItems: Accessor<Iterable<CollectionNode<HostOption>>> | undefined;
   return (
     <Combobox.Listbox<HostOption>
-      aria-label="Team hosts"
+      aria-label={t('scheduling.teamHosts')}
       class="min-h-0 max-h-60 overflow-y-auto overscroll-contain scrollbar-hidden"
       scrollToItem={(key) => {
         const index = [...(visibleItems?.() ?? [])].findIndex(
@@ -176,8 +177,8 @@ export function BookingHostSelector(props: {
     selected().length === 1
       ? selected()[0].label
       : selected().length
-        ? `${selected().length} hosts`
-        : 'Select hosts';
+        ? t('scheduling.hostsCount', { count: selected().length })
+        : t('scheduling.selectHosts');
   const changeOpen = (next: boolean) => {
     if (next && props.disabled) return;
     if (next) restoreTriggerFocus = true;
@@ -215,7 +216,7 @@ export function BookingHostSelector(props: {
           as={Button}
           ref={trigger}
           variant="secondary"
-          aria-label="Team hosts"
+          aria-label={t('scheduling.teamHosts')}
           aria-invalid={props.invalid ? true : undefined}
           aria-describedby={props.descriptionId}
           tabIndex={0}

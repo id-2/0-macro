@@ -30,6 +30,9 @@ pub trait FundingRepo: Send + Sync + 'static {
         at: DateTime<Utc>,
     ) -> FinancialFuture<'_, Option<FundingPeriod>>;
     /// Insert immutable verified facts. Reject overlapping or contradictory bindings.
+    /// Exception: an R24 personal successor (`payer == seat`) anchored strictly
+    /// after an open team-paid period's start overlaps that period by design;
+    /// the team row stays immutable and keeps answering for earlier instants.
     fn record_period(&self, period: FundingPeriod) -> FinancialFuture<'_, ()>;
     /// Reserve the entire execution ceiling before acknowledging authorization.
     /// Funding denials are durable for this identity: later purchases/settings require

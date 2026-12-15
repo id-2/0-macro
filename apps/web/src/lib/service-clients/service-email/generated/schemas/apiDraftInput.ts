@@ -6,8 +6,8 @@
  */
 import type { ApiDraftInputBcc } from './apiDraftInputBcc';
 import type { ApiDraftInputBodyHtml } from './apiDraftInputBodyHtml';
-import type { ApiDraftInputBodyMacro } from './apiDraftInputBodyMacro';
 import type { ApiDraftInputBodyMarkdown } from './apiDraftInputBodyMarkdown';
+import type { ApiDraftInputBodyRox } from './apiDraftInputBodyRox';
 import type { ApiDraftInputBodyText } from './apiDraftInputBodyText';
 import type { ApiDraftInputCc } from './apiDraftInputCc';
 import type { ApiDraftInputDbId } from './apiDraftInputDbId';
@@ -28,12 +28,12 @@ export interface ApiDraftInput {
   bcc?: ApiDraftInputBcc;
   /** HTML body (base64 URL_SAFE_NO_PAD encoded). Sanitized before storage. */
   body_html?: ApiDraftInputBodyHtml;
-  /** Macro body format. */
-  body_rox?: ApiDraftInputBodyMacro;
   /** The body written as Markdown, rendered into the HTML and plain-text
 parts before it is stored, the way a confirmed send renders its body.
 Leave `body_text`, `body_html` and `body_rox` out with it. */
   body_markdown?: ApiDraftInputBodyMarkdown;
+  /** Macro body format. */
+  body_rox?: ApiDraftInputBodyRox;
   /** Plain text body, stored and sent verbatim: Markdown in it goes out as
 typed. */
   body_text?: ApiDraftInputBodyText;

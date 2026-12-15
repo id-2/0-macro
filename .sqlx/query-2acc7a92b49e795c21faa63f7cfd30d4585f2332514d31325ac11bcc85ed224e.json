@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO email_attachment_blobs (attachment_id,object_key,sha256,size_bytes)\n            SELECT * FROM unnest($1::uuid[],$2::text[],$3::text[],$4::bigint[])\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2acc7a92b49e795c21faa63f7cfd30d4585f2332514d31325ac11bcc85ed224e"
+}

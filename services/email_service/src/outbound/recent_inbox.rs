@@ -75,6 +75,7 @@ impl RecentInboxMailboxes for PgRecentInboxes {
 /// through the Outlook transport's mailbox gate.
 #[derive(Clone)]
 pub struct ProviderRecentInbox<R, T, L> {
+    pub db: sqlx::PgPool,
     /// For the newest few, read at once within the live share.
     pub gmail: GmailApi,
     pub imap: super::email_api::imap::ImapMailboxGateway,
@@ -120,10 +121,7 @@ where
                 .map(|message| message.content.message)
                 .collect(),
             UserProvider::Rox => {
-                return Err(EmailApiError::Permanent {
-                    message: "first-party recent-inbox reads are not available".into(),
-                }
-                .into());
+                rox_recent_messages(&self.db, mailbox.key.link_id, read).await?
             }
         };
 
@@ -137,6 +135,168 @@ where
             .map(|message| summarize(&mailbox.email_address, message, dated_by_sending))
             .collect())
     }
+}
+
+async fn rox_recent_messages(
+    db: &sqlx::PgPool,
+    link_id: Uuid,
+    read: RecentRead,
+) -> Result<Vec<Message>, EmailApiError> {
+    let limit = i64::from(read.limit);
+    let is_sent_folder = read.folder == RecentMailFolder::Sent;
+    let rows = sqlx::query!(
+        r#"
+        SELECT
+            m.id,
+            m.provider_id,
+            m.global_id,
+            m.thread_id,
+            m.provider_thread_id,
+            m.replying_to_id,
+            m.link_id,
+            m.provider_history_id,
+            m.internal_date_ts,
+            m.snippet,
+            m.size_estimate,
+            m.subject,
+            m.sent_at,
+            m.has_attachments,
+            m.is_read,
+            m.is_starred,
+            m.is_sent,
+            m.is_draft,
+            m.body_text,
+            m.body_html_sanitized,
+            m.headers_jsonb,
+            m.created_at,
+            m.updated_at
+        FROM email_messages m
+        JOIN email_message_mailbox_facts f ON f.id = m.id
+        WHERE m.link_id = $1
+          AND NOT m.is_draft
+          AND f.is_present
+          AND NOT f.in_trash
+          AND NOT f.in_junk
+          AND (
+              ($2 AND (m.is_sent OR f.in_sent))
+              OR (NOT $2 AND f.in_inbox)
+          )
+          AND ($3::timestamptz IS NULL OR COALESCE(m.internal_date_ts, m.sent_at, m.created_at) >= $3)
+        ORDER BY COALESCE(m.internal_date_ts, m.sent_at, m.created_at) DESC, m.id DESC
+        LIMIT $4
+        "#,
+        link_id,
+        is_sent_folder,
+        read.since,
+        limit,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|error| EmailApiError::Transient {
+        message: format!("failed to read Rox recent messages: {error}"),
+    })?;
+
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let message_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let mut conn = db.acquire().await.map_err(|error| EmailApiError::Transient {
+        message: format!("failed to acquire DB connection for Rox recent messages: {error}"),
+    })?;
+    let senders_map =
+        email_db_client::contacts::get::fetch_senders_by_message_ids(&mut *conn, &message_ids)
+            .await
+            .map_err(|error| EmailApiError::Transient {
+                message: format!("failed to load Rox message senders: {error}"),
+            })?;
+    let recipients_map =
+        email_db_client::contacts::get::fetch_db_recipients_in_bulk(&mut *conn, &message_ids)
+            .await
+            .map_err(|error| EmailApiError::Transient {
+                message: format!("failed to load Rox message recipients: {error}"),
+            })?;
+    let labels_map = email_db_client::labels::get::fetch_message_labels_in_bulk(&mut *conn, &message_ids)
+        .await
+        .map_err(|error| EmailApiError::Transient {
+            message: format!("failed to load Rox message labels: {error}"),
+        })?;
+
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let recipients = recipients_map.get(&row.id).cloned().unwrap_or_default();
+            let mut to = Vec::new();
+            let mut cc = Vec::new();
+            let mut bcc = Vec::new();
+            for (contact, kind) in recipients {
+                let info = email_types::service::address::ContactInfo {
+                    email: contact.email_address.unwrap_or_default(),
+                    name: contact.name,
+                    photo_url: contact.sfs_photo_url.or(contact.original_photo_url),
+                };
+                match kind {
+                    email_types::db::address::EmailRecipientType::To => to.push(info),
+                    email_types::db::address::EmailRecipientType::Cc => cc.push(info),
+                    email_types::db::address::EmailRecipientType::Bcc => bcc.push(info),
+                }
+            }
+            let from = senders_map.get(&row.id).and_then(|contact| {
+                contact.email_address.as_ref().map(|email| {
+                    email_types::service::address::ContactInfo {
+                        email: email.clone(),
+                        name: contact.name.clone(),
+                        photo_url: contact
+                            .sfs_photo_url
+                            .clone()
+                            .or_else(|| contact.original_photo_url.clone()),
+                    }
+                })
+            });
+            let labels = labels_map
+                .get(&row.id)
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .map(Into::into)
+                .collect();
+            Message {
+                db_id: row.id,
+                provider_id: row.provider_id,
+                global_id: row.global_id,
+                thread_db_id: row.thread_id,
+                provider_thread_id: row.provider_thread_id,
+                replying_to_id: row.replying_to_id,
+                link_id: row.link_id,
+                subject: row.subject,
+                snippet: row.snippet,
+                provider_history_id: row.provider_history_id,
+                internal_date_ts: row.internal_date_ts,
+                sent_at: row.sent_at,
+                size_estimate: row.size_estimate,
+                is_read: row.is_read,
+                is_starred: row.is_starred,
+                is_sent: row.is_sent,
+                is_draft: row.is_draft,
+                scheduled_send_time: None,
+                has_attachments: row.has_attachments,
+                from,
+                to,
+                cc,
+                bcc,
+                labels,
+                body_text: row.body_text,
+                body_html_sanitized: row.body_html_sanitized,
+                body_rox: None,
+                attachments: Vec::new(),
+                attachments_draft: Vec::new(),
+                attachments_forwarded: Vec::new(),
+                headers_json: row.headers_jsonb,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            }
+        })
+        .collect())
 }
 
 async fn imap_recent_messages(

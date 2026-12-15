@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel/SidePanel';
 import CaretUpDownIcon from '@icon/system/regular/caret-up-down.svg';
 import { cn } from '@ui';
@@ -63,7 +64,9 @@ export function EntityActivitySectionConditional(
 }
 
 function EntityActivitySkeleton() {
-  return <ActivityFeedSkeleton label="Loading activity" count={3} compact />;
+  return (
+    <ActivityFeedSkeleton label={t('activity.loading')} count={3} compact />
+  );
 }
 
 /** The section itself. Reads `ActivityContext`. */
@@ -80,14 +83,18 @@ export function EntityActivitySection(props: EntityActivitySectionProps) {
 
   return (
     <Show when={state.isEnabled()}>
-      <SidePanel.Section id="activity" title="Activity" order={props.order}>
+      <SidePanel.Section
+        id="activity"
+        title={t('activity.title')}
+        order={props.order}
+      >
         <Suspense fallback={<EntityActivitySkeleton />}>
           <Switch>
             <Match when={state.view().t === 'loading'}>
               <EntityActivitySkeleton />
             </Match>
             <Match when={state.view().t === 'error'}>
-              <SidePanel.EmptyPill label="Activity is unavailable" />
+              <SidePanel.EmptyPill label={t('activity.unavailable')} />
             </Match>
             <Match when={state.view().t === 'empty'}>
               <SidePanel.EmptyPill label="No activity yet" />

@@ -228,15 +228,15 @@ export type ApiDraftInput = {
      */
     body_html?: string | null;
     /**
-     * Macro body format.
-     */
-    body_rox?: string | null;
-    /**
      * The body written as Markdown, rendered into the HTML and plain-text
      * parts before it is stored, the way a confirmed send renders its body.
      * Leave `body_text`, `body_html` and `body_rox` out with it.
      */
     body_markdown?: string | null;
+    /**
+     * Macro body format.
+     */
+    body_rox?: string | null;
     /**
      * Plain text body, stored and sent verbatim: Markdown in it goes out as
      * typed.
@@ -395,8 +395,8 @@ export type ApiMessage = {
     attachments_forwarded: Array<ApiAttachmentForwarded>;
     bcc: Array<ApiContactInfo>;
     body_html_sanitized?: string | null;
-    body_rox?: string | null;
     body_replyless?: string | null;
+    body_rox?: string | null;
     body_text?: string | null;
     calendar_invitations?: Array<CalendarInvitation>;
     cc: Array<ApiContactInfo>;
@@ -1155,6 +1155,16 @@ export type CreateDraftResponse = {
     draft: ApiDraftOutput;
 };
 
+export type CreateImport = {
+    entries: Array<ImportEntry>;
+    fallback_received_at: string;
+    /**
+     * Client-generated UUID. Retrying the same immutable manifest is safe.
+     */
+    id: string;
+    target_link_id: string;
+};
+
 export type CreateLabelRequest = {
     label_name: string;
 };
@@ -1703,6 +1713,79 @@ export type ImapSuggestion = {
     offer: ImapConnectionOffer;
 };
 
+export type ImportAction = 'start' | 'pause' | 'resume' | 'cancel';
+
+export type ImportControl = {
+    action: ImportAction;
+};
+
+export type ImportCounts = {
+    failed: number;
+    imported: number;
+    imported_bytes: number;
+    pending: number;
+    total: number;
+    total_bytes: number;
+};
+
+/**
+ * One occurrence in a frozen archive manifest. Equal MIME bytes may have
+ * different keys: neither Message-ID nor a digest is an occurrence identity.
+ */
+export type ImportEntry = {
+    filename: string;
+    /**
+     * Original source paths, retained as provenance. They do not create inbox
+     * arrivals or alter existing destination folders.
+     */
+    folders?: Array<string>;
+    is_read: boolean;
+    is_starred: boolean;
+    key: string;
+    received_at?: string | null;
+    sha256: string;
+    size: number;
+};
+
+/**
+ * A bounded error code, never a provider response or message body.
+ */
+export type ImportErrorResponse = {
+    code: string;
+    message: string;
+};
+
+export type ImportItem = {
+    /**
+     * A committed occurrence stays imported after its message is deleted.
+     * Retrying never recreates it.
+     */
+    deleted: boolean;
+    entry: ImportEntry;
+    /**
+     * Stable, bounded error code; no MIME, credentials or provider diagnostics.
+     */
+    error?: string | null;
+    message_id?: string | null;
+    state: ImportItemState;
+    thread_id?: string | null;
+};
+
+export type ImportItemState = 'pending' | 'imported' | 'failed';
+
+export type ImportJob = {
+    counts: ImportCounts;
+    created_at: string;
+    entries: Array<ImportItem>;
+    fallback_received_at: string;
+    id: string;
+    state: ImportState;
+    target_link_id: string;
+    updated_at: string;
+};
+
+export type ImportState = 'planned' | 'running' | 'paused' | 'completed' | 'cancelled';
+
 /**
  * Body of every `409 Conflict` from `/email/init`; `code` says which conflict it
  * is. Clients offer to share the inbox only for a `SHARED_INBOX_CONFLICT`.
@@ -1900,9 +1983,9 @@ export type Link = {
     email_address: string;
     fusionauth_user_id: string;
     /**
-     * Whether Macro holds calendar data for this inbox. Drives the turn-off
+     * Whether Rox holds calendar data for this inbox. Drives the turn-off
      * control on its own, so removing that data never depends on the recorded
-     * scopes still matching the set Macro requests today — a set that changes
+     * scopes still matching the set Rox requests today — a set that changes
      * as the integration narrows, stranding data behind a capability check
      * that no longer recognizes an older grant.
      */
@@ -1916,7 +1999,6 @@ export type Link = {
     is_own: boolean;
     is_primary: boolean;
     is_sync_active: boolean;
-    rox_id: string;
     mailbox_issue?: null | MailboxIssue;
     /**
      * Whether the link's Google grant is missing the calendar scope. True for
@@ -1940,6 +2022,7 @@ export type Link = {
      * in the background. It leaves the list once that finishes.
      */
     removing: boolean;
+    rox_id: string;
     settings: Settings;
     /**
      * Reports `INACTIVE` while the inbox is being removed: clients released
@@ -1986,6 +2069,14 @@ export type ListEmailFiltersResponse = {
     filters: Array<ApiEmailFilter>;
 };
 
+export type ListImportsResponse = {
+    jobs: Array<ImportJob>;
+    /**
+     * Continue even when this page contains no currently accessible inboxes.
+     */
+    next_cursor?: string | null;
+};
+
 /**
  * Response body for listing labels.
  */
@@ -2016,8 +2107,6 @@ export type Login = {
      */
     password: Secret;
 };
-
-export type RoxUserIdStr = string;
 
 /**
  * Mail an agent expects from a domain until a time.
@@ -2462,6 +2551,8 @@ export type ResyncResponse = {
      */
     provider_retry_at?: string | null;
 };
+
+export type RoxUserIdStr = string;
 
 /**
  * The user-visible delivery state of an unsent scheduled message.
@@ -2908,7 +2999,7 @@ export type UpsertScheduledResponse = {
     send_time: string;
 };
 
-export type UserProvider = 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'ROX';
+export type UserProvider = 'GMAIL' | 'OUTLOOK' | 'ROX' | 'IMAP';
 
 export type Value = unknown;
 
@@ -4152,6 +4243,176 @@ export type DeleteEmailFilterResponses = {
 };
 
 export type DeleteEmailFilterResponse = DeleteEmailFilterResponses[keyof DeleteEmailFilterResponses];
+
+export type ListMailImportsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque continuation from the previous response. Omit for the newest page.
+         */
+        cursor?: string;
+    };
+    url: '/email/imports';
+};
+
+export type ListMailImportsErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    503: ImportErrorResponse;
+};
+
+export type ListMailImportsError = ListMailImportsErrors[keyof ListMailImportsErrors];
+
+export type ListMailImportsResponses = {
+    200: ListImportsResponse;
+};
+
+export type ListMailImportsResponse = ListMailImportsResponses[keyof ListMailImportsResponses];
+
+export type CreateMailImportData = {
+    body: CreateImport;
+    path?: never;
+    query?: never;
+    url: '/email/imports';
+};
+
+export type CreateMailImportErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    409: ImportErrorResponse;
+    413: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type CreateMailImportError = CreateMailImportErrors[keyof CreateMailImportErrors];
+
+export type CreateMailImportResponses = {
+    200: ImportJob;
+};
+
+export type CreateMailImportResponse = CreateMailImportResponses[keyof CreateMailImportResponses];
+
+export type GetMailImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}';
+};
+
+export type GetMailImportErrors = {
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type GetMailImportError = GetMailImportErrors[keyof GetMailImportErrors];
+
+export type GetMailImportResponses = {
+    200: ImportJob;
+};
+
+export type GetMailImportResponse = GetMailImportResponses[keyof GetMailImportResponses];
+
+export type ControlMailImportData = {
+    body: ImportControl;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/control';
+};
+
+export type ControlMailImportErrors = {
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type ControlMailImportError = ControlMailImportErrors[keyof ControlMailImportErrors];
+
+export type ControlMailImportResponses = {
+    200: ImportJob;
+};
+
+export type ControlMailImportResponse = ControlMailImportResponses[keyof ControlMailImportResponses];
+
+export type UploadMailImportItemData = {
+    body: EmlFile;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+        /**
+         * Occurrence key from the frozen manifest
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/items/{key}';
+};
+
+export type UploadMailImportItemErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    413: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type UploadMailImportItemError = UploadMailImportItemErrors[keyof UploadMailImportItemErrors];
+
+export type UploadMailImportItemResponses = {
+    200: ImportJob;
+};
+
+export type UploadMailImportItemResponse = UploadMailImportItemResponses[keyof UploadMailImportItemResponses];
 
 export type InitUserData = {
     body?: never;

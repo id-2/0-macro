@@ -953,4 +953,28 @@ async fn a_link_whose_inbox_was_removed_offers_no_time() {
     ));
 }
 
+#[tokio::test]
+async fn built_in_rox_calendar_is_eligible_for_bookings_without_external_accounts() {
+    let rox_calendar = VisibleCalendar {
+        provider: CalendarProvider::Rox,
+        capabilities: CalendarCapabilities::rox(),
+        ..calendar(PRIMARY, "Personal", true, true)
+    };
+    let host = host(
+        vec![rox_calendar],
+        CalendarSyncHealth {
+            calendars: vec![synced(PRIMARY, None)],
+            unlisted_inboxes: Vec::new(),
+        },
+        CalendarSyncStatus::Ready,
+    );
+    let accounts = host.booking_accounts(HOST).await.unwrap();
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].email_link_id, LINK);
+    assert!(!accounts[0].video_meetings);
+    assert_eq!(host.creation_calendar(HOST, None).await.unwrap(), PRIMARY);
+    assert!(host.ready(HOST, None).await.is_ok());
+    assert!(busy_on(&host, None).await.is_ok());
+}
+
 mod booking_event;

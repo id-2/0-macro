@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_command_previews SET expires_at=clock_timestamp()-interval '1 second'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "98314b722da8a6f8a9a01617d39e8cb8671e89df9dd6901a623abd08b2765075"
+}

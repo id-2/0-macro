@@ -431,7 +431,7 @@ export function BookingPicker(props: {
               <div class="mt-6 grid gap-6 @lg/booking-content:grid-cols-[minmax(220px,1fr)_160px]">
                 <CorvuCalendar
                   mode="single"
-                  startOfWeek={0}
+                  startOfWeek={1}
                   value={
                     date() ? localDay(new Date(`${date()}T00:00:00Z`)) : null
                   }

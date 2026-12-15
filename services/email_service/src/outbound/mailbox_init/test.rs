@@ -659,7 +659,10 @@ async fn rox_init_uses_the_claimed_handle_without_a_gmail_client(db: PgPool) {
         link.provider,
         email_types::email::service::link::UserProvider::Rox
     );
-    assert!(link.is_primary);
+    assert!(
+        !link.is_primary,
+        "connecting @rox.one must not demote an active external primary inbox"
+    );
     assert!(!link.is_sync_active);
     let audit = sqlx::query!(
         "SELECT actor_id, resource_id, result FROM enterprise_audit WHERE action = 'mailbox_provision'"
@@ -699,10 +702,33 @@ async fn rox_init_uses_the_claimed_handle_without_a_gmail_client(db: PgPool) {
         "idempotent re-init does not duplicate the mailbox audit"
     );
     assert!(
-        !sqlx::query_scalar!("SELECT is_primary FROM email_links WHERE id = $1", gmail)
+        sqlx::query_scalar!("SELECT is_primary FROM email_links WHERE id = $1", gmail)
             .fetch_one(&db)
             .await
-            .unwrap()
+            .unwrap(),
+        "active external primary Gmail link remains primary"
+    );
+    assert_eq!(
+        sqlx::query_scalar!(
+            "SELECT count(*) FROM email_labels WHERE link_id = $1 AND type = 'System'",
+            link.id
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap(),
+        Some(8),
+        "system labels must be seeded for the ROX mailbox"
+    );
+    assert_eq!(
+        sqlx::query_scalar!(
+            "SELECT count(*) FROM email_settings WHERE link_id = $1",
+            link.id
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap(),
+        Some(1),
+        "email_settings must be seeded for the ROX mailbox"
     );
     assert_eq!(
         sqlx::query_scalar!(
