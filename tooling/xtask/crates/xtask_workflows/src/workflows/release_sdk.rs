@@ -28,7 +28,7 @@ use crate::workflows::steps;
 #[cfg(test)]
 mod test;
 
-const PACKAGE_NAME: &str = "@rox-one/sdk";
+pub(crate) const PACKAGE_NAME: &str = "@rox-one/sdk";
 const REGISTRY: &str = "https://registry.npmjs.org";
 
 /// Serialize every publisher of this package, regardless of trigger or ref.
@@ -56,6 +56,7 @@ pub fn release_sdk() -> Workflow {
 
 fn release() -> Job {
     Job::default()
+        .timeout_minutes(15u32)
         .name("Release @rox-one/sdk")
         // npm trusted publishing only supports GitHub-hosted runners.
         .runs_on("ubuntu-latest")

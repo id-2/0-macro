@@ -11,10 +11,16 @@ fn releases_from_main_when_the_manifest_version_rises() {
     let yaml = rendered_yaml();
 
     assert!(yaml.contains("packages/sdk/package.json"));
+    assert!(yaml.contains("timeout-minutes: 15"));
     assert!(yaml.contains("runs-on: ubuntu-latest"));
     assert!(yaml.contains("id-token: write"));
     assert!(yaml.contains("contents: write"));
     assert!(yaml.contains("npm publish --access public"));
+    assert_eq!(
+        std::fs::read_to_string(xtask_paths::repo_root().join(".github/workflows/release-sdk.yml"))
+            .expect("committed release-sdk.yml"),
+        format!("{}{yaml}", crate::workflows::disclaimer("release_sdk")),
+    );
 }
 
 /// The release policy lives in TypeScript; the workflow only reads its outputs.
@@ -90,8 +96,14 @@ fn summary_distinguishes_failed_publication_resolution_and_tagging() {
         std::fs::read_to_string(file.path()).expect("read release summary")
     });
 
-    assert_ne!(reports[0], reports[1], "failed publish is not success");
-    assert_ne!(reports[2], reports[3], "rejected version is not published");
-    assert_ne!(reports[0], reports[4], "failed tagging must remain visible");
-    assert!(!reports[1].starts_with("Published "));
+    assert_eq!(
+        reports,
+        [
+            "Published @rox-one/sdk@1.2.3 (sdk-v1.2.3)\n",
+            "SDK publication was not confirmed for @rox-one/sdk@1.2.3; check npm and the failed step before retrying.\n",
+            "SDK release did not resolve successfully; see the failed step above.\n",
+            "No SDK release: packages/sdk version 1.2.3 is already published.\n",
+            "Published @rox-one/sdk@1.2.3, but release tag sdk-v1.2.3 was not confirmed; check the tag step.\n",
+        ]
+    );
 }

@@ -10,14 +10,14 @@ from apply import run_engine
 
 class RoxRebrandTests(unittest.TestCase):
     def test_rebrand_preserves_authored_postmortems_and_only_purges_upstream_records(self):
-        authored = '''---
+        authored_canonical = '''---
 pr: 7
 source: written
 ---
 
 # Fix package validation
 
-[PR #7](https://github.com/example-org/example-repo/pull/7).
+[#7](https://github.com/id-2/0-macro/pull/7).
 
 ## Symptom
 
@@ -25,38 +25,72 @@ The package validation failed.
 
 ## Prior art
 
-[PR #3](https://github.com/macro-inc/macro/pull/3).
+- [#3](https://github.com/macro-inc/macro/pull/3).
+- [#4](https://github.com/macro-inc/macro/pull/4), merged 2026-12-08.
 '''
-        upstream = '''---
+        authored_prefixed = '''---
+pr: 58
+source: written
+---
+
+# Align trusted publishing and release reporting
+
+[PR #58](https://github.com/id-2/0-macro/pull/58).
+
+## Symptom
+
+The release summary reported an unconfirmed publish.
+'''
+        upstream_canonical = '''---
 pr: 3
 source: written
 ---
 
 # Earlier package validation fix
 
-[PR #3](https://github.com/macro-inc/macro/pull/3).
+[#3](https://github.com/macro-inc/macro/pull/3).
 
 ## Symptom
 
 An earlier package validation failed.
+'''
+        upstream_backfilled = '''---
+pr: 4
+source: backfilled
+---
+
+# Backfilled package validation fix
+
+[#4](https://github.com/macro-inc/macro/pull/4), merged 2026-12-08.
+
+## Symptom
+
+A backfilled package validation failed.
 '''
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             year = root / "postmortems" / "2026"
             year.mkdir(parents=True)
             current = year / "2026-12-14-pr7-package-validation.md"
+            prefixed = year / "2026-12-14-pr58-sdk-publishing-guards.md"
             legacy = year / "2026-01-01-pr3-package-validation.md"
+            backfilled = year / "2026-12-08-pr4-package-validation.md"
             unknown = year / "needs-review.md"
-            current.write_text(authored)
-            legacy.write_text(upstream)
+            current.write_text(authored_canonical)
+            prefixed.write_text(authored_prefixed)
+            legacy.write_text(upstream_canonical)
+            backfilled.write_text(upstream_backfilled)
             unknown.write_text("Provenance has not been established.\n")
 
-            self.assertEqual(run_engine(root, check_only=True)["moved_paths"], 1)
+            self.assertEqual(run_engine(root, check_only=True)["moved_paths"], 2)
             self.assertTrue(legacy.exists())
-            self.assertEqual(run_engine(root, check_only=False)["moved_paths"], 1)
+            self.assertTrue(backfilled.exists())
+            self.assertEqual(run_engine(root, check_only=False)["moved_paths"], 2)
             self.assertTrue(year.is_dir())
             self.assertFalse(legacy.exists())
-            self.assertEqual(current.read_text(), authored)
+            self.assertFalse(backfilled.exists())
+            self.assertEqual(current.read_text(), authored_canonical)
+            self.assertEqual(prefixed.read_text(), authored_prefixed)
             self.assertEqual(unknown.read_text(), "Provenance has not been established.\n")
             self.assertEqual(run_engine(root, check_only=True)["moved_paths"], 0)
 

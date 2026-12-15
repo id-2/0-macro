@@ -971,7 +971,7 @@ def purge_legacy_artifacts(root: Path, check_only: bool) -> list[str]:
                 # not make an authored postmortem an upstream record.
                 header = postmortem.read_text(encoding="utf-8").split("\n## ", 1)[0]
                 number = re.search(r"(?m)^pr: (\d+)$", header)
-                primary = re.search(r"(?m)^\[PR #(\d+)\]\((https://github\.com/[^)]+)\)\.?$", header)
+                primary = re.search(r"(?m)^\[(?:PR\s+)?#(\d+)\]\((https://github\.com/[^)\s]+)\)", header)
                 if not number or not primary or number[1] != primary[1]:
                     continue
                 if primary[2] != f"https://github.com/macro-inc/macro/pull/{number[1]}":

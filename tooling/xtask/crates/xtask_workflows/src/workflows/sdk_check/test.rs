@@ -39,10 +39,13 @@ fn pr_package_checks_have_no_inherited_secrets_or_publishing_permissions() {
     )
     .expect("parsed PR workflow");
 
+    assert!(
+        pr["jobs"]["sdk"].is_mapping(),
+        "PR CI must define the SDK job"
+    );
     assert!(pr["jobs"]["sdk"]["secrets"].is_null());
     assert_eq!(
-        workflow["jobs"]["check-package"]["permissions"]["contents"],
-        "read"
+        workflow["jobs"]["check-package"]["permissions"],
+        serde_yaml::from_str::<serde_yaml::Value>("contents: read").expect("read-only permissions")
     );
-    assert!(workflow["jobs"]["check-package"]["permissions"]["id-token"].is_null());
 }
