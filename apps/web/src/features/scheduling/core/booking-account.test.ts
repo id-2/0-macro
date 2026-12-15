@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   type BookingAccount,
   bookingAccountIssue,
   bookingAccountLabel,
 } from './booking-account';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const PERSONAL: BookingAccount = {
   emailLinkId: 'personal',
@@ -60,6 +64,24 @@ describe('booking accounts', () => {
       bookingAccountIssue({ emailLinkId: 'work', googleMeet: false }, [
         PERSONAL,
         WORK,
+      ])
+    ).toBe(undefined);
+  });
+
+  it('refuses a video meeting on a primary built-in Rox account without video support', () => {
+    const roxPrimary: BookingAccount = {
+      emailLinkId: 'rox-personal',
+      emailAddress: 'alex@rox.one',
+      primary: true,
+      needsReconnect: false,
+      videoMeetings: false,
+    };
+    expect(
+      bookingAccountIssue({ emailLinkId: null, googleMeet: true }, [roxPrimary])
+    ).toMatch("can't add video meetings");
+    expect(
+      bookingAccountIssue({ emailLinkId: null, googleMeet: false }, [
+        roxPrimary,
       ])
     ).toBe(undefined);
   });

@@ -8,7 +8,7 @@ import tomllib
 
 # Use the repository's frontmatter parser rather than matching markers in prose.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "checks/checks/python"))
-from postmortem_files import FrontmatterError, REQUIRED, parse_frontmatter  # noqa: E402
+from postmortem_files import FrontmatterError, SOURCES, parse_frontmatter  # noqa: E402
 
 # Directories never traversed or modified by the rebrand engine.
 SKIP_DIRS: frozenset[str] = frozenset({
@@ -280,26 +280,57 @@ def map_crate_name(name: str) -> str:
 def rewrite_cargo_lock(text: str) -> str:
     """Rename only local package identities and their references; keep resolved dependencies."""
     packages = tomllib.loads(text).get("package", [])
-    renames = {
-        package["name"]: map_crate_name(package["name"])
-        for package in packages
-        if "source" not in package and map_crate_name(package["name"]) != package["name"]
-    }
-    if not renames:
+    local_names: dict[tuple[str, str], str] = {}
+    references: dict[str, str] = {}
+    for package in packages:
+        name, version = package["name"], package["version"]
+        renamed = map_crate_name(name)
+        if "source" in package or renamed == name:
+            continue
+        local_names[name, version] = renamed
+    if not local_names:
         return text
-    if any(package["name"] in renames and "source" in package for package in packages):
-        raise ValueError("Cannot safely rename a local crate that shares a name with an external package")
-    if any(package["name"] in renames.values() for package in packages):
+    renamed_targets = set(local_names.values())
+    if any(package["name"] in renamed_targets for package in packages):
         raise ValueError("Local crate rename target already exists in the lockfile")
-    identities = [(renames.get(package["name"], package["name"]), package["version"], package.get("source")) for package in packages]
+    identities = [
+        (
+            local_names.get((package["name"], package["version"]), package["name"])
+            if "source" not in package
+            else package["name"],
+            package["version"],
+            package.get("source"),
+        )
+        for package in packages
+    ]
     if len(set(identities)) != len(identities):
         raise ValueError("Local crate rename would duplicate a locked package")
-    names = "|".join(re.escape(name) for name in sorted(renames))
-    return re.sub(
-        rf'(?m)^((?:name = | )")({names})(?=[" ])',
-        lambda match: match.group(1) + renames[match.group(2)],
-        text,
-    )
+    for (name, version), renamed in local_names.items():
+        matches = [other for other in packages if other["name"] == name]
+        if len(matches) == 1:
+            references[name] = renamed
+        elif any(name in (other.get("dependencies") or []) for other in packages):
+            raise ValueError("Cannot safely rename an unqualified dependency on a local crate that shares a name with an external package")
+        references[f"{name} {version}"] = f"{renamed} {version}"
+
+    blocks = re.split(r"(?m)(?=^\[\[package\]\]\r?$)", text)
+    for index, package in enumerate(packages, 1):
+        block = blocks[index]
+        renamed = local_names.get((package["name"], package["version"]))
+        if "source" not in package and renamed:
+            block = re.sub(
+                r'(?m)^(name = ")[^"]+("\r?)$',
+                lambda match: f"{match[1]}{renamed}{match[2]}",
+                block,
+                count=1,
+            )
+        block = re.sub(
+            r'(?m)^( ")([^"\r\n]+)(",?\r?)$',
+            lambda match: f"{match[1]}{references.get(match[2], match[2])}{match[3]}",
+            block,
+        )
+        blocks[index] = block
+    return "".join(blocks)
 
 
 def is_imported_postmortem(text: str) -> bool:
@@ -308,22 +339,19 @@ def is_imported_postmortem(text: str) -> bool:
         metadata = parse_frontmatter(text)
     except FrontmatterError:
         return False
-    if not all(key in metadata for key in REQUIRED):
-        return False
-    if metadata.get("source") not in {"backfilled", "enriched"}:
+    if metadata.get("source") not in SOURCES:
         return False
     number = metadata.get("pr")
     if type(number) is not int or number <= 0:
         return False
     header = text.partition("\n---\n")[2].split("\n## ", 1)[0]
-    if len(re.findall(r"\[[^\]\n]+\]\([^\)\n]+\)", header)) != 1:
+    links = re.findall(r"\[[^\]\n]+\]\([^\)\n]+\)", header)
+    pull_urls = re.findall(r"https?://github\.com/[^/\s)]+/[^/\s)]+/pull/\d+", header, re.IGNORECASE)
+    primary_links = re.findall(r"(?m)^\[(?:PR\s+)?#(\d+)\]\((https://github\.com/[^)\s]+)\)", header)
+    if not primary_links or len(links) != len(primary_links) or len(pull_urls) != len(primary_links):
         return False
-    if len(re.findall(r"https?://github\.com/[^/\s)]+/[^/\s)]+/pull/\d+", header, re.IGNORECASE)) != 1:
-        return False
-    return re.search(
-        rf"(?m)^\[#{number}\]\(https://github\.com/macro-inc/macro/pull/{number}\)(?:[., ]|$)",
-        header,
-    ) is not None
+    expected_url = f"https://github.com/macro-inc/macro/pull/{number}"
+    return all(num == str(number) and url == expected_url for num, url in primary_links)
 
 
 IDENTIFIER_TOKEN_RE = re.compile(

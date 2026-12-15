@@ -4,6 +4,7 @@ import { AvailabilityPhoneTime } from '@app/features/calendar/availability/time-
 import { createCalendarSettingsControls } from '@app/features/calendar/components/CalendarSettingsDropdown';
 import { TurnOffCalendarDialog } from '@app/features/calendar/components/TurnOffCalendarDialog';
 import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
+import { workingHoursTimeOptions } from '@app/features/calendar/utils/working-hours';
 import { useCalendarTeamSettings } from '@app/features/calendar-team/calendar-team';
 import { calendarSharingOptions } from '@app/features/calendar-team/components/team-sharing-settings';
 import { t } from '@app/lib/i18n';
@@ -18,7 +19,7 @@ import {
   useSetAvailabilityCalendarMutation,
 } from '@queries/calendar/availability';
 import { Button, Layer } from '@ui';
-import { createSignal, For, Show } from 'solid-js';
+import { createMemo, createSignal, For, Show } from 'solid-js';
 import { MobileBusyCalendars } from './busy-calendars';
 import {
   CalendarSettingsButtonRow,
@@ -42,6 +43,9 @@ export function MobileCalendarSettingsPage(props: { onBack: () => void }) {
   const setBusy = useSetAvailabilityCalendarMutation();
   const [busyPage, setBusyPage] = createSignal(false);
   const [activeField, setActiveField] = createSignal<string>();
+  const workingHourChoices = createMemo(() =>
+    workingHoursTimeOptions(view.displaySettings.timeFormat)
+  );
   useAndroidBackNavigation(() => {
     if (!busyPage()) return false;
     setBusyPage(false);
@@ -84,6 +88,38 @@ export function MobileCalendarSettingsPage(props: { onBack: () => void }) {
                     checked={view.displaySettings.showWeekends}
                     onChange={controls.changeShowWeekends}
                   />
+                  <CalendarSettingsSwitch
+                    label={t('calendar.highlightWeekends')}
+                    checked={view.displaySettings.highlightWeekends}
+                    onChange={controls.changeHighlightWeekends}
+                  />
+                  <CalendarSettingsSwitch
+                    label={t('calendar.showWorkingHours')}
+                    checked={view.displaySettings.showWorkingHours}
+                    onChange={controls.changeShowWorkingHours}
+                  />
+                  <Show when={view.displaySettings.showWorkingHours}>
+                    <CalendarSettingsSelect
+                      label={t('calendar.workingHoursStart')}
+                      value={view.displaySettings.workingHoursStart}
+                      open={activeField() === 'working-hours-start'}
+                      onOpenChange={(open) =>
+                        setActiveField(open ? 'working-hours-start' : undefined)
+                      }
+                      options={workingHourChoices()}
+                      onChange={controls.changeWorkingHoursStart}
+                    />
+                    <CalendarSettingsSelect
+                      label={t('calendar.workingHoursEnd')}
+                      value={view.displaySettings.workingHoursEnd}
+                      open={activeField() === 'working-hours-end'}
+                      onOpenChange={(open) =>
+                        setActiveField(open ? 'working-hours-end' : undefined)
+                      }
+                      options={workingHourChoices()}
+                      onChange={controls.changeWorkingHoursEnd}
+                    />
+                  </Show>
                   <CalendarSettingsSelect
                     label={t('calendar.weekStartsOn')}
                     value={String(view.displaySettings.weekStartsOn)}

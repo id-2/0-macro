@@ -1214,3 +1214,415 @@ async fn a_failed_run_is_not_marked_stopped() {
     // An unstopped record leaves the field out, as older records do.
     assert!(records[0].result.get("stopped").is_none());
 }
+
+
+#[derive(Default)]
+struct SponsorshipTestState {
+    action: Option<ScheduledAction>,
+    records: Vec<crate::sponsorship::SponsorshipRecord>,
+    pause_calls: Vec<(Uuid, crate::sponsorship::SponsorshipPauseReason)>,
+    next_version: i64,
+    account_id: Option<Uuid>,
+    membership_generation: i64,
+    team_id: Option<Uuid>,
+    payer_eligible: bool,
+    spent_micro_usd: i64,
+}
+
+#[derive(Clone)]
+struct InMemorySponsorshipRepo {
+    state: Arc<Mutex<SponsorshipTestState>>,
+}
+
+impl InMemorySponsorshipRepo {
+    fn active(action: ScheduledAction) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(SponsorshipTestState {
+                action: Some(action),
+                next_version: 1,
+                membership_generation: 1,
+                payer_eligible: true,
+                ..SponsorshipTestState::default()
+            })),
+        }
+    }
+
+}
+
+impl crate::sponsorship::SponsorshipRepository for InMemorySponsorshipRepo {
+    fn resolve_payer_context<'a>(
+        &'a self,
+        owner: &'a RoxUserIdStr<'static>,
+        _action_id: Option<Uuid>,
+        _since: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> futures::future::BoxFuture<'a, Result<crate::sponsorship::PayerContext>> {
+        let state = self.state.lock().unwrap().clone();
+        let ctx = crate::sponsorship::PayerContext {
+            payer_user_id: owner.clone(),
+            payer_account_id: state.account_id,
+            membership_generation: state.membership_generation,
+            team_id: state.team_id,
+            payer_eligible: state.payer_eligible,
+            spent_micro_usd: state.spent_micro_usd,
+        };
+        Box::pin(async move { Ok(ctx) })
+    }
+
+    fn load_latest_for_action(
+        &self,
+        action_id: Uuid,
+    ) -> futures::future::BoxFuture<
+        '_,
+        Result<(
+            Option<ScheduledAction>,
+            Option<crate::sponsorship::SponsorshipRecord>,
+        )>,
+    > {
+        let state = self.state.lock().unwrap();
+        let action = state.action.clone().filter(|a| a.id == Some(action_id));
+        let latest = state
+            .records
+            .iter()
+            .rev()
+            .find(|r| r.action_id == action_id)
+            .cloned();
+        Box::pin(async move { Ok((action, latest)) })
+    }
+
+    fn insert_confirmed_consent(
+        &self,
+        consent: crate::sponsorship::NewSponsorshipConsent,
+    ) -> futures::future::BoxFuture<'_, Result<crate::sponsorship::SponsorshipRecord>> {
+        let mut state = self.state.lock().unwrap();
+        let version = state.next_version;
+        state.next_version += 1;
+        for rec in state
+            .records
+            .iter_mut()
+            .filter(|r| r.action_id == consent.action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
+        {
+            rec.status = crate::sponsorship::SponsorshipStatus::Superseded;
+        }
+        let record = crate::sponsorship::SponsorshipRecord {
+            action_id: consent.action_id,
+            terms_version: version,
+            configuration_revision: consent.configuration_revision,
+            scope_digest: consent.scope_digest,
+            terms_digest: consent.terms_digest,
+            job_name: consent.job_name,
+            actions_snapshot: consent.actions_snapshot,
+            trigger_snapshot: consent.trigger_snapshot,
+            payer_user_id: consent.payer_user_id,
+            payer_account_id: consent.payer_account_id,
+            membership_generation: consent.membership_generation,
+            team_id: consent.team_id,
+            term: consent.term,
+            ceiling_micro_usd: consent.ceiling_micro_usd,
+            status: crate::sponsorship::SponsorshipStatus::Confirmed,
+            pause_reason: None,
+            confirmed_at: Utc::now(),
+            revoked_at: None,
+        };
+        state.records.push(record.clone());
+        Box::pin(async move { Ok(record) })
+    }
+
+    fn pause_paid_runs(
+        &self,
+        action_id: Uuid,
+        reason: crate::sponsorship::SponsorshipPauseReason,
+    ) -> futures::future::BoxFuture<'_, Result<()>> {
+        let mut state = self.state.lock().unwrap();
+        state.pause_calls.push((action_id, reason));
+        if let Some(action) = state.action.as_mut().filter(|a| a.id == Some(action_id)) {
+            action.enabled = false;
+        }
+        if let Some(rec) = state
+            .records
+            .iter_mut()
+            .rev()
+            .find(|r| r.action_id == action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
+        {
+            rec.status = crate::sponsorship::SponsorshipStatus::Paused;
+            rec.pause_reason = Some(reason);
+        }
+        Box::pin(async { Ok(()) })
+    }
+
+    fn revoke_consent<'a>(
+        &'a self,
+        action_id: Uuid,
+        _revoked_by: &'a RoxUserIdStr<'static>,
+    ) -> futures::future::BoxFuture<'a, Result<Option<crate::sponsorship::SponsorshipRecord>>> {
+        let mut state = self.state.lock().unwrap();
+        if let Some(action) = state.action.as_mut().filter(|a| a.id == Some(action_id)) {
+            action.enabled = false;
+        }
+        let updated = state
+            .records
+            .iter_mut()
+            .rev()
+            .find(|r| {
+                r.action_id == action_id
+                    && r.status != crate::sponsorship::SponsorshipStatus::Superseded
+            })
+            .map(|rec| {
+                rec.status = crate::sponsorship::SponsorshipStatus::Revoked;
+                rec.pause_reason = Some(crate::sponsorship::SponsorshipPauseReason::ConsentRevoked);
+                rec.revoked_at = Some(Utc::now());
+                rec.clone()
+            });
+        Box::pin(async move { Ok(updated) })
+    }
+}
+
+impl Clone for SponsorshipTestState {
+    fn clone(&self) -> Self {
+        Self {
+            action: self.action.clone(),
+            records: self.records.clone(),
+            pause_calls: self.pause_calls.clone(),
+            next_version: self.next_version,
+            account_id: self.account_id,
+            membership_generation: self.membership_generation,
+            team_id: self.team_id,
+            payer_eligible: self.payer_eligible,
+            spent_micro_usd: self.spent_micro_usd,
+        }
+    }
+}
+
+struct PrepareHookRunner {
+    preparations: AtomicUsize,
+    calls: AtomicUsize,
+    on_prepare: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl PrepareHookRunner {
+    fn with_hook(hook: impl FnOnce() + Send + 'static) -> Self {
+        Self {
+            preparations: AtomicUsize::new(0),
+            calls: AtomicUsize::new(0),
+            on_prepare: Mutex::new(Some(Box::new(hook))),
+        }
+    }
+}
+
+impl ScheduledAgentRunner for PrepareHookRunner {
+    async fn prepare(&self, _: &ScheduledAction, handle: &mut ExecutionHandle) -> Result<()> {
+        self.preparations.fetch_add(1, Ordering::SeqCst);
+        handle.resource = Some(ExecutionResource {
+            resource_type: ExecutionResourceType::Chat,
+            id: "run-chat".into(),
+        });
+        if let Some(hook) = self.on_prepare.lock().unwrap().take() {
+            hook();
+        }
+        Ok(())
+    }
+
+    async fn cancel(&self, _: &ScheduledAction, _: &ExecutionHandle) -> Result<()> {
+        Ok(())
+    }
+
+    async fn run(
+        &self,
+        _: &ScheduledAction,
+        _: &mut ExecutionHandle,
+        _: RoutineRun<'_>,
+    ) -> Result<()> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn modifying_paid_action_after_queueing_without_changing_job_id_denies_send_even_with_active_membership() {
+    let queued = action();
+    let job_id = queued.id.unwrap();
+    let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    gate.confirm_current_test_helper(&queued).await;
+
+    let repo_hook = Arc::clone(&repo);
+    let runner = Arc::new(PrepareHookRunner::with_hook(move || {
+        let mut state = repo_hook.state.lock().unwrap();
+        assert!(state.payer_eligible);
+        let live = state.action.as_mut().unwrap();
+        // Same job_id, active membership unchanged, paid task modified after queueing.
+        assert_eq!(live.id, Some(job_id));
+        live.task = json!({"model": "test", "prompt": "system", "user_prompt": "mutated-in-flight"});
+    }));
+
+    let exec_repo = Arc::new(Repo::default());
+    let executor = InProcessExecutor::new(
+        Arc::clone(&exec_repo),
+        Arc::clone(&runner),
+        Arc::new(Live::default()),
+        TaskTracker::new(),
+        CancellationToken::new(),
+    )
+    .with_sponsorship(gate.clone());
+
+    // Queue start & preparation succeed before the in-flight modification happens.
+    let progress = executor.execute_action(queued.clone()).await.unwrap();
+    assert_eq!(progress.action_id, job_id);
+    executor.tracker.close();
+    tokio::time::timeout(Duration::from_secs(1), executor.tracker.wait())
+        .await
+        .unwrap();
+
+    // Paid send MUST NOT execute under the old consent even with active membership.
+    assert_eq!(runner.preparations.load(Ordering::SeqCst), 1);
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 0);
+
+    let records = exec_repo.records.lock().unwrap();
+    assert_eq!(records.len(), 1);
+    assert!(!records[0].is_success);
+    assert_eq!(
+        records[0].result["error"],
+        crate::sponsorship::SponsorshipPauseReason::ScopeChanged.message()
+    );
+
+    use crate::sponsorship::ScheduledSponsorshipGate;
+    let view = gate.view_sponsorship(&queued).await.unwrap();
+    assert_eq!(
+        view.pause_reason,
+        Some(crate::sponsorship::SponsorshipPauseReason::ScopeChanged)
+    );
+    assert_eq!(view.status, crate::sponsorship::SponsorshipStatus::Paused);
+}
+
+#[tokio::test]
+async fn revoking_consent_after_queueing_blocks_paid_send_and_exposes_pause_reason() {
+    let queued = action();
+    let job_id = queued.id.unwrap();
+    let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    gate.confirm_current_test_helper(&queued).await;
+
+    let repo_hook = Arc::clone(&repo);
+    let runner = Arc::new(PrepareHookRunner::with_hook(move || {
+        use crate::sponsorship::SponsorshipRepository;
+        let owner = RoxUserIdStr::parse_from_str(USER).unwrap();
+        let mut state = repo_hook.state.lock().unwrap();
+        if let Some(rec) = state
+            .records
+            .iter_mut()
+            .rev()
+            .find(|r| r.action_id == job_id)
+        {
+            rec.status = crate::sponsorship::SponsorshipStatus::Revoked;
+            rec.pause_reason = Some(crate::sponsorship::SponsorshipPauseReason::ConsentRevoked);
+            rec.revoked_at = Some(Utc::now());
+        }
+        let _ = (&owner, &<InMemorySponsorshipRepo as SponsorshipRepository>::revoke_consent);
+    }));
+
+    let exec_repo = Arc::new(Repo::default());
+    let executor = InProcessExecutor::new(
+        Arc::clone(&exec_repo),
+        Arc::clone(&runner),
+        Arc::new(Live::default()),
+        TaskTracker::new(),
+        CancellationToken::new(),
+    )
+    .with_sponsorship(gate.clone());
+
+    executor.execute_action(queued.clone()).await.unwrap();
+    executor.tracker.close();
+    tokio::time::timeout(Duration::from_secs(1), executor.tracker.wait())
+        .await
+        .unwrap();
+
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 0);
+    let records = exec_repo.records.lock().unwrap();
+    assert_eq!(records.len(), 1);
+    assert!(!records[0].is_success);
+    assert_eq!(
+        records[0].result["error"],
+        crate::sponsorship::SponsorshipPauseReason::ConsentRevoked.message()
+    );
+
+    use crate::sponsorship::ScheduledSponsorshipGate;
+    let view = gate.view_sponsorship(&queued).await.unwrap();
+    assert_eq!(view.status, crate::sponsorship::SponsorshipStatus::Revoked);
+    assert_eq!(
+        view.pause_reason,
+        Some(crate::sponsorship::SponsorshipPauseReason::ConsentRevoked)
+    );
+
+    // Event runs also see revocation before send and fail without calling runner.
+    let mut ev = event_run();
+    repo.state.lock().unwrap().action = Some(ev.action.clone());
+    gate.confirm_current_test_helper(&ev.action).await;
+    gate.revoke_sponsorship(
+        &ev.action,
+        ev.action.owner_user().unwrap(),
+        crate::sponsorship::RevokeSponsorshipRequest::default(),
+    )
+    .await
+    .unwrap();
+    ev.run.pending.action_id = ev.action.id.unwrap();
+    let ev_result = executor.execute(&ev, std::future::pending()).await;
+    assert_eq!(ev_result.outcome, EventRunOutcome::Failed);
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn legacy_unconfirmed_expired_and_membership_changed_schedules_pause_paid_runs() {
+    let legacy = action();
+    let repo = Arc::new(InMemorySponsorshipRepo::active(legacy.clone()));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let runner = Arc::new(PrepareHookRunner::with_hook(|| {}));
+    let exec_repo = Arc::new(Repo::default());
+    let executor = InProcessExecutor::new(
+        Arc::clone(&exec_repo),
+        Arc::clone(&runner),
+        Arc::new(Live::default()),
+        TaskTracker::new(),
+        CancellationToken::new(),
+    )
+    .with_sponsorship(gate.clone());
+
+    let err = executor.execute_action(legacy.clone()).await.unwrap_err();
+    assert_eq!(
+        err.downcast_ref::<crate::sponsorship::SponsorshipDenied>()
+            .map(|d| d.reason),
+        Some(crate::sponsorship::SponsorshipPauseReason::MissingConsent)
+    );
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 0);
+
+    // Confirm and then bump membership_generation -> queue start pauses with MembershipChanged.
+    gate.confirm_current_test_helper(&legacy).await;
+    repo.state.lock().unwrap().membership_generation = 2;
+    let err = executor.execute_action(legacy.clone()).await.unwrap_err();
+    assert_eq!(
+        err.downcast_ref::<crate::sponsorship::SponsorshipDenied>()
+            .map(|d| d.reason),
+        Some(crate::sponsorship::SponsorshipPauseReason::MembershipChanged)
+    );
+    use crate::sponsorship::ScheduledSponsorshipGate;
+    let view = gate.view_sponsorship(&legacy).await.unwrap();
+    assert_eq!(
+        view.pause_reason,
+        Some(crate::sponsorship::SponsorshipPauseReason::MembershipChanged)
+    );
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 0);
+}
+
+impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
+    async fn confirm_current_test_helper(&self, action: &ScheduledAction) {
+        use crate::sponsorship::ScheduledSponsorshipGate;
+        self.confirm_sponsorship(
+            action,
+            action.owner_user().unwrap(),
+            crate::sponsorship::ConfirmSponsorshipRequest {
+                ceiling_micro_usd: 5_000_000,
+                ends_at: None,
+            },
+        )
+        .await
+        .unwrap();
+    }
+}

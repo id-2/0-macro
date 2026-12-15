@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT note FROM ai_credit_ledger WHERE stripe_reference = 'in_lost'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "note",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "80ae5c348f735e833b060590dbb9b741fcbd51d071bdec407064cab8a5690854"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE storage_accounts SET deficit_bytes=GREATEST(0,used_bytes-quota_bytes+reserved_bytes),\n             version=version+1,updated_at=now() WHERE owner_kind='team' AND owner_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5a292075342416425995528ab4be98614214793bde4f896da4e0554a575232d5"
+}

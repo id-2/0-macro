@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"User\" SET \"organizationId\"=$1 WHERE email='first@example.org'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "57d2b346a22b82317fbf95763ded96cb73ca8acfcacd28caf7f7987ac0cbfcce"
+}

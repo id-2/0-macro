@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getInitialsFromName } from '@core/user/displayName';
 import { useSelectedFirst } from '@core/util/useSelectedFirst';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
@@ -55,7 +56,7 @@ function HostListbox(props: {
 
   return (
     <Combobox.Listbox<InsightHostOption>
-      aria-label="Hosts"
+      aria-label={t('scheduling.hosts')}
       class="min-h-0 max-h-60 overflow-y-auto overscroll-contain scrollbar-hidden"
       scrollToItem={(key) => {
         const index = [...(visibleItems?.() ?? [])].findIndex(
@@ -180,7 +181,7 @@ export function InsightsHostFilter(props: {
           as={Button}
           variant="secondary"
           ref={trigger}
-          aria-label="Filter hosts"
+          aria-label={t('scheduling.filterHosts')}
           tabIndex={0}
           onKeyDown={(event: KeyboardEvent) => {
             if (!['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key))
@@ -220,8 +221,8 @@ export function InsightsHostFilter(props: {
               <SearchIcon class="size-3.5 shrink-0 text-ink-muted" />
               <Combobox.Input
                 ref={search}
-                aria-label="Search hosts"
-                placeholder="Search hosts…"
+                aria-label={t('scheduling.searchHostsPlaceholder')}
+                placeholder={t('scheduling.searchHostsPlaceholder')}
                 class="min-w-0 flex-1 bg-transparent text-sm text-ink caret-accent outline-none placeholder:text-ink-placeholder"
               />
             </div>

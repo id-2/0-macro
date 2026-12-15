@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO domain_outbox(id,event_type,event_version,aggregate_id,payload)\n         VALUES ($1,'account.entitlement.changed',1,$2,\n                 jsonb_build_object('account_id',$2::uuid,'command_id',$1::uuid))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "35df2c71be8ce85967e1888450cfde865f3fa69ccac80c3fbe005b2a4d24b852"
+}

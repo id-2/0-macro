@@ -25,7 +25,7 @@ export function WhenMonth(props: WhenMonthProps) {
     required: true,
     fixedWeeks: true,
     get startOfWeek() {
-      return props.weekStartsOn ?? 0;
+      return props.weekStartsOn ?? 1;
     },
     get initialMonth() {
       return props.value;

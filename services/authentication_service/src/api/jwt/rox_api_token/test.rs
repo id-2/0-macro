@@ -52,14 +52,17 @@ impl FromRef<State> for RoxAuthorizationState<AuthorizationService> {
 /// before the profile lookup, so an admitted one fails on the connection.
 fn router() -> Router {
     let db = PgPool::connect_lazy("postgres://nobody@127.0.0.1:1/none").unwrap();
+    let jwt_args = JwtValidationArgs::testing_macro_token("fixture", PUBLIC);
     let authorization = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
-        RoxAuthJwtValidator::new(JwtValidationArgs::testing_macro_token("fixture", PUBLIC)),
+        RoxAuthJwtValidator::new(jwt_args.clone()),
         InternalAuthConfig {
             api_key: "test-internal-key".to_owned(),
             default_user_id: None,
         },
         rox_authorization_core::ports::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
+        jwt_args,
+        db.clone(),
     )));
     Router::new()
         .route("/jwt/rox_api_token", get(handler))

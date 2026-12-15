@@ -65,6 +65,17 @@ local development guide. Every rule below is required for a production rollout.
   proxied `CNAME` `app.rox.one` → `rox-one-app.cfargotunnel.com`.
 - Cloudflare terminates TLS. The origin Caddy uses the tunnel's `noTLSVerify`
   origin request; do not expose an origin certificate or open 80/443.
+- Preserve the public `Host: app.rox.one` through the tunnel. Do not set
+  `httpHostHeader` to a loopback hostname. The generated local proxy applies
+  its permissive development CORS only to requests addressed to `localhost`,
+  `*.localhost`, `127.0.0.1`, or `::1`. Public hostnames must retain the upstream
+  services' origin allowlist and preflight handling. The public web app uses
+  the same origin as its API. Native clients use `tauri://localhost`,
+  `http://tauri.localhost`, or `https://tauri.localhost` depending on platform.
+  The sync worker has a separate origin allowlist and must accept these native
+  origins before removing the old public proxy overlay. Its local upstream
+  origin normalization is limited to loopback and same-origin requests;
+  unrelated public origins must reach the worker unchanged and be rejected.
 - If the tunnel must be recreated: create it in the **same Cloudflare account as
   the authoritative `rox.one` zone**, set the ingress above, point the CNAME at
   it, and install the tunnel token on the host with
@@ -135,8 +146,11 @@ local development guide. Every rule below is required for a production rollout.
 - The build currently emits the mark URL as `/approx-mark.png`; the deployed
   static root must contain both `/rox-mark.png` and `/approx-mark.png` aliases.
   The Caddyfile must serve both root paths from `/srv/frontend`.
-- The app build must keep `import.meta.env.DEV` true for the local auto-code
-  login. The required build command is in §10.
+- The current self-hosted build uses development routing; the required build
+  command is in §10. This does not authorize returning login codes to a public
+  client. Keep the authentication service's default `rate_limit` feature and
+  omit `return_passwordless_code` and `no_rate_limit` from a public build.
+  Frontend build mode alone does not prove which backend features are running.
 
 ## 9. Local-stack prerequisites
 
@@ -279,6 +293,23 @@ Do not restart services as part of a frontend-only release. After an authorized
 service change, verify its health and user flow separately. Purge only when
 stale edge bytes are actually observed, then repeat verification.
 
+For this CORS change, first rebuild and restart every public Rust service that
+uses `rox_cors` so its compiled allowlist includes the HTTPS Tauri origin;
+rebuilding only authentication and the harness is insufficient. Preserve the
+production feature selection described above. If a service overrides
+`ALLOWED_ORIGINS`, review that explicit allowlist too: changing the defaults
+does not override it. Also rebuild and update the sync and AI-editing worker
+images with their native origin allowlists before updating the proxy; retain
+the persistent `sync_state` volume. Do not restart an old image and assume its
+compiled worker changed. AI editing uses a document grant in the request body,
+so it grants CORS to known origins without enabling credentialed CORS.
+For a proxy policy change, review the diff of the generated Caddyfile against
+the version mounted by the running proxy, validate it with that Caddy version,
+and retain a copy for rollback. Update only the proxy configuration and reload
+or restart that service. Do not run `run_local` to apply a production CORS fix;
+it can rebuild unrelated services and enable development authentication
+features. Updating source alone does not update an already generated Caddyfile.
+
 ## 11. Required verification
 
 `verify` checks the public index, manifest, version, entry module, cache
@@ -301,6 +332,24 @@ normal browser, open the public manifest and confirm its full SHA/build, then
 run the task's acceptance scenario against that same version. Record real
 platforms, actual outcomes, and untested cases in the task. A restored snapshot
 must pass public and user-flow verification as well.
+
+Verify CORS with an unauthenticated health request and no cookies:
+
+```sh
+curl -fsS -D - -o /dev/null \
+  -H 'Origin: https://example.invalid' https://app.rox.one/auth/health
+curl -fsS -D - -o /dev/null -X OPTIONS \
+  -H 'Origin: https://example.invalid' \
+  -H 'Access-Control-Request-Method: GET' https://app.rox.one/auth/health
+```
+
+Neither response may grant credentialed cross-origin access to the unexpected
+origin. The origin service should omit `Access-Control-Allow-Origin` for it;
+an edge containment that only removes `Access-Control-Allow-Credentials` is
+temporary and does not replace the proxy fix. Repeat with the public web origin
+and all three native origins above and confirm the expected exact
+`Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials: true`.
+Health success alone verifies neither a login session nor database readiness.
 
 Then in a browser with a fresh account:
 1. Login screens are English; email code flow opens.

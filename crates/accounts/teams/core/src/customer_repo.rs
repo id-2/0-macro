@@ -17,6 +17,14 @@ pub trait CustomerRepository<Provider: stripe_provider::StripeTypes>:
     /// Keeps one team's billing reconciliation and seat changes serialized across replicas.
     /// Dropping the guard releases the lock, including on errors or cancellation.
     type TeamBillingGuard: Send;
+    /// Serializes live admission and compensation for one profile, without a
+    /// transaction crossing provider calls. A dropped guard must release it.
+    type MemberAdmissionGuard: Send;
+    /// Acquire before starting a compensatable admission for this profile.
+    fn lock_member_admission(
+        &self,
+        user: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<Self::MemberAdmissionGuard, CustomerError>> + Send;
 
     /// Acquire before reading or changing effective membership plans or renewal facts.
     fn lock_team_billing(

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scheduled_action_draft SET created_at = now() - $2::text::interval, finished_at = now() - $3::text::interval WHERE session_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f622a3265f258b8f1e2d19d1f10b920cd76a97a1faffdcd2aec6d58f9e604260"
+}

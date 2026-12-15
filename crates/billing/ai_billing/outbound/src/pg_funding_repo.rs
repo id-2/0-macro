@@ -112,6 +112,11 @@ async fn read_period(
     seat: &str,
     at: DateTime<Utc>,
 ) -> FinancialResult<Option<FundingPeriod>> {
+    // A seat holds at most one period per instant, except during an R24
+    // personal transition: the successor (payer = seat) overlaps the tail of
+    // the open team-paid period, which stays immutable for history. Prefer
+    // the successor so new managed holds and postings land on the member's
+    // personal account; the team row still answers for earlier instants.
     let row = sqlx::query!(
         "SELECT user_id, payer_id, subscription_id, period_start, period_end, policy FROM ai_billing_usage_period
          WHERE user_id = $1 AND period_start <= $2 AND period_end > $2
@@ -124,7 +129,8 @@ async fn read_period(
                        AND NOT EXISTS (SELECT 1 FROM ai_billing_plan_change AS earlier
                            WHERE earlier.user_id = reset.user_id AND earlier.period_start = reset.period_start
                              AND earlier.changed_at < reset.changed_at))
-         )",
+         )
+         ORDER BY CASE WHEN payer_id = user_id THEN 0 ELSE 1 END, period_start DESC LIMIT 1",
         seat, at,
     ).fetch_optional(conn).await.map_err(infrastructure_error)?;
     row.map(|r| {
@@ -299,11 +305,17 @@ impl FundingRepo for PgFundingRepo {
                 if read_period(&mut tx, period.seat.as_ref(), period.period.start)
                     .await?
                     .as_ref()
-                    != Some(&period)
+                    == Some(&period)
                 {
+                    return Ok(());
+                }
+                // An R24 personal transition overlaps the open team period by
+                // design; anything else overlapping stays denied. The successor
+                // falls through to the insert below; the team row is never
+                // updated.
+                if !is_personal_successor(&mut tx, &period).await? {
                     return Err(FinancialError::FundingDenied);
                 }
-                return Ok(());
             }
             let policy = match period.policy {
                 UsagePolicy::Legacy => "legacy",
@@ -523,6 +535,50 @@ impl FundingRepo for PgFundingRepo {
             Ok(())
         })
     }
+}
+
+/// Whether `period` is an R24 personal transition: the seat's own account
+/// (`payer == seat`) taking over new managed operations from an open
+/// team-paid period, anchored strictly after that period's start. The table
+/// key is `(user_id, period_start)`, so the same start with a different
+/// payer is a contradictory binding, not a transition. The team row stays
+/// immutable for history and keeps answering for earlier instants; genuine
+/// overlaps — backdated starts, another personal row on the seat, a Legacy
+/// policy, or any non-team overlap — stay denied. Only a managed
+/// `PublicAllowanceV1` successor can take over a team period.
+async fn is_personal_successor(
+    conn: &mut PgConnection,
+    period: &FundingPeriod,
+) -> FinancialResult<bool> {
+    if period.payer.as_ref() != period.seat.as_ref()
+        || period.policy != UsagePolicy::PublicAllowanceV1
+    {
+        return Ok(false);
+    }
+    // The row covering the successor's start must be the open team-paid
+    // period it takes over from: no backdating into team history.
+    let Some(current) = read_period(conn, period.seat.as_ref(), period.period.start).await?
+    else {
+        return Ok(false);
+    };
+    if current.payer.as_ref() == current.seat.as_ref()
+        || current.period.start >= period.period.start
+    {
+        return Ok(false);
+    }
+    // No second personal row may overlap the successor.
+    let personal_overlap = sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM ai_billing_usage_period
+           WHERE user_id = $1 AND payer_id = user_id
+             AND period_start < $3 AND period_end > $2) AS "exists!""#,
+        period.seat.as_ref(),
+        period.period.start,
+        period.period.end,
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(infrastructure_error)?;
+    Ok(!personal_overlap)
 }
 
 async fn reject(

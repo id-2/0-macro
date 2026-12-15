@@ -30,7 +30,6 @@ from urllib.error import HTTPError
 from urllib.parse import unquote, urlsplit
 
 from rox_automation import frontend_build, frontend_release, release
-
 from rox_automation.config import Config
 from rox_automation.deepwiki import DeepWikiClient, synthesize_task_spec
 from rox_automation.evidence import (
@@ -51,6 +50,7 @@ from rox_automation.security import (
 )
 from rox_automation.server import Orchestrator
 from rox_automation.state import AutomationStore
+from rox_automation.upstash import UpstashStatus
 from rox_automation.worker import WorktreeWorker, sanitize_branch_name
 
 
@@ -741,6 +741,159 @@ class IsolatedWorktreeTests(unittest.TestCase):
             lbl_names_2 = [l["name"] for l in fake_lin.issues[li2.id]["labels"]["nodes"]]
             self.assertIn("needs-human", lbl_names_2)
             self.assertIn("ready-for-agent", lbl_names_2)  # Guide 02 preserved existing label!
+
+
+class UpstashStatusTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.store = AutomationStore(":memory:")
+        self.addCleanup(self.store.close)
+        self.env = {
+            "ROX_AUTO_UPSTASH_INSTANCE": "dev-1",
+            "ROX_AUTO_UPSTASH_REST_URL": "https://example.upstash.io/",
+            "ROX_AUTO_UPSTASH_REST_TOKEN": "sample-secret",
+        }
+
+    def test_explicit_opt_in_and_secret_isolation(self) -> None:
+        shared = dict(self.env, ROX_AUTO_UPSTASH_INSTANCE="")
+        self.assertIsNone(UpstashStatus.from_env(shared))
+        self.assertNotIn("ROX_AUTO_UPSTASH_REST_TOKEN", shared)
+        status = UpstashStatus.from_env(self.env)
+        self.assertIsNotNone(status)
+        self.assertNotIn("sample-secret", repr(status))
+        self.assertNotIn("ROX_AUTO_UPSTASH_REST_TOKEN", self.env)
+
+    def test_bad_settings_fail_before_network_access(self) -> None:
+        for key, value in [
+            ("ROX_AUTO_UPSTASH_INSTANCE", "dev:*"),
+            ("ROX_AUTO_UPSTASH_REST_URL", "http://example.upstash.io"),
+            ("ROX_AUTO_UPSTASH_REST_URL", "https://example.upstash.io.example.com"),
+            ("ROX_AUTO_UPSTASH_REST_URL", "https://example.upstash.io/other"),
+            ("ROX_AUTO_UPSTASH_REST_URL", "https://-.upstash.io"),
+            ("ROX_AUTO_UPSTASH_REST_URL", "https://" + "a" * 64 + ".upstash.io"),
+            ("ROX_AUTO_UPSTASH_REST_TOKEN", ""),
+            ("ROX_AUTO_UPSTASH_REST_TOKEN", "invalid\r\nheader"),
+        ]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                UpstashStatus.from_env({**self.env, key: value})
+
+    def test_one_expiring_write_contains_only_queue_counts_and_state(self) -> None:
+        status = UpstashStatus.from_env(self.env)
+        assert status is not None
+        self.store.upsert_task(canonical_key="private-task", source="test")
+        self.store.upsert_task(canonical_key="second-task", source="test")
+        self.assertTrue(self.store.try_claim_execution("private-task", "worker", 1))
+        self.store.upsert_task(canonical_key="third-task", source="test", status="needs_human")
+        with patch("rox_automation.upstash.HTTPSConnection") as connect:
+            conn = connect.return_value
+            response = conn.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b'{"result":"OK"}'
+            self.assertTrue(status.publish(self.store, paused=True))
+            connect.assert_called_once_with("example.upstash.io", timeout=3)
+            conn.request.assert_called_once()
+            method, path, body, headers = conn.request.call_args.args
+            self.assertEqual((method, path), ("POST", "/"))
+            self.assertEqual(headers["Authorization"], "Bearer sample-secret")
+            command, key, value, expire, ttl = json.loads(body)
+            self.assertEqual((command, key, expire, ttl), ("SET", "rox:automation:v1:dev-1", "EX", 180))
+            snapshot = json.loads(value)
+            self.assertGreater(snapshot.pop("observed_at"), 0)
+            self.assertEqual(snapshot, {
+                "paused": True, "queued": 1, "active_workers": 1, "needs_human": 1,
+                "in_review": 0, "expired_leases": 0,
+            })
+            conn.close.assert_called_once()
+
+    def test_expired_worker_is_visible_until_reclaimed(self) -> None:
+        status = UpstashStatus.from_env(self.env)
+        assert status is not None
+        self.store.upsert_task(canonical_key="task", source="test")
+        self.assertTrue(self.store.try_claim_execution("task", "old", 1, lease_seconds=0))
+        with patch("rox_automation.upstash.HTTPSConnection") as connect:
+            conn = connect.return_value
+            response = conn.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b'{"result":"OK"}'
+            self.assertTrue(status.publish(self.store, paused=False))
+            first = json.loads(json.loads(conn.request.call_args.args[2])[2])
+            self.assertEqual((first["active_workers"], first["expired_leases"]), (0, 1))
+            self.assertTrue(self.store.try_claim_execution("task", "new", 1))
+            self.assertTrue(status.publish(self.store, paused=False))
+            second = json.loads(json.loads(conn.request.call_args.args[2])[2])
+            self.assertEqual((second["active_workers"], second["expired_leases"]), (1, 0))
+
+    def test_shutdown_waits_for_publisher_before_closing_sqlite(self) -> None:
+        import threading
+        from rox_automation.server import run_server
+
+        entered = threading.Event()
+        order = []
+
+        def finish_round(store: AutomationStore, paused: bool, stop: threading.Event) -> None:
+            entered.set()
+            if stop.wait(timeout=3):
+                store.stats()
+                order.append("publisher stopped")
+
+        with (
+            patch.dict("os.environ", self.env, clear=True),
+            patch("rox_automation.server.signal.signal"),
+            patch("rox_automation.server.ThreadingHTTPServer") as http,
+            patch("rox_automation.server.Orchestrator") as factory,
+            patch.object(UpstashStatus, "run", side_effect=finish_round),
+            patch.object(self.store, "close", side_effect=lambda: order.append("store closed")),
+        ):
+            factory.return_value.store = self.store
+            factory.return_value.stop_event = threading.Event()
+            http.return_value.serve_forever.side_effect = lambda: self.assertTrue(entered.wait(timeout=3))
+            run_server()
+        self.assertEqual(order, ["publisher stopped", "store closed"])
+
+    def test_stalled_publisher_cannot_hold_shutdown_indefinitely(self) -> None:
+        from rox_automation.server import run_server
+
+        with (
+            patch.dict("os.environ", self.env, clear=True),
+            patch("rox_automation.server.signal.signal"),
+            patch("rox_automation.server.ThreadingHTTPServer"),
+            patch("rox_automation.server.Orchestrator") as factory,
+            patch("rox_automation.server.threading.Thread") as thread,
+            self.assertLogs("rox_automation.server", level="WARNING"),
+        ):
+            thread.return_value.is_alive.return_value = True
+            run_server()
+            thread.return_value.join.assert_called_once_with(timeout=5)
+            factory.return_value.store.close.assert_called_once()
+
+    def test_failure_is_isolated_and_next_round_recovers(self) -> None:
+        status = UpstashStatus.from_env(self.env)
+        assert status is not None
+        with patch("rox_automation.upstash.HTTPSConnection") as connect:
+            conn = connect.return_value
+            response = conn.getresponse.return_value
+            for code, body in [(307, b""), (401, b""), (200, b'{"error":"sample-secret"}'), (200, b"bad")]:
+                response.status = code
+                response.read.return_value = body
+                with self.assertLogs("rox_automation.upstash", level="WARNING") as logs:
+                    self.assertFalse(status.publish(self.store, paused=False))
+                self.assertEqual(len(logs.output), 1)
+                self.assertNotIn("sample-secret", str(logs.output))
+                self.assertIn(f"http={code}", str(logs.output))
+            conn.request.side_effect = TimeoutError("sample-secret")
+            with self.assertLogs("rox_automation.upstash", level="WARNING") as logs:
+                self.assertFalse(status.publish(self.store, paused=False))
+            self.assertEqual(len(logs.output), 1)
+            self.assertNotIn("sample-secret", str(logs.output))
+            conn.request.side_effect = None
+            response.read.return_value = b'{"result":"OK"}'
+            self.assertTrue(status.publish(self.store, paused=False))
+            self.assertEqual(conn.request.call_count, 6)
+            self.assertEqual(conn.close.call_count, 6)
+        self.store.close()
+        with self.assertLogs("rox_automation.upstash", level="WARNING") as logs:
+            self.assertFalse(status.publish(self.store, paused=False))
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("result=ProgrammingError", logs.output[0])
 
 
 class HttpEndpointTests(unittest.TestCase):

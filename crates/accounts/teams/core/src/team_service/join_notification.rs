@@ -14,7 +14,7 @@ use crate::{
     contacts_enqueuer::ContactsEnqueuer,
     crm_enqueuer::CrmEnqueuer,
     customer_repo::CustomerRepository,
-    join_notification::{LeasedTeamJoinNotification, TeamJoinOutbox},
+    join_notification::{AdmissionRecovery, LeasedTeamJoinNotification, TeamJoinOutbox},
     open_seat_release::OpenSeatRelease,
     owned_entity_cleanup::OwnedEntityCleanup,
     team_analytics::TeamAnalytics,
@@ -45,9 +45,10 @@ where
     /// Lease a bounded batch for the relay.
     pub fn claim_join_notifications(
         &self,
+        deliver_notifications: bool,
     ) -> impl Future<Output = Result<Vec<LeasedTeamJoinNotification>, crate::model::TeamError>> + Send
     {
-        self.team_repository.claim()
+        self.team_repository.claim(deliver_notifications)
     }
 
     /// Recover a held admission and deliver one claimed notification. An error
@@ -76,13 +77,35 @@ where
         claimed: LeasedTeamJoinNotification,
     ) -> Result<(), Report> {
         let join = &claimed.join;
-        let expired = chrono::Utc::now() - claimed.created_at > chrono::Duration::days(1);
         if !join.confirmed {
-            // Only the admission request can confirm its completion. Later
-            // billing and computer state cannot establish its own outcome.
-            if expired {
+            if let Some(recovery) = &join.recovery {
+                let _admission = self
+                    .customer_repository
+                    .lock_member_admission(&join.member_id)
+                    .await?;
+                if self.team_repository.can_resume(&claimed).await? {
+                    if let AdmissionRecovery::EndPersonalPlan(expected) = recovery {
+                        let customer = self
+                            .team_repository
+                            .get_stripe_customer_id(&join.member_id)
+                            .await?
+                            .filter(|customer| customer.as_ref() == expected.as_str())
+                            .ok_or_else(|| Report::new(std::io::Error::other(
+                                "the admission's original billing customer no longer matches the member",
+                            )))?;
+                        self.end_personal_plan(&customer).await?;
+                    }
+                    // This clears the exact fence and releases the notification
+                    // to a fresh lease; it never dispatches from a held claim.
+                    self.team_repository.confirm_member_join(join.id).await?;
+                } else {
+                    // A removed/replaced membership or a stale lease is not
+                    // permission to change billing or confirm another join.
+                    self.team_repository.acknowledge(&claimed).await?;
+                }
+            } else if chrono::Utc::now() - claimed.created_at > chrono::Duration::days(1) {
                 self.team_repository.park_unconfirmed(&claimed).await?;
-                tracing::warn!("parked an unconfirmed team join notification");
+                tracing::warn!("parked an unconfirmed team join notification without a recovery handoff");
             }
             return Ok(());
         }

@@ -1,4 +1,4 @@
-use gh_workflow::{Event, Job, Push, Run, Step, Workflow, WorkflowCall};
+use gh_workflow::{Event, Job, Level, Permissions, Push, Run, Step, Workflow, WorkflowCall};
 use xtask_paths::RepoGlob;
 
 use crate::workflows::actions::ActionsSetupNode;
@@ -41,6 +41,7 @@ fn check_package() -> Job {
         .timeout_minutes(10u32)
         .name("SDK Package Check")
         .runs_on("ubuntu-latest")
+        .permissions(Permissions::default().contents(Level::Read))
         .add_step(steps::checkout(false, false))
         .add_step(steps::setup_bun_action().bun_version(steps::SDK_BUN_VERSION))
         .add_step(ActionsSetupNode::new("Setup Node").node_version("24"))

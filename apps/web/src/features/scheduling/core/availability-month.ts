@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { dateWeekday, validAvailabilityDate } from './availability';
 import { shiftReportDate } from './insights';
 import type { TimeWindow } from './types';
@@ -42,7 +43,7 @@ export function availabilityDateRange(anchor: string, end: string): string[] {
 /** Spell out a date without shifting it into the viewer's time zone. */
 export function formatAvailabilityDate(date: string): string {
   if (!validAvailabilityDate(date)) return date;
-  return new Intl.DateTimeFormat('en', {
+  return new Intl.DateTimeFormat(formatLocale(), {
     dateStyle: 'full',
     timeZone: 'UTC',
   }).format(new Date(`${date}T00:00:00Z`));
@@ -60,7 +61,7 @@ export function formatAvailabilityDateRanges(dates: string[]): string {
   }
   const includeYear =
     new Set(selected.map((date) => date.slice(0, 4))).size > 1;
-  const format = new Intl.DateTimeFormat('en', {
+  const format = new Intl.DateTimeFormat(formatLocale(), {
     month: 'long',
     day: 'numeric',
     ...(includeYear ? { year: 'numeric' } : {}),
@@ -69,7 +70,9 @@ export function formatAvailabilityDateRanges(dates: string[]): string {
   const label = (date: string) => format.format(new Date(`${date}T00:00:00Z`));
   return ranges
     .map(({ start, end }) =>
-      start === end ? label(start) : `${label(start)} to ${label(end)}`
+      start === end
+        ? label(start)
+        : t('scheduling.toRange', { start: label(start), end: label(end) })
     )
     .join(', ');
 }
@@ -112,7 +115,8 @@ export function availabilityTimeLabel(
   window: TimeWindow,
   format: AvailabilityTimeFormat
 ): string {
-  if (window.start === '00:00' && window.end === '23:59') return 'All day';
+  if (window.start === '00:00' && window.end === '23:59')
+    return t('scheduling.allDay');
   return `${formatAvailabilityTime(window.start, format)}–${formatAvailabilityTime(window.end, format)}`;
 }
 

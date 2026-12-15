@@ -19,7 +19,7 @@ class RoxRebrandTests(unittest.TestCase):
                 'date: 2026-12-14\narea: "rebrand"\ncrates: []\n'
                 'paths:\n  - "apps/web/tauri/Cargo.lock"\nseverity: ci\nsource: "written"\n---\n\n'
                 '# Preserve compatibility\n\n'
-                '[#123](https://github.com/macro-inc/macro/pull/123).\n\n'
+                '[#123](https://github.com/id-2/0-macro/pull/123).\n\n'
                 '## Symptom\n\nThe historical field was `macro_user_id`; Cargo.lock used its old package name.\n\n'
                 '## Root cause\n\nThe body mentions source: backfilled; that is not its metadata.\n\n'
                 '## Fix\n\nRetain the deployed claim.\n\n'
@@ -32,7 +32,12 @@ class RoxRebrandTests(unittest.TestCase):
             unknown = year / "unclassified.md"
             unknown_text = '# Notes\n\nsource: backfilled\nHistorical `macro_user_id` and Cargo.lock.\n'
             unknown.write_text(unknown_text)
-            backfilled_text = authored_text.replace('source: "written"', 'source: backfilled')
+            backfilled_text = authored_text.replace(
+                'source: "written"', 'source: backfilled',
+            ).replace(
+                'https://github.com/id-2/0-macro/pull/123',
+                'https://github.com/macro-inc/macro/pull/123',
+            )
             imported = year / "2026-12-14-pr123-imported.md"
             imported.write_text(backfilled_text)
             enriched = year / "2026-12-14-pr123-enriched.md"
@@ -156,13 +161,174 @@ class RoxRebrandTests(unittest.TestCase):
             ):
                 with self.subTest(name=name, external=bool(source)):
                     original = (
-                        'version = 4\n[[package]]\nname = "macro_user_id"\nversion = "0.1.0"\n'
+                        'version = 4\n'
+                        '[[package]]\nname = "app"\nversion = "0.1.0"\ndependencies = [\n "macro_user_id",\n]\n'
+                        '[[package]]\nname = "macro_user_id"\nversion = "0.1.0"\n'
                         f'[[package]]\nname = "{name}"\nversion = "1.0.0"\n{source}'
                     )
                     lock.write_text(original)
                     with self.assertRaisesRegex(ValueError, reason):
                         run_engine(root)
                     self.assertEqual(lock.read_text(), original)
+
+    def test_rebrand_preserves_authored_postmortems_and_only_purges_upstream_records(self):
+        authored_canonical = '''---
+pr: 7
+source: written
+---
+
+# Fix package validation
+
+[#7](https://github.com/id-2/0-macro/pull/7).
+
+## Symptom
+
+The package validation failed.
+
+## Prior art
+
+- [#3](https://github.com/macro-inc/macro/pull/3).
+- [#4](https://github.com/macro-inc/macro/pull/4), merged 2026-12-08.
+'''
+        authored_prefixed = '''---
+pr: 58
+source: written
+---
+
+# Align trusted publishing and release reporting
+
+[PR #58](https://github.com/id-2/0-macro/pull/58).
+
+## Symptom
+
+The release summary reported an unconfirmed publish.
+'''
+        upstream_canonical = '''---
+pr: 3
+source: written
+---
+
+# Earlier package validation fix
+
+[#3](https://github.com/macro-inc/macro/pull/3).
+
+## Symptom
+
+An earlier package validation failed.
+'''
+        upstream_backfilled = '''---
+pr: 4
+source: backfilled
+---
+
+# Backfilled package validation fix
+
+[#4](https://github.com/macro-inc/macro/pull/4), merged 2026-12-08.
+
+## Symptom
+
+A backfilled package validation failed.
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            year = root / "postmortems" / "2026"
+            year.mkdir(parents=True)
+            current = year / "2026-12-14-pr7-package-validation.md"
+            prefixed = year / "2026-12-14-pr58-sdk-publishing-guards.md"
+            legacy = year / "2026-01-01-pr3-package-validation.md"
+            backfilled = year / "2026-12-08-pr4-package-validation.md"
+            unknown = year / "needs-review.md"
+            current.write_text(authored_canonical)
+            prefixed.write_text(authored_prefixed)
+            legacy.write_text(upstream_canonical)
+            backfilled.write_text(upstream_backfilled)
+            unknown.write_text("Provenance has not been established.\n")
+
+            self.assertEqual(run_engine(root, check_only=True)["moved_paths"], 2)
+            self.assertTrue(legacy.exists())
+            self.assertTrue(backfilled.exists())
+            self.assertEqual(run_engine(root, check_only=False)["moved_paths"], 2)
+            self.assertTrue(year.is_dir())
+            self.assertFalse(legacy.exists())
+            self.assertFalse(backfilled.exists())
+            self.assertEqual(current.read_text(), authored_canonical)
+            self.assertEqual(prefixed.read_text(), authored_prefixed)
+            self.assertEqual(unknown.read_text(), "Provenance has not been established.\n")
+            self.assertEqual(run_engine(root, check_only=True)["moved_paths"], 0)
+
+    def test_cargo_lock_preserves_external_packages_and_resolves_local_edges(self):
+        lock = '''# This file is automatically @generated by Cargo.
+version = 4
+
+[[package]]
+name = "app"
+version = "0.1.0"
+dependencies = [
+ "macro_bundle_updater_plugin",
+ "macro_user_id 0.1.0",
+ "macro_user_id 1.0.0",
+ "macro_auth 0.1.0",
+ "macro_auth 0.1.0 (git+https://example.com/macro_auth#abc)",
+ "proc-macro2",
+]
+
+[[package]]
+name = "macro_bundle_updater_plugin"
+version = "0.1.0"
+
+[[package]]
+name = "macro_user_id"
+version = "0.1.0"
+
+[[package]]
+name = "macro_auth"
+version = "0.1.0"
+
+[[package]]
+name = "macro_user_id"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "unchanged-registry-checksum"
+
+[[package]]
+name = "macro_auth"
+version = "0.1.0"
+source = "git+https://example.com/macro_auth#abc"
+
+[[package]]
+name = "proc-macro2"
+version = "1.0.100"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "unchanged-third-party-checksum"
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            native = root / "apps" / "web" / "tauri"
+            native.mkdir(parents=True)
+            path = native / "Cargo.lock"
+            path.write_text(lock)
+
+            self.assertEqual(run_engine(root, check_only=True)["rewritten_files"], 1)
+            self.assertEqual(path.read_text(), lock)
+            self.assertEqual(run_engine(root, check_only=False)["rewritten_files"], 1)
+            rewritten = path.read_text()
+            packages = tomllib.loads(rewritten)["package"]
+            self.assertEqual(packages[0]["dependencies"], [
+                "rox_bundle_updater_plugin",
+                "rox_user_id 0.1.0",
+                "macro_user_id 1.0.0",
+                "rox_auth 0.1.0",
+                "macro_auth 0.1.0 (git+https://example.com/macro_auth#abc)",
+                "proc-macro2",
+            ])
+            self.assertEqual(packages[1]["name"], "rox_bundle_updater_plugin")
+            self.assertEqual(packages[2]["name"], "rox_user_id")
+            self.assertEqual(packages[3]["name"], "rox_auth")
+            self.assertEqual(packages[4:], tomllib.loads(lock)["package"][4:])
+            self.assertTrue(rewritten.startswith(lock.split("[[package]]", 1)[0]))
+            self.assertEqual(run_engine(root, check_only=True)["rewritten_files"], 0)
+            self.assertEqual(run_engine(root, check_only=False)["rewritten_files"], 0)
+            self.assertEqual(path.read_text(), rewritten)
 
     def test_deep_rebrand_and_idempotency(self):
         with tempfile.TemporaryDirectory() as tmp:
