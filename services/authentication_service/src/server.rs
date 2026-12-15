@@ -1111,6 +1111,18 @@ async fn run_server() -> anyhow::Result<()> {
             rox_api_token_private_key.as_ref().to_string(),
         ),
     );
+    let ses_client = Arc::new(ses_client);
+    let invitation_delivery = tokio::spawn(crate::service::owner_directory::deliver_invitations(
+        db.clone(),
+        ses_client.clone(),
+        signup_policy.clone(),
+    ));
+    let team_invitation_delivery = tokio::spawn(
+        crate::service::owner_membership::deliver_team_invitations(
+            db.clone(),
+            notification_ingress_service.clone(),
+        ),
+    );
     let server_result = api::setup_and_serve(
         ApiContext {
             inbox_connections: Arc::new(email_core::inbox_entitlement::InboxConnectionService(
@@ -1139,7 +1151,7 @@ async fn run_server() -> anyhow::Result<()> {
             static_file_public_url,
             user_deletion,
             email_service_client: Arc::new(email_service_client),
-            ses_client: Arc::new(ses_client),
+            ses_client,
             notification_ingress_service,
             sqs_client,
             environment: config.environment,
@@ -1206,6 +1218,10 @@ async fn run_server() -> anyhow::Result<()> {
     )
     .await;
 
+    invitation_delivery.abort();
+    let _ = invitation_delivery.await;
+    team_invitation_delivery.abort();
+    let _ = team_invitation_delivery.await;
     grant_cleanup.abort();
     let _ = grant_cleanup.await;
     if let Some(worker) = team_join_notifications {

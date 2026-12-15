@@ -10,7 +10,6 @@ use rox_authorization_core::models::RoxUserAuthentication;
 use rox_authorization_inbound::{OptionalMacroAuthorizationExtractor, UserOnly};
 use rox_db_client::user::{account::AccountStatus, handles::HandleError};
 use rox_user_id::handle::MailboxHandle;
-use sqlx::Row;
 use tower_cookies::Cookies;
 use uuid::Uuid;
 
@@ -27,6 +26,7 @@ use crate::{
             ActivationError, CompleteRegistrationInput, PERSONAL_QUOTA_BYTES,
             complete_registration_in_tx,
         },
+        owner_directory::accept_invitation,
         webauthn::{
             self, AssertionInput, CHALLENGE_TTL_SECONDS, ChallengeCeremony, RegistrationInput,
             RegistrationSessionStore, WebAuthnConfig, WebAuthnError,
@@ -578,13 +578,82 @@ pub(in crate::api) async fn challenge(
         .into_response())
 }
 
-/// Verifies a WebAuthn registration ceremony per W3C §7.1, stores the verified
-/// COSE public key in PostgreSQL for an active account (or adds a 2nd+ passkey for
-/// an authenticated human session), and upgrades any held registration session into
-/// real session cookies.
-///
-/// Pending accounts MUST activate exclusively through transactional
-/// `POST /registration/complete` (`complete_registration_in_tx`).
+// This endpoint also completes first registration for clients that do not
+// submit a handle. Never redeem an invitation when adding a second Passkey.
+async fn activate_pending_registration(
+    conn: &mut sqlx::PgConnection,
+    account_id: Uuid,
+    email: &str,
+    auth: &PasskeyRegistrationAuth,
+) -> Result<(), Response> {
+    if !matches!(auth, PasskeyRegistrationAuth::RegistrationSession { .. }) {
+        return Err(text(StatusCode::UNAUTHORIZED, "registration session required"));
+    }
+    let database_error = |err| map_activation_error(ActivationError::Database(err));
+    let user = sqlx::query!(
+        "SELECT r.id, r.username FROM accounts a
+         JOIN account_user_links l ON l.account_id=a.id
+         JOIN rox_user r ON r.id=l.rox_user_id
+         WHERE a.id=$1 AND a.status='pending' AND lower(r.email)=$2
+           AND EXISTS(SELECT FROM webauthn_credentials w WHERE w.account_id=a.id AND w.revoked_at IS NULL)
+         ORDER BY l.is_primary DESC, l.created_at LIMIT 1 FOR UPDATE OF a,l,r",
+        account_id, email,
+    )
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(database_error)?
+    .ok_or_else(|| text(StatusCode::CONFLICT, "registration subject changed"))?;
+
+    if let Ok(handle) = MailboxHandle::parse_normalized(&user.username) {
+        complete_registration_in_tx(
+            conn,
+            &CompleteRegistrationInput {
+                account_id,
+                handle: handle.into_string(),
+                reservation_id: None,
+                rox_user_id: Some(user.id),
+            },
+        )
+        .await
+        .map_err(map_activation_error)?;
+    } else {
+        sqlx::query!(
+            "UPDATE accounts SET status='active', activated_at=coalesce(activated_at,now()) WHERE id=$1",
+            account_id,
+        )
+        .execute(&mut *conn)
+        .await
+        .map_err(database_error)?;
+        sqlx::query!(
+            "INSERT INTO public_profiles(owner_kind,owner_id) VALUES ('account',$1)
+             ON CONFLICT (owner_kind,owner_id) DO NOTHING",
+            account_id,
+        )
+        .execute(&mut *conn)
+        .await
+        .map_err(database_error)?;
+        sqlx::query!(
+            "INSERT INTO storage_accounts(owner_kind,owner_id,quota_bytes) VALUES ('account',$1,$2)
+             ON CONFLICT (owner_kind,owner_id) DO NOTHING",
+            account_id,
+            PERSONAL_QUOTA_BYTES,
+        )
+        .execute(&mut *conn)
+        .await
+        .map_err(database_error)?;
+    }
+    sqlx::query!(
+        "UPDATE rox_user SET signup_confirmed=TRUE WHERE id=$1 AND NOT signup_confirmed",
+        user.id,
+    )
+    .execute(&mut *conn)
+    .await
+    .map_err(database_error)?;
+    accept_invitation(conn, account_id, email).await.map_err(database_error)
+}
+
+/// Verifies registration, stores the Passkey and completes any pending
+/// activation in one transaction before issuing the held session cookies.
 #[utoipa::path(
     post,
     operation_id = "passkey_register",
@@ -626,8 +695,6 @@ pub(in crate::api) async fn register_passkey(
         PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id } => attempt_id,
     };
 
-    // Pending accounts must activate strictly through transactional `POST /registration/complete`
-    // (`complete_registration_in_tx`), never through this endpoint.
     let passkey_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &email)
         .await
         .map_err(map_webauthn_error)?;
@@ -658,6 +725,10 @@ pub(in crate::api) async fn register_passkey(
         .await?
         .ok_or_else(|| text(StatusCode::NOT_FOUND, "account not found"))?;
 
+    if challenge.account_id.is_some_and(|id| id != account_id) {
+        return Err(text(StatusCode::CONFLICT, "registration subject changed"));
+    }
+
     // Re-verify persisted status after resolve/ensure so suspended/closed accounts stay blocked.
     let refreshed_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &email)
         .await
@@ -682,114 +753,7 @@ pub(in crate::api) async fn register_passkey(
     .map_err(map_webauthn_error)?;
 
     if refreshed_state.status == Some(AccountStatus::Pending) {
-        let user_row = sqlx::query(
-            r#"
-            SELECT u.id, u.username
-            FROM account_user_links l
-            INNER JOIN rox_user u ON u.id = l.rox_user_id
-            WHERE l.account_id = $1
-            ORDER BY l.is_primary DESC, l.created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(account_id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-
-        let rox_user_id = match user_row {
-            Some(row) => {
-                let uid: Uuid = row
-                    .try_get("id")
-                    .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-                let username: String = row
-                    .try_get("username")
-                    .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-                Some((uid, username))
-            }
-            None => None,
-        };
-
-        if let Some((uid, ref username)) = rox_user_id
-            && let Ok(handle) = MailboxHandle::parse_normalized(username)
-        {
-            complete_registration_in_tx(
-                &mut tx,
-                &CompleteRegistrationInput {
-                    account_id,
-                    handle: handle.into_string(),
-                    reservation_id: None,
-                    rox_user_id: Some(uid),
-                },
-            )
-            .await
-            .map_err(map_activation_error)?;
-        } else {
-            sqlx::query(
-                r#"
-                UPDATE accounts
-                SET status = 'active',
-                    activated_at = COALESCE(activated_at, NOW())
-                WHERE id = $1
-                  AND status = 'pending'
-                "#,
-            )
-            .bind(account_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO public_profiles (
-                    owner_kind,
-                    owner_id,
-                    visibility,
-                    allow_indexing,
-                    show_rox_email,
-                    dm_policy
-                )
-                VALUES ('account', $1, 'private', FALSE, FALSE, 'requests')
-                ON CONFLICT (owner_kind, owner_id) DO NOTHING
-                "#,
-            )
-            .bind(account_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO storage_accounts (
-                    owner_kind,
-                    owner_id,
-                    quota_bytes
-                )
-                VALUES ('account', $1, $2)
-                ON CONFLICT (owner_kind, owner_id) DO NOTHING
-                "#,
-            )
-            .bind(account_id)
-            .bind(PERSONAL_QUOTA_BYTES)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-        }
-
-        if let Some((uid, _)) = rox_user_id {
-            sqlx::query(
-                r#"
-                UPDATE rox_user
-                SET signup_confirmed = TRUE
-                WHERE id = $1
-                  AND signup_confirmed = FALSE
-                "#,
-            )
-            .bind(uid)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-        }
+        activate_pending_registration(&mut tx, account_id, &email, &registration_auth).await?;
     }
 
     tx.commit()
@@ -944,6 +908,57 @@ pub(in crate::api) async fn assert_passkey(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn owner_directory_direct_passkey_registration_requires_verified_email_and_passkey(
+        db: sqlx::PgPool,
+    ) {
+        let mut tx = db.begin().await.unwrap();
+        let account = Uuid::now_v7();
+        let subject = Uuid::now_v7();
+        let email = "direct@example.org";
+        let profile = format!("macro|{email}");
+        sqlx::query!(
+            "INSERT INTO owner_invitations(invitation_id,command_id,created_by,email,display_name,
+                    plan_tier,ends_at,delivery_id,delivery_state,sent_at)
+             VALUES ($1,$2,$3,$4,'Direct','premium',now()+interval '1 month',$2,'sent',now())",
+            Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7(), email,
+        ).execute(&mut *tx).await.unwrap();
+        sqlx::query!("INSERT INTO accounts(id,status) VALUES ($1,'pending')", account)
+            .execute(&mut *tx).await.unwrap();
+        sqlx::query!(
+            "INSERT INTO rox_user(id,username,email,stripe_customer_id,signup_confirmed)
+             VALUES ($1,$2,$2,'cus_direct',false)", subject, email,
+        ).execute(&mut *tx).await.unwrap();
+        sqlx::query!(
+            r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#, profile, email, subject,
+        ).execute(&mut *tx).await.unwrap();
+        sqlx::query!(
+            "INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary)
+             VALUES ($1,$2,$3,true)", account, profile, subject,
+        ).execute(&mut *tx).await.unwrap();
+
+        let session = PasskeyRegistrationAuth::RegistrationSession { attempt_id: Uuid::now_v7() };
+        assert!(activate_pending_registration(&mut tx, account, email, &session).await.is_err());
+        sqlx::query!(
+            "INSERT INTO webauthn_credentials(id,account_id,credential_id,public_key_cose,sign_count)
+             VALUES ($1,$2,$3,$3,0)", Uuid::now_v7(), account, account.as_bytes().as_slice(),
+        ).execute(&mut *tx).await.unwrap();
+        let extra = PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id: None };
+        assert!(activate_pending_registration(&mut tx, account, email, &extra).await.is_err());
+        assert_eq!(sqlx::query_scalar!("SELECT status FROM accounts WHERE id=$1", account)
+            .fetch_one(&mut *tx).await.unwrap(), "pending");
+        activate_pending_registration(&mut tx, account, email, &session).await.unwrap();
+        let row = sqlx::query!(
+            r#"SELECT a.status, e.plan_tier AS "tier!", i.state
+               FROM accounts a JOIN owner_invitations i ON i.account_id=a.id
+               JOIN LATERAL owner_effective_entitlement(a.id, now()) e ON true
+               WHERE a.id=$1"#, account
+        ).fetch_one(&mut *tx).await.unwrap();
+        assert_eq!(row.status, "active");
+        assert_eq!(row.state, "accepted");
+        assert_eq!(row.tier, "premium");
+    }
 
     #[test]
     fn assert_passkey_request_requires_authenticator_data_and_signature() {

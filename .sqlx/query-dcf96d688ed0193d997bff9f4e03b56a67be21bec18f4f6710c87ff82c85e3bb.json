@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO public_profiles(owner_kind,owner_id,display_name,dm_policy) VALUES ('team',$1,$2,'nobody')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dcf96d688ed0193d997bff9f4e03b56a67be21bec18f4f6710c87ff82c85e3bb"
+}

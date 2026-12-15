@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_plan_assignments SET revoked_at=$3, revoke_command_id=$2\n                     WHERE assignment_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "11060b45b706486f8ac9287cba6bf31b613720e870ac4b8d3d4571322ed402cf"
+}

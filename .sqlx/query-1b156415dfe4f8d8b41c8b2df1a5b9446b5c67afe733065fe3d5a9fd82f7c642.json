@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH confirmed AS (\n                UPDATE team_join_notification_outbox\n                SET confirmed = true, available_at = now(), lease_id = NULL\n                WHERE id = $1 AND NOT confirmed\n                RETURNING id, team_id, member_id\n            )\n            UPDATE team_user m SET admission_id = NULL\n            FROM confirmed c\n            WHERE m.team_id = c.team_id AND m.user_id = c.member_id AND m.admission_id = c.id\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b156415dfe4f8d8b41c8b2df1a5b9446b5c67afe733065fe3d5a9fd82f7c642"
+}

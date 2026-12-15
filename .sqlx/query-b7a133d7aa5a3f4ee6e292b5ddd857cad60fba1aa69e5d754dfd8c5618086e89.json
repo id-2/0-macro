@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM agent_repo_clone_tokens t USING agent_repos r\n         WHERE t.agent_user_id=r.agent_user_id AND r.team_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b7a133d7aa5a3f4ee6e292b5ddd857cad60fba1aa69e5d754dfd8c5618086e89"
+}

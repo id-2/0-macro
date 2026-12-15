@@ -488,6 +488,10 @@ pub enum InferenceKeySummary {
 #[serde(rename_all = "camelCase")]
 pub struct OverviewSnapshot {
     pub account_id: String,
+    pub plan_tier: String,
+    pub plan_source: String,
+    pub plan_expires_at: Option<DateTime<Utc>>,
+    pub subscription_tier: String,
     pub display_name: String,
     pub handle: String,
     pub rox_email: String,
@@ -1007,19 +1011,20 @@ async fn load_overview_snapshot(
     db: &PgPool,
     caller: &AuthenticatedAccount,
 ) -> Result<OverviewSnapshot, CabinetError> {
-    let account_row = sqlx::query("SELECT status, plan_tier FROM accounts WHERE id = $1")
-        .bind(caller.account_id)
-        .fetch_optional(db)
-        .await
-        .map_err(|err| CabinetError::internal("failed to load account", err))?
-        .ok_or_else(|| CabinetError::not_found("account_not_found", "account not found"))?;
+    let account_row = sqlx::query!(
+        r#"SELECT a.status, e.plan_tier AS "plan_tier!", e.source AS "source!",
+                  e.expires_at AS "expires_at?", e.subscription_tier AS "subscription_tier!"
+           FROM accounts a JOIN LATERAL owner_effective_entitlement(a.id, now()) e ON true
+           WHERE a.id = $1"#,
+        caller.account_id,
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|err| CabinetError::internal("failed to load account", err))?
+    .ok_or_else(|| CabinetError::not_found("account_not_found", "account not found"))?;
 
-    let account_status: String = account_row
-        .try_get("status")
-        .map_err(|err| CabinetError::internal("invalid account row", err))?;
-    let plan_tier: String = account_row
-        .try_get("plan_tier")
-        .map_err(|err| CabinetError::internal("invalid account row", err))?;
+    let account_status = account_row.status;
+    let plan_tier = account_row.plan_tier;
 
     let handle = load_account_handle(db, caller.account_id).await?;
     let rox_email = if handle.is_empty() {
@@ -1125,6 +1130,10 @@ async fn load_overview_snapshot(
 
     Ok(OverviewSnapshot {
         account_id: caller.account_id.to_string(),
+        plan_tier,
+        plan_source: account_row.source,
+        plan_expires_at: account_row.expires_at,
+        subscription_tier: account_row.subscription_tier,
         display_name,
         handle,
         rox_email,
@@ -2662,8 +2671,10 @@ async fn load_storage_snapshot(
 
     let plan_is_pilot = match known_plan_tier {
         Some(tier) => tier == "rox_pilot",
-        None => sqlx::query_scalar::<_, String>("SELECT plan_tier FROM accounts WHERE id = $1")
-            .bind(caller.account_id)
+        None => sqlx::query_scalar!(
+            r#"SELECT plan_tier AS "plan_tier!" FROM owner_effective_entitlement($1, now())"#,
+            caller.account_id,
+        )
             .fetch_optional(db)
             .await
             .map_err(|err| CabinetError::internal("failed to read plan_tier", err))?
@@ -3374,6 +3385,13 @@ where
             .execute(&mut *tx)
             .await
             {
+                if err.as_database_error().is_some_and(|db| db.is_unique_violation()) {
+                    return CabinetError::conflict(
+                        "applicant_already_in_team",
+                        "applicant already belongs to another team",
+                    )
+                    .into_response();
+                }
                 return CabinetError::internal("failed to create member row", err).into_response();
             }
 
@@ -4344,6 +4362,35 @@ mod tests {
         bob.cleanup(&pool).await;
     }
 
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn owner_directory_grant_changes_overview_but_not_subscription(pool: PgPool) {
+        let alice = AccountFixture::seed(&pool, "grant").await;
+        let caller = AuthenticatedAccount {
+            account_id: alice.account_id,
+            user_id: alice.user_id,
+            email: alice.email,
+        };
+        let mut tx = pool.begin().await.unwrap();
+        crate::service::owner_directory::execute(
+            &mut tx,
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            &serde_json::json!({
+                "action":"assign", "account_id":caller.account_id, "plan_tier":"premium",
+                "starts_at":Utc::now() - chrono::Duration::hours(1),
+                "ends_at":Utc::now() + chrono::Duration::days(1),
+            }),
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+        let snapshot = load_overview_snapshot(&pool, &caller).await.unwrap();
+        assert_eq!(snapshot.plan_tier, "premium");
+        assert_eq!(snapshot.plan_source, "manual");
+        assert_eq!(snapshot.subscription_tier, "rox_pilot");
+        assert!(snapshot.plan_expires_at.is_some());
+    }
+
     #[tokio::test]
     async fn profile_overview_provisioning_retry_mail_and_storage_match_api_schema() {
         let Some(pool) = connect_test_db().await else {
@@ -4444,6 +4491,10 @@ mod tests {
         assert!(ov_val.get("delayNotice").is_some());
         let ov: OverviewSnapshot = serde_json::from_value(ov_val).unwrap();
         assert_eq!(ov.passkey_count, 1);
+        assert_eq!(ov.plan_tier, "rox_pilot");
+        assert_eq!(ov.plan_source, "account");
+        assert_eq!(ov.subscription_tier, "rox_pilot");
+        assert!(ov.plan_expires_at.is_none());
         assert_eq!(ov.storage.quota_bytes, PERSONAL_QUOTA_BYTES);
 
         // Dry-run retry MUST NOT mutate provisioning_operations.

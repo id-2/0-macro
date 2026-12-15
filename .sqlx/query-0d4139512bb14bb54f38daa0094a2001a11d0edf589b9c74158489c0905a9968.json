@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.name AS \"name!\", s.version AS \"version!\", s.owner_account_id AS \"account_id!\",\n                  s.membership_conflict AS \"membership_conflict!\"\n           FROM owner_workspace_state s\n           JOIN team_user m ON m.team_id=s.id AND m.user_id=$2 AND m.team_role='owner'\n           JOIN account_user_links l ON l.user_profile_id=m.user_id AND l.account_id=s.owner_account_id\n           WHERE s.id=$1 AND s.archived_at IS NULL AND ($3 OR NOT s.membership_conflict)\n           FOR UPDATE OF m,l",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "version!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "account_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "membership_conflict!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "0d4139512bb14bb54f38daa0094a2001a11d0edf589b9c74158489c0905a9968"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_invite_intents SET status='revoked' WHERE team_id=$1 AND status='pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c28aed96416fa92b6cad7d82a6e22524ab711e46172f48d8042715462030b68a"
+}

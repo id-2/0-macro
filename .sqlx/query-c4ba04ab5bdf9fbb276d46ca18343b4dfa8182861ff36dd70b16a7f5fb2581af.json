@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.status, u.id, u.rox_user_id AS \"subject!\" FROM accounts a\n           JOIN account_user_links l ON l.account_id=a.id AND l.is_primary\n           JOIN \"User\" u ON u.id=l.user_profile_id AND NOT u.\"isAgent\" AND u.rox_user_id=l.rox_user_id\n           WHERE a.id=$1 FOR UPDATE OF a,l,u",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "subject!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c4ba04ab5bdf9fbb276d46ca18343b4dfa8182861ff36dd70b16a7f5fb2581af"
+}

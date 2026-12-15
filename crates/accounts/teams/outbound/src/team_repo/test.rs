@@ -43,6 +43,136 @@ mod invite_link;
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("teams"))
 )]
+async fn archived_team_has_no_live_owner_or_directory_entry(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    let repo = TeamRepositoryImpl::new(pool.clone());
+    let team = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let owner = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    assert_eq!(repo.get_team_owner(&team).await?, owner);
+
+    sqlx::query!("UPDATE team SET archived_at = now() WHERE id = $1", team)
+        .execute(&pool)
+        .await?;
+    assert!(repo.get_user_teams(&owner).await?.is_empty());
+    sqlx::query!("DELETE FROM team_user WHERE team_id = $1", team)
+        .execute(&pool)
+        .await?;
+    assert!(matches!(
+        repo.get_team_owner(&team).await,
+        Err(TeamError::TeamDoesNotExist)
+    ));
+    assert!(matches!(
+        repo.get_team_by_id(&team).await,
+        Err(TeamError::TeamDoesNotExist)
+    ));
+    Ok(())
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("teams"))
+)]
+async fn another_profile_cannot_take_a_second_team_seat(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    let repo = TeamRepositoryImpl::new(pool.clone());
+    let team = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let invite = rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
+    let alias = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
+    // The primary profile already owns the second team.
+    sqlx::query!(
+        r#"
+        WITH account AS (INSERT INTO accounts (id) VALUES (gen_random_uuid()) RETURNING id)
+        INSERT INTO account_user_links (account_id, user_profile_id, is_primary)
+        SELECT id, 'macro|user4@user.com', true FROM account
+        UNION ALL SELECT id, 'macro|user3@user.com', false FROM account
+        "#
+    )
+    .execute(&pool)
+    .await?;
+    let seats = repo.get_team_seat_count(&team).await?;
+    assert!(matches!(
+        repo.create_team(
+            &alias,
+            "New team",
+            "NEW_TEAM",
+            None,
+            SeatPlan::Premium,
+            None
+        )
+        .await,
+        Err(CreateTeamError::AlreadyOnTeam)
+    ));
+    assert!(repo.add_user_to_team(&team, &alias, false).await?.is_none());
+    assert!(matches!(
+        repo.accept_team_invite(&invite, &alias).await,
+        Err(TeamError::BadRequest(_))
+    ));
+    assert_eq!(repo.get_team_invite_by_id(&invite).await?.team_id, team);
+    assert_eq!(repo.get_team_seat_count(&team).await?, seats);
+    assert!(repo.get_user_teams(&alias).await?.is_empty());
+    Ok(())
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("teams"))
+)]
+async fn ownership_transfer_protects_the_new_owner_from_stale_member_changes(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    let repo = TeamRepositoryImpl::new(pool.clone());
+    let team = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let invite = rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
+    let member = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let accepted = repo.accept_team_invite(&invite, &member).await?;
+    let mut tx = pool.begin().await?;
+    sqlx::query!(
+        "UPDATE team SET owner_id = $2 WHERE id = $1",
+        team,
+        member.as_ref()
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE team_user SET team_role = CASE WHEN user_id = $2 THEN 'owner'::team_role
+         ELSE 'admin'::team_role END WHERE team_id = $1 AND (team_role = 'owner' OR user_id = $2)",
+        team,
+        member.as_ref()
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    assert!(matches!(
+        repo.remove_user_from_team(&team, &member).await,
+        Err(RemoveUserFromTeamError::CannotRemoveOwner)
+    ));
+    assert!(matches!(
+        repo.patch_team_user_role(&team, &member, TeamRole::Member)
+            .await,
+        Err(TeamError::BadRequest(_))
+    ));
+    assert!(matches!(
+        repo.rollback_accept_team_invite(&accepted).await,
+        Err(TeamError::BadRequest(_))
+    ));
+    assert_eq!(
+        repo.get_team_role(&team, &member).await?,
+        Some(TeamRole::Owner)
+    );
+    assert!(matches!(
+        repo.get_team_invite_by_id(&invite).await,
+        Err(TeamError::TeamInviteDoesNotExist)
+    ));
+    Ok(())
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("teams"))
+)]
 async fn test_get_stripe_customer_id(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
@@ -1206,28 +1336,114 @@ async fn test_get_all_team_members(pool: Pool<Postgres>) -> anyhow::Result<()> {
 )]
 async fn test_accept_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
-
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let other_invite = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let team_invite_id = rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
-
     let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let seats = team_repo.get_team_seat_count(&team_id).await?;
 
-    let accepted_invite = team_repo
-        .accept_team_invite(&team_invite_id, &user_id)
-        .await?;
+    assert!(matches!(
+        team_repo.accept_team_invite(&other_invite, &user_id).await,
+        Err(TeamError::TeamInviteDoesNotExist)
+    ));
+    assert_eq!(
+        team_repo
+            .get_team_invite_by_id(&other_invite)
+            .await?
+            .team_id,
+        team_id
+    );
+    assert_eq!(team_repo.get_team_role(&team_id, &user_id).await?, None);
+    assert_eq!(team_repo.get_team_seat_count(&team_id).await?, seats);
+
+    let accepted = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        tokio::join!(
+            team_repo.accept_team_invite(&team_invite_id, &user_id),
+            team_repo.accept_team_invite(&team_invite_id, &user_id),
+        )
+    })
+    .await?;
+    let accepted_invite = match accepted {
+        (Ok(invite), Err(TeamError::TeamInviteDoesNotExist))
+        | (Err(TeamError::TeamInviteDoesNotExist), Ok(invite)) => invite,
+        other => panic!("expected exactly one acceptance, got {other:?}"),
+    };
     assert!(!accepted_invite.seat_included);
-    let team_member = accepted_invite.member;
+    assert_eq!(accepted_invite.member.user_id, user_id);
+    assert_eq!(accepted_invite.member.role, TeamRole::Member);
+    assert_eq!(
+        team_repo.get_team_role(&team_id, &user_id).await?,
+        Some(TeamRole::Member)
+    );
+    assert_eq!(team_repo.get_team_seat_count(&team_id).await?, seats + 1);
+    assert!(matches!(
+        team_repo.get_team_invite_by_id(&team_invite_id).await,
+        Err(TeamError::TeamInviteDoesNotExist)
+    ));
 
-    assert_eq!(team_member.user_id.as_ref(), "macro|user3@user.com");
-    assert_eq!(team_member.role, TeamRole::Member);
+    Ok(())
+}
 
-    let team_invite_id = rox_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?;
-    let err = team_repo
-        .accept_team_invite(&team_invite_id, &user_id)
-        .await
-        .err()
-        .unwrap();
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("teams"))
+)]
+async fn owner_cancellation_wins_over_acceptance_waiting_on_the_team(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    let team_repo = TeamRepositoryImpl::new(pool.clone());
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let invite_id = rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let seats = team_repo.get_team_seat_count(&team_id).await?;
 
-    assert!(err.to_string().contains("The team does not exist"));
+    // Mirror owner cancellation: hold the team first, then consume its invite.
+    let mut cancel = pool.begin().await?;
+    sqlx::query!("SELECT id FROM team WHERE id = $1 FOR UPDATE", team_id)
+        .fetch_one(&mut *cancel)
+        .await?;
+    let holder = sqlx::query_scalar!(r#"SELECT pg_backend_pid() AS "pid!""#)
+        .fetch_one(&mut *cancel)
+        .await?;
+    let accept = team_repo.accept_team_invite(&invite_id, &user_id);
+    let cancellation = async {
+        // Wait for PostgreSQL to observe acceptance blocked by this transaction.
+        // On the old path it has already read the invite by then.
+        while !sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                   SELECT 1 FROM pg_stat_activity
+                   WHERE datname = current_database() AND $1 = ANY (pg_blocking_pids(pid))
+               ) AS "waiting!""#,
+            holder,
+        )
+        .fetch_one(&pool)
+        .await?
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let removed = sqlx::query!(
+            "DELETE FROM team_invite WHERE id = $1 AND team_id = $2",
+            invite_id,
+            team_id,
+        )
+        .execute(&mut *cancel)
+        .await?;
+        assert_eq!(removed.rows_affected(), 1);
+        cancel.commit().await
+    };
+
+    let (accepted, cancelled) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        tokio::join!(accept, cancellation)
+    })
+    .await?;
+    cancelled?;
+    assert!(matches!(accepted, Err(TeamError::TeamInviteDoesNotExist)));
+    assert!(matches!(
+        team_repo.get_team_invite_by_id(&invite_id).await,
+        Err(TeamError::TeamInviteDoesNotExist)
+    ));
+    assert_eq!(team_repo.get_team_role(&team_id, &user_id).await?, None);
+    assert_eq!(team_repo.get_team_seat_count(&team_id).await?, seats);
 
     Ok(())
 }
@@ -2605,8 +2821,16 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
     )
     .execute(&pool)
     .await?;
-    assert!(repo.add_user_to_team(&team, &joiner, true).await?.is_some());
-    let id = uuid::Uuid::now_v7();
+    let admission = repo.add_user_to_team(&team, &joiner, true).await?.unwrap();
+    let id = sqlx::query_scalar!(
+        "SELECT admission_id FROM team_user WHERE team_id=$1 AND user_id=$2",
+        team,
+        joiner.as_ref()
+    )
+    .fetch_one(&pool)
+    .await?;
+    assert_eq!(id, Some(admission.admission_id));
+    let id = admission.admission_id;
     let join = TeamJoinNotification {
         id,
         team_id: team,
@@ -2634,6 +2858,16 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
     assert!(repo.claim().await?.is_empty());
     repo.confirm_member_join(id).await?;
     repo.confirm_member_join(id).await?;
+    assert_eq!(
+        sqlx::query_scalar!(
+            "SELECT admission_id FROM team_user WHERE team_id=$1 AND user_id=$2",
+            team,
+            joiner.as_ref()
+        )
+        .fetch_one(&pool)
+        .await?,
+        None
+    );
     repo.park_unconfirmed(&held).await?;
     assert!(!repo.can_dispatch(&held).await?);
     let malformed_id = uuid::Uuid::now_v7();

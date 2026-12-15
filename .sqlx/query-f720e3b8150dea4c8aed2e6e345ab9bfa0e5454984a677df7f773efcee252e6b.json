@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.account_id AS \"account_id?\" FROM \"User\" u\n            LEFT JOIN account_user_links l ON l.user_profile_id=u.id WHERE lower(u.email)=$1\n           UNION SELECT l.account_id FROM rox_user r\n            LEFT JOIN account_user_links l ON l.rox_user_id=r.id WHERE lower(r.email)=$1\n           UNION SELECT l.account_id FROM account_user_links l WHERE lower(l.user_profile_id)='macro|' || $1\n           LIMIT 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id?",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f720e3b8150dea4c8aed2e6e345ab9bfa0e5454984a677df7f773efcee252e6b"
+}

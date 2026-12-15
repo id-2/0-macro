@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_plan_assignments\n            (assignment_id, account_id, created_by, plan_tier, starts_at, ends_at, created_at)\n         VALUES ($1,$2,$3,$4,$5,$6,coalesce($7,now()))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6b814b1cef7184f8fab27b9cef38db03a63195d7b691cb65de90b96407f5c917"
+}

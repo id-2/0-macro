@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"User\" SET email='key@example.org' WHERE email='separate@example.org'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "b19ae13ac9e66e97d1fb9726374703b7d2ed6a84adfcb4671f23f06621790eae"
+}

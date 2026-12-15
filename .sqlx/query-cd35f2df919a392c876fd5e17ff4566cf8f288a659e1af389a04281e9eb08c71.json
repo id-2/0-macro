@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO agent_repos(agent_user_id, team_id, token_hash) VALUES ($1,$2,'never-display')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cd35f2df919a392c876fd5e17ff4566cf8f288a659e1af389a04281e9eb08c71"
+}

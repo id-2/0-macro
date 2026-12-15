@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET state='conflict', resolved_at=now() WHERE invitation_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "868bf6f4bf281435b35d7615ed782fec7cfe03374ddf368b989eeab42bb3d6d2"
+}

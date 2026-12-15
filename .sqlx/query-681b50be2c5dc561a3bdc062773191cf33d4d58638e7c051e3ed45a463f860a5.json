@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.account_id,s.quota_bytes,s.used_bytes,s.reserved_bytes,c.consented_cap_bytes\n         FROM team_storage_contributions c JOIN storage_accounts s ON s.owner_kind='account' AND s.owner_id=c.account_id\n         WHERE c.team_id=$1 AND $2::bool AND c.account_id IS DISTINCT FROM $3::uuid\n         ORDER BY c.account_id FOR UPDATE OF s,c",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "quota_bytes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "used_bytes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "reserved_bytes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "consented_cap_bytes",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "681b50be2c5dc561a3bdc062773191cf33d4d58638e7c051e3ed45a463f860a5"
+}

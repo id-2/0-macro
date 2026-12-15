@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jsonb_build_object('operations',count(*),'input_tokens',COALESCE(sum(u.input_tokens),0),\n                  'output_tokens',COALESCE(sum(u.output_tokens),0)) AS \"usage!\"\n           FROM owner_team_membership_history h JOIN owner_profile_history p ON p.account_id=h.account_id\n           JOIN ai_usage u ON u.user_id=p.user_profile_id AND u.count_usage\n                AND u.created_at>=p.valid_from AND (p.valid_until IS NULL OR u.created_at<p.valid_until)\n                AND u.created_at>=h.valid_from AND (h.valid_until IS NULL OR u.created_at<h.valid_until)\n           WHERE h.team_id=$1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "usage!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "29c2db41654c0360d74c3a33ca647357ec88f40340c37c64a9349b4f53768fae"
+}

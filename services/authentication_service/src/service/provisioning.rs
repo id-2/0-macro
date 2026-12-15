@@ -2105,6 +2105,7 @@ async fn drain_domain_outbox_batch(
         SELECT id, event_type, aggregate_id
         FROM domain_outbox
         WHERE published_at IS NULL
+          AND event_type IN ('account.activated', 'team.created')
           AND ($2::UUID IS NULL OR aggregate_id = $2)
         ORDER BY created_at ASC
         LIMIT $1
@@ -2154,7 +2155,7 @@ async fn drain_domain_outbox_batch(
                     .await?;
                 }
             }
-            _ => {}
+            _ => continue,
         }
 
         sqlx::query(
@@ -3348,7 +3349,9 @@ mod tests {
         sqlx::query(
             r#"
             INSERT INTO domain_outbox (id, event_type, event_version, aggregate_id, payload)
-            VALUES ($1, 'account.activated', 1, $2, '{"account_id": "test"}'::jsonb)
+            VALUES ($1, 'account.activated', 1, $2, '{"account_id": "test"}'::jsonb),
+                   (gen_random_uuid(), 'team.membership.changed', 1, $2, '{}'::jsonb),
+                   (gen_random_uuid(), 'account.entitlement.changed', 1, $2, '{}'::jsonb)
             "#,
         )
         .bind(outbox_id)
@@ -3405,6 +3408,15 @@ mod tests {
         assert!(!live_report.skipped_dry_run);
         assert_eq!(live_report.outbox_events_processed, 1);
         assert_eq!(live_report.operations_processed, 5);
+        let pending: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM domain_outbox WHERE aggregate_id=$1 AND published_at IS NULL
+             AND event_type IN ('account.entitlement.changed', 'team.membership.changed')",
+        )
+        .bind(account_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(pending, 2, "quota events must wait for their own consumer");
 
         let store = PgProvisioningStore::new(pool.clone());
         let ops = store
@@ -3505,8 +3517,8 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query("DELETE FROM domain_outbox WHERE id = $1")
-            .bind(outbox_id)
+        sqlx::query("DELETE FROM domain_outbox WHERE aggregate_id = $1")
+            .bind(account_id)
             .execute(&pool)
             .await
             .unwrap();
