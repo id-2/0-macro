@@ -204,6 +204,7 @@ import {
   notificationsCalendarRoute,
   notificationsRoute,
   onboardingRoute,
+  ownerAdminRoute,
   passwordsRoute,
   prDetailRoute,
   projectDetailRoute,
@@ -256,6 +257,11 @@ const { Router, Route } = SplitRouter;
 const SystemStatusDashboard = lazyNamed(
   () => import('@app/features/system-status/views/SystemStatusDashboard'),
   'SystemStatusDashboard'
+);
+
+const OwnerAdminRouteView = lazyNamed(
+  () => import('@app/features/owner-admin/OwnerAdmin'),
+  'OwnerAdminRouteView'
 );
 
 /** Debug views stay behind the registry's lazy import. */
@@ -393,6 +399,11 @@ export function appRouteElements(): JSX.Element {
         <Route
           definition={settingsRoute}
           component={SettingsRouteView}
+          loading={SettingsViewSkeleton}
+        />
+        <Route
+          definition={ownerAdminRoute}
+          component={OwnerAdminRouteView}
           loading={SettingsViewSkeleton}
         />
         <Route
