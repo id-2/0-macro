@@ -48,7 +48,7 @@ export function sessionConfigReported(
   });
 }
 
-/** Validate against the model's confirmed runtime snapshot before setting effort. */
+/** Confirm the selected model, then validate effort against its runtime snapshot. */
 export async function configureSessionModel(
   session: Pick<
     AgentSession,
@@ -60,6 +60,11 @@ export async function configureSessionModel(
   assertConcreteModel(model);
   if (model && (await session.snapshot()).metadata.model !== model) {
     await confirmSessionControl(session, { type: 'setModel', model });
+    if ((await session.snapshot()).metadata.model !== model) {
+      throw new Error(
+        'The agent did not confirm the selected model. Select a model and try again.'
+      );
+    }
   }
   if (!effort) return;
   const options = (await session.snapshot()).metadata.configOptions;
