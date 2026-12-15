@@ -292,6 +292,7 @@ pub struct PayerContext {
     pub membership_generation: i64,
     pub team_id: Option<Uuid>,
     pub payer_eligible: bool,
+    /// Actual spend for the current terms version, read from its ledger row.
     pub spent_micro_usd: i64,
 }
 

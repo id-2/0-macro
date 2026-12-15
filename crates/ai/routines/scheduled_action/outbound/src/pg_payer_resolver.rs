@@ -1,6 +1,6 @@
 //! PostgreSQL payer resolution for scheduled sponsorship.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
@@ -81,39 +81,33 @@ impl PgPayerResolver {
         .context("could not read the current team seat")?;
         let team_id = seat.map(|seat| seat.0);
         let spent_micro_usd = match (action_id, since) {
-            (Some(action_id), Some(since)) => {
-                // This job's counted Rox spend since the term started.
-                // Personal-key rows never count toward the ceiling (BYOK
-                // hits neither Rox balance).
-                let usd: Option<f64> = sqlx::query_scalar(
-                    r#"SELECT SUM(COALESCE(u.total::float8,
-                           u.input_tokens::float8 / 1000000.0 * $3
-                           + u.output_tokens::float8 / 1000000.0 * $4
-                           + u.cache_read_input_tokens::float8 / 1000000.0 * $5
-                           + u.cache_write_input_tokens::float8 / 1000000.0 * $6))
-                       FROM ai_usage u
-                       WHERE u.created_at >= $2
-                         AND u.agent_api_key_id IS NULL
-                         AND u.count_usage
-                         AND (
-                             u.routine_root_id = $1
-                             OR u.routine_id = $1
-                             OR u.agent_session_id IN (
-                                 SELECT r.id FROM action_execution_record r
-                                 WHERE r.action_id = $1 AND r.start_time >= $2 - interval '1 hour'
-                             )
-                         )"#,
+            (Some(action_id), Some(_since)) => {
+                let ledger = sqlx::query(
+                    r#"SELECT c.status, s.spent_micro_usd
+                       FROM scheduled_sponsorship_consents c
+                       LEFT JOIN scheduled_sponsorship_spend s
+                         ON s.action_id = c.action_id
+                        AND s.terms_version = c.terms_version
+                       WHERE c.action_id = $1
+                       ORDER BY c.terms_version DESC
+                       LIMIT 1"#,
                 )
                 .bind(action_id)
-                .bind(since)
-                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.input)
-                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.output)
-                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.cache_read)
-                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.cache_write)
-                .fetch_one(&self.db)
+                .fetch_optional(&self.db)
                 .await
-                .context("could not read the sponsorship spend")?;
-                (usd.unwrap_or(0.0) * 1_000_000.0) as i64
+                .context("could not read the sponsorship spend ledger")?;
+                match ledger {
+                    None => 0,
+                    Some(row) => {
+                        let status: String = row.get("status");
+                        let spent: Option<i64> = row.get("spent_micro_usd");
+                        spent.ok_or_else(|| {
+                            anyhow!(
+                                "missing sponsorship spend ledger for action {action_id} ({status})"
+                            )
+                        })?
+                    }
+                }
             }
             _ => 0,
         };

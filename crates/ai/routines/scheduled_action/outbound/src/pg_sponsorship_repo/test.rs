@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
@@ -25,6 +25,20 @@ fn user(id: &'static str) -> RoxUserIdStr<'static> {
 }
 
 fn consent(action_id: Uuid, ceiling_micro_usd: i64, digest: &str) -> NewSponsorshipConsent {
+    consent_starting_at(
+        action_id,
+        ceiling_micro_usd,
+        digest,
+        Utc::now() - Duration::minutes(1),
+    )
+}
+
+fn consent_starting_at(
+    action_id: Uuid,
+    ceiling_micro_usd: i64,
+    digest: &str,
+    starts_at: DateTime<Utc>,
+) -> NewSponsorshipConsent {
     NewSponsorshipConsent {
         action_id,
         configuration_revision: 0,
@@ -42,7 +56,7 @@ fn consent(action_id: Uuid, ceiling_micro_usd: i64, digest: &str) -> NewSponsors
         membership_generation: 0,
         team_id: None,
         term: SponsorshipTerm {
-            starts_at: Utc::now() - Duration::minutes(1),
+            starts_at,
             ends_at: None,
         },
         ceiling_micro_usd,

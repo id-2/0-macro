@@ -27,7 +27,7 @@ use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
 ///
 /// [`PgSponsorshipRepo`] is the [`SponsorshipRepository`] over the
 /// `scheduled_sponsorship_*` tables plus `owner_team_membership_history` and
-/// the `ai_usage` ledger. It only *uses* `scheduled_action_core::sponsorship`
+/// the per-terms spend ledger. It only *uses* `scheduled_action_core::sponsorship`
 /// types and the membership history the auth service owns: digests,
 /// evaluation, and the pause reasons all come from there. Personal
 /// provider-keyed rows (`ai_usage.agent_api_key_id IS NOT NULL`) never count
@@ -169,7 +169,6 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
         consent: NewSponsorshipConsent,
     ) -> BoxFuture<'a, Result<SponsorshipRecord>> {
         Box::pin(async move {
-            use sqlx::Row as _;
             let mut tx = self.db.begin().await.context("could not begin consent")?;
             let terms_version: i64 = sqlx::query_scalar(
                 r#"INSERT INTO scheduled_sponsorship_terms
@@ -223,6 +222,16 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
             .fetch_one(&mut *tx)
             .await
             .context("could not confirm sponsorship consent")?;
+            sqlx::query(
+                r#"INSERT INTO scheduled_sponsorship_spend
+                       (action_id, terms_version, spent_micro_usd, held_micro_usd)
+                   VALUES ($1, $2, 0, 0)"#,
+            )
+            .bind(consent.action_id)
+            .bind(terms_version)
+            .execute(&mut *tx)
+            .await
+            .context("could not create sponsorship spend ledger")?;
             tx.commit().await.context("could not commit consent")?;
             Self::record(
                 terms_version,

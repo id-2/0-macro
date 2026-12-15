@@ -99,7 +99,6 @@ use {
     scheduled_action_core::ports::KnobEntities, scheduled_action_core::ports::KnownPeople,
     scheduled_action_core::ports::LiveItems, scheduled_action_core::ports::RequestSessions,
     scheduled_action_core::ports::ScheduledActionDispatcher,
-    scheduled_action_core::ports::ScheduledActionRepo,
     scheduled_action_core::ports::SessionCreations,
 };
 use {
