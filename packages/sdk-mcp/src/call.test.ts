@@ -3,6 +3,7 @@ import type { BookingLinkDraft } from '../../sdk/generated/calendar/types.gen';
 import { Macro } from '../../sdk/src/macro';
 import { runOperation } from './call';
 import { catalog, handleClasses } from './generated/catalog';
+import { assessPolicy, type PolicyAssessment } from './policy';
 import { InputValidators } from './validate';
 
 const validators = new InputValidators(catalog);
@@ -388,5 +389,81 @@ describe('runOperation', () => {
         JSON.parse(request.body ?? ''),
       ])
     ).toEqual([['POST', { entityId: 'project-1', entityType: 'project' }]]);
+  });
+});
+
+describe('shadow policy', () => {
+  test('a throwing observer cannot prevent or repeat a reversible delete', async () => {
+    const { macro, requests } = macroAnswering(() => Response.json({}));
+    const observations: PolicyAssessment[] = [];
+    const result = await runOperation({
+      operation: operation('Document.delete'),
+      input: { document: 'doc-1' },
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      observePolicy(assessment) {
+        observations.push(assessment);
+        throw new Error('observer unavailable');
+      },
+    });
+    expect(result.isError).toBeUndefined();
+    expect(requests.map((request) => request.url)).toEqual([
+      'https://storage.test/documents/doc-1',
+    ]);
+    expect(observations).toEqual([
+      { decision: 'allow', reason: 'mapped', effects: ['document.trash'] },
+    ]);
+  });
+
+  test('only effect labels leave a validated access operation, even if the recorder rejects', async () => {
+    const { macro, requests } = macroAnswering(() => Response.json({}));
+    const observations: PolicyAssessment[] = [];
+    for (const accessLevel of ['view', undefined, 'owner']) {
+      const result = await runOperation({
+        operation: operation('Document.access.grant'),
+        input: { document: 'doc-1', user: 'user-1', accessLevel },
+        macro,
+        catalog,
+        classes: handleClasses,
+        validators,
+        async observePolicy(assessment) {
+          observations.push(assessment);
+          throw new Error('recording failed');
+        },
+      });
+      expect(result.isError).toBeUndefined();
+    }
+    expect(requests).toHaveLength(3);
+    expect(observations).toEqual([
+      { decision: 'confirm', reason: 'mapped', effects: ['access.setDirect'] },
+      {
+        decision: 'confirm',
+        reason: 'mapped',
+        effects: ['access.revokeDirect'],
+      },
+      { decision: 'deny', reason: 'unsupported', effects: [] },
+    ]);
+  });
+
+  test('estimates the strictest possible action before a response and preserves its conditions', () => {
+    expect(assessPolicy(operation('Document.content'))).toEqual({
+      decision: 'confirm',
+      reason: 'conditional',
+      effects: ['document.read', 'document.download'],
+    });
+    const deletion = operation('Document.delete');
+    expect(assessPolicy(deletion).decision).toBe('confirm');
+    expect(assessPolicy(deletion, {}).decision).toBe('allow');
+    expect(
+      assessPolicy(deletion, { opts: { permanent: true } }).effects
+    ).toEqual(['document.purge']);
+    expect(() => assessPolicy(deletion, { permanent: true })).toThrow();
+    expect(assessPolicy({ ...deletion, shadowEffects: null }, {})).toEqual({
+      decision: 'deny',
+      reason: 'stale',
+      effects: [],
+    });
   });
 });

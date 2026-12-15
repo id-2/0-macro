@@ -129,3 +129,63 @@ After a change, `--diff` compares a prior full report with the checkout by
 name. It emits only changed rows, using a null before or after value for
 additions or removals. Differences exit successfully. Malformed, scoped
 or duplicate inputs fail. No workflow or runtime gate consumes the report.
+
+## Shadow policy
+
+The SDK tool generator checks reviewed effects against the current SDK
+graph and embeds compact labels in the generated catalog. It reads SDK
+specifications at build time. The Worker needs neither source files nor
+a compiler to make a prediction. Neither tool listing exposes the labels.
+
+From `packages/sdk-mcp`, these commands evaluate the policy offline.
+They never invoke SDK methods or require access tokens.
+
+```sh
+bun run policy
+bun run policy Document.delete
+bun run policy Document.delete '{}'
+bun run policy Document.delete '{"opts":{"permanent":true}}'
+bun run policy Document.access.grant '{"accessLevel":"view"}'
+```
+
+The first command lists predictions by operation, with no call arguments.
+A name alone covers all reviewed branches. An options object selects a
+branch using the same strict option shapes as the effect registry. For
+deletion, `{}` selects trash and `permanent: true` selects purge. Omit
+identifiers and request bodies. An unsupported option on a mapped branch
+fails the preview.
+
+The initial policy in `packages/sdk-mcp/src/policy.ts` makes the following
+hypothetical decisions. It has no information about the caller's rights.
+
+| Decision | Rule |
+| --- | --- |
+| `allow` | Every possible effect is on the allow list, including soft deletion, restoration and reading direct grants. |
+| `confirm` | At least one reviewed effect needs confirmation, including permanent deletion, sharing, sending and downloading. |
+| `deny` | The operation has no rule, its review is stale or the input has no supported branch. |
+
+For `Document.content`, a download depends on the server response. The
+policy keeps both possibilities and reports `confirm` with reason
+`conditional` before the response arrives. This does not prove a download
+occurred. Static operation counts say nothing about call frequency.
+
+### Observe local calls
+
+All Worker environments default to `EFFECT_POLICY_MODE=off`. For local
+development only, override it with `--var EFFECT_POLICY_MODE:shadow` on
+the local Worker command after generation. Only `off` and `shadow` are
+accepted. Both preserve normal execution and server authorization.
+
+For an authenticated SDK tool call, the optional observer runs after
+argument validation, before dispatch. Both tool groupings share this path.
+The dedicated `people_read` tool and inputs rejected before dispatch have
+no prediction. A failing observer cannot turn a successful call into an
+error. No additional service request is made by the policy.
+
+On `mcp_chatgpt.tool_call` spans, group `mcp.policy.decision` by
+`mcp.operation`, `mcp.policy.reason` and the existing `mcp.outcome`.
+`mcp.policy.effects` contains only possible effect names when available.
+`mcp.policy.mode` and `mcp.policy.version` identify the evaluation.
+No arguments, identifiers or results are added to policy fields.
+Visibility depends on trace sampling and export. A successful call marked
+`deny` is a case for review, not evidence that the caller lacked permission.

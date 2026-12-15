@@ -154,6 +154,124 @@ describe('createHandler', () => {
     });
   });
 
+  describe('shadow policy', () => {
+    function capture(grouping: string, mode?: string) {
+      const fields: Record<string, unknown> = {};
+      const config = parseConfig({
+        ...BINDINGS,
+        TOOL_GROUPING: grouping,
+        EFFECT_POLICY_MODE: mode,
+      });
+      const handle = createHandler(config, (run) =>
+        run({
+          setAttr(name, value) {
+            fields[name] = value;
+          },
+        })
+      );
+      return { handle, fields };
+    }
+
+    test('an unmapped entity call still runs once and returns the same result', async () => {
+      const requests: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        async (input: Request | string, init?: RequestInit) => {
+          requests.push(new Request(input, init).url);
+          return Response.json({ permission: 'view' });
+        }
+      );
+      const regular = capture('entity');
+      const shadow = capture('entity', 'shadow');
+      const params = {
+        name: 'documents_read',
+        arguments: { op: 'Document.permission', document: 'doc-1' },
+      };
+      const before = await regular.handle(
+        rpc('tools/call', params, 'user-token')
+      );
+      const after = await shadow.handle(
+        rpc('tools/call', params, 'user-token')
+      );
+      expect(await after.json()).toEqual(await before.json());
+      expect(requests).toEqual([
+        'https://storage.test/entity/document/doc-1/permissions',
+        'https://storage.test/entity/document/doc-1/permissions',
+      ]);
+      expect(
+        Object.keys(regular.fields).filter((key) =>
+          key.startsWith('mcp.policy.')
+        )
+      ).toEqual([]);
+      expect(shadow.fields).toEqual({
+        ...regular.fields,
+        'mcp.policy.mode': 'shadow',
+        'mcp.policy.version': '1',
+        'mcp.policy.decision': 'deny',
+        'mcp.policy.reason': 'unmapped',
+      });
+      expect(shadow.fields['mcp.outcome']).toBe('ok');
+    });
+
+    test('a method call records only policy labels and preserves the server refusal', async () => {
+      const requests: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        async (input: Request | string, init?: RequestInit) => {
+          const request = new Request(input, init);
+          requests.push(request.method + ' ' + new URL(request.url).pathname);
+          return Response.json({ message: 'refused' }, { status: 403 });
+        }
+      );
+      const { handle, fields } = capture('method', 'shadow');
+      const response = await handle(
+        rpc(
+          'tools/call',
+          {
+            name: 'document-delete',
+            arguments: { document: 'doc-1', opts: { permanent: true } },
+          },
+          'user-token'
+        )
+      );
+      expect((await response.json()).result.structuredContent.error.code).toBe(
+        'forbidden'
+      );
+      expect(requests).toEqual(['DELETE /documents/doc-1/permanent']);
+      expect(fields).toEqual({
+        'mcp.tool': 'document-delete',
+        'mcp.operation': 'Document.delete',
+        'mcp.hint': 'delete',
+        'mcp.policy.mode': 'shadow',
+        'mcp.policy.version': '1',
+        'mcp.policy.decision': 'confirm',
+        'mcp.policy.reason': 'mapped',
+        'mcp.policy.effects': 'document.purge',
+        'mcp.outcome': 'forbidden',
+      });
+    });
+
+    test('invalid arguments have no policy decision and enforcement is not a mode', async () => {
+      expect(() => capture('method', 'enforce')).toThrow('EFFECT_POLICY_MODE');
+      const { handle, fields } = capture('method', 'shadow');
+      const response = await handle(
+        rpc(
+          'tools/call',
+          {
+            name: 'document-delete',
+            arguments: { document: 'doc-1', opts: { permanent: 'yes' } },
+          },
+          'user-token'
+        )
+      );
+      expect((await response.json()).result.structuredContent.error.code).toBe(
+        'invalid'
+      );
+      expect(fields['mcp.outcome']).toBe('invalid');
+      expect(fields).not.toHaveProperty(['mcp.policy.decision']);
+    });
+  });
+
   test('an entity tool with one operation still takes it as op', async () => {
     vi.stubGlobal('fetch', async () => Response.json([]));
     const handle = createHandler(parseConfig(BINDINGS));

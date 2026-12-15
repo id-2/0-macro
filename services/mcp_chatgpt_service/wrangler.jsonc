@@ -39,6 +39,7 @@
     "RESOURCE_URL": "http://localhost:8103/mcp",
     "AUTHORIZATION_SERVER_URL": "http://localhost:8101",
     "TOOL_GROUPING": "entity",
+    "EFFECT_POLICY_MODE": "off",
     "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318/v1/traces"
   },
   "env": {
@@ -49,6 +50,7 @@
         "RESOURCE_URL": "http://localhost:8103/mcp",
         "AUTHORIZATION_SERVER_URL": "http://localhost:8101",
         "TOOL_GROUPING": "entity",
+        "EFFECT_POLICY_MODE": "off",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318/v1/traces"
       }
     },
@@ -62,6 +64,7 @@
         "RESOURCE_URL": "https://mcp-chatgpt-worker-dev.macroverse.workers.dev/mcp",
         "AUTHORIZATION_SERVER_URL": "https://mcp-server-dev.rox.one",
         "TOOL_GROUPING": "entity",
+        "EFFECT_POLICY_MODE": "off",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "https://macro-prox-dev.macroverse.workers.dev/i/otlp/v1/traces"
       }
     },
@@ -75,6 +78,7 @@
         "RESOURCE_URL": "https://mcp-chatgpt-worker.macroverse.workers.dev/mcp",
         "AUTHORIZATION_SERVER_URL": "https://mcp-server.rox.one",
         "TOOL_GROUPING": "entity",
+        "EFFECT_POLICY_MODE": "off",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "https://macro-prox-prod.macroverse.workers.dev/i/otlp/v1/traces"
       }
     }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { z } from 'zod';
+import { conditionFor, type Effect } from '../src/policy';
 import type { capabilityIndex } from './capabilities';
 
 type Index = ReturnType<typeof capabilityIndex>;
@@ -37,36 +37,6 @@ function fingerprint(operation: Operation, definitions: Index['definitions']) {
   ];
   return createHash('sha256').update(JSON.stringify(input)).digest('hex');
 }
-
-type Effect = {
-  kind:
-    | 'access.cancelRequest'
-    | 'access.readDirect'
-    | 'access.readRequests'
-    | 'access.request'
-    | 'access.revokeDirect'
-    | 'access.setDirect'
-    | 'comment.publish'
-    | 'document.copy'
-    | 'document.download'
-    | 'document.purge'
-    | 'document.read'
-    | 'document.replaceContent'
-    | 'document.restore'
-    | 'document.save'
-    | 'document.shareWithChannel'
-    | 'document.trash'
-    | 'email.send'
-    | 'message.publish'
-    | 'team.invite';
-  when?:
-    | 'opts.permanent = true'
-    | 'opts.permanent absent or false'
-    | 'accessLevel present'
-    | 'accessLevel absent'
-    | 'text is null';
-  documentAccess?: 'owner' | 'view';
-};
 
 type Review = { fingerprint: string; effects: Effect[] };
 
@@ -228,13 +198,6 @@ export function describeOperation(
   return { ...evidence, status: 'mapped', effects: review.effects } as const;
 }
 
-const deleteOptions = z.strictObject({
-  opts: z.strictObject({ permanent: z.boolean().optional() }).optional(),
-});
-const grantOptions = z.strictObject({
-  accessLevel: z.enum(['view', 'comment', 'edit']).optional(),
-});
-
 // Accept only the discriminating options. Never request an id, token or body.
 export function preview(
   operation: {
@@ -245,18 +208,7 @@ export function preview(
 ) {
   if (!operation.effects)
     throw new Error(`No current rule for ${operation.name}`);
-  let condition: Effect['when'];
-  if (operation.name === 'Document.delete') {
-    condition = deleteOptions.parse(options).opts?.permanent
-      ? 'opts.permanent = true'
-      : 'opts.permanent absent or false';
-  } else if (operation.name.endsWith('.access.grant')) {
-    condition = grantOptions.parse(options).accessLevel
-      ? 'accessLevel present'
-      : 'accessLevel absent';
-  } else {
-    throw new Error(`No option preview for ${operation.name}`);
-  }
+  const condition = conditionFor(operation.name, options);
   const effect = operation.effects.find((entry) => entry.when === condition);
   if (!effect) throw new Error(`Missing rule for ${condition}`);
   return effect;

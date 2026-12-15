@@ -47,3 +47,4 @@ slices local. See [scope and limitations](../../docs/architecture/mcp-surfaces.m
 Run `bun run effects` for the [effect registry](../../docs/architecture/mcp-surfaces.md#effect-registry).
 Recheck changed SDK helpers and handler behavior before updating a stale
 fingerprint. Keep unknown effects explicit. Never authorize from these reports.
+Use `bun run policy` for [shadow decisions](../../docs/architecture/mcp-surfaces.md#shadow-policy).

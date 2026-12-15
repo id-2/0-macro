@@ -7,6 +7,7 @@ export {
 } from './call';
 export type { Catalog, HintClass, Operation, Schema } from './catalog';
 export { catalog, handleClasses } from './generated/catalog';
+export type { PolicyAssessment } from './policy';
 export type { JsonSchema } from './schema';
 export {
   buildTools,

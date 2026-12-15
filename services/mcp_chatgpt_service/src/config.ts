@@ -8,6 +8,7 @@ export type Bindings = {
   RESOURCE_URL?: string;
   AUTHORIZATION_SERVER_URL?: string;
   TOOL_GROUPING?: string;
+  EFFECT_POLICY_MODE?: string;
   ROX_HOSTS?: string;
   OTEL_EXPORTER_OTLP_ENDPOINT?: string;
   DD_API_KEY?: string;
@@ -27,6 +28,8 @@ const CONFIG = z
     AUTHORIZATION_SERVER_URL: z.url(),
     /** `entity` tools (`documents_read`) or one tool per operation. */
     TOOL_GROUPING: z.enum(['entity', 'method']),
+    /** Record advisory SDK decisions on tool spans without enforcing them. */
+    EFFECT_POLICY_MODE: z.enum(['off', 'shadow']).default('off'),
     /** Local only: service hosts of a named local stack, as JSON. */
     ROX_HOSTS: z
       .string()
