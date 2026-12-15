@@ -1,8 +1,9 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { queryClient } from '@queries/client';
 import { schedulingClient } from '@service-email/scheduling';
 import { err, ok } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BookingAccount } from '../core/booking-account';
 import type { SchedulingProfile, SchedulingScope } from '../core/types';
 import { schedulingKeys } from './keys';
@@ -62,10 +63,13 @@ vi.mock('@service-email/scheduling', () => ({
 }));
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   captured.reads = [];
   captured.results = [];
   vi.mocked(schedulingClient.settings).mockClear();
 });
+
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const UNSAVED: SchedulingProfile = {
   id: 'profile',

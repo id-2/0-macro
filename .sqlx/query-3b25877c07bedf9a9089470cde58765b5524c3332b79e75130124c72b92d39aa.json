@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET state='expired', resolved_at=now()\n                      WHERE email=$1 AND state='pending' AND ends_at<=now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3b25877c07bedf9a9089470cde58765b5524c3332b79e75130124c72b92d39aa"
+}

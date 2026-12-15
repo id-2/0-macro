@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT to_jsonb(e) AS \"value!\"\n           FROM unnest($2::timestamptz[]) WITH ORDINALITY p(instant, ordinal)\n           CROSS JOIN LATERAL owner_effective_entitlement($1,p.instant) e\n           ORDER BY p.ordinal",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "value!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1a18bbb222449355924382ef3c66f0c6448e4767cc27ed4dcd75012eaf97d660"
+}

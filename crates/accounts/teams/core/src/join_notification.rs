@@ -9,6 +9,16 @@ use uuid::Uuid;
 
 use crate::model::TeamError;
 
+/// The admission finished billing, grants and channel setup. Only the
+/// irreversible personal-plan step (if any) and fence confirmation remain.
+#[derive(Clone)]
+pub enum AdmissionRecovery {
+    /// This member had no personal billing customer.
+    Confirm,
+    /// Retry the idempotent personal-plan step for this exact billing customer.
+    EndPersonalPlan(String),
+}
+
 /// One admission, with its own notification id even when a former member rejoins.
 #[derive(Clone)]
 pub struct TeamJoinNotification {
@@ -22,6 +32,8 @@ pub struct TeamJoinNotification {
     pub method: TeamMemberJoinMethod,
     /// Whether the original admission completed all its steps.
     pub confirmed: bool,
+    /// A durable recovery handoff. Legacy jobs have none and cannot recover.
+    pub recovery: Option<AdmissionRecovery>,
     /// Propagates the trace from the original admission to the relay.
     pub traceparent: Option<String>,
 }
@@ -49,7 +61,15 @@ pub trait TeamJoinOutbox: Send + Sync {
     /// Lease up to the fixed worker batch limit, including expired leases.
     fn claim(
         &self,
+        deliver_notifications: bool,
     ) -> impl Future<Output = Result<Vec<LeasedTeamJoinNotification>, TeamError>> + Send;
+
+    /// Verify this job still owns the admission fence and the current lease.
+    /// Callers must hold the member's admission lock before resuming.
+    fn can_resume(
+        &self,
+        claimed: &LeasedTeamJoinNotification,
+    ) -> impl Future<Output = Result<bool, TeamError>> + Send;
 
     /// Stop retrying a still-unconfirmed admission after the recovery window.
     fn park_unconfirmed(

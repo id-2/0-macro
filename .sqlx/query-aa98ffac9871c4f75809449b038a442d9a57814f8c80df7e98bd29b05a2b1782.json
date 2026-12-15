@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, account_id, credential_id, public_key_cose, sign_count,\n                 backup_eligible, backup_state, transports, label, revoked_at\n          FROM webauthn_credentials\n          WHERE account_id = $1 AND credential_id = $2 AND revoked_at IS NULL\n          FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "account_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "credential_id",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 3,
+        "name": "public_key_cose",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 4,
+        "name": "sign_count",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "backup_eligible",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "backup_state",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "transports",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "revoked_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "aa98ffac9871c4f75809449b038a442d9a57814f8c80df7e98bd29b05a2b1782"
+}

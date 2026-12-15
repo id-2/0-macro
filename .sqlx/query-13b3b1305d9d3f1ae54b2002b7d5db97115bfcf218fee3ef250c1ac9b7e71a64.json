@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (archived_at IS NULL) AS \"active!\",\n                  (NOT enterprise AND NOT paying AND subscription_id IS NOT NULL) AS \"lapsed!\"\n           FROM team WHERE id=$1 FOR SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "active!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "lapsed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "13b3b1305d9d3f1ae54b2002b7d5db97115bfcf218fee3ef250c1ac9b7e71a64"
+}

@@ -38,7 +38,7 @@ export type CalendarTimeFormat = '12-hour' | '24-hour';
 
 /** A calendar source used to group and style events. */
 export interface CalendarSource {
-  provider?: 'google' | 'outlook';
+  provider?: 'google' | 'outlook' | 'rox';
   capabilities?: import('@service-calendar/generated/schemas/calendarCapabilities').CalendarCapabilities;
   /** Stable source identifier. */
   id: string;
@@ -76,6 +76,14 @@ export interface CalendarEvent {
     kind: 'busy' | 'details';
     /** Legacy OOO status does not carry an availability classification. */
     contributesToAvailability?: boolean;
+  };
+  /** A personal shared-calendar occurrence overlaid from another Rox user. */
+  sharedCalendar?: {
+    shareId: string;
+    role: 'free_busy' | 'view' | 'edit';
+    ownerEmail?: string;
+    canEdit: boolean;
+    isBusyOnly: boolean;
   };
   /** Stable identifier for this rendered occurrence. */
   id: string;

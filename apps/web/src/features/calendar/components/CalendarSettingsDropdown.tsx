@@ -6,6 +6,7 @@ import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import GearIcon from '@icon/system/regular/gear.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
+import PrinterIcon from '@icon/system/regular/printer.svg';
 import { Dropdown } from '@ui';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { match } from 'ts-pattern';
@@ -15,6 +16,7 @@ import {
 } from '../hooks/use-calendar-accounts';
 import type { CalendarTimeFormat, CalendarWeekStart } from '../types';
 import { closeMenuWithoutCreatingEvent } from '../utils/open-event-outside-press';
+import { workingHoursTimeOptions } from '../utils/working-hours';
 import { useCalendarView } from './CalendarViewContext';
 import {
   TurnOffCalendarDialog,
@@ -65,6 +67,26 @@ export function createCalendarSettingsControls() {
     calendarView.setShowWeekends(showWeekends);
   };
 
+  const changeHighlightWeekends = (highlightWeekends: boolean) => {
+    calendarView.closeEventDetails();
+    calendarView.setHighlightWeekends(highlightWeekends);
+  };
+
+  const changeShowWorkingHours = (showWorkingHours: boolean) => {
+    calendarView.closeEventDetails();
+    calendarView.setShowWorkingHours(showWorkingHours);
+  };
+
+  const changeWorkingHoursStart = (start: string) => {
+    calendarView.closeEventDetails();
+    calendarView.setWorkingHoursStart(start);
+  };
+
+  const changeWorkingHoursEnd = (end: string) => {
+    calendarView.closeEventDetails();
+    calendarView.setWorkingHoursEnd(end);
+  };
+
   const changeWeekStartsOn = (weekStartsOn: CalendarWeekStart) => {
     calendarView.closeEventDetails();
     calendarView.setWeekStartsOn(weekStartsOn);
@@ -73,6 +95,11 @@ export function createCalendarSettingsControls() {
   const changeTimeFormat = (timeFormat: CalendarTimeFormat) => {
     calendarView.closeEventDetails();
     calendarView.setTimeFormat(timeFormat);
+  };
+
+  const printSchedule = () => {
+    calendarView.closeEventDetails();
+    window.print();
   };
 
   // Enable re-runs Google consent for calendar on an already-connected inbox;
@@ -125,8 +152,13 @@ export function createCalendarSettingsControls() {
     weekStartLabel,
     timeFormatLabel,
     changeShowWeekends,
+    changeHighlightWeekends,
+    changeShowWorkingHours,
+    changeWorkingHoursStart,
+    changeWorkingHoursEnd,
     changeWeekStartsOn,
     changeTimeFormat,
+    printSchedule,
     accounts,
     runAccountAction,
     connectAnotherAccount,
@@ -139,6 +171,10 @@ export interface CalendarSettingsMenuControls {
   calendarView: {
     displaySettings: {
       showWeekends: boolean;
+      highlightWeekends: boolean;
+      showWorkingHours: boolean;
+      workingHoursStart: string;
+      workingHoursEnd: string;
       weekStartsOn: CalendarWeekStart;
       timeFormat: CalendarTimeFormat;
     };
@@ -146,8 +182,13 @@ export interface CalendarSettingsMenuControls {
   weekStartLabel: () => string;
   timeFormatLabel: () => string;
   changeShowWeekends: (showWeekends: boolean) => void;
+  changeHighlightWeekends: (highlightWeekends: boolean) => void;
+  changeShowWorkingHours: (showWorkingHours: boolean) => void;
+  changeWorkingHoursStart: (start: string) => void;
+  changeWorkingHoursEnd: (end: string) => void;
   changeWeekStartsOn: (weekStartsOn: CalendarWeekStart) => void;
   changeTimeFormat: (timeFormat: CalendarTimeFormat) => void;
+  printSchedule: () => void;
   accounts: () => CalendarAccount[];
   runAccountAction: (account: CalendarAccount) => void;
   connectAnotherAccount: () => void;
@@ -162,6 +203,11 @@ function DesktopCalendarSettings(props: {
 }) {
   const controls = props.controls;
   const calendarView = controls.calendarView;
+  const workingHourChoices = createMemo(() =>
+    workingHoursTimeOptions(calendarView.displaySettings.timeFormat)
+  );
+  const workingHourLabel = (value: string) =>
+    workingHourChoices().find((option) => option.id === value)?.name ?? value;
 
   return (
     <Dropdown placement={props.sidebar ? 'top-end' : 'bottom-end'}>
@@ -200,6 +246,94 @@ function DesktopCalendarSettings(props: {
               {t('calendar.settingsMenuShowWeekends')}
             </span>
           </Dropdown.CheckboxItem>
+
+          <Dropdown.CheckboxItem
+            checked={calendarView.displaySettings.highlightWeekends}
+            closeOnSelect={false}
+            onChange={controls.changeHighlightWeekends}
+          >
+            <span class="flex-1 truncate">
+              {t('calendar.settingsMenuHighlightWeekends')}
+            </span>
+          </Dropdown.CheckboxItem>
+
+          <Dropdown.CheckboxItem
+            checked={calendarView.displaySettings.showWorkingHours}
+            closeOnSelect={false}
+            onChange={controls.changeShowWorkingHours}
+          >
+            <span class="flex-1 truncate">
+              {t('calendar.settingsMenuShowWorkingHours')}
+            </span>
+          </Dropdown.CheckboxItem>
+
+          <Show when={calendarView.displaySettings.showWorkingHours}>
+            <Dropdown.Sub>
+              <Dropdown.SubTrigger>
+                <span class="min-w-0 flex-1 truncate text-xs text-ink-muted">
+                  {t('calendar.workingHoursStart')}
+                </span>
+                <span class="text-sm font-medium text-ink">
+                  {workingHourLabel(
+                    calendarView.displaySettings.workingHoursStart
+                  )}
+                </span>
+                <CaretRightIcon class="size-3 shrink-0 text-ink-muted" />
+              </Dropdown.SubTrigger>
+              <Dropdown.SubContent class="max-h-64 min-w-36 overflow-y-auto">
+                <Dropdown.Group>
+                  <Dropdown.RadioGroup
+                    value={calendarView.displaySettings.workingHoursStart}
+                    onChange={controls.changeWorkingHoursStart}
+                  >
+                    <For each={workingHourChoices()}>
+                      {(option) => (
+                        <Dropdown.RadioItem closeOnSelect value={option.id}>
+                          <span class="flex-1">{option.name}</span>
+                          <Dropdown.ItemIndicator>
+                            <CheckIcon class="size-3.5 text-accent" />
+                          </Dropdown.ItemIndicator>
+                        </Dropdown.RadioItem>
+                      )}
+                    </For>
+                  </Dropdown.RadioGroup>
+                </Dropdown.Group>
+              </Dropdown.SubContent>
+            </Dropdown.Sub>
+
+            <Dropdown.Sub>
+              <Dropdown.SubTrigger>
+                <span class="min-w-0 flex-1 truncate text-xs text-ink-muted">
+                  {t('calendar.workingHoursEnd')}
+                </span>
+                <span class="text-sm font-medium text-ink">
+                  {workingHourLabel(
+                    calendarView.displaySettings.workingHoursEnd
+                  )}
+                </span>
+                <CaretRightIcon class="size-3 shrink-0 text-ink-muted" />
+              </Dropdown.SubTrigger>
+              <Dropdown.SubContent class="max-h-64 min-w-36 overflow-y-auto">
+                <Dropdown.Group>
+                  <Dropdown.RadioGroup
+                    value={calendarView.displaySettings.workingHoursEnd}
+                    onChange={controls.changeWorkingHoursEnd}
+                  >
+                    <For each={workingHourChoices()}>
+                      {(option) => (
+                        <Dropdown.RadioItem closeOnSelect value={option.id}>
+                          <span class="flex-1">{option.name}</span>
+                          <Dropdown.ItemIndicator>
+                            <CheckIcon class="size-3.5 text-accent" />
+                          </Dropdown.ItemIndicator>
+                        </Dropdown.RadioItem>
+                      )}
+                    </For>
+                  </Dropdown.RadioGroup>
+                </Dropdown.Group>
+              </Dropdown.SubContent>
+            </Dropdown.Sub>
+          </Show>
 
           <Dropdown.Sub>
             <Dropdown.SubTrigger>
@@ -271,6 +405,13 @@ function DesktopCalendarSettings(props: {
               </Dropdown.Group>
             </Dropdown.SubContent>
           </Dropdown.Sub>
+
+          <Dropdown.Item closeOnSelect onSelect={controls.printSchedule}>
+            <PrinterIcon class="size-3.5 shrink-0 text-ink-muted" />
+            <span class="flex-1 truncate">
+              {t('calendar.settingsMenuPrint')}
+            </span>
+          </Dropdown.Item>
         </Dropdown.Group>
 
         <Dropdown.Group>

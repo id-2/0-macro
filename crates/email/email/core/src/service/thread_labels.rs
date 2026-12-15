@@ -772,37 +772,39 @@ where
         };
 
         let mut unsent = None;
-        for group in label_write_groups(&threads, E::MAX_LABEL_WRITE_MESSAGES) {
-            let provider_messages: Vec<(Uuid, String)> = threads[group.clone()]
-                .iter()
-                .flat_map(StagedThreadLabels::changed_provider_messages)
-                .collect();
-            if provider_messages.is_empty() {
-                continue;
-            }
-            if let Err(e) = self
-                .enqueuer
-                .enqueue_gmail_ops_modify_labels_batch(
-                    link.id,
-                    provider_messages,
-                    labels_to_add.clone(),
-                    labels_to_remove.clone(),
-                    write_id,
-                )
-                .await
-            {
-                let err = anyhow::Error::from(e);
-                tracing::error!(error=?err, "failed to enqueue gmail ops label sync, reverting database changes");
-                let unsent_threads = threads.split_off(group.start);
-                for thread in &unsent_threads {
-                    self.revert_label_db_changes(&link, thread, provider_label_id, add, write_id)
-                        .await;
+        if link.provider != crate::models::UserProvider::Rox {
+            for group in label_write_groups(&threads, E::MAX_LABEL_WRITE_MESSAGES) {
+                let provider_messages: Vec<(Uuid, String)> = threads[group.clone()]
+                    .iter()
+                    .flat_map(StagedThreadLabels::changed_provider_messages)
+                    .collect();
+                if provider_messages.is_empty() {
+                    continue;
                 }
-                unsent = Some(UnsentThreads {
-                    thread_ids: unsent_threads.iter().map(|t| t.thread_id).collect(),
-                    error: EmailErr::EnqueueErr(err),
-                });
-                break;
+                if let Err(e) = self
+                    .enqueuer
+                    .enqueue_gmail_ops_modify_labels_batch(
+                        link.id,
+                        provider_messages,
+                        labels_to_add.clone(),
+                        labels_to_remove.clone(),
+                        write_id,
+                    )
+                    .await
+                {
+                    let err = anyhow::Error::from(e);
+                    tracing::error!(error=?err, "failed to enqueue gmail ops label sync, reverting database changes");
+                    let unsent_threads = threads.split_off(group.start);
+                    for thread in &unsent_threads {
+                        self.revert_label_db_changes(&link, thread, provider_label_id, add, write_id)
+                            .await;
+                    }
+                    unsent = Some(UnsentThreads {
+                        thread_ids: unsent_threads.iter().map(|t| t.thread_id).collect(),
+                        error: EmailErr::EnqueueErr(err),
+                    });
+                    break;
+                }
             }
         }
 

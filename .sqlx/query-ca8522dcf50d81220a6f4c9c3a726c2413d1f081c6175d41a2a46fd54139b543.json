@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team SET seat_count=(SELECT count(*) FROM team_user WHERE team_id=$1) WHERE id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca8522dcf50d81220a6f4c9c3a726c2413d1f081c6175d41a2a46fd54139b543"
+}

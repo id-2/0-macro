@@ -18,6 +18,8 @@ const ALLOWED_ORIGINS = new Set([
   'https://dev.rox.one',
   'https://www.rox.one',
   'https://rox.one',
+  'https://app.rox.one',
+  'https://tauri.localhost',
   'http://tauri.localhost',
   'tauri://localhost',
 ]);

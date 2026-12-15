@@ -565,7 +565,7 @@ fn credit_scope_follows_team_ownership_even_with_only_one_seat() {
 }
 
 #[test]
-fn team_member_is_not_the_payer() {
+fn team_member_manual_ops_bill_to_the_member() {
     let owner = user("owner@x.com");
     let member = user("member@x.com");
     let ent = Entitlement {
@@ -590,6 +590,9 @@ fn team_member_is_not_the_payer() {
         0,
         AiPricing::testing(),
     );
+    // R24: the member's own manual operations bill to the member themself,
+    // while the seat right and shared team settlement stay team-bound (R26).
+    assert_eq!(s.payer, member);
     assert!(!s.can_manage_billing);
     assert!(s.credits_shared_with_team);
     assert_eq!(s.seats, 2);

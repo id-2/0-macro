@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_command_previews\n         (preview_id,actor_account_id,command_id,session_fingerprint,command_fingerprint,\n          target_version,challenge,event_ids,next_before,expires_at,impact_sha256)\n         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,\n                 LEAST(to_timestamp($10::bigint),clock_timestamp()+$11::bigint*interval '1 second'),$12)\n         RETURNING expires_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        "Int8",
+        "Text",
+        "Int8Array",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0cff06501e4f8950ad8da3fab5c8de4c9dee2fd391abf4a2535b7a041c9b79ec"
+}

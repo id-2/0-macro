@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scheduled_action SET created_at = now() - make_interval(days => $2::int) WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d8578b373c74a5a1f9dfcf39869690b6667391b3bb0bb428d89d184c90fe5e8b"
+}

@@ -98,6 +98,13 @@ fn sender_addresses(
 impl<T: GmailTokenProvider> EmailSenderProvider for GmailSenderProvider<T> {
     fn send_as<'a>(&'a self, link: &'a Link, refresh: bool) -> SendAsFuture<'a> {
         Box::pin(async move {
+            if link.provider != email_core::models::UserProvider::Gmail {
+                return Ok(vec![SendAsAddress {
+                    email_address: link.email_address.clone(),
+                    display_name: None,
+                    verified: true,
+                }]);
+            }
             if !refresh
                 && let Some((at, senders)) = self.cached.lock().await.get(&link.id)
                 && at.elapsed() < CACHE_TTL

@@ -25,17 +25,17 @@ use std::{
 use entity_access_core::models::{
     AdminTeamRole, EntityAccessReceipt, MemberTeamRole, OwnerTeamRole,
 };
-use rox_event_broker_core::{RoxEventBroker, NoopMacroEventBroker};
+use roles_and_permissions_core::{
+    model::{RoleId, UserRolesAndPermissionsError},
+    port::UserRolesAndPermissionsService,
+};
+use rox_event_broker_core::{NoopMacroEventBroker, RoxEventBroker};
 use rox_user_id::{
     cowlike::CowLike,
     email::{Email, ReadEmailParts},
     handle::{MailboxHandle, ROX_MAIL_DOMAIN},
     lowercased::Lowercase,
     user_id::RoxUserIdStr,
-};
-use roles_and_permissions_core::{
-    model::{RoleId, UserRolesAndPermissionsError},
-    port::UserRolesAndPermissionsService,
 };
 use team_id::TeamId;
 
@@ -371,6 +371,11 @@ where
         seat_billing: SeatBilling,
     ) -> Result<Option<TeamMember<'static>>, JoinTeamDirectlyError> {
         let team_id = *team_id;
+        let admission = self
+            .customer_repository
+            .lock_member_admission(user_id)
+            .await
+            .map_err(JoinTeamError::CustomerError)?;
         let billing = self
             .customer_repository
             .lock_team_billing(&team_id)
@@ -387,12 +392,13 @@ where
         let mut team_member = added.member;
         self.admit_member(
             &mut team_member,
-            Membership::Direct,
+            Membership::Direct(added.admission_id),
             SeatBilling::of_membership(added.seat_included),
             billing,
             &join_method,
         )
         .await?;
+        drop(admission);
 
         let teammate_ids = self.welcome_member(&team_member).await;
         // NOTE: no TeamJoined analytics event here - that event is tied to
@@ -937,11 +943,14 @@ where
         user_id: &RoxUserIdStr<'_>,
         removed_by_id: RoxUserIdStr<'static>,
     ) -> Result<(), RemoveUserFromTeamError> {
+        let _admission = self
+            .customer_repository
+            .lock_member_admission(user_id)
+            .await?;
         let enterprise = self
             .team_repository
             .get_team_enterprise_status(&team_id)
             .await?;
-
         let _billing = self.customer_repository.lock_team_billing(&team_id).await?;
         // An included seat was never on the subscription, so removing it
         // leaves billing alone.
@@ -1540,8 +1549,7 @@ where
         &self,
         entity_access_receipt: EntityAccessReceipt<MemberTeamRole>,
     ) -> Result<TeamMembers, TeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
 
         let members = self.team_repository.get_team_by_id(&team_id).await?.members;
         let invited = self.team_repository.get_team_invites(&team_id).await?;
@@ -1695,8 +1703,7 @@ where
         invites: non_empty::NonEmpty<&[Email<Lowercase<'_>>]>,
         is_agent: bool,
     ) -> Result<Vec<TeamInvite<'_>>, InviteUsersToTeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
 
         let enterprise = self
             .team_repository
@@ -1872,8 +1879,7 @@ where
         entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
         user_id: &RoxUserIdStr<'_>,
     ) -> Result<(), RemoveUserFromTeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
         let removed_by_id = entity_access_receipt
             .get_authenticated_user()
             .map_err(|e| RemoveUserFromTeamError::TeamError(TeamError::AccessError(e)))?
@@ -1899,8 +1905,7 @@ where
         entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
         agent_user_id: &RoxUserIdStr<'_>,
     ) -> Result<(), RemoveUserFromTeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
         let removed_by_id = entity_access_receipt
             .get_authenticated_user()
             .map_err(|e| RemoveUserFromTeamError::TeamError(TeamError::AccessError(e)))?
@@ -1958,8 +1963,7 @@ where
         entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
         team_invite_id: &uuid::Uuid,
     ) -> Result<(), RemoveTeamInviteError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
         let actor_user_id = entity_access_receipt
             .get_authenticated_user()
             .map_err(|error| RemoveTeamInviteError::TeamError(TeamError::AccessError(error)))?
@@ -1989,8 +1993,7 @@ where
         &self,
         entity_access_receipt: EntityAccessReceipt<OwnerTeamRole>,
     ) -> Result<(), DeleteTeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
         let actor_user_id = entity_access_receipt
             .get_authenticated_user()
             .map_err(|error| DeleteTeamError::TeamError(TeamError::AccessError(error)))?
@@ -2038,6 +2041,10 @@ where
             .get_team_invite_by_id(team_invite_id)
             .await?
             .team_id;
+        let admission = self
+            .customer_repository
+            .lock_member_admission(user_id)
+            .await?;
         let billing = self.customer_repository.lock_team_billing(&team_id).await?;
         // This will fail if the user is already in another team
         let accepted_invite = self
@@ -2058,6 +2065,7 @@ where
             &join_method,
         )
         .await?;
+        drop(admission);
 
         let teammate_ids = self.welcome_member(&team_member).await;
         self.reward_inviter(
@@ -2249,8 +2257,7 @@ where
         user_id: &RoxUserIdStr<'_>,
         plan: SeatPlan,
     ) -> Result<TeamMember<'static>, SetTeamMemberPlanError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
         // Serialize the whole use case with renewal reconciliation across replicas.
         let _billing = self.customer_repository.lock_team_billing(&team_id).await?;
         let changed_by = entity_access_receipt
@@ -2512,8 +2519,7 @@ where
         &self,
         entity_access_receipt: EntityAccessReceipt<MemberTeamRole>,
     ) -> Result<TeamWithMembers, TeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
         let mut team = self.team_repository.get_team_by_id(&team_id).await?;
         team.scheduled_seat_plans = Some(HashMap::new());
         if !entity_access_receipt
@@ -2580,8 +2586,7 @@ where
         &self,
         entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
     ) -> Result<Vec<TeamInviteDetails>, TeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
         self.team_repository.get_team_invites(&team_id).await
     }
 
@@ -2596,8 +2601,7 @@ where
             .map_err(TeamError::AccessError)?
             .clone()
             .into_owned();
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
 
         if let Some(change) = &req.member_crm_access {
             self.crm_access_rollout.require_enabled().await?;
@@ -2711,8 +2715,7 @@ where
             .map_err(TeamError::AccessError)?
             .clone()
             .into_owned();
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
 
         let auto_join_domain = self
             .team_repository
@@ -2734,8 +2737,7 @@ where
         &self,
         entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
     ) -> Result<bool, TeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
 
         self.team_repository
             .toggle_allow_non_admin_invites(&team_id)
@@ -2822,21 +2824,8 @@ where
     }
 }
 
-impl<
-    Provider: stripe_provider::StripeTypes,
-    TR,
-    CR,
-    CS,
-    URPS,
-    NI,
-    CE,
-    TCRMS,
-    TA,
-    CNE,
-    EB,
-    OSR,
-    OEC,
-> applications::TeamJoinApplicationService
+impl<Provider: stripe_provider::StripeTypes, TR, CR, CS, URPS, NI, CE, TCRMS, TA, CNE, EB, OSR, OEC>
+    applications::TeamJoinApplicationService
     for TeamServiceImpl<Provider, TR, CR, CS, URPS, NI, CE, TCRMS, TA, CNE, EB, OSR, OEC>
 where
     TR: TeamRepository<Provider>,

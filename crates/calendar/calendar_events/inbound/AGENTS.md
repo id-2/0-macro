@@ -13,3 +13,4 @@ The inbound adapters: HTTP routes, AI tools, workers and listeners that drive th
 - `toolset`: AI toolset adapter exposing calendar CRUD to agents.
 - `team_toolset`: AI adapter for coverage-aware team calendar availability.
 - `replacement_router`: Confirmed replacement HTTP operations.
+- `sharing_router`: Axum routes for personal calendar sharing and public calendar links.

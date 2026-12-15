@@ -577,6 +577,10 @@ where
         requester_id: &str,
     ) -> Result<Vec<super::models::VisibleCalendar>, CalendarMutationError> {
         self.repository
+            .ensure_personal_rox_calendar(requester_id)
+            .await
+            .map_err(internal)?;
+        self.repository
             .list_visible_calendars(requester_id)
             .await
             .map_err(internal)
@@ -989,6 +993,9 @@ fn validate_conference(
         ) | (
             CalendarProvider::Outlook,
             Some(ConferenceChange::GoogleMeet)
+        ) | (
+            CalendarProvider::Rox,
+            Some(ConferenceChange::GoogleMeet | ConferenceChange::MicrosoftTeams)
         )
     ) {
         return Err(CalendarMutationError::InvalidInput(

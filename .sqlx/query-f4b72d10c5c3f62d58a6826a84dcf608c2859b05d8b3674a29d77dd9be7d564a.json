@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) >= 50 AS \"limited!\" FROM team_invite WHERE team_id=$1 AND created_at>now()-interval '1 day'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "limited!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f4b72d10c5c3f62d58a6826a84dcf608c2859b05d8b3674a29d77dd9be7d564a"
+}

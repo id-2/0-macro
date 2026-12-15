@@ -21,9 +21,125 @@ use {
 use crate::{
     api::context::{ApiContext, AuthorizationService},
     outbound::signup_recovery::{AccountDeletionGuard, AccountDeletionLockError},
+    service::{
+        account_lifecycle::{
+            AccountAccess, AccountClosure, ClosureState, LifecycleError, account_access,
+            account_access_by_profile, account_access_by_rox_user, block_erasure, close_account,
+            current_closure, erasure_receipts, mark_erased_in_tx,
+        },
+        user::delete_user::{
+            ErasureRunOutcome, UserDeletionGateway, erase_user_data_with_receipts,
+            receipts_cover_required,
+        },
+    },
 };
+use chrono::{DateTime, Duration, Utc};
 use email_types::email::service::pubsub::LinkManagerSender;
 use sqs_client::email::LinkManagerMessage;
+use uuid::Uuid;
+
+/// What the delete webhook must do for one FusionAuth id.
+///
+/// The directive is decided from durable lifecycle state, never from the mere
+/// fact that FusionAuth deleted the user: a delayed or repeated webhook after
+/// a restore must never erase, and erasure runs only at/after the restore
+/// deadline for the current generation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ErasureDirective {
+    /// No closure row yet: close the account first and stop live work.
+    CloseFirst,
+    /// Closed, current generation, due, and unblocked: run receipted erasure.
+    Erase { generation: i64 },
+    /// Do nothing: restored, erased, stale, not due, blocked, or account gone.
+    Skip { reason: ErasureSkipReason },
+}
+
+/// Why an erasure-capable webhook takes no destructive action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ErasureSkipReason {
+    Restored,
+    Erased,
+    StaleGeneration,
+    NotDue,
+    Blocked,
+    AccountGone,
+}
+
+/// Pure lifecycle decision behind [`decide_erasure`], unit-tested without a database.
+pub(crate) fn decide_for_closure(
+    closure: Option<&AccountClosure>,
+    access: Option<&AccountAccess>,
+    now: DateTime<Utc>,
+) -> ErasureDirective {
+    let Some(closure) = closure else {
+        return ErasureDirective::CloseFirst;
+    };
+    if closure.state == ClosureState::Restored {
+        return ErasureDirective::Skip {
+            reason: ErasureSkipReason::Restored,
+        };
+    }
+    if closure.state == ClosureState::Erased {
+        return ErasureDirective::Skip {
+            reason: ErasureSkipReason::Erased,
+        };
+    }
+    let Some(access) = access else {
+        return ErasureDirective::Skip {
+            reason: ErasureSkipReason::AccountGone,
+        };
+    };
+    if access.access_generation != closure.generation {
+        return ErasureDirective::Skip {
+            reason: ErasureSkipReason::StaleGeneration,
+        };
+    }
+    if now < closure.restore_deadline {
+        return ErasureDirective::Skip {
+            reason: ErasureSkipReason::NotDue,
+        };
+    }
+    if closure.erasure_blocked_reason.is_some() {
+        return ErasureDirective::Skip {
+            reason: ErasureSkipReason::Blocked,
+        };
+    }
+    ErasureDirective::Erase {
+        generation: closure.generation,
+    }
+}
+
+/// Loads the closure and access rows and applies [`decide_for_closure`].
+pub(crate) async fn decide_erasure(
+    db: &Pool<Postgres>,
+    account_id: Uuid,
+) -> Result<ErasureDirective, LifecycleError> {
+    let closure = current_closure(db, account_id).await?;
+    let access = account_access(db, account_id).await?;
+    Ok(decide_for_closure(
+        closure.as_ref(),
+        access.as_ref(),
+        Utc::now(),
+    ))
+}
+
+/// Maps a FusionAuth user id to its lifecycle account through
+/// `account_user_links` (by legacy `rox_user` id, then by profile id).
+async fn resolve_erasure_account(
+    db: &Pool<Postgres>,
+    fusionauth_user_id: Uuid,
+    profile_ids: &[String],
+) -> Result<Option<Uuid>, LifecycleError> {
+    if let Some(access) = account_access_by_rox_user(db, fusionauth_user_id).await? {
+        return Ok(Some(access.account_id));
+    }
+    for profile_id in profile_ids {
+        if let Some(access) = account_access_by_profile(db, profile_id).await? {
+            return Ok(Some(access.account_id));
+        }
+    }
+    Ok(None)
+}
 
 /// Delete user webhook
 #[tracing::instrument(
@@ -88,8 +204,9 @@ pub async fn handler(
     let result = async {
         let rox_user =
             match rox_db_client::rox_user::get_rox_user(&ctx.db, &fusionauth_user_id).await {
-                Ok(user) => user,
-                // A retry after the final delete has nothing left to clean up.
+                Ok(user) => Some(user),
+                // The legacy profile row may already be gone (retry after completion
+                // or manual cleanup): the lifecycle decision below still guards erasure.
                 Err(error)
                     if matches!(
                         error.downcast_ref::<sqlx::Error>(),
@@ -97,9 +214,9 @@ pub async fn handler(
                     ) =>
                 {
                     tracing::info!(
-                        "macro user not found; nothing left to delete (already deleted or retried after completion)"
+                        "macro user not found; resolving account through lifecycle links"
                     );
-                    return Ok(StatusCode::OK.into_response());
+                    None
                 }
                 Err(error) => {
                     tracing::error!(error=?error, "unable to get macro user");
@@ -146,7 +263,7 @@ pub async fn handler(
     skip(ctx, rox_user, fusionauth_user_id, user_ids),
     fields(
         fusionauth_user_id = %fusionauth_user_id,
-        stripe_customer_id = ?rox_user.stripe_customer_id,
+        stripe_customer_id = ?rox_user.as_ref().and_then(|user| user.stripe_customer_id.clone()),
         user_ids = ?user_ids,
         profile_count = user_ids.len(),
     ),
@@ -154,11 +271,45 @@ pub async fn handler(
 )]
 async fn delete_user(
     ctx: ApiContext,
-    rox_user: rox_db_client::rox_user::RoxUser,
+    rox_user: Option<rox_db_client::rox_user::RoxUser>,
     fusionauth_user_id: String,
     user_ids: Vec<String>,
 ) -> anyhow::Result<()> {
-    tracing::info!("deleting user");
+    tracing::info!("resolving account for FusionAuth delete webhook");
+    let fusionauth_uuid = rox_uuid::string_to_uuid(&fusionauth_user_id)
+        .map_err(|error| anyhow::anyhow!("invalid FusionAuth user id: {error}"))?;
+    let Some(account_id) = resolve_erasure_account(&ctx.db, fusionauth_uuid, &user_ids)
+        .await
+        .map_err(|error| anyhow::anyhow!("unable to resolve erasure account: {error}"))?
+    else {
+        tracing::warn!(
+            "no lifecycle account for FusionAuth user; nothing lifecycle-managed to close or erase"
+        );
+        return Ok(());
+    };
+
+    let directive = decide_erasure(&ctx.db, account_id)
+        .await
+        .map_err(|error| anyhow::anyhow!("unable to decide erasure: {error}"))?;
+    let generation = match directive {
+        ErasureDirective::Skip { reason } => {
+            tracing::info!(
+                ?reason,
+                "skipping delete webhook: lifecycle state forbids erasure"
+            );
+            return Ok(());
+        }
+        ErasureDirective::CloseFirst => {
+            return close_account_first(&ctx, account_id, &user_ids).await;
+        }
+        ErasureDirective::Erase { generation } => {
+            tracing::info!(generation, "closure is due: running receipted erasure");
+            generation
+        }
+    };
+
+    // Everything below runs only for a due closure. Best-effort cleanups first,
+    // then the receipted gateway run, receipt verification, and the mark.
 
     // Enqueue email link deletion via the link manager queue
     tokio::spawn({
@@ -241,24 +392,8 @@ async fn delete_user(
         "loaded user info for profiles"
     );
 
-    // RoxCache deletion
-    tokio::spawn(
-        {
-            let redis_client = ctx.rox_cache_client.clone();
-            let user_ids = user_ids.clone();
-            async move {
-                for user_id in user_ids {
-                    match redis_client.delete_user(&user_id).await {
-                        Ok(_) => tracing::info!(user_id, "deleted user session from cache"),
-                        Err(e) => {
-                            tracing::error!(error=?e, user_id, "unable to delete user from redis");
-                        }
-                    }
-                }
-            }
-        }
-        .in_current_span(),
-    );
+    // RoxCache deletion (sessions must stop at closure and at erasure).
+    spawn_redis_session_clear(&ctx, user_ids.clone());
 
     // Remove user from organization channels
     tokio::spawn(
@@ -326,19 +461,276 @@ async fn delete_user(
         .map(|id| RoxUserIdStr::try_from(id.clone()))
         .collect::<Result<Vec<_>, _>>()?;
     let start_time = std::time::Instant::now();
-    crate::service::user::delete_user::delete_user_data(
+    let mut conn = ctx
+        .db
+        .acquire()
+        .await
+        .map_err(|error| anyhow::anyhow!("unable to acquire db connection: {error}"))?;
+    let outcome = erase_user_data_with_receipts(
         ctx.user_deletion.as_ref(),
-        &rox_user.id,
+        &mut conn,
+        &account_id,
         &users,
+        generation,
     )
     .await
     .map_err(|error| anyhow::anyhow!("{error:?}"))?;
-    tracing::info!(
-        elapsed_ms = start_time.elapsed().as_millis() as u64,
-        "deleted user data, profiles, billing customer, and account"
-    );
+    match outcome {
+        ErasureRunOutcome::Complete => {
+            let receipts = erasure_receipts(&ctx.db, account_id, generation)
+                .await
+                .map_err(|error| anyhow::anyhow!("unable to read erasure receipts: {error}"))?;
+            if !receipts_cover_required(&receipts) {
+                return Err(anyhow::anyhow!(
+                    "required erasure receipts are missing or unsuccessful; refusing to mark erased"
+                ));
+            }
+            match mark_erased_in_tx(&mut conn, account_id, generation, Utc::now()).await {
+                Ok(closure) => {
+                    tracing::info!(
+                        erased_at = ?closure.erased_at,
+                        elapsed_ms = start_time.elapsed().as_millis() as u64,
+                        "marked account erased after verified receipts"
+                    );
+                }
+                // A concurrent run already finished: erasure is idempotent.
+                Err(LifecycleError::AlreadyErased) => {
+                    tracing::info!("closure already erased by a concurrent run");
+                }
+                // An owner blocked erasure concurrently with the run.
+                Err(LifecycleError::ErasureBlocked(reason)) => {
+                    tracing::info!(
+                        reason = %reason,
+                        "erasure blocked concurrently with the run; leaving closure for owner review"
+                    );
+                    return Ok(());
+                }
+                Err(error) => {
+                    return Err(anyhow::anyhow!("unable to mark closure erased: {error}"));
+                }
+            }
+            // FusionAuth deletion is deferred to erasure time: delete the user
+            // now that the data is erased, tolerating an already-gone user.
+            match ctx.auth_client.delete_user(&fusionauth_user_id).await {
+                Ok(()) => tracing::info!("deleted FusionAuth user at erasure time"),
+                Err(fusionauth::error::FusionAuthClientError::UserDoesNotExist) => {
+                    tracing::info!("FusionAuth user already gone at erasure time");
+                }
+                Err(error) => {
+                    return Err(anyhow::anyhow!(
+                        "unable to delete FusionAuth user: {error}"
+                    ));
+                }
+            }
+        }
+        ErasureRunOutcome::Blocked { service, reason } => {
+            let review_at = Utc::now() + Duration::days(7);
+            block_erasure(&mut conn, account_id, generation, &reason, Some(review_at))
+                .await
+                .map_err(|error| anyhow::anyhow!("unable to record erasure block: {error}"))?;
+            tracing::warn!(
+                service,
+                reason = %reason,
+                "erasure blocked pending owner review; closure stays closed"
+            );
+        }
+        ErasureRunOutcome::Failed { service } => {
+            return Err(anyhow::anyhow!(
+                "erasure step {service} failed; closure stays closed for retry"
+            ));
+        }
+    }
 
     Ok(())
+}
+
+/// Clears cached sessions for the profiles in the background. Best-effort:
+/// delivery is not receipted and a failure never blocks closure or erasure.
+fn spawn_redis_session_clear(ctx: &ApiContext, user_ids: Vec<String>) {
+    tokio::spawn(
+        {
+            let redis_client = ctx.rox_cache_client.clone();
+            async move {
+                for user_id in user_ids {
+                    match redis_client.delete_user(&user_id).await {
+                        Ok(_) => tracing::info!(user_id, "deleted user session from cache"),
+                        Err(e) => {
+                            tracing::error!(error=?e, user_id, "unable to delete user from redis");
+                        }
+                    }
+                }
+            }
+        }
+        .in_current_span(),
+    );
+}
+
+/// Closes an account that has no closure row yet (e.g. the FusionAuth user was
+/// deleted outside self-delete) and stops live work through the existing
+/// deletion gateway where feasible. Idempotent: an already-closed account
+/// reports `already_closed` and only the session stop re-runs.
+#[tracing::instrument(skip(ctx, user_ids), fields(account_id = %account_id), err)]
+async fn close_account_first(
+    ctx: &ApiContext,
+    account_id: Uuid,
+    user_ids: &[String],
+) -> anyhow::Result<()> {
+    match close_account(&ctx.db, account_id, "fusionauth_delete_webhook", None).await {
+        Ok(closed) => {
+            tracing::info!(
+                generation = closed.access_generation,
+                already_closed = closed.already_closed,
+                "account closed from delete webhook"
+            );
+        }
+        // No lifecycle row for this account: nothing lifecycle-managed exists,
+        // so there is nothing to close and nothing to erase.
+        Err(LifecycleError::AccountNotFound) => {
+            tracing::warn!("closure requested for unknown account; skipping");
+            return Ok(());
+        }
+        Err(error) => {
+            return Err(anyhow::anyhow!("unable to close account: {error}"));
+        }
+    }
+
+    let users: Vec<RoxUserIdStr<'static>> = user_ids
+        .iter()
+        .filter_map(|id| match RoxUserIdStr::try_from(id.clone()) {
+            Ok(user) => Some(user),
+            Err(error) => {
+                tracing::warn!(error=?error, id, "skipping unparsable profile id while stopping sessions");
+                None
+            }
+        })
+        .collect();
+    for user in &users {
+        if let Err(error) = ctx.user_deletion.as_ref().delete_scheduled_actions(user).await {
+            tracing::warn!(error=?error, %user, "unable to stop scheduled actions at closure");
+        }
+        if let Err(error) = ctx.user_deletion.as_ref().delete_agent_sessions(user).await {
+            tracing::warn!(error=?error, %user, "unable to stop agent sessions at closure");
+        }
+    }
+    spawn_redis_session_clear(ctx, user_ids.to_vec());
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    fn test_closure(
+        state: ClosureState,
+        generation: i64,
+        deadline_offset: Duration,
+        blocked: bool,
+    ) -> AccountClosure {
+        let now = Utc::now();
+        AccountClosure {
+            account_id: Uuid::now_v7(),
+            state,
+            generation,
+            reason: "test".to_owned(),
+            actor_account_id: None,
+            closed_at: now - Duration::days(40),
+            restore_deadline: now + deadline_offset,
+            restored_at: None,
+            erased_at: None,
+            erasure_blocked_reason: blocked.then(|| "untied shared team resources".to_owned()),
+            erasure_review_at: None,
+        }
+    }
+
+    fn test_access(account_id: Uuid, status: &str, generation: i64) -> AccountAccess {
+        AccountAccess {
+            account_id,
+            status: status.to_owned(),
+            access_generation: generation,
+        }
+    }
+
+    #[test]
+    fn missing_closure_closes_first() {
+        assert_eq!(
+            decide_for_closure(None, None, Utc::now()),
+            ErasureDirective::CloseFirst
+        );
+    }
+
+    #[test]
+    fn due_current_closure_erases() {
+        let closure = test_closure(ClosureState::Closed, 5, Duration::hours(-1), false);
+        let access = test_access(closure.account_id, "closed", 5);
+        assert_eq!(
+            decide_for_closure(Some(&closure), Some(&access), Utc::now()),
+            ErasureDirective::Erase { generation: 5 }
+        );
+    }
+
+    #[test]
+    fn restored_and_erased_closures_never_erase() {
+        let now = Utc::now();
+        for state in [ClosureState::Restored, ClosureState::Erased] {
+            let closure = test_closure(state, 6, Duration::hours(-1), false);
+            let access = test_access(closure.account_id, "closed", 6);
+            let expected = if state == ClosureState::Restored {
+                ErasureSkipReason::Restored
+            } else {
+                ErasureSkipReason::Erased
+            };
+            assert_eq!(
+                decide_for_closure(Some(&closure), Some(&access), now),
+                ErasureDirective::Skip { reason: expected }
+            );
+        }
+    }
+
+    #[test]
+    fn stale_generation_after_restore_never_erases() {
+        // Delayed webhook read generation 5, but restore bumped access to 6.
+        let closure = test_closure(ClosureState::Closed, 5, Duration::hours(-1), false);
+        let access = test_access(closure.account_id, "active", 6);
+        assert_eq!(
+            decide_for_closure(Some(&closure), Some(&access), Utc::now()),
+            ErasureDirective::Skip {
+                reason: ErasureSkipReason::StaleGeneration
+            }
+        );
+    }
+
+    #[test]
+    fn closure_inside_the_window_is_not_due() {
+        let closure = test_closure(ClosureState::Closed, 5, Duration::hours(1), false);
+        let access = test_access(closure.account_id, "closed", 5);
+        assert_eq!(
+            decide_for_closure(Some(&closure), Some(&access), Utc::now()),
+            ErasureDirective::Skip {
+                reason: ErasureSkipReason::NotDue
+            }
+        );
+    }
+
+    #[test]
+    fn blocked_and_missing_account_skip_erasure() {
+        let blocked = test_closure(ClosureState::Closed, 5, Duration::hours(-1), true);
+        let blocked_access = test_access(blocked.account_id, "closed", 5);
+        assert_eq!(
+            decide_for_closure(Some(&blocked), Some(&blocked_access), Utc::now()),
+            ErasureDirective::Skip {
+                reason: ErasureSkipReason::Blocked
+            }
+        );
+
+        let closed = test_closure(ClosureState::Closed, 5, Duration::hours(-1), false);
+        assert_eq!(
+            decide_for_closure(Some(&closed), None, Utc::now()),
+            ErasureDirective::Skip {
+                reason: ErasureSkipReason::AccountGone
+            }
+        );
+    }
 }
 
 /// Removes a user from all organization channels.

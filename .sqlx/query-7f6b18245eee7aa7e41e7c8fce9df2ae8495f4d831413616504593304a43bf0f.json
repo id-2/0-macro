@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH page AS (\n            SELECT a.id,a.status,a.created_at,a.activated_at,h.normalized,p.display_name\n            FROM accounts a\n            LEFT JOIN handles h ON h.account_id=a.id AND h.state='active'\n            LEFT JOIN public_profiles p ON p.owner_id=a.id AND p.owner_kind='account'\n            WHERE ($1::uuid IS NULL OR a.id=$1)\n              AND ($2::integer IS NULL OR EXISTS(SELECT FROM owner_directory_profiles d\n                                                  WHERE d.account_id=a.id AND d.company_id=$2))\n              AND ($3::text IS NULL OR a.id::text=lower($3) OR strpos(lower(p.display_name),lower($3))>0\n                   OR strpos(h.normalized||'@rox.one',lower($3))>0\n                   OR EXISTS(SELECT FROM account_user_links l JOIN \"UserApiKey\" k ON k.user_id=l.user_profile_id\n                             WHERE l.account_id=a.id AND (k.id::text=lower($3) OR 'api-'||right(k.id::text,8)=lower($3)))\n                   OR EXISTS(SELECT FROM provisioning_operations op WHERE op.owner_kind='account'\n                             AND op.owner_id=a.id AND op.resource_kind='inference_key' AND op.operation_id::text=lower($3))\n                   OR EXISTS(SELECT FROM account_user_links l LEFT JOIN \"User\" u ON u.id=l.user_profile_id\n                             LEFT JOIN rox_user r ON r.id=l.rox_user_id WHERE l.account_id=a.id\n                             AND (l.rox_user_id::text=lower($3) OR lower(l.user_profile_id)=lower($3)\n                                  OR strpos(lower(u.name),lower($3))>0 OR strpos(lower(u.email),lower($3))>0\n                                  OR strpos(lower(r.email),lower($3))>0 OR strpos(lower(r.username),lower($3))>0)))\n            ORDER BY a.id LIMIT $4 OFFSET $5\n        )\n        SELECT jsonb_build_object(\n            'account_id',a.id,'status',a.status,'created_at',a.created_at,'activated_at',a.activated_at,\n            'handle',a.normalized,'display_name',coalesce(a.display_name,links.primary_name,a.normalized),\n            'profiles',coalesce(links.profiles,'[]'::jsonb),'entitlement',to_jsonb(e),\n            'company_status',CASE\n                WHEN links.company_count>1 THEN 'ambiguous'\n                WHEN links.company_count=1 AND evidence.candidates>1 THEN 'conflict'\n                WHEN links.company_count=1 THEN 'linked'\n                WHEN evidence.candidates>1 THEN 'ambiguous'\n                WHEN evidence.candidates=1 THEN 'suggested' ELSE 'none' END,\n            'teams',coalesce((SELECT jsonb_agg(DISTINCT tu.team_id ORDER BY tu.team_id)\n                              FROM account_user_links l JOIN team_user tu ON tu.user_id=l.user_profile_id\n                              WHERE l.account_id=a.id),'[]'::jsonb),\n            'passkeys',(SELECT count(*) FROM webauthn_credentials w WHERE w.account_id=a.id AND w.revoked_at IS NULL),\n            'application_keys',coalesce((SELECT jsonb_agg(jsonb_build_object('id',k.id,\n                                         'label','api-'||right(k.id::text,8)) ORDER BY k.id)\n                            FROM account_user_links l JOIN \"UserApiKey\" k ON k.user_id=l.user_profile_id\n                            WHERE l.account_id=a.id),'[]'::jsonb),\n            'key_operations',coalesce((SELECT jsonb_agg(jsonb_build_object('operation_id',op.operation_id,\n                                       'state',op.state,'kind',op.resource_kind) ORDER BY op.operation_id)\n                          FROM provisioning_operations op WHERE op.owner_kind='account' AND op.owner_id=a.id\n                          AND op.resource_kind='inference_key'),'[]'::jsonb)\n        ) AS \"item!\"\n        FROM page a\n        JOIN LATERAL owner_effective_entitlement(a.id,now()) e ON true\n        CROSS JOIN LATERAL (\n            SELECT count(DISTINCT d.company_id) AS company_count, max(u.name) FILTER (WHERE d.is_primary) AS primary_name,\n                   jsonb_agg(jsonb_build_object('rox_user_id',d.rox_user_id,'primary',d.is_primary,\n                       'name',u.name,'email_hint',left(u.email,1)||'***@'||split_part(u.email,'@',2),\n                       'company_id',d.company_id,'company_name',o.name,'email_company_id',d.email_company_id,\n                       'domain_company_id',d.domain_company_id) ORDER BY d.is_primary DESC,d.user_profile_id) AS profiles\n            FROM owner_directory_profiles d LEFT JOIN \"User\" u ON u.id=d.user_profile_id\n            LEFT JOIN \"Organization\" o ON o.id=d.company_id WHERE d.account_id=a.id\n        ) links\n        CROSS JOIN LATERAL (\n            SELECT count(DISTINCT candidate) AS candidates FROM owner_directory_profiles d\n            CROSS JOIN LATERAL unnest(ARRAY[d.company_id,d.email_company_id,d.domain_company_id]) AS x(candidate)\n            WHERE d.account_id=a.id\n        ) evidence\n        ORDER BY a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7f6b18245eee7aa7e41e7c8fce9df2ae8495f4d831413616504593304a43bf0f"
+}

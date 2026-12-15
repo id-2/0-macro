@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team SET archived_at=clock_timestamp(),workspace_version=workspace_version+1,\n         seat_count=0,auto_join_domain=NULL,allow_non_admin_invites=false WHERE id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d914053bc7c9a902339990dbb794e653529c2e248446e8576d591cfd0dd31d0c"
+}

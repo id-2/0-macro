@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"UserApiKey\" k USING team_agents a WHERE a.team_id=$1 AND k.user_id=a.user_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1eebe38100400b8c75b501fccb995b07c76d6a8bbd4058370ed0aa92dd5e420e"
+}

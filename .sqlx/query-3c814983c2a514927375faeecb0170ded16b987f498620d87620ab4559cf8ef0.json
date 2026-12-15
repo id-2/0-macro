@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_policy_head SET revision=$1,version=$2,draft=$3,command_id=$4,actor_account_id=$5\n             WHERE singleton",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Jsonb",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c814983c2a514927375faeecb0170ded16b987f498620d87620ab4559cf8ef0"
+}

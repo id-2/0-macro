@@ -252,11 +252,13 @@ impl<R: Repository, C, D: Directory> Service<R, C, D> {
             .filter(|event| {
                 let old =
                     previous.and_then(|p| p.profile.event_types.iter().find(|e| e.id == event.id));
-                event.email_link_id.is_some()
-                    && !old.is_some_and(|old| {
-                        old.email_link_id == event.email_link_id
-                            && (old.google_meet || !event.google_meet)
-                    })
+                let account_or_video_changed = !old.is_some_and(|old| {
+                    old.email_link_id == event.email_link_id
+                        && (old.google_meet || !event.google_meet)
+                });
+                account_or_video_changed
+                    && (event.email_link_id.is_some()
+                        || (owner.team_id.is_none() && event.google_meet))
             })
             .collect::<Vec<_>>();
         if changed.is_empty() {
@@ -265,14 +267,20 @@ impl<R: Repository, C, D: Directory> Service<R, C, D> {
         let host = owner.user_id.as_deref().ok_or(Error::Forbidden)?;
         let accounts = self.calendars.booking_accounts(host).await?;
         for event in changed {
-            let account = accounts
-                .iter()
-                .find(|account| Some(account.email_link_id) == event.email_link_id)
-                .ok_or_else(|| {
-                    Error::Invalid(
-                        "Choose one of your connected accounts for this booking link".into(),
-                    )
-                })?;
+            let account = match event.email_link_id {
+                Some(email_link_id) => accounts
+                    .iter()
+                    .find(|account| account.email_link_id == email_link_id)
+                    .ok_or_else(|| {
+                        Error::Invalid(
+                            "Choose one of your connected accounts for this booking link".into(),
+                        )
+                    })?,
+                None => match accounts.first() {
+                    Some(account) => account,
+                    None => continue,
+                },
+            };
             if event.google_meet && !account.video_meetings {
                 return Err(Error::Invalid(format!(
                     "{} can't add video meetings. Choose a Macro call or a custom location.",

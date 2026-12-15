@@ -1,5 +1,12 @@
 //! PostgreSQL and provider adapters for scheduled email delivery.
+use crate::api::email::inbound::{
+    InboundEmailError, InboundMailboxLookup as _, InboundMessageDraft, InboundMessageStore as _,
+    parse_rox_recipient_handle,
+};
 use crate::outbound::email_api::GmailApi;
+use crate::outbound::resend_transport::{
+    ResendAttachment, ResendEmailPayload, ResendMailTransport,
+};
 use crate::util::gmail::send::{
     attachment_snapshot::prepare_delivery_attachments, cleanup_draft_attachments,
     generate_email_threading_headers, threading_headers,
@@ -8,9 +15,17 @@ use anyhow::Context;
 use chrono::Utc;
 use email_api_client_core::models::{EmailApiError, PreparedSendMessage, SendRequest, SentIds};
 use email_core::ports::EmailMessageEnqueuer as _;
-use email_types::service::{attachment::AttachmentDraft, link::Link, message::MessageToSend};
+use email_types::service::{
+    address::ContactInfo,
+    attachment::{AttachmentDraft, AttachmentToSend},
+    label::system_labels,
+    link::{Link, UserProvider},
+    message::MessageToSend,
+};
 use rox_user_id::cowlike::CowLike as _;
 use rox_user_id::user_id::RoxUserIdStr;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, HashSet};
 use std::time::Instant;
 use uuid::Uuid;
 use {
@@ -73,6 +88,10 @@ pub struct ScheduledDeliveryAdapter {
     >,
     /// Wakes a reply again once it has waited for the message it answers.
     pub scheduled_queue: sqs_client::SQS,
+    /// Outbound HTTP transport for Resend (`@rox.one` external delivery).
+    pub resend_transport: ResendMailTransport,
+    /// Local `@rox.one` directory and inbound projection store.
+    pub rox_inbound_store: crate::composition::api::PgInboundStore,
 }
 
 /// Context obtained only by winning an atomic database claim.
@@ -81,10 +100,27 @@ pub struct ScheduledClaim {
     delivery: DeliveryClaim,
 }
 
+struct RoxSentAttachment {
+    id: Uuid,
+    filename: String,
+    content_type: String,
+    size_bytes: i64,
+    content_id: Option<String>,
+    object_key: String,
+    sha256: String,
+}
+
+struct RoxSentMetadata {
+    global_id: String,
+    headers_jsonb: serde_json::Value,
+    attachments: Vec<RoxSentAttachment>,
+}
+
 /// Provider result and attachment cleanup data retained until DB completion.
 pub struct SentDelivery {
     message: MessageToSend,
     attachments: Option<Vec<AttachmentDraft>>,
+    rox_sent: Option<RoxSentMetadata>,
 }
 
 impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
@@ -280,11 +316,25 @@ impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
             );
             return Ok(());
         }
-        let result = process_sent_message(
+        let mut result = process_sent_message(
             &mut email_outbound::scheduled_delivery_pg::PgDeliveryTx(tx.as_mut()),
             &mut message_to_send,
         )
         .await;
+        if result.is_ok()
+            && link.provider == UserProvider::Rox
+            && let (Some(message_db_id), Some(thread_db_id)) =
+                (message_to_send.db_id, message_to_send.thread_db_id)
+        {
+            result = persist_rox_completion(
+                &mut tx,
+                link.id,
+                message_db_id,
+                thread_db_id,
+                sent.rox_sent,
+            )
+            .await;
+        }
 
         match result {
             Ok(_) => {
@@ -379,9 +429,34 @@ impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
     }
 }
 
+struct PreparedRoxSend {
+    link_id: Uuid,
+    message_db_id: Uuid,
+    thread_db_id: Uuid,
+    existing_provider_thread_id: Option<String>,
+    message_id_header: String,
+    parent_message_id: Option<String>,
+    references: Option<Vec<String>>,
+    from: ContactInfo,
+    to: Vec<ContactInfo>,
+    cc: Vec<ContactInfo>,
+    bcc: Vec<ContactInfo>,
+    subject: String,
+    body_text: Option<String>,
+    body_html: Option<String>,
+    reply_to: Option<String>,
+    raw_eml: Vec<u8>,
+    attachments: Vec<AttachmentToSend>,
+}
+
+enum PreparedProviderSend {
+    Gmail(PreparedSendMessage),
+    Rox(PreparedRoxSend),
+}
+
 /// Fully prepared MIME and persistence data; contains no provider side effects.
 pub struct PreparedDelivery {
-    provider: PreparedSendMessage,
+    provider: PreparedProviderSend,
     delivery: SentDelivery,
 }
 
@@ -418,13 +493,23 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
         _: &ScheduledClaim,
         mut prepared: PreparedDelivery,
     ) -> Result<SentDelivery, SubmissionError> {
-        let ids = self
-            .email_api
-            .send_prepared(prepared.provider)
-            .await
-            .map_err(classify_submission_error)?;
-        apply_sent_ids(&mut prepared.delivery.message, ids);
-        Ok(prepared.delivery)
+        match prepared.provider {
+            PreparedProviderSend::Gmail(provider) => {
+                let ids = self
+                    .email_api
+                    .send_prepared(provider)
+                    .await
+                    .map_err(classify_submission_error)?;
+                apply_sent_ids(&mut prepared.delivery.message, ids);
+                Ok(prepared.delivery)
+            }
+            PreparedProviderSend::Rox(rox) => {
+                let (ids, rox_sent) = self.send_prepared_rox(rox).await?;
+                apply_sent_ids(&mut prepared.delivery.message, ids);
+                prepared.delivery.rox_sent = Some(rox_sent);
+                Ok(prepared.delivery)
+            }
+        }
     }
 
     async fn reconcile(&self, claim: &ScheduledClaim) -> anyhow::Result<Option<SentDelivery>> {
@@ -444,6 +529,9 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
                 ids
             }
             None => {
+                if claim.link.provider == UserProvider::Rox {
+                    return Ok(None);
+                }
                 let Some(header) = claim.delivery.message_id_header.as_deref() else {
                     return Ok(None);
                 };
@@ -457,23 +545,64 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
                 ids
             }
         };
-        let (mut message, _) = email_db_client::messages::get::get_message_to_send(
+        let (mut message, sender) = email_db_client::messages::get::get_message_to_send(
             &self.db,
             claim.delivery.schedule.message_id,
             claim.link.id,
         )
         .await?;
+        let rox_sent = if claim.link.provider == UserProvider::Rox {
+            let bare_id = claim
+                .delivery
+                .message_id_header
+                .clone()
+                .unwrap_or_else(|| {
+                    format!(
+                        "rox-{}@{}",
+                        claim.delivery.schedule.message_id,
+                        rox_user_id::handle::ROX_MAIL_DOMAIN
+                    )
+                });
+            let (parent_message_id, references) =
+                generate_email_threading_headers(&self.db, message.replying_to_id).await;
+            let global_id = bracket_message_id(&bare_id);
+            let headers_jsonb = build_rox_headers_jsonb(
+                &global_id,
+                &sender,
+                message.to.as_deref().unwrap_or(&[]),
+                message.cc.as_deref().unwrap_or(&[]),
+                &message.subject,
+                parent_message_id.as_deref(),
+                references.as_deref(),
+            );
+            Some(RoxSentMetadata {
+                global_id,
+                headers_jsonb,
+                attachments: Vec::new(),
+            })
+        } else {
+            None
+        };
         apply_sent_ids(&mut message, ids);
         // Reconciliation loads cleanup metadata only, never attachment bytes.
-        let attachments = email_db_client::attachments::draft::fetch_draft_attachments_by_draft_id(
-            &self.db,
-            claim.link.id,
-            claim.delivery.schedule.message_id,
-        )
-        .await?;
+        // For Rox, reconcile does not copy draft attachments into `email_attachments`,
+        // so skip draft attachment cleanup to avoid orphaning/losing attachment records.
+        let attachments = if claim.link.provider == UserProvider::Rox {
+            None
+        } else {
+            Some(
+                email_db_client::attachments::draft::fetch_draft_attachments_by_draft_id(
+                    &self.db,
+                    claim.link.id,
+                    claim.delivery.schedule.message_id,
+                )
+                .await?,
+            )
+        };
         Ok(Some(SentDelivery {
             message,
-            attachments: Some(attachments),
+            attachments,
+            rox_sent,
         }))
     }
 }
@@ -574,17 +703,49 @@ impl ScheduledDeliveryAdapter {
             .await;
         tracing::Span::current().record("phase", "mime_and_credentials");
         let started = Instant::now();
+        let message_id_header = claim.delivery.message_id_header.clone().unwrap_or_else(|| {
+            format!(
+                "rox-{}@{}",
+                data.message_id,
+                rox_user_id::handle::ROX_MAIL_DOMAIN
+            )
+        });
         let request = SendRequest {
             message: outgoing,
             from: sender_contact,
-            parent_message_id,
-            references,
-            message_id: claim.delivery.message_id_header.clone(),
+            parent_message_id: parent_message_id.clone(),
+            references: references.clone(),
+            message_id: Some(message_id_header.clone()),
         };
-        let provider = self
-            .email_api
-            .prepare_send(claim.link.id, &request, provider_thread_id.as_deref())
-            .await?;
+        let provider = if claim.link.provider == UserProvider::Rox {
+            let raw_eml = request.build_mime()?;
+            let outgoing_msg = request.message;
+            PreparedProviderSend::Rox(PreparedRoxSend {
+                link_id: claim.link.id,
+                message_db_id: data.message_id,
+                thread_db_id: outgoing_msg.thread_db_id.unwrap_or(data.message_id),
+                existing_provider_thread_id: provider_thread_id,
+                message_id_header,
+                parent_message_id,
+                references,
+                from: request.from,
+                to: outgoing_msg.to.unwrap_or_default(),
+                cc: outgoing_msg.cc.unwrap_or_default(),
+                bcc: outgoing_msg.bcc.unwrap_or_default(),
+                subject: outgoing_msg.subject,
+                body_text: outgoing_msg.body_text,
+                body_html: outgoing_msg.body_html,
+                reply_to: extract_reply_to_header(outgoing_msg.headers_json.as_ref()),
+                raw_eml,
+                attachments: outgoing_msg.attachments.unwrap_or_default(),
+            })
+        } else {
+            PreparedProviderSend::Gmail(
+                self.email_api
+                    .prepare_send(claim.link.id, &request, provider_thread_id.as_deref())
+                    .await?,
+            )
+        };
         tracing::info!(
             event = "email_send.mime_prepared",
             duration_ms = started.elapsed().as_millis() as u64,
@@ -598,8 +759,305 @@ impl ScheduledDeliveryAdapter {
             delivery: SentDelivery {
                 message,
                 attachments,
+                rox_sent: None,
             },
         })))
+    }
+
+    async fn send_prepared_rox(
+        &self,
+        rox: PreparedRoxSend,
+    ) -> Result<(SentIds, RoxSentMetadata), SubmissionError> {
+        let eml_key = format!("rox-eml/{}/{}.eml", rox.link_id, rox.message_db_id);
+        self.s3_client
+            .put(&self.attachment_bucket, &eml_key, &rox.raw_eml)
+            .await
+            .map_err(|error| {
+                SubmissionError::Rejected(
+                    EmailApiError::Transient {
+                        message: format!("failed to persist Rox EML to S3: {error}"),
+                    }
+                    .into(),
+                )
+            })?;
+
+        let mut sent_attachments = Vec::with_capacity(rox.attachments.len());
+        let mut resend_attachments = Vec::with_capacity(rox.attachments.len());
+        for attachment in &rox.attachments {
+            let att_uuid = rox_uuid::generate_uuid_v7();
+            let object_key = format!("rox-att/{}/{}/{}", rox.link_id, rox.message_db_id, att_uuid);
+            let sha256 = format!("{:x}", Sha256::digest(&attachment.data));
+            let size_bytes = i64::try_from(attachment.data.len()).map_err(|_| {
+                SubmissionError::Rejected(
+                    EmailApiError::Permanent {
+                        message: "attachment exceeds maximum supported size".to_owned(),
+                    }
+                    .into(),
+                )
+            })?;
+            self.s3_client
+                .put(&self.attachment_bucket, &object_key, &attachment.data)
+                .await
+                .map_err(|error| {
+                    SubmissionError::Rejected(
+                        EmailApiError::Transient {
+                            message: format!("failed to persist Rox attachment to S3: {error}"),
+                        }
+                        .into(),
+                    )
+                })?;
+            resend_attachments.push(ResendAttachment::from_bytes(
+                attachment.file_name.clone(),
+                attachment.content_type.clone(),
+                attachment.content_id.clone(),
+                &attachment.data,
+            ));
+            sent_attachments.push(RoxSentAttachment {
+                id: att_uuid,
+                filename: attachment.file_name.clone(),
+                content_type: attachment.content_type.clone(),
+                size_bytes,
+                content_id: attachment.content_id.clone(),
+                object_key,
+                sha256,
+            });
+        }
+
+        let mut internal_recipients = Vec::new();
+        let mut seen_internal = HashSet::new();
+        let mut external_to = Vec::new();
+        let mut external_cc = Vec::new();
+        let mut external_bcc = Vec::new();
+
+        for (contacts, external_bucket) in [
+            (&rox.to, &mut external_to),
+            (&rox.cc, &mut external_cc),
+            (&rox.bcc, &mut external_bcc),
+        ] {
+            for contact in contacts {
+                let formatted = format_contact(contact);
+                let active_internal =
+                    if let Ok(handle) = parse_rox_recipient_handle(&contact.email) {
+                        match self
+                            .rox_inbound_store
+                            .lookup_by_handle(handle.as_str())
+                            .await
+                        {
+                            Ok(Some(record)) if !record.blocked && record.inbound_ready => {
+                                Some(record)
+                            }
+                            Ok(_) => None,
+                            Err(_) => {
+                                return Err(SubmissionError::Rejected(
+                                    EmailApiError::Transient {
+                                        message: "failed to look up internal Rox recipient"
+                                            .to_owned(),
+                                    }
+                                    .into(),
+                                ));
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                if let Some(record) = active_internal {
+                    if seen_internal.insert(record.handle.clone()) {
+                        internal_recipients.push(record);
+                    }
+                } else {
+                    external_bucket.push(formatted);
+                }
+            }
+        }
+
+        let has_external =
+            !external_to.is_empty() || !external_cc.is_empty() || !external_bcc.is_empty();
+        if !has_external && internal_recipients.is_empty() {
+            return Err(SubmissionError::Rejected(
+                EmailApiError::Permanent {
+                    message: "email has no recipients".to_owned(),
+                }
+                .into(),
+            ));
+        }
+
+        if has_external && !self.resend_transport.is_configured() {
+            return Err(SubmissionError::Rejected(
+                EmailApiError::Permanent {
+                    message: "RESEND_API_KEY is not configured".to_owned(),
+                }
+                .into(),
+            ));
+        }
+
+        let global_id = bracket_message_id(&rox.message_id_header);
+        let mut resend_id: Option<String> = None;
+        if has_external {
+            let mut headers = BTreeMap::new();
+            headers.insert("Message-ID".to_owned(), global_id.clone());
+            if let Some(parent) = &rox.parent_message_id {
+                headers.insert("In-Reply-To".to_owned(), bracket_message_id(parent));
+            }
+            if let Some(refs) = &rox.references
+                && !refs.is_empty()
+            {
+                let formatted = refs
+                    .iter()
+                    .map(|r| bracket_message_id(r))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                headers.insert("References".to_owned(), formatted);
+            }
+            let html = rox.body_html.clone().filter(|b| !b.is_empty());
+            let mut text = rox.body_text.clone().filter(|b| !b.is_empty());
+            if html.is_none() && text.is_none() {
+                // Resend requires at least one non-empty body field.
+                text = Some(" ".to_owned());
+            }
+            if !external_to.is_empty() || !external_cc.is_empty() {
+                let (to, cc) = if external_to.is_empty() {
+                    // Resend requires a non-empty `to` field even when `To` contained
+                    // only internal `@rox.one` recipients and external recipients were in `Cc`.
+                    (external_cc, Vec::new())
+                } else {
+                    (external_to, external_cc)
+                };
+                let payload = ResendEmailPayload {
+                    from: format_contact(&rox.from),
+                    to,
+                    cc,
+                    bcc: external_bcc,
+                    reply_to: rox.reply_to.clone(),
+                    subject: rox.subject.clone(),
+                    html,
+                    text,
+                    headers,
+                    attachments: resend_attachments,
+                };
+                let id = self
+                    .resend_transport
+                    .send(rox.message_db_id, &payload)
+                    .await?;
+                resend_id = Some(id);
+            } else {
+                // External recipients exist only in Bcc (e.g. Bcc-only or To was internal-only):
+                // submit one Resend request per Bcc recipient to preserve Bcc privacy while
+                // satisfying Resend's non-empty `to` requirement.
+                for (idx, recipient) in external_bcc.into_iter().enumerate() {
+                    let payload = ResendEmailPayload {
+                        from: format_contact(&rox.from),
+                        to: vec![recipient],
+                        cc: Vec::new(),
+                        bcc: Vec::new(),
+                        reply_to: rox.reply_to.clone(),
+                        subject: rox.subject.clone(),
+                        html: html.clone(),
+                        text: text.clone(),
+                        headers: headers.clone(),
+                        attachments: resend_attachments.clone(),
+                    };
+                    let key = format!("rox-send-{}-bcc-{idx}", rox.message_db_id);
+                    let id = self
+                        .resend_transport
+                        .send_with_idempotency_key(&key, &payload)
+                        .await
+                        .map_err(|err| {
+                            if resend_id.is_some() {
+                                match err {
+                                    SubmissionError::Rejected(e) | SubmissionError::Uncertain(e) => {
+                                        SubmissionError::Uncertain(e)
+                                    }
+                                }
+                            } else {
+                                err
+                            }
+                        })?;
+                    if resend_id.is_none() {
+                        resend_id = Some(id);
+                    }
+                }
+            }
+        }
+
+        let raw_mime_text = String::from_utf8_lossy(&rox.raw_eml).into_owned();
+        if !internal_recipients.is_empty() {
+            let internal_raw_mime = strip_bcc_headers_from_raw_mime(&raw_mime_text);
+            let from_header = format_contact(&rox.from);
+            let to_headers: Vec<String> = rox.to.iter().map(format_contact).collect();
+            let in_reply_to = rox.parent_message_id.as_deref().map(bracket_message_id);
+            let references: Vec<String> = rox
+                .references
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .map(|r| bracket_message_id(r))
+                .collect();
+            let now_unix = Utc::now().timestamp();
+
+            for recipient in internal_recipients {
+                let draft = InboundMessageDraft {
+                    recipient_account_id: recipient.account_id,
+                    recipient_address: recipient.address.clone(),
+                    envelope_from: rox.from.email.to_ascii_lowercase(),
+                    message_id: global_id.clone(),
+                    in_reply_to: in_reply_to.clone(),
+                    references: references.clone(),
+                    subject: rox.subject.clone(),
+                    text_body: rox.body_text.clone(),
+                    html_body: rox.body_html.clone(),
+                    raw_mime: Some(internal_raw_mime.clone()),
+                    from_header: Some(from_header.clone()),
+                    to_headers: to_headers.clone(),
+                    attachments: Vec::new(),
+                    received_at_unix: now_unix,
+                };
+                if let Err(error) = self.rox_inbound_store.deliver_idempotent(draft).await {
+                    let wrapped = EmailApiError::Transient {
+                        message: format!("failed internal Rox delivery: {error}"),
+                    };
+                    if resend_id.is_some() {
+                        return Err(SubmissionError::Uncertain(wrapped.into()));
+                    }
+                    return Err(match error {
+                        InboundEmailError::RecipientBlocked
+                        | InboundEmailError::RecipientNotReady
+                        | InboundEmailError::UnknownRecipient => {
+                            SubmissionError::Rejected(wrapped.into())
+                        }
+                        _ => SubmissionError::Uncertain(wrapped.into()),
+                    });
+                }
+            }
+        }
+
+        let provider_message_id = match resend_id {
+            Some(id) => format!("resend:{id}"),
+            None => format!("rox-sent:{}", rox.message_db_id),
+        };
+        let provider_thread_id = rox
+            .existing_provider_thread_id
+            .unwrap_or_else(|| format!("rox-thread:{}", rox.thread_db_id));
+        let headers_jsonb = build_rox_headers_jsonb(
+            &global_id,
+            &rox.from,
+            &rox.to,
+            &rox.cc,
+            &rox.subject,
+            rox.parent_message_id.as_deref(),
+            rox.references.as_deref(),
+        );
+
+        Ok((
+            SentIds {
+                provider_message_id,
+                provider_thread_id,
+            },
+            RoxSentMetadata {
+                global_id,
+                headers_jsonb,
+                attachments: sent_attachments,
+            },
+        ))
     }
 
     /// The reply's threading, or `None` while the message it answers is still
@@ -645,7 +1103,7 @@ impl ScheduledDeliveryAdapter {
         let provider_thread_id = message.provider_thread_id.clone().or(parent_thread_id);
         let (parent_message_id, references) =
             generate_email_threading_headers(&self.db, Some(parent_id)).await;
-        if parent_message_id.is_some() {
+        if parent_message_id.is_some() || claim.link.provider == UserProvider::Rox {
             return Ok(Some(ReplyThreading {
                 parent_message_id,
                 references,
@@ -740,6 +1198,224 @@ fn classify_submission_error(error: EmailApiError) -> SubmissionError {
 fn apply_sent_ids(message: &mut MessageToSend, sent_ids: SentIds) {
     message.provider_id = Some(sent_ids.provider_message_id);
     message.provider_thread_id = Some(sent_ids.provider_thread_id);
+}
+
+fn bracket_message_id(raw: &str) -> String {
+    let bare = raw.trim().trim_matches(['<', '>']);
+    format!("<{bare}>")
+}
+
+/// Removes RFC 5322 `Bcc:` headers (including folded continuation lines) from the header block
+/// before persisting raw MIME for internal `@rox.one` recipients.
+fn strip_bcc_headers_from_raw_mime(raw: &str) -> String {
+    let (header_part, separator, body_part) = if let Some(idx) = raw.find("\r\n\r\n") {
+        (&raw[..idx], "\r\n\r\n", &raw[idx + 4..])
+    } else if let Some(idx) = raw.find("\n\n") {
+        (&raw[..idx], "\n\n", &raw[idx + 2..])
+    } else {
+        (raw, "", "")
+    };
+    let line_ending = if separator == "\r\n\r\n" || header_part.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut kept_lines: Vec<&str> = Vec::new();
+    let mut skipping_bcc = false;
+    for line in header_part.split('\n') {
+        let clean = line.strip_suffix('\r').unwrap_or(line);
+        if skipping_bcc {
+            if clean.starts_with(' ') || clean.starts_with('\t') {
+                continue;
+            }
+            skipping_bcc = false;
+        }
+        if clean.len() >= 4 && clean[..4].eq_ignore_ascii_case("bcc:") {
+            skipping_bcc = true;
+            continue;
+        }
+        kept_lines.push(clean);
+    }
+    let mut out = kept_lines.join(line_ending);
+    out.push_str(separator);
+    out.push_str(body_part);
+    out
+}
+
+fn format_contact(contact: &ContactInfo) -> String {
+    let email = contact.email.trim();
+    match contact
+        .name
+        .as_deref()
+        .map(|n| n.replace(['\r', '\n'], " "))
+        .map(|n| n.trim().to_owned())
+        .filter(|n| !n.is_empty())
+    {
+        Some(name) => {
+            let needs_quotes = name.chars().any(|c| {
+                matches!(
+                    c,
+                    '"' | '\\' | ',' | ';' | '<' | '>' | '(' | ')' | ':' | '@' | '.'
+                )
+            });
+            if needs_quotes {
+                let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
+                format!("\"{escaped}\" <{email}>")
+            } else {
+                format!("{name} <{email}>")
+            }
+        }
+        None => email.to_owned(),
+    }
+}
+
+fn extract_reply_to_header(headers_json: Option<&serde_json::Value>) -> Option<String> {
+    headers_json?
+        .as_array()?
+        .iter()
+        .find(|header| {
+            header["name"]
+                .as_str()
+                .is_some_and(|name| name.eq_ignore_ascii_case("reply-to"))
+        })
+        .and_then(|header| header["value"].as_str())
+        .map(|value| value.replace(['\r', '\n'], " "))
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+fn build_rox_headers_jsonb(
+    global_id: &str,
+    from: &ContactInfo,
+    to: &[ContactInfo],
+    cc: &[ContactInfo],
+    subject: &str,
+    parent_message_id: Option<&str>,
+    references: Option<&[String]>,
+) -> serde_json::Value {
+    let mut headers = vec![
+        serde_json::json!({ "name": "Message-ID", "value": global_id }),
+        serde_json::json!({ "name": "From", "value": format_contact(from) }),
+        serde_json::json!({ "name": "Subject", "value": subject }),
+        serde_json::json!({ "name": "Date", "value": Utc::now().to_rfc2822() }),
+    ];
+    if !to.is_empty() {
+        let to_val = to.iter().map(format_contact).collect::<Vec<_>>().join(", ");
+        headers.push(serde_json::json!({ "name": "To", "value": to_val }));
+    }
+    if !cc.is_empty() {
+        let cc_val = cc.iter().map(format_contact).collect::<Vec<_>>().join(", ");
+        headers.push(serde_json::json!({ "name": "Cc", "value": cc_val }));
+    }
+    if let Some(parent) = parent_message_id {
+        headers.push(serde_json::json!({ "name": "In-Reply-To", "value": bracket_message_id(parent) }));
+    }
+    if let Some(refs) = references
+        && !refs.is_empty()
+    {
+        let refs_val = refs
+            .iter()
+            .map(|r| bracket_message_id(r))
+            .collect::<Vec<_>>()
+            .join(" ");
+        headers.push(serde_json::json!({ "name": "References", "value": refs_val }));
+    }
+    serde_json::Value::Array(headers)
+}
+
+async fn persist_rox_completion(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    link_id: Uuid,
+    message_db_id: Uuid,
+    thread_db_id: Uuid,
+    rox_sent: Option<RoxSentMetadata>,
+) -> anyhow::Result<()> {
+    if let Some(meta) = rox_sent {
+        let has_attachments = !meta.attachments.is_empty();
+        sqlx::query!(
+            r#"
+            UPDATE email_messages
+            SET global_id = $1,
+                headers_jsonb = $2,
+                sent_at = COALESCE(sent_at, NOW()),
+                has_attachments = has_attachments OR $3,
+                updated_at = NOW()
+            WHERE id = $4 AND link_id = $5
+            "#,
+            meta.global_id,
+            meta.headers_jsonb,
+            has_attachments,
+            message_db_id,
+            link_id,
+        )
+        .execute(&mut **tx)
+        .await?;
+
+        for att in meta.attachments {
+            let filename: String = att.filename.chars().take(512).collect();
+            let mime_type: String = att.content_type.chars().take(255).collect();
+            let content_id = att
+                .content_id
+                .as_deref()
+                .map(|cid| cid.chars().take(255).collect::<String>());
+            sqlx::query!(
+                r#"
+                INSERT INTO email_attachments (
+                    id, message_id, provider_attachment_id, filename, mime_type, size_bytes, content_id
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+                ON CONFLICT (id) DO NOTHING
+                "#,
+                att.id,
+                message_db_id,
+                att.id.to_string(),
+                filename,
+                mime_type,
+                att.size_bytes,
+                content_id,
+            )
+            .execute(&mut **tx)
+            .await?;
+
+            sqlx::query!(
+                r#"
+                INSERT INTO email_attachment_blobs (attachment_id, object_key, sha256, size_bytes)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT (attachment_id) DO UPDATE
+                SET object_key = EXCLUDED.object_key,
+                    sha256 = EXCLUDED.sha256,
+                    size_bytes = EXCLUDED.size_bytes
+                "#,
+                att.id,
+                att.object_key,
+                att.sha256,
+                att.size_bytes,
+            )
+            .execute(&mut **tx)
+            .await?;
+        }
+    }
+
+    let message_ids = vec![message_db_id];
+    email_db_client::labels::insert::insert_message_labels_batch(
+        &mut **tx,
+        &message_ids,
+        system_labels::SENT,
+        link_id,
+    )
+    .await?;
+    email_db_client::labels::delete::delete_message_labels_batch(
+        &mut **tx,
+        &message_ids,
+        system_labels::DRAFT,
+        link_id,
+    )
+    .await?;
+
+    email_db_client::threads::update::recompute_thread_metadata(&mut *tx, thread_db_id, link_id)
+        .await?;
+    email_db_client::threads::update::sync_thread_attachment_flags(&mut *tx, thread_db_id).await?;
+    Ok(())
 }
 
 #[cfg(test)]

@@ -12,6 +12,11 @@ import {
   readAiUsageLimitError,
 } from '../ai-usage-limit';
 import { type ROUTINE_APPS_ERROR, readRoutineAppsError } from './routine-apps';
+import type {
+  ConfirmSponsorshipRequest,
+  RevokeSponsorshipRequest,
+  SponsorshipView,
+} from './sponsorship';
 
 /** Draft failures the dialog words on its own, beside usage limits. */
 export type DraftErrorCode =
@@ -231,6 +236,36 @@ export const scheduledActionClient = {
     scheduledActionFetch(`/scheduled-actions/${args.scheduleId}/stop`, {
       method: 'POST',
     }),
+
+  getSponsorship: async (args: { scheduleId: string }) =>
+    scheduledActionFetch<SponsorshipView>(
+      `/scheduled-actions/${args.scheduleId}/sponsorship`,
+      { method: 'GET' }
+    ),
+
+  confirmSponsorship: async (args: {
+    scheduleId: string;
+    body: ConfirmSponsorshipRequest;
+  }) =>
+    scheduledActionFetch<SponsorshipView>(
+      `/scheduled-actions/${args.scheduleId}/sponsorship/confirm`,
+      {
+        method: 'POST',
+        body: JSON.stringify(args.body),
+      }
+    ),
+
+  revokeSponsorship: async (args: {
+    scheduleId: string;
+    body?: RevokeSponsorshipRequest;
+  }) =>
+    scheduledActionFetch<SponsorshipView>(
+      `/scheduled-actions/${args.scheduleId}/sponsorship/revoke`,
+      {
+        method: 'POST',
+        body: JSON.stringify(args.body ?? {}),
+      }
+    ),
 
   listHistory: async (args: { scheduleId: string }) =>
     scheduledActionFetch<ExecutionRecordResponse[]>(

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import Trash from '@icon/system/regular/trash.svg';
 import { Button, DatePicker, Dialog } from '@ui';
 import { Show } from 'solid-js';
@@ -56,12 +57,11 @@ export function AvailabilityExceptionDialog(props: {
               <header class="shrink-0">
                 <Dialog.Title class="text-lg font-semibold text-ink">
                   {props.dates.length > 1
-                    ? 'Edit date exceptions'
-                    : 'Edit date exception'}
+                    ? t('scheduling.editExceptionsTitle')
+                    : t('scheduling.editExceptionTitle')}
                 </Dialog.Title>
                 <Dialog.Description class="mt-1 text-sm text-ink-muted [@container_availability-exception_(height<24rem)]:sr-only">
-                  Set different hours or time off without changing your weekly
-                  hours.
+                  {t('scheduling.editExceptionDescription')}
                 </Dialog.Description>
               </header>
               <div class="flex shrink-0 flex-col gap-5">
@@ -74,7 +74,7 @@ export function AvailabilityExceptionDialog(props: {
                   }
                 >
                   <DatePicker
-                    aria-label="Exception date"
+                    aria-label={t('scheduling.exceptionDate')}
                     value={props.dates[0]}
                     required
                     disabled={props.locked}
@@ -83,12 +83,14 @@ export function AvailabilityExceptionDialog(props: {
                 </Show>
                 <Show when={props.dates.length > 1}>
                   <SelectInput
-                    label="Dates to edit"
+                    label={t('scheduling.datesToEdit')}
                     value="all"
                     options={[
                       {
                         value: 'all',
-                        label: `All ${props.dates.length} selected dates`,
+                        label: t('scheduling.allSelectedDates', {
+                          count: props.dates.length,
+                        }),
                       },
                       ...props.dates.map((date) => ({
                         value: date,
@@ -109,38 +111,42 @@ export function AvailabilityExceptionDialog(props: {
             <Button
               variant="ghost"
               size="lg"
-              aria-label="Clear selected hours"
+              aria-label={t('scheduling.clearSelectedHours')}
               class="text-failure not-touch:not-disabled:hover:text-failure"
-              tooltip="Leave these dates blank and non-bookable instead of using weekly hours"
+              tooltip={t('scheduling.clearSelectedHoursTooltip')}
               onClick={props.onClear}
             >
               <Trash class="size-4" />
               <span class="[@container_availability-exception_(height<24rem)]:hidden">
-                Clear selected hours
+                {t('scheduling.clearSelectedHours')}
               </span>
             </Button>
             <div class="ml-auto flex gap-2">
               <Button variant="ghost" size="lg" onClick={props.onCancel}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="primary"
                 size="lg"
                 aria-label={
                   props.dates.length > 1
-                    ? `Apply to ${props.dates.length} dates`
-                    : 'Apply exception'
+                    ? t('scheduling.applyToDates', {
+                        count: props.dates.length,
+                      })
+                    : t('scheduling.applyException')
                 }
                 disabled={!props.ranges}
                 onClick={props.onApply}
               >
                 <span class="[@container_availability-exception_(height<24rem)]:hidden">
                   {props.dates.length > 1
-                    ? `Apply to ${props.dates.length} dates`
-                    : 'Apply exception'}
+                    ? t('scheduling.applyToDates', {
+                        count: props.dates.length,
+                      })
+                    : t('scheduling.applyException')}
                 </span>
                 <span class="hidden [@container_availability-exception_(height<24rem)]:inline">
-                  Apply
+                  {t('scheduling.applyShort')}
                 </span>
               </Button>
             </div>
