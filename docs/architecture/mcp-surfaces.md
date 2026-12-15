@@ -273,3 +273,192 @@ profile, session fork needs start and read, task linking needs both
 Local rights `storage.read`, `storage.write` and `settings.write` are
 separate from manifest capabilities. This covers broker calls and card
 answers. It provides neither sandboxing nor server-side authorization.
+
+### Generate a permission profile
+
+From `packages/sdk-mcp`, select exact SDK operations and extension
+`Host.data` methods in one local request. Either list can be omitted.
+
+```sh
+bun run profile '{"sdk":[{"name":"Document.permission"},{"name":"Document.delete","options":{}}],"host":["sessions.fork","sessions.setTask"]}'
+```
+
+The output is a review candidate. It never installs a profile.
+
+- `worker` contains the names and effects for a trusted Worker profile.
+  This example permits the trash branch only. Supply the bearer hash
+  separately in private host configuration. Avoid putting identifiers,
+  bodies, bearer values or keys on the command line. Permanent deletion
+  sets `requiresApproval` and still requires a configured approval service.
+  Unknown, stale and ambiguous requests and unsupported confirmations fail
+  the whole command. Recheck the evidence after SDK or server changes.
+- `extension` contains the requested methods and the union of required
+  capabilities. The command reads the documented requirements and both
+  dispatch tables. It accounts for the extra checks on fork and setTask
+  and stops on unrecognized differences. It only covers `Host.data`.
+- In this example, four capabilities would cover eight other data
+  methods including `tasks.update`. These appear in `additionalMethods`
+  for review. To restrict access to the two requested methods, return
+  the reviewed `extension` object from the trusted `packagePolicy` lookup
+  for that installation. Returning a set of capabilities alone retains
+  the broader legacy behavior. The object checks method and rights from
+  one lookup. Method profiles deny standalone card answers, local
+  storage, settings and UI splits. The manifest, installation grants and server checks
+  still apply. Neither SDK effects nor extension rights authorize an
+  OpenAPI adapter.
+
+## Definition store
+
+Run the following from `packages/sdk-mcp`. The store includes source code,
+comments, tests and generated JavaScript. Use a private directory outside
+the checkout. Share it only between trusted processes on a filesystem
+that supports atomic hard links. No command uploads or runs stored code.
+
+```sh
+store=$(mktemp -d)
+rev=$(bun run graph snapshot "$store" | jq -r .id)
+bun run graph get "$store" "$rev" Document.delete
+bun run graph history "$store" "$rev" Document.delete
+bun run graph check "$store" "$rev" Document.delete
+bun run graph build "$store"
+bun run graph verify "$store" "$rev"
+bun run graph test "$store" "$rev" Document.content
+```
+
+A snapshot stores two maps. A public operation points to a stable lexical
+name (file, enclosing declarations and function). Each lexical name points
+to a SHA-256 object with source, form, direct edges, routes and unresolved
+calls. Independent line shifts leave names intact. Source edits including
+comments change the hash. Ambiguous labels abort indexing. Shared helpers
+and cycles appear once in a slice. A shared helper edit changes the helper
+object. Use `diff` to detect indirect effects on unchanged callers.
+
+`get` returns that slice, the parent history and SDK test files with a
+statically resolved direct call to any included definition. A helper test
+can appear even when no test exercises the root. Only SDK `src` and
+`tests` files ending in `.test.ts` are indexed. Mocks, dynamic calls,
+imports, types and fixtures may be missing. A slice is context for an
+agent. Build and execute tests in a complete checkout.
+
+### Changes and checks
+
+Use `bun run graph snapshot "$store" "$rev"` after a change. Save the
+returned ID as the next revision. Repeating a snapshot with an identical
+parent reuses that revision. Two worktrees can start at the same revision.
+
+```sh
+bun run graph diff "$store" "$rev" "$left"
+bun run graph merge "$store" "$rev" "$left" "$right"
+```
+
+Supply a common ancestor as the first revision for merging. The command
+merges operations and definitions by key. Independent changes and identical
+edits are accepted. Divergence, edit versus deletion and dangling targets
+produce conflicts and a nonzero exit. The result is a two-parent snapshot.
+No Git files are rewritten. Even a conflict-free graph can have incompatible
+types and behavior. Check coordinated changes in the actual source tree.
+
+| Command | Scope |
+| --- | --- |
+| `diff` | Traverse reverse references in both versions, including cycles. List affected operations and alias changes. |
+| `verify` | Snapshot the current checkout relative to the supplied revision and run TypeScript semantic diagnostics on files containing affected definitions, callers and linked tests. Exit nonzero on diagnostics. |
+| `check` | Check isolated snippet syntax, optionally just a named closure. Methods and expressions get temporary wrappers. This never resolves imported types. |
+| `build` | Transpile current SDK source modules with TypeScript in isolated ES2022 mode. Return module names, output sizes and cache keys. No linking or packaging. |
+
+Snapshot collection still constructs the compiler program. Changes outside
+resolved function calls can escape impact analysis. Keep the full project
+type checks and tests. The isolated emit cache uses the compiler version,
+options, filename and source bytes. Every hit checks the stored output
+checksum. Integrity hashes detect damage but cannot authenticate writers.
+Concurrent first misses may compute the same output before publication.
+Store retention and access controls belong to the host.
+
+### Compare measured implementations
+
+Run `graph test` in each **trusted checkout**, with the corresponding
+snapshot ID. This explicitly runs Bun tests from the local checkout.
+Inspect the tests and their environment before running. The command
+re-indexes the SDK, rejects a mismatched graph or changed test source
+and records a successful run only when each selected file reports tests
+without failures, skips or pending cases. Keep the checkout stable during
+the run. The graph identifies the resolved function closure. Changes to
+module constants, imported types, toolchain configuration or external
+services can escape detection. Use a fresh store across environment
+changes. A success record is historical evidence and can outlive a
+subsequent failure.
+
+Give `bun run graph rank "$store" costs.json` measurements from the same
+trusted workload and environment. For example, replace both placeholders
+in this illustrative file with actual snapshot IDs.
+
+```json
+{
+  "operation": "Document.content",
+  "workload": "fixed input, same machine and runtime, mocked transport",
+  "unit": "microseconds per call",
+  "cases": [
+    {"revision": "<first>", "samples": [23, 25, 20]},
+    {"revision": "<second>", "samples": [22, 21, 24]}
+  ]
+}
+```
+
+Ranking requires distinct implementations, matching linked test sources,
+a direct test link and a local success record for each revision. Lower
+median cost ranks first. The caller supplies the samples. The command
+cannot verify workload equivalence or statistical significance, prove
+coverage, or deploy a winner. Test duration is excluded.
+
+## OpenAPI adapters
+
+```sh
+bun run adapters --summary
+bun run adapters --summary storage=../sdk/specs/storage.json
+bun run adapters notes=/path/to/notes.openapi.json
+bun run adapters --benchmark
+bun run integrations
+```
+
+The default input is the SDK's service list. Each explicit input is a
+trusted service name and local OpenAPI 3.0 or 3.1 JSON file. The generator
+emits descriptors and rejected routes with reasons. The benchmark generates
+1,000 synthetic services with 50 simple GET methods apiece. It measures
+local generation only. It does not contact providers.
+
+- Supported inputs include required path parameters, scalar query fields,
+  repeated query values and closed JSON request objects with nested arrays.
+  Simple local component references are supported. Depth and node budgets
+  bound schema traversal. Unhandled formats, headers, credential fields,
+  recursive references, unspecified free-form objects and uploads can
+  require a custom adapter. The planner checks string lengths in Unicode
+  code points and rejects path arguments that match a more specific route,
+  even if that sibling has no generated adapter.
+- `integrations` joins the route plans and rejections to SDK operations by
+  service, HTTP verb and path. A single route can serve many operations.
+  The digest pins the complete generated descriptor, including input
+  schema and reserved path combinations. Capture it during review.
+  Never populate the trusted pin set
+  automatically from the latest generated catalog.
+- `adapterTools(adapters, pins)` in `scripts/adapter-tools.ts` provides
+  `list()` for MCP-compatible tool descriptions and `plan(name, input)`
+  for validated relative requests. Revoked pins disappear on the next
+  lookup. Recreate the host after adding pins. Names alone grant nothing.
+  The planner never selects a host, consumes credentials or sends traffic.
+  The trusted host must authorize each plan, supply transport and validate
+  provider responses. No generated adapter is registered in the Worker.
+
+For example, a reviewed `GET /notes/{id}` with an optional integer
+`limit` accepts `{"path":{"id":"a b"},"query":{"limit":3}}` and plans
+`/notes/a%20b?limit=3`. The model cannot substitute a host or headers.
+
+### Read review limits
+
+Read hints can still expose sensitive data. Pending prompts, contact lists,
+phone numbers, historical values, invitations, read receipts, attachment
+links and routine history require confirmation in the registry. The Worker
+keeps those paths closed without dedicated confirmation support.
+`Document.shortId` stays unreviewed because the API declares a string and
+the handler returns a JSON object. The `response-shape` signal only compares
+simple literal declarations and named JSON return types. Custom serialization
+can make this inconclusive. `documents.byTeamSlug` validates the nested
+document identifier at runtime despite a generic generated response type.

@@ -3,12 +3,16 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
+import { adapterDigest, adapterTools } from '../scripts/adapter-tools';
 import { compareEffects, snapshot } from '../scripts/effect-report';
 import { describeOperation, preview } from '../scripts/effects';
 import { hostData, hostRequirements } from '../scripts/host-data';
+import { generateAdapters, planRequest } from '../scripts/openapi';
+import { profileCandidate } from '../scripts/profile';
 import { httpRoutes } from '../scripts/routes';
 import { rustEvidence } from '../scripts/rust-evidence';
 import { catalog } from './generated/catalog';
+import { policyAllows } from './policy';
 import { buildTools, type Tool, type ToolGrouping } from './tools';
 
 /** `value` without `description` strings, with object keys sorted. */
@@ -273,6 +277,65 @@ describe('effect registry', () => {
     report = snapshot.parse(JSON.parse(output));
   }, 60_000);
 
+  test('a generated profile distinguishes branches and shows broader host grants', async () => {
+    const deletion = catalog.operations.find(
+      (op) => op.name === 'Document.delete'
+    );
+    expect.assert(deletion);
+    const candidate = profileCandidate(catalog.operations, report.host, {
+      sdk: [{ name: deletion.name, options: {} }],
+      host: ['sessions.fork', 'sessions.setTask'],
+    });
+    expect(candidate.extension.capabilities).toEqual([
+      'sessions.link',
+      'sessions.read',
+      'sessions.start',
+      'tasks.write',
+    ]);
+    expect(candidate.extension.additionalMethods).toContain('tasks.update');
+    const profile = {
+      ...candidate.worker,
+      mode: 'enforce',
+      confirm: async () => true,
+    } as const;
+    expect(await policyAllows(deletion, {}, profile)).toBe(true);
+    const purge = { opts: { permanent: true } };
+    expect(await policyAllows(deletion, purge, profile)).toBe(false);
+    const permanent = profileCandidate(catalog.operations, report.host, {
+      sdk: [{ name: deletion.name, options: purge }],
+    });
+    expect(permanent.requiresApproval).toBe(true);
+    expect(
+      await policyAllows(deletion, purge, {
+        ...permanent.worker,
+        mode: 'enforce',
+      })
+    ).toBe(false);
+  });
+
+  test('a profile refuses ambiguous, unreviewed or unsupported requests as a unit', () => {
+    const select = (input: unknown) =>
+      profileCandidate(catalog.operations, report.host, input);
+    for (const name of [
+      'Document.shortId',
+      'Contact.readPhones',
+      'Document.delete',
+      'unknown',
+    ]) {
+      expect(() =>
+        select({ sdk: [{ name: 'Document.permission' }, { name }] })
+      ).toThrow();
+    }
+    expect(() => select({ host: ['unknown'] })).toThrow();
+    expect(() => select({ host: ['tasks.list', 'tasks.list'] })).toThrow();
+    const changed = report.host.map((row) =>
+      row.name === 'sessions.fork' ? { ...row, testing: 'sessions.write' } : row
+    );
+    expect(() =>
+      profileCandidate(catalog.operations, changed, { host: ['sessions.fork'] })
+    ).toThrow();
+  });
+
   test('keeps both deletion paths until supplied options select one', () => {
     const op = report.operations.find(
       (entry) => entry.name === 'Document.delete'
@@ -475,7 +538,14 @@ describe('effect proposals CLI', () => {
         routes: z.array(
           z.object({
             operationId: z.string().nullable(),
-            rust: z.object({ access: strings }).nullable(),
+            rust: z
+              .object({
+                access: strings,
+                responseShape: z
+                  .object({ declared: z.string(), jsonType: z.string() })
+                  .optional(),
+              })
+              .nullable(),
           })
         ),
       })
@@ -528,6 +598,25 @@ describe('effect proposals CLI', () => {
     });
   });
 
+  test('holds a scalar response with a different Rust JSON type for review', () => {
+    expect(
+      report.operations.find((op) => op.name === 'Document.shortId')
+    ).toMatchObject({
+      status: 'review',
+      effects: [],
+      reasons: expect.arrayContaining(['response-shape']),
+      routes: [
+        {
+          operationId: 'get_document_short_id',
+          rust: {
+            access: ['ViewAccessLevel'],
+            responseShape: { declared: 'String', jsonType: 'ShortIdResponse' },
+          },
+        },
+      ],
+    });
+  });
+
   test('groups only proposals and keeps route analogues advisory', () => {
     const { operations, groups } = report;
     const proposed = operations.filter((op) => op.status === 'proposed');
@@ -555,5 +644,298 @@ describe('effect proposals CLI', () => {
       effects: [],
       reasons: expect.arrayContaining(['multiple-routes']),
     });
+  });
+});
+
+describe('OpenAPI adapter generation', () => {
+  const byId = {
+    name: 'id',
+    in: 'path',
+    required: true,
+    schema: { type: 'string' },
+  };
+  const document = {
+    openapi: '3.1.0',
+    servers: [{ url: 'https://ignored.invalid' }],
+    components: {
+      schemas: {
+        Note: {
+          type: 'object',
+          required: ['text'],
+          properties: {
+            text: { type: 'string', minLength: 1 },
+            tags: { type: 'array', items: { type: 'string' } },
+          },
+        },
+      },
+      parameters: { Id: byId },
+      requestBodies: {
+        Payload: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/Note' },
+            },
+          },
+        },
+      },
+    },
+    paths: {
+      '/notes/{id}': {
+        parameters: [{ $ref: '#/components/parameters/Id' }],
+        post: {
+          operationId: 'add_note',
+          parameters: [
+            {
+              name: 'limit',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1 },
+            },
+            {
+              name: 'label',
+              in: 'query',
+              schema: { type: 'array', items: { type: 'string' } },
+            },
+          ],
+          requestBody: { $ref: '#/components/requestBodies/Payload' },
+        },
+      },
+    },
+  };
+
+  test('adapter tools require pinned descriptors and honor revocation', () => {
+    const { adapters } = generateAdapters([{ service: 'notes', document }]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    const pins = new Set([adapterDigest(adapter)]);
+    const tools = adapterTools(adapters, pins);
+    expect(tools.list()).toEqual([
+      { name: adapter.name, inputSchema: adapter.inputSchema },
+    ]);
+    const changed = { ...adapter, path: '/other/{id}' };
+    expect(adapterTools([changed], pins).list()).toEqual([]);
+    const plan = () =>
+      tools.plan(adapter.name, {
+        path: { id: 'one' },
+        body: { text: 'content' },
+      });
+    expect(plan().path).toBe('/notes/one');
+    pins.clear();
+    expect(tools.list()).toEqual([]);
+    expect(plan).toThrow('unavailable');
+  });
+
+  test('a trusted route accepts local references and escapes path, query and JSON independently', () => {
+    const {
+      adapters: [adapter],
+    } = generateAdapters([{ service: 'notes', document }]);
+    expect.assert(adapter);
+    const body = { text: 'new "note"', tags: ['a', 'b'] };
+    expect(
+      planRequest(adapter, {
+        path: { id: 'a b' },
+        query: { limit: 1, label: ['x&y', 'z'] },
+        body,
+      })
+    ).toEqual({
+      service: 'notes',
+      method: 'POST',
+      path: '/notes/a%20b?limit=1&label=x%26y&label=z',
+      body: JSON.stringify(body),
+    });
+  });
+
+  test('rejects unexpected authority, traversal and invalid data before a transport receives a plan', () => {
+    const {
+      adapters: [adapter],
+    } = generateAdapters([{ service: 'notes', document }]);
+    expect.assert(adapter);
+    const input = { path: { id: 'n' }, body: { text: 'ok' } };
+    for (const fields of [
+      { path: { id: '..' } },
+      { path: { id: 'a/b' } },
+      { path: { id: '%2e' } },
+      { headers: {} },
+      { path: {} },
+      { service: 'elsewhere' },
+      { body: { text: '' } },
+      { body: { text: 'ok', hidden: true } },
+      { query: { limit: 0 } },
+      { query: { limit: 2.5 } },
+      { query: { label: [] } },
+      { body: undefined },
+    ])
+      expect(() => planRequest(adapter, { ...input, ...fields })).toThrow();
+  });
+
+  test('string bounds count Unicode code points in nested nullable arrays', () => {
+    const spec = structuredClone(document);
+    const { properties } = spec.components.schemas.Note;
+    Object.assign(properties.text, { minLength: 2 });
+    Object.assign(properties.tags.items, { nullable: true, maxLength: 1 });
+    const {
+      adapters: [adapter],
+    } = generateAdapters([{ service: 'notes', document: spec }]);
+    expect.assert(adapter);
+    const plan = (text: string, tag: string) =>
+      planRequest(adapter, {
+        path: { id: 'one' },
+        body: { text, tags: [tag, null] },
+      });
+    expect(plan('🚀x', '🚀').body).toEqual(
+      JSON.stringify({ text: '🚀x', tags: ['🚀', null] })
+    );
+    expect(() => plan('🚀', 'x')).toThrow('Invalid adapter input');
+    expect(() => plan('🚀x', '🚀x')).toThrow('Invalid adapter input');
+  });
+
+  test('isolates unsupported contracts without fetching references or exporting secrets', () => {
+    const op = { operationId: 'item' };
+    const item = { get: op };
+    const parameter = (value: object) => ({
+      get: { ...op, parameters: [value] },
+    });
+    const paths = {
+      '/one': item,
+      '/two': item,
+      '/nested/{id}': item,
+      '/header': parameter({ ...byId, in: 'header' }),
+      '/remote': parameter({ $ref: 'https://ignored.invalid/spec' }),
+      '/password': parameter({ ...byId, name: 'apiKey', in: 'query' }),
+      '/named': parameter({ ...byId, name: 'signature', in: 'query' }),
+      '/loop': parameter({
+        ...byId,
+        in: 'query',
+        schema: { $ref: '#/components/schemas/Loop' },
+      }),
+      '//untrusted.invalid': item,
+      '/upload': {
+        post: {
+          ...op,
+          requestBody: { content: { 'multipart/form-data': {} } },
+        },
+      },
+    };
+    const spec = {
+      openapi: '3.0.3',
+      paths,
+      components: {
+        schemas: {
+          Loop: {
+            type: 'object',
+            properties: { self: { $ref: '#/components/schemas/Loop' } },
+          },
+        },
+        securitySchemes: {
+          auth: { type: 'apiKey', name: 'signature', in: 'query' },
+        },
+      },
+    };
+    const sources = ['first', 'second'].map((service) => ({
+      service,
+      document: spec,
+    }));
+    const { adapters, rejected } = generateAdapters(sources);
+    expect(new Set(adapters.map((a) => a.name)).size).toBe(4);
+    expect(adapters.map((a) => a.path)).toEqual([
+      '/one',
+      '/two',
+      '/one',
+      '/two',
+    ]);
+    expect(rejected).toHaveLength(16);
+    expect(rejected.map((r) => r.reason)).toContain('schema-budget');
+    expect(() => generateAdapters([...sources, ...sources])).toThrow(
+      'duplicate service'
+    );
+  });
+
+  test('an open payload cannot be published as an empty JSON object', () => {
+    const open = { type: 'object' };
+    const inputs = {
+      direct: open,
+      nested: {
+        type: 'object',
+        properties: { args: { type: 'object', properties: {} } },
+      },
+      closed: { type: 'object', additionalProperties: false },
+    };
+    const paths = Object.fromEntries(
+      Object.entries(inputs).map(([operationId, schema]) => [
+        '/' + operationId,
+        {
+          post: {
+            operationId,
+            requestBody: {
+              required: true,
+              content: { 'application/json': { schema } },
+            },
+          },
+        },
+      ])
+    );
+    const { adapters, rejected } = generateAdapters([
+      { service: 'notes', document: { openapi: '3.1.0', paths } },
+    ]);
+    expect(rejected.map((route) => route.path)).toEqual(['/direct', '/nested']);
+    const [closed] = adapters;
+    expect.assert(closed);
+    expect(planRequest(closed, { body: {} })).toMatchObject({
+      path: '/closed',
+      body: '{}',
+    });
+    expect(() => planRequest(closed, { body: { args: 1 } })).toThrow();
+  });
+
+  test('refuses indistinguishable or partially templated siblings without affecting unrelated routes', () => {
+    for (const sibling of ['/notes/{slug}', '/notes/{id}.json']) {
+      const paths = {
+        ...document.paths,
+        [sibling]: { post: { operationId: 'other', deprecated: true } },
+        '/status': { get: { operationId: 'status' } },
+      };
+      const result = generateAdapters([
+        { service: 'notes', document: { ...document, paths } },
+      ]);
+      expect(result.adapters.map((a) => a.path)).toEqual(['/status']);
+      expect(result.rejected).toContainEqual(
+        expect.objectContaining({
+          path: '/notes/{id}',
+          reason: 'ambiguous-template',
+        })
+      );
+    }
+  });
+
+  test('a pinned template cannot select another route even when its adapter was rejected', () => {
+    const base = { service: 'notes', document };
+    const [original] = generateAdapters([base]).adapters;
+    expect.assert(original);
+    const paths = {
+      ...document.paths,
+      '/notes/recent': { post: { operationId: 'recent' } },
+      '/notes/archive': {
+        delete: { operationId: 'archive', deprecated: true },
+      },
+      '/notes/new%20item': { post: { operationId: 'create' } },
+      '/notes/%': { post: { operationId: 'invalid' } },
+      '/other/draft': { post: { operationId: 'draft' } },
+    };
+    const { adapters } = generateAdapters([
+      { ...base, document: { ...document, paths } },
+    ]);
+    const [updated] = adapters;
+    expect.assert(updated);
+    const pins = new Set([adapterDigest(original)]);
+    expect(adapterTools(adapters, pins).list()).toEqual([]);
+    pins.add(adapterDigest(updated));
+    const tools = adapterTools(adapters, pins);
+    const body = { text: 'hello' };
+    for (const id of ['recent', 'archive', 'new item']) {
+      expect(() => tools.plan(updated.name, { path: { id }, body })).toThrow();
+    }
+    expect(tools.plan(updated.name, { path: { id: 'draft' }, body }).path).toBe(
+      '/notes/draft'
+    );
   });
 });

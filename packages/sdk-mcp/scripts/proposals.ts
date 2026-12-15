@@ -116,6 +116,8 @@ type Evidence = ReturnType<typeof trace>;
 function reviewReasons(operation: Operation, { routes, boundaries }: Evidence) {
   const reasons = [];
   if (!routes.length) reasons.push('no-route');
+  if (routes.some((route) => route.rust?.responseShape))
+    reasons.push('response-shape');
   if (routes.length > 1) reasons.push('multiple-routes');
   if (routes.some((route) => route.branches.length))
     reasons.push('conditional-route');

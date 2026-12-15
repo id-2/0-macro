@@ -97,7 +97,8 @@ function definitionsFor(
   checker: ts.TypeChecker,
   sdkRoot: string,
   includeSource: boolean,
-  branchEvidence: boolean
+  branchEvidence: boolean,
+  symbols?: Map<string, ts.Node>
 ) {
   const nodes = new Map<string, Definition>();
 
@@ -123,6 +124,7 @@ function definitionsFor(
     };
     // Register before recursion. Multiple entry points and cycles share a node.
     nodes.set(id, definition);
+    symbols?.set(id, node);
 
     function call(expression: ts.CallExpression) {
       const target = checker.getResolvedSignature(expression)?.declaration;
@@ -206,7 +208,13 @@ export function capabilityIndex(
     selected,
     sdkOnly,
     branchEvidence = false,
-  }: { selected?: string; sdkOnly?: boolean; branchEvidence?: boolean } = {}
+    symbols,
+  }: {
+    selected?: string;
+    sdkOnly?: boolean;
+    branchEvidence?: boolean;
+    symbols?: Map<string, ts.Node>;
+  } = {}
 ) {
   const groups = byOperation(entityTools);
   const methods = byOperation(methodTools);
@@ -218,8 +226,9 @@ export function capabilityIndex(
   const { nodes, visit } = definitionsFor(
     checker,
     sdkRoot,
-    selected !== undefined,
-    branchEvidence
+    selected !== undefined || !!symbols,
+    branchEvidence,
+    symbols
   );
   const operations = [];
   for (const [name, declaration] of declarations) {

@@ -93,11 +93,23 @@ const IDENTITY_FIELDS = ['profileId', 'packageId', 'installId'] as const;
 
 /** Storage and settings are local host rights, never SDK manifest grants. */
 type LocalRight = 'storage.read' | 'storage.write' | 'settings.write';
+type Right = Capability | LocalRight;
+
+const DATA_RIGHTS = new Set<string>([
+  ...Object.values(DATA_CAPABILITIES),
+  'sessions.link',
+]);
+
+/** Only the selected Host.data methods grant access, never additionalMethods. */
+type MethodPolicy = {
+  capabilities: readonly string[];
+  methods: readonly string[];
+};
 
 /** Trusted host lookup, re-read for each call. A missing entry denies access. */
 export type PackagePolicy = (
   identity: Pick<ActivationContext, 'profileId' | 'packageId' | 'installId'>
-) => ReadonlySet<Capability | LocalRight> | undefined;
+) => ReadonlySet<Right> | MethodPolicy | undefined;
 
 /** What the broker needs to know about one activation. */
 export type BrokerScope = {
@@ -109,23 +121,58 @@ export type BrokerScope = {
   granted: () => ReadonlySet<Capability>;
 };
 
-function allowedByPolicy(scope: BrokerScope, right: Capability | LocalRight) {
-  if (scope.packagePolicy === undefined) return true;
+function readMethodPolicy(
+  policy: MethodPolicy | ReadonlySet<Right>
+): MethodPolicy | undefined {
+  if (
+    !('methods' in policy && 'capabilities' in policy) ||
+    !Object.hasOwn(policy, 'methods') ||
+    !Object.hasOwn(policy, 'capabilities')
+  )
+    return;
+  const { capabilities, methods } = policy;
+  if (!Array.isArray(capabilities) || !Array.isArray(methods)) return;
+  for (const name of capabilities) if (!DATA_RIGHTS.has(name)) return;
+  for (const name of methods)
+    if (typeof name !== 'string' || !Object.hasOwn(DATA_CAPABILITIES, name))
+      return;
+  return { capabilities, methods };
+}
+
+// Resolve once per call so compound operations cannot combine rights from
+// two different revisions. A configured resolver with no entry denies all.
+function deniedByPolicy<T extends Right>(
+  scope: BrokerScope,
+  rights: [T, ...T[]],
+  method?: DataMethod | 'permissions.has'
+): T | undefined {
+  if (scope.packagePolicy === undefined) return undefined;
   try {
     const { profileId, packageId, installId } = scope.context;
-    return (
-      scope.packagePolicy({ profileId, packageId, installId })?.has(right) ===
-      true
-    );
+    const policy = scope.packagePolicy({ profileId, packageId, installId });
+    if (!policy) return rights[0];
+    if (!('methods' in policy) && !('capabilities' in policy))
+      return rights.find((right) => policy.has(right) !== true);
+    // Storage, settings, UI and card answers are outside Host.data, even
+    // when a card answer happens to share sessions.write with a data call.
+    if (!method) return rights[0];
+    const profile = readMethodPolicy(policy);
+    if (
+      !profile ||
+      (method !== 'permissions.has' && !profile.methods.includes(method))
+    )
+      return rights[0];
+    return rights.find((right) => !profile.capabilities.includes(right));
   } catch {
-    return false;
+    return rights[0];
   }
 }
 
 export function authorizeLocal(scope: BrokerScope, right: LocalRight) {
   if (scope.context.signal.aborted) throw new HostCallError('deactivated');
-  if (!allowedByPolicy(scope, right))
-    throw new HostCallError('permission_denied');
+  const denied = deniedByPolicy(scope, [right]);
+  if (scope.context.signal.aborted) throw new HostCallError('deactivated');
+  if (denied) throw new HostCallError('permission_denied');
 }
 
 export function hasCapability(scope: BrokerScope, capability: Capability) {
@@ -133,16 +180,37 @@ export function hasCapability(scope: BrokerScope, capability: Capability) {
     (scope.packagePolicy === undefined || !scope.context.signal.aborted) &&
     scope.declared.has(capability) &&
     scope.granted().has(capability) &&
-    allowedByPolicy(scope, capability)
+    !deniedByPolicy(scope, [capability], 'permissions.has') &&
+    (scope.packagePolicy === undefined || !scope.context.signal.aborted)
   );
 }
 
 /** Additional policy restrictions never substitute for a declaration or grant. */
 export function authorize(scope: BrokerScope, capability: Capability): void {
+  authorizeCall(scope, [capability]);
+}
+
+function authorizeCall(
+  scope: BrokerScope,
+  rights: [Capability, ...Capability[]],
+  method?: DataMethod
+): void {
   if (scope.context.signal.aborted) throw new HostCallError('deactivated');
-  if (!hasCapability(scope, capability)) {
-    throw new HostCallError('permission_denied', capability);
+  const granted = scope.granted();
+  const denied =
+    rights.find((right) => !scope.declared.has(right) || !granted.has(right)) ??
+    deniedByPolicy(scope, rights, method);
+  if (scope.context.signal.aborted) throw new HostCallError('deactivated');
+  if (denied) throw new HostCallError('permission_denied', denied);
+}
+
+function authorizeData(scope: BrokerScope, method: DataMethod) {
+  const rights: [Capability, ...Capability[]] = [DATA_CAPABILITIES[method]];
+  if (scope.packagePolicy) {
+    if (method === 'sessions.fork') rights.push('sessions.read');
+    if (method === 'sessions.setTask') rights.push('sessions.link');
   }
+  authorizeCall(scope, rights, method);
 }
 
 function refuseIdentityArguments(args: readonly unknown[]): void {
@@ -210,11 +278,7 @@ export function createBrokeredData(
 ): HostData {
   const { context } = scope;
   const call = async <T>(method: DataMethod, args: unknown[]): Promise<T> => {
-    authorize(scope, DATA_CAPABILITIES[method]);
-    // Fork also reads the source session. Leave legacy grants unchanged
-    // when the host has not opted into a restrictive policy.
-    if (scope.packagePolicy && method === 'sessions.fork')
-      authorize(scope, 'sessions.read');
+    authorizeData(scope, method);
     refuseIdentityArguments(args);
     const body = await send(transport, {
       service: 'extensions',
@@ -230,9 +294,7 @@ export function createBrokeredData(
     sessionId: string;
     taskId: string | null;
   }) => {
-    authorize(scope, DATA_CAPABILITIES['sessions.setTask']);
-    // The broker requires tasks.write and the SDK specifies sessions.link.
-    if (scope.packagePolicy) authorize(scope, 'sessions.link');
+    authorizeData(scope, 'sessions.setTask');
     refuseIdentityArguments([request]);
     // The base route links only (`LinkTaskRequest.task_id` is required).
     if (request.taskId === null) throw new HostCallError('host_unavailable');

@@ -2,7 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { ServiceSpec } from '../../sdk/services';
 
-export type RustEvidence = { file: string; line: number; access: string[] };
+export type RustEvidence = {
+  file: string;
+  line: number;
+  access: string[];
+  responseShape?: { declared: 'String'; jsonType: string };
+};
 type Route = { key: string; service: string; operationId: string };
 
 // Keep service provenance explicit. An identical path can be mounted by
@@ -88,6 +93,27 @@ function literalRoute(attributes: string) {
   return { route: `${method[1].toUpperCase()} ${path[1]}`, id: id[1] };
 }
 
+// A named JSON type may still serialize as a string (aliases, transparent
+// wrappers or custom serializers). Flag the discrepancy for review only.
+function responseShape(
+  attributes: string,
+  result: string
+): RustEvidence['responseShape'] {
+  const jsonType = /^\s*Result\s*<\s*Json\s*<\s*(\w+)\s*>\s*[,>]/.exec(
+    result
+  )?.[1];
+  if (!jsonType || jsonType === 'String' || attributes.includes('/*')) return;
+  const header = attributes.replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, '');
+  const responses = header.split(/\bresponses\s*\(/)[1];
+  if (!responses) return;
+  const [ok, duplicate] = responses.matchAll(
+    /\(\s*status\s*=\s*200\s*,([^()]*)\)/g
+  );
+  if (!ok?.[1] || duplicate) return;
+  if (/(?:^|,)\s*body\s*=\s*String\s*(?:,|$)/.test(ok[1]))
+    return { declared: 'String', jsonType };
+}
+
 // Recognize only literal Utoipa declarations with an immediately following
 // async handler. Unknown formats, implicit IDs and prefixed paths are skipped.
 // This is evidence about source declarations, never a runtime authorization.
@@ -100,14 +126,17 @@ function* handlers(source: string) {
     );
     const end = block.indexOf(')]');
     if (end < 0) continue;
-    const path = literalRoute(block.slice(0, end));
+    const attributes = block.slice(0, end);
+    const path = literalRoute(attributes);
     if (!path) continue;
 
     const following = block.slice(end + 2).replace(/\/\/[^\n]*/g, '');
-    const signature =
+    const declaration =
       /^\s*(?:#\[[^\n]*\]\s*)*(?:pub(?:\(crate\))?\s+)?async fn \w+\s*(?:<[^();]*>)?\s*\(([\s\S]*?)\)\s*->/.exec(
         following
-      )?.[1];
+      );
+    if (!declaration) continue;
+    const signature = declaration[1];
     if (
       signature === undefined ||
       signature.includes('/*') ||
@@ -124,6 +153,10 @@ function* handlers(source: string) {
       ...path,
       line: source.slice(0, start.index).split('\n').length,
       access: [...access].sort(),
+      responseShape: responseShape(
+        attributes,
+        following.slice(declaration[0].length)
+      ),
     };
   }
 }
@@ -156,12 +189,19 @@ export function rustEvidence(
         const file = relative(root, sourcePath).split(sep).join('/');
         if (/(^|\/)tests?(\/|\.rs$)/.test(file)) continue;
         const source = readFileSync(sourcePath, 'utf8');
-        for (const { route, id, line, access } of handlers(source)) {
+        for (const { route, id, line, access, responseShape } of handlers(
+          source
+        )) {
           const key = `${service} ${route}`;
           const spec = requested.get(key);
           if (spec?.service !== service || spec.operationId !== id) continue;
           if (result.has(key)) ambiguous.add(key);
-          result.set(key, { file, line, access });
+          result.set(key, {
+            file,
+            line,
+            access,
+            ...(responseShape && { responseShape }),
+          });
         }
       }
     }

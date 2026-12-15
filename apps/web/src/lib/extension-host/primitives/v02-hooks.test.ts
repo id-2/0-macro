@@ -357,6 +357,147 @@ describe('activation-bound package policy', () => {
     ]);
   });
 
+  it('narrows a shared read grant to selected methods and applies revocation immediately', async () => {
+    const profile = {
+      capabilities: ['sessions.read', 'sessions.start'],
+      methods: ['sessions.get'],
+      additionalMethods: ['sessions.list', 'sessions.fork'],
+    };
+    const { host, requests } = fixture(() => profile);
+    expect(host.permissions.has('sessions.read')).toBe(true);
+    await host.data.sessions.get('session');
+    await expect(host.data.sessions.list()).rejects.toMatchObject(denied);
+    await expect(
+      host.data.sessions.fork({ sourceSessionId: 'source', teamId: 'team' })
+    ).rejects.toMatchObject(denied);
+    profile.methods.length = 0;
+    await expect(host.data.sessions.get('session')).rejects.toMatchObject(
+      denied
+    );
+    expect(requests).toHaveLength(1);
+  });
+
+  it('refuses local and UI rights injected into a data method profile', async () => {
+    const { host, requests } = fixture(() => ({
+      methods: ['sessions.get'],
+      capabilities: [
+        'sessions.read',
+        'storage.read',
+        'storage.write',
+        'settings.write',
+        'ui.split',
+      ],
+      has: () => true,
+    }));
+    await expect(host.data.sessions.get('session')).rejects.toMatchObject(
+      denied
+    );
+    await expect(host.storage.get('draft')).rejects.toMatchObject(denied);
+    await expect(host.storage.set('draft', true)).rejects.toMatchObject(denied);
+    await expect(host.settings.set('flag', true)).rejects.toMatchObject(denied);
+    await expect(
+      host.ui.openBeside(
+        { type: 'task', id: 'a', title: 'A' },
+        { type: 'task', id: 'b', title: 'B' }
+      )
+    ).rejects.toMatchObject(denied);
+    expect(host.permissions.has('ui.split')).toBe(false);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('never extends a selected session write method to the standalone card endpoint', async () => {
+    const profile = {
+      capabilities: ['sessions.write'],
+      methods: ['sessions.submit', 'sessions.rename'],
+    };
+    const { host, requests, input } = fixture();
+    await expect(
+      postBrokeredCardAnswer(
+        {
+          context: host.context,
+          packagePolicy: () => profile,
+          declared: new Set(['sessions.write']),
+          granted: () => new Set(['sessions.write']),
+        },
+        input.transport,
+        { sessionId: 'session', actionId: 'action', prompt: 'answer' }
+      )
+    ).rejects.toMatchObject(denied);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('requires both fork rights in one policy lookup and in live grants', async () => {
+    const methods = ['sessions.fork'];
+    const snapshots = [
+      ['sessions.start'],
+      ['sessions.read'],
+      ['sessions.start', 'sessions.read'],
+    ];
+    const { host, requests, grants } = fixture(() => {
+      const capabilities = snapshots.shift();
+      return capabilities && { methods, capabilities };
+    });
+    const fork = () =>
+      host.data.sessions.fork({ sourceSessionId: 'source', teamId: 'team' });
+    await expect(fork()).rejects.toMatchObject(denied);
+    await expect(fork()).rejects.toMatchObject(denied);
+    await fork();
+    snapshots.push(['sessions.start', 'sessions.read']);
+    grants.splice(grants.indexOf('sessions.read'), 1);
+    await expect(fork()).rejects.toMatchObject(denied);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('enforces the selected method and both rights on direct task links', async () => {
+    const capabilities = ['tasks.write', 'sessions.link'];
+    const methods = ['sessions.setTask'];
+    const snapshots = [
+      { capabilities, methods: ['tasks.update'] },
+      { capabilities: ['tasks.write'], methods },
+      { capabilities: ['sessions.link'], methods },
+      { capabilities, methods },
+    ];
+    const { host, requests } = fixture(() => snapshots.shift());
+    const link = () =>
+      host.data.sessions.setTask({ sessionId: 'session', taskId: 'task' });
+    await expect(link()).rejects.toMatchObject(denied);
+    await expect(link()).rejects.toMatchObject({
+      ...denied,
+      capability: 'sessions.link',
+    });
+    await expect(link()).rejects.toMatchObject({
+      ...denied,
+      capability: 'tasks.write',
+    });
+    await link();
+    expect(requests.map((r) => r.service)).toEqual(['agent-harness']);
+  });
+
+  it('rejects malformed method profiles and deactivation during lookup', async () => {
+    const profile = {
+      capabilities: ['sessions.read'],
+      methods: ['sessions.get'],
+    };
+    const { host, requests, controller } = fixture(() => profile);
+    const get = () => host.data.sessions.get('session');
+    Reflect.deleteProperty(profile, 'methods');
+    await expect(get()).rejects.toMatchObject(denied);
+    Reflect.set(profile, 'methods', 'sessions.get');
+    await expect(get()).rejects.toMatchObject(denied);
+    profile.methods = ['sessions.get'];
+    Reflect.set(profile, 'capabilities', ['sessions.read', null]);
+    await expect(get()).rejects.toMatchObject(denied);
+    profile.capabilities = ['sessions.read'];
+    Object.defineProperty(profile, 'methods', {
+      get() {
+        controller.abort();
+        return ['sessions.get'];
+      },
+    });
+    await expect(get()).rejects.toMatchObject({ code: 'deactivated' });
+    expect(requests).toHaveLength(0);
+  });
+
   it('keeps the existing grants and local storage behavior without a policy', async () => {
     const { host, requests, grants } = fixture();
     grants.splice(0, grants.length, 'tasks.write');

@@ -4,24 +4,47 @@ import type { Operation } from './catalog';
 export type Effect = {
   kind:
     | 'access.cancelRequest'
-    | 'access.readPermission'
     | 'access.readDirect'
+    | 'access.readPermission'
     | 'access.readRequests'
+    | 'access.readSharing'
+    | 'access.readTeamShare'
     | 'access.request'
     | 'access.revokeDirect'
     | 'access.setDirect'
     | 'comment.publish'
+    | 'company.readContacts'
+    | 'contact.readPhones'
+    | 'database.readColumnCasts'
+    | 'database.readRowHistory'
+    | 'database.readViewPositions'
     | 'document.copy'
     | 'document.download'
+    | 'document.lookupByTeamSlug'
     | 'document.purge'
     | 'document.read'
+    | 'document.readAnchors'
+    | 'document.readSkillDescription'
     | 'document.replaceContent'
     | 'document.restore'
     | 'document.save'
     | 'document.shareWithChannel'
     | 'document.trash'
+    | 'email.readInvitations'
+    | 'email.readReceipts'
     | 'email.send'
+    | 'externalChat.readAttachments'
+    | 'externalChat.readDelivery'
+    | 'initiative.readDescription'
     | 'message.publish'
+    | 'routine.readHistory'
+    | 'session.readAutoArchive'
+    | 'session.readPullRequests'
+    | 'session.readQueue'
+    | 'spreadsheet.calculate'
+    | 'spreadsheet.read'
+    | 'task.readBranchName'
+    | 'task.readPullRequests'
     | 'team.invite';
   when?:
     | 'opts.permanent = true'
@@ -58,26 +81,51 @@ export function conditionFor(name: string, options: unknown) {
 }
 
 // Exhaustive so that introducing an effect requires an explicit policy.
+// Require confirmation for contact details, pending prompts, file links,
+// mail tracking or invitations and historical values even on read routes.
 const DECISIONS = {
   'access.cancelRequest': 'confirm',
-  'access.readPermission': 'allow',
   'access.readDirect': 'allow',
+  'access.readPermission': 'allow',
   'access.readRequests': 'allow',
+  'access.readSharing': 'allow',
+  'access.readTeamShare': 'allow',
   'access.request': 'confirm',
   'access.revokeDirect': 'confirm',
   'access.setDirect': 'confirm',
   'comment.publish': 'confirm',
+  'company.readContacts': 'confirm',
+  'contact.readPhones': 'confirm',
+  'database.readColumnCasts': 'allow',
+  'database.readRowHistory': 'confirm',
+  'database.readViewPositions': 'allow',
   'document.copy': 'confirm',
   'document.download': 'confirm',
+  'document.lookupByTeamSlug': 'allow',
   'document.purge': 'confirm',
   'document.read': 'allow',
+  'document.readAnchors': 'allow',
+  'document.readSkillDescription': 'allow',
   'document.replaceContent': 'confirm',
   'document.restore': 'allow',
   'document.save': 'confirm',
   'document.shareWithChannel': 'confirm',
   'document.trash': 'allow',
+  'email.readInvitations': 'confirm',
+  'email.readReceipts': 'confirm',
   'email.send': 'confirm',
+  'externalChat.readAttachments': 'confirm',
+  'externalChat.readDelivery': 'allow',
+  'initiative.readDescription': 'allow',
   'message.publish': 'confirm',
+  'routine.readHistory': 'confirm',
+  'session.readAutoArchive': 'allow',
+  'session.readPullRequests': 'allow',
+  'session.readQueue': 'confirm',
+  'spreadsheet.calculate': 'allow',
+  'spreadsheet.read': 'allow',
+  'task.readBranchName': 'allow',
+  'task.readPullRequests': 'allow',
   'team.invite': 'confirm',
 } satisfies Record<Effect['kind'], 'allow' | 'confirm'>;
 
