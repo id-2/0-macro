@@ -1868,31 +1868,6 @@ pub async fn run() -> anyhow::Result<()> {
         brains: brains.clone(),
         rollout: brain_rollout.clone(),
     });
-    let anthropic_gateway = anthropic_gateway::router(
-        anthropic_gateway::GatewayState::new(
-            Arc::new(session_repo.clone()),
-            PgHarnessRepo::new(pool.clone()),
-            admission.clone(),
-            recorder.clone(),
-            anthropic_gateway::ANTHROPIC_API_URL,
-            &config.anthropic_api_key,
-        )?
-        .with_brains(anthropic_gateway::AnthropicBrains {
-            authenticator: brains,
-            rollout: brain_rollout,
-            wakes: teammate_wakes,
-            tasks: brain_tasks.clone(),
-            credit_pauses,
-        })
-        .with_screen_notices(Arc::clone(&screens)),
-    )
-    .merge(teammate_routes)
-    .merge(speech_gateway::router(speech.clone()))
-    .merge(captcha_gateway::router(captcha))
-    .merge(fireworks_gateway::router(fireworks))
-    .merge(openai_brain)
-    .merge(google_brain)
-    .merge(brain_status::router(brain_status));
     let sign_in_ahead = Arc::new(std::sync::OnceLock::new());
     let runtimes = RuntimeRegistry::with_presence(
         Arc::new(computers::ComputerPresence::new(
@@ -2469,6 +2444,37 @@ pub async fn run() -> anyhow::Result<()> {
     )
     .await?;
     let scheduling_router = scheduling_runtime.router.clone();
+    let anthropic_gateway = anthropic_gateway::router(
+        anthropic_gateway::GatewayState::new(
+            Arc::new(session_repo.clone()),
+            PgHarnessRepo::new(pool.clone()),
+            admission.clone(),
+            recorder.clone(),
+            anthropic_gateway::ANTHROPIC_API_URL,
+            &config.anthropic_api_key,
+        )?
+        .with_brains(anthropic_gateway::AnthropicBrains {
+            authenticator: brains,
+            rollout: brain_rollout,
+            wakes: teammate_wakes,
+            tasks: brain_tasks.clone(),
+            credit_pauses,
+        })
+        .with_screen_notices(Arc::clone(&screens))
+        .with_sponsorship(
+            Arc::clone(&scheduling_runtime.sponsorship),
+            Arc::new(ai_usage_outbound::pg_usage_repo::PgUsageRepo::new(
+                pool.clone(),
+            )),
+        ),
+    )
+    .merge(teammate_routes)
+    .merge(speech_gateway::router(speech.clone()))
+    .merge(captcha_gateway::router(captcha))
+    .merge(fireworks_gateway::router(fireworks))
+    .merge(openai_brain)
+    .merge(google_brain)
+    .merge(brain_status::router(brain_status));
     let coding_agents = coding_agents::router(
         coding_agents::AvailableCodingAgents::new(
             bots_core::service::BotServiceImpl::new(

@@ -292,6 +292,8 @@ pub struct CompletionUsage {
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
     /// The routine run the completion was part of, if any.
     pub routine: Option<RoutineUsage>,
+    /// The sponsorship hold that reserved funds for this completion, if any.
+    pub sponsorship_hold_id: Option<Uuid>,
     /// Token/audio/credit usage and cost.
     pub cost: Usage,
 }
@@ -351,6 +353,8 @@ pub struct UsageEvent {
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
     /// The routine run the completion was part of, if any.
     pub routine: Option<RoutineUsage>,
+    /// The sponsorship hold that reserved funds for this completion, if any.
+    pub sponsorship_hold_id: Option<Uuid>,
 }
 
 /// The routine, and the run of it, a completion was made for, so a run's
@@ -395,6 +399,8 @@ pub struct UsageContext {
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
     /// The routine run the completion is part of.
     pub routine: Option<RoutineUsage>,
+    /// The sponsorship hold that reserved funds for this completion, if any.
+    pub sponsorship_hold_id: Option<Uuid>,
 }
 
 impl UsageContext {
@@ -408,6 +414,7 @@ impl UsageContext {
             agent_session_id: None,
             agent_user_id: None,
             routine: None,
+            sponsorship_hold_id: None,
         }
     }
 
@@ -421,6 +428,7 @@ impl UsageContext {
             agent_session_id: None,
             agent_user_id: None,
             routine: None,
+            sponsorship_hold_id: None,
         }
     }
 
@@ -457,6 +465,12 @@ impl UsageContext {
         self
     }
 
+    /// Attach the sponsorship hold that reserved funds for this completion.
+    pub fn with_sponsorship_hold_id(mut self, hold_id: Uuid) -> Self {
+        self.sponsorship_hold_id = Some(hold_id);
+        self
+    }
+
     /// Build a [`UsageEvent`] from this context plus a completion's model and
     /// measured usage. Token callers normalize their provider's counters into
     /// disjoint [`UsageAmount::Tokens`] dimensions first.
@@ -471,6 +485,7 @@ impl UsageContext {
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
             routine: self.routine,
+            sponsorship_hold_id: self.sponsorship_hold_id,
         }
     }
 
@@ -486,6 +501,7 @@ impl UsageContext {
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
             routine: self.routine,
+            sponsorship_hold_id: self.sponsorship_hold_id,
         }
     }
 
@@ -501,6 +517,7 @@ impl UsageContext {
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
             routine: self.routine,
+            sponsorship_hold_id: self.sponsorship_hold_id,
         }
     }
 }

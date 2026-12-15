@@ -308,6 +308,11 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
         self.time_zones.time_zone(owner).await
     }
 
+    // Sponsorship boundary: routine code has no grant or hold context to pass
+    // through `CodeRun`. The scheduler's `authorize_paid_send` checks consent,
+    // scope, and membership before a code step that may use AI; each paid
+    // provider send taken by the code's API calls reserves and settles its own
+    // hold in the gateway, which enforces the payer ceiling there.
     // Arguments, outputs and failures are the owner's content; the span
     // records only their shape.
     #[tracing::instrument(name = "routine.code", skip_all, fields(

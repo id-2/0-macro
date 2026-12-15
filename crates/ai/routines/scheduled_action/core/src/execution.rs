@@ -56,7 +56,9 @@ pub struct ExecutionHandle {
     pub run: Option<RunInfo>,
     /// What fired the routine, for the session this run opens.
     pub firing: Option<trigger_context::origin::RoutineCause>,
-    /// Verified sponsorship terms grant bound at queue start and re-checked before sends.
+    /// Verified sponsorship terms grant bound at queue start and re-checked
+    /// before sends. This proves consent, scope, and membership, not spending
+    /// headroom: the provider gateway reserves the actual hold per send.
     pub sponsorship: Option<SponsorshipGrant>,
     // Cancellation during admission must not contact a runner that never started.
     preparation_started: bool,
@@ -157,7 +159,10 @@ where
         self
     }
 
-    /// Enforce scheduled sponsorship consent before queue start and before each paid send.
+    /// Enforce scheduled sponsorship consent, scope, and membership before
+    /// queue start and before each paid send. This gate checks eligibility
+    /// only and does not prove or reserve ceiling headroom; the provider
+    /// gateway reserves the actual hold for each paid send.
     pub fn with_sponsorship(mut self, sponsorship: Arc<dyn ScheduledSponsorshipGate>) -> Self {
         self.sponsorship = sponsorship;
         self
@@ -188,6 +193,8 @@ where
         let action_id = action.id.context("persisted action required")?;
         let program =
             RoutineProgram::from_task(&action.task).context("invalid routine task definition")?;
+        // Eligibility re-check only: consent, scope, and membership. Spending
+        // holds are reserved per provider send in the gateway, not here.
         handle.sponsorship = self
             .sponsorship
             .authorize_paid_send(action, handle.sponsorship.as_ref())
@@ -352,6 +359,8 @@ fn finished_run(
         Err(error) if error.is::<RunStopped>() => RunEnd::Stopped,
         Err(error) => match error.downcast_ref::<AiAdmissionError>() {
             Some(AiAdmissionError::Denied(_)) => RunEnd::AiLimitReached,
+            // Sponsorship denial pauses the paid schedule at the gate and
+            // ends this run as an AI limit outcome.
             _ if error.is::<SponsorshipDenied>() => RunEnd::AiLimitReached,
             _ => RunEnd::Failed,
         },
@@ -494,6 +503,8 @@ where
                         resource,
                     }));
                 }
+                // Eligibility re-check only; the gateway reserves the hold for
+                // each provider send itself.
                 handle.sponsorship = executor
                     .sponsorship
                     .authorize_paid_send(&action, handle.sponsorship.as_ref())
@@ -600,6 +611,7 @@ where
         let execution = async {
             handle.sponsorship = self.sponsorship.authorize_queue_start(&run.action).await?;
             self.prepare(&run.action, &mut handle).await?;
+            // Eligibility re-check only; provider sends reserve their own holds.
             handle.sponsorship = self
                 .sponsorship
                 .authorize_paid_send(&run.action, handle.sponsorship.as_ref())

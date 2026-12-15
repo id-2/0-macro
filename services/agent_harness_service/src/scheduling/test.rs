@@ -84,6 +84,7 @@ async fn shutdown_drains_executions() {
     let executions = lifecycle.executions.clone();
     SchedulingRuntime {
         router: Router::new(),
+        sponsorship: Arc::new(scheduled_action_core::sponsorship::DisabledSponsorshipGate),
         lifecycle,
     }
     .shutdown()
@@ -102,6 +103,7 @@ async fn one_deadline_bounds_stalled_background_work() {
     let started = tokio::time::Instant::now();
     SchedulingRuntime {
         router: Router::new(),
+        sponsorship: Arc::new(scheduled_action_core::sponsorship::DisabledSponsorshipGate),
         lifecycle,
     }
     .shutdown()

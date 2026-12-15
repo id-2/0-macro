@@ -29,6 +29,9 @@ use utoipa::ToSchema;
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
 
+#[cfg(test)]
+mod test;
+
 /// Why paid runs for a schedule are currently paused or blocked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -294,6 +297,8 @@ pub struct PayerContext {
     pub payer_eligible: bool,
     /// Actual spend for the current terms version, read from its ledger row.
     pub spent_micro_usd: i64,
+    /// Outstanding hold reservations for the current terms version.
+    pub held_micro_usd: i64,
 }
 
 impl PayerContext {
@@ -307,8 +312,74 @@ impl PayerContext {
             team_id: None,
             payer_eligible: true,
             spent_micro_usd: 0,
+            held_micro_usd: 0,
         }
     }
+}
+
+/// Lifecycle state of a per-invocation sponsorship hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SponsorshipHoldState {
+    Held,
+    Settled,
+    Released,
+    Forfeited,
+}
+
+impl SponsorshipHoldState {
+    /// Stable database/wire string for the hold state.
+    #[must_use]
+    pub fn as_db(self) -> &'static str {
+        match self {
+            Self::Held => "held",
+            Self::Settled => "settled",
+            Self::Released => "released",
+            Self::Forfeited => "forfeited",
+        }
+    }
+
+    /// Parse a persisted hold state.
+    #[must_use]
+    pub fn from_db(state: &str) -> Option<Self> {
+        match state {
+            "held" => Some(Self::Held),
+            "settled" => Some(Self::Settled),
+            "released" => Some(Self::Released),
+            "forfeited" => Some(Self::Forfeited),
+            _ => None,
+        }
+    }
+}
+
+/// Input to atomically reserve a sponsorship hold before a paid send.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SponsorshipHoldRequest {
+    pub action_id: Uuid,
+    pub terms_version: i64,
+    pub invocation_id: Uuid,
+    pub amount_micro_usd: i64,
+    pub expires_at: DateTime<Utc>,
+}
+
+/// A persisted per-invocation sponsorship hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SponsorshipHold {
+    pub id: Uuid,
+    pub action_id: Uuid,
+    pub terms_version: i64,
+    pub invocation_id: Uuid,
+    pub amount_micro_usd: i64,
+    pub state: SponsorshipHoldState,
+    pub expires_at: DateTime<Utc>,
+}
+
+/// Result of attempting to reserve a sponsorship hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SponsorshipReserveOutcome {
+    Reserved(SponsorshipHold),
+    Existing(SponsorshipHold),
+    CeilingReached,
 }
 
 /// Persisted immutable terms joined with their consent status row.
@@ -971,7 +1042,10 @@ pub fn evaluate_sponsorship(
     if record.term.ends_at.is_some_and(|ends| now >= ends) {
         return Err(SponsorshipPauseReason::ConsentExpired);
     }
-    if record.ceiling_micro_usd <= 0 || payer.spent_micro_usd >= record.ceiling_micro_usd {
+    if record.ceiling_micro_usd <= 0
+        || i128::from(payer.spent_micro_usd) + i128::from(payer.held_micro_usd)
+            >= i128::from(record.ceiling_micro_usd)
+    {
         return Err(SponsorshipPauseReason::CeilingReached);
     }
 
@@ -1203,6 +1277,29 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
         &'a self,
         action: &'a ScheduledAction,
     ) -> BoxFuture<'a, Result<()>>;
+
+    /// Atomically reserve a hold for a paid send under the grant's terms.
+    fn reserve_paid_send<'a>(
+        &'a self,
+        _grant: &'a SponsorshipGrant,
+        _request: SponsorshipHoldRequest,
+    ) -> BoxFuture<'a, Result<Option<SponsorshipHold>>> {
+        Box::pin(async { Ok(None) })
+    }
+
+    /// Release a hold when the paid send is proven not to have happened.
+    fn release_paid_send(&self, _hold_id: Uuid, _invocation_id: Uuid) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Forfeit expired holds whose outcome is unknown, moving them to spend.
+    fn forfeit_expired_holds(
+        &self,
+        _now: DateTime<Utc>,
+        _limit: i64,
+    ) -> BoxFuture<'_, Result<usize>> {
+        Box::pin(async { Ok(0) })
+    }
 }
 
 /// Default no-op sponsorship gate for source compatibility in isolated unit tests
@@ -1323,6 +1420,32 @@ pub trait SponsorshipRepository: Send + Sync + 'static {
         action_id: Uuid,
         revoked_by: &'a RoxUserIdStr<'static>,
     ) -> BoxFuture<'a, Result<Option<SponsorshipRecord>>>;
+
+    /// Atomically reserve a hold against the terms spend ledger.
+    fn reserve_hold(
+        &self,
+        _request: SponsorshipHoldRequest,
+    ) -> BoxFuture<'_, Result<SponsorshipReserveOutcome>> {
+        Box::pin(async { anyhow::bail!("hold reservation is not supported") })
+    }
+
+    /// Release a held reservation when the send is proven not to have happened.
+    fn release_hold(
+        &self,
+        _hold_id: Uuid,
+        _invocation_id: Uuid,
+    ) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async { anyhow::bail!("hold reservation is not supported") })
+    }
+
+    /// Forfeit expired holds whose outcome is unknown. Returns rows moved.
+    fn forfeit_expired_holds(
+        &self,
+        _now: DateTime<Utc>,
+        _limit: i64,
+    ) -> BoxFuture<'_, Result<usize>> {
+        Box::pin(async { Ok(0) })
+    }
 }
 
 /// Standard repository-backed implementation of [`ScheduledSponsorshipGate`]
@@ -1574,6 +1697,60 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 Utc::now(),
             ))
         })
+    }
+
+    fn reserve_paid_send<'a>(
+        &'a self,
+        grant: &'a SponsorshipGrant,
+        request: SponsorshipHoldRequest,
+    ) -> BoxFuture<'a, Result<Option<SponsorshipHold>>> {
+        Box::pin(async move {
+            if request.action_id != grant.job_id {
+                anyhow::bail!("sponsorship hold action does not match grant");
+            }
+            if request.terms_version != grant.terms_version {
+                anyhow::bail!("sponsorship hold terms version does not match grant");
+            }
+            let (persisted_action, _) = self.repo.load_latest_for_action(grant.job_id).await?;
+            let Some(action) = persisted_action else {
+                anyhow::bail!("scheduled action not found for sponsorship hold");
+            };
+            if self.evaluate_live(&action, Some(grant)).await?.is_none() {
+                return Ok(None);
+            }
+            match self.repo.reserve_hold(request).await? {
+                SponsorshipReserveOutcome::Reserved(hold) => Ok(Some(hold)),
+                SponsorshipReserveOutcome::Existing(hold) => {
+                    if hold.state == SponsorshipHoldState::Held {
+                        Ok(Some(hold))
+                    } else {
+                        anyhow::bail!(
+                            "sponsorship hold conflict: {} is {}, not held",
+                            hold.id,
+                            hold.state.as_db()
+                        )
+                    }
+                }
+                SponsorshipReserveOutcome::CeilingReached => {
+                    self.repo
+                        .pause_paid_runs(grant.job_id, SponsorshipPauseReason::CeilingReached)
+                        .await?;
+                    Err(SponsorshipDenied::from(SponsorshipPauseReason::CeilingReached).into())
+                }
+            }
+        })
+    }
+
+    fn release_paid_send(&self, hold_id: Uuid, invocation_id: Uuid) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move { self.repo.release_hold(hold_id, invocation_id).await })
+    }
+
+    fn forfeit_expired_holds(
+        &self,
+        now: DateTime<Utc>,
+        limit: i64,
+    ) -> BoxFuture<'_, Result<usize>> {
+        Box::pin(async move { self.repo.forfeit_expired_holds(now, limit).await })
     }
 
     fn handle_scope_change<'a>(

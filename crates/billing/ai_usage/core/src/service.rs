@@ -118,6 +118,7 @@ where
             agent_session_id: event.agent_session_id,
             agent_user_id: event.agent_user_id,
             routine: event.routine,
+            sponsorship_hold_id: event.sponsorship_hold_id,
             cost,
         };
 

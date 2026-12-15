@@ -16,6 +16,7 @@ fn completion(feature: AiFeature, model: &str, input: u64, output: u64) -> Compl
         agent_session_id: None,
         agent_user_id: None,
         routine: None,
+        sponsorship_hold_id: None,
         cost: Usage {
             amount: UsageAmount::Tokens {
                 input,
@@ -687,6 +688,7 @@ async fn cached_token_usage_roundtrips_with_its_cache_rates(pool: PgPool) {
         agent_session_id: None,
         agent_user_id: None,
         routine: None,
+        sponsorship_hold_id: None,
         cost: Usage {
             amount,
             model: "claude-opus-5".to_string(),
@@ -735,6 +737,7 @@ async fn repricing_bills_cache_tokens_and_unprices_them_without_a_cache_rate(poo
             agent_session_id: None,
             agent_user_id: None,
             routine: None,
+            sponsorship_hold_id: None,
             cost: Usage {
                 amount: UsageAmount::Tokens {
                     input: 1_000_000,

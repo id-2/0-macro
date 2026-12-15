@@ -14,6 +14,7 @@ fn completion(feature: AiFeature, total: Option<f32>) -> CompletionUsage {
         agent_session_id: None,
         agent_user_id: None,
         routine: None,
+        sponsorship_hold_id: None,
         cost: Usage {
             amount: UsageAmount::Tokens {
                 input: 1000,
