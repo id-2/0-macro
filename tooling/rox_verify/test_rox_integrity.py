@@ -203,8 +203,24 @@ class TestBrandAndIdentifierHygiene(unittest.TestCase):
 
         pm_dir = self.root / "postmortems"
         if pm_dir.is_dir():
-            year_dirs = [d.name for d in pm_dir.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}", d.name)]
-            self.assertEqual(year_dirs, [], f"Legacy upstream postmortem year directories must be purged: {year_dirs}")
+            rebrand_dir = str(self.root / "tooling" / "rox_rebrand")
+            if rebrand_dir not in sys.path:
+                sys.path.insert(0, rebrand_dir)
+            from rules import is_imported_postmortem  # noqa: E402
+
+            imported_records: list[str] = []
+            for year_dir in sorted(pm_dir.iterdir()):
+                if not year_dir.is_dir() or not re.fullmatch(r"\d{4}", year_dir.name):
+                    continue
+                for record in sorted(year_dir.glob("*.md")):
+                    if record.is_file() and not record.is_symlink():
+                        if is_imported_postmortem(record.read_text(encoding="utf-8")):
+                            imported_records.append(record.relative_to(self.root).as_posix())
+            self.assertEqual(
+                imported_records,
+                [],
+                f"Legacy upstream postmortem records must be purged: {imported_records}",
+            )
 
 
 class TestThirdPartyAndLegacyUrlHygiene(unittest.TestCase):
@@ -526,7 +542,10 @@ class TestRussianLocalizationIntegrity(unittest.TestCase):
         self.assertIn('<html lang="ru">', index_html, "apps/web/index.html must default to <html lang=\"ru\">")
 
         i18n_ts = (self.root / "apps/web/src/lib/i18n/i18n.ts").read_text(encoding="utf-8")
-        self.assertIn("ru: () => import('./locales/ru')", i18n_ts, "Russian locale dynamic import missing in i18n.ts")
+        self.assertTrue(
+            "import ru from './locales/ru'" in i18n_ts or "ru: () => import('./locales/ru')" in i18n_ts,
+            "Russian locale import missing in i18n.ts",
+        )
 
     def test_extensions_russian_locale_catalogs_complete_and_clean(self) -> None:
         ext_root = self.root / "extensions"

@@ -1077,7 +1077,7 @@ class FrontendReleaseTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()
         self.live = self.root / "live"
         self.source = self.root / "releases/r1/source"
         self.dist = self.source / "apps/web/dist"
@@ -1093,7 +1093,7 @@ class FrontendReleaseTests(unittest.TestCase):
         self.git("checkout", "--detach", "-q", self.sha)
         self.tree = self.git("rev-parse", "HEAD^{tree}")
         self.old_bytes = {
-            "index.html": b"<html>previous</html>",
+            "index.html": b'<html><meta name="rox-bundle-build" content="1">previous</html>',
             "bundle-manifest.json": b'{"bundleBuild":1}',
             "semver.txt": b"2.4.0+old\n",
             "assets/app-old.js": b"previous entry",
@@ -1134,6 +1134,7 @@ class FrontendReleaseTests(unittest.TestCase):
             live=self.live, releases=self.source.parent.parent, lock=self.root / "release.lock",
             container="frontend-proxy", mount="/srv/frontend", origin="https://app.example.com",
         )
+        self.state = frontend_release.state_dir(self.target, self.source)
         self.mount = {"status": "running", "mounts": [{"Type": "bind", "Source": str(self.live), "Destination": "/srv/frontend"}]}
         original_command = frontend_release._command
 
@@ -1177,11 +1178,15 @@ class FrontendReleaseTests(unittest.TestCase):
         self.assertEqual((self.live / "assets/app-old.js").read_bytes(), b"previous entry")
         self.assertEqual(stat.S_IMODE((self.live / "nested").stat().st_mode), 0o750)
         self.assertEqual(stat.S_IMODE((self.live / "assets").stat().st_mode), 0o751)
-        receipt_path = self.source.parent / "frontend-publish.json"
+        self.assertFalse((self.source.parent / "frontend-publish.json").exists())
+        self.assertFalse((self.source.parent / "previous-frontend").exists())
+        receipt_path = self.state / "frontend-publish.json"
         prior_receipt = receipt_path.read_bytes()
         self.assertEqual(frontend_release.publish(self.target, self.source, self.sha, self.expected_index), receipt)
         self.assertEqual(receipt_path.read_bytes(), prior_receipt)
         self.assertEqual(stat.S_IMODE(receipt_path.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.state.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(self.state.parent.stat().st_mode), 0o700)
         restored = frontend_release.rollback(self.target, self.source, self.sha)
         self.assertEqual(restored["phase"], "rolled_back")
         current = frontend_release.inventory(self.live)
@@ -1197,14 +1202,14 @@ class FrontendReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(frontend_release.ReleaseError, "bind mount"):
             frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
         self.assertEqual(frontend_release.inventory(self.live), self.original)
-        self.assertFalse((self.source.parent / "previous-frontend").exists())
-        self.assertFalse((self.source.parent / "frontend-publish.json").exists())
+        self.assertFalse((self.state / "previous-frontend").exists())
+        self.assertFalse((self.state / "frontend-publish.json").exists())
 
     def test_held_lock_rejects_publish_and_releases_after_error(self) -> None:
         with frontend_release.release_lock(self.target, self.source):
             with self.assertRaisesRegex(frontend_release.ReleaseError, "release lock"):
                 frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
-        self.assertFalse((self.source.parent / "previous-frontend").exists())
+        self.assertFalse((self.state / "previous-frontend").exists())
         self.assertEqual(frontend_release.publish(self.target, self.source, self.sha, self.expected_index)["phase"], "published")
 
     def test_partial_publication_requires_rollback_and_retains_one_snapshot(self) -> None:
@@ -1218,16 +1223,16 @@ class FrontendReleaseTests(unittest.TestCase):
         with patch.object(frontend_release, "_copy_file", side_effect=fail_before_index):
             with self.assertRaisesRegex(OSError, "injected"):
                 frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
-        receipt_path = self.source.parent / "frontend-publish.json"
+        receipt_path = self.state / "frontend-publish.json"
         self.assertEqual(json.loads(receipt_path.read_text())["phase"], "prepared")
-        snapshot = frontend_release.inventory(self.source.parent / "previous-frontend")
+        snapshot = frontend_release.inventory(self.state / "previous-frontend")
         self.assertEqual(snapshot, self.original)
         self.assertEqual(frontend_release.digest(self.live / "index.html"), self.expected_index)
         self.assertEqual((self.live / "bundle-manifest.json").read_bytes(), self.new_bytes["bundle-manifest.json"])
         (self.dist / "index.html").write_bytes(b"unusable artifact after interruption")
         with self.assertRaisesRegex(frontend_release.ReleaseError, "inspection or rollback"):
             frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
-        self.assertEqual(frontend_release.inventory(self.source.parent / "previous-frontend"), snapshot)
+        self.assertEqual(frontend_release.inventory(self.state / "previous-frontend"), snapshot)
         frontend_release.rollback(self.target, self.source, self.sha)
         current = frontend_release.inventory(self.live)
         self.assertEqual({name: current[name] for name in self.original}, self.original)
@@ -1255,7 +1260,7 @@ class FrontendReleaseTests(unittest.TestCase):
             frontend_release.rollback(self.target, self.source, self.sha)
         self.assertEqual(frontend_release.inventory(self.live), changed)
         (self.live / "index.html").write_bytes(self.new_bytes["index.html"])
-        (self.source.parent / "previous-frontend/assets/app-old.js").write_bytes(b"corrupt snapshot")
+        (self.state / "previous-frontend/assets/app-old.js").write_bytes(b"corrupt snapshot")
         changed = frontend_release.inventory(self.live)
         with self.assertRaisesRegex(frontend_release.ReleaseError, "Snapshot integrity"):
             frontend_release.rollback(self.target, self.source, self.sha)
@@ -1286,11 +1291,11 @@ class FrontendReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "rollback receipt failure"):
                 frontend_release.rollback(self.target, self.source, self.sha)
         self.assertEqual((self.live / "index.html").read_bytes(), self.old_bytes["index.html"])
-        self.assertEqual(json.loads((self.source.parent / "frontend-publish.json").read_text())["phase"], "published")
+        self.assertEqual(json.loads((self.state / "frontend-publish.json").read_text())["phase"], "published")
         self.assertEqual(frontend_release.rollback(self.target, self.source, self.sha)["phase"], "rolled_back")
         current = frontend_release.inventory(self.live)
         self.assertEqual({name: current[name] for name in self.original}, self.original)
-        self.assertEqual(frontend_release.inventory(self.source.parent / "previous-frontend"), self.original)
+        self.assertEqual(frontend_release.inventory(self.state / "previous-frontend"), self.original)
         self.assertEqual((self.live / "app-new.js").read_bytes(), self.new_bytes["app-new.js"])
 
     def test_concurrent_index_change_after_snapshot_cannot_be_overwritten(self) -> None:
@@ -1317,7 +1322,7 @@ class FrontendReleaseTests(unittest.TestCase):
         frontend_release.write_receipt(self.source.parent / "frontend-build.json", {"gitSha": self.sha, "gitTree": self.tree, "exitCode": True})
         with self.assertRaisesRegex(frontend_release.ReleaseError, "build identity"):
             frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
-        self.assertFalse((self.source.parent / "previous-frontend").exists())
+        self.assertFalse((self.state / "previous-frontend").exists())
 
     def test_artifact_identity_and_assets_are_checked_before_writes(self) -> None:
         for name, invalid, reason in (
@@ -1337,14 +1342,14 @@ class FrontendReleaseTests(unittest.TestCase):
                     frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
                 (self.dist / name).write_bytes(self.new_bytes[name])
                 self.assertEqual(frontend_release.inventory(self.live), self.original)
-                self.assertFalse((self.source.parent / "previous-frontend").exists())
+                self.assertFalse((self.state / "previous-frontend").exists())
 
     def test_ignored_dist_mutation_is_not_a_completed_build(self) -> None:
         (self.dist / "app-new.js").write_bytes(b"modified after the successful build")
         with self.assertRaisesRegex(frontend_release.ReleaseError, "differs from the completed build"):
             frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
         self.assertEqual(frontend_release.inventory(self.live), self.original)
-        self.assertFalse((self.source.parent / "previous-frontend").exists())
+        self.assertFalse((self.state / "previous-frontend").exists())
 
     def test_artifact_change_during_copy_cannot_switch_index(self) -> None:
         original_copy = frontend_release._copy_file
@@ -1358,7 +1363,7 @@ class FrontendReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(frontend_release.ReleaseError, "bytes changed while copying"):
                 frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
         self.assertEqual((self.live / "index.html").read_bytes(), self.old_bytes["index.html"])
-        self.assertEqual(json.loads((self.source.parent / "frontend-publish.json").read_text())["phase"], "prepared")
+        self.assertEqual(json.loads((self.state / "frontend-publish.json").read_text())["phase"], "prepared")
         frontend_release.rollback(self.target, self.source, self.sha)
         self.assertEqual((self.live / "bundle-manifest.json").read_bytes(), self.old_bytes["bundle-manifest.json"])
 
@@ -1389,11 +1394,101 @@ class FrontendReleaseTests(unittest.TestCase):
         (self.live / "app-Abcd1234.js").unlink()
         receipt = frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
         receipt["files"]["app-new.js"]["sha"] = "0" * 64
-        frontend_release.write_receipt(self.source.parent / "frontend-publish.json", receipt)
+        frontend_release.write_receipt(self.state / "frontend-publish.json", receipt)
         current = frontend_release.inventory(self.live)
         with self.assertRaisesRegex(frontend_release.ReleaseError, "artifact inventory"):
             frontend_release.rollback(self.target, self.source, self.sha)
         self.assertEqual(frontend_release.inventory(self.live), current)
+
+    def test_publisher_state_lives_outside_build_dir_and_authenticates_old_index(self) -> None:
+        bad_inside_releases = frontend_release.ReleaseTarget(
+            live=self.live, releases=self.source.parent.parent, lock=self.target.lock,
+            container="frontend-proxy", mount="/srv/frontend", origin="https://app.example.com",
+            state=self.source.parent.parent / "publisher-state",
+        )
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "separate"):
+            frontend_release.publish(bad_inside_releases, self.source, self.sha, self.expected_index)
+
+        receipt = frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        self.state.chmod(0o755)
+        try:
+            with self.assertRaisesRegex(frontend_release.ReleaseError, "mode 0700"):
+                frontend_release.rollback(self.target, self.source, self.sha)
+        finally:
+            self.state.chmod(0o700)
+
+        # Even if snapshot_digest were recomputed over a tampered backup/index.html,
+        # rollback and checked_payload must reject old["index.html"]["sha"] != receipt["old_index"].
+        backup = self.state / "previous-frontend"
+        (backup / "index.html").write_bytes(b"<html>forged predecessor</html>")
+        forged_tree = frontend_release._tree(backup)
+        receipt["snapshot_digest"] = frontend_release._fingerprint(forged_tree)
+        frontend_release.write_receipt(self.state / "frontend-publish.json", receipt)
+        live_before = frontend_release.inventory(self.live)
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "Snapshot index identity differs"):
+            frontend_release.rollback(self.target, self.source, self.sha)
+        with frontend_release.release_lock(self.target, self.source):
+            with self.assertRaisesRegex(frontend_release.ReleaseError, "Snapshot index identity differs"):
+                frontend_release.checked_payload(self.target, self.source, self.sha, receipt)
+        self.assertEqual(frontend_release.inventory(self.live), live_before)
+
+    def test_torn_predecessor_metadata_and_unfinished_prepared_release_block_publish(self) -> None:
+        r2_source = self.root / "releases/r2/source"
+        shutil.copytree(self.source, r2_source)
+        shutil.copy2(self.source.parent / "frontend-build.json", r2_source.parent / "frontend-build.json")
+
+        original_copy = frontend_release._copy_file
+
+        def fail_before_index(source, destination, attributes):
+            if destination == self.live / "index.html":
+                raise OSError("interrupted before switching index")
+            original_copy(source, destination, attributes)
+
+        with patch.object(frontend_release, "_copy_file", side_effect=fail_before_index):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+
+        # Release r1 is in phase == 'prepared' and target.live has index(1) + manifest(2).
+        # Release r2 must be refused before creating any snapshot.
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "unfinished publication"):
+            frontend_release.publish(self.target, r2_source, self.sha, self.expected_index)
+        self.assertFalse((frontend_release.state_dir(self.target, r2_source) / "previous-frontend").exists())
+
+        # Even without a prepared receipt, torn live metadata (rox-bundle-build=1 vs bundleBuild=2) is refused.
+        shutil.rmtree(self.state)
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "Live index build marker differs"):
+            frontend_release.publish(self.target, r2_source, self.sha, self.expected_index)
+        self.assertFalse((frontend_release.state_dir(self.target, r2_source) / "previous-frontend").exists())
+
+    def test_directory_parent_fsync_and_unreadable_tree_enumeration_fail_closed(self) -> None:
+        synced: list[Path] = []
+        original_sync = frontend_release._sync_directory
+
+        def record_sync(path: Path) -> None:
+            synced.append(path)
+            original_sync(path)
+
+        target_dir = self.root / "mkdir-fsync-check"
+        target_dir.mkdir(mode=0o700)
+        (target_dir / "existing").mkdir(mode=0o700)
+        with patch.object(frontend_release, "_sync_directory", side_effect=record_sync):
+            frontend_release._make_directories(target_dir, {
+                ".": {"uid": 0, "gid": 0, "mode": 0o750},
+                "existing": {"uid": 0, "gid": 0, "mode": 0o750},
+                "existing/chunks": {"uid": 0, "gid": 0, "mode": 0o750},
+            })
+        self.assertIn(target_dir / "existing", synced)
+
+        if os.geteuid() != 0:
+            private_sub = self.root / "unreadable-tree/sub"
+            private_sub.mkdir(parents=True)
+            (private_sub / "hidden.js").write_bytes(b"hidden")
+            private_sub.chmod(0o000)
+            try:
+                with self.assertRaisesRegex(frontend_release.ReleaseError, "Cannot enumerate directory tree"):
+                    frontend_release.inventory(private_sub.parent)
+            finally:
+                private_sub.chmod(0o700)
 
 
 class FrontendReleaseCliTests(unittest.TestCase):
@@ -1428,9 +1523,16 @@ class FrontendReleaseCliTests(unittest.TestCase):
         with patch.object(release, "fetch_digest", return_value={"sha": "0" * 64}):
             with self.assertRaisesRegex(frontend_release.ReleaseError, "Public bytes differ"):
                 release.verify(self.target, self.source, self.sha, "https://app.example.com")
-        proof = json.loads((self.source.parent / "frontend-verification.json").read_text())
+        proof = json.loads((self.state / "frontend-verification.json").read_text())
         self.assertEqual(proof["phase"], "verification_failed")
         self.assertEqual(frontend_release.digest(self.live / "index.html"), frontend_release.digest(self.dist / "index.html"))
+        with patch.object(release, "fetch_digest", side_effect=self.fetch_artifact):
+            self.assertEqual(release.verify(self.target, self.source, self.sha, "https://app.example.com")["phase"], "verified")
+        self.mount["status"] = "exited"
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "bind mount"):
+            release.verify(self.target, self.source, self.sha, "https://app.example.com")
+        proof = json.loads((self.state / "frontend-verification.json").read_text())
+        self.assertEqual(proof["phase"], "verification_failed")
 
     def test_verification_refuses_stale_live_files_before_http(self):
         frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
@@ -1510,7 +1612,17 @@ class FrontendReleaseCliTests(unittest.TestCase):
         with patch.object(frontend_build, "build", return_value={"exitCode": 37, "phase": "build_failed"}), redirect_stdout(io.StringIO()):
             self.assertEqual(release.main(["--config", str(config), "build", "--source", str(self.source), "--sha", self.sha]), 37)
         data = json.loads(config.read_text())
-        for origin in ("http://app.example.com", "https://user:pass@app.example.com", "https://app.example.com/path", "https://app.example.com?token=fixture", "https://app.example.com:bad", "https://app.example.com:0"):
+        data["state"] = str(self.root / "custom-publisher-state")
+        config.write_text(json.dumps(data))
+        custom_target, _ = release.load_config(config)
+        self.assertEqual(custom_target.state, self.root / "custom-publisher-state")
+        del data["state"]
+        for origin in (
+            "http://app.example.com", "https://user:pass@app.example.com",
+            "https://app.example.com/path", "https://app.example.com?token=fixture",
+            "https://app.example.com?", "https://app.example.com#",
+            "https://app.example.com:bad", "https://app.example.com:0",
+        ):
             data["origin"] = origin
             config.write_text(json.dumps(data))
             with self.assertRaises(frontend_release.ReleaseError):
@@ -1523,12 +1635,24 @@ class FrontendReleaseCliTests(unittest.TestCase):
         frontend_release.write_receipt(path, build)
         with self.assertRaisesRegex(frontend_release.ReleaseError, "Build origin differs"):
             frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
-        self.assertFalse((self.source.parent / "previous-frontend").exists())
+        self.assertFalse((self.state / "previous-frontend").exists())
         self.assertEqual(frontend_release.inventory(self.live), self.original)
 
     def test_inspect_rejects_symlink_manifest_and_unidentified_version(self):
         with self.assertRaisesRegex(frontend_release.ReleaseError, "exact release identity"):
             release.inspect(self.target, self.source, self.sha)
+        (self.live / "bundle-manifest.json").write_bytes(b'{"gitSha":"a1b2c3d","bundleBuild":1}')
+        legacy = release.inspect(self.target, self.source, self.sha)
+        self.assertEqual(legacy["currentGitSha"], "a1b2c3d")
+        self.assertFalse(legacy["exactPredecessorSha"])
+        self.assertEqual(legacy["currentIndexSha256"], self.expected_index)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(release.main(["--config", str(self.config_path()), "inspect", "--source", str(self.source), "--sha", self.sha]), 0)
+        self.assertIs(json.loads(out.getvalue())["exactPredecessorSha"], False)
+        (self.live / "bundle-manifest.json").write_bytes(json.dumps({"gitSha": "b" * 40, "bundleBuild": 1}).encode())
+        exact = release.inspect(self.target, self.source, self.sha)
+        self.assertTrue(exact["exactPredecessorSha"])
         manifest = self.live / "bundle-manifest.json"
         manifest.unlink()
         manifest.symlink_to(self.dist / "bundle-manifest.json")
@@ -1734,7 +1858,7 @@ class FrontendBuildTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()
         self.logs = self.root / "logs"
         self.logs.mkdir()
 
@@ -1768,12 +1892,102 @@ class FrontendBuildTests(unittest.TestCase):
         self.assertEqual(phases[0]["exitCode"], 75)
 
     def test_timeout_does_not_leave_the_child_running(self):
-        phases = []
-        with self.assertRaises(frontend_build.BuildError) as raised:
-            frontend_build._run_phase("timeout", [sys.executable, "-c", "import signal;signal.pause()"],
-                self.root, {"PATH": os.defpath}, self.logs, phases, time.monotonic()+30, 0.05)
-        self.assertEqual(raised.exception.exit_code, 124)
-        self.assertNotEqual(phases[0]["processExitCode"], 0)
+        child_code = (
+            "import os,pathlib,signal,sys;"
+            "pathlib.Path(sys.argv[2]).write_text(str(os.getpid()));"
+            "writer=open(sys.argv[1],'wb',buffering=0);"
+            "print('ready',flush=True);signal.pause()"
+        )
+        leader_code = (
+            "import signal,subprocess,sys;"
+            f"child=subprocess.Popen([sys.executable,'-c',{child_code!r},sys.argv[1],sys.argv[2]],stdout=subprocess.PIPE);"
+            "assert child.stdout.readline()==b'ready\\n';signal.pause()"
+        )
+        pipe_path = self.root / "timeout-child.fifo"
+        pid_path = self.root / "timeout-child.pid"
+        os.mkfifo(pipe_path)
+        fd = os.open(pipe_path, os.O_RDONLY | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb", buffering=0) as reader:
+            phases = []
+            try:
+                with self.assertRaises(frontend_build.BuildError) as raised:
+                    frontend_build._run_phase("timeout",
+                        [sys.executable, "-c", leader_code, str(pipe_path), str(pid_path)],
+                        self.root, {"PATH": os.defpath}, self.logs, phases, time.monotonic()+30, 0.25)
+                self.assertEqual(raised.exception.exit_code, 124)
+                self.assertNotEqual(phases[0]["processExitCode"], 0)
+                self.assertEqual(select.select([reader], [], [], 5)[0], [reader])
+                self.assertEqual(reader.read(1), b"")
+            finally:
+                if pid_path.exists():
+                    try:
+                        os.kill(int(pid_path.read_text()), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+
+    def test_repeated_cancellation_signals_during_stop_do_not_skip_sigkill(self):
+        child_code = (
+            "import os,pathlib,signal,sys;"
+            "signal.signal(signal.SIGTERM,signal.SIG_IGN);"
+            "pathlib.Path(sys.argv[2]).write_text(str(os.getpid()));"
+            "writer=open(sys.argv[1],'wb',buffering=0);"
+            "print('ready',flush=True);signal.pause()"
+        )
+        leader_code = (
+            "import signal,subprocess,sys;"
+            "signal.signal(signal.SIGTERM,signal.SIG_IGN);"
+            f"child=subprocess.Popen([sys.executable,'-c',{child_code!r},sys.argv[1],sys.argv[2]],stdout=subprocess.PIPE);"
+            "assert child.stdout.readline()==b'ready\\n';"
+            "print('group-ready',flush=True);signal.pause()"
+        )
+        pipe_path = self.root / "cancel-child.fifo"
+        pid_path = self.root / "cancel-child.pid"
+        os.mkfifo(pipe_path)
+        fd = os.open(pipe_path, os.O_RDONLY | os.O_NONBLOCK)
+        previous_handler = signal.getsignal(signal.SIGTERM)
+        with os.fdopen(fd, "rb", buffering=0) as reader:
+            process = subprocess.Popen(
+                [sys.executable, "-c", leader_code, str(pipe_path), str(pid_path)],
+                cwd=self.root, env={"PATH": os.defpath},
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            try:
+                assert process.stdout is not None
+                self.assertEqual(process.stdout.readline(), b"group-ready\n")
+                real_wait = process.wait
+                calls = 0
+
+                def wait_with_second_signal(timeout=None):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 1:
+                        os.kill(os.getpid(), signal.SIGTERM)
+                        return real_wait(timeout=0.05)
+                    return real_wait(timeout=timeout)
+
+                signal.signal(signal.SIGTERM, frontend_build._cancel)
+                with patch.object(process, "wait", side_effect=wait_with_second_signal):
+                    try:
+                        raise frontend_build._Cancelled(signal.SIGTERM)
+                    except frontend_build._Cancelled as first:
+                        frontend_build._stop(process)
+                        self.assertEqual(first.exit_code, 128 + signal.SIGTERM)
+                self.assertIsNotNone(process.returncode)
+                self.assertEqual(select.select([reader], [], [], 5)[0], [reader])
+                self.assertEqual(reader.read(1), b"")
+                self.assertIs(signal.getsignal(signal.SIGTERM), frontend_build._cancel)
+            finally:
+                signal.signal(signal.SIGTERM, previous_handler)
+                if process.stdout is not None:
+                    process.stdout.close()
+                for pid in (process.pid, int(pid_path.read_text()) if pid_path.exists() else None):
+                    if pid is not None:
+                        try:
+                            os.kill(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                process.wait()
 
     def test_overlapping_builds_fail_without_releasing_the_owner(self):
         with frontend_build._build_lock(self.root):
@@ -1782,6 +1996,40 @@ class FrontendBuildTests(unittest.TestCase):
                     self.fail("overlapping build acquired a lock")
         with frontend_build._build_lock(self.root):
             pass
+
+    def test_build_checks_final_source_tree_before_artifact_digest(self):
+        source = self.root / "releases/r1/source"
+        (source / "apps/web").mkdir(parents=True)
+        (source / "flake.lock").write_text("{}")
+        (source / "bun.lock").write_text("")
+        (source / "apps/web/package.json").write_text('{"name":"@rox-one/web"}')
+        sha = "a" * 40
+        order: list[str] = []
+
+        def fake_source_tree(*args, before):
+            order.append(f"source_tree:{before}")
+            return "b" * 40
+
+        def fake_run_phase(name, *args, **kwargs):
+            order.append(f"phase:{name}")
+            return "{}" if name == "nix-environment" else ""
+
+        def fake_build_env(*args):
+            return {"PATH": "/nix/store/fake/bin"}, {tool: f"/nix/store/fake/bin/{tool}" for tool in frontend_build.REQUIRED_TOOLS}
+
+        def fake_artifact(*args):
+            order.append("artifact")
+            return {"bundleBuild": 1, "manifestSha256": "c" * 64, "artifactDigest": "d" * 64}
+
+        with (
+            patch.object(frontend_build, "_source_tree", side_effect=fake_source_tree),
+            patch.object(frontend_build, "_run_phase", side_effect=fake_run_phase),
+            patch.object(frontend_build, "_build_environment", side_effect=fake_build_env),
+            patch.object(frontend_build, "_artifact", side_effect=fake_artifact),
+        ):
+            receipt = frontend_build.build(source, sha, "https://app.example.com")
+        self.assertEqual(receipt["phase"], "built")
+        self.assertEqual(order[-2:], ["source_tree:False", "artifact"])
 
     def test_exited_leader_cannot_leave_a_live_child_after_unlock(self):
         child_code = (

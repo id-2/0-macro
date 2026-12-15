@@ -12,6 +12,8 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
+import threading
 import time
 
 from .frontend_release import ReleaseError, artifact_digest, digest, inventory, validate_origin, write_receipt
@@ -81,20 +83,40 @@ def _build_lock(releases: Path):
 
 
 def _stop(process: subprocess.Popen) -> None:
+    deferred: list[int] = []
+    previous: dict[int, object] = {}
+    if threading.current_thread() is threading.main_thread():
+        def _record(signum: int, _frame: object) -> None:
+            deferred.append(signum)
+
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            previous[sig] = signal.getsignal(sig)
+            signal.signal(sig, _record)
     try:
-        os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    try:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        # The leader can exit before its children; kill the whole group regardless.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
         process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        pass
-    # The leader can exit before its children; kill the whole group regardless.
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    process.wait(timeout=5)
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    if sys.exc_info()[1] is None and deferred:
+        first = deferred[0]
+        handler = previous.get(first)
+        if callable(handler):
+            handler(first, None)
+        elif handler == signal.SIG_DFL:
+            signal.raise_signal(first)
 
 
 def _run_phase(name, command, cwd, env, logs, phases, deadline, timeout, *, capture=False):
@@ -333,10 +355,10 @@ def build(source: Path, sha: str, origin: str) -> dict:
                            logs, phases, deadline, 3600)
             _run_phase("bundle", [tools["just"], "bundle", "development"], source / "apps/web",
                        env, logs, phases, deadline, 3600)
-            receipt.update(_artifact(source, sha))
             tree = _source_tree(source, sha, base, logs, phases, deadline, before=False)
             if tree != receipt["gitTree"]:
                 raise BuildError("Source tree changed during the build")
+            receipt.update(_artifact(source, sha))
             receipt["exitCode"] = 0
             receipt["phase"] = "built"
         except (_Cancelled, BuildError) as exc:

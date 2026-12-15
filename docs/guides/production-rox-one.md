@@ -194,10 +194,16 @@ read from the serving container's bind mount; these are illustrative paths:
 }
 ```
 
-All six fields are required. No credential, token, database URL, environment
-file, or shell command belongs in this file. The directories and lock parent
-must already exist. The release tree and live tree must be separate, without
-symlinks in their paths. Docker inspection must confirm the running container
+All six shown fields are required; an optional `"state"` field may specify an
+explicit publisher-owned directory for recovery snapshots and publication
+receipts (defaulting to `<live-parent>/release-state`, separate from both
+`live` and `releases`). No credential, token, database URL, environment
+file, or shell command belongs in this file. The directories, publisher state
+parent, and lock parent must already exist. The release tree, publisher state
+tree, and live tree must be separate, without symlinks in their paths, and the
+publisher state hierarchy must be owned by the publisher with `0700` state
+directories so the unprivileged build user cannot tamper with rollback state.
+Docker inspection must confirm the running container
 and exact bind mount before a serving-directory operation.
 
 Create `releases/<release-id>/source` as a **clean detached Git worktree** of the
@@ -244,9 +250,13 @@ public origin, actual bundle build number, and digest of every artifact file. Re
 the private logs. A failed or interrupted build requires inspection and a fresh
 release directory; it is never silently resumed or treated as publishable.
 
-Capture `currentIndexSha256` from `inspect` as `ROX_EXPECTED_INDEX`. Review that
-preflight identity, then use a privileged publisher with access to Docker and
-the existing serving directory:
+Capture `currentIndexSha256` from `inspect` as `ROX_EXPECTED_INDEX`. During the
+first cutover from a legacy manual build whose `bundle-manifest.json` recorded a
+7–12 character short SHA (`git rev-parse --short HEAD`), `inspect` accepts that
+predecessor and reports `"exactPredecessorSha": false`; confirm the live build
+identity manually before publishing, while every new candidate artifact still
+requires a full 40-character `gitSha`. Review that preflight identity, then use
+a privileged publisher with access to Docker and the existing serving directory:
 
 ```sh
 python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" publish \
@@ -257,14 +267,17 @@ python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" verify \
   --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
 ```
 
-Publication holds one filesystem lock, checks the exact artifact and current
-index, preserves a verified `previous-frontend` snapshot including ownership
-and modes, and writes a durable `frontend-publish.json` receipt before changing
-serving files. It copies assets atomically, retains prior hashed assets, and
-switches `index.html` last. It preserves the existing bind mount and requires
-no proxy restart. A retry returns the existing receipt only if the source,
-artifact, live files, and snapshot still match; an incomplete receipt requires
-inspection or rollback.
+Publication holds one filesystem lock, checks the exact artifact, current
+index, and live `index.html`/`bundle-manifest.json` `rox-bundle-build`
+consistency, refuses to proceed if any release for the target remains in an
+interrupted `prepared` state, preserves a verified `previous-frontend` snapshot
+including ownership and modes, and writes a durable `frontend-publish.json`
+receipt under `<state>/<release-id>/` (outside the build user's `releases/`
+tree) before changing serving files. It copies assets atomically, retains prior
+hashed assets, and switches `index.html` last. It preserves the existing bind
+mount and requires no proxy restart. A retry returns the existing receipt only
+if the source, artifact, live files, and snapshot still match; an incomplete
+receipt requires inspection or rollback.
 
 Git inspection runs as the release checkout owner, retaining Git's ownership
 checks. A root publisher drops to that owner's UID and primary group and clears

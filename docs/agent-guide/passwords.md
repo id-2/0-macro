@@ -193,7 +193,13 @@ on `/src/features/passwords/browser-test/vault.html`, which is absent from this
 checkout. That spec was not executable here. This checklist preserves its
 scenarios; it is not evidence of passing browser tests. Exercise them in the
 running local app or an existing CI-wired suite under `apps/web/tests/`, with
-synthetic data and controlled first-read failures.
+synthetic data and controlled first-read failures. Before running the refusal
+checks, seed a vault login item titled `"Agent requested login"` in the test
+team's vault. Use Playwright route interception or a local GraphQL fault stub
+to fail the first `PasswordVaultMetadata` GraphQL query
+(`apps/web/src/features/passwords/graphql/vault.graphql`) with each refusal code
+below, then clear the fault so the subsequent `PasswordVaultMetadata` query
+succeeds when clicking or tapping `"Retry"`.
 
 Run every scenario at both sizes: **desktop 1440 × 900** with mouse clicks, and
 **phone 390 × 844** with mobile/touch emulation and taps. The old `noTeam=1` and

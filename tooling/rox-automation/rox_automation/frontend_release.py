@@ -41,6 +41,7 @@ class ReleaseTarget:
     container: str
     mount: str
     origin: str
+    state: Path | None = None
 
 
 class FileInfo(TypedDict):
@@ -65,7 +66,8 @@ def validate_origin(origin: str) -> str:
     except ValueError as error:
         raise ReleaseError("Invalid public origin") from error
     _require(parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password
-             and not parsed.path and not parsed.query and not parsed.fragment,
+             and not parsed.path and not parsed.query and not parsed.fragment
+             and "?" not in origin and "#" not in origin,
              "Expected a credential-free HTTPS origin")
     _require(port is None or 0 < port <= 65535, "Invalid public origin port")
     return origin
@@ -122,24 +124,77 @@ def _command(args: list[str], *, env: Mapping[str, str] | None = None,
     return result.stdout.strip()
 
 
-@contextmanager
-def release_lock(target: ReleaseTarget, source: Path) -> Iterator[None]:
-    """Validate paths and the live mount, then own the lock for the full operation."""
+def state_root(target: ReleaseTarget) -> Path:
+    return target.state if target.state is not None else target.live.parent / "release-state"
+
+
+def state_dir(target: ReleaseTarget, source: Path) -> Path:
+    return state_root(target) / source.parent.name
+
+
+def _validate_state_root(target: ReleaseTarget, *, create: bool = False) -> Path:
     live = _path(target.live, "directory")
-    _require(validate_origin(target.origin) == target.origin, "Target origin must be normalized")
     releases = _path(target.releases, "directory")
-    source = _path(source, "directory")
-    _require(not _inside(live, releases) and not _inside(releases, live), "Live and release trees must be separate")
-    _require(source.name == "source" and source.parent.parent == releases, "Source must be releases/<id>/source")
-    _require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", source.parent.name), "Invalid release ID")
-    lock = _path(target.lock, "file", missing=True)
-    _require(lock.parent.is_dir(), "Lock parent must already exist")
-    _require(not _inside(lock, live) and not _inside(lock, source.parent), "Lock must be outside the payload and release")
-    _require(target.container and not any(ord(char) < 32 for char in target.container), "Invalid container name")
-    _require(PurePosixPath(target.mount).is_absolute() and ".." not in PurePosixPath(target.mount).parts, "Invalid container mount")
-    for name in ("frontend-build.json", RECEIPT_NAME, "frontend-verification.json"):
-        _path(source.parent / name, "file", missing=True)
-    _path(source.parent / SNAPSHOT_NAME, "directory", missing=True)
+    sroot = _path(state_root(target), "directory", missing=True)
+    _require(sroot.parent != sroot, "Invalid publisher state root")
+    parent = _path(sroot.parent, "directory")
+    _require(not _inside(sroot, live) and not _inside(live, sroot), "Live and publisher state trees must be separate")
+    _require(not _inside(sroot, releases) and not _inside(releases, sroot), "Release and publisher state trees must be separate")
+    euid = os.geteuid()
+    parent_info = parent.lstat()
+    _require(
+        parent_info.st_uid == euid and (stat.S_IMODE(parent_info.st_mode) & 0o022) == 0,
+        "Publisher state parent must be owned by the publisher and not group/world-writable",
+    )
+    for ancestor in reversed(parent.parents):
+        anc_info = ancestor.lstat()
+        _require(anc_info.st_uid in (0, euid), "Publisher state ancestor has untrusted ownership")
+        anc_mode = stat.S_IMODE(anc_info.st_mode)
+        _require(
+            (anc_mode & 0o022) == 0 or (anc_info.st_uid == 0 and bool(anc_info.st_mode & stat.S_ISVTX)),
+            "Publisher state ancestor is group/world-writable",
+        )
+    if not sroot.exists() and create:
+        sroot.mkdir(mode=0o700)
+        _sync_directory(parent)
+    if sroot.exists():
+        _path(sroot, "directory")
+        sroot_info = sroot.lstat()
+        _require(
+            sroot_info.st_uid == euid and stat.S_IMODE(sroot_info.st_mode) == 0o700,
+            "Publisher state root must be owned by the publisher with mode 0700",
+        )
+    return sroot
+
+
+def ensure_state_dir(target: ReleaseTarget, source: Path, *, create: bool = True) -> Path:
+    sroot = _validate_state_root(target, create=create)
+    sdir = _path(sroot / source.parent.name, "directory", missing=True)
+    euid = os.geteuid()
+    if not sdir.exists() and create:
+        sdir.mkdir(mode=0o700)
+        _sync_directory(sroot)
+    if sdir.exists():
+        _path(sdir, "directory")
+        sdir_info = sdir.lstat()
+        _require(
+            sdir_info.st_uid == euid and stat.S_IMODE(sdir_info.st_mode) == 0o700,
+            "Publisher release state directory must be owned by the publisher with mode 0700",
+        )
+        for name in (RECEIPT_NAME, "frontend-verification.json"):
+            item = _path(sdir / name, "file", missing=True)
+            if item.exists():
+                item_info = item.lstat()
+                _require(
+                    item_info.st_uid == euid and (stat.S_IMODE(item_info.st_mode) & 0o022) == 0,
+                    "Publisher receipt has untrusted ownership or mode",
+                )
+        _path(sdir / SNAPSHOT_NAME, "directory", missing=True)
+    return sdir
+
+
+def check_container_mount(target: ReleaseTarget) -> None:
+    live = _path(target.live, "directory")
     raw = _command([
         "docker", "inspect", "--format",
         '{"status":{{json .State.Status}},"mounts":{{json .Mounts}}}', target.container,
@@ -155,12 +210,37 @@ def release_lock(target: ReleaseTarget, source: Path) -> Iterator[None]:
         and mounts[0].get("Type") == "bind" and mounts[0].get("Source") == str(live),
         "Running container bind mount does not match the release target",
     )
+
+
+@contextmanager
+def release_lock(target: ReleaseTarget, source: Path, *, check_mount: bool = True) -> Iterator[None]:
+    """Validate paths, own the lock for the full operation, and confirm the live mount."""
+    live = _path(target.live, "directory")
+    _require(validate_origin(target.origin) == target.origin, "Target origin must be normalized")
+    releases = _path(target.releases, "directory")
+    source = _path(source, "directory")
+    _require(not _inside(live, releases) and not _inside(releases, live), "Live and release trees must be separate")
+    _require(source.name == "source" and source.parent.parent == releases, "Source must be releases/<id>/source")
+    _require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", source.parent.name), "Invalid release ID")
+    sroot = _validate_state_root(target, create=False)
+    ensure_state_dir(target, source, create=False)
+    lock = _path(target.lock, "file", missing=True)
+    _require(lock.parent.is_dir(), "Lock parent must already exist")
+    _require(
+        not _inside(lock, live) and not _inside(lock, source.parent) and not _inside(lock, sroot),
+        "Lock must be outside the payload and release",
+    )
+    _require(target.container and not any(ord(char) < 32 for char in target.container), "Invalid container name")
+    _require(PurePosixPath(target.mount).is_absolute() and ".." not in PurePosixPath(target.mount).parts, "Invalid container mount")
+    _path(source.parent / "frontend-build.json", "file", missing=True)
     fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise ReleaseError("Another frontend operation owns the release lock") from error
+        if check_mount:
+            check_container_mount(target)
         yield
     finally:
         fcntl.flock(fd, fcntl.LOCK_UN)
@@ -207,11 +287,15 @@ def _attributes(info: os.stat_result) -> dict[str, int]:
     return {"uid": info.st_uid, "gid": info.st_gid, "mode": stat.S_IMODE(info.st_mode)}
 
 
+def _walk_error(error: OSError) -> None:
+    raise ReleaseError("Cannot enumerate directory tree") from error
+
+
 def _tree(root: Path) -> tuple[dict[str, FileInfo], dict[str, dict[str, int]]]:
     _path(root, "directory")
     files: dict[str, FileInfo] = {}
     directories = {".": _attributes(root.stat())}
-    for base, dirs, names in os.walk(root, followlinks=False):
+    for base, dirs, names in os.walk(root, followlinks=False, onerror=_walk_error):
         for name in dirs:
             path = _path(Path(base) / name, "directory")
             directories[path.relative_to(root).as_posix()] = _attributes(path.stat())
@@ -321,6 +405,7 @@ def _make_directories(root: Path, directories: Mapping[str, Mapping[str, int]]) 
         destination = _path(root / name, "directory", missing=True)
         if not destination.exists():
             destination.mkdir(mode=0o700)
+            _sync_directory(destination.parent)
 
 
 def _directory_attributes(root: Path, directories: Mapping[str, Mapping[str, int]]) -> None:
@@ -417,8 +502,58 @@ def _timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+def validate_live_predecessor(target: ReleaseTarget, *, allow_release_id: str | None = None,
+                              files: Mapping[str, FileInfo] | None = None) -> dict:
+    """Reject unfinished prepared publications and torn live index/manifest pairs."""
+    sroot = _validate_state_root(target, create=False)
+    euid = os.geteuid()
+    if sroot.exists():
+        for entry in sorted(sroot.iterdir()):
+            _path(entry, "directory")
+            entry_info = entry.lstat()
+            _require(
+                entry_info.st_uid == euid and stat.S_IMODE(entry_info.st_mode) == 0o700,
+                "Publisher release state directory must be owned by the publisher with mode 0700",
+            )
+            if entry.name == allow_release_id:
+                continue
+            rpath = _path(entry / RECEIPT_NAME, "file", missing=True)
+            if rpath.exists():
+                rinfo = rpath.lstat()
+                _require(
+                    rinfo.st_uid == euid and (stat.S_IMODE(rinfo.st_mode) & 0o022) == 0,
+                    "Publisher receipt has untrusted ownership or mode",
+                )
+                other = read_json(rpath)
+                if other.get("target") == _target_identity(target):
+                    _require(
+                        other.get("phase") != "prepared",
+                        f"Release {entry.name} has an unfinished publication; roll back {entry.name} first",
+                    )
+    if files is not None:
+        _require(all(name in files for name in METADATA_FILES), "Previous frontend metadata is incomplete")
+    else:
+        for name in METADATA_FILES:
+            _path(target.live / name, "file")
+    manifest = read_json(target.live / "bundle-manifest.json")
+    build = manifest.get("bundleBuild")
+    _require(type(build) is int and 0 <= build <= 2**53 - 1, "Previous frontend manifest has an invalid bundle build")
+    try:
+        html_text = (target.live / "index.html").read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise ReleaseError("Previous frontend index is not valid UTF-8") from error
+    page = Page()
+    page.feed(html_text)
+    _require(
+        page.builds == [str(build)],
+        "Live index build marker differs from live bundle-manifest.json; roll back interrupted release first",
+    )
+    return manifest
+
+
 def read_receipt(target: ReleaseTarget, source: Path, sha: str) -> dict:
-    receipt = read_json(source.parent / RECEIPT_NAME)
+    sdir = ensure_state_dir(target, source, create=False)
+    receipt = read_json(sdir / RECEIPT_NAME)
     _require(type(receipt.get("schema")) is int and receipt["schema"] == 1 and receipt.get("release_id") == source.parent.name
              and receipt.get("gitSha") == sha and receipt.get("sha") == sha
              and receipt.get("target") == _target_identity(target), "Receipt belongs to another release target")
@@ -483,9 +618,11 @@ def checked_payload(target: ReleaseTarget, source: Path, sha: str, receipt: dict
     _require(receipt == read_receipt(target, source, sha), "Publication receipt changed")
     tree = validate_source(source, sha)
     _require(receipt["gitTree"] == tree, "Receipt source tree differs")
-    backup = source.parent / SNAPSHOT_NAME
+    sdir = ensure_state_dir(target, source, create=False)
+    backup = sdir / SNAPSHOT_NAME
     old, old_dirs = _tree(backup)
     _require(_fingerprint((old, old_dirs)) == receipt["snapshot_digest"], "Snapshot integrity differs")
+    _require(old.get("index.html", {}).get("sha") == receipt["old_index"], "Snapshot index identity differs")
     if receipt["phase"] == "published":
         root = source / "apps/web/dist"
         files, directories = _tree(root)
@@ -507,7 +644,8 @@ def publish(target: ReleaseTarget, source: Path, sha: str, expected_index: str) 
     with release_lock(target, source):
         tree = validate_source(source, sha)
         _require(re.fullmatch(r"[0-9a-f]{64}", expected_index), "Expected preflight index SHA-256 is required")
-        backup, receipt_path = source.parent / SNAPSHOT_NAME, source.parent / RECEIPT_NAME
+        sdir = ensure_state_dir(target, source, create=False)
+        backup, receipt_path = sdir / SNAPSHOT_NAME, sdir / RECEIPT_NAME
         receipt = read_receipt(target, source, sha) if receipt_path.exists() else None
         if receipt is not None:
             _require(receipt["phase"] == "published", "Existing release needs inspection or rollback; do not create a second snapshot")
@@ -526,10 +664,14 @@ def publish(target: ReleaseTarget, source: Path, sha: str, expected_index: str) 
         old, old_dirs = _tree(target.live)
         _require(all(name in old for name in METADATA_FILES), "Previous frontend metadata is incomplete")
         _require(old["index.html"]["sha"] == expected_index, "Production index changed since preflight")
+        validate_live_predecessor(target, allow_release_id=source.parent.name, files=old)
         expected_files, expected_dirs = _expected_entries(old, old_dirs, new, new_dirs)
         changed = [name for name in new if old.get(name) != expected_files[name]]
-        _budget(target.live, source.parent, sum(info["size"] for info in old.values()),
+        sroot = state_root(target)
+        state_space_target = sroot if sroot.exists() else sroot.parent
+        _budget(target.live, state_space_target, sum(info["size"] for info in old.values()),
                 sum(new[name]["size"] for name in changed) + sum(new[name]["size"] for name in METADATA_FILES))
+        ensure_state_dir(target, source, create=True)
         preflight = time.monotonic()
         _snapshot(target.live, backup, old, old_dirs)
         snapshot_done = time.monotonic()
@@ -567,9 +709,11 @@ def rollback(target: ReleaseTarget, source: Path, sha: str) -> dict:
         tree = validate_source(source, sha)
         receipt = read_receipt(target, source, sha)
         _require(receipt["gitTree"] == tree, "Rollback source tree differs")
-        backup = source.parent / SNAPSHOT_NAME
+        sdir = ensure_state_dir(target, source, create=False)
+        backup = sdir / SNAPSHOT_NAME
         old, old_dirs = _tree(backup)
         _require(_fingerprint((old, old_dirs)) == receipt["snapshot_digest"], "Snapshot integrity differs")
+        _require(old.get("index.html", {}).get("sha") == receipt["old_index"], "Snapshot index identity differs")
         current, current_dirs = _tree(target.live)
         _require("index.html" in current and current["index.html"]["sha"] in (receipt["old_index"], receipt["new_index"]),
                  "Another frontend version is live; refusing stale rollback")
@@ -584,7 +728,7 @@ def rollback(target: ReleaseTarget, source: Path, sha: str) -> dict:
             _require(name not in current, "Production directory was replaced by a file")
             _require(name not in current_dirs or current_dirs[name] == previous, "Concurrent production directory change")
         changed = [name for name in old if current.get(name) != old[name]]
-        _budget(target.live, source.parent, 0, sum(old[name]["size"] for name in changed)
+        _budget(target.live, sdir, 0, sum(old[name]["size"] for name in changed)
                 + sum(old[name]["size"] for name in METADATA_FILES))
         expected_index = current["index.html"]["sha"]
         _make_directories(target.live, old_dirs)
@@ -598,5 +742,5 @@ def rollback(target: ReleaseTarget, source: Path, sha: str) -> dict:
         receipt["phase"] = "rolled_back"
         receipt["rolled_back_at"] = _timestamp()
         receipt["timings"]["rollback_seconds"] = round(time.monotonic() - started, 6)
-        write_receipt(source.parent / RECEIPT_NAME, receipt)
+        write_receipt(sdir / RECEIPT_NAME, receipt)
         return receipt

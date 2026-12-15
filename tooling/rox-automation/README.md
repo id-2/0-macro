@@ -19,7 +19,7 @@ See [docs/guides/linear-slack-automation.md](../../docs/guides/linear-slack-auto
 
 ## Self-hosted frontend release adapter
 
-`python3 -m rox_automation.release --help` exposes explicit `build`, `inspect`,
+`PYTHONPATH=tooling/rox-automation python3 -m rox_automation.release --help` exposes explicit `build`, `inspect`,
 `publish`, `verify`, and `rollback` operations. They use one local JSON target
 configuration and a clean detached source checkout. The build strips inherited
 runtime credentials, uses the locked Nix environment without its shell hook,

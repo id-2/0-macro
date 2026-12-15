@@ -21,13 +21,16 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 from .frontend_release import (
     ReleaseError,
     ReleaseTarget,
+    check_container_mount,
     checked_payload,
     digest,
+    ensure_state_dir,
     publish,
     read_json,
     read_receipt,
     release_lock,
     rollback,
+    validate_live_predecessor,
     validate_source,
     validate_origin,
     write_receipt,
@@ -42,10 +45,13 @@ def require(condition: bool, message: str) -> None:
 def load_config(path: Path) -> tuple[ReleaseTarget, str]:
     """Read the one local configuration; no environment-variable fallbacks."""
     data = read_json(path.absolute())
-    keys = {"live", "releases", "lock", "container", "mount", "origin"}
-    require(isinstance(data, dict) and set(data) == keys, "Configuration keys differ from the documented schema")
+    required_keys = {"live", "releases", "lock", "container", "mount", "origin"}
+    optional_keys = {"state"}
+    require(isinstance(data, dict) and required_keys <= set(data) <= (required_keys | optional_keys),
+            "Configuration keys differ from the documented schema")
     require(all(isinstance(value, str) and value for value in data.values()), "Configuration values must be nonempty strings")
-    for key in ("live", "releases", "lock", "mount"):
+    path_keys = ("live", "releases", "lock", "mount", *(("state",) if "state" in data else ()))
+    for key in path_keys:
         value = Path(data[key])
         require(value.is_absolute() and ".." not in value.parts, f"{key} must be an absolute path without traversal")
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", data["container"]), "Invalid proxy container name")
@@ -53,6 +59,7 @@ def load_config(path: Path) -> tuple[ReleaseTarget, str]:
     return ReleaseTarget(
         live=Path(data["live"]), releases=Path(data["releases"]),
         lock=Path(data["lock"]), container=data["container"], mount=data["mount"], origin=origin,
+        state=Path(data["state"]) if "state" in data else None,
     ), origin
 
 
@@ -162,20 +169,26 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str) -> dict:
     started = time.monotonic()
     require(validate_origin(origin) == target.origin, "Verification origin differs from target")
     deadline = started + 300
-    with release_lock(target, source):
-        receipt = read_receipt(target, source, sha)
-        phase = receipt.get("phase")
-        require(phase in ("published", "rolled_back"), "Publication is incomplete; inspect or roll back first")
+    with release_lock(target, source, check_mount=False):
+        sdir = ensure_state_dir(target, source, create=False)
+        verification_path = sdir / "frontend-verification.json"
         attempt = {
             "releaseId": source.parent.name, "sha": sha, "phase": "verified",
-            "publicationPhase": phase,
+            "publicationPhase": None,
             "origin": target.origin,
             "checkedAt": datetime.now(timezone.utc).isoformat(),
             "acceptance": "public-static-files-only",
         }
-        verification_path = source.parent / "frontend-verification.json"
-        write_receipt(verification_path, {**attempt, "phase": "verifying"})
+        had_prior = verification_path.exists()
         try:
+            receipt = read_receipt(target, source, sha)
+            phase = receipt.get("phase")
+            require(phase in ("published", "rolled_back"), "Publication is incomplete; inspect or roll back first")
+            attempt["publicationPhase"] = phase
+            ensure_state_dir(target, source, create=True)
+            write_receipt(verification_path, {**attempt, "phase": "verifying"})
+            had_prior = True
+            check_container_mount(target)
             root, files = checked_payload(target, source, sha, receipt)
             expected_index = receipt["new_index" if phase == "published" else "old_index"]
             require(files["index.html"]["sha"] == expected_index, "Verification artifact differs from publication receipt")
@@ -196,17 +209,19 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str) -> dict:
             require(digest(target.live / "index.html") == expected_index, "Index changed during verification")
             require(time.monotonic() < deadline, "Public verification deadline exceeded")
         except (ReleaseError, OSError, ValueError, KeyError) as exc:
-            write_receipt(verification_path, {
-                **attempt, "phase": "verification_failed", "failure": type(exc).__name__,
-                "durationMs": round((time.monotonic() - started) * 1000),
-            })
+            if had_prior:
+                ensure_state_dir(target, source, create=True)
+                write_receipt(verification_path, {
+                    **attempt, "phase": "verification_failed", "failure": type(exc).__name__,
+                    "durationMs": round((time.monotonic() - started) * 1000),
+                })
             raise
         result = {
             **attempt, "servedSha": manifest.get("gitSha"), "bundleBuild": manifest.get("bundleBuild"),
             "indexSha256": expected_index, "files": checked,
             "durationMs": round((time.monotonic() - started) * 1000),
         }
-        write_receipt(source.parent / "frontend-verification.json", result)
+        write_receipt(verification_path, result)
         return result
 
 
@@ -214,14 +229,16 @@ def inspect(target: ReleaseTarget, source: Path, sha: str) -> dict:
     """Return a guarded preflight identity for an explicit later publish request."""
     with release_lock(target, source):
         validate_source(source, sha)
-        manifest = read_json(target.live / "bundle-manifest.json")
-        require(isinstance(manifest.get("gitSha"), str) and re.fullmatch(r"[0-9a-f]{40}", manifest["gitSha"])
+        manifest = validate_live_predecessor(target)
+        git_sha = manifest.get("gitSha")
+        require(isinstance(git_sha, str) and re.fullmatch(r"[0-9a-f]{7,40}", git_sha)
                 and type(manifest.get("bundleBuild")) is int and 0 < manifest["bundleBuild"] < 2**53,
                 "Live manifest lacks an exact release identity")
         return {
             "phase": "preflight", "sha": sha, "releaseId": source.parent.name,
             "currentIndexSha256": digest(target.live / "index.html"),
-            "currentGitSha": manifest.get("gitSha"),
+            "currentGitSha": git_sha,
+            "exactPredecessorSha": len(git_sha) == 40,
             "currentBundleBuild": manifest.get("bundleBuild"),
         }
 
@@ -254,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
             result = verify(target, args.source, args.sha, origin)
         print(json.dumps({key: result[key] for key in (
             "releaseId", "release_id", "phase", "sha", "gitSha", "servedSha", "bundleBuild", "durationMs", "exitCode",
-            "currentIndexSha256", "currentGitSha", "currentBundleBuild",
+            "currentIndexSha256", "currentGitSha", "exactPredecessorSha", "currentBundleBuild",
             "origin", "publicationPhase", "acceptance",
         ) if key in result}, sort_keys=True))
         code = result.get("exitCode", 0)

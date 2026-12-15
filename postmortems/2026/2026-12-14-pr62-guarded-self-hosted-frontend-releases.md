@@ -15,6 +15,7 @@ paths:
   - "docs/guides/linear-slack-automation.md"
   - "docs/guides/production-rox-one.md"
   - "docs/old-brand-allowlist.md"
+  - "nix/cloud-storage.nix"
   - "postmortems/2026/2026-12-14-pr62-guarded-self-hosted-frontend-releases.md"
   - "tooling/rox-automation/README.md"
   - "tooling/rox-automation/rox_automation/frontend_build.py"
@@ -24,6 +25,7 @@ paths:
   - "tooling/rox_rebrand/apply.py"
   - "tooling/rox_rebrand/rules.py"
   - "tooling/rox_rebrand/test_rebrand.py"
+  - "tooling/rox_verify/test_rox_integrity.py"
 severity: ci
 source: written
 ---

@@ -50,6 +50,9 @@ PRESERVED_JWT_IDENTIFIERS_BY_PATH: dict[str, frozenset[str]] = {
     "infra/stacks/fusionauth-instance/templates/populate_jwt_local.js": frozenset({
         "macro_user_id",
     }),
+    "crates/ai/routines/scheduled_action/core/src/sponsorship.rs": frozenset({
+        "macro_aliases",
+    }),
 }
 
 # Legacy upstream directories and brand media assets that must be purged in Rox.
