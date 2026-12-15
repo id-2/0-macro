@@ -36,6 +36,7 @@ use sqlx::PgPool;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::service::account_lifecycle::account_access;
 use crate::service::inference_keys::{
     CreateInferenceKeyRequest, InferenceKeyBackend, InferenceKeyCaller, InferenceKeyError,
     InferenceKeyMetadata, InferenceKeyService, OmniRouteCoreClient, ROX_INFERENCE_API_BASE_URL,
@@ -166,6 +167,9 @@ pub struct InferenceKeysRouterState<B, Auth> {
     pub account_resolver: Arc<dyn AccountIdResolver>,
     pub reauth_verifier: Arc<dyn ReauthVerifier>,
     pub flags_override: Option<RoxAccountFlags>,
+    /// RoxDB pool for closed/unavailable-account guards. `None` (unit tests
+    /// without a database) disables the guard; production always sets it.
+    pub db: Option<PgPool>,
 }
 
 impl<B, Auth> Clone for InferenceKeysRouterState<B, Auth> {
@@ -176,6 +180,7 @@ impl<B, Auth> Clone for InferenceKeysRouterState<B, Auth> {
             account_resolver: self.account_resolver.clone(),
             reauth_verifier: self.reauth_verifier.clone(),
             flags_override: self.flags_override,
+            db: self.db.clone(),
         }
     }
 }
@@ -197,7 +202,16 @@ where
             account_resolver,
             reauth_verifier,
             flags_override: None,
+            db: None,
         }
+    }
+
+    /// Attach the RoxDB pool so key operations are rejected for closed or
+    /// temporarily unavailable accounts. Revocation stays allowed regardless.
+    #[must_use]
+    pub fn with_db(mut self, db: PgPool) -> Self {
+        self.db = Some(db);
+        self
     }
 
     /// Override evaluated [`RoxAccountFlags`] (primarily for deterministic tests).
@@ -230,8 +244,9 @@ impl<Auth> InferenceKeysRouterState<OmniRouteCoreClient, Auth> {
             service,
             authorization_state,
             account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
-            reauth_verifier: Arc::new(PgReauthVerifier::new(db)),
+            reauth_verifier: Arc::new(PgReauthVerifier::new(db.clone())),
             flags_override: None,
+            db: Some(db),
         })
     }
 
@@ -242,8 +257,9 @@ impl<Auth> InferenceKeysRouterState<OmniRouteCoreClient, Auth> {
             service: None,
             authorization_state,
             account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
-            reauth_verifier: Arc::new(PgReauthVerifier::new(db)),
+            reauth_verifier: Arc::new(PgReauthVerifier::new(db.clone())),
             flags_override: None,
+            db: Some(db),
         }
     }
 }
@@ -451,6 +467,50 @@ fn error_response(err: InferenceKeyError) -> Response {
         .into_response()
 }
 
+/// Reject key operations for closed or temporarily unavailable accounts.
+///
+/// Closed accounts cannot obtain or operate keys; suspended/pending accounts are
+/// temporarily unavailable. Revocation stays allowed so teardown can always run.
+/// Returns `None` when the account lifecycle record is absent (pre-lifecycle
+/// accounts) or no pool is configured (unit tests without a database).
+async fn reject_unavailable_account(db: Option<&PgPool>, account_id: Uuid) -> Option<Response> {
+    let access = match account_access(db?, account_id).await {
+        Ok(access) => access?,
+        Err(err) => {
+            tracing::error!(error = ?err, "failed to read account access for inference keys");
+            return Some((
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(InferenceKeyErrorResponse {
+                    code: "account_unavailable".to_owned(),
+                    message: "account status is temporarily unavailable".to_owned(),
+                }),
+            )
+                .into_response());
+        }
+    };
+    match access.status.as_str() {
+        "active" => None,
+        "closed" => Some((
+            StatusCode::FORBIDDEN,
+            Json(InferenceKeyErrorResponse {
+                code: "account_closed".to_owned(),
+                message: "account is closed; inference keys cannot be obtained or operated"
+                    .to_owned(),
+            }),
+        )
+            .into_response()),
+        _ => Some((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(InferenceKeyErrorResponse {
+                code: "account_unavailable".to_owned(),
+                message: "account is temporarily unavailable; inference keys cannot be operated"
+                    .to_owned(),
+            }),
+        )
+            .into_response()),
+    }
+}
+
 fn apply_claim_no_store_headers(response: &mut Response) {
     let headers = response.headers_mut();
     headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -536,6 +596,11 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
+    if let Some(response) =
+        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
+    {
+        return response;
+    }
 
     match service.list_keys(&caller).await {
         Ok(keys) => (
@@ -580,6 +645,11 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
+    if let Some(response) =
+        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
+    {
+        return response;
+    }
     if !state
         .effective_flags()
         .security_posture()
@@ -665,6 +735,11 @@ where
             match authorize_personal_caller(&state, &auth.authorization, &headers).await {
                 Err(err) => error_response(err),
                 Ok(caller) => {
+                    if let Some(response) =
+                        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
+                    {
+                        return response;
+                    }
                     match state
                         .reauth_verifier
                         .verify_fresh_reauth(&auth.authorization, &headers, caller.account_id)
@@ -733,6 +808,11 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
+    if let Some(response) =
+        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
+    {
+        return response;
+    }
     if !state
         .effective_flags()
         .security_posture()
@@ -819,6 +899,11 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
+    if let Some(response) =
+        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
+    {
+        return response;
+    }
 
     match service
         .update_key(
@@ -1033,6 +1118,7 @@ mod tests {
         account_b: Uuid,
         reauth_verifier: Arc<dyn ReauthVerifier>,
         flags: RoxAccountFlags,
+        db: Option<PgPool>,
     ) -> (
         Router,
         Arc<InferenceKeyService<OmniRouteCoreClient>>,
@@ -1053,13 +1139,16 @@ mod tests {
         accounts.insert("macro|alice@rox.one".to_owned(), account_a);
         accounts.insert("macro|bob@rox.one".to_owned(), account_b);
 
-        let state = InferenceKeysRouterState::new(
+        let mut state = InferenceKeysRouterState::new(
             service.clone(),
             RoxAuthorizationState::new(Arc::new(auth_service.clone())),
             Arc::new(MapAccountResolver { accounts }),
             reauth_verifier,
         )
         .with_flags_override(flags);
+        if let Some(db) = db {
+            state = state.with_db(db);
+        }
 
         let app: Router = router(state);
         (app, service, mock, auth_service, server)
@@ -1083,6 +1172,7 @@ mod tests {
                 allow: reauth_verified,
             }),
             RoxAccountFlags::all_enabled(),
+            None,
         )
         .await
     }
@@ -1379,6 +1469,7 @@ mod tests {
             account_b,
             Arc::new(StaticReauthVerifier { allow: true }),
             flags,
+            None,
         )
         .await;
 
@@ -1526,6 +1617,7 @@ mod tests {
             account_b,
             Arc::new(PgReauthVerifier::new(pool.clone())),
             RoxAccountFlags::all_enabled(),
+            None,
         )
         .await;
 
@@ -1592,5 +1684,176 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "integration test reads DATABASE_URL and uses runtime sqlx queries for accounts"
+    )]
+    async fn u8_closed_account_cannot_operate_keys_but_can_revoke() {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPool::connect(&database_url)
+            .await
+            .expect("connect to test PostgreSQL");
+
+        let account_a = Uuid::now_v7();
+        let account_b = Uuid::now_v7();
+        for id in [account_a, account_b] {
+            sqlx::query(
+                "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')",
+            )
+            .bind(id)
+            .execute(&pool)
+            .await
+            .expect("insert account");
+        }
+
+        let (app, service, mock, _auth, _server) = build_test_app_with_options(
+            account_a,
+            account_b,
+            Arc::new(StaticReauthVerifier { allow: true }),
+            RoxAccountFlags::all_enabled(),
+            Some(pool.clone()),
+        )
+        .await;
+
+        let op = service
+            .ensure_default_key(
+                &InferenceKeyCaller::account_holder(account_a),
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-u8-closed-guard-seed".to_owned(),
+                    name: Some("default".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("seed key");
+        let key_id = op.key_id.expect("seeded key id");
+
+        async fn error_code(resp: Response) -> (StatusCode, String) {
+            let status = resp.status();
+            let body: InferenceKeyErrorResponse = serde_json::from_slice(
+                &axum::body::to_bytes(resp.into_body(), usize::MAX)
+                    .await
+                    .expect("bytes"),
+            )
+            .expect("decode error");
+            (status, body.code)
+        }
+
+        // Closed accounts cannot obtain or operate keys.
+        sqlx::query("UPDATE accounts SET status = 'closed' WHERE id = $1")
+            .bind(account_a)
+            .execute(&pool)
+            .await
+            .expect("close account");
+
+        let list_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::get("/account/inference/keys")
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("list req"),
+            )
+            .await
+            .expect("list resp");
+        assert_eq!(error_code(list_resp).await, (StatusCode::FORBIDDEN, "account_closed".to_owned()));
+
+        for req in [
+            HttpRequest::post("/account/inference/keys")
+                .header("authorization", "Bearer session-a")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({ "name": "blocked-key" }).to_string()))
+                .expect("create req"),
+            HttpRequest::post(format!("/account/inference/keys/{key_id}/claim"))
+                .header("authorization", "Bearer session-a")
+                .body(Body::empty())
+                .expect("claim req"),
+            HttpRequest::post(format!("/account/inference/keys/{key_id}/rotate"))
+                .header("authorization", "Bearer session-a")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({ "name": "rotated" }).to_string()))
+                .expect("rotate req"),
+            HttpRequest::patch(format!("/account/inference/keys/{key_id}"))
+                .header("authorization", "Bearer session-a")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({ "name": "renamed" }).to_string()))
+                .expect("update req"),
+        ] {
+            let resp = app.clone().oneshot(req).await.expect("resp");
+            assert_eq!(
+                error_code(resp).await,
+                (StatusCode::FORBIDDEN, "account_closed".to_owned())
+            );
+        }
+        // Nothing reached Core: only the seeded key exists and it stays active.
+        assert_eq!(mock.total_created_keys(), 1);
+        assert!(mock.is_key_active(&key_id));
+
+        // Revocation stays allowed so teardown can always run.
+        let revoke_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::delete(format!("/account/inference/keys/{key_id}"))
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("revoke req"),
+            )
+            .await
+            .expect("revoke resp");
+        assert_eq!(revoke_resp.status(), StatusCode::OK);
+        assert!(!mock.is_key_active(&key_id));
+
+        // Temporarily unavailable (suspended) accounts get 503, not 403.
+        sqlx::query("UPDATE accounts SET status = 'suspended' WHERE id = $1")
+            .bind(account_a)
+            .execute(&pool)
+            .await
+            .expect("suspend account");
+        let suspended_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::get("/account/inference/keys")
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("list req"),
+            )
+            .await
+            .expect("list resp");
+        assert_eq!(
+            error_code(suspended_resp).await,
+            (StatusCode::SERVICE_UNAVAILABLE, "account_unavailable".to_owned())
+        );
+
+        // Active accounts keep working.
+        sqlx::query("UPDATE accounts SET status = 'active' WHERE id = $1")
+            .bind(account_a)
+            .execute(&pool)
+            .await
+            .expect("reactivate account");
+        let active_resp = app
+            .oneshot(
+                HttpRequest::get("/account/inference/keys")
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("list req"),
+            )
+            .await
+            .expect("list resp");
+        assert_eq!(active_resp.status(), StatusCode::OK);
+
+        // Cleanup.
+        for id in [account_a, account_b] {
+            sqlx::query("DELETE FROM accounts WHERE id = $1")
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
     }
 }

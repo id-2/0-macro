@@ -196,7 +196,10 @@ pub fn build_snapshot(
     let mut snapshot = UsageSnapshot {
         tier: entitlement.tier,
         unlimited: entitlement.unlimited,
-        payer: entitlement.payer.clone(),
+        // R24: a member's manual operations bill to the member themself.
+        // Seat rights, shared credits/overage, and management stay team-bound
+        // through the entitlement; only this field names the operation payer.
+        payer: entitlement.operation_payer(user),
         can_manage_billing: entitlement.is_payer(user),
         seats: entitlement.seats(),
         period_start: period.start,

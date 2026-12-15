@@ -261,6 +261,13 @@ impl CalendarRepository for FakeRepo {
         Ok(Vec::new())
     }
 
+    async fn ensure_personal_rox_calendar(
+        &self,
+        _requester_id: &str,
+    ) -> Result<Option<Uuid>, Report> {
+        Ok(None)
+    }
+
     async fn set_calendar_color(
         &self,
         _requester_id: &str,

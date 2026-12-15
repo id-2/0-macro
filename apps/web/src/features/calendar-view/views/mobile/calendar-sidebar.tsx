@@ -122,7 +122,9 @@ export function MobileCalendarSidebar() {
     view.sources().find((source) => source.id === selectedId());
   const groups = () =>
     groupCalendarSourcesByAccount(
-      view.sources().filter((source) => source.emailLinkId)
+      view
+        .sources()
+        .filter((source) => source.emailLinkId || source.provider === 'rox')
     );
   return (
     <ViewSidebar.Root aria-label={t('calendar.navigation')} class="bg-menu">

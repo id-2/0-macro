@@ -9,11 +9,6 @@ pub struct ProviderMailboxSettings<R, T, L> {
     pub gmail: super::email_api::GmailApi,
     pub outlook: MailboxApiService<R, T, L>,
 }
-fn unsupported_rox() -> EmailApiError {
-    EmailApiError::Permanent {
-        message: "first-party mailbox settings are not available".into(),
-    }
-}
 fn access(mailbox: SettingsMailbox) -> MailboxAccess {
     MailboxAccess {
         link_id: mailbox.key.link_id,
@@ -31,12 +26,11 @@ where
         match mailbox.provider {
             UserProvider::Gmail => self.gmail.list_labels(mailbox.key.link_id).await,
             UserProvider::Outlook => self.outlook.labels(access(mailbox)).await,
-            UserProvider::Rox => Err(unsupported_rox()),
-            UserProvider::Imap => {
+            UserProvider::Imap | UserProvider::Rox => {
                 email_db_client::labels::get::fetch_labels_by_link_id(&self.db, mailbox.key.link_id)
                     .await
                     .map_err(|_| EmailApiError::Transient {
-                        message: "IMAP keyword catalog unavailable".into(),
+                        message: "local label catalog unavailable".into(),
                     })
             }
         }
@@ -49,10 +43,8 @@ where
         match mailbox.provider {
             UserProvider::Gmail => self.gmail.create_label(mailbox.key.link_id, name).await,
             UserProvider::Outlook => self.outlook.create_label(access(mailbox), name).await,
-            UserProvider::Rox => Err(unsupported_rox()),
-            // IMAP keywords have no standalone server catalog; creating one records
-            // its name locally until it is first assigned with UID STORE.
-            UserProvider::Imap => Ok(Label {
+            // IMAP keywords and first-party ROX labels live in local PG without a remote label API.
+            UserProvider::Imap | UserProvider::Rox => Ok(Label {
                 id: None,
                 link_id: mailbox.key.link_id,
                 provider_label_id: name.into(),
@@ -72,8 +64,7 @@ where
         match mailbox.provider {
             UserProvider::Gmail => self.gmail.delete_label(mailbox.key.link_id, name).await,
             UserProvider::Outlook => self.outlook.delete_label(access(mailbox), name).await,
-            UserProvider::Rox => Err(unsupported_rox()),
-            UserProvider::Imap => Ok(()),
+            UserProvider::Imap | UserProvider::Rox => Ok(()),
         }
     }
     async fn category_messages(
@@ -81,10 +72,13 @@ where
         mailbox: SettingsMailbox,
         name: &str,
     ) -> Result<Vec<CategoryMessage>, EmailApiError> {
-        if mailbox.provider == UserProvider::Imap {
-            return imap_category_messages(&self.imap, mailbox.key, name).await;
+        match mailbox.provider {
+            UserProvider::Imap => imap_category_messages(&self.imap, mailbox.key, name).await,
+            UserProvider::Rox => Ok(Vec::new()),
+            UserProvider::Outlook | UserProvider::Gmail => {
+                self.outlook.category_messages(access(mailbox), name).await
+            }
         }
-        self.outlook.category_messages(access(mailbox), name).await
     }
     async fn remove_category(
         &self,
@@ -92,34 +86,37 @@ where
         message: &CategoryMessage,
         remaining: Vec<String>,
     ) -> Result<(), EmailApiError> {
-        if mailbox.provider == UserProvider::Imap {
-            use email_core::mailbox::commands::MailboxCommandGateway;
-            return self
-                .imap
+        match mailbox.provider {
+            UserProvider::Imap => {
+                use email_core::mailbox::commands::MailboxCommandGateway;
+                self.imap
+                    .apply(
+                        mailbox.key,
+                        &message.id,
+                        &MessageAction::SetTags(remaining),
+                        message.version.as_deref(),
+                    )
+                    .await
+                    .map(|_| ())
+            }
+            UserProvider::Rox => Ok(()),
+            UserProvider::Outlook | UserProvider::Gmail => self
+                .outlook
                 .apply(
-                    mailbox.key,
+                    access(mailbox),
                     &message.id,
                     &MessageAction::SetTags(remaining),
                     message.version.as_deref(),
                 )
                 .await
-                .map(|_| ());
+                .map(|_| ()),
         }
-        self.outlook
-            .apply(
-                access(mailbox),
-                &message.id,
-                &MessageAction::SetTags(remaining),
-                message.version.as_deref(),
-            )
-            .await
-            .map(|_| ())
     }
     async fn sender_rules(
         &self,
         mailbox: SettingsMailbox,
     ) -> Result<Vec<OwnedSenderRule>, EmailApiError> {
-        if mailbox.provider == UserProvider::Imap {
+        if matches!(mailbox.provider, UserProvider::Imap | UserProvider::Rox) {
             return Ok(Vec::new());
         }
         self.outlook.sender_rules(access(mailbox)).await

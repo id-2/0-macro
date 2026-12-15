@@ -59,6 +59,9 @@ describe('field arithmetic', () => {
     expect(evaluate('2*(3+4)')).toBe(14);
     expect(evaluate('-5 + 2')).toBe(-3);
     expect(evaluate('1.5e2')).toBe(150);
+    expect(evaluate('1.')).toBe(1);
+    expect(evaluate('1.e2')).toBe(100);
+    expect(evaluate('-.5 * 4.')).toBe(-2);
   });
 
   it('rejects anything else', () => {
@@ -67,5 +70,7 @@ describe('field arithmetic', () => {
     expect(evaluate('2+')).toBeNull();
     expect(evaluate('1/0')).toBeNull();
     expect(evaluate('alert(1)')).toBeNull();
+    expect(evaluate('1..2')).toBeNull();
+    expect(evaluate('1.e')).toBeNull();
   });
 });

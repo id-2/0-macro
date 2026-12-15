@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO email_draft_object_cleanup (object_key,available_at)\n            SELECT key,now() + interval '1 hour' FROM unnest($1::text[]) AS key ORDER BY key\n            ON CONFLICT (object_key) DO NOTHING\n            RETURNING object_key\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "object_key",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4d0ad6e2568811057b55ce5344c759a1c378311aca12d9d266a2348ec03cb910"
+}

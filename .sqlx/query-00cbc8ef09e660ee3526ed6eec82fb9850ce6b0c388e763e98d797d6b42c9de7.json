@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jsonb_build_object(\n              'team_id',t.id,'name',t.name,'version',t.version,\n              'owner_account_id',t.owner_account_id,'archived',t.archived_at IS NOT NULL,\n              'owner_conflict',t.archived_at IS NULL AND t.owner_account_id IS NULL,\n              'membership_conflict',t.membership_conflict,\n              'members',ARRAY(\n                  SELECT jsonb_build_object('account_id',l.account_id,'subject',u.rox_user_id,\n                     'role',m.team_role,'agent',u.\"isAgent\",'crm_access',m.crm_access,\n                     'active',a.status='active','membership_conflict',EXISTS (\n                         SELECT 1 FROM owner_team_membership_conflicts c WHERE c.account_id=l.account_id))\n                  FROM team_user m JOIN \"User\" u ON u.id=m.user_id\n                  LEFT JOIN account_user_links l ON l.user_profile_id=m.user_id\n                  LEFT JOIN accounts a ON a.id=l.account_id\n                  WHERE m.team_id=t.id ORDER BY m.team_role DESC,m.user_id LIMIT $2 OFFSET $3),\n              'invites',ARRAY(\n                  SELECT jsonb_build_object('invite_id',i.id,'role',i.team_role,'created_at',i.created_at,\n                      'delivery',(SELECT CASE WHEN o.published_at IS NULL THEN 'queued' ELSE 'sent' END\n                          FROM domain_outbox o WHERE o.id=i.id AND o.event_type='team.invite.notification'))\n                  FROM team_invite i WHERE i.team_id=t.id ORDER BY i.id DESC LIMIT $2 OFFSET $3),\n              'applications',ARRAY(\n                  SELECT jsonb_build_object('application_id',a.id,'account_id',a.account_id,'created_at',a.created_at)\n                  FROM team_join_applications a WHERE a.team_id=t.id AND a.status='pending'\n                  ORDER BY a.created_at,a.id LIMIT $2 OFFSET $3),\n              'channels',ARRAY(\n                  SELECT jsonb_build_object('channel_id',c.id,'name',c.name,'auto_join',c.auto_join_team,\n                    'published',EXISTS(SELECT 1 FROM published_channels p WHERE p.owner_kind='team'\n                     AND p.owner_id=t.id AND p.channel_id=c.id AND p.published_at IS NOT NULL AND p.unpublished_at IS NULL))\n                  FROM comms_channels c WHERE c.team_id=t.id ORDER BY c.id LIMIT $2 OFFSET $3),\n              'published_channels',ARRAY(\n                  SELECT jsonb_build_object('channel_id',p.channel_id,'title',p.title,'subscription_policy',p.subscription_policy)\n                  FROM published_channels p WHERE p.owner_kind='team' AND p.owner_id=t.id\n                    AND p.published_at IS NOT NULL AND p.unpublished_at IS NULL ORDER BY p.id LIMIT $2 OFFSET $3),\n              'agents',ARRAY(\n                  SELECT jsonb_build_object('agent_id',u.rox_user_id,'creator_account_id',l.account_id,\n                    'activity',activity.kind,'member',m.user_id IS NOT NULL)\n                  FROM team_agents a JOIN \"User\" u ON u.id=a.user_id\n                  LEFT JOIN account_user_links l ON l.user_profile_id=a.created_by\n                  LEFT JOIN team_agent_activity activity ON activity.user_id=a.user_id\n                  LEFT JOIN team_user m ON m.user_id=a.user_id AND m.team_id=t.id\n                  WHERE a.team_id=t.id ORDER BY a.user_id LIMIT $2 OFFSET $3),\n              'orphaned_jobs',ARRAY(\n                  SELECT jsonb_build_object('agent_id',j.agent_id,'job_id',j.job_id,'status',j.status)\n                  FROM owner_team_open_jobs j WHERE j.team_id=t.id AND j.orphaned\n                  ORDER BY j.agent_user_id,j.job_id LIMIT $2 OFFSET $3),\n              'history',ARRAY(\n                  SELECT jsonb_build_object('account_id',h.account_id,'role',h.role,'version',h.version,\n                     'valid_from',h.valid_from,'valid_until',h.valid_until,'ended_version',h.ended_version)\n                  FROM owner_team_membership_history h WHERE h.team_id=t.id ORDER BY h.version DESC LIMIT $2 OFFSET $3)\n            ) AS \"workspace!\"\n            FROM owner_workspace_state t\n            WHERE t.id=$1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "workspace!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "00cbc8ef09e660ee3526ed6eec82fb9850ce6b0c388e763e98d797d6b42c9de7"
+}

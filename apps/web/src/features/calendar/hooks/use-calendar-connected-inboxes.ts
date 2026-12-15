@@ -19,6 +19,7 @@ export function useCalendarConnectedInboxes() {
     (linksQuery.data?.links ?? []).filter(
       (link) =>
         link.rox_id === userId() &&
+        (link.provider === 'GMAIL' || link.provider === 'OUTLOOK') &&
         (!link.needs_calendar_permission || link.has_calendar_data)
     )
   );

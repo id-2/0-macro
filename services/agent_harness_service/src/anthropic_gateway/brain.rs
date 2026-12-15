@@ -33,8 +33,43 @@ pub(crate) struct BrainCaller {
     pub(crate) team_id: Uuid,
     /// Who its model calls are billed to, as their own AI usage: its creator,
     /// or its team's owner when the creator's account is gone (as the
-    /// rollout follows, `agent_credentials::rollout`).
+    /// rollout follows, `agent_credentials::rollout`). This is the consented
+    /// background sponsor (R25); a proven manual initiator from
+    /// [`BrainExecutionIdentity`] bills instead (R24).
     pub(crate) payer: RoxUserIdStr<'static>,
+}
+
+/// Proven execution identity a scheduler-provisioned brain call carries.
+///
+/// A bare agent key proves the agent, never who sent the turn: the default
+/// is no proven initiator and no sponsorship binding, which bills the
+/// consented sponsor ([`BrainCaller::payer`], R25). The scheduler's
+/// composition root overrides
+/// [`BrainAuthenticator::execution_identity`] for runs it started under a
+/// confirmed sponsorship, binding the call to the immutable terms version
+/// and the active membership generation (R26). Personal-provider-keyed work
+/// carries no Rox payer at all: it is admitted and metered at the model
+/// router, hits neither Rox balance, and never falls back to the shared
+/// server key when the personal key is missing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct BrainExecutionIdentity {
+    /// The manual initiator the call runs for, when the scheduler proved one.
+    pub(crate) initiator: Option<RoxUserIdStr<'static>>,
+    /// Immutable sponsorship terms version the run was authorized under.
+    pub(crate) terms_version: Option<i64>,
+    /// Active `owner_team_membership_history` generation at authorization.
+    pub(crate) membership_generation: Option<i64>,
+}
+
+impl BrainExecutionIdentity {
+    /// Who the call is admitted and billed against: the proven manual
+    /// initiator (R24), else the consented background sponsor (R25).
+    pub(crate) fn executive_payer<'a>(
+        &'a self,
+        sponsor: &'a RoxUserIdStr<'static>,
+    ) -> &'a RoxUserIdStr<'static> {
+        self.initiator.as_ref().unwrap_or(sponsor)
+    }
 }
 
 /// Why a brain could not be let through.
@@ -63,6 +98,18 @@ pub(crate) type BrainLookup<'a> =
 pub(crate) trait BrainAuthenticator: Send + Sync + 'static {
     /// The agent teammate a live key belongs to; `None` for any other key.
     fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a>;
+
+    /// Proven execution identity for `caller`, when the scheduler bound one
+    /// to the run behind this call (manual initiator and/or confirmed
+    /// sponsorship terms plus membership generation). The default is none:
+    /// a bare key proves the agent, never who sent the turn, so the call
+    /// bills the consented sponsor. Never falls back to a shared key.
+    fn execution_identity<'a>(
+        &'a self,
+        _caller: &'a BrainCaller,
+    ) -> Pin<Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>> {
+        Box::pin(async { None })
+    }
 }
 
 /// How long a brain request waits for a person to hand the agent's computer
@@ -99,6 +146,15 @@ impl HeldBrains {
 }
 
 impl BrainAuthenticator for HeldBrains {
+    fn execution_identity<'a>(
+        &'a self,
+        caller: &'a BrainCaller,
+    ) -> Pin<Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>> {
+        // A hold never changes who pays: delegate, so a scheduler-provided
+        // sponsorship binding survives a person driving the agent's computer.
+        self.inner.execution_identity(caller)
+    }
+
     fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a> {
         Box::pin(async move {
             let Some(caller) = self.inner.authenticate(key).await? else {
@@ -258,6 +314,27 @@ impl BrainAccess {
     /// The agent `key` belongs to, checked as [`Self::authorize`] checks a
     /// bearer key.
     pub(crate) async fn authorize_key(&self, key: &str) -> Result<BrainCaller, BrainRefusal> {
+        Ok(self.authorize_key_with_identity(key).await?.0)
+    }
+
+    /// The agent `key` belongs to, plus the proven execution identity bound
+    /// to the run behind this call, if the scheduler provided one.
+    pub(crate) async fn authorize_with_identity(
+        &self,
+        headers: &HeaderMap,
+    ) -> Result<(BrainCaller, Option<BrainExecutionIdentity>), BrainRefusal> {
+        let bearer = headers
+            .typed_get::<Authorization<Bearer>>()
+            .ok_or(BrainRefusal::Unauthenticated)?;
+        self.authorize_key_with_identity(bearer.token()).await
+    }
+
+    /// The agent `key` belongs to, plus the proven execution identity bound
+    /// to the run behind this call, if the scheduler provided one.
+    pub(crate) async fn authorize_key_with_identity(
+        &self,
+        key: &str,
+    ) -> Result<(BrainCaller, Option<BrainExecutionIdentity>), BrainRefusal> {
         let brain = self
             .brains
             .authenticate(key)
@@ -273,17 +350,26 @@ impl BrainAccess {
         if !self.rollout.enabled(&brain.user_id).await {
             return Err(BrainRefusal::Forbidden);
         }
+        // R24/R25: whoever the scheduler proved sent this turn pays — the
+        // manual initiator when proven, else the consented background
+        // sponsor. Re-checked on every call: revocation between calls stops
+        // the next one, and there is no shared-key fallback.
+        let identity = self.brains.execution_identity(&brain).await;
+        let payer = identity
+            .as_ref()
+            .map(|identity| identity.executive_payer(&brain.payer).clone())
+            .unwrap_or_else(|| brain.payer.clone());
 
         if let Err(error) = self
             .admission
-            .admit(&brain.payer, AiFeature::AgentSession)
+            .admit(&payer, AiFeature::AgentSession)
             .await
         {
             return Err(
                 match crate::teammates::refused_for_credits(
                     self.credit_pauses.as_ref(),
                     &brain.user_id,
-                    &brain.payer,
+                    &payer,
                     error,
                 )
                 .await
@@ -293,12 +379,19 @@ impl BrainAccess {
                 },
             );
         }
-        Ok(brain)
+        Ok((brain, identity))
     }
 }
 
 /// Keys from `user_api_key`; each agent's team and payer from
 /// [`PgAgentCreators::seat_of`], the creator rule rollout answers to too.
+///
+/// The `payer` is the consented background sponsor (R25): a bare agent key
+/// proves the agent, never who sent the turn, so no manual initiator is
+/// claimed here (the default [`BrainAuthenticator::execution_identity`]
+/// stays `None`). The scheduler's composition root binds proven initiators
+/// and confirmed sponsorship terms plus the active membership generation to
+/// the runs it starts; [`BrainAccess`] bills that identity when present.
 pub(crate) struct PgBrainAuthenticator {
     keys: PgUserApiKeysRepo,
     seats: PgAgentCreators,

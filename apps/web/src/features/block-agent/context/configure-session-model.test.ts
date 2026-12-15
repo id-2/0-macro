@@ -1,47 +1,106 @@
-import type { AgentSession } from '@core/agent-session/AgentSession';
+import type { SessionFoldSnapshot } from '@core/agent-fold/client';
+import type {
+  AgentSession,
+  AgentSessionListener,
+} from '@core/agent-session/AgentSession';
+import type { SessionConfigOption } from '@service-agent-fold/generated/types';
 import type { AgentAction } from '@service-agent-harness/generated/schemas';
 import { ok } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
 import { configureSessionModel } from './configure-session-model';
 
 function fixture() {
-  let listener = () => {};
-  const config = {
+  let listener: AgentSessionListener = () => {};
+  const config: SessionConfigOption = {
     id: 'cursor_effort',
+    name: 'Thinking',
+    description: null,
     type: 'select',
     category: 'thought_level',
     currentValue: 'low',
-    options: [{ value: 'low' }, { value: 'ultra' }],
+    options: ['low', 'ultra'].map((value) => ({
+      value,
+      name: value,
+      description: null,
+      group: null,
+    })),
   };
-  const snapshot = {
-    metadata: { model: 'old', configOptions: [config] },
-    messages: [] as unknown[],
+  const snapshot: SessionFoldSnapshot = {
+    metadata: {
+      model: 'old',
+      configOptions: [config],
+      notifications: [],
+      reviewRevisions: [],
+      noopTurn: null,
+      harness: 'cursor',
+      supportedModels: [],
+      title: null,
+      availableCommands: [],
+      status: null,
+      pendingInteractions: [],
+      turn: 'idle',
+    },
+    messages: [],
   };
-  const issue = vi.fn(async (_action: AgentAction) =>
-    ok({ actionId: `action-${issue.mock.calls.length}`, status: 'sent' })
+  const issue = vi.fn(
+    async (_action: AgentAction): ReturnType<AgentSession['issue']> =>
+      ok({ actionId: `action-${issue.mock.calls.length}`, status: 'sent' })
   );
   const session = {
+    id: 'session',
     issue,
     snapshot: async () => snapshot,
-    subscribe: (callback: () => void) => {
+    subscribe: (callback: AgentSessionListener) => {
       listener = callback;
       return () => {};
     },
-  } as unknown as AgentSession;
+    refresh: async () => {},
+    retract: () => {},
+  } satisfies Parameters<typeof configureSessionModel>[0];
   return {
     session,
     issue,
     snapshot,
     config,
-    confirm(action: number, kind = 'accepted') {
+    reportModel(model: string) {
+      snapshot.metadata.model = model;
+      listener([]);
+    },
+    confirm(action: number, kind: 'accepted' | 'rejected' = 'accepted') {
+      const request = issue.mock.calls[action - 1]?.[0];
+      if (request?.type !== 'setModel' && request?.type !== 'setConfigOption') {
+        throw new Error('Expected a session setting request.');
+      }
       snapshot.messages.push({
+        agentSessionId: session.id,
+        key: `${action}:user`,
+        turn: action,
+        author: { kind: 'user', userId: null },
         requestId: `action-${action}`,
         pending: false,
         parts: [
-          { kind: 'control', outcome: { kind, message: 'Model rejected' } },
+          {
+            kind: 'control',
+            control:
+              request.type === 'setModel'
+                ? { kind: 'set_model', model: request.model }
+                : {
+                    kind: 'set_config_option',
+                    config_id: request.configId,
+                    value: request.value,
+                  },
+            outcome:
+              kind === 'accepted'
+                ? { kind }
+                : { kind, message: 'Model rejected' },
+          },
         ],
+        stop: null,
+        segments: [],
+        phase: null,
+        postedAt: null,
       });
-      listener();
+      listener([]);
     },
   };
 }
@@ -56,6 +115,36 @@ it('refuses a model release channel the backend cannot resolve', async () => {
     configureSessionModel(f.session, 'channel:astra', selection)
   ).rejects.toThrow();
   expect(f.issue).not.toHaveBeenCalled();
+});
+
+it.each([null, 'different'])(
+  'rejects an accepted model control when the runtime reports %s',
+  async (reported) => {
+    const f = fixture();
+    const result = configureSessionModel(f.session, 'new');
+    const assertion = expect(result).rejects.toThrow(
+      'did not confirm the selected model'
+    );
+    await flush();
+    f.snapshot.metadata.model = reported;
+    f.confirm(1);
+    await assertion;
+  }
+);
+
+it('requires the model control outcome even after matching metadata arrives', async () => {
+  const f = fixture();
+  let finished = false;
+  const result = configureSessionModel(f.session, 'new').then(() => {
+    finished = true;
+  });
+  await flush();
+  f.reportModel('new');
+  await flush();
+  expect(finished).toBe(false);
+  f.confirm(1);
+  await result;
+  expect(finished).toBe(true);
 });
 
 describe('combined model and effort selection', () => {
@@ -134,7 +223,12 @@ it('confirms speed independently of reasoning effort before the caller sends a p
     ...f.config,
     id: 'speed',
     currentValue: 'standard',
-    options: [{ value: 'standard' }, { value: 'ultrafast' }],
+    options: ['standard', 'ultrafast'].map((value) => ({
+      value,
+      name: value,
+      description: null,
+      group: null,
+    })),
   });
   let finished = false;
   const result = configureSessionModel(f.session, undefined, {

@@ -12,6 +12,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -50,12 +51,39 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
         working-directory: packages/sdk
+      - id: resolve
+        name: Resolve release version
+        run: bun scripts/resolve-release.ts
+        working-directory: packages/sdk
       - name: Validate SDK
+        if: steps.resolve.outputs.release == 'true'
         run: bun run check && bun test && bun run coverage && bun run build && bun run check:pack
         working-directory: packages/sdk
-      - name: Publish package
-        run: npm publish --access public
+      - id: publish
+        name: Publish package
+        if: steps.resolve.outputs.release == 'true'
+        run: npm publish --access public --tag "$DIST_TAG"
+        env:
+          DIST_TAG: ${{ steps.resolve.outputs.dist_tag }}
         working-directory: packages/sdk
+      - name: Summarize
+        if: always()
+        run: |
+          if [ "$RESOLVE_OUTCOME" != success ]; then
+            echo "SDK release did not resolve successfully; see the failed step above." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$IS_RELEASE" != true ]; then
+            echo "No SDK release: packages/sdk version $RELEASE_VERSION is already published." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$PUBLISH_OUTCOME" != success ]; then
+            echo "SDK publication was not confirmed for @rox-one/sdk@$RELEASE_VERSION; check npm and the failed step before retrying." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Published @rox-one/sdk@$RELEASE_VERSION ($RELEASE_TAG)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+        env:
+          RESOLVE_OUTCOME: ${{ steps.resolve.outcome }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+          IS_RELEASE: ${{ steps.resolve.outputs.release }}
+          RELEASE_VERSION: ${{ steps.resolve.outputs.version }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: sdk-npm-publish
   cancel-in-progress: false

@@ -4373,6 +4373,10 @@ enum GraphqlCalendarProvider {
 	Microsoft Outlook calendar.
 	"""
 	OUTLOOK
+	"""
+	Built-in Rox calendar.
+	"""
+	ROX
 }
 
 """

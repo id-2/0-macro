@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO email_message_source_blobs (message_id,object_key,sha256,size_bytes,attachment_object_keys)\n            VALUES ($1,$2,$3,$4,$5)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ce9f4b6701e81fcf0cd439ffea4b6ce59c703c54d980e5e1b842341f05028dd9"
+}

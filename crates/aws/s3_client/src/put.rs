@@ -4,7 +4,7 @@ use base64::Engine;
 use std::time::Duration;
 use tracing::instrument;
 
-#[tracing::instrument(skip(client))]
+#[tracing::instrument(skip(client, content))]
 pub async fn put(
     client: &aws_sdk_s3::Client,
     bucket: &str,

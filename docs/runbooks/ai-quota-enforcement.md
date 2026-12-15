@@ -489,3 +489,29 @@ checks, not a claim that a particular deployment has passed them.
   environment blockers in the release handoff. Do not infer live Doppler state,
   provider coverage, privacy approval, or production payment suppression from a
   generated schema alone. No upgrade-prompt UI is added by this rollout.
+
+## Owner-admin interactions
+
+The owner area ([runbook](rox-owner-admin.md),
+[harness](../../crates/testing/local_e2e/tests/rox_owner_admin.rs)) sits above
+this quota policy; it never bypasses it:
+
+- **Sponsorship consent.** A scheduled run needs a confirmed
+  `scheduled_sponsorship_consents` row naming a personal `payer_account_id`.
+  Revocation or member leave pauses paid runs; a new member's consent pays
+  only for their own account. Consent selects the payer, never the
+  `FinancialMode` and never a credit hold.
+- **Personal payer.** The first paid call still passes admission and
+  settlement exactly as without owner involvement: exempt/system/agent-key
+  turns stay uncounted, refused work leaves no usage row, and Free over-cap
+  stays unsettled. Owner approval does not convert observations into debt.
+- **Service controls and capacity.** Deficit handling, pool reconciliation,
+  and the last-seat switch are checked against the same counted ledger
+  (`count_usage = TRUE` rows, at-cost amounts); the owner preview shows the
+  effect before the command, the command result after.
+- **Stop and rollback.** Disabling enforcement stops admission and new
+  counting; it does not reset quotas, erase counted history, or revive
+  revoked consents. Policy rollback is a new policy version, and owner
+  history stays append-only. The full stop/rollback procedure, group
+  rollout gates, and paid-check approvals live in the
+  [owner-admin runbook](rox-owner-admin.md), not here.

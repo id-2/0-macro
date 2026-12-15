@@ -13,7 +13,10 @@ use ai_billing_core::SubscriptionScope;
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use teams_outbound::sdk::SeatPrices;
-use {teams_core::model::TeamRole, teams_core::team_repo::TeamRepository};
+use teams_core::{
+    model::{TeamError, TeamMember, TeamRole},
+    team_repo::TeamRepository,
+};
 
 #[derive(Clone)]
 pub struct StripeBillingReader<Teams> {
@@ -34,28 +37,34 @@ impl<Teams: TeamRepository<stripe_sdk_types::StripeSdk>> StripeBillingReader<Tea
     ) -> Result<BillingAccess, PlanChangeError> {
         match scope {
             SubscriptionScope::Personal => Ok(BillingAccess::Personal),
-            SubscriptionScope::Team { team_id } => {
-                let owner = self
-                    .teams
-                    .get_team_owner(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let members = self
-                    .teams
-                    .get_team_members(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let role = if owner == *user {
-                    Some(TeamRole::Owner)
-                } else {
-                    members
-                        .iter()
-                        .find(|member| member.user_id == *user)
-                        .map(|member| member.role)
-                };
-                Ok(BillingAccess::Team(role))
-            }
+            SubscriptionScope::Team { team_id } => Ok(self.team_directory(&team_id, user).await?.0),
         }
+    }
+
+    async fn team_directory(
+        &self,
+        team_id: &uuid::Uuid,
+        user: &RoxUserIdStr<'_>,
+    ) -> Result<(BillingAccess, Vec<TeamMember<'_>>), PlanChangeError> {
+        let owner = match self.teams.get_team_owner(team_id).await {
+            Ok(owner) => owner,
+            Err(TeamError::TeamDoesNotExist) => return Ok((BillingAccess::Team(None), Vec::new())),
+            Err(error) => return Err(anyhow::Error::from(error).into()),
+        };
+        let members = self
+            .teams
+            .get_team_members(team_id)
+            .await
+            .map_err(anyhow::Error::from)?;
+        let role = if owner == *user {
+            Some(TeamRole::Owner)
+        } else {
+            members
+                .iter()
+                .find(|member| member.user_id == *user)
+                .map(|member| member.role)
+        };
+        Ok((BillingAccess::Team(role), members))
     }
 
     #[tracing::instrument(name = "billing.subscription.read", skip_all, err)]
@@ -67,6 +76,9 @@ impl<Teams: TeamRepository<stripe_sdk_types::StripeSdk>> StripeBillingReader<Tea
         user: &RoxUserIdStr<'_>,
     ) -> Result<Option<SubscriptionBillingFacts>, PlanChangeError> {
         let (access, seats) = self.directory(scope, user).await?;
+        if !access.can_view() {
+            return Ok(None);
+        }
         let provider_items = if subscription.items.has_more {
             teams_outbound::customer_repo::list_subscription_items(stripe, &subscription.id)
                 .await
@@ -136,31 +148,14 @@ impl<Teams: TeamRepository<stripe_sdk_types::StripeSdk>> StripeBillingReader<Tea
                 Ok((BillingAccess::Personal, vec![BillingSeat { plan: None }]))
             }
             SubscriptionScope::Team { team_id } => {
-                let owner = self
-                    .teams
-                    .get_team_owner(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let members = self
-                    .teams
-                    .get_team_members(&team_id)
-                    .await
-                    .map_err(anyhow::Error::from)?;
-                let role = if owner == *user {
-                    Some(TeamRole::Owner)
-                } else {
-                    members
-                        .iter()
-                        .find(|member| member.user_id == *user)
-                        .map(|member| member.role)
-                };
+                let (access, members) = self.team_directory(&team_id, user).await?;
                 let seats = members
                     .iter()
                     .map(|member| BillingSeat {
                         plan: Some(member.plan),
                     })
                     .collect();
-                Ok((BillingAccess::Team(role), seats))
+                Ok((access, seats))
             }
         }
     }

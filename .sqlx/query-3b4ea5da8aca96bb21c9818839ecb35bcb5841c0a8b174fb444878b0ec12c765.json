@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE comms_channel_participants p SET left_at=clock_timestamp() FROM comms_channels c\n         WHERE p.channel_id=c.id AND c.team_id=$1 AND p.left_at IS NULL AND ($2::text IS NULL OR p.user_id=$2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3b4ea5da8aca96bb21c9818839ecb35bcb5841c0a8b174fb444878b0ec12c765"
+}

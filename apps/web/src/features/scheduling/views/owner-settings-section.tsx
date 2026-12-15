@@ -1,5 +1,6 @@
 import { ListHeader } from '@app/components/view-shell/ListHeader';
 import { TutorialRow } from '@app/features/video-tutorials';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import Copy from '@icon/system/regular/copy.svg';
 import { CopyButton, copyFromMenu } from '@ui';
@@ -75,19 +76,19 @@ export function OwnerSettingsSection(props: {
   }
   const pageShare = () => (
     <CopyButton
-      aria-label="Copy link"
+      aria-label={t('scheduling.copyLink')}
       variant="secondary"
       size="md"
       tooltip={
         source.profile()?.revision
           ? undefined
-          : 'Save your booking page before sharing'
+          : t('scheduling.pageEditorSaveBeforeSharing')
       }
       disabled={!source.profile()?.revision}
       onClick={copyPageLink}
       icon={<Copy aria-hidden="true" class="size-4" />}
     >
-      Copy link
+      {t('scheduling.copyLink')}
     </CopyButton>
   );
   return (
@@ -113,8 +114,10 @@ export function OwnerSettingsSection(props: {
                     createActive={owner.createActive()}
                     dialogTitle={
                       p().eventTypes.some((item) => item.id === value.id)
-                        ? 'Edit booking link'
-                        : `New ${scope().teamId ? 'team' : 'personal'} booking link`
+                        ? t('scheduling.editBookingLink')
+                        : scope().teamId
+                          ? t('scheduling.newTeamLink')
+                          : t('scheduling.newPersonalLink')
                     }
                     link={(slug) => capabilities.link(p(), slug)}
                     onCopyLink={(slug) =>

@@ -610,6 +610,8 @@ pub enum GraphqlCalendarProvider {
     Google,
     /// Microsoft Outlook calendar.
     Outlook,
+    /// Built-in Rox calendar.
+    Rox,
 }
 
 impl From<CalendarProvider> for GraphqlCalendarProvider {
@@ -617,6 +619,7 @@ impl From<CalendarProvider> for GraphqlCalendarProvider {
         match provider {
             CalendarProvider::Google => Self::Google,
             CalendarProvider::Outlook => Self::Outlook,
+            CalendarProvider::Rox => Self::Rox,
         }
     }
 }

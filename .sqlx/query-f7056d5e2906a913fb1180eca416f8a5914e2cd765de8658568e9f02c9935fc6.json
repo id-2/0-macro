@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE email_import_items SET state = $4,error = $3\n                WHERE job_id = $1 AND key = $2 AND state = 'pending'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f7056d5e2906a913fb1180eca416f8a5914e2cd765de8658568e9f02c9935fc6"
+}

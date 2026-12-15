@@ -9,6 +9,9 @@ pub static ALLOWED_ORIGINS: &[&str] = &[
     "https://www.rox.one",
     "https://rox.one",
     "https://app.rox.one",
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
     "capacitor://localhost",
     "https://apollo-testing.rox.one",
 ];

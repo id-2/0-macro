@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import X from '@icon/system/regular/x.svg';
@@ -80,7 +81,7 @@ export function EventDetailsDialog(props: EventDetailsDialogProps) {
       disabled={props.saving}
       onClick={edit}
     >
-      Edit booking link
+      {t('scheduling.editBookingLink')}
     </Button>
   );
 
@@ -102,12 +103,12 @@ export function EventDetailsDialog(props: EventDetailsDialogProps) {
           <ActionDialogShell class="max-h-[calc(100dvh-16px)]">
             <div class="flex shrink-0 items-center justify-between gap-3 border-b border-edge-divider px-5 py-4">
               <Dialog.Title class="text-lg font-semibold">
-                Booking link details
+                {t('scheduling.bookingLinkDetailsTitle')}
               </Dialog.Title>
               <Button
-                aria-label="Close booking link details"
+                aria-label={t('scheduling.closeBookingLinkDetails')}
                 tooltip={{
-                  content: 'Close booking link details',
+                  content: t('scheduling.closeBookingLinkDetails'),
                   disabled: true,
                 }}
                 type="button"
@@ -140,11 +141,13 @@ export function EventDetailsDialog(props: EventDetailsDialogProps) {
       >
         <MobileDrawer.Portal>
           <MobileDrawer.Overlay />
-          <MobileDrawer.Content aria-label="Booking link details">
+          <MobileDrawer.Content
+            aria-label={t('scheduling.bookingLinkDetailsTitle')}
+          >
             <MobileDrawer.Handle class="pb-1" />
             <SchedulingDrawerHeader
-              title="Booking link details"
-              closeLabel="Close booking link details"
+              title={t('scheduling.bookingLinkDetailsTitle')}
+              closeLabel={t('scheduling.closeBookingLinkDetails')}
               onClose={close}
             />
             <MobileDrawer.ScrollBody
