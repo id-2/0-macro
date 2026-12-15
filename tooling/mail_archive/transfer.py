@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 import sys
+import tempfile
 import time
 import uuid
 from contextlib import closing
@@ -17,10 +18,28 @@ from email.parser import BytesParser
 from pathlib import Path
 
 import archive
-from jmap_client import Client, TransferError, normalize_keywords, private_json
+from jmap_client import (
+    LIMIT,
+    Client,
+    TransferError,
+    normalize_keywords,
+    origin,
+    private_json,
+)
 
 JOURNAL_ID = 0x524A4D50
 UTC = dt.UTC
+NO_CHANGE_METHOD_ERRORS = {
+    "method_serverUnavailable",
+    "method_accountNotFound",
+    "method_accountReadOnly",
+    "method_invalidArguments",
+    "method_invalidResultReference",
+    "method_forbidden",
+    "method_unknownCapability",
+    "method_unknownMethod",
+    "method_requestTooLarge",
+}
 
 
 def json_bytes(value):
@@ -31,10 +50,22 @@ def json_bytes(value):
 
 def write_private(path, value):
     path = Path(path)
-    with path.open("x", encoding="utf-8") as stream:
-        os.chmod(path, 0o600)
-        json.dump(value, stream, indent=2, ensure_ascii=False)
-        stream.write("\n")
+    encoded = (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if len(encoded) > LIMIT:
+        raise TransferError("file_too_large")
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(path)
+    fd, temporary = tempfile.mkstemp(prefix=".pending-", dir=path.parent)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def utc(value):
@@ -82,7 +113,7 @@ def metadata(raw, value, fallback_date, folder):
                 raise ValueError()
             result["receivedAt"] = date.astimezone(UTC).isoformat()
             result["date_source"] = "message_date"
-        except (ValueError, TypeError, IndexError):
+        except (ValueError, TypeError, IndexError, OverflowError):
             if fallback_date is None:
                 raise TransferError("date_required") from None
             result["receivedAt"] = fallback_date
@@ -235,13 +266,39 @@ def make_plan(db, client, output, mapping=None, fallback_date=None):
 def read_plan(path):
     plan = private_json(path)
     if (
-        plan.get("version") != 1
+        type(plan.get("version")) is not int
+        or plan["version"] != 1
         or not isinstance(plan.get("entries"), list)
         or not plan["entries"]
     ):
         raise TransferError("invalid_plan")
-    if not re.fullmatch("[0-9a-f]{32}", plan.get("id", "")):
+    if not isinstance(plan.get("id"), str) or not re.fullmatch(
+        "[0-9a-f]{32}", plan["id"]
+    ):
         raise TransferError("invalid_plan")
+    endpoints = plan.get("endpoints")
+    if (
+        not isinstance(plan.get("session_url"), str)
+        or not isinstance(plan.get("account_id"), str)
+        or not plan["account_id"]
+        or not isinstance(endpoints, dict)
+        or set(endpoints) != {"apiUrl", "uploadUrl", "downloadUrl"}
+        or not isinstance(plan.get("inventory_sha256"), str)
+        or not re.fullmatch("[0-9a-f]{64}", plan["inventory_sha256"])
+        or not isinstance(plan.get("folders"), list)
+        or any(not isinstance(folder, str) for folder in plan["folders"])
+        or not isinstance(plan.get("root_name"), str)
+    ):
+        raise TransferError("invalid_plan")
+    try:
+        plan_origin = origin(plan["session_url"])
+        if any(
+            not isinstance(url, str) or origin(url) != plan_origin
+            for url in endpoints.values()
+        ):
+            raise TransferError("invalid_plan")
+    except TransferError:
+        raise TransferError("invalid_plan") from None
     return plan
 
 
@@ -286,25 +343,36 @@ class Journal:
         path = Path(path)
         if path.is_symlink() or (path.exists() and not path.is_file()):
             raise TransferError("invalid_journal")
-        new = not path.exists()
-        if new:
-            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-        if os.name == "posix" and path.stat().st_mode & 0o077:
-            raise TransferError("file_not_private")
         self.lock_path = Path(str(path) + ".lock")
         # The kernel releases this lock after a crash. Keep its inode between runs.
+        self.lock = os.open(
+            self.lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600
+        )
         try:
-            self.lock = os.open(
-                self.lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600
-            )
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             os.close(self.lock)
             raise TransferError("journal_locked") from None
-        self.conn = sqlite3.connect(path)
-        self.conn.execute("PRAGMA trusted_schema=OFF")
-        self.conn.execute("PRAGMA synchronous=FULL")
+        except Exception:
+            os.close(self.lock)
+            raise
+        new = False
+        self.conn = None
         try:
+            if path.is_symlink() or (path.exists() and not path.is_file()):
+                raise TransferError("invalid_journal")
+            new = not path.exists()
+            if new:
+                os.close(
+                    os.open(
+                        path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
+                    )
+                )
+            if os.name == "posix" and path.stat().st_mode & 0o077:
+                raise TransferError("file_not_private")
+            self.conn = sqlite3.connect(path)
+            self.conn.execute("PRAGMA trusted_schema=OFF")
+            self.conn.execute("PRAGMA synchronous=FULL")
             binding = archive.digest(json_bytes(plan))
             if new:
                 self.conn.executescript(f"""
@@ -313,10 +381,9 @@ class Journal:
                     CREATE TABLE plan(hash TEXT NOT NULL);
                     CREATE TABLE folder(path TEXT PRIMARY KEY,id TEXT NOT NULL);
                     CREATE TABLE delivery(k TEXT PRIMARY KEY, stage TEXT NOT NULL,id TEXT,reason TEXT);
+                    INSERT INTO plan VALUES('{binding}');
                     COMMIT;
                 """)
-                with self.conn:
-                    self.conn.execute("INSERT INTO plan VALUES(?)", (binding,))
             if self.conn.execute("PRAGMA application_id").fetchone()[
                 0
             ] != JOURNAL_ID or self.conn.execute(
@@ -324,7 +391,11 @@ class Journal:
             ).fetchall() != [(binding,)]:
                 raise TransferError("journal_plan_mismatch")
         except Exception:
-            self.close()
+            if self.conn is not None:
+                self.conn.close()
+            if new:
+                path.unlink(missing_ok=True)
+            os.close(self.lock)
             raise
 
     def set(self, key, stage, email_id=None, reason=None):
@@ -440,6 +511,7 @@ def transfer_one(client, row, raw, folders, journal, verify_only):
     key = row["key"]
     prev = journal.get(key)
     email_id = prev[1] if prev else None
+    import_in_flight = False
     try:
         if email_id is None:
             email_id = client.lookup(row["marker"])
@@ -455,6 +527,7 @@ def transfer_one(client, row, raw, folders, journal, verify_only):
             raise TransferError("remote_changed")
         blob = client.upload(raw)
         journal.set(key, "importing")
+        import_in_flight = True
         response = client.call(
             "Email/import",
             {
@@ -468,6 +541,7 @@ def transfer_one(client, row, raw, folders, journal, verify_only):
                 }
             },
         )
+        import_in_flight = False
         created = response_entry(response, "created", "mail", "invalid_import_response")
         rejected = response_entry(
             response, "notCreated", "mail", "invalid_import_response"
@@ -503,7 +577,14 @@ def transfer_one(client, row, raw, folders, journal, verify_only):
         current = journal.get(key)
         stage = current[0] if current else "prepared"
         if stage == "importing":
-            stage = "uncertain"
+            # RFC 8620 section 3.6.2 guarantees confirmed method rejections made
+            # no state changes; keep lost replies, partial failures and malformed
+            # responses uncertain so they never blindly re-import.
+            stage = (
+                "rejected"
+                if import_in_flight and str(exc) in NO_CHANGE_METHOD_ERRORS
+                else "uncertain"
+            )
         if email_id is not None and stage != "duplicate":
             stage = "changed"
         journal.set(key, stage, email_id or (current[1] if current else None), str(exc))
@@ -580,6 +661,10 @@ def main():
             )
         else:
             plan = read_plan(args.plan)
+            source = inventory(args.archive)
+            if archive.digest(json_bytes(source)) != plan["inventory_sha256"]:
+                raise TransferError("archive_changed")
+            validate_plan(plan, source)
             client = Client(
                 plan["session_url"],
                 args.credentials,

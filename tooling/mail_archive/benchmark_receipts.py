@@ -131,6 +131,7 @@ class SerializedFixture:
                 "error": None,
             }
         self.originals = {}
+        self.fetched_ids = []
         self.operations = {
             name: {
                 "calls": 0,
@@ -242,6 +243,7 @@ class SerializedFixture:
             require(binary, "Original MIME must be downloaded as bytes.")
             message_id = url.removeprefix(source_prefix).removesuffix("/eml")
             require(message_id in self.originals, "Unknown original requested.")
+            self.fetched_ids.append(message_id)
             raw = self.originals[message_id]
             metric = self.operations["eml_get"]
             metric["calls"] += 1
@@ -298,6 +300,10 @@ def measure(module, database, value, compact, scenario):
     calls = {name: metrics["calls"] for name, metrics in fixture.operations.items()}
     require(calls["create"] == 1 and calls["control"] == 1, "Repeated job boundary.")
     require(calls["put"] == count and calls["eml_get"] == count, "Wrong item I/O count.")
+    require(
+        fixture.fetched_ids == list(fixture.originals),
+        "Verification did not fetch each distinct imported message ID in order.",
+    )
     if compact:
         require(calls["full_get"] == 1, "Compact client repeated full-job GET.")
         require(calls["item_get"] == lost, "Compact reconciliation did not stay per-item.")

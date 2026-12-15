@@ -79,9 +79,12 @@ coverage.
 
 Each message gets a unique migration keyword. A local SQLite journal binds
 the exact plan to the destination and records intent before Email/import.
-If a response is lost, the next run searches that marker and checks the saved
-message before considering any further write. An unresolved result remains
-`uncertain_delivery`. No blind retry is made after an ambiguous import.
+Confirmed RFC 8620 section 3.6.2 no-change method errors (such as
+`serverUnavailable`) are recorded as `rejected` so a later `apply` retries
+cleanly. If a response is lost or ambiguous, the next run searches that marker
+and checks the saved message before considering any further write. An
+unresolved result remains `uncertain_delivery`. No blind retry is made after
+an ambiguous import.
 
 Replaying a verified result checks the original destination ID again. A deleted
 message, changed folder or changed flag is reported. It does not recreate or
@@ -238,7 +241,7 @@ A server's nullable result map is handled as an absent result. Other malformed
 containers fail with a bounded code; an ambiguous import stays uncertain.
 
 ```pycon
->>> from transfer import response_entry
+>>> from transfer import execute as jmap_execute, metadata, read_plan, response_entry
 >>> response_entry({"created": None}, "created", "mail", "invalid_import_response") is None
 True
 >>> try:
@@ -246,6 +249,71 @@ True
 ... except TransferError as error:
 ...     print(error)
 invalid_import_response
+>>> metadata(b"Date: Fri, 31 Dec 9999 23:59:59 -0500\r\nSubject: Edge\r\n\r\nBody", None, "2024-01-02T00:00:00Z", "Archive")["date_source"]
+'explicit_fallback'
+>>> class FakeJmap:
+...     session_url = "https://mail.example.invalid/.well-known/jmap"
+...     account_id = "acct"
+...     endpoints = {"apiUrl": "https://mail.example.invalid/jmap", "uploadUrl": "https://mail.example.invalid/upload/{accountId}", "downloadUrl": "https://mail.example.invalid/download/{accountId}/{blobId}/{name}"}
+...     def __init__(self, first_error):
+...         self.first_error = first_error
+...         self.folders = []
+...         self.blobs = {}
+...         self.emails = {}
+...         self.markers = {}
+...     def mailboxes(self):
+...         return list(self.folders)
+...     def lookup(self, marker):
+...         return self.markers.get(marker)
+...     def upload(self, raw):
+...         blob_id = f"blob-{len(self.blobs) + 1}"
+...         self.blobs[blob_id] = raw
+...         return blob_id
+...     def get_email(self, email_id):
+...         return dict(self.emails[email_id])
+...     def download(self, blob_id):
+...         return self.blobs[blob_id]
+...     def call(self, name, args):
+...         if name == "Mailbox/set":
+...             spec = args["create"]["folder"]
+...             folder_id = f"mb-{len(self.folders) + 1}"
+...             self.folders.append({"id": folder_id, "name": spec["name"], "parentId": spec["parentId"], "myRights": {"mayAddItems": True}})
+...             return {"created": {"folder": {"id": folder_id}}}
+...         assert name == "Email/import"
+...         if self.first_error is not None:
+...             code, self.first_error = self.first_error, None
+...             raise TransferError(code)
+...         spec = args["emails"]["mail"]
+...         email_id = f"em-{len(self.emails) + 1}"
+...         self.emails[email_id] = {"id": email_id, "blobId": spec["blobId"], "size": len(self.blobs[spec["blobId"]]), "mailboxIds": dict(spec["mailboxIds"]), "keywords": dict(spec["keywords"]), "receivedAt": spec["receivedAt"]}
+...         for keyword in spec["keywords"]:
+...             if keyword.startswith("rox-import-"):
+...                 self.markers[keyword] = email_id
+...         return {"created": {"mail": {"id": email_id}}}
+>>> retry_area = TemporaryDirectory()
+>>> retry_root = Path(retry_area.name)
+>>> retry_src = retry_root / "source"
+>>> retry_src.mkdir()
+>>> _ = (retry_src / "one.eml").write_bytes(b"Date: Tue, 01 Jan 2019 12:00:00 +0000\r\nSubject: Retry\r\n\r\nBody\r\n")
+>>> archive.ingest(retry_src, retry_root / "archive.db", "retry")["new"]
+1
+>>> jmap_double = FakeJmap("method_serverUnavailable")
+>>> make_plan(retry_root / "archive.db", jmap_double, retry_root / "plan.json")["planned"]
+1
+>>> jmap_plan = read_plan(retry_root / "plan.json")
+>>> jmap_execute(retry_root / "archive.db", jmap_plan, jmap_double, retry_root / "retry.db")["counts"]
+{'method_serverUnavailable': 1}
+>>> jmap_execute(retry_root / "archive.db", jmap_plan, jmap_double, retry_root / "retry.db")["counts"]
+{'verified_new': 1}
+>>> partial_double = FakeJmap("method_serverPartialFail")
+>>> make_plan(retry_root / "archive.db", partial_double, retry_root / "partial-plan.json")["planned"]
+1
+>>> partial_plan = read_plan(retry_root / "partial-plan.json")
+>>> jmap_execute(retry_root / "archive.db", partial_plan, partial_double, retry_root / "partial.db")["counts"]
+{'method_serverPartialFail': 1}
+>>> jmap_execute(retry_root / "archive.db", partial_plan, partial_double, retry_root / "partial.db")["counts"]
+{'uncertain_delivery': 1}
+>>> retry_area.cleanup()
 
 ```
 
@@ -315,10 +383,11 @@ items. A final refresh never restarts uploads. No full job GET is used for
 each upload or reconciliation; complete reports at start, an optional control
 transition and the final boundary are the remaining linear-sized reads.
 
-This client and the compact-receipt service are one coordinated release.
-The earlier unreleased full-job PUT response is deliberately rejected. Do not
-deploy just one side of this contract change. Saved plans keep their existing
-IDs, digests and format; source IMAP/JMAP behavior is unchanged.
+Until the compact-receipt server endpoints land, the client also accepts the
+full `ImportJob` response on `PUT /email/imports/{job}/items/{key}` and falls
+back to `GET /email/imports/{job}` when `GET /email/imports/{job}/items/{key}`
+returns `404` or `405`. Saved plans keep their existing IDs, digests and
+format; source IMAP/JMAP behavior is unchanged.
 
 Verification downloads each original through the normal
 `/email/messages/{id}/eml` endpoint and compares its byte count and SHA-256.
@@ -600,6 +669,35 @@ Pause and cancellation likewise stop after the acknowledged occurrence.
 ...     print(report["state"], report["counts"], target.puts, target.job_gets)
 paused {'pending': 1, 'verified': 1} 1 1
 cancelled {'pending': 1, 'verified': 1} 1 1
+>>> class FullJobTarget(Target):
+...     def receipt(self, key):
+...         return copy.deepcopy(self.state)
+...     def item(self, manifest, key):
+...         self.item_gets += 1
+...         raise TransferError("http_405")
+>>> full_target = FullJobTarget(saved)
+>>> rox_import.execute(root / "archive.db", saved, full_target)["counts"]
+{'verified': 2}
+>>> full_target.puts, full_target.item_gets, full_target.job_gets, full_target.eml_gets
+(2, 1, 2, 2)
+>>> class PendingErrorTarget(Target):
+...     def request(self, method, url, body=None, **options):
+...         if method == "PUT" and self.puts == 0:
+...             self.puts += 1
+...             raise TransferError("http_503")
+...         return super().request(method, url, body, **options)
+>>> pending_target = PendingErrorTarget(saved)
+>>> pending_target.lose_reply = False
+>>> pending_report = rox_import.execute(root / "archive.db", saved, pending_target)
+>>> pending_report["counts"], pending_report["items"][0]["error"]
+({'pending': 1, 'verified': 1}, 'http_503')
+>>> for bad_api in ("https://mail-api.example.invalid?", "https://mail-api.example.invalid#"):
+...     try:
+...         rox_import.endpoint(bad_api)
+...     except TransferError as error:
+...         print(error)
+invalid_url
+invalid_url
 >>> folder.cleanup()
 
 ```
@@ -655,84 +753,14 @@ storage. Fixture report assemblies must not be reported as database report
 assemblies or as end-to-end service performance. PostgreSQL plans and actual
 HTTP acceptance remain separate evidence.
 
-### Reproduce production HTTP acceptance and wire measurements
+### Production HTTP acceptance and server receipt status
 
-The existing `email_e2e` fault scenarios also run the production `email_service`
-binary with its real authorization, MIME parser and PostgreSQL repository. The
-API-only stack needs an owned PostgreSQL server that permits temporary database
-creation and a local Redis server; it starts the existing loopback S3 stand-in
-itself. It does not require Kafka, SQS, provider workers or real credentials.
-Run in the repository's normal Rust development environment:
-
-```sh
-SQLX_OFFLINE=true cargo build -p email_service --bin email_service
-EMAIL_E2E_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres \
-EMAIL_E2E_REDIS_URL=redis://127.0.0.1:6379 \
-SQLX_OFFLINE=true cargo test -p email_e2e --test faults \
-  historical_import_http_ -- --test-threads=1 --nocapture
-```
-
-Use `EMAIL_E2E_BIN_DIR` if the production binary lives outside the test build's
-profile directory. Each scenario owns and removes its PostgreSQL database and
-leased Redis database. The tests cover real session verification, application
-API-key and program refusals for both item methods, wrong owners and malformed
-paths, pause/cancel, coherent item reads while another request commits, exact
-original bytes, permanent MIME failures, post-commit reply loss, process restart,
-duplicate occurrences and deletion tombstones.
-
-`historical_import_http_benchmark_10_100_1000` commits every occurrence in six
-batches: 10, 100 and 1,000 entries, each with successful replies and with every
-PUT reply discarded after the upstream server answers. The gateway returns
-502 for discarded replies; one item GET reconciles each. It measures actual
-upstream response body bytes, including those discarded by the gateway, and
-elapsed time. The 1,000-entry manifest is close to 2 MiB using deterministic
-synthetic folder paths. An enabled SQLx debug event inside the
-`assemble_mail_import` span proves the instrumentation is active: each batch
-must produce three full-report queries at create, start and final GET, and zero
-inside its PUT/item-GET loop. A regression causes the test to fail.
-
-The printed artifact path ends in `historical-import-http-benchmark.json` next
-to the scenario's ordinary `evidence.json` and process log. It contains measured
-wire/body counts, request counts, assembly events, the PostgreSQL version and
-source-verification counts. All stored originals are checked; the first and last
-also pass through the public EML download route. Timing includes HTTP, SQL debug
-logging, Rust, PostgreSQL and AWS SDK calls to in-memory S3. It excludes startup,
-fixture generation and final source checks. The artifact also records the
-scenario database's applied migration count and latest version. This is a single
-local measurement, with synthetic storage and without a production latency or
-durability claim.
-
-For the suite's reachability report, run with `cargo-nextest` so the harness's
-`NEXTEST_RUN_ID` matches a real JUnit result. With the same database/Redis/binary
-environment as above:
-
-```sh
-cargo x email-coverage list
-SQLX_OFFLINE=true cargo nextest run -P email-e2e -p email_e2e \
-  -E 'binary(faults) and test(historical_import_http_)' --test-threads 1
-```
-
-Preserve `target/nextest/email-e2e/junit.xml` under a distinct results directory
-before starting another nextest run. The scenario records stay under
-`target/debug/email-e2e`; the report matches records to the JUnit run IDs and
-ignores unrelated attempts. Stress the three functional recovery/auth/state
-scenarios separately; the benchmark above is one measured run:
-
-```sh
-SQLX_OFFLINE=true cargo nextest run -P email-e2e -p email_e2e \
-  -E 'binary(faults) and test(historical_import_http_) and not test(benchmark_)' \
-  --test-threads 1 --stress-count 20
-cargo x email-coverage list --check
-cargo x email-coverage report --enforce \
-  --results target/debug/email-e2e --results /path/to/preserved-nextest-results \
-  --out /tmp/historical-import-coverage
-```
-
-The global `--enforce` report also requires the rest of the email suite's evidence;
-a focused import run alone cannot close those unrelated gaps. `F-201` maps the
-six archive-import routes to a separate Rox coverage category, independently of
-Gmail/Outlook provider backfill `F-016`. The original evidence retains `rox` as
-the mailbox provider.
-`checks.tsv` identifies asserted behavior. Add a `proofs.tsv` row only after an
-observed product mutation makes that scenario fail and restoring it passes;
-passing tests or measured byte counts alone are not mutation proofs.
+Live `email_service` HTTP-to-object-storage end-to-end acceptance tests and
+the server-side compact `ImportItemReceipt` routes (`PUT` and
+`GET /email/imports/{id}/items/{key}`) are not part of this CLI change and
+are tracked as the companion server follow-up in
+`docs/design/historical-mail-item-receipts.md`. While `email_service` returns a
+full `ImportJob` from `PUT /email/imports/{id}/items/{key}` and omits the
+per-item `GET` route, `rox_import.py` validates that full `ImportJob` reply and
+falls back to `GET /email/imports/{id}` on `404` or `405` during lost-reply
+reconciliation.

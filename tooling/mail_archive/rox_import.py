@@ -60,7 +60,12 @@ def identifier(value, *, version=None):
 def endpoint(value):
     origin(value)
     parts = urllib.parse.urlsplit(value)
-    if parts.query or any(ord(c) < 33 or ord(c) == 127 for c in value):
+    if (
+        "?" in value
+        or "#" in value
+        or parts.query
+        or any(ord(c) < 33 or ord(c) == 127 for c in value)
+    ):
         raise TransferError("invalid_url")
     return value.rstrip("/")
 
@@ -164,6 +169,16 @@ def manifest_from_rows(rows, target, job_id, fallback):
 
 
 def plan(db, output, api, target, mapping=None, fallback=None):
+    api_url = endpoint(api)
+    identifier(target)
+    if fallback is not None:
+        utc(fallback)
+    with closing(archive.connect(db, False)) as conn:
+        count = conn.execute("SELECT COUNT(*) FROM item").fetchone()[0]
+    if count == 0:
+        raise TransferError("archive_empty")
+    if count > 1000:
+        raise TransferError("import_batch_limit")
     before = inventory(db)
     rows = source_rows(db, mapping, fallback)
     if inventory(db) != before:
@@ -173,7 +188,7 @@ def plan(db, output, api, target, mapping=None, fallback=None):
     value = {
         "version": 1,
         "kind": "rox_historical_import",
-        "api": endpoint(api),
+        "api": api_url,
         "manifest": manifest,
         "inventory_sha256": archive.digest(json_bytes(before)),
         "source_rows": rows,
@@ -222,6 +237,11 @@ def load_plan(path, db):
         != manifest
     ):
         raise TransferError("plan_metadata_changed")
+    endpoint(value.get("api"))
+    with closing(archive.connect(db, False)) as conn:
+        count = conn.execute("SELECT COUNT(*) FROM item").fetchone()[0]
+    if count != len(value["source_rows"]):
+        raise TransferError("archive_changed")
     source = inventory(db)
     if archive.digest(json_bytes(source)) != value.get("inventory_sha256"):
         raise TransferError("archive_changed")
@@ -235,7 +255,6 @@ def load_plan(path, db):
         seen.add(row["key"])
         if any(row.get(key) != item for key, item in expected[row["key"]].items()):
             raise TransferError("plan_inventory_mismatch")
-    endpoint(value["api"])
     return value
 
 
@@ -333,6 +352,8 @@ def receipt(job, manifest):
     if fallback != manifest["fallback_received_at"]:
         raise TransferError("manifest_changed")
     items = job.get("entries")
+    if items is None and "entries" not in job:
+        items = job.get("items")
     if not isinstance(items, list) or len(items) != len(manifest["entries"]):
         raise TransferError("invalid_receipt")
     for item, expected in zip(items, manifest["entries"], strict=True):
@@ -389,8 +410,10 @@ def execute(db, value, client, *, verify_only=False, resume=False):
             raise TransferError("import_paused_use_resume")
         elif job["state"] == "cancelled":
             raise TransferError("import_cancelled")
+    put_errors = {}
     if not verify_only and job["state"] == "running":
         attempted_upload = False
+        item_endpoint = True
         with closing(archive.connect(db, False)) as conn:
             for index, entry in enumerate(manifest["entries"]):
                 if items[index]["state"] != "pending":
@@ -417,12 +440,33 @@ def execute(db, value, client, *, verify_only=False, resume=False):
                         raw[0],
                         mime="application/octet-stream",
                     )
-                except TransferError:
-                    # Reconcile only this occurrence. A pending result stays
-                    # pending; never retransmit bytes after an ambiguous reply.
-                    response = client.item(manifest, entry["key"])
-                items[index] = item_receipt(response, manifest, entry)
-                job["state"] = response["job_state"]
+                except TransferError as error:
+                    if re.fullmatch("[a-zA-Z0-9_]{1,64}", str(error)):
+                        put_errors[entry["key"]] = str(error)
+                    # Reconcile this occurrence without retransmitting bytes.
+                    # Fall back to GET /email/imports/{id} when the server has
+                    # not yet deployed the per-item GET endpoint.
+                    if item_endpoint:
+                        try:
+                            response = client.item(manifest, entry["key"])
+                        except TransferError as item_error:
+                            if str(item_error) not in ("http_404", "http_405"):
+                                raise
+                            item_endpoint = False
+                            response = client.job(manifest)
+                    else:
+                        response = client.job(manifest)
+                if (
+                    isinstance(response, dict)
+                    and "item" not in response
+                    and ("entries" in response or "items" in response)
+                ):
+                    items = receipt(response, manifest)
+                    job = response
+                    item_endpoint = False
+                else:
+                    items[index] = item_receipt(response, manifest, entry)
+                    job["state"] = response["job_state"]
                 if job["state"] != "running":
                     break
         if attempted_upload:
@@ -460,6 +504,8 @@ def execute(db, value, client, *, verify_only=False, resume=False):
         outcome = {"ref": entry["key"], "status": status}
         if item.get("error") is not None:
             outcome["error"] = item["error"]
+        elif status == "pending" and entry["key"] in put_errors:
+            outcome["error"] = put_errors[entry["key"]]
         outcomes.append(outcome)
         counts[status] = counts.get(status, 0) + 1
     return {

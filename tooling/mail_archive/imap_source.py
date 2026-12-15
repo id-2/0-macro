@@ -62,7 +62,7 @@ class SourceError(ValueError):
 
 def private_file(path, flags=os.O_RDONLY):
     """Reject symlinks and group/world-readable credentials or state files."""
-    fd = os.open(path, flags | os.O_NOFOLLOW)
+    fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
     info = os.fstat(fd)
     if (
         not stat.S_ISREG(info.st_mode)
@@ -168,6 +168,11 @@ def mailbox_argument(name):
     return '"' + "".join(output).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def is_inbox(name):
+    """RFC 3501 section 5.1 reserves only 5-octet ASCII case variants of INBOX."""
+    return name.isascii() and name.upper() == "INBOX"
+
+
 def decode_mailbox(raw):
     try:
         text = raw.decode("ascii")
@@ -191,7 +196,7 @@ def decode_mailbox(raw):
                 )
         result = "".join(output)
         mailbox_argument(result)
-        return "INBOX" if result.upper() == "INBOX" else result
+        return "INBOX" if is_inbox(result) else result
     except (ValueError, UnicodeError):
         raise SourceError("unsupported_list_encoding") from None
 
@@ -420,8 +425,10 @@ def connect(host, port, auth, plain_loopback=False, ca_file=None, timeout=30):
             raise SourceError("authentication_failed")
         return client
     except (OSError, ValueError, imaplib.IMAP4.error):
-        with suppress(OSError, imaplib.IMAP4.error):
+        with suppress(OSError, imaplib.IMAP4.error, SourceError):
             client.logout()
+        with suppress(OSError, AttributeError):
+            client.shutdown()
         raise SourceError("authentication_failed") from None
 
 
@@ -460,28 +467,37 @@ def fetch_metadata(client, uid):
     status, rows = client.uid("FETCH", str(uid), "(UID FLAGS INTERNALDATE RFC822.SIZE)")
     if status != "OK":
         raise SourceError("metadata_fetch_failed")
-    matches = [
-        row
-        for row in rows
-        if isinstance(row, bytes)
-        and re.search(rb"\bUID " + str(uid).encode() + rb"\b", row, re.IGNORECASE)
-    ]
+    uid_bytes = str(uid).encode()
+    matches = []
+    for row in rows:
+        if not isinstance(row, bytes):
+            continue
+        without_flags = re.sub(
+            rb"\bFLAGS \([^()]*\)", b"FLAGS ()", row, flags=re.IGNORECASE
+        )
+        if re.search(rb"\bUID " + uid_bytes + rb"\b", without_flags, re.IGNORECASE):
+            matches.append(row)
     if not matches:
         raise SourceError("source_uid_missing")
     if len(matches) != 1:
         raise SourceError("invalid_fetch_metadata")
     row = matches[0]
-    size = re.search(rb"\bRFC822\.SIZE (\d+)\b", row, re.IGNORECASE)
-    date = re.search(rb'\bINTERNALDATE "([^"]+)"', row, re.IGNORECASE)
-    flags = re.search(rb"\bFLAGS \(([^)]*)\)", row, re.IGNORECASE)
-    if not size or not date or flags is None:
+    flag_matches = list(re.finditer(rb"\bFLAGS \(([^()]*)\)", row, re.IGNORECASE))
+    if len(flag_matches) != 1:
+        raise SourceError("invalid_fetch_metadata")
+    flags = flag_matches[0]
+    attrs = row[: flags.start()] + b" " + row[flags.end() :]
+    uids = re.findall(rb"\bUID (\d+)\b", attrs, re.IGNORECASE)
+    sizes = re.findall(rb"\bRFC822\.SIZE (\d+)\b", attrs, re.IGNORECASE)
+    dates = re.findall(rb'\bINTERNALDATE "([^"]+)"', attrs, re.IGNORECASE)
+    if uids != [uid_bytes] or len(sizes) != 1 or len(dates) != 1:
         raise SourceError("invalid_fetch_metadata")
     try:
         source_flags = [flag.decode("ascii") for flag in flags[1].split()]
-        stamp = internal_date(date[1].decode("ascii"))
+        stamp = internal_date(dates[0].decode("ascii"))
     except UnicodeError:
         raise SourceError("invalid_fetch_metadata") from None
-    return int(size[1]), source_flags, stamp
+    return int(sizes[0]), source_flags, stamp
 
 
 def fetch_chunk(client, uid, offset, count):
@@ -576,17 +592,23 @@ def progress_database(path):
     else:
         os.close(private_file(path))
     database = sqlite3.connect(path)
-    database.execute("PRAGMA trusted_schema=OFF")
-    if fresh:
-        database.execute(f"PRAGMA application_id={PROGRESS_ID}")
-        database.execute(
-            "CREATE TABLE entries (k TEXT PRIMARY KEY, metadata TEXT NOT NULL)"
-        )
-        database.commit()
-    if database.execute("PRAGMA application_id").fetchone()[0] != PROGRESS_ID:
+    try:
+        database.execute("PRAGMA trusted_schema=OFF")
+        if fresh:
+            database.executescript(f"""
+                BEGIN IMMEDIATE;
+                PRAGMA application_id={PROGRESS_ID};
+                CREATE TABLE entries (k TEXT PRIMARY KEY, metadata TEXT NOT NULL);
+                COMMIT;
+            """)
+        if database.execute("PRAGMA application_id").fetchone()[0] != PROGRESS_ID:
+            raise SourceError("invalid_progress_database")
+        return database
+    except Exception:
         database.close()
-        raise SourceError("invalid_progress_database")
-    return database
+        if fresh:
+            path.unlink(missing_ok=True)
+        raise
 
 
 def validate_destination_path(name):
@@ -643,7 +665,7 @@ def capture(
             raise SourceError("invalid_folder_mapping")
         for target in targets:
             validate_destination_path(target)
-        normalized.append(["INBOX" if name.upper() == "INBOX" else name, targets])
+        normalized.append(["INBOX" if is_inbox(name) else name, targets])
     if len({name for name, _ in normalized}) != len(normalized):
         raise SourceError("duplicate_source_mailbox")
     output = Path(output)
@@ -862,6 +884,7 @@ def _capture(
                             digest = copy_message(
                                 client, uid, size, destination, output
                             )
+                            storage_bytes += max(0, destination.stat().st_size - old_size)
                             keywords, _ = keyword_mapping(source_flags, keyword_map)
                             entry = {
                                 "mailboxes": targets,
@@ -872,18 +895,17 @@ def _capture(
                                 "source_flags": source_flags,
                                 "source_ref": ref,
                             }
-                            database.execute(
-                                "INSERT INTO entries(k, metadata) VALUES (?, ?)",
-                                (
-                                    k,
-                                    json.dumps(
-                                        entry, ensure_ascii=True, separators=(",", ":")
+                            with database:
+                                database.execute(
+                                    "INSERT INTO entries(k, metadata) VALUES (?, ?)",
+                                    (
+                                        k,
+                                        json.dumps(
+                                            entry, ensure_ascii=True, separators=(",", ":")
+                                        ),
                                     ),
-                                ),
-                            )
-                            database.commit()
+                                )
                             entries[k] = entry
-                            storage_bytes += max(0, size - old_size)
                             copied += 1
                         if keyword_mapping(entry["source_flags"], keyword_map)[1]:
                             errors.append(
@@ -1019,9 +1041,11 @@ def main(argv=None):
         return 1
     finally:
         if client is not None:
-            with suppress(OSError, imaplib.IMAP4.error):
+            with suppress(OSError, imaplib.IMAP4.error, SourceError):
                 # LOGOUT never expunges. CLOSE would be unsafe on writable mailboxes.
                 client.logout()
+            with suppress(OSError, AttributeError):
+                client.shutdown()
 
 
 if __name__ == "__main__":

@@ -139,22 +139,27 @@ def connect(db, write: bool) -> sqlite3.Connection:
     c = sqlite3.connect(
         db.resolve().as_uri() + ("?mode=rw" if write else "?mode=ro"), uri=True
     )
-    c.execute("PRAGMA foreign_keys=ON")
-    c.execute("PRAGMA trusted_schema=OFF")
-    if new:
-        c.executescript(f"""
-        BEGIN IMMEDIATE;
-        PRAGMA application_id={APPLICATION_ID};
-        CREATE TABLE IF NOT EXISTS blob(h TEXT PRIMARY KEY, data BLOB NOT NULL);
-        CREATE TABLE IF NOT EXISTS item(k TEXT PRIMARY KEY,h TEXT REFERENCES blob(h),
-          meta BLOB NOT NULL,mh TEXT NOT NULL, catalog_id TEXT REFERENCES catalog(k));
-        CREATE TABLE IF NOT EXISTS catalog(k TEXT PRIMARY KEY,labels BLOB NOT NULL,lh TEXT NOT NULL);
-        COMMIT;
-        """)
-    elif c.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
+    try:
+        c.execute("PRAGMA foreign_keys=ON")
+        c.execute("PRAGMA trusted_schema=OFF")
+        if new:
+            c.executescript(f"""
+            BEGIN IMMEDIATE;
+            PRAGMA application_id={APPLICATION_ID};
+            CREATE TABLE IF NOT EXISTS blob(h TEXT PRIMARY KEY, data BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS item(k TEXT PRIMARY KEY,h TEXT REFERENCES blob(h),
+              meta BLOB NOT NULL,mh TEXT NOT NULL, catalog_id TEXT REFERENCES catalog(k));
+            CREATE TABLE IF NOT EXISTS catalog(k TEXT PRIMARY KEY,labels BLOB NOT NULL,lh TEXT NOT NULL);
+            COMMIT;
+            """)
+        elif c.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
+            raise ValueError("unknown_database")
+        return c
+    except Exception:
         c.close()
-        raise ValueError("unknown_database")
-    return c
+        if new:
+            db.unlink(missing_ok=True)
+        raise
 
 
 def ingest(root, db, source, kind="eml"):

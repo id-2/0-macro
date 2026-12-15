@@ -42,7 +42,7 @@ the full discovery inventory, flags and hierarchy delimiters in the manifest.
 It does not change subscriptions and does not infer that an IMAP account exposes
 mail withheld by its provider. `--folder` remains useful for a limited trial.
 Source names use IMAP modified UTF-7 on the wire; supply Unicode names normally
-on the command line. `INBOX` is normalized case-insensitively.
+on the command line. `INBOX` is normalized across ASCII case variants.
 
 For explicit selection, destination paths default to the selected source names.
 With `--all-folders`, the server's hierarchy delimiter is converted to `/`;
@@ -86,7 +86,8 @@ and hostnames, including `localhost`. Implicit TLS remains the normal mode.
 | `INTERNALDATE` | UTC `receivedAt`; MIME `Date` stays untouched |
 | `\Seen`, `\Answered`, `\Flagged`, `\Draft` | `$seen`, `$answered`, `$flagged`, `$draft` |
 | `\Recent` | Retained in `source_flags`; transient session state is not imported |
-| Any other flag, including `\Deleted` or a custom keyword | Explicit `--keyword-map` or `unmapped_source_flags`; original flag retained |
+| `\Deleted` | Explicit `--keyword-map` to a custom provenance keyword (never `$deleted` or deleted state), or `unmapped_source_flags`; original flag retained |
+| Any other flag or custom keyword | Explicit `--keyword-map` or `unmapped_source_flags`; original flag retained |
 | Host, account, mailbox, UIDVALIDITY and UID | Stable opaque occurrence identity |
 
 The root mapping is a version 1 object containing `source_kind: "imap"`,
@@ -171,7 +172,7 @@ acceptance additionally needs the disposable host in `TRANSFER.md`.
 >>> from pathlib import Path
 >>> from tempfile import TemporaryDirectory
 >>> from unittest.mock import patch
->>> from tooling.mail_archive.imap_source import capture, connect, mailbox_argument, internal_date, SourceError, credentials, discover_folders, list_token, validate_destination_path
+>>> from tooling.mail_archive.imap_source import capture, connect, decode_mailbox, fetch_metadata, mailbox_argument, internal_date, SourceError, credentials, discover_folders, list_token, validate_destination_path
 >>> from tooling.mail_archive.archive import ingest, key
 >>> class LoginFixture(imaplib.IMAP4):
 ...     def __init__(self, *args, **kwargs):
@@ -289,6 +290,15 @@ invalid_keyword_map
 '"Projects &- \\"Planning\\""'
 >>> mailbox_argument('Тест').isascii()
 True
+>>> decode_mailbox(b"&ATE-nbox") == "\u0131nbox"
+True
+>>> decode_mailbox(b"inbox") == "INBOX"
+True
+>>> class FlaggedFetch:
+...     def uid(self, command, uid, query):
+...         return 'OK', [b'1 (FLAGS (\\Seen UID 99 RFC822.SIZE 1) UID 11 INTERNALDATE " 2-Jan-2024 03:04:05 +0300" RFC822.SIZE 42)']
+>>> fetch_metadata(FlaggedFetch(), 11)
+(42, ['\\Seen', 'UID', '99', 'RFC822.SIZE', '1'], '2024-01-02T00:04:05Z')
 >>> class Listing:
 ...     def list(self, reference, pattern):
 ...         assert (reference, pattern) == ('""', '"*"')
