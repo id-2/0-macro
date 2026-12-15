@@ -9,5 +9,6 @@ The outbound adapters behind the core's ports: storage, queues and external clie
 - `google`: Google Calendar API adapter.
 - `notification_notifier`: Notification-service calendar reminder notifier.
 - `pg`: PostgreSQL calendar repository.
+- `pg_sharing`: PostgreSQL repository for personal calendar shares and public links.
 - `pg_team`: PostgreSQL facts for team-calendar sharing.
 - `sqs_dispatch_queue`: SQS calendar reminder dispatch queue.

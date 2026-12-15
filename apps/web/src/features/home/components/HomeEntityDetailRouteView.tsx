@@ -205,6 +205,7 @@ function HomeMarkdownBreadcrumb(props: {
           tools={[
             actions.history,
             actions.wideMode,
+            actions.blockOutline,
             actions.askMacro,
             actions.codeActions,
           ]}

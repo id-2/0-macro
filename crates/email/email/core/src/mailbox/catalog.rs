@@ -67,6 +67,7 @@ impl<R: InboxCatalogRepository> InboxCatalogService<R> {
             .into_iter()
             .map(|facts| {
                 let mut sync_status = EmailSyncStatus::derive(
+                    facts.link.provider.into(),
                     facts.removing,
                     facts.link.is_sync_active,
                     facts.link.needs_reauth,

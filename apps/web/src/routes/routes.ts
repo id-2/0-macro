@@ -107,6 +107,12 @@ export const publicBookingRoute = defineRoute({
   externalSearch: '*',
 });
 
+export const publicCalendarRoute = defineRoute({
+  id: 'public-calendar',
+  path: 'shared-calendar/:token',
+  externalSearch: '*',
+});
+
 /** A form's respond page, outside the split layout so public forms skip login. */
 export const formRespondRoute = defineRoute({
   id: 'form-respond',
@@ -261,6 +267,21 @@ export const internalSystemStatusRoute = defineRoute({
   id: 'internal-system-status',
   path: 'internal/status',
   externalSearch: '*',
+});
+
+/**
+ * Platform owner console. Only the section slug travels in the URL; object
+ * selection uses opaque in-memory keys, never personal data in the path.
+ * Admission is enforced server-side by /owner/session — the route itself
+ * renders the closed state on denial.
+ */
+export const ownerAdminRoute = defineRoute({
+  id: 'owner-admin',
+  path: 'owner/:section?',
+  params: z.object({
+    section: z.string().optional(),
+  }),
+  claim: () => ({ namespace: 'component', id: 'owner-admin' }),
 });
 
 export const teamInviteRoute = defineRoute({
@@ -932,6 +953,10 @@ export const calendarSettingsRoute = defineRoute({
   info: OPEN_TO_AGENTS,
   id: 'view-calendar-settings',
   path: 'calendar/settings',
+});
+export const calendarShareAcceptRoute = defineRoute({
+  id: 'view-calendar-share-accept',
+  path: 'calendar/share/:token',
 });
 export const calendarSplitRoute = defineRoute({
   info: OPEN_TO_AGENTS,

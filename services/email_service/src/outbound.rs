@@ -43,6 +43,10 @@ pub mod mailbox_settings;
 pub mod recent_inbox;
 /// Existing Rox mail-host provisioning, without a broker-token source.
 pub mod rox_provisioning;
+/// Projects `@rox.one` inbound deliveries into the unified Mail index.
+pub mod rox_inbound_projection;
+/// Outbound HTTP transport for Resend (`POST /emails`).
+pub mod resend_transport;
 
 /// Atomic message-label batch persistence and undo.
 pub mod message_labels;

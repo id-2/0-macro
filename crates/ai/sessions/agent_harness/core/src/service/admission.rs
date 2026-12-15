@@ -1,9 +1,51 @@
 //! Quota and runtime-access admission at ingress and dispatch, and rejection
-//! of waiting commands. Session owners fund managed inference; the actor can be
-//! a collaborator.
+//! of waiting commands.
+//!
+//! Execution identity (R24-R26): a manual/interactive turn charges the manual
+//! initiator's personal account even when the session owner differs and the
+//! executor is a bot. Scheduled/background work charges the confirmed
+//! sponsorship's payer, bound to the immutable terms version and the active
+//! membership generation. Both are re-checked before queue start and before
+//! each new paid send.
 
 use super::*;
 use crate::model::RuntimeAccessFacts;
+use rox_uuid::Uuid;
+use trigger_context::TriggerContext;
+
+/// Who pays for one background (routine/scheduled) run: the consented
+/// sponsor, bound to the immutable terms version the consent confirmed and
+/// the membership generation it was confirmed under (R25, R26). The
+/// production gate re-checks both before queue start and before each new
+/// paid send; a generation or terms drift pauses paid runs instead of
+/// re-billing the session owner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SponsoredPayer {
+    /// The consenting sponsor: this run's personal payer.
+    pub payer: RoxUserIdStr<'static>,
+    /// Immutable terms version the consent confirmed.
+    pub terms_version: i64,
+    /// Active `owner_team_membership_history` generation at confirmation.
+    pub membership_generation: i64,
+}
+
+/// Verifies scheduled/background work before queue start and before each new
+/// paid send (R25, R26). The scheduler's composition root adapts the
+/// confirmed sponsorship record plus the live membership generation to this;
+/// unit tests run gateless, which keeps the legacy owner admission.
+#[async_trait::async_trait]
+pub trait BackgroundPayerGate: Send + Sync + 'static {
+    /// Resolve the verified sponsor for `routine_id`, or refuse with the
+    /// pause reason as an admission denial (missing consent, revoked
+    /// consent, scope change, membership drift, payer ineligible, ceiling
+    /// reached). Called with the session owner for scope; the returned
+    /// payer is who the paid send is admitted against.
+    async fn authorize_background(
+        &self,
+        routine_id: Uuid,
+        session_owner: &RoxUserIdStr<'static>,
+    ) -> Result<SponsoredPayer, AiAdmissionError>;
+}
 use agent_session_core::error::NO_RUNTIME_ACCESS_CODE;
 use agent_session_core::events::{
     AgentSessionLifecycleEvent, CommandFailure, CommandRejectedMetadata,
@@ -192,6 +234,119 @@ where
             .await
     }
 
+    /// The routine that fired background work, if any. The [`TriggerOrigin`]
+    /// initiator distinction is preserved by checking the routine context,
+    /// never by collapsing background runs into a creator/owner fallback.
+    pub(super) fn background_routine_id(context: Option<&TriggerContext>) -> Option<Uuid> {
+        match context {
+            Some(trigger_context::TriggerContext::Routine(routine)) => Some(routine.routine_id),
+            _ => None,
+        }
+    }
+
+    /// R24: the payer of a manual/interactive turn is the manual initiator's
+    /// personal account, even when the session owner differs and the executor
+    /// is a bot. Only work nobody in particular sent falls back to the owner.
+    pub(super) fn manual_payer(
+        session: &AgentSession,
+        actor: Option<&RoxUserIdStr<'static>>,
+    ) -> Result<RoxUserIdStr<'static>> {
+        if let Some(actor) = actor {
+            return Ok(actor.clone());
+        }
+        Ok(session.owner_user()?.clone())
+    }
+
+    /// Admit `bot`'s work against `payer`'s allowance, unless the agent runs
+    /// on its own usable key (looked up in the session owner's scope): keyed
+    /// work never touches any Rox allowance.
+    async fn admit_as(
+        &self,
+        bot: BotId,
+        key_scope: &RoxUserIdStr<'_>,
+        payer: &RoxUserIdStr<'_>,
+    ) -> Result<()> {
+        let provider = self
+            .funding
+            .key_provider(Some(bot.as_uuid()), key_scope)
+            .await
+            .map_err(|_| HarnessError::Admission(AiAdmissionError::Unavailable))?;
+        if provider.is_some() {
+            return Ok(());
+        }
+        self.funding
+            .admit(Some(bot.as_uuid()), payer, AiFeature::AgentSession)
+            .await?;
+        Ok(())
+    }
+
+    /// Admit one manual/interactive turn: the initiator pays (R24).
+    pub(super) async fn admit_manual(
+        &self,
+        session: &AgentSession,
+        actor: Option<&RoxUserIdStr<'static>>,
+    ) -> Result<()> {
+        let kind = AgentKind::for_session(session.bot_id, &session.harness)?;
+        if !rox_funded(kind) {
+            return Ok(());
+        }
+        let payer = Self::manual_payer(session, actor)?;
+        let key_scope = session.owner_user()?;
+        self.admit_as(session.bot_id, key_scope, &payer).await
+    }
+
+    /// Admit one background turn: the confirmed sponsorship's payer, verified
+    /// against the immutable terms version and the active membership
+    /// generation (R25, R26). Without a gate the legacy owner admission
+    /// applies; production composition must set one via
+    /// [`AgentHarnessService::with_background_gate`].
+    pub(super) async fn admit_background(
+        &self,
+        session: &AgentSession,
+        routine_id: Uuid,
+    ) -> Result<()> {
+        let kind = AgentKind::for_session(session.bot_id, &session.harness)?;
+        if !rox_funded(kind) {
+            return Ok(());
+        }
+        let Some(gate) = self.background_gate.as_ref() else {
+            return self.admit_session(session).await;
+        };
+        let owner = session.owner_user()?.clone();
+        let grant = gate
+            .authorize_background(routine_id, &owner)
+            .await
+            .map_err(HarnessError::Admission)?;
+        self.admit_as(session.bot_id, &owner, &grant.payer).await
+    }
+
+    /// Admit one queued or arriving turn under its execution identity:
+    /// background work via its sponsorship grant, manual work via its
+    /// initiator (R24-R26).
+    pub(super) async fn admit_entry(
+        &self,
+        session: &AgentSession,
+        actor: Option<&RoxUserIdStr<'static>>,
+        context: Option<&TriggerContext>,
+    ) -> Result<()> {
+        if let Some(routine_id) = Self::background_routine_id(context) {
+            return self.admit_background(session, routine_id).await;
+        }
+        self.admit_manual(session, actor).await
+    }
+
+    /// Admit one session's turn under an explicit execution identity: the
+    /// arriving or queued command's actor and trigger context.
+    pub(super) async fn admit_session_id_as(
+        &self,
+        session_id: AgentSessionId,
+        actor: Option<&RoxUserIdStr<'static>>,
+        context: Option<&TriggerContext>,
+    ) -> Result<()> {
+        let session = self.sessions.get_session(session_id).await?;
+        self.admit_entry(&session, actor, context).await
+    }
+
     /// Admit Macro-funded agent work for `owner`: through [`SessionFunding`],
     /// so an agent on its own usable key never spends the allowance.
     ///
@@ -203,17 +358,30 @@ where
         Ok(())
     }
 
-    pub(super) async fn admit_session_id(&self, session_id: AgentSessionId) -> Result<()> {
-        self.admit_session(&self.sessions.get_session(session_id).await?)
-            .await
-    }
-
     /// Check waiting work without consuming it. Unavailability leaves it for
     /// the next ordinary queue-driving event, not an immediate retry loop.
+    /// Every waiting entry is re-checked under its own execution identity:
+    /// manual entries against their initiator (R24), background entries
+    /// against the confirmed sponsorship plus the active membership
+    /// generation (R25, R26).
     pub(super) async fn revalidate_queue(&self, session_id: AgentSessionId) -> Result<()> {
-        if let Err(error) = self.admit_session_id(session_id).await {
-            self.reject_waiting_on_denial(session_id, &error).await?;
-            return Err(error);
+        let session = self.sessions.get_session(session_id).await?;
+        let waiting = self.queues.snapshot(session_id);
+        if waiting.is_empty() {
+            if let Err(error) = self.admit_session(&session).await {
+                self.reject_waiting_on_denial(session_id, &error).await?;
+                return Err(error);
+            }
+            return Ok(());
+        }
+        for entry in &waiting {
+            if let Err(error) = self
+                .admit_entry(&session, entry.actor.as_ref(), entry.context.as_ref())
+                .await
+            {
+                self.reject_waiting_on_denial(session_id, &error).await?;
+                return Err(error);
+            }
         }
         Ok(())
     }

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CalendarBlank from '@icon/system/regular/calendar-blank.svg';
 import { AvailabilityFieldRow } from './availability-field-row';
 import { TextInput } from './fields';
@@ -10,8 +11,8 @@ export function AvailabilityScheduleTitle(props: {
   return (
     <AvailabilityFieldRow icon={<CalendarBlank />} align="center">
       <TextInput
-        aria-label="Schedule name"
-        placeholder="Schedule name"
+        aria-label={t('scheduling.scheduleName')}
+        placeholder={t('scheduling.scheduleName')}
         class="h-auto min-w-0 rounded-md border-transparent bg-transparent px-0 py-0.5 text-2xl font-semibold shadow-none focus-visible:border-transparent"
         required
         maxLength={100}

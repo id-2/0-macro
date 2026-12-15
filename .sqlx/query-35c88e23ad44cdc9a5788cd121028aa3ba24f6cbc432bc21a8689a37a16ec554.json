@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM team_storage_contributions WHERE team_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "35c88e23ad44cdc9a5788cd121028aa3ba24f6cbc432bc21a8689a37a16ec554"
+}

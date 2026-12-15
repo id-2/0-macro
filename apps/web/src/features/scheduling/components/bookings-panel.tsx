@@ -1,9 +1,22 @@
+import { type TranslationKey, t } from '@app/lib/i18n';
 import Calendar from '@icon/system/regular/calendar-blank.svg';
 import { Button, Tabs } from '@ui';
 import { For, Show } from 'solid-js';
 import type { BookingDateGroup, BookingTab } from '../core/booking-list';
 import type { Booking, SchedulingMember } from '../core/types';
 import { BookingCard } from './booking-card';
+
+const BOOKING_TAB_KEYS: Record<BookingTab, TranslationKey> = {
+  Upcoming: 'scheduling.bookingTabUpcoming',
+  Unconfirmed: 'scheduling.bookingTabUnconfirmed',
+  Past: 'scheduling.bookingTabPast',
+  Cancelled: 'scheduling.bookingTabCancelled',
+  'Needs attention': 'scheduling.bookingTabNeedsAttention',
+};
+
+function bookingTabLabel(tab: BookingTab): string {
+  return t(BOOKING_TAB_KEYS[tab]);
+}
 
 export function BookingsPanel(props: {
   hideTabs?: boolean;
@@ -44,8 +57,7 @@ export function BookingsPanel(props: {
       </Show>
       <Show when={props.tab === 'Needs attention'}>
         <p class="text-sm text-ink-muted">
-          These bookings are awaiting calendar synchronization or need help.
-          They are not confirmed meetings.
+          {t('scheduling.needsAttentionBanner')}
         </p>
       </Show>
       <For
@@ -56,27 +68,29 @@ export function BookingsPanel(props: {
               <Calendar aria-hidden="true" class="size-7 text-ink-muted" />
               <h2 class="text-sm font-medium">
                 {filtered()
-                  ? 'No matching bookings'
+                  ? t('scheduling.noMatchingBookings')
                   : props.tab === 'Needs attention'
-                    ? 'No bookings need attention'
-                    : `No ${props.tab.toLowerCase()} bookings`}
+                    ? t('scheduling.noNeedsAttentionBookings')
+                    : t('scheduling.noBookingsInTab', {
+                        tab: bookingTabLabel(props.tab).toLocaleLowerCase(),
+                      })}
               </h2>
               <p class="max-w-sm text-sm text-ink-muted">
                 {filtered()
-                  ? 'Try another name, email, or booking link.'
+                  ? t('scheduling.tryAnotherBookingSearch')
                   : props.tab === 'Upcoming'
-                    ? 'Meetings booked through your links will appear here.'
+                    ? t('scheduling.upcomingBookingsEmpty')
                     : props.tab === 'Unconfirmed'
-                      ? 'Booking requests that need approval will appear here.'
+                      ? t('scheduling.unconfirmedBookingsEmpty')
                       : props.tab === 'Past'
-                        ? 'Your previous meetings will appear here after they end.'
+                        ? t('scheduling.pastBookingsEmpty')
                         : props.tab === 'Cancelled'
-                          ? 'Cancelled and declined bookings will appear here.'
-                          : 'Your bookings are up to date.'}
+                          ? t('scheduling.cancelledBookingsEmpty')
+                          : t('scheduling.bookingsUpToDate')}
               </p>
               <Show when={filtered()}>
                 <Button variant="ghost" size="md" onClick={props.onClear}>
-                  Clear filters
+                  {t('scheduling.clearFilters')}
                 </Button>
               </Show>
             </div>
@@ -122,8 +136,10 @@ export function BookingsPanel(props: {
       </For>
       <Show when={!props.loading && !props.error}>
         <p class="px-2 text-xs text-ink-muted">
-          {props.count} {props.count === 1 ? 'booking' : 'bookings'} · Times
-          shown in {props.timeZone.replaceAll('_', ' ')}
+          {t('scheduling.bookingsShownInZone', {
+            count: props.count,
+            zone: props.timeZone.replaceAll('_', ' '),
+          })}
         </p>
       </Show>
     </div>
@@ -138,10 +154,10 @@ export function BookingStatusTabs(props: {
   return (
     <div class="-m-1 max-w-full overflow-x-auto p-1 [scrollbar-width:none]">
       <Tabs
-        aria-label="Booking status"
+        aria-label={t('scheduling.bookingStatusLabel')}
         options={props.tabs.map((tab) => ({
           value: tab.value,
-          label: tab.value,
+          label: bookingTabLabel(tab.value),
           count: tab.count,
         }))}
         value={props.tab}

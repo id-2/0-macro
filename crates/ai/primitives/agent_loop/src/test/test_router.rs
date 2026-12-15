@@ -161,6 +161,94 @@ fn rox_provider_routes_to_chat_completions() {
     assert_eq!(routed.model_name(), "rox-r1-max");
 }
 
+/// A metered router, like production: personal keys rebuild metered
+/// clients, so BYOK usage skips both Rox balances.
+fn metered_test_router() -> ModelRouter<crate::model::metering_http::MeteredHttpClient> {
+    use crate::model::metering::WireProtocol;
+    use crate::model::metering_http::MeteredHttpClient;
+    use rig_core::http_client::ReqwestClient;
+    let http = ReqwestClient::builder().build().unwrap();
+    let anthropic = anthropic::Client::builder()
+        .api_key("sk-ant-test-key")
+        .http_client(AnthropicPromptLayout::new(MeteredHttpClient::new(
+            http.clone(),
+            "anthropic",
+            WireProtocol::Anthropic,
+        )))
+        .build()
+        .unwrap();
+    let openai = openai::Client::builder()
+        .api_key("sk-test-key")
+        .http_client(MeteredHttpClient::new(
+            http.clone(),
+            "openai",
+            WireProtocol::Responses,
+        ))
+        .build()
+        .unwrap();
+    ModelRouter::new(anthropic, openai)
+}
+
+#[test]
+fn personal_keys_rekey_compatible_gateways_without_shared_fallback() {
+    let router = metered_test_router()
+        .with_openai_provider("fireworks", "https://api.fireworks.ai/inference/v1", "sk-test-fw")
+        .unwrap()
+        .with_openai_provider("rox", "https://api.rox.one/v1", "sk-test-rox")
+        .unwrap();
+
+    for (provider, model) in [
+        ("fireworks", "fireworks/kimi-k3"),
+        ("rox", "rox/rox-r1-max"),
+    ] {
+        let rekeyed = router
+            .with_provider_api_key(provider, "personal-key-for-test")
+            .unwrap();
+        let routed = rekeyed.route(model).unwrap();
+        assert!(matches!(routed, RoutedModel::OpenAiChatCompletions(_)));
+        assert_eq!(routed.provider(), provider);
+    }
+
+    // Unknown compatible providers stay unknown rather than guessing a URL.
+    assert!(matches!(
+        router.with_provider_api_key("unknown-provider", "personal-key"),
+        Err(AgentError::UnknownModel(_))
+    ));
+}
+
+#[test]
+fn missing_personal_keys_fail_closed_without_shared_key_fallback() {
+    let router = metered_test_router();
+    for provider in ["anthropic", "openai", "fireworks", "rox"] {
+        assert!(
+            router.with_provider_api_key(provider, "").is_err(),
+            "blank key for {provider} must fail closed"
+        );
+        assert!(
+            router.with_provider_api_key(provider, "   ").is_err(),
+            "whitespace key for {provider} must fail closed"
+        );
+    }
+}
+
+#[test]
+fn migrated_accounts_forbid_shared_key_fallback_routes() {
+    let rox_client = openai::CompletionsClient::builder()
+        .api_key("test-rox-key")
+        .base_url("https://api.rox.one/v1")
+        .build()
+        .unwrap();
+    let router = test_router()
+        .with_openai_client("rox", rox_client)
+        .with_rox_fallback(true)
+        .without_shared_fallback();
+    // No quiet reroute: external models route natively again.
+    assert!(matches!(
+        router.route(&PredefinedModel::Fast.to_string()).unwrap(),
+        RoutedModel::Anthropic(_)
+    ));
+}
+
 #[test]
 fn google_provider_routes_to_native_gemini() {
     let router = test_router().with_gemini_client(

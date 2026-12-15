@@ -426,6 +426,10 @@ pub struct ModelRouter<H = ReqwestClient> {
     /// Builds the shared Gemini client again for one turn's signature replay.
     gemini_replay: Option<GeminiReplayClient<H>>,
     openai_compatible: HashMap<String, Arc<openai::CompletionsClient<H>>>,
+    /// Base URLs the compatible providers were registered with, so a
+    /// personal key can rebuild one provider's client without the
+    /// deployment's shared key.
+    compatible_bases: HashMap<String, String>,
     /// Route Anthropic / fallback requests to `rox/rox-r1-max` when the
     /// deployment uses `ROX_API_KEY` without a live `ANTHROPIC_API_KEY`.
     prefer_rox_fallback: bool,
@@ -454,6 +458,7 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
             gemini_4_models: &[],
             gemini_replay: None,
             openai_compatible: HashMap::new(),
+            compatible_bases: HashMap::new(),
             prefer_rox_fallback: false,
             rox_fallback_providers: HashSet::new(),
         }
@@ -683,6 +688,17 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
         self
     }
 
+    /// Forbid unaccounted shared-key fallback routes (R27): migrated
+    /// accounts must not silently ride the deployment's `ROX_API_KEY` when
+    /// their own provider key is missing or unusable. Afterwards an
+    /// unroutable model is an error, never a quiet reroute to
+    /// `rox/rox-r1-max`.
+    pub fn without_shared_fallback(mut self) -> Self {
+        self.prefer_rox_fallback = false;
+        self.rox_fallback_providers.clear();
+        self
+    }
+
     /// Enable or disable routing external-provider and fallback requests to
     /// `rox/rox-r1-max` when a `rox` OpenAI-compatible client is registered.
     #[allow(dead_code)]
@@ -707,14 +723,48 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
 }
 
 impl ModelRouter<MeteredHttpClient> {
+    /// Fail closed on a missing personal key: without it there is no
+    /// provider to bind, and the turn must not silently fall back to the
+    /// deployment's shared key (R27).
+    fn require_personal_key(provider: &str, api_key: &str) -> Result<(), AgentError> {
+        if api_key.trim().is_empty() {
+            return Err(anyhow::anyhow!(
+                "missing personal API key for provider `{provider}`: refusing without shared-key fallback"
+            )
+            .into());
+        }
+        Ok(())
+    }
+
+    /// The base URL a personal key for `provider` authenticates against: the
+    /// registered one, else the provider's canonical gateway. Unknown
+    /// providers stay unknown rather than guessing a URL.
+    fn compatible_base(&self, provider: &str) -> Result<String, AgentError> {
+        if let Some(base) = self.compatible_bases.get(provider) {
+            return Ok(base.clone());
+        }
+        match provider {
+            FIREWORKS_PROVIDER => Ok(FIREWORKS_BASE_URL.to_owned()),
+            CEREBRAS_PROVIDER => Ok(CEREBRAS_BASE_URL.to_owned()),
+            GROQ_PROVIDER => Ok(GROQ_DEFAULT_BASE_URL.to_owned()),
+            ROX_PROVIDER => Ok(ROX_DEFAULT_BASE_URL.to_owned()),
+            _ => Err(AgentError::UnknownModel(provider.to_owned())),
+        }
+    }
+
     /// This router with `provider`'s client authenticating with `api_key`
     /// instead of the deployment's key, for a turn an agent's own key pays for.
     ///
-    /// Only the native Anthropic and OpenAI clients can be rekeyed; any other
-    /// provider is [`AgentError::UnknownModel`]. The rebuilt client keeps its
-    /// own plain copy of the key as a header value, so drop the router with
-    /// the turn that needed it.
+    /// Native Anthropic and OpenAI clients are rekeyed in place; compatible
+    /// gateways (Fireworks, Rox, and every other registered OpenAI-compatible
+    /// provider) get a rebuilt client against the provider's own base URL, so
+    /// a personal key works even where the deployment configured none. The
+    /// rebuilt client is marked with the agent's key, so BYOK usage skips
+    /// both Rox balances; a missing key fails closed without falling back to
+    /// any shared key. The rebuilt router keeps its own plain copy of the key
+    /// as a header value, so drop the router with the turn that needed it.
     pub fn with_provider_api_key(&self, provider: &str, api_key: &str) -> Result<Self, AgentError> {
+        Self::require_personal_key(provider, api_key)?;
         let http = ReqwestClient::builder()
             .retry(reqwest::retry::never())
             .redirect(reqwest::redirect::Policy::none())
@@ -755,7 +805,29 @@ impl ModelRouter<MeteredHttpClient> {
                         .build()?,
                 );
             }
-            other => return Err(AgentError::UnknownModel(other.to_owned())),
+            other => {
+                // A compatible gateway (Fireworks, Rox, or any registered
+                // OpenAI-compatible provider): rebuild its client against
+                // its own base URL with the personal key. Marked with the
+                // agent's key, so BYOK usage skips both Rox balances; a
+                // personal key for an unregistered unknown provider stays
+                // an error rather than a shared-key fallback.
+                let base = self.compatible_base(other)?;
+                let client = openai::CompletionsClient::builder()
+                    .api_key(api_key)
+                    .base_url(&base)
+                    .http_client(
+                        MeteredHttpClient::new(http, other.to_owned(), WireProtocol::ChatCompletions)
+                            .with_agent_api_key(),
+                    )
+                    .build()?;
+                router.openai_compatible.insert(
+                    other.to_owned(),
+                    Arc::new(client),
+                );
+                router.compatible_bases.insert(other.to_owned(), base);
+                router.rox_fallback_providers.remove(other);
+            }
         }
         Ok(router)
     }
@@ -789,7 +861,11 @@ impl ModelRouter<MeteredHttpClient> {
                 WireProtocol::ChatCompletions,
             ))
             .build()?;
-        Ok(self.with_openai_client(provider, client))
+        let mut router = self.with_openai_client(provider.clone(), client);
+        router
+            .compatible_bases
+            .insert(provider, base_url.to_owned());
+        Ok(router)
     }
 }
 

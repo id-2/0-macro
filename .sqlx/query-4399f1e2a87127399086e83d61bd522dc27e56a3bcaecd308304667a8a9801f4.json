@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO accounts(id,status) VALUES ($1,'active')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4399f1e2a87127399086e83d61bd522dc27e56a3bcaecd308304667a8a9801f4"
+}

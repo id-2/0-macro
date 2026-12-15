@@ -21,6 +21,8 @@ import {
   type SerializedLexicalNode,
 } from 'lexical';
 
+import { $receiveWorkspace } from './workspace-state';
+
 type NodeWithChildren = {
   children: SerializedLexicalNode[];
 } & SerializedLexicalNode;
@@ -168,6 +170,7 @@ export function $reconcileLexicalState(
   };
   indexNodesById(oldRoot, reconcile.oldNodes);
 
+  $receiveWorkspace(newRoot.$);
   $applyChildren(reconcile, oldRoot, newRoot);
 
   $restoreDraftCommentMarks(drafts);

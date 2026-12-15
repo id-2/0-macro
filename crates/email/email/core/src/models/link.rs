@@ -120,9 +120,21 @@ pub enum EmailSyncStatus {
     Removing,
 }
 
+impl From<email_types::service::link::UserProvider> for UserProvider {
+    fn from(provider: email_types::service::link::UserProvider) -> Self {
+        match provider {
+            email_types::service::link::UserProvider::Gmail => Self::Gmail,
+            email_types::service::link::UserProvider::Outlook => Self::Outlook,
+            email_types::service::link::UserProvider::Rox => Self::Rox,
+            email_types::service::link::UserProvider::Imap => Self::Imap,
+        }
+    }
+}
+
 impl EmailSyncStatus {
     /// Derive the user-facing state from persisted synchronization facts.
     pub fn derive(
+        provider: UserProvider,
         removing: bool,
         is_sync_active: bool,
         needs_reauth: bool,
@@ -131,6 +143,12 @@ impl EmailSyncStatus {
     ) -> Self {
         if removing {
             return Self::Removing;
+        }
+
+        // First-party Rox mailboxes receive inbound push and send directly without
+        // provider sync workers, so `is_sync_active = false` never reads inactive.
+        if provider == UserProvider::Rox {
+            return Self::UpToDate;
         }
 
         if !is_sync_active {
@@ -262,6 +280,7 @@ impl UserEmailLink {
             provider: details.provider,
             is_sync_active: details.is_sync_active,
             sync_status: EmailSyncStatus::derive(
+                details.provider,
                 details.removing,
                 details.is_sync_active,
                 details.needs_reauth,

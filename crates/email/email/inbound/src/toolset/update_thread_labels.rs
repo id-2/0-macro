@@ -233,10 +233,12 @@ where
         };
         let label_id = label.id;
 
-        // Report spam and Not spam move a Gmail thread between the inbox and
-        // Spam, as Gmail's own buttons do; the SPAM label alone would leave
+        // Report spam and Not spam move a Gmail or first-party Rox thread
+        // between the inbox and Spam; the SPAM label alone would leave
         // reported mail in the inbox and rescued mail archived.
-        if link.provider == UserProvider::Gmail && label.provider_label_id == system_labels::SPAM {
+        if matches!(link.provider, UserProvider::Gmail | UserProvider::Rox)
+            && label.provider_label_id == system_labels::SPAM
+        {
             let changed = service_context
                 .service
                 .change_thread_mailbox_state(

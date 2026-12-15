@@ -165,9 +165,13 @@ In a terminal it stays attached with hotkeys. Without one (an agent's shell, a p
 CI), it runs in the background and returns once the stack is ready. See
 [Run without a terminal](#run-without-a-terminal).
 
-The reverse proxy is HTTPS at `https://localhost:8090` (or the instance's proxy port) using a generated machine certificate signed by the checked-in development CA. Trust `infra/local/certs/ca.pem` once so the browser accepts it; see that directory's README. Local Caddy also reflects any `Origin` (wildcard CORS) so `https://` and `*.localhost` frontends can call the proxy.
+The reverse proxy is HTTPS at `https://localhost:8090` (or the instance's proxy port) using a generated machine certificate signed by the checked-in development CA. Trust `infra/local/certs/ca.pem` once so the browser accepts it; see that directory's README. For requests addressed to `localhost`, `*.localhost`, `127.0.0.1`, or `::1`, local Caddy reflects the browser's `Origin` with credentials and answers preflight locally. This lets development frontends call the loopback proxy from another origin. Requests addressed to a public, Tailscale, or tunnel hostname keep each upstream service's CORS policy instead. A frontend served from the same proxy origin needs no CORS exception; a separate frontend origin must be allowed by the service. Preserve the external `Host` when forwarding a public hostname to this proxy.
 For document sync, local Caddy normalizes the upstream `Origin` to the worker's
-accepted localhost origin so HTTPS machine hostnames can open WebSockets.
+accepted localhost origin only for loopback request hosts or when the browser's
+origin matches the proxy's scheme, hostname and port. This keeps same-origin
+HTTPS machine and Tailscale WebSockets working. Public cross-origin requests
+retain their original `Origin` for the worker's allowlist, including native
+Tauri clients; the proxy does not normalize an unrelated public origin.
 Sync's local Durable Object, KV, R2 and D1 state lives in the Compose `sync_state`
 volume so replacing its container preserves document content. When upgrading an
 existing stack without that mount, stop sync and copy `/app/.wrangler/state` into

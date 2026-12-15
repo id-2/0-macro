@@ -51,6 +51,8 @@ use crate::{
     service::{
         activation::record_team_created_outbox_in_tx,
         inference_keys::validate_app_header_not_inference_key,
+        owner_change::ChangeError,
+        owner_membership,
         webauthn::{self, WebAuthnError},
     },
 };
@@ -488,6 +490,10 @@ pub enum InferenceKeySummary {
 #[serde(rename_all = "camelCase")]
 pub struct OverviewSnapshot {
     pub account_id: String,
+    pub plan_tier: String,
+    pub plan_source: String,
+    pub plan_expires_at: Option<DateTime<Utc>>,
+    pub subscription_tier: String,
     pub display_name: String,
     pub handle: String,
     pub rox_email: String,
@@ -1007,19 +1013,20 @@ async fn load_overview_snapshot(
     db: &PgPool,
     caller: &AuthenticatedAccount,
 ) -> Result<OverviewSnapshot, CabinetError> {
-    let account_row = sqlx::query("SELECT status, plan_tier FROM accounts WHERE id = $1")
-        .bind(caller.account_id)
-        .fetch_optional(db)
-        .await
-        .map_err(|err| CabinetError::internal("failed to load account", err))?
-        .ok_or_else(|| CabinetError::not_found("account_not_found", "account not found"))?;
+    let account_row = sqlx::query!(
+        r#"SELECT a.status, e.plan_tier AS "plan_tier!", e.source AS "source!",
+                  e.expires_at AS "expires_at?", e.subscription_tier AS "subscription_tier!"
+           FROM accounts a JOIN LATERAL owner_effective_entitlement(a.id, now()) e ON true
+           WHERE a.id = $1"#,
+        caller.account_id,
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|err| CabinetError::internal("failed to load account", err))?
+    .ok_or_else(|| CabinetError::not_found("account_not_found", "account not found"))?;
 
-    let account_status: String = account_row
-        .try_get("status")
-        .map_err(|err| CabinetError::internal("invalid account row", err))?;
-    let plan_tier: String = account_row
-        .try_get("plan_tier")
-        .map_err(|err| CabinetError::internal("invalid account row", err))?;
+    let account_status = account_row.status;
+    let plan_tier = account_row.plan_tier;
 
     let handle = load_account_handle(db, caller.account_id).await?;
     let rox_email = if handle.is_empty() {
@@ -1125,6 +1132,10 @@ async fn load_overview_snapshot(
 
     Ok(OverviewSnapshot {
         account_id: caller.account_id.to_string(),
+        plan_tier,
+        plan_source: account_row.source,
+        plan_expires_at: account_row.expires_at,
+        subscription_tier: account_row.subscription_tier,
         display_name,
         handle,
         rox_email,
@@ -2662,8 +2673,10 @@ async fn load_storage_snapshot(
 
     let plan_is_pilot = match known_plan_tier {
         Some(tier) => tier == "rox_pilot",
-        None => sqlx::query_scalar::<_, String>("SELECT plan_tier FROM accounts WHERE id = $1")
-            .bind(caller.account_id)
+        None => sqlx::query_scalar!(
+            r#"SELECT plan_tier AS "plan_tier!" FROM owner_effective_entitlement($1, now())"#,
+            caller.account_id,
+        )
             .fetch_optional(db)
             .await
             .map_err(|err| CabinetError::internal("failed to read plan_tier", err))?
@@ -2728,8 +2741,8 @@ async fn resolve_caller_active_team_id(
     .map_err(|err| CabinetError::internal("failed to resolve active team", err))
 }
 
-async fn resolve_caller_team_role(
-    db: &PgPool,
+async fn resolve_caller_team_role<'e>(
+    db: impl sqlx::PgExecutor<'e>,
     caller: &AuthenticatedAccount,
     team_id: Uuid,
 ) -> Result<Option<TeamViewerRole>, CabinetError> {
@@ -3252,21 +3265,48 @@ where
         }
     };
 
-    let viewer_role = match resolve_caller_team_role(&state.db, &caller, team_id).await {
-        Ok(Some(role)) if role.is_admin() => role,
-        Ok(_) => {
-            return CabinetError::forbidden(
-                "admin_required",
-                "only team owners and admins can review join applications",
-            )
-            .into_response();
-        }
-        Err(err) => return err.into_response(),
+    let admin_required = || {
+        CabinetError::forbidden(
+            "admin_required",
+            "only team owners and admins can review join applications",
+        )
+        .into_response()
     };
+    // Do not let non-members take another team's billing or row lock.
+    match resolve_caller_team_role(&state.db, &caller, team_id).await {
+        Ok(Some(role)) if role.is_admin() => {}
+        Ok(_) => return admin_required(),
+        Err(err) => return err.into_response(),
+    }
 
     let mut tx = match state.db.begin().await {
         Ok(tx) => tx,
         Err(err) => return CabinetError::internal("failed to begin tx", err).into_response(),
+    };
+    if matches!(body.decision, ApplicationDecision::Approve)
+        && let Err(err) = owner_membership::lock_billing(&mut tx, team_id).await
+    {
+        return CabinetError::internal("failed to lock team billing", err).into_response();
+    }
+    // The owner command locks the parent before any application. Use a fresh
+    // statement for authorization after any archive/transfer/role edit commits.
+    match sqlx::query_scalar::<_, Uuid>(
+        "/* cabinet application review */ SELECT id FROM team WHERE id=$1 AND archived_at IS NULL FOR UPDATE",
+    )
+    .bind(team_id)
+    .fetch_optional(&mut *tx)
+    .await
+    {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return CabinetError::not_found("team_not_found", "team not found").into_response();
+        }
+        Err(err) => return CabinetError::internal("failed to lock team", err).into_response(),
+    }
+    let viewer_role = match resolve_caller_team_role(&mut *tx, &caller, team_id).await {
+        Ok(Some(role)) if role.is_admin() => role,
+        Ok(_) => return admin_required(),
+        Err(err) => return err.into_response(),
     };
 
     let app_row = match sqlx::query(
@@ -3312,6 +3352,24 @@ where
 
     match body.decision {
         ApplicationDecision::Approve => {
+            match owner_membership::require_local_seats(&mut tx, team_id).await {
+                Ok(()) => {}
+                Err(ChangeError::Conflict) => {
+                    return CabinetError::conflict(
+                        "coordinated_billing_required",
+                        "team seats must be changed through team billing",
+                    )
+                    .into_response();
+                }
+                Err(ChangeError::Database(error)) if owner_membership::lock_busy(&error) => {
+                    return CabinetError::conflict("team_busy", "team is being updated")
+                        .into_response();
+                }
+                Err(error) => {
+                    return CabinetError::internal("failed to check team billing", error)
+                        .into_response();
+                }
+            }
             let applicant_user_id = match sqlx::query_scalar::<_, String>(
                 r#"
                 SELECT user_profile_id
@@ -3374,6 +3432,13 @@ where
             .execute(&mut *tx)
             .await
             {
+                if err.as_database_error().is_some_and(|db| db.is_unique_violation()) {
+                    return CabinetError::conflict(
+                        "applicant_already_in_team",
+                        "applicant already belongs to another team",
+                    )
+                    .into_response();
+                }
                 return CabinetError::internal("failed to create member row", err).into_response();
             }
 
@@ -4344,6 +4409,35 @@ mod tests {
         bob.cleanup(&pool).await;
     }
 
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn owner_directory_grant_changes_overview_but_not_subscription(pool: PgPool) {
+        let alice = AccountFixture::seed(&pool, "grant").await;
+        let caller = AuthenticatedAccount {
+            account_id: alice.account_id,
+            user_id: alice.user_id,
+            email: alice.email,
+        };
+        let mut tx = pool.begin().await.unwrap();
+        crate::service::owner_directory::execute(
+            &mut tx,
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            &serde_json::json!({
+                "action":"assign", "account_id":caller.account_id, "plan_tier":"premium",
+                "starts_at":Utc::now() - chrono::Duration::hours(1),
+                "ends_at":Utc::now() + chrono::Duration::days(1),
+            }),
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+        let snapshot = load_overview_snapshot(&pool, &caller).await.unwrap();
+        assert_eq!(snapshot.plan_tier, "premium");
+        assert_eq!(snapshot.plan_source, "manual");
+        assert_eq!(snapshot.subscription_tier, "rox_pilot");
+        assert!(snapshot.plan_expires_at.is_some());
+    }
+
     #[tokio::test]
     async fn profile_overview_provisioning_retry_mail_and_storage_match_api_schema() {
         let Some(pool) = connect_test_db().await else {
@@ -4444,6 +4538,10 @@ mod tests {
         assert!(ov_val.get("delayNotice").is_some());
         let ov: OverviewSnapshot = serde_json::from_value(ov_val).unwrap();
         assert_eq!(ov.passkey_count, 1);
+        assert_eq!(ov.plan_tier, "rox_pilot");
+        assert_eq!(ov.plan_source, "account");
+        assert_eq!(ov.subscription_tier, "rox_pilot");
+        assert!(ov.plan_expires_at.is_none());
         assert_eq!(ov.storage.quota_bytes, PERSONAL_QUOTA_BYTES);
 
         // Dry-run retry MUST NOT mutate provisioning_operations.
@@ -4692,6 +4790,61 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(member_approve.status(), StatusCode::FORBIDDEN);
+
+        // A queued approval must not hold the application row, and must see
+        // authorization changes committed by the competing owner command.
+        let id = Uuid::parse_str(&team_id).unwrap();
+        sqlx::query("UPDATE team_user SET team_role='admin' WHERE team_id=$1 AND user_id=$2")
+            .bind(id)
+            .bind(&outsider.user_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let mut owner_review = pool.begin().await.unwrap();
+        sqlx::query("SELECT id FROM team WHERE id=$1 FOR UPDATE")
+            .bind(id)
+            .fetch_one(&mut *owner_review)
+            .await
+            .unwrap();
+        let waiting_approval = tokio::spawn(
+            app.clone().oneshot(
+                HttpRequest::post(format!("/account/teams/{team_id}/applications/{app_id}"))
+                    .header("authorization", "Bearer outsider")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({ "decision": "approve" }).to_string()))
+                    .unwrap(),
+            ),
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                if sqlx::query_scalar::<_, bool>(
+                    "SELECT EXISTS (SELECT FROM pg_stat_activity
+                     WHERE datname=current_database() AND wait_event_type='Lock'
+                       AND query LIKE '/* cabinet application review */%')",
+                ).fetch_one(&pool).await.unwrap() {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("approval should wait on the team, not the application");
+        sqlx::query("SELECT id FROM team_join_applications WHERE id=$1 FOR UPDATE NOWAIT")
+            .bind(app_id)
+            .fetch_one(&mut *owner_review)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE team_user SET team_role='member' WHERE team_id=$1 AND user_id=$2")
+            .bind(id)
+            .bind(&outsider.user_id)
+            .execute(&mut *owner_review)
+            .await
+            .unwrap();
+        owner_review.commit().await.unwrap();
+        assert_eq!(
+            waiting_approval.await.unwrap().unwrap().status(),
+            StatusCode::FORBIDDEN,
+        );
 
         // Owner approves application -> 200 and application removed from pending list.
         let owner_approve = app

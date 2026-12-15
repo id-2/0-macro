@@ -6,6 +6,10 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { Telemetry } from '@rox-one/observability';
 import type { ScheduledActionResponse } from '@service-scheduled-action/generated/schemas';
+import type {
+  ConfirmSponsorshipRequest,
+  RevokeSponsorshipRequest,
+} from '@service-scheduled-action/sponsorship';
 import { ResultAsync } from 'neverthrow';
 import type { Accessor } from 'solid-js';
 import { createMemo, createSignal, onCleanup, onMount } from 'solid-js';
@@ -38,12 +42,15 @@ import {
   invalidateSchedules,
   useChildrenQuery,
   useCodeUpgradesQuery,
+  useConfirmSponsorshipMutation,
   useCreateScheduleMutation,
   useDetachScheduleMutation,
+  useRevokeSponsorshipMutation,
   useRunScheduleNowMutation,
   useScheduleHistoryQuery,
   useSchedulesQuery,
   useSetScheduleEnabledMutation,
+  useSponsorshipQuery,
   useStopRoutineRunMutation,
   useSubRoutinesQuery,
   useUnusableItemsQuery,
@@ -151,6 +158,17 @@ export function createRoutineDetailSource(
   const upgrades = useCodeUpgradesQuery(id, () =>
     Boolean(raw() && raw()?.owner === userId())
   );
+  const sponsorship = useSponsorshipQuery(id, () =>
+    Boolean(raw() && raw()?.owner === userId())
+  );
+  const confirmSponsorshipMutation = useConfirmSponsorshipMutation({
+    onError: (error) =>
+      callbacks.onError('Failed to confirm payment sponsorship', error),
+  });
+  const revokeSponsorshipMutation = useRevokeSponsorshipMutation({
+    onError: (error) =>
+      callbacks.onError('Failed to revoke payment sponsorship', error),
+  });
   // Only a routine that picks an item can have one go missing.
   const unusable = useUnusableItemsQuery(id, () => {
     const current = raw();
@@ -260,6 +278,16 @@ export function createRoutineDetailSource(
       }
     },
     codeUpdatePending: approving,
+    sponsorship: () => (sponsorship.isSuccess ? sponsorship.data : undefined),
+    sponsorshipPending: () =>
+      confirmSponsorshipMutation.isPending ||
+      revokeSponsorshipMutation.isPending,
+    async confirmSponsorship(body: ConfirmSponsorshipRequest) {
+      await confirmSponsorshipMutation.mutateAsync({ scheduleId: id(), body });
+    },
+    async revokeSponsorship(body?: RevokeSponsorshipRequest) {
+      await revokeSponsorshipMutation.mutateAsync({ scheduleId: id(), body });
+    },
   };
 }
 

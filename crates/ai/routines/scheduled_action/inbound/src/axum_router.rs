@@ -28,6 +28,10 @@ use scheduled_action_core::models::{
     ScheduledAction, SpawnSubRoutine, SubRoutineKey,
 };
 use scheduled_action_core::ports::{SavedAction, ScheduledActionService};
+use scheduled_action_core::sponsorship::{
+    ConfirmSponsorshipRequest, RevokeSponsorshipRequest, SponsorshipDenied, SponsorshipPauseReason,
+    SponsorshipView,
+};
 use scheduled_action_core::target_validation::TargetValidationError;
 use scheduled_action_core::templates::TemplateInputError;
 use scheduled_action_core::usage::UsageRequestError;
@@ -274,6 +278,18 @@ where
         .route(
             "/scheduled-actions/spawn",
             post(spawn_sub_routine::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/sponsorship",
+            get(get_sponsorship::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/sponsorship/confirm",
+            post(confirm_sponsorship::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/sponsorship/revoke",
+            post(revoke_sponsorship::<S, Svc, Auth>),
         )
         .route("/scheduled-actions/catalog", get(catalog::<S, Svc, Auth>))
         .with_state(state)
@@ -986,6 +1002,146 @@ pub struct CatalogQuery {
 
 #[utoipa::path(
     get,
+    path = "/scheduled-actions/{id}/sponsorship",
+    tag = "scheduled actions",
+    operation_id = "get_scheduled_action_sponsorship",
+    params(("id" = String, Path, description = "ID of the scheduled action")),
+    responses(
+        (status = 200, body = SponsorshipView),
+        (status = 401, body = String),
+        (status = 403, body = String, description = "Only the responsible owner in their own session may view payment sponsorship"),
+        (status = 404, body = String),
+        (status = 500, body = String),
+    )
+)]
+pub async fn get_sponsorship<S, Svc, Auth>(
+    State(state): State<ScheduledActionRouterState<S, Svc, Auth>>,
+    ScheduledActionAccessExtractor {
+        entity_access_receipt,
+        ..
+    }: ScheduledActionAccessExtractor<OwnerAccessLevel, Svc, Auth>,
+    user: Result<
+        RoxAuthorizationExtractor<Auth, UserOrInternal>,
+        rox_authorization_inbound::RoxAuthorizationRejection,
+    >,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<SponsorshipView>, ScheduledActionApiError>
+where
+    S: ScheduledActionService + Send + Sync + 'static,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let view = state
+        .service
+        .view_sponsorship(
+            entity_access_receipt,
+            requester(user.as_ref().ok().map(|user| &user.authorization), &headers),
+        )
+        .await?;
+    Ok(Json(view))
+}
+
+#[utoipa::path(
+    post,
+    path = "/scheduled-actions/{id}/sponsorship/confirm",
+    tag = "scheduled actions",
+    operation_id = "confirm_scheduled_action_sponsorship",
+    params(("id" = String, Path, description = "ID of the scheduled action")),
+    request_body = ConfirmSponsorshipRequest,
+    responses(
+        (status = 200, body = SponsorshipView),
+        (status = 400, body = String, description = "Invalid ceiling or term"),
+        (status = 401, body = String),
+        (status = 402, body = SponsorshipErrorBody, description = "Responsible payer is unavailable"),
+        (status = 403, body = String, description = "Only the responsible owner in their own session may confirm payment sponsorship"),
+        (status = 404, body = String),
+        (status = 500, body = String),
+    )
+)]
+pub async fn confirm_sponsorship<S, Svc, Auth>(
+    State(state): State<ScheduledActionRouterState<S, Svc, Auth>>,
+    ScheduledActionAccessExtractor {
+        entity_access_receipt,
+        ..
+    }: ScheduledActionAccessExtractor<OwnerAccessLevel, Svc, Auth>,
+    user: Result<
+        RoxAuthorizationExtractor<Auth, UserOrInternal>,
+        rox_authorization_inbound::RoxAuthorizationRejection,
+    >,
+    headers: axum::http::HeaderMap,
+    body: Result<Json<ConfirmSponsorshipRequest>, JsonRejection>,
+) -> Result<Json<SponsorshipView>, ScheduledActionApiError>
+where
+    S: ScheduledActionService + Send + Sync + 'static,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let Json(req) = body.map_err(ScheduledActionApiError::InvalidRequest)?;
+    let view = state
+        .service
+        .confirm_sponsorship(
+            entity_access_receipt,
+            requester(user.as_ref().ok().map(|user| &user.authorization), &headers),
+            req,
+        )
+        .await?;
+    Ok(Json(view))
+}
+
+#[utoipa::path(
+    post,
+    path = "/scheduled-actions/{id}/sponsorship/revoke",
+    tag = "scheduled actions",
+    operation_id = "revoke_scheduled_action_sponsorship",
+    params(("id" = String, Path, description = "ID of the scheduled action")),
+    request_body = Option<RevokeSponsorshipRequest>,
+    responses(
+        (status = 200, body = SponsorshipView),
+        (status = 400, body = String),
+        (status = 401, body = String),
+        (status = 403, body = String, description = "Only the responsible owner in their own session may revoke payment sponsorship"),
+        (status = 404, body = String),
+        (status = 500, body = String),
+    )
+)]
+pub async fn revoke_sponsorship<S, Svc, Auth>(
+    State(state): State<ScheduledActionRouterState<S, Svc, Auth>>,
+    ScheduledActionAccessExtractor {
+        entity_access_receipt,
+        ..
+    }: ScheduledActionAccessExtractor<OwnerAccessLevel, Svc, Auth>,
+    user: Result<
+        RoxAuthorizationExtractor<Auth, UserOrInternal>,
+        rox_authorization_inbound::RoxAuthorizationRejection,
+    >,
+    headers: axum::http::HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Json<SponsorshipView>, ScheduledActionApiError>
+where
+    S: ScheduledActionService + Send + Sync + 'static,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let req = if body.is_empty() {
+        RevokeSponsorshipRequest::default()
+    } else {
+        serde_json::from_slice::<Option<RevokeSponsorshipRequest>>(&body)
+            .map_err(|error| ScheduledActionApiError::InvalidBody(error.to_string()))?
+            .unwrap_or_default()
+    };
+    let view = state
+        .service
+        .revoke_sponsorship(
+            entity_access_receipt,
+            requester(user.as_ref().ok().map(|user| &user.authorization), &headers),
+            req,
+        )
+        .await?;
+    Ok(Json(view))
+}
+
+#[utoipa::path(
+    get,
     path = "/scheduled-actions/catalog",
     tag = "scheduled actions",
     operation_id = "routine_catalog",
@@ -1011,6 +1167,7 @@ where
 
 pub enum ScheduledActionApiError {
     InvalidRequest(JsonRejection),
+    InvalidBody(String),
     Service(anyhow::Error),
 }
 
@@ -1039,6 +1196,16 @@ pub enum RoutineLimitCode {
     RoutineLimitReached,
 }
 
+/// Paid scheduled run or activation blocked due to missing, changed, or revoked sponsorship.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SponsorshipErrorBody {
+    /// Human-readable explanation.
+    pub error: String,
+    /// Structured reason paid execution is paused.
+    pub reason: SponsorshipPauseReason,
+}
+
 impl IntoResponse for ScheduledActionApiError {
     fn into_response(self) -> axum::response::Response {
         let error = match self {
@@ -1051,10 +1218,23 @@ impl IntoResponse for ScheduledActionApiError {
                 // The caller's own input, naming the field it rejected.
                 return (status, rejection.body_text()).into_response();
             }
+            Self::InvalidBody(message) => {
+                return (StatusCode::BAD_REQUEST, message).into_response();
+            }
             Self::Service(error) => error,
         };
         if let Some(admission) = error.downcast_ref::<AiAdmissionError>() {
             return (*admission).into_response();
+        }
+        if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
+            return (
+                StatusCode::PAYMENT_REQUIRED,
+                Json(SponsorshipErrorBody {
+                    error: denied.to_string(),
+                    reason: denied.reason,
+                }),
+            )
+                .into_response();
         }
         if let Some(policy) = error.downcast_ref::<ActionPolicyError>() {
             let status = match policy {
@@ -1070,13 +1250,23 @@ impl IntoResponse for ScheduledActionApiError {
                     )
                         .into_response();
                 }
+                ActionPolicyError::SponsorshipPaused(reason) => {
+                    return (
+                        StatusCode::PAYMENT_REQUIRED,
+                        Json(SponsorshipErrorBody {
+                            error: policy.to_string(),
+                            reason: *reason,
+                        }),
+                    )
+                        .into_response();
+                }
                 ActionPolicyError::NotFound => StatusCode::NOT_FOUND,
                 ActionPolicyError::UpdateConflict
                 | ActionPolicyError::TooManySubRoutines
                 | ActionPolicyError::UnreviewedRewrite => StatusCode::CONFLICT,
-                ActionPolicyError::NotSuggesting | ActionPolicyError::OwnerIdentityNeedsPerson => {
-                    StatusCode::FORBIDDEN
-                }
+                ActionPolicyError::NotSuggesting
+                | ActionPolicyError::OwnerIdentityNeedsPerson
+                | ActionPolicyError::SponsorshipSessionRequired => StatusCode::FORBIDDEN,
                 ActionPolicyError::NoFutureFirings
                 | ActionPolicyError::EventManagementDisabled
                 | ActionPolicyError::EmailLabelsDisabled
@@ -1093,7 +1283,8 @@ impl IntoResponse for ScheduledActionApiError {
                 | ActionPolicyError::InvalidSubRoutine { .. }
                 | ActionPolicyError::InvalidKey
                 | ActionPolicyError::NotSubRoutine
-                | ActionPolicyError::NulCharacter(_) => StatusCode::BAD_REQUEST,
+                | ActionPolicyError::NulCharacter(_)
+                | ActionPolicyError::InvalidSponsorshipTerms(_) => StatusCode::BAD_REQUEST,
             };
             return (status, policy.for_caller()).into_response();
         }

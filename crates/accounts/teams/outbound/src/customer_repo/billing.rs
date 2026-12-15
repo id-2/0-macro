@@ -228,12 +228,14 @@ impl CustomerRepositoryImpl {
         };
         let team_locks = lock_pool();
         let subscription_locks = lock_pool();
+        let admission_locks = lock_pool();
         Self {
             client: Arc::new(stripe_client),
             seat_prices,
             pool,
             team_locks,
             subscription_locks,
+            admission_locks,
         }
     }
 

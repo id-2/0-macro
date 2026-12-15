@@ -9,7 +9,7 @@ use axum::http::{
 };
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
-static ALLOWED_ORIGINS: [&str; 12] = [
+static ALLOWED_ORIGINS: [&str; 13] = [
     "http://localhost:5173",
     "https://dashboarddev.rox.one",
     "https://dashboard.rox.one",
@@ -19,6 +19,7 @@ static ALLOWED_ORIGINS: [&str; 12] = [
     "https://www.rox.one",
     "https://rox.one",
     "https://app.rox.one",
+    "https://tauri.localhost",
     "http://tauri.localhost",
     "tauri://localhost",
     "https://apollo-testing.rox.one",

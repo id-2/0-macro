@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT clock_timestamp() AS \"instant!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "instant!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0a173f1d6e1945c523e849da16f8e8e102c957defd57198a413cec18c4c9b627"
+}

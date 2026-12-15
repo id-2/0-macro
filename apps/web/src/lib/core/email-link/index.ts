@@ -521,7 +521,7 @@ export function useAddInboxFlow() {
         },
         options?.purpose
       ));
-    if (!provider) return;
+    if (!provider || provider === 'ROX') return;
     if (provider === 'IMAP')
       return connectingImap ?? connectImap(viewer, options);
     const addition = await plainAddition(provider, scopes, options);

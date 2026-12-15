@@ -44,6 +44,7 @@ mod login_code_email;
 mod logout;
 mod oauth;
 mod oauth2;
+mod owner;
 mod permissions;
 mod permissions_extractor;
 mod registration;
@@ -71,6 +72,7 @@ const GATEWAY_PATH_PREFIX: &str = "/auth";
 pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::Result<()> {
     let cors = rox_cors::cors_layer_with_headers(vec![
         HeaderName::from_static(ROX_REFRESH_TOKEN_HEADER),
+        HeaderName::from_static(owner::CSRF),
         // Click ids on the passwordless POST. A header that is not listed here
         // fails the cross-origin preflight and the sign-in never starts.
         HeaderName::from_static("x-macro-fbp"),
@@ -78,16 +80,7 @@ pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::R
     ]);
 
     let env = state.environment;
-    let correlation = agent_correlation_inbound::CorrelationState::new(
-        agent_correlation_outbound::PgCorrelationRepository(state.db.clone()),
-        state.jwt_args.clone(),
-    );
-
     let app = api_router(state)
-        .layer(axum::middleware::from_fn_with_state(
-            correlation,
-            agent_correlation_inbound::propagate,
-        ))
         .layer(RoxRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
         // The health router is attached here so we don't attach the logging middleware to it
         .merge(health::router())
@@ -216,6 +209,11 @@ fn gate_public_profiles_router(inner: Router, flags_override: Option<RoxAccountF
 }
 
 fn api_router(state: ApiContext) -> Router {
+    let correlation = agent_correlation_inbound::CorrelationState::new(
+        agent_correlation_outbound::PgCorrelationRepository(state.db.clone()),
+        state.jwt_args.clone(),
+    );
+    let owner_routes = owner::router(&state, correlation.clone());
     // `enterprise_router` applies its own state and returns a `Router`, so it is
     // built up front and merged into the stateful router once it is finished.
     let enterprise_router =
@@ -432,6 +430,12 @@ fn api_router(state: ApiContext) -> Router {
         .merge(public_profiles_router)
         .merge(inference_keys_router)
         .merge(inference_usage_router)
+        .layer(axum::middleware::from_fn_with_state(
+            correlation,
+            agent_correlation_inbound::propagate,
+        ))
+        // Owner routes wrap the same attribution check to audit its early rejections.
+        .merge(owner_routes)
 }
 
 #[cfg(test)]

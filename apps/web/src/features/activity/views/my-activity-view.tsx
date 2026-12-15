@@ -1,5 +1,6 @@
 import { useViewTabHotkeys, ViewSidebar } from '@app/components/view-shell';
 import { SoupSectionHeader } from '@app/features/next-soup/soup-view/section-header';
+import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { SplitHeaderLeft } from '@components/app/split-layout/components/SplitHeader';
 import {
@@ -176,7 +177,9 @@ export function MyActivityView(props: {
     <div class="@container/u-list flex size-full flex-col">
       <SplitHeaderLeft>
         <div class="flex items-center gap-3">
-          <ViewSidebar.Title caret={false}>Activity</ViewSidebar.Title>
+          <ViewSidebar.Title caret={false}>
+            {t('activity.title')}
+          </ViewSidebar.Title>
           <Show when={!isTouchDevice()}>
             <ActivityScopeTabs
               ref={setScopeTabs}

@@ -64,10 +64,15 @@ where
             .provider_id
             .as_deref()
             .ok_or(AttachmentError::NotFound)?;
+        let message_ref = if record.link.provider == UserProvider::Rox {
+            record.message_id.to_string()
+        } else {
+            record.message_provider_id.clone()
+        };
         self.download(
             record.link.provider,
             record.mailbox,
-            &record.message_provider_id,
+            &message_ref,
             id,
         )
         .await
@@ -107,7 +112,27 @@ where
                     .download(provider, mailbox, message_id, attachment_id)
                     .await
             }
-            UserProvider::Rox => Err(MailboxError::Provider(EmailApiError::NotFound)),
+            UserProvider::Rox => {
+                let key = if attachment_id.starts_with("rox-att/") {
+                    attachment_id.to_owned()
+                } else {
+                    format!("rox-att/{}/{message_id}/{attachment_id}", mailbox.link_id)
+                };
+                self.s3.get(&self.bucket, &key).await.map_err(|error| {
+                    let is_missing = error.chain().any(|cause| {
+                        cause
+                            .downcast_ref::<aws_sdk_s3::operation::get_object::GetObjectError>()
+                            .is_some_and(|e| e.is_no_such_key())
+                    });
+                    if is_missing {
+                        MailboxError::Provider(EmailApiError::NotFound)
+                    } else {
+                        MailboxError::Provider(EmailApiError::Transient {
+                            message: "failed to read Rox attachment from S3".to_owned(),
+                        })
+                    }
+                })
+            }
         }
     }
 }

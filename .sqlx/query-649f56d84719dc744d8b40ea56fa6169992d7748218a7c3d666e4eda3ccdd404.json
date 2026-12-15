@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                l.email_address,\n                NULLIF(trim(COALESCE(NULLIF(trim(u.name), ''), mu.username)), '') AS display_name\n            FROM email_links l\n            LEFT JOIN \"User\" u ON u.id = $2\n            LEFT JOIN rox_user mu ON mu.id = u.rox_user_id\n            WHERE l.id = $1\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email_address",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "649f56d84719dc744d8b40ea56fa6169992d7748218a7c3d666e4eda3ccdd404"
+}

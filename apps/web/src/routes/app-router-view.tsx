@@ -107,6 +107,7 @@ import {
 } from './lazy-route-views';
 import {
   BookingReceiptRoutePage,
+  CalendarShareAcceptRoutePage,
   ConnectorCallbackRoutePage,
   EmailCallback,
   EmailLinkCallback,
@@ -117,6 +118,7 @@ import {
   MobileEmailSignupRedirect,
   OnboardingPage,
   PublicBookingRoutePage,
+  PublicCalendarRoutePage,
   SignupPage,
   TaskSlugPage,
   WelcomePage,
@@ -140,6 +142,7 @@ import {
   bookingReceiptRoute,
   calendarSearchRoute,
   calendarSettingsRoute,
+  calendarShareAcceptRoute,
   calendarSplitRoute,
   callDetailRoute,
   callsCallRoute,
@@ -203,11 +206,13 @@ import {
   notificationsCalendarRoute,
   notificationsRoute,
   onboardingRoute,
+  ownerAdminRoute,
   passwordsRoute,
   prDetailRoute,
   projectDetailRoute,
   projectTaskRoute,
   publicBookingRoute,
+  publicCalendarRoute,
   publicRoute,
   recentRoute,
   reviewsPrRoute,
@@ -256,6 +261,11 @@ const SystemStatusDashboard = lazyNamed(
   'SystemStatusDashboard'
 );
 
+const OwnerAdminRouteView = lazyNamed(
+  () => import('@app/features/owner-admin/OwnerAdmin'),
+  'OwnerAdminRouteView'
+);
+
 /** Debug views stay behind the registry's lazy import. */
 function debugView(componentId: string) {
   return lazy(async () => {
@@ -282,6 +292,10 @@ export function appRouteElements(): JSX.Element {
         <Route
           definition={publicBookingRoute}
           component={PublicBookingRoutePage}
+        />
+        <Route
+          definition={publicCalendarRoute}
+          component={PublicCalendarRoutePage}
         />
         <Route
           definition={bookingReceiptRoute}
@@ -387,6 +401,11 @@ export function appRouteElements(): JSX.Element {
         <Route
           definition={settingsRoute}
           component={SettingsRouteView}
+          loading={SettingsViewSkeleton}
+        />
+        <Route
+          definition={ownerAdminRoute}
+          component={OwnerAdminRouteView}
           loading={SettingsViewSkeleton}
         />
         <Route
@@ -576,6 +595,11 @@ export function appRouteElements(): JSX.Element {
         <Route
           definition={calendarSettingsRoute}
           component={CalendarSettingsRouteView}
+          loading={CalendarViewSkeleton}
+        />
+        <Route
+          definition={calendarShareAcceptRoute}
+          component={CalendarShareAcceptRoutePage}
           loading={CalendarViewSkeleton}
         />
         <Route

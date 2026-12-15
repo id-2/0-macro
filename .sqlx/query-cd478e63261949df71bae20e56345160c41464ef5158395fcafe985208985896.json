@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO entity_access(entity_id,entity_type,source_id,source_type,access_level)\n           VALUES ($1,'document',$2::text,'team','view'),\n                  ($3,'document',$4,'user','owner')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cd478e63261949df71bae20e56345160c41464ef5158395fcafe985208985896"
+}

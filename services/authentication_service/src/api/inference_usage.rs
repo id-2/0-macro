@@ -31,6 +31,7 @@ use rox_authorization_inbound::{
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::api::inference_keys::{AccountIdResolver, PgAccountIdResolver};
 use crate::service::inference_keys::{InferenceKeyCaller, validate_app_header_not_inference_key};
@@ -54,6 +55,9 @@ pub struct InferenceUsageRouterState<B, Auth> {
     pub authorization_state: RoxAuthorizationState<Auth>,
     pub account_resolver: Arc<dyn AccountIdResolver>,
     pub flags_override: Option<RoxAccountFlags>,
+    /// Optional pool for the owner reporting export audit (R65, R66).
+    /// `None` disables audit recording without changing export behavior.
+    pub reporting_db: Option<PgPool>,
 }
 
 impl<B, Auth> Clone for InferenceUsageRouterState<B, Auth> {
@@ -63,6 +67,7 @@ impl<B, Auth> Clone for InferenceUsageRouterState<B, Auth> {
             authorization_state: self.authorization_state.clone(),
             account_resolver: self.account_resolver.clone(),
             flags_override: self.flags_override,
+            reporting_db: self.reporting_db.clone(),
         }
     }
 }
@@ -82,6 +87,7 @@ where
             authorization_state,
             account_resolver,
             flags_override: None,
+            reporting_db: None,
         }
     }
 
@@ -89,6 +95,13 @@ where
     #[must_use]
     pub fn with_flags_override(mut self, flags: RoxAccountFlags) -> Self {
         self.flags_override = Some(flags);
+        self
+    }
+
+    /// Enable the owner reporting export audit with a reporting database pool.
+    #[must_use]
+    pub fn with_reporting_db(mut self, db: PgPool) -> Self {
+        self.reporting_db = Some(db);
         self
     }
 
@@ -114,8 +127,9 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
         Ok(Self {
             service,
             authorization_state,
-            account_resolver: Arc::new(PgAccountIdResolver::new(db)),
+            account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
             flags_override: None,
+            reporting_db: Some(db),
         })
     }
 
@@ -125,8 +139,9 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
         Self {
             service: None,
             authorization_state,
-            account_resolver: Arc::new(PgAccountIdResolver::new(db)),
+            account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
             flags_override: None,
+            reporting_db: Some(db),
         }
     }
 }
@@ -364,6 +379,59 @@ fn admission_error_response(err: InferenceAdmissionError) -> Response {
     response
 }
 
+/// Best-effort owner reporting audit for usage exports (R65, R66). Only the
+/// allowlisted filter values travel to the audit log; aggregate exports never
+/// contain prompts, responses, secrets or key material by construction.
+fn audit_usage_export(
+    db: Option<PgPool>,
+    executor: Uuid,
+    filter: &UsageFilter,
+    format: UsageExportFormat,
+    body: &str,
+) {
+    let Some(db) = db else { return };
+    let row_count = match format {
+        UsageExportFormat::Csv => body.lines().count().saturating_sub(1) as i64,
+        UsageExportFormat::Json => serde_json::from_str::<serde_json::Value>(body)
+            .ok()
+            .and_then(|value| value.get("series")?.as_array().map(Vec::len))
+            .unwrap_or(0) as i64,
+    };
+    let mut filters = std::collections::BTreeMap::new();
+    if let Some(from) = &filter.from {
+        filters.insert("from".to_owned(), from.clone());
+    }
+    if let Some(to) = &filter.to {
+        filters.insert("to".to_owned(), to.clone());
+    }
+    if let Some(key_id) = &filter.key_id {
+        filters.insert("key_id".to_owned(), key_id.clone());
+    }
+    if let Some(model) = &filter.model {
+        filters.insert("model".to_owned(), model.clone());
+    }
+    tokio::spawn(async move {
+        let input = crate::service::owner_reporting::ExportAuditInput {
+            executor_account_id: Some(executor),
+            kind: "inference_usage_export".to_owned(),
+            filters,
+            format: match format {
+                UsageExportFormat::Csv => "csv",
+                UsageExportFormat::Json => "json",
+            }
+            .to_owned(),
+            row_count,
+            masked_fields: vec!["key_name".to_owned()],
+            detail: None,
+        };
+        if let Err(error) =
+            crate::service::owner_reporting::record_export_audit(&db, &input).await
+        {
+            tracing::warn!(%error, "usage export audit failed");
+        }
+    });
+}
+
 fn require_service<B, Auth>(
     state: &InferenceUsageRouterState<B, Auth>,
 ) -> Result<&InferenceUsageService<B>, InferenceUsageError> {
@@ -468,11 +536,19 @@ where
     };
 
     if let Some(export_format) = params.export {
+        let audit_filter = filter.clone();
         return match service
             .export_account_usage(&caller, filter, export_format)
             .await
         {
             Ok(exported) => {
+                audit_usage_export(
+                    state.reporting_db.clone(),
+                    caller.account_id,
+                    &audit_filter,
+                    export_format,
+                    &exported.body,
+                );
                 let mut response = (StatusCode::OK, exported.body).into_response();
                 let resp_headers = response.headers_mut();
                 resp_headers.insert(
@@ -922,6 +998,7 @@ mod tests {
             authorization_state: RoxAuthorizationState::new(Arc::new(TestAuthService::new())),
             account_resolver: Arc::new(MapAccountResolver { accounts }),
             flags_override: Some(RoxAccountFlags::all_enabled()),
+            reporting_db: None,
         });
         let resp_unconfigured = send_check(unconfigured_app, "http-unconfigured").await;
         assert_eq!(resp_unconfigured.status(), StatusCode::SERVICE_UNAVAILABLE);

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET state='accepted', account_id=$2, resolved_at=now() WHERE invitation_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7ed754017acb0b25e4095aada6ffd0217afa90016b4e67c17f85b20a7b667422"
+}

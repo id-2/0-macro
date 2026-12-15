@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET signup_account_id=$2 WHERE invitation_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cabb676918db77fa1f8fd9e390a6298fe7311c1db79d55bfebf0e5c13d6c17c0"
+}

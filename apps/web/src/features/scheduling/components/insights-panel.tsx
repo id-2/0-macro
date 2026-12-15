@@ -1,4 +1,5 @@
 import { ListHeader } from '@app/components/view-shell/ListHeader';
+import { formatLocale, t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
@@ -30,24 +31,52 @@ import { SchedulingFilterSection } from './scheduling-filter-section';
 import { SchedulingFilters } from './scheduling-filters';
 
 const SERIES: { key: InsightMetric; label: string; color: string }[] = [
-  { key: 'total', label: 'Scheduled', color: 'var(--color-purple)' },
-  { key: 'completed', label: 'Completed', color: 'var(--color-success)' },
-  { key: 'rescheduled', label: 'Rescheduled', color: 'var(--color-blue)' },
-  { key: 'cancelled', label: 'Cancelled', color: 'var(--color-failure)' },
+  {
+    key: 'total',
+    get label() {
+      return t('scheduling.chartScheduled');
+    },
+    color: 'var(--color-purple)',
+  },
+  {
+    key: 'completed',
+    get label() {
+      return t('scheduling.outcomeCompleted');
+    },
+    color: 'var(--color-success)',
+  },
+  {
+    key: 'rescheduled',
+    get label() {
+      return t('scheduling.rescheduled');
+    },
+    color: 'var(--color-blue)',
+  },
+  {
+    key: 'cancelled',
+    get label() {
+      return t('scheduling.outcomeCancelled');
+    },
+    color: 'var(--color-failure)',
+  },
   {
     key: 'hostNoShow',
-    label: 'No-show (host)',
+    get label() {
+      return t('scheduling.metricHostNoShow');
+    },
     color: 'var(--color-ink-muted)',
   },
   {
     key: 'guestNoShow',
-    label: 'No-show (guest)',
+    get label() {
+      return t('scheduling.metricGuestNoShow');
+    },
     color: 'var(--color-warning)',
   },
 ];
 
 function formatDate(date: string, long = false): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(formatLocale(), {
     timeZone: 'UTC',
     month: 'short',
     day: 'numeric',
@@ -124,7 +153,7 @@ function Metric(props: {
         >
           {insightComparison(props.value, props.previous)}
         </span>
-        <span>from last period</span>
+        <span>{t('scheduling.fromLastPeriod')}</span>
       </div>
     </div>
   );
@@ -143,9 +172,12 @@ function TrendChart(props: { days: InsightDay[] }) {
       : props.days[Math.min(selectedDay()!, props.days.length - 1)];
   return (
     <InsightSection
-      title="Event trends"
+      title={t('scheduling.insightsSectionEventTrends')}
       actions={
-        <div class="flex flex-wrap gap-1.5" aria-label="Visible chart series">
+        <div
+          class="flex flex-wrap gap-1.5"
+          aria-label={t('scheduling.chartVisibleSeries')}
+        >
           <For each={SERIES}>
             {(series) => (
               <button
@@ -177,7 +209,7 @@ function TrendChart(props: { days: InsightDay[] }) {
           class="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           tabIndex={0}
           role="group"
-          aria-label="Event trends chart. Use left and right arrow keys to explore dates."
+          aria-label={t('scheduling.chartTrendsAria')}
           onFocus={() => setSelectedDay(props.days.length - 1)}
           onBlur={() => setSelectedDay(undefined)}
           onKeyDown={(event) => {
@@ -196,7 +228,7 @@ function TrendChart(props: { days: InsightDay[] }) {
           }}
         >
           <InsightPlot
-            label="Daily booking totals and outcomes"
+            label={t('scheduling.chartDailyTotalsLabel')}
             height={280}
             options={(plot, width) =>
               trendPlot(plot, width, props.days, plotted())
@@ -225,14 +257,16 @@ function TrendChart(props: { days: InsightDay[] }) {
         </div>
         <details class="mt-4 text-xs text-ink-muted">
           <summary class="w-fit rounded py-1 focus-visible:outline-2 focus-visible:outline-ink">
-            View daily data
+            {t('scheduling.chartViewDailyData')}
           </summary>
           <div class="mt-2 max-h-60 overflow-auto rounded-lg border border-edge-muted">
             <table class="w-full text-left tabular-nums">
-              <caption class="sr-only">Daily bookings and outcomes</caption>
+              <caption class="sr-only">
+                {t('scheduling.chartDailyTotalsCaption')}
+              </caption>
               <thead class="bg-surface-2">
                 <tr>
-                  <th class="p-3">Date</th>
+                  <th class="p-3">{t('scheduling.chartDate')}</th>
                   <For each={SERIES}>
                     {(series) => (
                       <th class="p-3 font-medium">{series.label}</th>
@@ -265,26 +299,28 @@ function TrendChart(props: { days: InsightDay[] }) {
 function HourChart(props: { hours: number[] }) {
   return (
     <InsightSection
-      title="Popular booking times"
-      description="When your meetings start"
+      title={t('scheduling.insightsSectionPopularTimes')}
+      description={t('scheduling.chartWhenMeetingsStart')}
     >
       <div class="p-5">
         <InsightPlot
-          label="Bookings by start hour"
+          label={t('scheduling.chartBookingsByStartHour')}
           height={200}
           options={(plot, width) => hourPlot(plot, width, props.hours)}
         />
         <details class="mt-3 text-xs text-ink-muted">
           <summary class="w-fit rounded py-1 focus-visible:outline-2 focus-visible:outline-ink">
-            View hourly data
+            {t('scheduling.chartViewHourlyData')}
           </summary>
           <div class="mt-2 max-h-60 overflow-auto">
             <table class="w-full text-left tabular-nums">
-              <caption class="sr-only">Bookings by start hour</caption>
+              <caption class="sr-only">
+                {t('scheduling.chartBookingsByStartHour')}
+              </caption>
               <thead>
                 <tr>
-                  <th class="py-2">Hour</th>
-                  <th class="py-2">Bookings</th>
+                  <th class="py-2">{t('scheduling.chartHour')}</th>
+                  <th class="py-2">{t('scheduling.chartBookings')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -392,7 +428,7 @@ export function InsightsPanel(props: {
       if (!items.has(booking.eventTypeId))
         items.set(booking.eventTypeId, booking.title);
     return [
-      { value: 'all', label: 'All booking links' },
+      { value: 'all', label: t('scheduling.allBookingLinks') },
       ...[...items].map(([value, label]) => ({ value, label })),
     ];
   });
@@ -420,7 +456,7 @@ export function InsightsPanel(props: {
   const filters = () => (
     <SchedulingFilters
       grouped
-      title="Insights filters"
+      title={t('scheduling.insightsFilters')}
       activeCount={Number(eventId() !== 'all') + Number(hostId() !== 'all')}
       onClear={() => {
         setEventId('all');
@@ -430,14 +466,14 @@ export function InsightsPanel(props: {
         <>
           <SchedulingFilterSection
             value="booking-links"
-            label="Booking links"
+            label={t('scheduling.tabLinks')}
             selected={eventId()}
             options={eventOptions()}
             onChange={setEventId}
           />
           <SchedulingFilterSection
             value="hosts"
-            label="Hosts"
+            label={t('scheduling.hosts')}
             selected={hostId()}
             options={
               hostOptions().some((option) => option.value === hostId())
@@ -466,7 +502,7 @@ export function InsightsPanel(props: {
       }
     >
       <SelectInput
-        label="Filter by booking link"
+        label={t('scheduling.filterByBookingLink')}
         class="w-full text-sm touch:h-9"
         value={eventId()}
         options={eventOptions()}
@@ -491,10 +527,10 @@ export function InsightsPanel(props: {
     <>
       <Show when={props.headerTitle}>
         <ListHeader title={props.headerTitle}>
-          <HeaderActionGroup label="Insights actions">
+          <HeaderActionGroup label={t('scheduling.insightsActions')}>
             <ButtonGroup.Button
-              aria-label="Download CSV"
-              tooltip="Download CSV"
+              aria-label={t('scheduling.downloadCsv')}
+              tooltip={t('scheduling.downloadCsv')}
               variant="ghost"
               size="icon-sm"
               onClick={download}
@@ -543,7 +579,7 @@ export function InsightsPanel(props: {
                 setHostId('all');
               }}
             >
-              Clear filters
+              {t('scheduling.clearFilters')}
             </button>
           </Show>
         </div>
@@ -554,12 +590,12 @@ export function InsightsPanel(props: {
           >
             <p class="text-sm">{props.error}</p>
             <Button variant="secondary" onClick={props.onRetry}>
-              Try again
+              {t('common.retry')}
             </Button>
           </div>
         </Show>
         <Show when={props.loading}>
-          <Skeleton.Section label="Loading booking insights" count={4} />
+          <Skeleton.Section label={t('scheduling.loadingInsights')} count={4} />
         </Show>
         <Show when={!props.error}>
           <div
@@ -567,62 +603,64 @@ export function InsightsPanel(props: {
             classList={{ 'opacity-50': props.loading }}
           >
             <div class="@container/insight-main flex min-w-0 flex-col gap-5">
-              <InsightSection title="Events">
+              <InsightSection title={t('scheduling.insightsSectionEvents')}>
                 <EventOutcomesChart rows={outcomes()} />
                 <div class="grid grid-cols-1 divide-y divide-edge-muted @sm/insight-main:grid-cols-2 @3xl/insight-main:grid-cols-4 @3xl/insight-main:divide-x @3xl/insight-main:divide-y-0">
                   <Metric
-                    label="Total events"
-                    definition="Bookings starting in this period, including pending and cancelled bookings. Failed and processing requests are excluded."
+                    label={t('scheduling.metricTotalEvents')}
+                    definition={t('scheduling.metricTotalEventsDef')}
                     value={current().counts.total}
                     previous={previous().counts.total}
                   />
                   <Metric
-                    label="Events completed"
-                    definition="Confirmed bookings that have ended, excluding marked no-shows. This does not imply attendance was recorded."
+                    label={t('scheduling.metricEventsCompleted')}
+                    definition={t('scheduling.metricEventsCompletedDef')}
                     value={current().counts.completed}
                     previous={previous().counts.completed}
                   />
                   <Metric
-                    label="Events rescheduled"
-                    definition="Bookings starting in this period with at least one recorded reschedule. Each booking is counted once."
+                    label={t('scheduling.metricEventsRescheduled')}
+                    definition={t('scheduling.metricEventsRescheduledDef')}
                     value={current().counts.rescheduled}
                     previous={previous().counts.rescheduled}
                   />
                   <Metric
-                    label="Events cancelled"
-                    definition="Cancelled bookings with a scheduled start in this period."
+                    label={t('scheduling.metricEventsCancelled')}
+                    definition={t('scheduling.metricEventsCancelledDef')}
                     value={current().counts.cancelled}
                     previous={previous().counts.cancelled}
                     lowerIsBetter
                   />
                 </div>
               </InsightSection>
-              <InsightSection title="Performance">
+              <InsightSection
+                title={t('scheduling.insightsSectionPerformance')}
+              >
                 <div class="grid grid-cols-1 divide-y divide-edge-muted @sm/insight-main:grid-cols-2 @3xl/insight-main:grid-cols-4 @3xl/insight-main:divide-x @3xl/insight-main:divide-y-0">
                   <Metric
-                    label="Hours in meetings"
-                    definition="Total scheduled duration of completed events. Actual call duration is not tracked."
+                    label={t('scheduling.metricHoursInMeetings')}
+                    definition={t('scheduling.metricHoursInMeetingsDef')}
                     value={current().meetingMinutes / 60}
                     previous={previous().meetingMinutes / 60}
-                    unit="hrs"
+                    unit={t('scheduling.metricUnitHrs')}
                   />
                   <Metric
-                    label="Average duration"
-                    definition="Average scheduled duration of confirmed bookings starting in this period, in minutes."
+                    label={t('scheduling.metricAverageDuration')}
+                    definition={t('scheduling.metricAverageDurationDef')}
                     value={current().averageMinutes}
                     previous={previous().averageMinutes}
-                    unit="min"
+                    unit={t('scheduling.metricUnitMin')}
                   />
                   <Metric
-                    label="No-show (host)"
-                    definition="Bookings explicitly marked as a host no-show. Unrecorded attendance is not treated as a no-show."
+                    label={t('scheduling.metricHostNoShow')}
+                    definition={t('scheduling.metricHostNoShowDef')}
                     value={current().counts.hostNoShow}
                     previous={previous().counts.hostNoShow}
                     lowerIsBetter
                   />
                   <Metric
-                    label="No-show (guest)"
-                    definition="Bookings explicitly marked as a guest no-show. Unrecorded attendance is not treated as a no-show."
+                    label={t('scheduling.metricGuestNoShow')}
+                    definition={t('scheduling.metricGuestNoShowDef')}
                     value={current().counts.guestNoShow}
                     previous={previous().counts.guestNoShow}
                     lowerIsBetter
@@ -631,50 +669,47 @@ export function InsightsPanel(props: {
               </InsightSection>
               <Show when={!props.loading && !current().bookings.length}>
                 <p class="rounded-lg border border-dashed border-edge-muted px-5 py-4 text-sm text-ink-muted">
-                  No bookings match this period and these filters. Try another
-                  date range or clear the filters.
+                  {t('scheduling.insightsNoMatchingBookings')}
                 </p>
               </Show>
               <TrendChart days={current().days} />
             </div>
             <div class="flex min-w-0 flex-col gap-5">
               <RankedList
-                title="Popular booking links"
+                title={t('scheduling.insightsSectionPopularLinks')}
                 rows={current().eventCounts.map((row) => ({
                   ...row,
                   name:
                     props.events.find((event) => event.id === row.id)?.title ??
                     row.name,
                 }))}
-                empty="No bookings in this period."
+                empty={t('scheduling.insightsNoPopularLinks')}
               />
               <HourChart hours={current().hours} />
               <Show when={hostOptions().length > 2}>
                 <RankedList
-                  title="Bookings by host"
-                  description="Collective bookings count toward each participating host"
+                  title={t('scheduling.insightsSectionByHost')}
+                  description={t('scheduling.insightsByHostDescription')}
                   rows={current().hostCounts.map((row) => ({
                     ...row,
                     name:
                       props.members.find((member) => member.id === row.id)
-                        ?.name ?? 'Former member',
+                        ?.name ?? t('scheduling.formerMember'),
                   }))}
-                  empty="No hosts with bookings in this period."
+                  empty={t('scheduling.insightsNoHosts')}
                 />
               </Show>
             </div>
             <p class="col-span-full text-xs leading-relaxed text-ink-muted">
-              Compared with{' '}
-              {formatDate(
-                previousInsightRange({ from: props.from, to: props.to }).from
-              )}{' '}
-              –{' '}
-              {formatDate(
-                previousInsightRange({ from: props.from, to: props.to }).to
-              )}
-              . All charts use the booking’s current start date in{' '}
-              {props.timeZone.replaceAll('_', ' ')}. A booking can be both
-              rescheduled and completed or cancelled.
+              {t('scheduling.insightsComparisonFootnote', {
+                from: formatDate(
+                  previousInsightRange({ from: props.from, to: props.to }).from
+                ),
+                to: formatDate(
+                  previousInsightRange({ from: props.from, to: props.to }).to
+                ),
+                zone: props.timeZone.replaceAll('_', ' '),
+              })}
             </p>
           </div>
         </Show>

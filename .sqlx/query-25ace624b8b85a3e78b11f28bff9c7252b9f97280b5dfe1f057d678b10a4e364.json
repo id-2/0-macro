@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_join_applications SET status='rejected',reviewed_at=clock_timestamp(),reviewed_by=$2\n         WHERE team_id=$1 AND status='pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25ace624b8b85a3e78b11f28bff9c7252b9f97280b5dfe1f057d678b10a4e364"
+}

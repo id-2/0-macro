@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT plan_tier, starts_at, ends_at FROM owner_plan_assignments\n                 WHERE account_id=$1 AND assignment_id=$2 AND revoked_at IS NULL AND ends_at > $3\n                 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "plan_tier",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "starts_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "ends_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "511a2e0bbb7a4a6e6998b1870f0cd093a90f76cb2e63fdf898e203aaea2e9ae9"
+}
