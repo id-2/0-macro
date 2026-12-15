@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO team_agents(user_id, team_id, created_by, persona_seed) VALUES ($1,$2,$3,'{}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "636efca160548d94415e328dca0b042216ae4e8bae4ca1e3a852f5a78279e4c3"
+}

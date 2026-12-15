@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rox_user(id,username,email,stripe_customer_id,signup_confirmed)\n             VALUES ($1,$2,$2,'cus_direct',false)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1efc97496a1b4afaece144d2a5118f30cfd4a9e32b8dd10749101012e3b88467"
+}

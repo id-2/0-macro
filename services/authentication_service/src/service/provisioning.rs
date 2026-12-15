@@ -2105,6 +2105,7 @@ async fn drain_domain_outbox_batch(
         SELECT id, event_type, aggregate_id
         FROM domain_outbox
         WHERE published_at IS NULL
+          AND event_type IN ('account.activated', 'team.created')
           AND ($2::UUID IS NULL OR aggregate_id = $2)
         ORDER BY created_at ASC
         LIMIT $1
@@ -2154,7 +2155,7 @@ async fn drain_domain_outbox_batch(
                     .await?;
                 }
             }
-            _ => {}
+            _ => continue,
         }
 
         sqlx::query(
@@ -3281,6 +3282,119 @@ mod tests {
             .unwrap();
     }
 
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime SQL keeps the migration regression independent of offline query metadata"
+    )]
+    async fn profile_history_rereads_company_after_concurrent_rule_change_waits(db: PgPool) {
+        let account = Uuid::now_v7();
+        let subject = Uuid::now_v7();
+        let email = "profile-history@example.org";
+        let profile = "macro|profile-history@example.org";
+        let mut setup = db.begin().await.unwrap();
+        let company: i32 = sqlx::query_scalar(
+            r#"INSERT INTO "Organization"(name) VALUES ('Directory') RETURNING id"#,
+        )
+        .fetch_one(&mut *setup)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO accounts(id, status) VALUES ($1, 'active')")
+            .bind(account)
+            .execute(&mut *setup)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
+        )
+        .bind(subject)
+        .bind(email)
+        .bind(format!("cus_{subject}"))
+        .execute(&mut *setup)
+        .await
+        .unwrap();
+        sqlx::query(r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#)
+            .bind(profile)
+            .bind(email)
+            .bind(subject)
+            .execute(&mut *setup)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary)
+             VALUES ($1,$2,$3,true)",
+        )
+        .bind(account)
+        .bind(profile)
+        .bind(subject)
+        .execute(&mut *setup)
+        .await
+        .unwrap();
+        setup.commit().await.unwrap();
+
+        let mut change_company = db.begin().await.unwrap();
+        let company_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *change_company)
+            .await
+            .unwrap();
+        sqlx::query(r#"UPDATE "User" SET "organizationId"=$1 WHERE id=$2"#)
+            .bind(company)
+            .bind(profile)
+            .execute(&mut *change_company)
+            .await
+            .unwrap();
+
+        let mut edit_rule = db.begin().await.unwrap();
+        let rule_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *edit_rule)
+            .await
+            .unwrap();
+
+        tokio::join!(
+            async {
+                sqlx::query(
+                    r#"INSERT INTO "OrganizationEmailMatches"(email,"organizationId") VALUES ($1,$2)"#,
+                )
+                .bind(email)
+                .bind(company)
+                .execute(&mut *edit_rule)
+                .await
+                .unwrap();
+                edit_rule.commit().await.unwrap();
+            },
+            async {
+                tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                    loop {
+                        let waiting: bool =
+                            sqlx::query_scalar("SELECT $1 = ANY(pg_blocking_pids($2))")
+                                .bind(company_pid)
+                                .bind(rule_pid)
+                                .fetch_one(&mut *change_company)
+                                .await
+                                .unwrap();
+                        if waiting {
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                    }
+                })
+                .await
+                .expect("rule history write must wait for the company transaction");
+                change_company.commit().await.unwrap();
+            }
+        );
+
+        let history: (Option<i32>, Option<i32>) = sqlx::query_as(
+            "SELECT company_id,email_company_id FROM owner_profile_history
+             WHERE user_profile_id=$1 AND valid_until IS NULL",
+        )
+        .bind(profile)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(history, (Some(company), Some(company)));
+    }
+
     #[tokio::test]
     #[allow(
         clippy::disallowed_methods,
@@ -3297,6 +3411,7 @@ mod tests {
         let account_id = Uuid::now_v7();
         let rox_user_id = Uuid::now_v7();
         let outbox_id = Uuid::now_v7();
+        let membership_outbox_id = Uuid::now_v7();
         let suffix = &account_id.simple().to_string()[..8];
         let handle = format!("m4prov{suffix}");
         let external_email = format!("m4prov-{suffix}@external.example");
@@ -3348,14 +3463,32 @@ mod tests {
         sqlx::query(
             r#"
             INSERT INTO domain_outbox (id, event_type, event_version, aggregate_id, payload)
-            VALUES ($1, 'account.activated', 1, $2, '{"account_id": "test"}'::jsonb)
+            VALUES ($1, 'account.activated', 1, $2, '{"account_id": "test"}'::jsonb),
+                   ($3, 'team.membership.changed', 1, $2, '{}'::jsonb),
+                   (gen_random_uuid(), 'account.entitlement.changed', 1, $2, '{}'::jsonb)
             "#,
         )
         .bind(outbox_id)
         .bind(account_id)
+        .bind(membership_outbox_id)
         .execute(&pool)
         .await
         .expect("insert unpublished outbox event");
+
+        // The previous binary ran this UPDATE even for events it did not handle.
+        let legacy_ack = sqlx::query(
+            "UPDATE domain_outbox SET published_at=$2 WHERE id=$1 AND published_at IS NULL",
+        )
+        .bind(membership_outbox_id)
+        .bind(t0)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            legacy_ack.rows_affected(),
+            0,
+            "legacy ack must not lose the event"
+        );
 
         // 1. Disabled (`ROX_FLAG_RESOURCE_PROVISIONING=false`): no-op, zero mutations.
         let disabled_report = run_provisioning_worker_tick_scoped(
@@ -3405,6 +3538,34 @@ mod tests {
         assert!(!live_report.skipped_dry_run);
         assert_eq!(live_report.outbox_events_processed, 1);
         assert_eq!(live_report.operations_processed, 5);
+        let pending: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM domain_outbox WHERE aggregate_id=$1 AND published_at IS NULL
+             AND event_type IN ('account.entitlement.changed', 'team.membership.changed')",
+        )
+        .bind(account_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(pending, 2, "quota events must wait for their own consumer");
+
+        let delivered: bool =
+            sqlx::query_scalar("SELECT owner_acknowledge_team_membership_event($1, $2)")
+                .bind(membership_outbox_id)
+                .bind(t0)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(
+            delivered,
+            "the membership publisher can acknowledge delivery"
+        );
+        let unpublished: bool =
+            sqlx::query_scalar("SELECT published_at IS NULL FROM domain_outbox WHERE id=$1")
+                .bind(membership_outbox_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(!unpublished);
 
         let store = PgProvisioningStore::new(pool.clone());
         let ops = store
@@ -3505,8 +3666,8 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query("DELETE FROM domain_outbox WHERE id = $1")
-            .bind(outbox_id)
+        sqlx::query("DELETE FROM domain_outbox WHERE aggregate_id = $1")
+            .bind(account_id)
             .execute(&pool)
             .await
             .unwrap();

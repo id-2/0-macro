@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET delivery_state=CASE WHEN $2 THEN 'sent' ELSE 'failed' END,\n           sent_at=CASE WHEN $2 THEN now() ELSE sent_at END\n         WHERE delivery_id=$1 AND state='pending' AND delivery_state IN ('sending','unknown')\n           AND ends_at>clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c87b3c7a469d6766bedd11b3e5546969f7df212a455c4afcb3501019d189302e"
+}

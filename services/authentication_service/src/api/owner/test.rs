@@ -462,6 +462,7 @@ async fn audit_pagination_waits_for_pending_events_and_excludes_newer_writes(db:
 
     let c = Client::new(&db).await;
     let mut writer = db.begin().await.unwrap();
+    assert!(Event::lock_journal(&mut writer).await.is_ok());
     let pending = Event::new(Endpoint::Session, None, None);
     assert!(
         pending
@@ -506,6 +507,15 @@ async fn audit_pagination_waits_for_pending_events_and_excludes_newer_writes(db:
         _ = &mut first => panic!("audit cursor advanced past an uncommitted event"),
         result = timeout(Duration::from_secs(5), reader_blocked) => result.expect("reader did not wait for the writer"),
     }
+    // A queued reader cannot pin an account the current writer still needs.
+    let target = sqlx::query_scalar!(
+        "SELECT id FROM accounts WHERE id=$1 FOR UPDATE NOWAIT",
+        c.owner.account
+    )
+    .fetch_one(&mut *writer)
+    .await
+    .expect("journal waiter locked its account first");
+    assert_eq!(target, c.owner.account);
     writer.commit().await.unwrap();
     let first = first.await;
     assert_eq!(first["next_before"], expected[1]);
@@ -619,6 +629,214 @@ async fn outbox_count(db: &PgPool) -> i64 {
         .fetch_one(db)
         .await
         .unwrap()
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn directory_queries_are_owner_only_and_do_not_log_search_terms(db: PgPool) {
+    let c = Client::new(&db).await;
+    let query = json!({"domain":"directory","query":{"view":"accounts","search":CANARY}});
+    let path = "/owner/read";
+    send(
+        &c.routes,
+        request(path, &c.token, Some((&query, "", ORIGIN))),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    let other = Person::create(&db).await;
+    let token = other.token(json!({}));
+    send(
+        &c.routes,
+        request(path, &token, Some((&query, &c.csrf, ORIGIN))),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    send(&c.routes, c.post(path, &query), StatusCode::OK).await;
+    let audit = send(
+        &c.routes,
+        request("/owner/audit?action=directory", &c.token, None),
+        StatusCode::OK,
+    )
+    .await;
+    assert!(
+        audit["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["outcome"] == "allowed")
+    );
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn signed_invitation_replays_only_its_receipt_and_rejects_an_altered_preview(db: PgPool) {
+    let c = Client::new(&db).await;
+    let invitation = Uuid::now_v7();
+    let team = Uuid::now_v7();
+    sqlx::query!(
+        "INSERT INTO team(id,name,owner_id,slug) VALUES ($1,'Studio',$2,'STUDIO')",
+        team,
+        c.owner.profile
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "INSERT INTO team_user(user_id,team_id,team_role) VALUES ($1,$2,'owner')",
+        c.owner.profile,
+        team
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    let command = json!({
+        "command_id":Uuid::now_v7(),"reason":"account_management",
+        "action":{"kind":"change","domain":"directory","input":{
+            "action":"invite","invitation_id":invitation,"email":"invited@example.com",
+            "display_name":"New member","plan_tier":"premium","team_id":team,
+            "ends_at":Utc::now()+chrono::Duration::days(7)
+        }}
+    });
+    let signed = c.confirm(&command, true).await;
+    let mut altered = signed.clone();
+    altered["command"]["action"]["input"]["plan_tier"] = json!("business");
+    send(&c.routes, c.post(EXECUTE, &altered), StatusCode::CONFLICT).await;
+    let member = Person::create(&db).await;
+    sqlx::query!(
+        "INSERT INTO team_user(user_id,team_id,team_role) VALUES ($1,$2,'member')",
+        member.profile,
+        team
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    send(&c.routes, c.post(EXECUTE, &signed), StatusCode::CONFLICT).await;
+    assert_eq!(command_count(&db).await, 0);
+    let fresh = c.confirm(&command, true).await;
+    let receipt = send(&c.routes, c.post(EXECUTE, &fresh), StatusCode::OK).await;
+    assert_eq!(receipt["target_id"], json!(invitation));
+    assert!(!receipt.to_string().contains("invited@example.com"));
+    assert_eq!(
+        send(&c.routes, c.post(EXECUTE, &fresh), StatusCode::OK).await,
+        receipt
+    );
+    assert_eq!(command_count(&db).await, 1);
+    assert_eq!(outbox_count(&db).await, 0);
+    let audit = send(
+        &c.routes,
+        request("/owner/audit?action=directory", &c.token, None),
+        StatusCode::OK,
+    )
+    .await;
+    assert!(!audit.to_string().contains("invited@example.com"));
+    assert!(
+        audit["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["outcome"] == "applied" && e["before"] != e["after"])
+    );
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn confirmed_invite_cannot_turn_into_an_account_lookup_after_authorization(db: PgPool) {
+    let c = Client::new(&db).await;
+    let invitation = Uuid::now_v7();
+    let command = json!({
+        "command_id":Uuid::now_v7(),"reason":"account_management",
+        "action":{"kind":"change","domain":"directory","input":{
+            "action":"invite","invitation_id":invitation,"email":"late@example.com",
+            "display_name":"Late arrival","plan_tier":"premium",
+            "ends_at":Utc::now()+chrono::Duration::days(1)
+        }}
+    });
+    let signed = c.confirm(&command, true).await;
+    // Make the address resolve between the signed impact check and the write.
+    sqlx::raw_sql(
+        r#"CREATE FUNCTION resolve_address() RETURNS trigger LANGUAGE plpgsql AS $$
+           BEGIN
+             UPDATE "User" SET email='late@example.com' WHERE id=(
+               SELECT user_profile_id FROM account_user_links WHERE account_id=NEW.actor_account_id
+             );
+             RETURN NEW;
+           END $$;
+           CREATE TRIGGER resolve_address AFTER INSERT ON owner_commands
+           FOR EACH ROW EXECUTE FUNCTION resolve_address();"#,
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    let receipt = send(&c.routes, c.post(EXECUTE, &signed), StatusCode::OK).await;
+    assert_eq!(receipt["target_id"], json!(invitation));
+    assert_eq!(receipt["result"], json!({"invitation_id":invitation}));
+    assert_eq!(
+        sqlx::query_scalar!(
+            "SELECT invitation_id FROM owner_invitations WHERE invitation_id=$1",
+            invitation
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap(),
+        invitation
+    );
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn published_limits_match_signed_preview_without_merging_channels(db: PgPool) {
+    let c = Client::new(&db).await;
+    let change = |input: Value| {
+        json!({
+            "command_id":Uuid::now_v7(),"reason":"policy_change",
+            "action":{"kind":"change","domain":"policy","input":input}
+        })
+    };
+    let draft = change(json!({
+        "action":"draft","expected_version":0,"expected_revision":0,
+        "policy":{"time_zone":"UTC","models":[{"id":"public","family":"f","routes":[
+            {"channel":"internal","path":"/v1/chat/completions","provider":"p","actual_model":"m","price_micro_usd":0,"status":"available"},
+            {"channel":"external","path":"/v1/chat/completions","provider":"p","actual_model":"m","price_micro_usd":0,"status":"available"}
+        ]}],"rules":[
+            {"id":"base","level":"base","subject":"unsubscribed","access":"free"},
+            {"id":"model","level":"base","subject":"unsubscribed","model":"public","limits":[{"period":"day","metric":"requests","value":100}]},
+            {"id":"chat","level":"base","subject":"unsubscribed","family":"f","channel":"internal","priority":1,"limits":[{"period":"day","metric":"requests","value":200}]}
+        ]}
+    }));
+    let query = |channel: &str| {
+        json!({"domain":"policy","query":{"request":{
+            "account_id":c.owner.account,"model":"public","channel":channel,
+            "usage":[{"scope":"channel","period":"day","metric":"requests","spent":0,"held":0}]
+        }}})
+    };
+    let proof = c.confirm(&draft, true).await;
+    let execution = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK);
+    // The second request may wait on the journal but must see the first receipt.
+    let replay = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK);
+    let (first, second) = tokio::join!(execution, replay);
+    assert_eq!(first, second);
+    assert_eq!(command_count(&db).await, 1);
+    let draft = send(
+        &c.routes,
+        c.post("/owner/read", &query("internal")),
+        StatusCode::OK,
+    )
+    .await;
+    let publish = change(json!({"action":"publish","expected_version":0,"expected_revision":1}));
+    let proof = c.confirm(&publish, true).await;
+    send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK).await;
+    for (channel, limit, rule) in [("internal", 200, "chat"), ("external", 100, "model")] {
+        let response = send(
+            &c.routes,
+            c.post("/owner/read", &query(channel)),
+            StatusCode::OK,
+        )
+        .await;
+        let settings = &response["request"]["published"]["settings"];
+        assert_eq!(settings["allowedModels"], json!(["m"]));
+        assert_eq!(settings["limits"][0]["id"], channel);
+        assert_eq!(settings["limits"][0]["value"], limit);
+        assert_eq!(settings["limits"][0]["ruleId"], rule);
+        if channel == "internal" {
+            assert_eq!(settings, &draft["request"]["draft"]["settings"]);
+        }
+    }
 }
 
 fn export() -> Value {

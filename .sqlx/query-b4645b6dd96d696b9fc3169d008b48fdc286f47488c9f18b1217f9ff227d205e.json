@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (t.enterprise OR t.paying OR t.subscription_id IS NOT NULL\n                   OR u.\"stripeCustomerId\" IS NOT NULL) AS \"required!\"\n           FROM team t JOIN \"User\" u ON u.id=t.owner_id WHERE t.id=$1 FOR SHARE OF u NOWAIT",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "required!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b4645b6dd96d696b9fc3169d008b48fdc286f47488c9f18b1217f9ff227d205e"
+}

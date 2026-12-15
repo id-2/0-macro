@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO harness_tokens (id, harness_id, token_hash, token_prefix) VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6a59c54962d2dfdcc1cc6e229846b3d8ea1725f2568ab7ab042f5493ddf7146d"
+}

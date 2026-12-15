@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET state='cancelled',resolved_at=now() WHERE invitation_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0baa21acbd7e86997074f6c58900e0164329b03efca2911e247982df6dfc571f"
+}
