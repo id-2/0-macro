@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use teams_core::join_notification::{
-    LeasedTeamJoinNotification, TeamJoinAudience, TeamJoinNotification, TeamJoinOutbox,
+    AdmissionRecovery, LeasedTeamJoinNotification, TeamJoinAudience, TeamJoinNotification, TeamJoinOutbox,
     TeamMemberJoinMethod,
 };
 use teams_core::model::TeamError;
@@ -24,11 +24,15 @@ impl TeamRepositoryImpl {
             TeamMemberJoinMethod::InviteLink => "invite_link",
             TeamMemberJoinMethod::TeamAgent => "team_agent",
         };
+        let customer = match &join.recovery {
+            Some(AdmissionRecovery::EndPersonalPlan(customer)) => Some(customer.as_str()),
+            _ => None,
+        };
         sqlx::query!(
             r#"
             INSERT INTO team_join_notification_outbox
-                (id, team_id, member_id, method, traceparent)
-            VALUES ($1, $2, $3, $4, $5)
+                (id, team_id, member_id, method, traceparent, recoverable, personal_plan_customer)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             ON CONFLICT (id) DO NOTHING
             "#,
             join.id,
@@ -36,6 +40,8 @@ impl TeamRepositoryImpl {
             join.member_id.as_ref(),
             method,
             join.traceparent,
+            join.recovery.is_some(),
+            customer,
         )
         .execute(&self.pool)
         .await
@@ -48,7 +54,8 @@ impl TeamRepositoryImpl {
             r#"
             WITH confirmed AS (
                 UPDATE team_join_notification_outbox
-                SET confirmed = true, available_at = now(), lease_id = NULL
+                SET confirmed = true, available_at = now(), lease_id = NULL,
+                    recoverable = false, personal_plan_customer = NULL
                 WHERE id = $1 AND NOT confirmed
                 RETURNING id, team_id, member_id
             )
@@ -78,7 +85,7 @@ impl TeamRepositoryImpl {
 
 impl TeamJoinOutbox for TeamRepositoryImpl {
     #[tracing::instrument(name = "team.join_notification.claim", skip_all, err)]
-    async fn claim(&self) -> Result<Vec<LeasedTeamJoinNotification>, TeamError> {
+    async fn claim(&self, deliver_notifications: bool) -> Result<Vec<LeasedTeamJoinNotification>, TeamError> {
         let lease_id = Uuid::now_v7();
         let rows = sqlx::query!(
             r#"
@@ -86,6 +93,7 @@ impl TeamJoinOutbox for TeamRepositoryImpl {
                 SELECT id
                 FROM team_join_notification_outbox
                 WHERE available_at <= now()
+                  AND ($2 OR (NOT confirmed AND recoverable))
                 ORDER BY available_at, id
                 LIMIT 16
                 FOR UPDATE SKIP LOCKED
@@ -95,9 +103,10 @@ impl TeamJoinOutbox for TeamRepositoryImpl {
             FROM due
             WHERE job.id = due.id
             RETURNING job.id, job.team_id, job.member_id, job.method, job.traceparent,
-                      job.confirmed, job.created_at
+                      job.confirmed, job.created_at, job.recoverable, job.personal_plan_customer
             "#,
             lease_id,
+            deliver_notifications,
         )
         .fetch_all(&self.pool)
         .await
@@ -129,6 +138,10 @@ impl TeamJoinOutbox for TeamRepositoryImpl {
                         method,
                         traceparent: row.traceparent,
                         confirmed: row.confirmed,
+                        recovery: row.recoverable.then(|| match row.personal_plan_customer {
+                            Some(customer) => AdmissionRecovery::EndPersonalPlan(customer),
+                            None => AdmissionRecovery::Confirm,
+                        }),
                     },
                     lease_id,
                     created_at: row.created_at,
@@ -157,6 +170,22 @@ impl TeamJoinOutbox for TeamRepositoryImpl {
         Ok(jobs)
     }
 
+    async fn can_resume(&self, claimed: &LeasedTeamJoinNotification) -> Result<bool, TeamError> {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (
+                SELECT FROM team_join_notification_outbox j
+                JOIN team_user m ON (m.team_id,m.user_id,m.admission_id)=(j.team_id,j.member_id,j.id)
+                WHERE j.id=$1 AND j.lease_id=$2 AND j.available_at>now()
+                  AND NOT j.confirmed AND j.recoverable
+            )",
+        )
+        .bind(claimed.join.id)
+        .bind(claimed.lease_id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(team_error)
+    }
+
     async fn park_unconfirmed(
         &self,
         claimed: &LeasedTeamJoinNotification,
@@ -166,7 +195,7 @@ impl TeamJoinOutbox for TeamRepositoryImpl {
             UPDATE team_join_notification_outbox
             SET available_at = 'infinity', lease_id = NULL
             WHERE id = $1 AND lease_id = $2 AND available_at > now()
-                AND NOT confirmed
+                AND NOT confirmed AND NOT recoverable
             "#,
             claimed.join.id,
             claimed.lease_id,
@@ -238,7 +267,7 @@ impl TeamJoinOutbox for TeamRepositoryImpl {
 
     async fn acknowledge(&self, claimed: &LeasedTeamJoinNotification) -> Result<(), TeamError> {
         sqlx::query!(
-            "DELETE FROM team_join_notification_outbox WHERE id = $1 AND lease_id = $2",
+            "DELETE FROM team_join_notification_outbox WHERE id = $1 AND lease_id = $2 AND available_at>now()",
             claimed.join.id,
             claimed.lease_id,
         )

@@ -230,12 +230,25 @@ impl Action {
                 )
                 .execute(&mut *conn)
                 .await?;
-                let result = sqlx::query!(
+                let result = sqlx::query(
                     "INSERT INTO owner_invitations(invitation_id,command_id,created_by,email,display_name,
-                                                   team_id,plan_tier,ends_at,delivery_id)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$2) ON CONFLICT DO NOTHING",
-                    target, command_id, owner, email, display_name, team_id, plan_tier, ends_at,
-                ).execute(conn).await?;
+                                                   team_id,plan_tier,ends_at,delivery_id,team_inviter_profile)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$2,
+                         CASE WHEN $6 IS NOT NULL THEN
+                            (SELECT user_profile_id FROM account_user_links WHERE account_id=$3 AND is_primary)
+                         END)
+                     ON CONFLICT DO NOTHING",
+                )
+                .bind(target)
+                .bind(command_id)
+                .bind(owner)
+                .bind(email)
+                .bind(display_name)
+                .bind(team_id)
+                .bind(plan_tier)
+                .bind(ends_at)
+                .execute(conn)
+                .await?;
                 if result.rows_affected() != 1 {
                     return Err(ChangeError::Conflict);
                 }
@@ -411,18 +424,38 @@ async fn apply_signup(
         return conflict(conn, invitation.invitation_id).await;
     }
     if let Some(team) = invitation.team_id {
-        let mut savepoint = conn.begin().await?;
-        match owner_membership::add_invited_member(
-            &mut savepoint,
-            invitation.created_by,
-            invitation.command_id,
-            team,
-            account_id,
+        // Preserve the original actor even if their primary profile changes after
+        // issuance. Invitations predating the snapshot use the verified account link.
+        let invited_by = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT COALESCE(i.team_inviter_profile,
+                      (SELECT user_profile_id FROM account_user_links WHERE account_id=i.created_by AND is_primary))
+             FROM owner_invitations i WHERE i.invitation_id=$1",
         )
-        .await
-        {
-            Ok(true) => savepoint.commit().await?,
-            Ok(false) => {
+        .bind(invitation.invitation_id)
+        .fetch_one(&mut *conn)
+        .await?;
+        let Some(invited_by) = invited_by else {
+            return conflict(conn, invitation.invitation_id).await;
+        };
+        let mut savepoint = conn.begin().await?;
+        let result = owner_membership::add_invited_member(&mut savepoint, team, account_id).await;
+        let result = match result {
+            Err(ChangeError::Database(error)) if owner_membership::lock_busy(&error) => Ok(None),
+            result => result,
+        };
+        match result {
+            Ok(Some(profile)) => {
+                owner_membership::record_invited_member_joined(
+                    &mut savepoint,
+                    team,
+                    &profile,
+                    invitation.invitation_id,
+                    &invited_by,
+                )
+                .await?;
+                savepoint.commit().await?;
+            }
+            Ok(None) => {
                 savepoint.rollback().await?;
                 sqlx::query!(
                     "UPDATE owner_invitations
@@ -469,10 +502,20 @@ async fn apply_signup(
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn verified_signup_retries_after_busy_team_billing(pool: sqlx::PgPool) {
+    verified_signup_retries_after_lock_contention(&pool, true).await;
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn verified_signup_retries_after_busy_team_owner_profile(pool: sqlx::PgPool) {
+    verified_signup_retries_after_lock_contention(&pool, false).await;
+}
+
+#[cfg(test)]
+async fn verified_signup_retries_after_lock_contention(pool: &sqlx::PgPool, advisory: bool) {
     use owner_membership::test::person;
 
     let mut setup = pool.begin().await.unwrap();
-    let (owner, _) = person(&mut setup).await;
+    let (owner, owner_profile) = person(&mut setup).await;
     let (account, profile) = person(&mut setup).await;
     let email = profile.strip_prefix("macro|").unwrap();
     let receipt = owner_membership::execute(
@@ -500,14 +543,22 @@ async fn verified_signup_retries_after_busy_team_billing(pool: sqlx::PgPool) {
     .unwrap();
     setup.commit().await.unwrap();
 
-    let mut billing = pool.begin().await.unwrap();
-    sqlx::query!(
-        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-        format!("team-billing:{team}")
-    )
-    .execute(&mut *billing)
-    .await
-    .unwrap();
+    let mut blocker = pool.begin().await.unwrap();
+    if advisory {
+        sqlx::query!(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+            format!("team-billing:{team}")
+        )
+        .execute(&mut *blocker)
+        .await
+        .unwrap();
+    } else {
+        sqlx::query(r#"SELECT id FROM "User" WHERE id=$1 FOR UPDATE"#)
+            .bind(owner_profile)
+            .fetch_one(&mut *blocker)
+            .await
+            .unwrap();
+    }
     let mut signup = pool.begin().await.unwrap();
     sqlx::query!(
         "UPDATE accounts SET activated_at=now() WHERE id=$1",
@@ -531,7 +582,7 @@ async fn verified_signup_retries_after_busy_team_billing(pool: sqlx::PgPool) {
         accept_invitation(&mut signup, account, email),
     )
     .await
-    .expect("registration must not wait on billing")
+    .expect("registration must not wait on team admission locks")
     .unwrap();
     signup.commit().await.unwrap();
 
@@ -553,7 +604,7 @@ async fn verified_signup_retries_after_busy_team_billing(pool: sqlx::PgPool) {
         .is_none()
     );
     retry.rollback().await.unwrap();
-    billing.rollback().await.unwrap();
+    blocker.rollback().await.unwrap();
 
     let mut retry = pool.begin().await.unwrap();
     sqlx::query!(

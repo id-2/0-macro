@@ -806,7 +806,12 @@ async fn published_limits_match_signed_preview_without_merging_channels(db: PgPo
         }}})
     };
     let proof = c.confirm(&draft, true).await;
-    send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK).await;
+    let execution = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK);
+    // The second request may wait on the journal but must see the first receipt.
+    let replay = send(&c.routes, c.post(EXECUTE, &proof), StatusCode::OK);
+    let (first, second) = tokio::join!(execution, replay);
+    assert_eq!(first, second);
+    assert_eq!(command_count(&db).await, 1);
     let draft = send(
         &c.routes,
         c.post("/owner/read", &query("internal")),

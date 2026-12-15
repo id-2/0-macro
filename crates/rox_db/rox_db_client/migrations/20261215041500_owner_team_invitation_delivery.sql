@@ -1,10 +1,5 @@
 SET LOCAL lock_timeout = '3s';
 
--- Owner commands enqueue first notifications in the shared domain outbox.
-ALTER TABLE domain_outbox ADD COLUMN available_at timestamptz NOT NULL DEFAULT now();
-CREATE INDEX domain_outbox_team_invite_ready ON domain_outbox (available_at, id)
-    WHERE event_type = 'team.invite.notification' AND published_at IS NULL;
-
 -- A credential writer may have passed authorization before the archive took
 -- the team lock. Fence those late writes, including on already archived teams.
 CREATE FUNCTION owner_guard_archived_team_credential() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -43,3 +38,7 @@ CREATE TRIGGER owner_guard_archived_agent_repo_clone BEFORE INSERT ON agent_repo
     FOR EACH ROW EXECUTE FUNCTION owner_guard_archived_team_credential();
 CREATE TRIGGER owner_guard_archived_agent_api_key BEFORE INSERT OR UPDATE OF user_id ON "UserApiKey"
     FOR EACH ROW EXECUTE FUNCTION owner_guard_archived_team_credential();
+
+-- Add the delivery clock last so the outbox lock is held only for this change.
+-- The next migration builds the queue index after the exclusive lock is released.
+ALTER TABLE domain_outbox ADD COLUMN available_at timestamptz NOT NULL DEFAULT now();

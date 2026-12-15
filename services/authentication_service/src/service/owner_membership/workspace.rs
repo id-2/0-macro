@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
 use user_quota::storage_quota::{
     ContributorCapacityInput, StorageQuotaError, compute_team_allocation_plan, leave_team_in_tx,
@@ -195,6 +196,17 @@ pub(super) async fn departure(
         let pending = pending_owner_invites(conn, team).await?;
         before["pending_owner_invites"] = json!(pending.len());
         before["pending_owner_invite_ids"] = json!(pending);
+        // New invites need a key-share lock on the team via their foreign key.
+        // Lock existing rows too, since a legacy cancellation only locks the invite.
+        let open_invites = sqlx::query_scalar!(
+            "SELECT id FROM team_invite WHERE team_id=$1 ORDER BY id FOR UPDATE NOWAIT",
+            team
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(super::lock_error)?;
+        before["open_invites"] = json!(open_invites.len());
+        before["open_invite_ids"] = json!(open_invites);
     }
     let storage = sqlx::query!(
         "SELECT quota_bytes,used_bytes,reserved_bytes,deficit_bytes,version FROM storage_accounts
@@ -205,7 +217,6 @@ pub(super) async fn departure(
     .await?;
     let impact = sqlx::query!(
         r#"SELECT (SELECT count(*) FROM team_user WHERE team_id=$1 AND ($2::text IS NULL OR user_id=$2)) AS "seats!",
-            (SELECT count(*) FROM team_invite WHERE team_id=$1) AS "invites!",
             (SELECT count(*) FROM team_join_applications WHERE team_id=$1 AND status='pending') AS "applications!",
             (SELECT count(*) FROM bots WHERE team_id=$1 AND deleted_at IS NULL) AS "bots!",
             (SELECT count(*) FROM agent_repos WHERE team_id=$1) AS "agent_repos!",
@@ -227,7 +238,6 @@ pub(super) async fn departure(
     before["orphaned_jobs"] = json!(impact.orphans);
     after["orphaned_jobs"] = json!(impact.remaining);
     if leaving.is_none() {
-        before["open_invites"] = json!(impact.invites);
         before["pending_applications"] = json!(impact.applications);
         before["active_bots"] = json!(impact.bots);
         before["agent_repositories"] = json!(impact.agent_repos);
@@ -260,6 +270,16 @@ pub(super) async fn departure(
         "used_bytes":storage.used_bytes,"reserved_bytes":storage.reserved_bytes,"deficit_bytes":storage.deficit_bytes});
     after["deficit_bytes"] = json!(plan.deficit_bytes);
     after["available_bytes"] = json!(available);
+    if leaving.is_some() {
+        // The quota engine returns account IDs in ascending order. Hash
+        // fixed-width (account, bytes) pairs without exposing personal quotas.
+        let mut allocations = Sha256::new();
+        for (account, bytes) in plan.allocations {
+            allocations.update(account.as_bytes());
+            allocations.update(bytes.to_be_bytes());
+        }
+        after["allocation_sha256"] = json!(format!("{:x}", allocations.finalize()));
+    }
     after["writable"] = json!(leaving.is_some() && available > 0);
     Ok(())
 }
@@ -415,4 +435,156 @@ pub(super) async fn archive(
     sqlx::query!("UPDATE provisioning_operations SET state='revoked',updated_at=now() WHERE owner_kind='team' AND owner_id=$1 AND state IN ('pending','retryable')",team)
         .execute(conn).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::service::owner_membership::{
+        add_invited_member, execute, prepare, preview, test::person,
+    };
+    use sqlx::PgPool;
+
+    async fn create_team(conn: &mut PgConnection, owner: Uuid) -> Uuid {
+        let result = execute(
+            conn,
+            owner,
+            Uuid::now_v7(),
+            &json!({"action":"create_team","account_id":owner,"handle":"studio","name":"Studio"}),
+        )
+        .await
+        .unwrap();
+        serde_json::from_value(result["team_id"].clone()).unwrap()
+    }
+
+    async fn invite(conn: &mut PgConnection, team: Uuid, inviter: &str, id: Uuid, email: &str) {
+        sqlx::query!(
+            "INSERT INTO team_invite(id,team_id,invited_by,email) VALUES ($1,$2,$3,$4)",
+            id,
+            team,
+            inviter,
+            email,
+        )
+        .execute(conn)
+        .await
+        .unwrap();
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn archive_impact_changes_when_open_invite_is_replaced(db: PgPool) {
+        let mut tx = db.begin().await.unwrap();
+        let (owner, inviter) = person(&mut tx).await;
+        let team = create_team(&mut tx, owner).await;
+        let kept = Uuid::from_u128(3);
+        let original = Uuid::from_u128(1);
+        let replacement = Uuid::from_u128(2);
+        invite(&mut tx, team, &inviter, kept, "kept@example.org").await;
+        invite(&mut tx, team, &inviter, original, "original@example.org").await;
+
+        let command = json!({"action":"archive_team","team_id":team});
+        let first = preview(&mut tx, &command).await.unwrap();
+        sqlx::query!("DELETE FROM team_invite WHERE id=$1", original)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        invite(&mut tx, team, &inviter, replacement, "replacement@example.org").await;
+
+        let next = preview(&mut tx, &command).await.unwrap();
+        assert_eq!(first.before["version"], next.before["version"]);
+        assert_eq!(first.before["open_invites"], json!(2));
+        assert_eq!(next.before["open_invites"], json!(2));
+        assert_eq!(first.before["open_invite_ids"], json!([original, kept]));
+        assert_eq!(next.before["open_invite_ids"], json!([replacement, kept]));
+
+        let (unchanged, action) = prepare(&mut tx, &command).await.unwrap();
+        assert_eq!(next.before, unchanged.before);
+        action.apply(&mut tx, owner, Uuid::now_v7()).await.unwrap();
+        assert!(
+            sqlx::query_scalar!("SELECT id FROM team_invite WHERE team_id=$1", team)
+                .fetch_all(&mut *tx)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn departure_impact_changes_when_remaining_storage_charge_moves(db: PgPool) {
+        let mut tx = db.begin().await.unwrap();
+        let (owner, _) = person(&mut tx).await;
+        let (departing, _) = person(&mut tx).await;
+        let (other, _) = person(&mut tx).await;
+        let team = create_team(&mut tx, owner).await;
+        for member in [departing, other] {
+            assert!(
+                add_invited_member(&mut tx, team, member)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+        }
+        sqlx::query!(
+            "INSERT INTO storage_accounts(owner_kind,owner_id,quota_bytes,used_bytes)
+             VALUES ('account',$1,50,0),('account',$2,50,50),('account',$3,50,0)",
+            owner,
+            other,
+            departing,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "INSERT INTO team_storage_contributions(account_id,team_id,consented_cap_bytes,allocated_bytes)
+             VALUES ($1,$4,50,0),($2,$4,50,0),($3,$4,50,50)",
+            owner,
+            other,
+            departing,
+            team,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "UPDATE storage_accounts SET used_bytes=quota_bytes+50 WHERE owner_kind='team' AND owner_id=$1",
+            team,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        let command = json!({"action":"remove_member","team_id":team,"account_id":departing});
+        let first = preview(&mut tx, &command).await.unwrap();
+        sqlx::query!(
+            "UPDATE storage_accounts SET used_bytes=50-used_bytes
+             WHERE owner_kind='account' AND owner_id IN ($1,$2)",
+            owner,
+            other,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+        let next = preview(&mut tx, &command).await.unwrap();
+        assert_eq!(first.before, next.before);
+        assert_eq!(first.after["available_bytes"], next.after["available_bytes"]);
+        assert_eq!(first.after["deficit_bytes"], next.after["deficit_bytes"]);
+        assert_ne!(
+            first.after["allocation_sha256"],
+            next.after["allocation_sha256"]
+        );
+
+        let (unchanged, action) = prepare(&mut tx, &command).await.unwrap();
+        assert_eq!(next.after, unchanged.after);
+        action.apply(&mut tx, owner, Uuid::now_v7()).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar!(
+                "SELECT account_id FROM team_storage_contributions WHERE team_id=$1 AND allocated_bytes=50",
+                team
+            )
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap(),
+            other
+        );
+    }
 }

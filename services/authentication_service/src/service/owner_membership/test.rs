@@ -60,6 +60,87 @@ async fn create(db: &mut PgConnection, owner: Uuid, handle: &str) -> Uuid {
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn owner_creation_commits_the_native_event_and_the_provisioning_record(pool: PgPool) {
+    use rox_event_broker_core::Event;
+    use teams_core::events::TeamTopicEvent;
+
+    let mut tx = pool.begin().await.unwrap();
+    let (owner, profile) = person(&mut tx).await;
+    let team = create(&mut tx, owner, "createdevent").await;
+    tx.commit().await.unwrap();
+
+    let event: serde_json::Value = sqlx::query_scalar(
+        "SELECT payload FROM owner_team_event_outbox WHERE team_id = $1",
+    )
+    .bind(team)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let event = serde_json::from_value::<Event<TeamTopicEvent>>(event).unwrap();
+    let TeamTopicEvent::Created(event) = event.event else {
+        panic!("expected native team.created");
+    };
+    assert_eq!((event.team_id, event.name.as_str()), (team, "Studio"));
+    assert_eq!(event.owner.as_ref(), profile.as_str());
+    assert_eq!(event.slug, "CREATEDEVENT");
+    assert!(!event.paid && !event.enterprise);
+    assert!(sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (SELECT 1 FROM domain_outbox WHERE aggregate_id=$1 AND event_type='team.created')"
+    ).bind(team).fetch_one(&pool).await.unwrap());
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn archive_blocks_hosted_computers_and_capacity_reservations(pool: PgPool) {
+    let mut tx = pool.begin().await.unwrap();
+    let (owner, profile) = person(&mut tx).await;
+    let team = create(&mut tx, owner, "computerteam").await;
+    let archive = json!({"action":"archive_team","team_id":team});
+    preview(&mut tx, &archive).await.unwrap();
+    let host = Uuid::now_v7();
+    let computer = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO hosted_runtime_host (id, name, awake_capacity_units, sold_capacity_units)
+         VALUES ($1,'archive-host',3,9)",
+    )
+    .bind(host)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    let reserve = || sqlx::query(
+        "INSERT INTO computer_reservation
+            (id, team_id, host_id, vcpus, memory_gib, disk_gib, catalog_entry, comp_reason,
+             name, purchase_key, created_by, extra_items, expires_at)
+         VALUES ($1,$2,$3,1,1,1,'small','test','Studio computer',$4,$5,'[]',now()+interval '1 hour')",
+    )
+    .bind(computer)
+    .bind(team)
+    .bind(host)
+    .bind(computer.to_string())
+    .bind(&profile);
+    reserve().execute(&mut *tx).await.unwrap();
+    assert!(matches!(preview(&mut tx, &archive).await, Err(ChangeError::Conflict)));
+    sqlx::query("DELETE FROM computer_reservation WHERE id=$1")
+        .bind(computer).execute(&mut *tx).await.unwrap();
+    sqlx::query(
+        "INSERT INTO hosted_runtime
+            (id, team_id, host_id, vcpus, memory_gib, disk_gib, catalog_entry, comp_reason,
+             name, purchase_key, created_by, state)
+         VALUES ($1,$2,$3,1,1,1,'small','test','Studio computer',$4,$5,'{\"phase\":{\"phase\":\"running\"}}')",
+    )
+    .bind(computer).bind(team).bind(host).bind(computer.to_string()).bind(&profile)
+    .execute(&mut *tx).await.unwrap();
+    assert!(matches!(execute(&mut tx, owner, Uuid::now_v7(), &archive).await,
+        Err(ChangeError::Conflict)));
+    assert_eq!(read(&mut tx, json!({"team_id":team})).await.unwrap()["archived"], false);
+    sqlx::query("DELETE FROM hosted_runtime WHERE id=$1")
+        .bind(computer).execute(&mut *tx).await.unwrap();
+    apply(&mut tx, owner, archive).await;
+    tx.commit().await.unwrap();
+    let err = reserve().execute(&pool).await.unwrap_err();
+    assert_eq!(err.as_database_error().unwrap().constraint(), Some("active_team_for_computer"));
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn ownership_is_explicit_and_archive_frees_members_without_reviving_old_access(pool: PgPool) {
     let mut db = pool.begin().await.unwrap();
     let (owner, _) = person(&mut db).await;
@@ -199,16 +280,14 @@ async fn invites_are_private_unique_and_application_approval_never_steals_a_memb
     .execute(&mut *db)
     .await
     .unwrap();
-    add_invited_member(&mut db, owner, Uuid::now_v7(), first, applicant)
-        .await
-        .unwrap();
+    assert!(add_invited_member(&mut db, first, applicant).await.unwrap().is_some());
     let approve = json!({"action":"review_application","team_id":second,"application_id":application,"approve":true});
     assert!(matches!(
         preview(&mut db, &approve).await,
         Err(ChangeError::Conflict)
     ));
     assert!(matches!(
-        add_invited_member(&mut db, owner, Uuid::now_v7(), second, applicant).await,
+        add_invited_member(&mut db, second, applicant).await,
         Err(ChangeError::Conflict)
     ));
     apply(
@@ -354,9 +433,7 @@ async fn departure_releases_capacity_reveals_orphans_and_keeps_usage_with_old_te
     .execute(&mut *db)
     .await
     .unwrap();
-    add_invited_member(&mut db, owner, Uuid::now_v7(), team, member)
-        .await
-        .unwrap();
+    assert!(add_invited_member(&mut db, team, member).await.unwrap().is_some());
     let team_doc = Uuid::now_v7();
     let own_doc = Uuid::now_v7();
     sqlx::query!(
@@ -501,7 +578,7 @@ async fn external_membership_is_visible_but_inactive_accounts_cannot_receive_acc
     .await
     .unwrap();
     assert!(
-        add_invited_member(&mut db, owner, Uuid::now_v7(), team, candidate)
+        add_invited_member(&mut db, team, candidate)
             .await
             .is_err()
     );
@@ -568,7 +645,10 @@ async fn concurrent_admission_and_secondary_profile_cannot_replace_membership(po
         let pool = pool.clone();
         async move {
             let mut tx = pool.begin().await.unwrap();
-            add_invited_member(&mut tx, owner, Uuid::now_v7(), team, candidate).await?;
+            add_invited_member(&mut tx, team, candidate)
+                .await
+                .map_err(preview_lock_error)?
+                .ok_or(ChangeError::Conflict)?;
             tx.commit().await?;
             Ok::<Uuid, ChangeError>(team)
         }
@@ -601,9 +681,7 @@ async fn legacy_moves_close_the_old_seat_without_writing_the_locked_source_team(
     let (member, profile) = person(&mut db).await;
     let first = create(&mut db, owner, "source-team").await;
     let second = create(&mut db, other, "target-team").await;
-    add_invited_member(&mut db, owner, Uuid::now_v7(), first, member)
-        .await
-        .unwrap();
+    assert!(add_invited_member(&mut db, first, member).await.unwrap().is_some());
     let rename = json!({"action":"rename_team","team_id":first,"name":"After move"});
     let before = preview(&mut db, &rename).await.unwrap();
     db.commit().await.unwrap();
@@ -737,9 +815,7 @@ async fn concurrent_transfer_blocks_removal_and_role_changes_of_the_new_owner(po
     let (owner, _) = person(&mut db).await;
     let (member, profile) = person(&mut db).await;
     let team = create(&mut db, owner, "transition").await;
-    add_invited_member(&mut db, owner, Uuid::now_v7(), team, member)
-        .await
-        .unwrap();
+    assert!(add_invited_member(&mut db, team, member).await.unwrap().is_some());
     db.commit().await.unwrap();
     let mut transfer = pool.begin().await.unwrap();
     apply(
@@ -970,7 +1046,7 @@ async fn uncoordinated_billing_blocks_every_seat_change(pool: PgPool) {
             ));
         }
         assert!(matches!(
-            add_invited_member(&mut db, owner, Uuid::now_v7(), team, applicant).await,
+            add_invited_member(&mut db, team, applicant).await,
             Err(ChangeError::Conflict)
         ));
     }

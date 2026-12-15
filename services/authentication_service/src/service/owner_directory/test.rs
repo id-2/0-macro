@@ -399,8 +399,12 @@ async fn invitation_rechecks_team_and_never_moves_an_existing_member(db: PgPool)
     .await
     .unwrap()["team_id"]
         .take();
+    let mut accepted_invite = Value::Null;
     for (email, occupied) in [("one@example.org", false), ("two@example.org", true)] {
         let mut command = invite(email);
+        if !occupied {
+            accepted_invite = command["invitation_id"].clone();
+        }
         command["team_id"] = team.clone();
         execute(&mut tx, owner, Uuid::now_v7(), &command)
             .await
@@ -421,6 +425,21 @@ async fn invitation_rechecks_team_and_never_moves_an_existing_member(db: PgPool)
              VALUES ($1,$2,$3,$3,0)", Uuid::now_v7(), subject, subject.as_bytes().as_slice()
         ).execute(&mut *tx).await.unwrap();
         accept_invitation(&mut tx, subject, email).await.unwrap();
+        accept_invitation(&mut tx, subject, email).await.unwrap();
+        let events: Vec<Value> = sqlx::query_scalar(
+            "SELECT payload FROM owner_team_event_outbox
+             WHERE team_id=$1 AND payload->>'event_type'='team.member_joined'",
+        )
+        .bind(serde_json::from_value::<Uuid>(team.clone()).unwrap())
+        .fetch_all(&mut *tx)
+        .await
+        .unwrap();
+        assert_eq!(events.len(), 1, "only an accepted invitation adds a join event");
+        let event = &events[0]["metadata"];
+        assert_eq!(event["member_id"], "macro|one@example.org");
+        assert_eq!(event["teammate_ids"], json!(["macro|owner@example.org"]));
+        assert_eq!(event["role"], "member");
+        assert_eq!(event["join_method"]["invite_id"], accepted_invite);
         let subject = card(&mut tx, subject).await;
         assert_eq!(subject["teams"], json!([expected]));
         assert_eq!(

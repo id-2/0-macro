@@ -13,6 +13,7 @@ CREATE TABLE owner_team_membership_history (
     version bigint PRIMARY KEY DEFAULT nextval('owner_team_membership_version'),
     account_id uuid NOT NULL,
     team_id uuid NOT NULL,
+    user_profile_id text,
     role text NOT NULL CHECK (role IN ('owner', 'admin', 'member')),
     valid_from timestamptz NOT NULL,
     valid_until timestamptz,
@@ -47,8 +48,8 @@ END;
 $$;
 
 -- Start only unambiguous intervals, and only from the first observation.
-INSERT INTO owner_team_membership_history(account_id, team_id, role, valid_from)
-SELECT l.account_id, m.team_id, m.team_role::text, statement_timestamp()
+INSERT INTO owner_team_membership_history(account_id, team_id, user_profile_id, role, valid_from)
+SELECT l.account_id, m.team_id, m.user_id, m.team_role::text, statement_timestamp()
 FROM team_user m JOIN account_user_links l ON l.user_profile_id = m.user_id
 WHERE NOT EXISTS (SELECT 1 FROM owner_team_membership_conflicts c WHERE c.account_id = l.account_id);
 
@@ -74,7 +75,36 @@ LEFT JOIN account_user_links l ON l.user_profile_id=m.user_id
 LEFT JOIN accounts a ON a.id=l.account_id
 LEFT JOIN "User" u ON u.id=m.user_id AND u.rox_user_id=l.rox_user_id AND NOT u."isAgent";
 
-CREATE FUNCTION owner_record_team_membership(person uuid, workspace uuid, new_role text)
+-- Older provisioning workers do not filter by event type and acknowledge even
+-- events they did not dispatch. Only the membership publisher can acknowledge
+-- these rows; the legacy UPDATE becomes a no-op during a rolling upgrade.
+CREATE FUNCTION owner_guard_team_membership_ack() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF current_setting('rox.team_membership_outbox_ack', true) IS DISTINCT FROM 'on' THEN
+        RETURN NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER owner_guard_team_membership_ack BEFORE UPDATE OF published_at ON domain_outbox
+    FOR EACH ROW WHEN (OLD.event_type = 'team.membership.changed' AND OLD.published_at IS NULL
+                       AND NEW.published_at IS NOT NULL)
+    EXECUTE FUNCTION owner_guard_team_membership_ack();
+
+-- Call only after successful delivery. The opt-in applies within this function
+-- and is restored on return; it does not leak to other updates on the connection.
+ CREATE FUNCTION owner_acknowledge_team_membership_event(event_id uuid, delivered_at timestamptz)
+RETURNS boolean LANGUAGE sql STRICT SET rox.team_membership_outbox_ack = 'on' AS $$
+    WITH acknowledged AS (
+        UPDATE domain_outbox SET published_at = delivered_at
+        WHERE id = event_id AND event_type = 'team.membership.changed' AND published_at IS NULL
+        RETURNING id
+    )
+    SELECT EXISTS (SELECT 1 FROM acknowledged);
+$$;
+
+CREATE FUNCTION owner_record_team_membership(person uuid, workspace uuid, new_profile text, new_role text)
 RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
     revision bigint := nextval('owner_team_membership_version');
@@ -83,8 +113,8 @@ BEGIN
     UPDATE owner_team_membership_history SET valid_until = changed_at, ended_version = revision
     WHERE account_id = person AND team_id = workspace AND valid_until IS NULL;
     IF new_role IS NOT NULL THEN
-        INSERT INTO owner_team_membership_history(version, account_id, team_id, role, valid_from)
-        VALUES (revision, person, workspace, new_role, changed_at);
+        INSERT INTO owner_team_membership_history(version, account_id, team_id, user_profile_id, role, valid_from)
+        VALUES (revision, person, workspace, new_profile, new_role, changed_at);
     END IF;
     INSERT INTO domain_outbox(id, event_type, event_version, aggregate_id, payload)
     VALUES (gen_random_uuid(), 'team.membership.changed', 1, person,
@@ -100,7 +130,7 @@ DECLARE
     seat record;
     previous record;
 BEGIN
-    SELECT m.team_id, m.team_role::text AS role, count(*) OVER () AS seats INTO seat
+    SELECT m.team_id, m.user_id AS user_profile_id, m.team_role::text AS role, count(*) OVER () AS seats INTO seat
     FROM account_user_links l JOIN team_user m ON m.user_id = l.user_profile_id
     WHERE l.account_id = person LIMIT 1;
     IF seat.seats > 1 THEN
@@ -110,13 +140,15 @@ BEGIN
         END IF;
         RETURN;
     END IF;
-    SELECT team_id, role INTO previous FROM owner_team_membership_history
+    SELECT team_id, user_profile_id, role INTO previous FROM owner_team_membership_history
     WHERE account_id = person AND valid_until IS NULL;
     IF previous.team_id IS NOT NULL AND previous.team_id IS DISTINCT FROM seat.team_id THEN
-        PERFORM owner_record_team_membership(person, previous.team_id, NULL);
+        PERFORM owner_record_team_membership(person, previous.team_id, NULL, NULL);
     END IF;
-    IF seat.team_id IS NOT NULL AND (previous.team_id, previous.role) IS DISTINCT FROM (seat.team_id, seat.role) THEN
-        PERFORM owner_record_team_membership(person, seat.team_id, seat.role);
+    IF seat.team_id IS NOT NULL
+       AND (previous.team_id, previous.user_profile_id, previous.role)
+           IS DISTINCT FROM (seat.team_id, seat.user_profile_id, seat.role) THEN
+        PERFORM owner_record_team_membership(person, seat.team_id, seat.user_profile_id, seat.role);
     END IF;
 END;
 $$;

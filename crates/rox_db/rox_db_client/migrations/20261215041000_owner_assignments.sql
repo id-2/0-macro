@@ -123,8 +123,10 @@ DECLARE
     observed owner_directory_profiles%ROWTYPE;
     changed_at timestamptz;
 BEGIN
+    -- A waiter must observe the directory after the previous recorder commits,
+    -- including when the profile has no history row to lock yet.
+    PERFORM pg_advisory_xact_lock(hashtextextended('owner-profile-history:' || profile, 0));
     SELECT * INTO observed FROM owner_directory_profiles WHERE user_profile_id = profile;
-    PERFORM 1 FROM owner_profile_history WHERE user_profile_id = profile AND valid_until IS NULL FOR UPDATE;
     changed_at := clock_timestamp();
     UPDATE owner_profile_history SET valid_until = changed_at
     WHERE user_profile_id = profile AND valid_until IS NULL
@@ -159,12 +161,9 @@ BEGIN
         ORDER BY u.id;
         RETURN NULL;
     END IF;
-    IF prev_id IS NOT NULL AND prev_id IS DISTINCT FROM next_id THEN
-        PERFORM owner_record_profile(prev_id);
-    END IF;
-    IF next_id IS NOT NULL THEN
-        PERFORM owner_record_profile(next_id);
-    END IF;
+    PERFORM owner_record_profile(id)
+    FROM (SELECT prev_id AS id UNION SELECT next_id) profiles
+    WHERE id IS NOT NULL ORDER BY id;
     RETURN NULL;
 END $$;
 CREATE TRIGGER owner_profile_link_changes AFTER INSERT OR UPDATE OR DELETE ON account_user_links

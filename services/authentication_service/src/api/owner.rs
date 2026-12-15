@@ -870,21 +870,28 @@ async fn transact(
         Err(error) => Err(error),
         Ok(()) => Operation::parse(endpoint, parts, body).await,
     };
-    let mut tx = state.db.begin().await?;
-    // Policy impact spans several queries over the entire directory. A change
-    // of membership between re-preview and publication must not alter the set
-    // of affected accounts. Audit pagination, by contrast, needs a fresh view
-    // after waiting for the journal lock, so don't change its isolation level.
-    if matches!(
+    let policy = matches!(
         &op,
         Ok(Operation::Preview(command) | Operation::Execute(Confirmation { command, .. }))
             if matches!(command.action, Action::Change { domain: Domain::Policy, .. })
-    ) {
+    );
+    let mut conn = state.db.acquire().await?;
+    if policy {
+        // Waiting inside REPEATABLE READ would freeze a pre-lock snapshot.
+        // Never return a session lock to the pool, even on cancellation.
+        conn.close_on_drop();
+        sqlx::query!("SELECT 1 AS locked FROM pg_advisory_lock($1)", AUDIT_JOURNAL_LOCK)
+            .fetch_one(&mut *conn)
+            .await?;
+    }
+    let mut tx = conn.begin().await?;
+    if policy {
         sqlx::query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             .execute(&mut *tx)
             .await?;
+    } else {
+        Event::lock_journal(&mut tx).await?;
     }
-    Event::lock_journal(&mut tx).await?;
     let actor = auth.lock_account(&mut tx).await?;
     let mut event = Event::new(endpoint, actor, op.as_ref().ok());
     event.record(&mut tx, "attempt", "started").await?;

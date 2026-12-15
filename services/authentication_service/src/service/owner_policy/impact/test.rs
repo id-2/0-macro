@@ -18,6 +18,176 @@ fn paid_rules() -> Value {
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn fractional_policy_start_is_checked_at_database_precision(db: sqlx::PgPool) {
+    let account = Uuid::now_v7();
+    let mut tx = db.begin().await.unwrap();
+    sqlx::query("INSERT INTO accounts (id,status) VALUES ($1,'active')")
+        .bind(account)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let start = head(&mut tx, false).await.unwrap().now
+        + chrono::Duration::hours(1)
+        + chrono::Duration::nanoseconds(789);
+    let policy = document(json!([
+        {"id":"one","level":"account","subject":account,
+         "limits":[{"period":"day","metric":"requests","value":1}]},
+        {"id":"two","level":"account","subject":account,"starts_at":start,
+         "limits":[{"period":"day","metric":"requests","value":2}]}
+    ]));
+    let draft = json!({"action":"draft","expected_version":0,"expected_revision":0,"policy":policy});
+    let change = preview(&mut tx, &draft).await.unwrap();
+    assert_eq!(change.after["publishable"], false);
+    assert_eq!(change.after["conflicts"][0]["account_id"], json!(account));
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn historical_team_context_belongs_to_the_seated_profile(db: sqlx::PgPool) {
+    let mut tx = db.begin().await.unwrap();
+    let account = Uuid::now_v7();
+    let seated = Uuid::now_v7();
+    let other = Uuid::now_v7();
+    let team = Uuid::now_v7();
+    let start = head(&mut tx, false).await.unwrap().now - chrono::Duration::days(2);
+    let at = start + chrono::Duration::days(1);
+    sqlx::query("INSERT INTO accounts (id,status,created_at) VALUES ($1,'active',$2)")
+        .bind(account)
+        .bind(start)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    for (profile_id, subject, primary) in [("seat", seated, false), ("other", other, true)] {
+        sqlx::query("INSERT INTO owner_profile_history
+            (user_profile_id,rox_user_id,account_id,is_primary,valid_from)
+            VALUES ($1,$2,$3,$4,$5)")
+            .bind(profile_id)
+            .bind(subject)
+            .bind(account)
+            .bind(primary)
+            .bind(start)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO owner_team_membership_history
+        (account_id,user_profile_id,team_id,role,valid_from) VALUES ($1,'seat',$2,'member',$3)")
+        .bind(account)
+        .bind(team)
+        .bind(start)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+    let request = |user_id| parse(&json!({
+        "account_id":account,"user_id":user_id,"team_id":team,"channel":"internal","model":"m","at":at
+    })).unwrap();
+    assert!(scenario(&mut tx, &request(seated), 0, None, at).await.is_ok());
+    assert!(matches!(
+        scenario(&mut tx, &request(other), 0, None, at).await,
+        Err(ChangeError::Missing)
+    ));
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn new_catalog_checks_older_limits_until_their_window_resets(db: sqlx::PgPool) {
+    let mut tx = db.begin().await.unwrap();
+    let original: Stamp = "2030-03-01T00:00:00Z".parse().unwrap();
+    let now: Stamp = "2030-03-10T18:00:00Z".parse().unwrap();
+    let account = Uuid::now_v7();
+    sqlx::query("INSERT INTO accounts (id,status,created_at) VALUES ($1,'active',$2)")
+        .bind(account)
+        .bind(original - Duration::days(365))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO owner_policy_versions
+         (version,revision,published_at,policy,command_id,actor_account_id)
+         SELECT n,n,$1::timestamptz-(270-n)*interval '1 day',$2,gen_random_uuid(),$3
+         FROM generate_series(1,260) n",
+    )
+    .bind(original)
+    .bind(json!({"models":[],"rules":[]}))
+    .bind(account)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    let rule = |id, value| json!({
+        "id":id,"level":"account","subject":account,"family":"f",
+        "limits":[
+            {"scope":"account","period":"month","metric":"requests","value":value},
+            {"scope":"account","period":"5h","metric":"requests","value":value}
+        ]
+    });
+    let original_policy = json!({"models":[],"rules":[rule("one", 1),rule("two", 2)]});
+    sqlx::query(
+        "INSERT INTO owner_policy_versions
+         (version,revision,published_at,policy,command_id,actor_account_id) VALUES
+         (261,261,$1,$2,$3,$4),(262,262,$5,$6,$7,$4)",
+    )
+        .bind(original)
+        .bind(&original_policy)
+        .bind(Uuid::now_v7())
+        .bind(account)
+        .bind("2030-03-10T17:00:00Z".parse::<Stamp>().unwrap())
+        .bind(json!({"models":[],"rules":[]}))
+        .bind(Uuid::now_v7())
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+
+    let before = Policy::default();
+    let candidate = parse_policy(&document(json!([]))).unwrap();
+    let overlapping = analyze(&mut tx, 262, &before, &candidate, now)
+        .await
+        .unwrap();
+    assert_eq!(overlapping.conflicts[0]["policy_version"], 261);
+    assert_eq!(overlapping.conflicts[0]["conflict"]["field"]["period"], "month");
+    assert_eq!(overlapping.conflicts[0]["conflict"]["rule_ids"], json!(["one", "two"]));
+
+    let open_package = analyze(&mut tx, 262, &before, &candidate, now + Duration::hours(4))
+        .await
+        .unwrap();
+    assert_eq!(open_package.conflicts[0]["policy_version"], 261);
+    assert_eq!(open_package.conflicts[0]["conflict"]["field"]["period"], "5h");
+
+    let expired = analyze(
+        &mut tx,
+        262,
+        &before,
+        &candidate,
+        "2030-03-31T10:00:00Z".parse().unwrap(),
+    )
+    .await
+    .unwrap();
+    assert!(expired.conflicts.is_empty());
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn impact_rejects_expansion_beyond_its_work_budget(db: sqlx::PgPool) {
+    let mut tx = db.begin().await.unwrap();
+    let now = head(&mut tx, false).await.unwrap().now;
+    sqlx::query("INSERT INTO accounts (id,status)
+        SELECT gen_random_uuid(),'active' FROM generate_series(1, 256)")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let original = document(json!([]));
+    let models: Vec<_> = (0..35).map(|i| {
+        let mut model = original["models"][0].clone();
+        model["id"] = json!(format!("m-{i}"));
+        model
+    }).collect();
+    let rules: Vec<_> = (0..35).map(|i| json!({
+        "id":format!("r-{i}"),"level":"account","subject":Uuid::now_v7(),
+        "access":"free","starts_at":now + chrono::Duration::hours(i + 1)
+    })).collect();
+    let input = json!({"action":"draft","expected_version":0,"expected_revision":0,
+        "policy":{"models":models,"rules":rules}});
+    assert!(matches!(preview(&mut tx, &input).await, Err(ChangeError::Invalid)));
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn unoccupied_tier_conflict_blocks_publish_without_counting_a_target(db: sqlx::PgPool) {
     let mut tx = db.begin().await.unwrap();
     let owner = Uuid::now_v7();
@@ -57,7 +227,7 @@ fn tier_conflict_requires_an_exposed_winning_overlap_at_a_checkpoint() {
     let conflicts = |rules: Value, times: &[Stamp]| {
         let policy = parse_policy(&document(rules)).unwrap();
         let mut impact = Impact::default();
-        impact.check_tier_profiles(&policy, times);
+        impact.check_tier_profiles(&policy, times, None);
         impact.conflicts
     };
     let mut rules = paid_rules();
@@ -85,13 +255,13 @@ fn higher_level_type_rule_must_cover_both_profiles_to_hide_tier_conflict() {
     rules.push(json!({"id":"person","level":"type","subject":"person","access":"paid"}));
     let mut impact = Impact::default();
     let policy = parse_policy(&document(json!(rules))).unwrap();
-    impact.check_tier_profiles(&policy, &[at]);
+    impact.check_tier_profiles(&policy, &[at], None);
     assert_eq!(impact.conflicts[0]["plan_tier"], "max");
 
     rules.push(json!({"id":"agent","level":"type","subject":"agent","access":"paid"}));
     let mut impact = Impact::default();
     let policy = parse_policy(&document(json!(rules))).unwrap();
-    impact.check_tier_profiles(&policy, &[at]);
+    impact.check_tier_profiles(&policy, &[at], None);
     assert!(impact.conflicts.is_empty());
 }
 
@@ -107,7 +277,7 @@ fn unoccupied_tier_conflict_can_require_a_collaboration_context() {
     ])))
     .unwrap();
     let mut impact = Impact::default();
-    impact.check_tier_profiles(&policy, &[at]);
+    impact.check_tier_profiles(&policy, &[at], None);
     assert_eq!(impact.conflicts[0]["plan_tier"], "business");
     assert_eq!(
         impact.conflicts[0]["conflict"]["field"]["scope"],

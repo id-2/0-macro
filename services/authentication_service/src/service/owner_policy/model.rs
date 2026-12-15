@@ -328,6 +328,12 @@ fn identifier(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_.:/-".contains(&b))
 }
 
+// Postgres checkpoints only retain microseconds. Compile and store the same
+// bounds that the directory can actually evaluate.
+fn checkpoint_precision(t: Stamp) -> Stamp {
+    DateTime::from_timestamp_micros(t.timestamp_micros()).expect("a chrono timestamp fits in micros")
+}
+
 fn valid_range(from: Option<Stamp>, until: Option<Stamp>) -> bool {
     from.zip(until).is_none_or(|(a, b)| a < b)
         && [from, until]
@@ -366,7 +372,9 @@ pub(super) fn parse_policy(input: &Value) -> Result<Policy, ChangeError> {
             }
         }
     }
-    for m in &p.memberships {
+    for m in &mut p.memberships {
+        m.starts_at = m.starts_at.map(checkpoint_precision);
+        m.ends_at = m.ends_at.map(checkpoint_precision);
         if m.group.is_some() == m.category.is_some()
             || !m
                 .group
@@ -379,7 +387,9 @@ pub(super) fn parse_policy(input: &Value) -> Result<Policy, ChangeError> {
         }
     }
     let mut rules = BTreeSet::new();
-    for r in &p.rules {
+    for r in &mut p.rules {
+        r.starts_at = r.starts_at.map(checkpoint_precision);
+        r.ends_at = r.ends_at.map(checkpoint_precision);
         let valid_subject = match r.level {
             Level::Base => matches!(r.subject.as_str(), "subscribed" | "unsubscribed"),
             Level::Type => matches!(r.subject.as_str(), "person" | "agent"),

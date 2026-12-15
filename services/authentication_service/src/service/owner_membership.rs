@@ -6,10 +6,15 @@ use entity_kind::EntityType;
 use model_notifications::{InviteToTeamMetadata, InviteePlan};
 use notification_core::{models::SendNotificationRequestBuilder, service::NotificationIngress};
 use rox_db_client::user::handles::{HandleError, claim_handle_for_team_in_tx};
+use rox_event_broker_core::Event;
 use rox_user_id::{cowlike::CowLike, email::Email, handle::MailboxHandle, user_id::RoxUserIdStr};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
+use teams_core::{
+    events::{TeamCreatedMetadata, TeamJoinMethod, TeamMemberJoinedMetadata, TeamTopicEvent},
+    model::TeamRole,
+};
 use user_quota::storage_quota::TEAM_BASE_QUOTA_BYTES;
 use uuid::Uuid;
 
@@ -24,7 +29,7 @@ pub(crate) use workspace::read;
 
 const TEAM_INVITE_NOTIFICATION: &str = "team.invite.notification";
 
-fn lock_busy(error: &sqlx::Error) -> bool {
+pub(crate) fn lock_busy(error: &sqlx::Error) -> bool {
     error
         .as_database_error()
         .and_then(|db| db.code())
@@ -37,6 +42,13 @@ fn lock_error(error: sqlx::Error) -> ChangeError {
         ChangeError::Conflict
     } else {
         error.into()
+    }
+}
+
+fn preview_lock_error(error: ChangeError) -> ChangeError {
+    match error {
+        ChangeError::Database(error) if lock_busy(&error) => ChangeError::Conflict,
+        error => error,
     }
 }
 
@@ -113,7 +125,7 @@ struct Team {
     membership_conflict: bool,
 }
 
-async fn lock_billing(conn: &mut PgConnection, team_id: Uuid) -> Result<(), ChangeError> {
+pub(crate) async fn lock_billing(conn: &mut PgConnection, team_id: Uuid) -> Result<(), sqlx::Error> {
     // Same transaction-scoped lock as TeamService (including subscription
     // reconciliation and legacy subscription linking). Take it before team.
     sqlx::query!(
@@ -132,7 +144,10 @@ async fn try_member_admission(conn: &mut PgConnection, user: &str) -> Result<boo
     ).fetch_one(conn).await
 }
 
-async fn require_local_seats(conn: &mut PgConnection, team_id: Uuid) -> Result<(), ChangeError> {
+pub(crate) async fn require_local_seats(
+    conn: &mut PgConnection,
+    team_id: Uuid,
+) -> Result<(), ChangeError> {
     // Match the teams repository's owner customer lookup. An unbound team
     // with an owner customer may need the legacy live subscription backfill.
     // The owner transaction cannot make that determination or change billing.
@@ -143,8 +158,7 @@ async fn require_local_seats(conn: &mut PgConnection, team_id: Uuid) -> Result<(
         team_id
     )
     .fetch_one(conn)
-    .await
-    .map_err(lock_error)?;
+    .await?;
     if coordinated_billing_required {
         return Err(ChangeError::Conflict);
     }
@@ -162,7 +176,9 @@ async fn lock_team(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(ChangeError::Missing)?;
-    load_locked_team(conn, team_id, owner_id, explicit_removal).await
+    load_locked_team(conn, team_id, owner_id, explicit_removal)
+        .await
+        .map_err(preview_lock_error)
 }
 
 async fn load_locked_team(
@@ -178,7 +194,7 @@ async fn load_locked_team(
            JOIN team_user m ON m.team_id=s.id AND m.user_id=$2 AND m.team_role='owner'
            JOIN account_user_links l ON l.user_profile_id=m.user_id AND l.account_id=s.owner_account_id
            WHERE s.id=$1 AND s.archived_at IS NULL AND ($3 OR NOT s.membership_conflict)
-           FOR UPDATE OF m,l"#,
+           FOR UPDATE OF m,l NOWAIT"#,
         team_id,
         owner_id,
         explicit_removal
@@ -199,7 +215,10 @@ pub(crate) async fn validate_invited_team(
     conn: &mut PgConnection,
     team_id: Uuid,
 ) -> Result<(), ChangeError> {
-    if !try_invited_team(conn, team_id).await? {
+    if !try_invited_team(conn, team_id)
+        .await
+        .map_err(preview_lock_error)?
+    {
         return Err(ChangeError::Conflict);
     }
     Ok(())
@@ -228,7 +247,7 @@ async fn profile(
            JOIN "User" u ON u.id=l.user_profile_id AND NOT u."isAgent" AND u.rox_user_id=l.rox_user_id
            WHERE a.id=$1 FOR UPDATE OF a,l,u NOWAIT"#,
         account
-    ).fetch_optional(&mut *conn).await.map_err(lock_error)?.ok_or(ChangeError::Missing)?;
+    ).fetch_optional(&mut *conn).await?.ok_or(ChangeError::Missing)?;
     if row.status != "active" {
         return Err(ChangeError::Forbidden);
     }
@@ -327,26 +346,80 @@ async fn try_invited_team(conn: &mut PgConnection, team_id: Uuid) -> Result<bool
     Ok(true)
 }
 
-/// Returns false when signup should be saved but invitation application retried.
+/// Returns the new member's profile, or None when signup must be retried.
 pub(crate) async fn add_invited_member(
     conn: &mut PgConnection,
-    _owner: Uuid,
-    _command_id: Uuid,
     team_id: Uuid,
     account_id: Uuid,
-) -> Result<bool, ChangeError> {
+) -> Result<Option<String>, ChangeError> {
     if !try_invited_team(conn, team_id).await? {
-        return Ok(false);
+        return Ok(None);
     }
     let member = profile(conn, account_id, false).await?;
     if member.admission_pending || !try_member_admission(conn, &member.id).await? {
-        return Ok(false);
+        return Ok(None);
     }
     if member.occupied {
         return Err(ChangeError::Conflict);
     }
     insert_member(conn, team_id, &member.id, "member").await?;
-    Ok(true)
+    Ok(Some(member.id))
+}
+
+pub(crate) async fn record_invited_member_joined(
+    conn: &mut PgConnection,
+    team_id: Uuid,
+    member: &str,
+    invitation_id: Uuid,
+    invited_by: &str,
+) -> Result<(), sqlx::Error> {
+    let teammate_profiles = sqlx::query_scalar::<_, String>(
+        "SELECT user_id FROM team_user WHERE team_id=$1 AND user_id<>$2",
+    )
+    .bind(team_id)
+    .bind(member)
+    .fetch_all(&mut *conn)
+    .await?;
+    let member_id = event_user(member)?;
+    let mut teammate_ids = teammate_profiles
+        .iter()
+        .map(|user| event_user(user))
+        .collect::<Result<Vec<_>, _>>()?;
+    teammate_ids.retain(|teammate| teammate != &member_id);
+    teammate_ids.sort_unstable_by(|a, b| a.as_ref().cmp(b.as_ref()));
+    teammate_ids.dedup();
+    let event = TeamTopicEvent::MemberJoined(TeamMemberJoinedMetadata {
+        team_id,
+        member_id,
+        teammate_ids,
+        role: TeamRole::Member,
+        join_method: TeamJoinMethod::InviteAccepted {
+            invite_id: invitation_id,
+            invited_by: event_user(invited_by)?,
+        },
+    });
+    record_team_event(conn, team_id, event).await
+}
+
+fn event_user(user: &str) -> Result<RoxUserIdStr<'static>, sqlx::Error> {
+    RoxUserIdStr::parse_from_str(user)
+        .map(|user| user.into_owned())
+        .map_err(|error| sqlx::Error::Decode(Box::new(error)))
+}
+
+async fn record_team_event(
+    conn: &mut PgConnection,
+    team_id: Uuid,
+    event: TeamTopicEvent,
+) -> Result<(), sqlx::Error> {
+    let event = Event::new(event);
+    sqlx::query("INSERT INTO owner_team_event_outbox (id, team_id, payload) VALUES ($1,$2,$3)")
+        .bind(event.event_id)
+        .bind(team_id)
+        .bind(sqlx::types::Json(event))
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 fn name(value: &str) -> Result<&str, ChangeError> {
@@ -410,7 +483,9 @@ pub(crate) async fn prepare(
             let name = name(raw_name)?;
             let handle =
                 MailboxHandle::parse_normalized(handle).map_err(|_| ChangeError::Invalid)?;
-            let owner = profile(conn, account_id, true).await?;
+            let owner = profile(conn, account_id, true)
+                .await
+                .map_err(preview_lock_error)?;
             let unavailable = sqlx::query_scalar!(
                 r#"SELECT EXISTS (SELECT 1 FROM handles WHERE normalized=$1 AND
                         (state<>'reserved' OR expires_at>now())
@@ -468,7 +543,9 @@ pub(crate) async fn prepare(
     );
     let team = lock_team(conn, team_id, explicit_removal).await?;
     if seat_change {
-        require_local_seats(conn, team_id).await?;
+        require_local_seats(conn, team_id)
+            .await
+            .map_err(preview_lock_error)?;
     }
     let mut before = json!({"action":action,"team_id":team_id,"name":team.name,"version":team.version,"owner_account_id":team.owner_account_id});
     let mut after = json!({"action":action,"team_id":team_id});
@@ -557,7 +634,9 @@ pub(crate) async fn prepare(
             before["status"] = json!(application.status);
             after["status"] = json!(if approve { "approved" } else { "rejected" });
             let approved_profile = if approve {
-                let member = profile(conn, application.account_id, true).await?;
+                let member = profile(conn, application.account_id, true)
+                    .await
+                    .map_err(preview_lock_error)?;
                 before["subject"] = json!(member.subject);
                 before["membership_version"] = json!(member.version);
                 after["role"] = json!("member");
@@ -573,7 +652,9 @@ pub(crate) async fn prepare(
         AddMember {
             account_id, role, ..
         } => {
-            let member = profile(conn, account_id, true).await?;
+            let member = profile(conn, account_id, true)
+                .await
+                .map_err(preview_lock_error)?;
             before["account_id"] = json!(account_id);
             before["subject"] = json!(member.subject);
             before["membership_version"] = json!(member.version);
@@ -672,6 +753,18 @@ pub(crate) async fn prepare(
             }
         }
         ArchiveTeam { .. } => {
+            // Reservation creation locks this same team. Conversion swaps one
+            // reservation for one runtime in a transaction, so read both together.
+            let has_computers = sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS (SELECT 1 FROM hosted_runtime WHERE team_id=$1
+                     UNION ALL SELECT 1 FROM computer_reservation WHERE team_id=$1)",
+            )
+            .bind(team_id)
+            .fetch_one(&mut *conn)
+            .await?;
+            if has_computers {
+                return Err(ChangeError::Conflict);
+            }
             let pending = sqlx::query_scalar!(
                 "SELECT user_id FROM team_user WHERE team_id=$1 AND admission_id IS NOT NULL",
                 team_id
@@ -735,11 +828,12 @@ impl Prepared {
                 handle,
             } => {
                 let id = Uuid::now_v7();
-                sqlx::query!(
-                "INSERT INTO team(id,name,owner_id,slug) VALUES ($1,$2,$3,
-                 COALESCE(NULLIF(rtrim(left(trim(both '_' from regexp_replace(upper($4::text),'[^A-Z]+','_','g')),20),'_'),''),'ROX'))",
-                id,name,user,handle.as_str()
-            ).execute(&mut *conn).await?;
+                let slug = sqlx::query_scalar!(
+                    "INSERT INTO team(id,name,owner_id,slug) VALUES ($1,$2,$3,
+                     COALESCE(NULLIF(rtrim(left(trim(both '_' from regexp_replace(upper($4::text),'[^A-Z]+','_','g')),20),'_'),''),'ROX'))
+                     RETURNING slug",
+                    id, name, user, handle.as_str()
+                ).fetch_one(&mut *conn).await?;
                 insert_member(conn, id, &user, "owner").await?;
                 claim_handle_for_team_in_tx(conn, id, &handle)
                     .await
@@ -761,6 +855,20 @@ impl Prepared {
                         ActivationError::Database(error) => ChangeError::Database(error),
                         _ => ChangeError::Conflict,
                     })?;
+                record_team_event(
+                    conn,
+                    id,
+                    TeamTopicEvent::Created(TeamCreatedMetadata {
+                        team_id: id,
+                        name,
+                        slug,
+                        owner: event_user(&user)?,
+                        enterprise: false,
+                        paid: false,
+                        auto_join_domain: None,
+                    }),
+                )
+                .await?;
                 receipt["team_id"] = json!(id);
             }
             Effect::Rename(name) => {

@@ -73,6 +73,64 @@ async fn archived_team_has_no_live_owner_or_directory_entry(
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("teams"))
 )]
+async fn application_approval_refuses_uncoordinated_billing_and_archived_teams(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    use teams_core::team_service::applications::TeamJoinApplicationError;
+
+    let repo = TeamRepositoryImpl::new(pool.clone());
+    let team = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let reviewer = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let applicant = uuid::Uuid::now_v7();
+    let app = uuid::Uuid::now_v7();
+    sqlx::query("INSERT INTO accounts (id) VALUES ($1)")
+        .bind(applicant)
+        .execute(&pool)
+        .await?;
+    sqlx::query(
+        "INSERT INTO account_user_links(account_id,user_profile_id,is_primary)
+         VALUES ($1,'macro|user3@user.com',true)",
+    )
+    .bind(applicant)
+    .execute(&pool)
+    .await?;
+    sqlx::query(
+        "INSERT INTO team_join_applications(id,team_id,account_id,status) VALUES ($1,$2,$3,'pending')",
+    )
+    .bind(app)
+    .bind(team)
+    .bind(applicant)
+    .execute(&pool)
+    .await?;
+    sqlx::query("UPDATE team SET paying=true WHERE id=$1")
+        .bind(team)
+        .execute(&pool)
+        .await?;
+    assert!(matches!(
+        repo.approve_team_join_application(team, &reviewer, app).await,
+        Err(TeamJoinApplicationError::Forbidden(reason)) if reason.contains("team billing")
+    ));
+    sqlx::query("UPDATE team SET archived_at=now() WHERE id=$1")
+        .bind(team)
+        .execute(&pool)
+        .await?;
+    assert!(matches!(
+        repo.approve_team_join_application(team, &reviewer, app).await,
+        Err(TeamJoinApplicationError::TeamNotFound)
+    ));
+    let status: String =
+        sqlx::query_scalar("SELECT status FROM team_join_applications WHERE id=$1")
+            .bind(app)
+            .fetch_one(&pool)
+            .await?;
+    assert_eq!(status, "pending");
+    Ok(())
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("teams"))
+)]
 async fn another_profile_cannot_take_a_second_team_seat(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -2837,11 +2895,12 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
         member_id: joiner.clone(),
         method: TeamMemberJoinMethod::TeamAgent,
         confirmed: false,
+        recovery: Some(teams_core::join_notification::AdmissionRecovery::Confirm),
         traceparent: None,
     };
     repo.record_member_join(&join).await?;
     repo.record_member_join(&join).await?;
-    assert!(repo.claim().await?.is_empty());
+    assert!(repo.claim(true).await?.is_empty());
 
     // A late confirmation takes over the held job and invalidates its lease.
     sqlx::query!(
@@ -2850,12 +2909,13 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
     )
     .execute(&pool)
     .await?;
-    let mut held = repo.claim().await?;
+    let mut held = repo.claim(false).await?;
     assert_eq!(held.len(), 1);
     let held = held.pop().unwrap();
+    assert!(repo.can_resume(&held).await?);
     assert!(!repo.can_dispatch(&held).await?);
     repo.park_unconfirmed(&held).await?;
-    assert!(repo.claim().await?.is_empty());
+    assert!(repo.claim(true).await?.is_empty());
     repo.confirm_member_join(id).await?;
     repo.confirm_member_join(id).await?;
     assert_eq!(
@@ -2910,7 +2970,7 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
         std::collections::HashSet::from([owner])
     );
 
-    let mut first = repo.claim().await?;
+    let mut first = repo.claim(true).await?;
     assert_eq!(first.len(), 1);
     let stale = first.pop().unwrap();
     assert_eq!(stale.join.id, id);
@@ -2923,7 +2983,7 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
         .fetch_one(&pool)
         .await?
     );
-    assert!(repo.claim().await?.is_empty());
+    assert!(repo.claim(true).await?.is_empty());
 
     sqlx::query!(
         "UPDATE team_join_notification_outbox SET available_at = now() WHERE id = $1",
@@ -2931,7 +2991,7 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
     )
     .execute(&pool)
     .await?;
-    let mut second = repo.claim().await?;
+    let mut second = repo.claim(true).await?;
     assert_eq!(second.len(), 1);
     let current = second.pop().unwrap();
     assert_eq!(current.join.id, id);
@@ -2948,9 +3008,13 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
         ..join
     })
     .await?;
-    assert!(repo.claim().await?.is_empty());
+    assert!(repo.claim(true).await?.is_empty());
+    sqlx::query("UPDATE team_join_notification_outbox SET available_at=now() WHERE id=$1")
+        .bind(rejoined_id).execute(&pool).await?;
+    let staged_for_different_admission = repo.claim(true).await?.pop().unwrap();
+    assert!(!repo.can_resume(&staged_for_different_admission).await?);
     repo.confirm_member_join(rejoined_id).await?;
-    let third = repo.claim().await?;
+    let third = repo.claim(true).await?;
     assert_eq!(third.len(), 1);
     assert_eq!(third[0].join.id, rejoined_id);
     assert_ne!(third[0].join.id, id);

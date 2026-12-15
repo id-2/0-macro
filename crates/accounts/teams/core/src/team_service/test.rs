@@ -321,8 +321,18 @@ impl MockTeamRepository {
 impl crate::join_notification::TeamJoinOutbox for MockTeamRepository {
     async fn claim(
         &self,
+        _: bool,
     ) -> Result<Vec<crate::join_notification::LeasedTeamJoinNotification>, TeamError> {
         panic!("the test drives the delivery of a claimed notification directly");
+    }
+
+    async fn can_resume(
+        &self,
+        claimed: &crate::join_notification::LeasedTeamJoinNotification,
+    ) -> Result<bool, TeamError> {
+        Ok(self.join_notifications.lock().unwrap().iter().any(|join| {
+            join.id == claimed.join.id && !join.confirmed && join.recovery.is_some()
+        }))
     }
 
     async fn park_unconfirmed(

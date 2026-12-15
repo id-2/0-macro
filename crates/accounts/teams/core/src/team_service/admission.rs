@@ -31,7 +31,7 @@ use crate::{
     crm_enqueuer::CrmEnqueuer,
     customer_repo::CustomerRepository,
     events::TeamJoinMethod,
-    join_notification::{TeamJoinNotification, TeamMemberJoinMethod},
+    join_notification::{AdmissionRecovery, TeamJoinNotification, TeamMemberJoinMethod},
     model::{
         AcceptedTeamInvite, CustomerError, JoinTeamError, SeatPlan, TeamError, TeamMember, TeamRole,
     },
@@ -174,15 +174,18 @@ where
             .await;
         let linked = undo.linked;
         if let Err(error) = &admitted {
-            tracing::warn!(error = ?error, "admitting a team member failed; undoing the join");
             if let Some(notification_id) = undo.notification_id
                 && let Err(error) = self
                     .team_repository
                     .abandon_member_join(notification_id)
                     .await
             {
-                tracing::error!(?error, %notification_id, "could not abandon a failed team join notification");
+                // The staging write or the abandon may have committed despite
+                // a lost reply. Never undo work the relay can still complete.
+                tracing::error!(?error, %notification_id, "failed to abandon the admission handoff; cannot safely compensate");
+                return admitted;
             }
+            tracing::warn!(error = ?error, "admitting a team member failed; undoing the join");
             // Undo under the guard too, so a team starting to pay never
             // counts a member whose seat the undo is taking back.
             let _billing = match billing.take() {
@@ -275,6 +278,10 @@ where
                 member_id: member.user_id.clone(),
                 method,
                 confirmed: false,
+                recovery: Some(match customer.as_ref() {
+                    Some(id) => AdmissionRecovery::EndPersonalPlan(id.as_ref().to_owned()),
+                    None => AdmissionRecovery::Confirm,
+                }),
                 traceparent: trace_context::current().remove("traceparent"),
             })
             .await?;
@@ -372,7 +379,7 @@ where
 
     /// Ends every plan the member pays for on their own. They join a free
     /// team on the free plan, and a paying team pays for their seat.
-    async fn end_personal_plan(
+    pub(super) async fn end_personal_plan(
         &self,
         customer_id: &Provider::CustomerId,
     ) -> Result<(), JoinTeamError> {

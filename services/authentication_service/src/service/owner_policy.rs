@@ -190,7 +190,7 @@ pub(crate) async fn prepare(
             (release(conn, old).await?, Some(old))
         }
     };
-    let impact = analyze(conn, &live, &candidate, state.now).await?;
+    let impact = analyze(conn, version, &live, &candidate, state.now).await?;
     let next_version = version + i64::from(!draft);
     let change = Change {
         target: GRID,
@@ -322,7 +322,7 @@ pub(super) async fn entitlement_rights(
         return Ok((state.version, Vec::new()));
     };
     let history = load_history(conn, state.version, last).await?;
-    let people = snapshots(conn, &dates, Some(account_id)).await?;
+    let people = snapshots(conn, &dates, Some(account_id), None).await?;
     let mut by_date = BTreeMap::<_, Vec<_>>::new();
     for item in &people {
         by_date.entry(item.at).or_default().push(&item.identity);
@@ -352,7 +352,7 @@ async fn scenario(
 ) -> Result<Value, ChangeError> {
     let at = request.at.unwrap_or(now);
     request.validate(at)?;
-    let people = snapshots(conn, &[at], Some(request.account_id)).await?;
+    let people = snapshots(conn, &[at], Some(request.account_id), None).await?;
     let mut matches = people.iter().map(|s| &s.identity).filter(|who| {
         request.user_id.is_none_or(|id| Some(id) == who.user_id)
             && request.team_id.is_none_or(|id| Some(id) == who.team_id)
@@ -418,7 +418,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     let mut result = json!({"version":version,"current_version":state.version,"revision":state.revision,
         "live":live,"draft":draft,"history":history,"targets":targets,"limit":limit,"offset":offset});
     if let Some(candidate) = &draft {
-        let impact = analyze(conn, &live, candidate, state.now).await?;
+        let impact = analyze(conn, version, &live, candidate, state.now).await?;
         result["comparison"] = json!({"affected_accounts":impact.accounts(),"conflicts":impact.conflicts,
             "targets":impact.targets.iter().skip(offset as usize).take(limit as usize)
                 .map(|(id,channel)| json!({"account_id":id,"channel":channel})).collect::<Vec<_>>()});

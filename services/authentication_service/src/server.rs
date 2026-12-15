@@ -1,6 +1,7 @@
 //! The service's composition root: reads config and wires every adapter and
 //! domain service into the HTTP server.
 
+mod owner_team_events;
 mod team_join_notifications;
 
 use analytics_client::{
@@ -804,9 +805,10 @@ async fn run_server() -> anyhow::Result<()> {
         .with_allowlist(config.computer_rollout_allowlist()?);
     let computer_repo = hosted_runtimes_outbound::pg::PgComputerRepo::new(db.clone());
     let teams_service = Arc::new(teams_service_impl);
-    let team_join_notifications = config
-        .team_join_notification_delivery
-        .then(|| tokio::spawn(team_join_notifications::run(teams_service.clone())));
+    let team_join_notifications = tokio::spawn(team_join_notifications::run(
+        teams_service.clone(),
+        config.team_join_notification_delivery,
+    ));
     let computer_service = Arc::new(
         hosted_runtimes_core::service::ComputerService::new(
             computer_repo.clone(),
@@ -1117,6 +1119,8 @@ async fn run_server() -> anyhow::Result<()> {
         ses_client.clone(),
         signup_policy.clone(),
     ));
+    let owner_team_event_delivery =
+        tokio::spawn(owner_team_events::run(db.clone(), rox_event_broker.clone()));
     let team_invitation_delivery = tokio::spawn(
         crate::service::owner_membership::deliver_team_invitations(
             db.clone(),
@@ -1224,10 +1228,10 @@ async fn run_server() -> anyhow::Result<()> {
     let _ = team_invitation_delivery.await;
     grant_cleanup.abort();
     let _ = grant_cleanup.await;
-    if let Some(worker) = team_join_notifications {
-        worker.abort();
-        let _ = worker.await;
-    }
+    owner_team_event_delivery.abort();
+    let _ = owner_team_event_delivery.await;
+    team_join_notifications.abort();
+    let _ = team_join_notifications.await;
     identity_link_release.abort();
     let _ = identity_link_release.await;
 

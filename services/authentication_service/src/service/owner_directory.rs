@@ -310,7 +310,9 @@ async fn grant(
     command_id: Uuid,
     grant: Grant,
 ) -> Result<(), sqlx::Error> {
-    grant_at(conn, owner, command_id, grant, None).await
+    grant_at(conn, owner, command_id, grant, None)
+        .await
+        .map(|_| ())
 }
 
 async fn grant_at(
@@ -319,11 +321,14 @@ async fn grant_at(
     command_id: Uuid,
     grant: Grant,
     instant: Option<DateTime<Utc>>,
-) -> Result<(), sqlx::Error> {
-    sqlx::query!(
+) -> Result<bool, sqlx::Error> {
+    // Manual commands keep the signed entitlement instant but cannot apply
+    // after the deadline. Verified signup keeps its transaction-relative grant.
+    let inserted = sqlx::query!(
         "INSERT INTO owner_plan_assignments
             (assignment_id, account_id, created_by, plan_tier, starts_at, ends_at, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,coalesce($7,now()))",
+         SELECT $1,$2,$3,$4,$5,$6,coalesce($7,now())
+         WHERE $7 IS NULL OR $6 > clock_timestamp()",
         command_id,
         grant.account_id,
         owner,
@@ -334,7 +339,11 @@ async fn grant_at(
     )
     .execute(&mut *conn)
     .await?;
-    publish(conn, command_id, grant.account_id).await
+    if inserted.rows_affected() == 0 {
+        return Ok(false);
+    }
+    publish(conn, command_id, grant.account_id).await?;
+    Ok(true)
 }
 
 async fn publish(
@@ -366,22 +375,27 @@ impl Prepared {
                 return action.apply(conn, owner, command_id, self.target).await;
             }
             Action::Grant { grant, instant } => {
-                grant_at(conn, owner, command_id, grant, Some(instant)).await?;
+                if !grant_at(conn, owner, command_id, grant, Some(instant)).await? {
+                    return Err(ChangeError::Conflict);
+                }
                 command_id
             }
             Action::Revoke {
                 assignment_id,
                 instant,
             } => {
-                sqlx::query!(
+                let revoked = sqlx::query!(
                     "UPDATE owner_plan_assignments SET revoked_at=$3, revoke_command_id=$2
-                     WHERE assignment_id=$1",
+                     WHERE assignment_id=$1 AND ends_at > clock_timestamp()",
                     assignment_id,
                     command_id,
                     instant,
                 )
                 .execute(&mut *conn)
                 .await?;
+                if revoked.rows_affected() == 0 {
+                    return Err(ChangeError::Conflict);
+                }
                 publish(conn, command_id, self.target).await?;
                 assignment_id
             }
@@ -407,4 +421,95 @@ pub(crate) async fn execute(
         .1
         .apply(conn, owner, command_id)
         .await
+}
+
+#[cfg(test)]
+mod expiry_tests {
+    use super::*;
+    use chrono::Duration;
+    use sqlx::PgPool;
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn assignment_expiry_after_prepare_prevents_write_and_outbox(db: PgPool) {
+        let mut tx = db.begin().await.unwrap();
+        let target = Uuid::now_v7();
+        let owner = Uuid::now_v7();
+        sqlx::query!(
+            "INSERT INTO accounts(id,status) VALUES ($1,'active')",
+            target
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        let ends_at = sqlx::query_scalar!(r#"SELECT clock_timestamp() AS "instant!""#)
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        // Model a completed recomputation before the deadline, without sleeping.
+        let instant = ends_at - Duration::seconds(1);
+        let grant_id = Uuid::now_v7();
+        let grant = Prepared {
+            target,
+            action: Action::Grant {
+                grant: Grant {
+                    account_id: target,
+                    plan_tier: "max".into(),
+                    starts_at: instant,
+                    ends_at,
+                },
+                instant,
+            },
+        };
+        assert!(matches!(
+            grant.apply(&mut tx, owner, grant_id).await,
+            Err(ChangeError::Conflict)
+        ));
+
+        let assignment_id = Uuid::now_v7();
+        sqlx::query!(
+            "INSERT INTO owner_plan_assignments
+                (assignment_id,account_id,created_by,plan_tier,starts_at,ends_at,created_at)
+             VALUES ($1,$2,$3,'max',$4,$5,$4)",
+            assignment_id,
+            target,
+            owner,
+            instant,
+            ends_at,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        let revoke_id = Uuid::now_v7();
+        let revoke = Prepared {
+            target,
+            action: Action::Revoke {
+                assignment_id,
+                instant,
+            },
+        };
+        assert!(matches!(
+            revoke.apply(&mut tx, owner, revoke_id).await,
+            Err(ChangeError::Conflict)
+        ));
+        let assignments = sqlx::query!(
+            "SELECT assignment_id,revoked_at FROM owner_plan_assignments WHERE account_id=$1",
+            target
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .unwrap();
+        assert_eq!(assignments.len(), 1);
+        assert_eq!(assignments[0].assignment_id, assignment_id);
+        assert_eq!(assignments[0].revoked_at, None);
+        assert!(
+            sqlx::query_scalar!(
+                "SELECT id FROM domain_outbox WHERE id=ANY($1::uuid[])",
+                &[grant_id, revoke_id],
+            )
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap()
+            .is_empty()
+        );
+    }
 }
