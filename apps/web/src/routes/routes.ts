@@ -269,6 +269,21 @@ export const internalSystemStatusRoute = defineRoute({
   externalSearch: '*',
 });
 
+/**
+ * Platform owner console. Only the section slug travels in the URL; object
+ * selection uses opaque in-memory keys, never personal data in the path.
+ * Admission is enforced server-side by /owner/session — the route itself
+ * renders the closed state on denial.
+ */
+export const ownerAdminRoute = defineRoute({
+  id: 'owner-admin',
+  path: 'owner/:section?',
+  params: z.object({
+    section: z.string().optional(),
+  }),
+  claim: () => ({ namespace: 'component', id: 'owner-admin' }),
+});
+
 export const teamInviteRoute = defineRoute({
   id: 'team-invite',
   path: 'team-invite',
