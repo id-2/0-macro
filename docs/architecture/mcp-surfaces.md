@@ -144,7 +144,9 @@ does not invoke tools or edit the registry.
   and operation ID agree in the listed source roots. Ambiguous matches
   are skipped. The scanner reads common signatures without macro expansion.
   Empty access means unknown. Check routing, middleware and handler bodies.
-- Preserve reviewed and stale entries. Propose a service and activity
+- Preserve reviewed and stale entries. A response-shape discrepancy sends
+  an existing mapping back to the review queue. Update the registry entry
+  separately after inspecting the handler. Propose a service and activity
   only for a single compatible route without known ambiguity. Common
   library calls are treated heuristically. Inspect all boundaries. Rust
   evidence and analogues in `reuse` help review and cannot grant access.
@@ -360,10 +362,10 @@ types and behavior. Check coordinated changes in the actual source tree.
 
 | Command | Scope |
 | --- | --- |
-| `diff` | Traverse reverse references in both versions, including cycles. List affected operations and alias changes. |
+| `diff` | Traverse reverse references in both versions, including cycles. List affected operation names, including aliases whose targets changed. |
 | `verify` | Snapshot the current checkout relative to the supplied revision and run TypeScript semantic diagnostics on files containing affected definitions, callers and linked tests. Exit nonzero on diagnostics. |
 | `check` | Check isolated snippet syntax, optionally just a named closure. Methods and expressions get temporary wrappers. This never resolves imported types. |
-| `build` | Transpile current SDK source modules with TypeScript in isolated ES2022 mode. Return module names, output sizes and cache keys. No linking or packaging. |
+| `build` | Read inputs from the SDK's `tsconfig.build.json`, including generated modules and its exclusions. Skip test and declaration files, then transpile in isolated ES2022 mode. Return module names, output sizes and cache keys. No linking or packaging. |
 
 Snapshot collection still constructs the compiler program. Changes outside
 resolved function calls can escape impact analysis. Keep the full project
@@ -427,9 +429,15 @@ local generation only. It does not contact providers.
 
 - Supported inputs include required path parameters, scalar query fields,
   repeated query values and closed JSON request objects with nested arrays.
-  Simple local component references are supported. Depth and node budgets
-  bound schema traversal. Unhandled formats, headers, credential fields,
-  recursive references, unspecified free-form objects and uploads can
+  Local component references may follow aliases. JSON bodies also support
+  `oneOf`, `anyOf`, object and scalar `allOf`, primitive enums and OpenAPI 3.1
+  `const`. OpenAPI 3.0 uses `nullable`; 3.1 uses `null` types or unions.
+  Constraint siblings of a 3.1 schema reference retain the target's checks.
+  Unknown keywords and unsupported dialect combinations reject that route.
+  Traversal is limited to 512 source nodes and depth 16; composition has
+  additional limits of 64 alternatives, 2,048 expansions and 4,096 output
+  values per schema. Unhandled formats, headers, credential fields,
+  recursive references, typed maps, `uniqueItems`, patterns, free-form objects and uploads can
   require a custom adapter. The planner checks string lengths in Unicode
   code points and rejects path arguments that match a more specific route,
   even if that sibling has no generated adapter.
@@ -446,6 +454,23 @@ local generation only. It does not contact providers.
   The planner never selects a host, consumes credentials or sends traffic.
   The trusted host must authorize each plan, supply transport and validate
   provider responses. No generated adapter is registered in the Worker.
+
+Composition preserves two checks: the source contract and the closed input
+boundary. An `allOf` may combine named fields from open objects, but it cannot
+extend a source object that explicitly forbids additional properties. A
+`oneOf` counts matches against the original branches before applying closure.
+For example, `oneOf(integer, number)` rejects `2` because both branches match,
+while accepting `2.5`. Closing branches first could incorrectly turn an
+ambiguous object into a valid one. The planner validates each conjunction
+independently and forwards the validated payload without filling defaults.
+The runtime's string-format checks can be stricter than the specification.
+Formatted `oneOf` branches must be provably disjoint by JSON kind or a required
+literal discriminator; unresolved overlaps reject the route as
+`unsupported-formatted-union`. This also applies to formats nested in fields.
+
+An input-schema change changes the descriptor digest even when the tool name
+stays the same. Existing pins do not authorize the changed descriptor or newly
+generated routes. Review them before adding their digests to host configuration.
 
 For example, a reviewed `GET /notes/{id}` with an optional integer
 `limit` accepts `{"path":{"id":"a b"},"query":{"limit":3}}` and plans

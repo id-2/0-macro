@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { BookingLinkDraft } from '../../sdk/generated/calendar/types.gen';
 import { Macro } from '../../sdk/src/macro';
+import { generateAdapters, planRequest } from '../scripts/openapi';
 import { runOperation } from './call';
 import { catalog, handleClasses } from './generated/catalog';
 import {
@@ -761,5 +762,261 @@ describe('reviewed SDK reads', () => {
     expect(requests.map((r) => r.url)).toEqual([
       'https://storage.test/documents/slug/TASK-7',
     ]);
+  });
+});
+
+describe('composed adapter requests', () => {
+  test.each([
+    {
+      name: 'nullable strings preserve code point bounds',
+      schema: {
+        oneOf: [
+          { type: 'string', minLength: 1, maxLength: 1 },
+          { type: 'null' },
+        ],
+      },
+      accept: ['x', '🚀', null],
+      reject: ['', 'xx', 1],
+    },
+    {
+      name: 'exclusive numeric branches reject overlapping integers',
+      schema: { oneOf: [{ type: 'integer' }, { type: 'number' }] },
+      accept: [1.5],
+      reject: [1, Number.MAX_SAFE_INTEGER + 1, '1', null],
+    },
+    {
+      name: 'inclusive numeric branches allow overlapping integers',
+      schema: {
+        anyOf: [
+          { type: 'integer', minimum: 1 },
+          { type: 'number', maximum: 0 },
+        ],
+      },
+      accept: [1, 0, -0.5],
+      reject: [0.5, '1', null],
+    },
+    {
+      name: 'closing open branches cannot make ambiguous objects valid',
+      schema: {
+        oneOf: [
+          { type: 'object', properties: { a: { type: 'integer' } } },
+          { type: 'object', properties: { b: { type: 'integer' } } },
+          { type: 'string' },
+        ],
+      },
+      accept: ['ok'],
+      reject: [{ a: 1 }, { b: 1 }, { a: 1, b: 1 }, {}],
+    },
+    {
+      name: 'nested closure does not change the original branch count',
+      schema: {
+        oneOf: [
+          {
+            type: 'object',
+            properties: {
+              data: { type: 'object', properties: { a: { type: 'integer' } } },
+            },
+          },
+          {
+            type: 'object',
+            properties: {
+              data: { type: 'object', properties: { b: { type: 'integer' } } },
+            },
+          },
+          { type: 'string' },
+        ],
+      },
+      accept: ['ok'],
+      reject: [{ data: { a: 1 } }, { data: { b: 1 } }, {}],
+    },
+    {
+      name: 'required tags separate formatted branches without changing cardinality',
+      schema: {
+        oneOf: [
+          {
+            type: 'object',
+            required: ['kind', 'at'],
+            properties: {
+              kind: { type: 'string', enum: ['time'] },
+              at: { type: 'string', format: 'date-time' },
+            },
+          },
+          {
+            type: 'object',
+            required: ['kind', 'at'],
+            properties: {
+              kind: { type: 'string', enum: ['text'] },
+              at: { type: 'string' },
+            },
+          },
+        ],
+      },
+      accept: [
+        { kind: 'time', at: '2026-01-01T00:00:00Z' },
+        { kind: 'text', at: 'tomorrow' },
+      ],
+      reject: [{ at: 'tomorrow' }, { kind: 'time', at: 'tomorrow' }],
+    },
+    {
+      name: 'allOf joins object fields and intersects shared constraints',
+      schema: {
+        allOf: [
+          {
+            type: 'object',
+            required: ['title'],
+            properties: {
+              title: { type: 'string', minLength: 2 },
+              score: { type: 'integer', minimum: 1 },
+            },
+          },
+          {
+            type: 'object',
+            required: ['kind'],
+            properties: {
+              kind: { type: 'string', enum: ['note'] },
+              score: { type: 'integer', maximum: 3 },
+            },
+          },
+        ],
+      },
+      accept: [{ title: 'ok', kind: 'note', score: 2 }],
+      reject: [
+        { title: 'x', kind: 'note' },
+        { title: 'ok' },
+        { title: 'ok', kind: 'note', score: 0 },
+        { title: 'ok', kind: 'note', score: 4 },
+        { title: 'ok', kind: 'note', hidden: true },
+      ],
+    },
+    {
+      name: 'allOf cannot extend an explicitly closed source object',
+      schema: {
+        allOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['a'],
+            properties: { a: { type: 'integer' } },
+          },
+          { type: 'object', properties: { b: { type: 'integer' } } },
+        ],
+      },
+      accept: [{ a: 1 }],
+      reject: [{ a: 1, b: 2 }, {}],
+    },
+    {
+      name: 'literal choices cannot bypass type or range constraints',
+      schema: { type: 'integer', enum: [-1, 2, 3.5], minimum: 0 },
+      accept: [2],
+      reject: [-1, 3.5, 0, '2'],
+    },
+    {
+      name: 'array elements keep their union and item bounds',
+      schema: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 2,
+        items: { oneOf: [{ type: 'string', minLength: 1 }, { type: 'null' }] },
+      },
+      accept: [['ok', null], [null]],
+      reject: [[], [''], [1], ['a', 'b', 'c']],
+    },
+    {
+      name: 'tagged object variants retain their distinct required fields',
+      schema: {
+        oneOf: [
+          {
+            type: 'object',
+            required: ['kind', 'text'],
+            properties: {
+              kind: { type: 'string', enum: ['text'] },
+              text: { type: 'string' },
+            },
+          },
+          {
+            type: 'object',
+            required: ['kind', 'count'],
+            properties: {
+              kind: { type: 'string', enum: ['count'] },
+              count: { type: 'integer' },
+            },
+          },
+        ],
+      },
+      accept: [
+        { kind: 'text', text: 'ok' },
+        { kind: 'count', count: 1 },
+      ],
+      reject: [
+        { kind: 'text', count: 1 },
+        { kind: 'count' },
+        { kind: 'text', text: 'ok', count: 1 },
+      ],
+    },
+  ])('$name', ({ schema, accept, reject }) => {
+    const { adapters, rejected } = generateAdapters([
+      {
+        service: 'notes',
+        document: {
+          openapi: '3.1.0',
+          paths: {
+            '/items': {
+              post: {
+                operationId: 'write',
+                requestBody: {
+                  required: true,
+                  content: { 'application/json': { schema } },
+                },
+              },
+            },
+          },
+        },
+      },
+    ]);
+    expect(rejected).toEqual([]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    for (const body of accept)
+      expect(planRequest(adapter, { body }).body).toBe(JSON.stringify(body));
+    for (const body of reject)
+      expect(() => planRequest(adapter, { body })).toThrow(
+        'Invalid adapter input'
+      );
+  });
+
+  test('schema references retain sibling constraints and follow local aliases', () => {
+    const document = {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Name: { type: 'string', maxLength: 3 },
+          Alias: { $ref: '#/components/schemas/Name' },
+        },
+      },
+      paths: {
+        '/items': {
+          post: {
+            operationId: 'write',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/Alias', minLength: 2 },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const { adapters, rejected } = generateAdapters([
+      { service: 'notes', document },
+    ]);
+    expect(rejected).toEqual([]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    expect(planRequest(adapter, { body: 'abc' }).body).toBe('"abc"');
+    for (const body of ['a', 'abcd'])
+      expect(() => planRequest(adapter, { body })).toThrow();
   });
 });

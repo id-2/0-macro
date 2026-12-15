@@ -333,7 +333,9 @@ describe('effect registry', () => {
       row.name === 'sessions.fork' ? { ...row, testing: 'sessions.write' } : row
     );
     expect(() =>
-      profileCandidate(catalog.operations, changed, { host: ['sessions.fork'] })
+      profileCandidate(catalog.operations, changed, {
+        host: ['sessions.fork'],
+      })
     ).toThrow();
   });
 
@@ -802,6 +804,7 @@ describe('OpenAPI adapter generation', () => {
 
   test('string bounds count Unicode code points in nested nullable arrays', () => {
     const spec = structuredClone(document);
+    spec.openapi = '3.0.3';
     const { properties } = spec.components.schemas.Note;
     Object.assign(properties.text, { minLength: 2 });
     Object.assign(properties.tags.items, { nullable: true, maxLength: 1 });
@@ -891,6 +894,18 @@ describe('OpenAPI adapter generation', () => {
         properties: { args: { type: 'object', properties: {} } },
       },
       closed: { type: 'object', additionalProperties: false },
+      formatted: {
+        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'string' }],
+      },
+      nestedFormatted: {
+        oneOf: [
+          {
+            type: 'object',
+            properties: { at: { type: 'string', format: 'date-time' } },
+          },
+          { type: 'object', properties: { at: { type: 'string' } } },
+        ],
+      },
     };
     const paths = Object.fromEntries(
       Object.entries(inputs).map(([operationId, schema]) => [
@@ -909,7 +924,12 @@ describe('OpenAPI adapter generation', () => {
     const { adapters, rejected } = generateAdapters([
       { service: 'notes', document: { openapi: '3.1.0', paths } },
     ]);
-    expect(rejected.map((route) => route.path)).toEqual(['/direct', '/nested']);
+    expect(rejected.map((route) => route.path)).toEqual([
+      '/direct',
+      '/nested',
+      '/formatted',
+      '/nestedFormatted',
+    ]);
     const [closed] = adapters;
     expect.assert(closed);
     expect(planRequest(closed, { body: {} })).toMatchObject({
@@ -969,5 +989,38 @@ describe('OpenAPI adapter generation', () => {
     expect(tools.plan(updated.name, { path: { id: 'draft' }, body }).path).toBe(
       '/notes/draft'
     );
+  });
+  test('nullable never escapes an enum and dialect-specific forms remain explicit', () => {
+    const document = {
+      openapi: '3.0.3',
+      paths: {
+        '/items': {
+          post: {
+            operationId: 'write',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: { type: 'string', nullable: true, enum: ['ok'] },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const { adapters, rejected } = generateAdapters([
+      { service: 'notes', document },
+    ]);
+    expect(rejected).toEqual([]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    expect(planRequest(adapter, { body: 'ok' }).body).toBe('"ok"');
+    expect(() => planRequest(adapter, { body: null })).toThrow();
+    const modern = generateAdapters([
+      { service: 'notes', document: { ...document, openapi: '3.1.0' } },
+    ]);
+    expect(modern.adapters).toEqual([]);
+    expect(modern.rejected).toHaveLength(1);
   });
 });
