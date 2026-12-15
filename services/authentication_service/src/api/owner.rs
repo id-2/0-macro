@@ -34,8 +34,8 @@ use uuid::Uuid;
 use super::context::ApiContext;
 use crate::service::webauthn::{self, AssertionInput, WebAuthnConfig, WebAuthnError};
 use crate::service::{
-    owner_change::{Change, ChangeError},
-    owner_directory, owner_membership, owner_policy,
+    owner_capacity, owner_change::{Change, ChangeError},
+    owner_directory, owner_membership, owner_policy, owner_services,
 };
 
 pub(super) const CSRF: &str = "x-rox-owner-csrf";
@@ -430,6 +430,8 @@ impl AuditFilter {
                         | "directory"
                         | "membership"
                         | "policy"
+                        | "services"
+                        | "capacity"
                 )
             )
         {
@@ -488,6 +490,8 @@ enum Domain {
     Directory,
     Membership,
     Policy,
+    Services,
+    Capacity,
 }
 
 impl Domain {
@@ -496,6 +500,8 @@ impl Domain {
             Self::Directory => "directory",
             Self::Membership => "membership",
             Self::Policy => "policy",
+            Self::Services => "services",
+            Self::Capacity => "capacity",
         }
     }
 
@@ -504,6 +510,8 @@ impl Domain {
             Self::Directory => owner_directory::read(conn, query).await,
             Self::Membership => owner_membership::read(conn, query).await,
             Self::Policy => owner_policy::read(conn, query).await,
+            Self::Services => owner_services::read(conn, query).await,
+            Self::Capacity => owner_capacity::read(conn, query).await,
         }
     }
 
@@ -525,6 +533,13 @@ impl Domain {
                 let (change, action) = owner_policy::prepare(conn, input).await?;
                 (change, Prepared::Policy(action))
             }
+            Self::Services => {
+                let (change, action) = owner_services::prepare(conn, input).await?;
+                (change, Prepared::Services(action))
+            }
+            Self::Capacity => {
+                return Err(ChangeError::Invalid);
+            }
         })
     }
 }
@@ -535,6 +550,7 @@ enum Prepared {
     Directory(owner_directory::Prepared),
     Membership(owner_membership::Prepared),
     Policy(owner_policy::Prepared),
+    Services(owner_services::Prepared),
 }
 
 impl Prepared {
@@ -548,6 +564,7 @@ impl Prepared {
             Self::Directory(action) => action.apply(conn, owner, command_id).await,
             Self::Membership(action) => action.apply(conn, owner, command_id).await,
             Self::Policy(action) => action.apply(conn, owner, command_id).await,
+            Self::Services(action) => action.apply(conn, owner, command_id).await,
         }
     }
 }
@@ -968,7 +985,7 @@ async fn read_events(
         'event_id',event_id,'request_id',request_id,'occurred_at',occurred_at,
         'phase',phase,'operation',operation,'action',action,'command_id',command_id,
         'scope',scope,'reason',reason,'outcome',outcome,'replay_of',replay_of)
-        || CASE WHEN $2 AND action IN ('directory','membership','policy') THEN '{}'::jsonb
+        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity') THEN '{}'::jsonb
            ELSE jsonb_build_object('before',before_value,'after',after_value) END
         || CASE WHEN $2 THEN '{}'::jsonb ELSE jsonb_build_object(
             'actor_account_id',actor_account_id,'target_id',target_id) END AS "event!"

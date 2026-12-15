@@ -17872,6 +17872,7 @@ dependencies = [
  "sqlx",
  "tokio",
  "tokio-tungstenite 0.28.0",
+ "user_quota",
  "uuid",
  "workspace-hack",
 ]
