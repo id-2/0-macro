@@ -616,7 +616,7 @@ describe('createGraphqlSoupItemsQuery', () => {
         items: [
           {
             providerId: 'provider-1',
-            macroPrId: 'pr-0',
+            roxPrId: 'pr-0',
             number: 1,
             title: 'First change',
             status: 'open',

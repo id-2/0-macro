@@ -110,7 +110,8 @@ export function KbNavigationTree(props: { class?: string }) {
               {(database) => {
                 const dbGroups = () =>
                   boot().groups.filter(
-                    (group) => group.kbDatabaseId === database.id
+                    (group) =>
+                      group.kbDatabaseId === database.id && !group.isInboxGroup
                   );
                 const dbGroupIds = () =>
                   new Set(dbGroups().map((group) => group.projectId));

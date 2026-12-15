@@ -1,5 +1,5 @@
 import type { KbGroup as KbGroupDto } from '../../../generated/storage/types.gen';
-import { unwrap } from '../../utils';
+import { RoxNotFoundError, unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
 import { RoxEntity } from '../entity';
 import { KbDatabase } from './database';
@@ -33,7 +33,7 @@ export class KbGroup extends RoxEntity<KbGroupDto> {
   protected async fetch(): Promise<KbGroupDto> {
     const boot = unwrap(await this.client.storage.kbBootstrap());
     const found = boot.groups.find((group) => group.projectId === this.id);
-    if (!found) throw new Error(`KB group not found: ${this.id}`);
+    if (!found) throw new RoxNotFoundError(`KB group not found: ${this.id}`);
     return found;
   }
 

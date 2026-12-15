@@ -289,7 +289,7 @@ describe('stored PR stack snapshots', () => {
         },
         {
           providerId: 'provider-tip',
-          macroPrId: '00000000-0000-7000-8000-000000000002',
+          roxPrId: '00000000-0000-7000-8000-000000000002',
           number: 2,
           title: 'Tip change',
           status: 'draft',

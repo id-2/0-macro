@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildKbOpenPath,
+  copyKbUriToClipboard,
   kbSummaryToCommandItem,
   resolveKbQueryIntent,
 } from './kb-items';
@@ -144,5 +145,31 @@ describe('command palette KB search & rox://kb links', () => {
       'kb:rec_title',
       'kb:rec_snippet',
     ]);
+  });
+
+  it('separates unsupported URI validation from clipboard write failures', async () => {
+    const failures: string[] = [];
+    let writeCalled = false;
+
+    await copyKbUriToClipboard('x-devonthink-item://1234', {
+      writeText: async () => {
+        writeCalled = true;
+      },
+      onFailure: (msg) => failures.push(msg),
+    });
+    expect(writeCalled).toBe(false);
+    expect(failures).toHaveLength(1);
+    const unsupportedMsg = failures[0];
+
+    await copyKbUriToClipboard('rox://kb/doc_99', {
+      writeText: async () => {
+        writeCalled = true;
+        throw new Error('Clipboard permission denied');
+      },
+      onFailure: (msg) => failures.push(msg),
+    });
+    expect(writeCalled).toBe(true);
+    expect(failures).toHaveLength(2);
+    expect(failures[1]).not.toBe(unsupportedMsg);
   });
 });

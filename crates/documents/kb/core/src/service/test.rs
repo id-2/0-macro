@@ -193,7 +193,13 @@ impl KbRepository for FakeRepo {
             user_id: user_id.to_string(),
             shared_team_id: cmd.shared_team_id,
             revision: 1,
-            config: KbSmartGroupConfig::default(),
+            config: KbSmartGroupConfig {
+                predicate: cmd.predicate.clone(),
+                sort: cmd.sort,
+                sort_direction: cmd.sort_direction,
+                limit: cmd.limit.unwrap_or(DEFAULT_KB_LIMIT),
+                ..KbSmartGroupConfig::default()
+            },
             match_count: 0,
             created_at: Utc::now(),
             updated_at: Utc::now(),
@@ -202,11 +208,27 @@ impl KbRepository for FakeRepo {
 
     async fn update_smart_group(
         &self,
-        _user_id: &str,
-        _smart_group_id: Uuid,
-        _cmd: &UpdateKbSmartGroupCommand,
+        user_id: &str,
+        smart_group_id: Uuid,
+        cmd: &UpdateKbSmartGroupCommand,
     ) -> Result<KbSmartGroup, KbError> {
-        Err(KbError::NotFound)
+        Ok(KbSmartGroup {
+            id: smart_group_id,
+            name: cmd.name.clone().unwrap_or_else(|| "Updated".to_string()),
+            user_id: user_id.to_string(),
+            shared_team_id: None,
+            revision: cmd.revision.unwrap_or(1) + 1,
+            config: KbSmartGroupConfig {
+                predicate: cmd.predicate.clone().unwrap_or_default(),
+                sort: cmd.sort.unwrap_or_default(),
+                sort_direction: cmd.sort_direction.unwrap_or_default(),
+                limit: cmd.limit.unwrap_or(DEFAULT_KB_LIMIT),
+                ..KbSmartGroupConfig::default()
+            },
+            match_count: 0,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        })
     }
 
     async fn delete_smart_group(
@@ -355,4 +377,113 @@ async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
         .await
         .expect_err("tag batch > MAX_KB_TAG_BATCH must be rejected");
     assert!(matches!(tag_err, KbError::BadRequest(_)));
+}
+
+#[tokio::test]
+async fn smart_group_and_search_predicates_normalize_tokens_and_enforce_tag_batch_caps() {
+    let svc = KbServiceImpl::new(FakeRepo::default());
+
+    let sg = svc
+        .create_smart_group(
+            "macro|alice@rox.one",
+            CreateKbSmartGroupCommand {
+                name: "  Research Papers  ".to_string(),
+                predicate: KbSmartGroupPredicate {
+                    query: Some("kb:hnsw tag:Research tag:\"Q3 Plan\" tag:research".into()),
+                    file_types: vec![" .PDF ".into(), "md".into(), "  ".into()],
+                    tag_names: vec!["Existing".into()],
+                    ..Default::default()
+                },
+                sort: Default::default(),
+                sort_direction: Default::default(),
+                limit: Some(250),
+                shared_team_id: None,
+            },
+        )
+        .await
+        .expect("smart group creation succeeds");
+
+    assert_eq!(sg.name, "Research Papers");
+    assert_eq!(sg.config.limit, MAX_KB_LIMIT);
+    assert_eq!(sg.config.predicate.query.as_deref(), Some("hnsw"));
+    assert_eq!(sg.config.predicate.file_types, vec!["pdf", "md"]);
+    assert_eq!(
+        sg.config.predicate.tag_names,
+        vec!["Existing", "research", "q3 plan"]
+    );
+
+    let updated = svc
+        .update_smart_group(
+            "macro|alice@rox.one",
+            sg.id,
+            UpdateKbSmartGroupCommand {
+                predicate: Some(KbSmartGroupPredicate {
+                    query: Some("tag:UpdatedOnly".into()),
+                    file_types: vec![".EML".into()],
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("smart group update succeeds");
+
+    assert_eq!(updated.config.predicate.query, None);
+    assert_eq!(updated.config.predicate.file_types, vec!["eml"]);
+    assert_eq!(updated.config.predicate.tag_names, vec!["updatedonly"]);
+
+    let too_many_option_ids: Vec<Uuid> = (0..(MAX_KB_TAG_BATCH + 1))
+        .map(|_| Uuid::now_v7())
+        .collect();
+
+    let search_opt_err = svc
+        .search(
+            "macro|alice@rox.one",
+            KbSearchQuery {
+                tag_option_ids: too_many_option_ids.clone(),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("search with > MAX_KB_TAG_BATCH tag_option_ids must fail");
+    assert!(matches!(search_opt_err, KbError::BadRequest(_)));
+
+    let create_sg_err = svc
+        .create_smart_group(
+            "macro|alice@rox.one",
+            CreateKbSmartGroupCommand {
+                name: "Too Many Tags".into(),
+                predicate: KbSmartGroupPredicate {
+                    tag_option_ids: too_many_option_ids,
+                    ..Default::default()
+                },
+                sort: Default::default(),
+                sort_direction: Default::default(),
+                limit: None,
+                shared_team_id: None,
+            },
+        )
+        .await
+        .expect_err("create_smart_group with > MAX_KB_TAG_BATCH tag_option_ids must fail");
+    assert!(matches!(create_sg_err, KbError::BadRequest(_)));
+
+    let excessive_inline = (0..(MAX_KB_TAG_BATCH + 1))
+        .map(|i| format!("tag:sg{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let update_sg_err = svc
+        .update_smart_group(
+            "macro|alice@rox.one",
+            sg.id,
+            UpdateKbSmartGroupCommand {
+                predicate: Some(KbSmartGroupPredicate {
+                    query: Some(excessive_inline),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("update_smart_group with > MAX_KB_TAG_BATCH inline tags must fail");
+    assert!(matches!(update_sg_err, KbError::BadRequest(_)));
 }

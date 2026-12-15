@@ -437,7 +437,7 @@ const pr: GithubPullRequestEntity = {
       items: [
         {
           providerId: 'PR_7',
-          macroPrId: 'pr-id',
+          roxPrId: 'pr-id',
           number: 7,
           title: 'Update',
           status: 'open',

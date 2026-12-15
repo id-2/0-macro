@@ -945,12 +945,10 @@ impl PgKbRepo {
             }
             next_project_id = Some(dest_group_id.to_string());
             next_db_id = dest_meta.kb_database_id;
-            if cmd.inbox_state.is_none() {
-                next_inbox_state = if dest_meta.is_inbox_group {
-                    InboxState::Inbox.as_str().to_string()
-                } else {
-                    InboxState::Filed.as_str().to_string()
-                };
+            if dest_meta.is_inbox_group {
+                next_inbox_state = InboxState::Inbox.as_str().to_string();
+            } else if cmd.inbox_state.is_none() {
+                next_inbox_state = InboxState::Filed.as_str().to_string();
             }
         }
 

@@ -133,12 +133,30 @@ export function buildKbOpenPath(item: {
   return `/kb?${params.toString()}`;
 }
 
-export async function copyKbUriToClipboard(uri: string): Promise<void> {
+export async function copyKbUriToClipboard(
+  uri: string,
+  deps: {
+    writeText?: (text: string) => Promise<void>;
+    onSuccess?: (message: string) => void;
+    onFailure?: (message: string) => void;
+  } = {}
+): Promise<void> {
+  const onFailure =
+    deps.onFailure ?? ((message: string) => toast.failure(message));
+  const onSuccess =
+    deps.onSuccess ?? ((message: string) => toast.success(message));
+  const recordId = parseKbItemLink(uri);
+  if (recordId === null) {
+    onFailure(t('commandMenu.kbUnsupportedItemLink'));
+    return;
+  }
+  const writeText =
+    deps.writeText ?? ((text: string) => navigator.clipboard.writeText(text));
   try {
-    await navigator.clipboard.writeText(uri);
-    toast.success(t('commandMenu.kbCopiedItemLink'));
+    await writeText(`${KB_URI_PREFIX}${recordId}`);
+    onSuccess(t('commandMenu.kbCopiedItemLink'));
   } catch {
-    toast.failure(t('commandMenu.kbUnsupportedItemLink'));
+    onFailure(t('entityActions.toastCopyFailed', { count: 1 }));
   }
 }
 

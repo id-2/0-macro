@@ -1458,7 +1458,7 @@ describe('normalized PR page projection', () => {
       items: [
         {
           providerId: 'first',
-          macroPrId: page.id,
+          roxPrId: page.id,
           number: 7,
           title: 'Current',
           status: 'open',
@@ -1466,7 +1466,7 @@ describe('normalized PR page projection', () => {
         },
         {
           providerId: 'second',
-          macroPrId: 'next-pr',
+          roxPrId: 'next-pr',
           number: 8,
           title: 'Next',
           status: 'draft',

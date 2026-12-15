@@ -149,7 +149,8 @@ export function KbInspectorPane() {
             {(detail) => {
               const groupsForDb = () =>
                 (kb.bootstrapQuery.data?.groups ?? []).filter(
-                  (g) => g.kbDatabaseId === detail().kbDatabaseId
+                  (g) =>
+                    g.kbDatabaseId === detail().kbDatabaseId && !g.isInboxGroup
                 );
 
               return (

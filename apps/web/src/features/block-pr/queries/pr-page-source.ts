@@ -68,7 +68,8 @@ export function adaptPrPage(
           total: data.stack.items.length,
           items: data.stack.items.map((item) => ({
             ...item,
-            id: item.macroPrId ?? `provider:${item.providerId}`,
+            macroPrId: item.roxPrId,
+            id: item.roxPrId ?? `provider:${item.providerId}`,
           })),
         }
       : undefined,

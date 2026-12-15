@@ -11,9 +11,9 @@ use super::{
         CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
         CreateKbSmartGroupCommand, DEFAULT_KB_LIMIT, KbBootstrapResponse, KbDatabase, KbError,
         KbGroup, KbRecordDetail, KbRecordSummary, KbSearchQuery, KbSearchResult, KbSmartGroup,
-        KbSmartGroupRunResult, KbTag, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_TAG_BATCH,
-        UpdateKbRecordCommand, UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand,
-        parse_kb_record_id,
+        KbSmartGroupPredicate, KbSmartGroupRunResult, KbTag, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES,
+        MAX_KB_TAG_BATCH, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
+        UpdateKbSmartGroupCommand, parse_kb_record_id,
     },
     ports::{KbRepository, KbService},
 };
@@ -130,6 +130,47 @@ fn parse_search_query_tokens(raw_query: &str) -> (Option<String>, Vec<String>) {
         Some(text_terms.join(" "))
     };
     (clean_query, parsed_tags)
+}
+
+fn normalize_filter_fields(
+    query: &mut Option<String>,
+    file_types: &mut Vec<String>,
+    tag_names: &mut Vec<String>,
+    tag_option_ids: &[Uuid],
+) -> Result<(), KbError> {
+    *file_types = file_types
+        .drain(..)
+        .map(|ft| ft.trim().trim_start_matches('.').to_ascii_lowercase())
+        .filter(|ft| !ft.is_empty())
+        .collect();
+    if let Some(raw_q) = query.take() {
+        let (clean_q, inline_tags) = parse_search_query_tokens(&raw_q);
+        *query = clean_q;
+        for t in inline_tags {
+            let t_lower = t.to_lowercase();
+            if !tag_names
+                .iter()
+                .any(|existing| existing.trim().to_lowercase() == t_lower)
+            {
+                tag_names.push(t);
+            }
+        }
+    }
+    if tag_names.len() > MAX_KB_TAG_BATCH || tag_option_ids.len() > MAX_KB_TAG_BATCH {
+        return Err(KbError::BadRequest(format!(
+            "too many tag filters in one request (max {MAX_KB_TAG_BATCH})"
+        )));
+    }
+    Ok(())
+}
+
+fn normalize_smart_group_predicate(predicate: &mut KbSmartGroupPredicate) -> Result<(), KbError> {
+    normalize_filter_fields(
+        &mut predicate.query,
+        &mut predicate.file_types,
+        &mut predicate.tag_names,
+        &predicate.tag_option_ids,
+    )
 }
 
 impl<R: KbRepository> KbService for KbServiceImpl<R> {
@@ -264,31 +305,12 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
             validate_embedding(embedding, "queryEmbedding")?;
         }
         query.limit = Some(clamp_limit(query.limit));
-        query.file_types = query
-            .file_types
-            .into_iter()
-            .map(|ft| ft.trim().trim_start_matches('.').to_ascii_lowercase())
-            .filter(|ft| !ft.is_empty())
-            .collect();
-        if let Some(raw_q) = query.query.take() {
-            let (clean_q, inline_tags) = parse_search_query_tokens(&raw_q);
-            query.query = clean_q;
-            for t in inline_tags {
-                let t_lower = t.to_lowercase();
-                if !query
-                    .tag_names
-                    .iter()
-                    .any(|existing| existing.trim().to_lowercase() == t_lower)
-                {
-                    query.tag_names.push(t);
-                }
-            }
-        }
-        if query.tag_names.len() > MAX_KB_TAG_BATCH {
-            return Err(KbError::BadRequest(format!(
-                "too many tag filters in one request (max {MAX_KB_TAG_BATCH})"
-            )));
-        }
+        normalize_filter_fields(
+            &mut query.query,
+            &mut query.file_types,
+            &mut query.tag_names,
+            &query.tag_option_ids,
+        )?;
         self.repo.search(user_id, &query).await
     }
 
@@ -299,13 +321,7 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
     ) -> Result<KbSmartGroup, KbError> {
         cmd.name = normalize_non_empty(&cmd.name, "smart group name")?;
         cmd.limit = Some(clamp_limit(cmd.limit));
-        cmd.predicate.file_types = cmd
-            .predicate
-            .file_types
-            .into_iter()
-            .map(|ft| ft.trim().trim_start_matches('.').to_ascii_lowercase())
-            .filter(|ft| !ft.is_empty())
-            .collect();
+        normalize_smart_group_predicate(&mut cmd.predicate)?;
         let sg = self.repo.create_smart_group(user_id, &cmd).await?;
         tracing::info!(
             action = "kb.smart_group.create",
@@ -328,12 +344,7 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
             cmd.limit = Some(clamp_limit(Some(limit)));
         }
         if let Some(predicate) = cmd.predicate.as_mut() {
-            predicate.file_types = predicate
-                .file_types
-                .drain(..)
-                .map(|ft| ft.trim().trim_start_matches('.').to_ascii_lowercase())
-                .filter(|ft| !ft.is_empty())
-                .collect();
+            normalize_smart_group_predicate(predicate)?;
         }
         self.repo
             .update_smart_group(user_id, smart_group_id, &cmd)

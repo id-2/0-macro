@@ -5,7 +5,7 @@ import type {
   KbSortDirection,
   KbSortField,
 } from '../../../generated/storage/types.gen';
-import { unwrap } from '../../utils';
+import { RoxNotFoundError, unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
 import { RoxEntity } from '../entity';
 import type { KbDatabase } from './database';
@@ -131,7 +131,8 @@ export class KbSmartGroup extends RoxEntity<KbSmartGroupDto> {
   protected async fetch(): Promise<KbSmartGroupDto> {
     const boot = unwrap(await this.client.storage.kbBootstrap());
     const found = boot.smartGroups.find((sg) => sg.id === this.id);
-    if (!found) throw new Error(`KB smart group not found: ${this.id}`);
+    if (!found)
+      throw new RoxNotFoundError(`KB smart group not found: ${this.id}`);
     return found;
   }
 

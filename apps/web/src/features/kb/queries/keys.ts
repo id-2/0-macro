@@ -17,8 +17,8 @@ export const kbKeys = createQueryKeys('kb', {
     params: {
       scope: KbScope;
       query: string;
-      sort: KbSortField;
-      sortDirection: KbSortDirection;
+      sort: KbSortField | undefined;
+      sortDirection: KbSortDirection | undefined;
       smartGroupPredicate: KbSmartGroupPredicate | null | undefined;
     }
   ) => [accountId, params],

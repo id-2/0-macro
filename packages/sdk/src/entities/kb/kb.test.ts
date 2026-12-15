@@ -221,9 +221,9 @@ describe('KB SDK namespace and handles', () => {
     expect(boot.groups[0]).toBeInstanceOf(KbGroup);
     expect(boot.smartGroups[0]).toBeInstanceOf(KbSmartGroup);
 
-    await expect(
-      rox.kb.database('missing-db').name(),
-    ).rejects.toBeInstanceOf(RoxNotFoundError);
+    await expect(rox.kb.database('missing-db').name()).rejects.toBeInstanceOf(
+      RoxNotFoundError,
+    );
 
     const db = await rox.kb.createDatabase({ name: 'Inbox' });
     await expect(
@@ -329,5 +329,28 @@ describe('KB SDK namespace and handles', () => {
     expect(calls[12]?.args).toEqual({
       path: { id: 'sg-1' },
     });
+  });
+
+  test('throws RoxNotFoundError when group or smartGroup id is absent from bootstrap', async () => {
+    const rox = new Rox({ token: 'test-key', webAppUrl: 'https://rox.one' });
+    Object.assign(rox._client.storage, {
+      kbBootstrap: async () => ({
+        data: {
+          defaultDatabaseId: 'db-1',
+          inboxCount: 0,
+          databases: [],
+          groups: [],
+          smartGroups: [],
+        },
+        response: new Response(null, { status: 200 }),
+      }),
+    });
+
+    await expect(rox.kb.group('missing-group').name()).rejects.toBeInstanceOf(
+      RoxNotFoundError,
+    );
+    await expect(rox.kb.smartGroup('missing-sg').name()).rejects.toBeInstanceOf(
+      RoxNotFoundError,
+    );
   });
 });

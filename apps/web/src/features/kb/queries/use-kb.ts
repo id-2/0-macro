@@ -101,7 +101,7 @@ async function fetchKbRecordsPage(params: {
     const result = await throwOnErr(() =>
       storageServiceClient.kb.runSmartGroup(
         scope.smartGroupId,
-        { limit: 100, cursor: pageCursor },
+        { cursor: pageCursor },
         params.signal
       )
     );
@@ -167,6 +167,8 @@ function kbRecordsQueryOptions(
   bootstrapPending: boolean,
   enabled: boolean
 ) {
+  const isUnfilteredSmartGroup =
+    scope.kind === 'smartGroup' && query.length === 0;
   const waitingForSmartGroupPredicate =
     scope.kind === 'smartGroup' &&
     query.length > 0 &&
@@ -183,8 +185,8 @@ function kbRecordsQueryOptions(
     queryKey: kbKeys.records(accountId, {
       scope,
       query,
-      sort,
-      sortDirection,
+      sort: isUnfilteredSmartGroup ? undefined : sort,
+      sortDirection: isUnfilteredSmartGroup ? undefined : sortDirection,
       smartGroupPredicate,
     }).queryKey,
     enabled: enabled && Boolean(accountId) && !waitingForSmartGroupPredicate,

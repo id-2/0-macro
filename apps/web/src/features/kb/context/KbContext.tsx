@@ -253,11 +253,15 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
 
   const copyItemLink = async (recordId: string) => {
     const uri = buildKbUri(recordId);
+    if (parseKbUri(uri).kind !== 'id') {
+      toast.failure(t('kb.uriInvalidScheme'));
+      return;
+    }
     try {
       await navigator.clipboard.writeText(uri);
       toast.success(t('kb.actionItemLinkCopied'));
     } catch {
-      toast.failure(t('kb.uriInvalidScheme'));
+      toast.failure(t('entityActions.toastCopyFailed', { count: 1 }));
     }
   };
 
