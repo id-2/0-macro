@@ -145,3 +145,67 @@ async fn a_personal_booking_page_waits_for_a_calendar_that_can_take_bookings() {
     calendar.no_accounts.store(true, Ordering::SeqCst);
     service.save("admin", None, saved).await.unwrap();
 }
+
+struct RoxOnlyCalendar;
+
+impl Calendars for RoxOnlyCalendar {
+    async fn creation_calendar(&self, host: &str, inbox: Option<Uuid>) -> Result<Uuid, Error> {
+        Ok(pinned_calendar(host, inbox))
+    }
+    async fn busy(
+        &self,
+        _: &[String],
+        _: DateTime<Utc>,
+        _: DateTime<Utc>,
+        _: Option<Uuid>,
+        _: Option<Uuid>,
+    ) -> Result<Vec<BusyRange>, Error> {
+        Ok(vec![])
+    }
+    async fn create(&self, _: &BookingRecord, _: &EventType) -> Result<(Uuid, String), Error> {
+        Ok((Uuid::now_v7(), String::new()))
+    }
+    async fn cancel(&self, _: &BookingRecord) -> Result<(), Error> {
+        Ok(())
+    }
+    async fn reschedule(&self, _: &BookingRecord) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+impl AttachmentReadiness for RoxOnlyCalendar {
+    async fn ready(&self, _: &str, _: Option<Uuid>) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+impl BookingAccounts for RoxOnlyCalendar {
+    async fn booking_accounts(
+        &self,
+        _: &str,
+    ) -> Result<Vec<crate::booking_link_models::BookingAccount>, Error> {
+        Ok(vec![crate::booking_link_models::BookingAccount {
+            email_link_id: SIDE_INBOX,
+            email_address: "admin@rox.one".into(),
+            video_meetings: false,
+        }])
+    }
+}
+
+#[tokio::test]
+async fn built_in_rox_calendar_allows_rox_call_and_rejects_video_meeting_on_primary() {
+    let service = Service::new(Arc::new(Memory::default()), RoxOnlyCalendar, Members);
+    let mut p = profile(None);
+    p.event_types[0].email_link_id = None;
+    p.event_types[0].rox_call = true;
+    p.event_types[0].google_meet = false;
+    let saved = service.save("admin", None, p).await.unwrap();
+
+    let mut invalid = saved;
+    invalid.event_types[0].rox_call = false;
+    invalid.event_types[0].google_meet = true;
+    assert!(matches!(
+        service.save("admin", None, invalid).await,
+        Err(Error::Invalid(message)) if message.contains("admin@rox.one")
+    ));
+}

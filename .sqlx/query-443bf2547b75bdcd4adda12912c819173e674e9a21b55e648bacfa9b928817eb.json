@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE handles SET state='retired',version=version+1,updated_at=now() WHERE team_id=$1 AND state='active'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "443bf2547b75bdcd4adda12912c819173e674e9a21b55e648bacfa9b928817eb"
+}

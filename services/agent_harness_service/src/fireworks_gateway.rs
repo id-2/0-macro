@@ -202,11 +202,21 @@ async fn forward(
     body: Body,
     span: &Span,
 ) -> Result<Response, Rejection> {
-    let brain = gateway
+    // R24/R25: bill whoever the run proved sent this turn — the manual
+    // initiator when proven, else the consented background sponsor — kept
+    // per agent. Personal-provider-keyed work never reaches this meter: it
+    // is admitted and metered at the model router, hits neither Rox
+    // balance, and a missing personal key fails closed without falling
+    // back to the shared server key.
+    let (brain, identity) = gateway
         .access
-        .authorize(headers)
+        .authorize_with_identity(headers)
         .await
         .map_err(Rejection::refused)?;
+    let payer = identity
+        .as_ref()
+        .map(|identity| identity.executive_payer(&brain.payer).clone())
+        .unwrap_or_else(|| brain.payer.clone());
     span.record(
         "agent.user.id",
         agent_credentials::telemetry_id(brain.user_id.as_ref()),
@@ -237,7 +247,7 @@ async fn forward(
     // meter gives back when the response is finished.
     let mut meter = UsageMeter {
         recorder: gateway.recorder.clone(),
-        context: UsageContext::new(AiFeature::AgentSession, brain.payer.clone())
+        context: UsageContext::new(AiFeature::AgentSession, payer)
             .with_agent_user(brain.user_id.clone()),
         tracked: None,
         runs: gateway.runs.clone(),

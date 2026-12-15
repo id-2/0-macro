@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { For, Show } from 'solid-js';
 import {
   type AvailabilityTimeFormat,
@@ -23,7 +24,9 @@ export function AvailabilityHoursSummary(props: {
               {availabilityTimeLabel(window, props.timeFormat)}
             </span>
             <Show when={props.hours.unavailableWindows.length}>
-              <span class="text-xs text-ink-muted">Available</span>
+              <span class="text-xs text-ink-muted">
+                {t('scheduling.available')}
+              </span>
             </Show>
           </span>
         )}
@@ -38,7 +41,7 @@ export function AvailabilityHoursSummary(props: {
             <span class="tabular-nums">
               {availabilityTimeLabel(window, props.timeFormat)}
             </span>
-            <span class="text-xs">Unavailable</span>
+            <span class="text-xs">{t('scheduling.unavailable')}</span>
           </span>
         )}
       </For>
@@ -47,7 +50,7 @@ export function AvailabilityHoursSummary(props: {
           !props.hours.windows.length && !props.hours.unavailableWindows.length
         }
       >
-        <span class="text-ink-extra-muted">Not set</span>
+        <span class="text-ink-extra-muted">{t('scheduling.unset')}</span>
       </Show>
     </div>
   );

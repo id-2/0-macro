@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO webauthn_credentials(id,account_id,credential_id,public_key_cose,sign_count)\n         VALUES ($1,$2,$3,$3,0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8efa2be02dd4ca56852662606c76ac34f2f768577626ea634b6e1539bfb59840"
+}

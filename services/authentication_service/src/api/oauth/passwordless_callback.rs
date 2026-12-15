@@ -27,6 +27,10 @@ use crate::{
     },
     outbound::email_code_signup::EmailCodeSignupEffects,
     service::{
+        owner_reporting::{
+            self, FunnelStageInput, SigninInput, STAGE_EMAIL_CONFIRMED, STAGE_SIGNUP_STARTED,
+            SIGNIN_ATTEMPT, SIGNIN_REFUSED, SIGNIN_SUCCESS,
+        },
         user::email_code_signup::{
             EmailCodeLogin, created_by_email_code, finish_email_code_signup,
         },
@@ -225,6 +229,22 @@ pub async fn handler(
         (StatusCode::BAD_REQUEST, "invalid email").into_response()
     })?;
 
+    // Best-effort owner reporting: a presented code is a sign-in attempt even
+    // when it does not match. Unknown accounts stay unlinked.
+    let attempt_event = |reason: Option<String>| SigninInput {
+        event_id: Uuid::now_v7().to_string(),
+        kind: if reason.is_some() {
+            SIGNIN_REFUSED.to_owned()
+        } else {
+            SIGNIN_ATTEMPT.to_owned()
+        },
+        account_id: None,
+        profile_id: None,
+        reason,
+        occurred_at: chrono::Utc::now(),
+        source: "passwordless_callback".to_owned(),
+        properties: std::collections::BTreeMap::new(),
+    };
     match ctx
         .rox_cache_client
         .check_passwordless_login_code(email.address(), &code)
@@ -232,9 +252,11 @@ pub async fn handler(
     {
         Ok(PasswordlessCodeCheck::Matches) => {}
         Ok(PasswordlessCodeCheck::NoCode) => {
+            owner_reporting::capture_signin(&ctx.db, attempt_event(Some("no_code".to_owned())));
             return Err((StatusCode::UNAUTHORIZED, "no passwordless login found").into_response());
         }
         Ok(PasswordlessCodeCheck::Wrong) => {
+            owner_reporting::capture_signin(&ctx.db, attempt_event(Some("invalid_code".to_owned())));
             return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
         }
         Err(e) => {
@@ -280,8 +302,40 @@ pub async fn handler(
         determine_post_otp_action(&passkey_state, is_email_signup, passkey_required_by_env());
     let scope = SessionCookieScope::from_env();
 
+    // Confirmed stages only: OTP success proves the email, nothing more.
+    // Passkey enrollment, activation and key confirmation are captured at
+    // their own sources; this handler never speculates about them.
+    let stage_event = |stage: &'static str| FunnelStageInput {
+        event_id: Uuid::now_v7().to_string(),
+        stage,
+        account_id: passkey_state.account_id,
+        profile_id: None,
+        occurred_at: chrono::Utc::now(),
+        source: "passwordless_callback".to_owned(),
+        properties: std::collections::BTreeMap::new(),
+    };
+    owner_reporting::capture_signin(
+        &ctx.db,
+        SigninInput {
+            account_id: passkey_state.account_id,
+            ..attempt_event(None)
+        },
+    );
+
     match action {
         PostOtpSessionAction::RejectAccountInactive => {
+            let reason = match passkey_state.status {
+                Some(AccountStatus::Suspended) => "account_suspended",
+                Some(AccountStatus::Closed) => "account_closed",
+                _ => "account_inactive",
+            };
+            owner_reporting::capture_signin(
+                &ctx.db,
+                SigninInput {
+                    account_id: passkey_state.account_id,
+                    ..attempt_event(Some(reason.to_owned()))
+                },
+            );
             return Err((
                 StatusCode::FORBIDDEN,
                 Json(ErrorResponse {
@@ -291,6 +345,7 @@ pub async fn handler(
                 .into_response());
         }
         PostOtpSessionAction::PendingPasskey { ceremony } => {
+            owner_reporting::capture_funnel_stage(&ctx.db, stage_event(STAGE_EMAIL_CONFIRMED));
             // Remove passwordless rate limits once OTP succeeded, without running
             // post-signup business effects (`finish_email_code_signup`) before passkey
             // completion / transactional activation.
@@ -357,6 +412,18 @@ pub async fn handler(
             return Ok(Redirect::to(&redirect_uri).into_response());
         }
         PostOtpSessionAction::IssueWorkingSession => {
+            owner_reporting::capture_funnel_stage(&ctx.db, stage_event(STAGE_EMAIL_CONFIRMED));
+            if is_email_signup {
+                owner_reporting::capture_funnel_stage(&ctx.db, stage_event(STAGE_SIGNUP_STARTED));
+            }
+            owner_reporting::capture_signin(
+                &ctx.db,
+                SigninInput {
+                    kind: SIGNIN_SUCCESS.to_owned(),
+                    account_id: passkey_state.account_id,
+                    ..attempt_event(None)
+                },
+            );
             // Only issue post-OTP signup business effects (domain team auto-join,
             // referrals) when we are actually issuing a working session.
             if should_finish_email_code_signup(action) {

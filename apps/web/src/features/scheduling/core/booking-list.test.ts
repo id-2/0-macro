@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   bookingAbandoned,
   bookingTab,
@@ -7,6 +8,10 @@ import {
   canManageBooking,
   filterBookings,
 } from './booking-list';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 import type { Booking } from './types';
 
 const now = Date.parse('2026-09-18T16:00:00Z');

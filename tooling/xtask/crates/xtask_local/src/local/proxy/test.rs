@@ -265,17 +265,15 @@ fn vite_connection_limit_is_scoped_to_frontend() {
     }
 }
 
-/// Local Caddy speaks HTTPS with a machine certificate and stamps wildcard CORS
-/// on every response. Dev still uses TLS (same proxy) but does not overlay
-/// CORS, because it fans out to the shared-dev gateway.
+/// Local Caddy speaks HTTPS with a machine certificate and supplies a loopback
+/// CORS overlay. Dev still uses TLS but leaves CORS to the shared-dev gateway.
 #[test]
-fn local_proxy_uses_tls_and_wildcard_cors() {
+fn local_proxy_uses_tls_and_preserves_service_exposed_headers() {
     let local = caddyfile(&test_instance(), Mode::Local, false);
     assert!(local.contains("tls /etc/caddy/certs/server.pem /etc/caddy/certs/server-key.pem"));
     // Keep main's internal certificates for the separate preview listener.
     assert!(local.contains("auto_https disable_redirects"));
     assert!(local.contains("https://*.preview.localhost:8443"));
-    assert!(local.contains("@cors header Origin *"));
     assert!(local.contains("@cors_preflight"));
     assert!(local.contains("Access-Control-Allow-Origin \"{http.request.header.Origin}\""));
     assert!(
@@ -289,7 +287,7 @@ fn local_proxy_uses_tls_and_wildcard_cors() {
 
     let dev = caddyfile(&test_instance(), Mode::Dev, false);
     assert!(dev.contains("tls /etc/caddy/certs/server.pem /etc/caddy/certs/server-key.pem"));
-    assert!(!dev.contains("@cors header Origin *"));
+    assert!(!dev.contains("@cors {"));
     assert!(!dev.contains("@cors_preflight"));
 }
 

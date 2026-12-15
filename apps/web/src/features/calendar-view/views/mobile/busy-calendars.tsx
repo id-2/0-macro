@@ -42,7 +42,9 @@ export function MobileBusyCalendars(props: {
     props.busy.isSuccess ? props.busy.data.calendars : [];
   const groups = () =>
     groupCalendarSourcesByAccount(
-      props.sources.filter((source) => source.emailLinkId)
+      props.sources.filter(
+        (source) => source.emailLinkId || source.provider === 'rox'
+      )
     );
   const change = (calendarId: string, checked: boolean) => {
     const userId = user();

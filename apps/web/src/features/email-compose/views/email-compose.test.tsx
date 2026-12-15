@@ -163,6 +163,24 @@ it('keeps a draft sync failure visible without a connected inbox', () => {
   expect(screen.getByText('Draft synchronization unavailable')).toBeDefined();
 });
 
+it('does not show the no-account banner and selects the Rox inbox as sender when only a ROX inbox exists', () => {
+  layout.realRecipients = true;
+  const context = createComposeContext();
+  context.presentation.isMobile = () => true;
+  context.accounts.inboxes = () => [
+    {
+      id: 'rox-inbox',
+      email_address: 'alex@rox.one',
+      provider: 'ROX',
+      settings: {},
+    },
+  ];
+  context.accounts.primaryId = () => 'rox-inbox';
+  render(() => <EmailComposeView context={context} />);
+  expect(screen.queryByText('No email account connected.')).toBeNull();
+  expect(screen.getByText('alex@rox.one')).toBeDefined();
+});
+
 it.each([false, true])(
   'leaves only after local saving succeeds (failure=%s)',
   async (fails) => {

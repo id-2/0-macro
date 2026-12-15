@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO entity (id, entity_type, owner_type, owner_id)\n        VALUES ($1, 'scheduled_action', 'user', 'macro|other-owner@rox.one')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "42b8a3d649c3214c4eaf8194a9a38731dc9a59362624137060844a25419c1664"
+}

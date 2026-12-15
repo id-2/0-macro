@@ -269,6 +269,59 @@ async fn a_counted_standing_is_what_admission_decides_on() {
 }
 
 #[tokio::test]
+async fn admit_and_standing_are_snapshot_only_and_reserve_nothing() {
+    // BillingAdmissionService owns only `Arc<B: BillingService>`: there is no
+    // FundingRepo, settlement, or purchase port to call. FakeBilling panics on
+    // every BillingService method except the two allowance reads, so reaching
+    // the assertions below proves admit/standing never touch funding holds,
+    // settlement, or purchases; they only read the current allowance.
+    for decision in [
+        AllowanceDecision::Allow,
+        AllowanceDecision::Deny(DenyReason::AllowanceExhausted),
+    ] {
+        let billing = Arc::new(FakeBilling {
+            decision: Some(decision),
+            position: Some(crate::AllowancePosition {
+                decision,
+                tier: crate::PlanTier::Premium,
+                unlimited: false,
+                remaining_cents: 0,
+                period_start: period_start(),
+            }),
+            calls: AtomicUsize::new(0),
+            fail: false,
+        });
+        let admission = BillingAdmissionService::new(billing.clone(), AiUsageEnforcement::Enabled);
+        let result = admission.admit(&user(), AiFeature::Chat).await;
+        match decision {
+            AllowanceDecision::Allow => assert_eq!(result, Ok(())),
+            AllowanceDecision::Deny(reason) => {
+                assert_eq!(result, Err(AiAdmissionError::Denied(reason)))
+            }
+        }
+        // Exactly one allowance read for admission…
+        assert_eq!(billing.calls.load(Ordering::SeqCst), 1);
+        let standing = admission.standing(&user(), AiFeature::Chat).await.unwrap();
+        // …and standing reads the position without another allowance call.
+        assert_eq!(billing.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            standing,
+            AiStanding {
+                refused: match decision {
+                    AllowanceDecision::Allow => None,
+                    AllowanceDecision::Deny(reason) => Some(reason),
+                },
+                metered: Some(MeteredStanding {
+                    tier: crate::PlanTier::Premium,
+                    period_start: period_start(),
+                    remaining_cents: Some(0),
+                }),
+            }
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_failed_standing_read_is_unavailable_without_its_diagnostics() {
     let billing = Arc::new(FakeBilling {
         decision: None,

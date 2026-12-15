@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM domain_outbox\n             WHERE event_type=$1 AND published_at IS NULL AND available_at<=now()\n             ORDER BY available_at,id LIMIT 16",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ca4c5ad46dec5a2107d43d7b5c65979eead2e83a3ada8ce6566b223b7aeb1aa9"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO team_join_applications(id,team_id,account_id) VALUES (gen_random_uuid(),$1,$2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d179ed2afafa3f84e93153cf5f27193504cd01fd4f870c990b0fdada6fb75885"
+}

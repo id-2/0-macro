@@ -17,6 +17,12 @@ use sqlx::{PgConnection, PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use super::account_lifecycle;
+use super::inference_keys::{
+    CoreKeyView, EnsureDefaultKeyRequest, InferenceKeyBackend, InferenceKeyError,
+    OmniRouteCoreClient, RoxKeyOperationState, RoxKeyStatus,
+};
+
 /// Default polling interval for the background resource provisioning worker.
 pub const PROVISIONING_WORKER_POLL_INTERVAL: std::time::Duration =
     std::time::Duration::from_secs(5);
@@ -33,6 +39,7 @@ pub const DEFAULT_MAX_BACKOFF_SECS: i64 = 30 * 60;
 /// Canonical provisioning slots initialized when a human account activates (`account.activated.v1`).
 pub const ACCOUNT_PROVISIONING_SLOTS: &[(ResourceKind, &str)] = &[
     (ResourceKind::Mailbox, "primary"),
+    (ResourceKind::Calendar, "personal"),
     (ResourceKind::DriveFolder, "personal"),
     (ResourceKind::InferenceKey, "default"),
     (ResourceKind::StarterContent, "default"),
@@ -135,6 +142,7 @@ impl fmt::Display for OwnerKind {
 #[serde(rename_all = "snake_case")]
 pub enum ResourceKind {
     Mailbox,
+    Calendar,
     DriveFolder,
     InferenceKey,
     StarterContent,
@@ -146,6 +154,7 @@ impl ResourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Mailbox => "mailbox",
+            Self::Calendar => "calendar",
             Self::DriveFolder => "drive_folder",
             Self::InferenceKey => "inference_key",
             Self::StarterContent => "starter_content",
@@ -157,6 +166,7 @@ impl ResourceKind {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "mailbox" => Some(Self::Mailbox),
+            "calendar" => Some(Self::Calendar),
             "drive_folder" => Some(Self::DriveFolder),
             "inference_key" => Some(Self::InferenceKey),
             "starter_content" => Some(Self::StarterContent),
@@ -202,6 +212,12 @@ pub enum ProvisionAttemptResult {
     TimeoutAfterSend,
     /// Permanent or policy-level failure requiring intervention.
     Blocked { error_code: String },
+    /// The provisioner issued a resource after the owner closed or rotated generations
+    /// and already revoked the late resource: persist as `revoked`, never `ready`.
+    Revoked {
+        external_id: Option<String>,
+        error_code: String,
+    },
 }
 
 /// Outcome of querying an external provider for an existing resource created with `operation_id`.
@@ -226,6 +242,18 @@ pub trait ResourceProvisioner: Send + Sync {
 
     /// Queries the provider by `op.operation_id` to resolve an ambiguous/timed-out attempt.
     async fn reconcile_by_operation_id(&self, op: &ProvisioningOperation) -> ReconcileResult;
+
+    /// Revokes a previously issued external resource that must not stay active
+    /// (e.g. late issuance racing account closure). Defaults to a no-op so
+    /// provisioners without external side effects need no changes.
+    async fn revoke_issued_key(
+        &self,
+        op: &ProvisioningOperation,
+        external_id: &str,
+    ) -> Result<(), ProvisioningError> {
+        let _ = (op, external_id);
+        Ok(())
+    }
 }
 
 /// Errors produced by provisioning storage or engine orchestration.
@@ -242,6 +270,10 @@ pub enum ProvisioningError {
     },
     #[error("storage error: {0}")]
     Storage(String),
+    #[error("upstream inference key call failed: {0}")]
+    Upstream(String),
+    #[error("explicit confirmation is required before running issuance repair")]
+    ConfirmationRequired,
 }
 
 /// Result of executing one worker step on a claimed operation.
@@ -291,6 +323,19 @@ pub enum AdminRetryOutcome {
     StillUnknown { error_code: String },
     /// Operation was revoked or owner closed; cannot be retried.
     BlockedOrRevoked { state: ProvisioningState },
+}
+
+/// Latest known access state of an account owner for issuance guards.
+///
+/// Snapshots are pinned before an external call and re-verified before any `ready`
+/// row is persisted, so work prepared before closure or a generation change can
+/// never commit afterwards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OwnerAccessSnapshot {
+    /// Whether the account currently accepts provisioning (`status = 'active'`).
+    pub active: bool,
+    /// Current `accounts.access_generation`, bumped on every closure.
+    pub access_generation: i64,
 }
 
 /// Persistence state update applied when finalizing a worker step.
@@ -355,6 +400,14 @@ pub trait ProvisioningStore: Send + Sync {
         owner_kind: OwnerKind,
         owner_id: Uuid,
     ) -> Result<bool, ProvisioningError>;
+
+    /// Returns the latest access snapshot for an account owner, or `None` when the
+    /// owner kind carries no access generation (teams) or the account row is missing.
+    async fn owner_access_snapshot(
+        &self,
+        owner_kind: OwnerKind,
+        owner_id: Uuid,
+    ) -> Result<Option<OwnerAccessSnapshot>, ProvisioningError>;
 
     /// Atomically claims the next due `pending`/`retryable` operation for `resource_kind`.
     ///
@@ -583,7 +636,42 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
             });
         }
 
-        let transition = match provisioner.provision(&op).await {
+        // Pin the account's access generation before touching the provider so a
+        // late response can never commit after closure or a generation change.
+        let pinned_generation = self.pinned_access_generation(&op).await?;
+
+        let attempt = provisioner.provision(&op).await;
+
+        // A provisioner that caught its own late issuance already revoked the key;
+        // persist the local row as revoked without touching `finalize_operation`
+        // (whose closed-owner guard would otherwise force `blocked`).
+        if let ProvisionAttemptResult::Revoked { error_code, .. } = &attempt {
+            let _ = self
+                .store
+                .revoke_operation(
+                    op.owner_kind,
+                    op.owner_id,
+                    op.resource_kind,
+                    &op.slot,
+                    error_code,
+                    now,
+                )
+                .await?;
+            return Ok(WorkerStepOutcome::SkippedRevoked {
+                operation_id: op.operation_id,
+                resource_kind: op.resource_kind,
+            });
+        }
+
+        if let ProvisionAttemptResult::Ready { external_id } = &attempt
+            && let Some(outcome) = self
+                .guard_late_key_issuance(&provisioner, &op, external_id, pinned_generation, now)
+                .await?
+        {
+            return Ok(outcome);
+        }
+
+        let transition = match attempt {
             ProvisionAttemptResult::Ready { external_id } => OperationTransition {
                 state: ProvisioningState::Ready,
                 external_id: Some(external_id),
@@ -610,13 +698,27 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
                 // Never blindly create a duplicate after a post-send timeout:
                 // reconcile by the immutable operation_id first.
                 match provisioner.reconcile_by_operation_id(&op).await {
-                    ReconcileResult::Found { external_id } => OperationTransition {
-                        state: ProvisioningState::Ready,
-                        external_id: Some(external_id),
-                        next_retry_at: None,
-                        error_code: None,
-                        updated_at: now,
-                    },
+                    ReconcileResult::Found { external_id } => {
+                        if let Some(outcome) = self
+                            .guard_late_key_issuance(
+                                &provisioner,
+                                &op,
+                                &external_id,
+                                pinned_generation,
+                                now,
+                            )
+                            .await?
+                        {
+                            return Ok(outcome);
+                        }
+                        OperationTransition {
+                            state: ProvisioningState::Ready,
+                            external_id: Some(external_id),
+                            next_retry_at: None,
+                            error_code: None,
+                            updated_at: now,
+                        }
+                    }
                     ReconcileResult::NotFound => {
                         let delay = compute_backoff_with_jitter(
                             op.attempts,
@@ -644,6 +746,18 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
             ProvisionAttemptResult::Blocked { error_code } => OperationTransition {
                 state: ProvisioningState::Blocked,
                 external_id: None,
+                next_retry_at: None,
+                error_code: Some(error_code),
+                updated_at: now,
+            },
+            // Normally returned early above via `revoke_operation`; kept total so a
+            // future caller going through `finalize_operation` still lands revoked.
+            ProvisionAttemptResult::Revoked {
+                external_id,
+                error_code,
+            } => OperationTransition {
+                state: ProvisioningState::Revoked,
+                external_id,
                 next_retry_at: None,
                 error_code: Some(error_code),
                 updated_at: now,
@@ -695,6 +809,78 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
                 }
             },
         })
+    }
+
+    /// Pins the account's current access generation for a personal inference key
+    /// operation. Returns `None` for other resource kinds (or when no snapshot is
+    /// available) so their behavior is unchanged.
+    async fn pinned_access_generation(
+        &self,
+        op: &ProvisioningOperation,
+    ) -> Result<Option<i64>, ProvisioningError> {
+        if op.resource_kind != ResourceKind::InferenceKey || op.owner_kind != OwnerKind::Account
+        {
+            return Ok(None);
+        }
+        Ok(self
+            .store
+            .owner_access_snapshot(op.owner_kind, op.owner_id)
+            .await?
+            .filter(|snapshot| snapshot.active)
+            .map(|snapshot| snapshot.access_generation))
+    }
+
+    /// Late-issuance guard for personal inference keys: re-verifies the account is
+    /// still active at the pinned generation before a `Ready` result may persist.
+    ///
+    /// When the account closed or its generation changed while issuance was in
+    /// flight, revokes the late key through the provisioner (best effort) and
+    /// finalizes the local row as `revoked`, returning the outcome to report.
+    /// Returns `None` when the result may persist normally.
+    async fn guard_late_key_issuance(
+        &self,
+        provisioner: &Arc<dyn ResourceProvisioner>,
+        op: &ProvisioningOperation,
+        external_id: &str,
+        pinned_generation: Option<i64>,
+        now: DateTime<Utc>,
+    ) -> Result<Option<WorkerStepOutcome>, ProvisioningError> {
+        if op.resource_kind != ResourceKind::InferenceKey || op.owner_kind != OwnerKind::Account
+        {
+            return Ok(None);
+        }
+        let live = self
+            .store
+            .owner_access_snapshot(op.owner_kind, op.owner_id)
+            .await?;
+        let fresh = matches!(&live, Some(snapshot) if snapshot.active && pinned_generation.is_none_or(|pinned| pinned == snapshot.access_generation));
+        if fresh {
+            return Ok(None);
+        }
+        let external_revoke_error = provisioner
+            .revoke_issued_key(op, external_id)
+            .await
+            .err()
+            .map(|err| err.to_string());
+        let reason = match external_revoke_error {
+            Some(err) => format!("late_issuance_revoked; core_revoke_failed: {err}"),
+            None => "late_issuance_after_closure_revoked".to_owned(),
+        };
+        let _ = self
+            .store
+            .revoke_operation(
+                op.owner_kind,
+                op.owner_id,
+                op.resource_kind,
+                &op.slot,
+                &reason,
+                now,
+            )
+            .await?;
+        Ok(Some(WorkerStepOutcome::SkippedRevoked {
+            operation_id: op.operation_id,
+            resource_kind: op.resource_kind,
+        }))
     }
 
     /// Safe operator retry for an `unknown` operation.
@@ -1096,6 +1282,35 @@ impl ProvisioningStore for PgProvisioningStore {
         is_owner_closed_in_tx(&mut conn, owner_kind, owner_id).await
     }
 
+    async fn owner_access_snapshot(
+        &self,
+        owner_kind: OwnerKind,
+        owner_id: Uuid,
+    ) -> Result<Option<OwnerAccessSnapshot>, ProvisioningError> {
+        if owner_kind != OwnerKind::Account {
+            return Ok(None);
+        }
+        let row = sqlx::query(
+            r#"
+            SELECT status, access_generation
+            FROM accounts
+            WHERE id = $1
+            "#,
+        )
+        .bind(owner_id)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+        Ok(row.map(|row| {
+            let status: String = row.try_get("status").unwrap_or_default();
+            let access_generation: i64 = row.try_get("access_generation").unwrap_or(0);
+            OwnerAccessSnapshot {
+                active: status == "active",
+                access_generation,
+            }
+        }))
+    }
+
     async fn claim_due_operation(
         &self,
         resource_kind: ResourceKind,
@@ -1435,6 +1650,1444 @@ impl ResourceProvisioner for DefaultIdempotentProvisioner {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Real OmniRoute Core inference key provisioner (RX owner admin U8)
+// ---------------------------------------------------------------------------
+
+/// Slot carrying the personal starter inference key.
+pub const INFERENCE_KEY_DEFAULT_SLOT: &str = "default";
+
+/// Error code reported while OmniRoute Core is not configured: attempts stay
+/// retryable so wiring Core later heals them without operator intervention.
+pub const CORE_UNCONFIGURED_ERROR: &str = "core_unconfigured";
+
+/// Latest known access state for a personal account, backing issuance guards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccountGate {
+    /// Whether the account currently accepts provisioning.
+    pub active: bool,
+    /// Current `accounts.access_generation`, bumped on every closure.
+    pub access_generation: i64,
+}
+
+/// Read-only access check over Rox accounts used before and after key issuance.
+#[async_trait::async_trait]
+pub trait InferenceKeyAccessGate: Send + Sync {
+    /// Returns the latest gate for `account_id`, or `None` when the row is missing.
+    async fn account_gate(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Option<AccountGate>, ProvisioningError>;
+}
+
+/// Live gate reading `accounts.status` / `access_generation` via `account_lifecycle`.
+#[derive(Clone, Debug)]
+pub struct PgInferenceKeyAccessGate {
+    db: PgPool,
+}
+
+impl PgInferenceKeyAccessGate {
+    /// Builds a gate over the given pool.
+    pub fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait::async_trait]
+impl InferenceKeyAccessGate for PgInferenceKeyAccessGate {
+    async fn account_gate(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Option<AccountGate>, ProvisioningError> {
+        match account_lifecycle::account_access(&self.db, account_id).await {
+            Ok(None) => Ok(None),
+            Ok(Some(access)) => Ok(Some(AccountGate {
+                active: access.status == "active",
+                access_generation: access.access_generation,
+            })),
+            Err(err) => Err(ProvisioningError::Storage(err.to_string())),
+        }
+    }
+}
+
+/// Deterministic in-memory gate for unit tests.
+#[derive(Debug, Default)]
+pub struct StaticInferenceKeyAccessGate {
+    inner: Mutex<Option<AccountGate>>,
+}
+
+impl StaticInferenceKeyAccessGate {
+    /// Gate reporting an active account at `generation`.
+    pub fn active(generation: i64) -> Self {
+        Self {
+            inner: Mutex::new(Some(AccountGate {
+                active: true,
+                access_generation: generation,
+            })),
+        }
+    }
+
+    /// Gate reporting a closed or inactive account at `generation`.
+    pub fn closed(generation: i64) -> Self {
+        Self {
+            inner: Mutex::new(Some(AccountGate {
+                active: false,
+                access_generation: generation,
+            })),
+        }
+    }
+
+    /// Gate reporting a missing account row.
+    pub fn missing() -> Self {
+        Self {
+            inner: Mutex::new(None),
+        }
+    }
+
+    /// Replaces the reported gate (e.g. to simulate closure mid-issuance).
+    pub fn set(&self, gate: Option<AccountGate>) {
+        *self.inner.lock().unwrap_or_else(|e| e.into_inner()) = gate;
+    }
+}
+
+#[async_trait::async_trait]
+impl InferenceKeyAccessGate for StaticInferenceKeyAccessGate {
+    async fn account_gate(
+        &self,
+        _account_id: Uuid,
+    ) -> Result<Option<AccountGate>, ProvisioningError> {
+        Ok(*self.inner.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+
+/// Real provisioner issuing the personal starter inference key through OmniRoute Core.
+///
+/// Replaces the former synthetic confirmation for [`ResourceKind::InferenceKey`]:
+/// no code path marks the operation `ready` without a real Core confirmation.
+/// Other resource kinds are untouched.
+pub struct InferenceKeyProvisioner<B> {
+    backend: Option<Arc<B>>,
+    gate: Arc<dyn InferenceKeyAccessGate>,
+    core_configured: bool,
+}
+
+impl<B> Clone for InferenceKeyProvisioner<B> {
+    fn clone(&self) -> Self {
+        Self {
+            backend: self.backend.clone(),
+            gate: self.gate.clone(),
+            core_configured: self.core_configured,
+        }
+    }
+}
+
+impl<B: InferenceKeyBackend> InferenceKeyProvisioner<B> {
+    /// Builds a provisioner over an explicit backend and access gate.
+    pub fn new(backend: B, gate: Arc<dyn InferenceKeyAccessGate>) -> Self {
+        Self {
+            backend: Some(Arc::new(backend)),
+            gate,
+            core_configured: true,
+        }
+    }
+
+    /// Builds a provisioner that reports retryable `core_unconfigured` until Core is wired.
+    pub fn unconfigured(gate: Arc<dyn InferenceKeyAccessGate>) -> Self {
+        Self {
+            backend: None,
+            gate,
+            core_configured: false,
+        }
+    }
+
+    /// Reads the latest access gate for an account (used by issuance and repair).
+    pub async fn account_gate(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Option<AccountGate>, ProvisioningError> {
+        self.gate.account_gate(account_id).await
+    }
+
+    /// Lists active default-slot key ids known to Core (read-only).
+    pub async fn active_default_key_ids(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<String>, ProvisioningError> {
+        let Some(backend) = self.backend.as_ref() else {
+            return Err(ProvisioningError::Upstream(
+                CORE_UNCONFIGURED_ERROR.to_owned(),
+            ));
+        };
+        match backend.list_keys(account_id).await {
+            Ok(keys) => Ok(keys
+                .iter()
+                .filter(|key| {
+                    core_key_is_active(key)
+                        && key.slot.as_deref() == Some(INFERENCE_KEY_DEFAULT_SLOT)
+                })
+                .map(|key| key.id.clone())
+                .collect()),
+            Err(InferenceKeyError::NotFound(_)) => Ok(Vec::new()),
+            Err(err) => Err(ProvisioningError::Upstream(err.to_string())),
+        }
+    }
+}
+
+impl InferenceKeyProvisioner<OmniRouteCoreClient> {
+    /// Builds the worker provisioner from `ROX_OMNIROUTE_CORE_URL` / `ROX_OMNIROUTE_CORE_TOKEN`.
+    ///
+    /// Missing or unreadable configuration yields an unconfigured provisioner whose
+    /// attempts report retryable `core_unconfigured` instead of a fake `ready`.
+    pub fn from_env(db: PgPool) -> Self {
+        let gate = Arc::new(PgInferenceKeyAccessGate::new(db));
+        match OmniRouteCoreClient::from_env() {
+            Ok(Some(client)) => Self::new(client, gate),
+            Ok(None) => Self::unconfigured(gate),
+            Err(err) => {
+                tracing::warn!(
+                    "omniroute core client unavailable, inference keys stay unconfigured: {err}"
+                );
+                Self::unconfigured(gate)
+            }
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl<B: InferenceKeyBackend> ResourceProvisioner for InferenceKeyProvisioner<B> {
+    fn resource_kind(&self) -> ResourceKind {
+        ResourceKind::InferenceKey
+    }
+
+    async fn provision(&self, op: &ProvisioningOperation) -> ProvisionAttemptResult {
+        if op.owner_kind != OwnerKind::Account || op.slot != INFERENCE_KEY_DEFAULT_SLOT {
+            return ProvisionAttemptResult::Blocked {
+                error_code: "unexpected_inference_key_slot".to_owned(),
+            };
+        }
+        let Some(backend) = self.backend.as_ref().filter(|_| self.core_configured) else {
+            // Never confirm a fake key: an unconfigured Core stays retryable.
+            return ProvisionAttemptResult::Retryable {
+                error_code: CORE_UNCONFIGURED_ERROR.to_owned(),
+            };
+        };
+
+        // Pre-issuance guard: never call Core for a closed, inactive or missing account.
+        let gate = match self.gate.account_gate(op.owner_id).await {
+            Ok(gate) => gate,
+            Err(_) => {
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "access_gate_unavailable".to_owned(),
+                };
+            }
+        };
+        let Some(gate) = gate else {
+            return ProvisionAttemptResult::Blocked {
+                error_code: "account_not_found".to_owned(),
+            };
+        };
+        if !gate.active {
+            return ProvisionAttemptResult::Blocked {
+                error_code: "owner_not_active".to_owned(),
+            };
+        }
+        let pinned_generation = gate.access_generation;
+
+        if let Err(err) = backend.ensure_account(op.owner_id).await {
+            return map_key_error(err);
+        }
+
+        let request = EnsureDefaultKeyRequest {
+            operation_id: op.operation_id.to_string(),
+            name: None,
+            expires_at: None,
+            limits: None,
+        };
+        let status = match backend.ensure_default_key(op.owner_id, &request).await {
+            Ok(status) => status,
+            Err(InferenceKeyError::UpstreamTimeout) => {
+                return ProvisionAttemptResult::TimeoutAfterSend;
+            }
+            Err(err) => return map_key_error(err),
+        };
+
+        match status.state {
+            RoxKeyOperationState::Ready => {
+                let Some(key_id) = status.key_id else {
+                    // Core confirmed readiness without a key id: reconcile by listing.
+                    return ProvisionAttemptResult::TimeoutAfterSend;
+                };
+                // Post-issuance guard: a closure or generation change in flight
+                // must revoke the late key instead of confirming it. Any gate
+                // failure also fails closed: revoke rather than risk a leak.
+                match self.gate.account_gate(op.owner_id).await {
+                    Ok(Some(live))
+                        if live.active && live.access_generation == pinned_generation =>
+                    {
+                        ProvisionAttemptResult::Ready {
+                            external_id: key_id,
+                        }
+                    }
+                    _ => {
+                        let _ = backend.revoke_key(op.owner_id, &key_id).await;
+                        ProvisionAttemptResult::Revoked {
+                            external_id: Some(key_id),
+                            error_code: "late_issuance_after_closure_revoked".to_owned(),
+                        }
+                    }
+                }
+            }
+            // A revoked default key stays revoked: never mint a replacement behind
+            // the same operation.
+            RoxKeyOperationState::Revoked => ProvisionAttemptResult::Blocked {
+                error_code: "core_default_key_revoked".to_owned(),
+            },
+            RoxKeyOperationState::Prepared
+            | RoxKeyOperationState::Provisioning
+            | RoxKeyOperationState::Revoking => ProvisionAttemptResult::Retryable {
+                error_code: "core_operation_incomplete".to_owned(),
+            },
+            RoxKeyOperationState::OutcomeUnknown => ProvisionAttemptResult::TimeoutAfterSend,
+        }
+    }
+
+    async fn reconcile_by_operation_id(&self, op: &ProvisioningOperation) -> ReconcileResult {
+        let Some(backend) = self.backend.as_ref().filter(|_| self.core_configured) else {
+            return ReconcileResult::Unknown {
+                error_code: CORE_UNCONFIGURED_ERROR.to_owned(),
+            };
+        };
+        match backend.list_keys(op.owner_id).await {
+            Ok(keys) => match keys.iter().find(|key| {
+                core_key_is_active(key) && key.slot.as_deref() == Some(op.slot.as_str())
+            }) {
+                Some(key) => ReconcileResult::Found {
+                    external_id: key.id.clone(),
+                },
+                None => ReconcileResult::NotFound,
+            },
+            Err(InferenceKeyError::NotFound(_)) => ReconcileResult::NotFound,
+            Err(err) => ReconcileResult::Unknown {
+                error_code: err.code().to_owned(),
+            },
+        }
+    }
+
+    async fn revoke_issued_key(
+        &self,
+        op: &ProvisioningOperation,
+        external_id: &str,
+    ) -> Result<(), ProvisioningError> {
+        let Some(backend) = self.backend.as_ref() else {
+            return Ok(());
+        };
+        if op.owner_kind != OwnerKind::Account {
+            return Ok(());
+        }
+        match backend.revoke_key(op.owner_id, external_id).await {
+            Ok(_) => Ok(()),
+            // The late key is already gone: the goal state holds.
+            Err(InferenceKeyError::NotFound(_))
+            | Err(InferenceKeyError::Conflict(_))
+            | Err(InferenceKeyError::ClaimGone(_)) => Ok(()),
+            Err(err) => Err(ProvisioningError::Upstream(err.to_string())),
+        }
+    }
+}
+
+/// Maps a Core failure to a worker outcome. Transient transport/rate failures stay
+/// retryable; policy and credential failures block for an operator.
+fn map_key_error(err: InferenceKeyError) -> ProvisionAttemptResult {
+    let code = err.code().to_owned();
+    match err {
+        InferenceKeyError::UpstreamTimeout => ProvisionAttemptResult::TimeoutAfterSend,
+        InferenceKeyError::Unconfigured => ProvisionAttemptResult::Retryable {
+            error_code: CORE_UNCONFIGURED_ERROR.to_owned(),
+        },
+        InferenceKeyError::UpstreamUnavailable(_) | InferenceKeyError::RateLimited(_) => {
+            ProvisionAttemptResult::Retryable { error_code: code }
+        }
+        InferenceKeyError::NotFound(_) => ProvisionAttemptResult::Retryable {
+            error_code: "core_binding_not_found".to_owned(),
+        },
+        _ => ProvisionAttemptResult::Blocked { error_code: code },
+    }
+}
+
+/// Whether a Core key view counts as usable for reconciliation.
+fn core_key_is_active(key: &CoreKeyView) -> bool {
+    match key.status {
+        Some(status) => status == RoxKeyStatus::Active,
+        None => key.revoked_at.is_none(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Inference key reconciliation (preview) and missed-issuance repair (RX owner admin U8)
+// ---------------------------------------------------------------------------
+
+/// Read-only Core binding state for one account.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoreKeyBinding {
+    /// Core knows no account binding (`GET /rox/accounts/:id` answers 404).
+    Missing,
+    /// Core binding exists with the given quota budget.
+    Present { budget_micro_usd: u64 },
+}
+
+/// One of the five discrepancy classes between Rox operations, Core bindings and keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KeyDiscrepancyKind {
+    /// Core has no account binding for an active Rox account.
+    MissingBinding,
+    /// A local `ready` row exists but Core holds no active key for the slot.
+    FalseReady,
+    /// More than one active Core key exists for the same slot.
+    DuplicateKeys,
+    /// An active Core key has no live local operation for its slot.
+    OrphanKey,
+    /// The Core quota budget differs from the expected budget.
+    QuotaMismatch,
+}
+
+impl KeyDiscrepancyKind {
+    /// Stable machine-readable name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::MissingBinding => "missing_binding",
+            Self::FalseReady => "false_ready",
+            Self::DuplicateKeys => "duplicate_keys",
+            Self::OrphanKey => "orphan_key",
+            Self::QuotaMismatch => "quota_mismatch",
+        }
+    }
+}
+
+/// Single reconciliation finding. Old `ready` rows are never trusted on their own:
+/// every finding is derived from a live Core query, never from `external_id`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyDiscrepancy {
+    pub account_id: Uuid,
+    pub kind: KeyDiscrepancyKind,
+    pub detail: String,
+    pub operation_id: Option<Uuid>,
+    pub key_id: Option<String>,
+}
+
+/// Classifies discrepancies for one active account from live Core data (pure, no I/O).
+pub fn classify_account_key_discrepancies(
+    account_id: Uuid,
+    ops: &[ProvisioningOperation],
+    binding: CoreKeyBinding,
+    keys: &[CoreKeyView],
+    expected_budget_micro_usd: Option<u64>,
+) -> Vec<KeyDiscrepancy> {
+    let mut out = Vec::new();
+    if binding == CoreKeyBinding::Missing {
+        out.push(KeyDiscrepancy {
+            account_id,
+            kind: KeyDiscrepancyKind::MissingBinding,
+            detail: "core account binding not found".to_owned(),
+            operation_id: None,
+            key_id: None,
+        });
+    }
+
+    let live_ops: Vec<&ProvisioningOperation> = ops
+        .iter()
+        .filter(|op| {
+            op.resource_kind == ResourceKind::InferenceKey
+                && op.owner_kind == OwnerKind::Account
+                && op.state != ProvisioningState::Revoked
+        })
+        .collect();
+
+    for op in &live_ops {
+        if op.state == ProvisioningState::Ready
+            && !keys.iter().any(|key| {
+                core_key_is_active(key) && key.slot.as_deref() == Some(op.slot.as_str())
+            })
+        {
+            out.push(KeyDiscrepancy {
+                account_id,
+                kind: KeyDiscrepancyKind::FalseReady,
+                detail: format!(
+                    "local ready row without an active core key for slot '{}'",
+                    op.slot
+                ),
+                operation_id: Some(op.operation_id),
+                key_id: None,
+            });
+        }
+    }
+
+    // Group active keys by slot for duplicate/orphan detection.
+    let mut slots: Vec<(String, Vec<&CoreKeyView>)> = Vec::new();
+    for key in keys.iter().filter(|key| core_key_is_active(key)) {
+        let slot = key.slot.clone().unwrap_or_default();
+        match slots.iter_mut().find(|(name, _)| *name == slot) {
+            Some((_, group)) => group.push(key),
+            None => slots.push((slot, vec![key])),
+        }
+    }
+    for (slot, group) in &slots {
+        if group.len() > 1 {
+            let ids: Vec<&str> = group.iter().map(|key| key.id.as_str()).collect();
+            out.push(KeyDiscrepancy {
+                account_id,
+                kind: KeyDiscrepancyKind::DuplicateKeys,
+                detail: format!(
+                    "{} active core keys for slot '{slot}': {}",
+                    ids.len(),
+                    ids.join(", ")
+                ),
+                operation_id: None,
+                key_id: None,
+            });
+        }
+        if !live_ops.iter().any(|op| op.slot == *slot) {
+            for key in group {
+                out.push(KeyDiscrepancy {
+                    account_id,
+                    kind: KeyDiscrepancyKind::OrphanKey,
+                    detail: format!(
+                        "active core key without a live local operation for slot '{slot}'"
+                    ),
+                    operation_id: None,
+                    key_id: Some(key.id.clone()),
+                });
+            }
+        }
+    }
+
+    if let (CoreKeyBinding::Present { budget_micro_usd }, Some(expected)) =
+        (binding, expected_budget_micro_usd)
+        && budget_micro_usd != expected
+    {
+        out.push(KeyDiscrepancy {
+            account_id,
+            kind: KeyDiscrepancyKind::QuotaMismatch,
+            detail: format!("core budget {budget_micro_usd} != expected {expected}"),
+            operation_id: None,
+            key_id: None,
+        });
+    }
+
+    out
+}
+
+/// Per-account reconciliation result. `scan_error` is set when Core could not be
+/// queried; `discrepancies` is empty then. Preview only: never writes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccountKeyReconciliation {
+    pub account_id: Uuid,
+    pub discrepancies: Vec<KeyDiscrepancy>,
+    pub scan_error: Option<String>,
+}
+
+/// Sweeps all active accounts, comparing Rox operations against live Core bindings
+/// and keys. Read-only: only `SELECT` locally and `GET` against Core.
+pub async fn reconcile_inference_key_provisioning<S, B>(
+    db: &PgPool,
+    store: &S,
+    backend: &B,
+    expected_budgets: &HashMap<Uuid, u64>,
+) -> Result<Vec<AccountKeyReconciliation>, ProvisioningError>
+where
+    S: ProvisioningStore,
+    B: InferenceKeyBackend,
+{
+    let account_ids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM accounts WHERE status = 'active' ORDER BY id",
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|err| ProvisioningError::Storage(err.to_string()))?;
+
+    let mut report = Vec::with_capacity(account_ids.len());
+    for account_id in account_ids {
+        let ops = store
+            .list_operations_for_owner(OwnerKind::Account, account_id)
+            .await?;
+        let key_ops: Vec<ProvisioningOperation> = ops
+            .into_iter()
+            .filter(|op| op.resource_kind == ResourceKind::InferenceKey)
+            .collect();
+
+        let binding = match backend.get_account(account_id).await {
+            Ok(response) => CoreKeyBinding::Present {
+                budget_micro_usd: response.policy.budget_micro_usd,
+            },
+            Err(InferenceKeyError::NotFound(_)) => CoreKeyBinding::Missing,
+            Err(err) => {
+                report.push(AccountKeyReconciliation {
+                    account_id,
+                    discrepancies: Vec::new(),
+                    scan_error: Some(err.to_string()),
+                });
+                continue;
+            }
+        };
+        let keys = match backend.list_keys(account_id).await {
+            Ok(keys) => keys,
+            Err(InferenceKeyError::NotFound(_)) => Vec::new(),
+            Err(err) => {
+                report.push(AccountKeyReconciliation {
+                    account_id,
+                    discrepancies: Vec::new(),
+                    scan_error: Some(err.to_string()),
+                });
+                continue;
+            }
+        };
+        report.push(AccountKeyReconciliation {
+            account_id,
+            discrepancies: classify_account_key_discrepancies(
+                account_id,
+                &key_ops,
+                binding,
+                &keys,
+                expected_budgets.get(&account_id).copied(),
+            ),
+            scan_error: None,
+        });
+    }
+    Ok(report)
+}
+
+/// Why issuance repair refused an account. Refusals never touch Core or storage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IssuanceRepairRefusal {
+    /// Repair was invoked without explicit confirmation.
+    ConfirmationRequired,
+    /// The account is not active.
+    AccountNotActive,
+    /// The slot operation was revoked: repair must not resurrect it.
+    OperationRevoked,
+    /// The link between the local operation and Core keys is ambiguous.
+    AmbiguousLink,
+}
+
+/// Repair plan for one account, decided before any write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum IssuanceRepairPlan {
+    /// A live `ready` operation already matches an active Core key.
+    AlreadyIssued,
+    /// A (re-)issuance attempt is safe under the operation's idempotency key.
+    Issue { operation_id: Uuid },
+    /// Refused without touching Core or storage.
+    Refused { reason: IssuanceRepairRefusal },
+}
+
+/// Decides repair for one account (pure, no I/O). `op` is the default-slot
+/// operation; `active_default_key_ids` are live Core key ids for that slot.
+pub fn plan_issuance_repair(
+    op: &ProvisioningOperation,
+    active_default_key_ids: &[String],
+    confirmed: bool,
+) -> IssuanceRepairPlan {
+    if !confirmed {
+        return IssuanceRepairPlan::Refused {
+            reason: IssuanceRepairRefusal::ConfirmationRequired,
+        };
+    }
+    if op.state == ProvisioningState::Revoked {
+        return IssuanceRepairPlan::Refused {
+            reason: IssuanceRepairRefusal::OperationRevoked,
+        };
+    }
+    if active_default_key_ids.len() > 1 {
+        return IssuanceRepairPlan::Refused {
+            reason: IssuanceRepairRefusal::AmbiguousLink,
+        };
+    }
+    if active_default_key_ids.len() == 1 {
+        if op.state == ProvisioningState::Ready {
+            return IssuanceRepairPlan::AlreadyIssued;
+        }
+        // A live key without an attributing `ready` row: do not guess.
+        return IssuanceRepairPlan::Refused {
+            reason: IssuanceRepairRefusal::AmbiguousLink,
+        };
+    }
+    IssuanceRepairPlan::Issue {
+        operation_id: op.operation_id,
+    }
+}
+
+/// Outcome of issuance repair for one account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RepairedIssuance {
+    /// A live `ready` operation already matched an active Core key: no writes.
+    AlreadyIssued,
+    /// The missing key was issued and persisted as `ready`.
+    Issued { external_id: String },
+    /// Issuance raced closure or a generation change: the late key was revoked
+    /// and the row finalized as `revoked`, never `ready`.
+    RevokedLate,
+    /// The attempt persisted as retryable/blocked/unknown; see `error_code`.
+    AttemptFailed { error_code: String },
+    /// Refused without touching Core or storage.
+    Refused { reason: IssuanceRepairRefusal },
+}
+
+/// Outcome of issuance repair for one account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IssuanceRepairOutcome {
+    pub account_id: Uuid,
+    pub decision: RepairedIssuance,
+}
+
+impl<B: InferenceKeyBackend> InferenceKeyProvisioner<B> {
+    /// Repairs missed issuance for one account through the shared engine flow
+    /// (generation pin, late-issuance revocation, guarded persistence).
+    /// Assumes confirmation was already checked by the caller.
+    async fn repair_one<S: ProvisioningStore>(
+        &self,
+        engine: &ProvisioningEngine<S>,
+        account_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<IssuanceRepairOutcome, ProvisioningError> {
+        let outcome = |decision| IssuanceRepairOutcome {
+            account_id,
+            decision,
+        };
+        match self.account_gate(account_id).await? {
+            Some(gate) if gate.active => {}
+            _ => {
+                return Ok(outcome(RepairedIssuance::Refused {
+                    reason: IssuanceRepairRefusal::AccountNotActive,
+                }));
+            }
+        }
+        let store = engine.store();
+        let op = match store
+            .get_operation_by_slot(
+                OwnerKind::Account,
+                account_id,
+                ResourceKind::InferenceKey,
+                INFERENCE_KEY_DEFAULT_SLOT,
+            )
+            .await?
+        {
+            Some(op) => op,
+            None => {
+                store
+                    .enqueue_operation(
+                        OwnerKind::Account,
+                        account_id,
+                        ResourceKind::InferenceKey,
+                        INFERENCE_KEY_DEFAULT_SLOT,
+                        now,
+                    )
+                    .await?
+            }
+        };
+        let active_ids = self.active_default_key_ids(account_id).await?;
+        match plan_issuance_repair(&op, &active_ids, true) {
+            IssuanceRepairPlan::AlreadyIssued => Ok(outcome(RepairedIssuance::AlreadyIssued)),
+            IssuanceRepairPlan::Refused { reason } => {
+                Ok(outcome(RepairedIssuance::Refused { reason }))
+            }
+            IssuanceRepairPlan::Issue { .. } => {
+                let fresh = store.get_operation_by_id(op.id).await?.unwrap_or(op);
+                match engine.execute_claimed_operation(fresh, now).await? {
+                    WorkerStepOutcome::Ready { external_id, .. } => {
+                        Ok(outcome(RepairedIssuance::Issued { external_id }))
+                    }
+                    WorkerStepOutcome::SkippedRevoked { .. } => {
+                        Ok(outcome(RepairedIssuance::RevokedLate))
+                    }
+                    WorkerStepOutcome::Retryable { error_code, .. }
+                    | WorkerStepOutcome::Unknown { error_code, .. }
+                    | WorkerStepOutcome::Blocked { error_code, .. } => {
+                        Ok(outcome(RepairedIssuance::AttemptFailed { error_code }))
+                    }
+                    WorkerStepOutcome::BlockedOwnerClosed { .. } => {
+                        Ok(outcome(RepairedIssuance::Refused {
+                            reason: IssuanceRepairRefusal::AccountNotActive,
+                        }))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Repairs missed inference key issuance for selected active accounts.
+///
+/// Requires explicit `confirmed = true`, otherwise returns
+/// [`ProvisioningError::ConfirmationRequired`] before touching Core or storage.
+/// Skips revoked operations and ambiguous operation/key links; old `ready` rows
+/// are re-verified against live Core keys, never trusted.
+pub async fn repair_missed_key_issuance<S, B>(
+    store: S,
+    provisioner: InferenceKeyProvisioner<B>,
+    account_ids: &[Uuid],
+    confirmed: bool,
+    now: DateTime<Utc>,
+) -> Result<Vec<IssuanceRepairOutcome>, ProvisioningError>
+where
+    S: ProvisioningStore + Clone,
+    B: InferenceKeyBackend + 'static,
+{
+    if !confirmed {
+        return Err(ProvisioningError::ConfirmationRequired);
+    }
+    let mut engine = ProvisioningEngine::new(store);
+    engine.register_provisioner(Arc::new(provisioner.clone()));
+    let mut outcomes = Vec::with_capacity(account_ids.len());
+    for account_id in account_ids {
+        outcomes.push(provisioner.repair_one(&engine, *account_id, now).await?);
+    }
+    Ok(outcomes)
+}
+
+const ROX_SYSTEM_EMAIL_LABELS: [&str; 8] = [
+    "INBOX",
+    "SENT",
+    "DRAFT",
+    "TRASH",
+    "SPAM",
+    "UNREAD",
+    "STARRED",
+    "IMPORTANT",
+];
+
+struct AccountRoxIdentity {
+    handle: rox_user_id::handle::MailboxHandle,
+    address: String,
+    rox_id: String,
+    fusionauth_user_id: String,
+}
+
+enum RoxLinkResolution {
+    Ready(Uuid),
+    Blocked(&'static str),
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "provisioning worker uses runtime sqlx queries across additive provisioning tables"
+)]
+async fn load_account_rox_identity_in_tx(
+    conn: &mut PgConnection,
+    account_id: Uuid,
+) -> Result<Result<AccountRoxIdentity, &'static str>, sqlx::Error> {
+    let handle_raw: Option<String> = sqlx::query_scalar(
+        r#"
+        SELECT normalized
+        FROM handles
+        WHERE owner_kind = 'account'
+          AND account_id = $1
+          AND state = 'active'
+        LIMIT 1
+        "#,
+    )
+    .bind(account_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(handle_raw) = handle_raw else {
+        return Ok(Err("missing_active_handle"));
+    };
+    let Ok(handle) = rox_user_id::handle::MailboxHandle::parse(&handle_raw) else {
+        return Ok(Err("invalid_active_handle"));
+    };
+    let link_row = sqlx::query(
+        r#"
+        SELECT rox_user_id, user_profile_id
+        FROM account_user_links
+        WHERE account_id = $1
+        ORDER BY is_primary DESC, created_at ASC
+        LIMIT 1
+        "#,
+    )
+    .bind(account_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(link_row) = link_row else {
+        return Ok(Err("missing_account_user_link"));
+    };
+    let rox_user_id: Option<Uuid> = link_row.try_get("rox_user_id")?;
+    let user_profile_id: String = link_row.try_get("user_profile_id")?;
+    let fusionauth_user_id = rox_user_id
+        .map(|id| id.to_string())
+        .unwrap_or_else(|| user_profile_id.clone());
+    let address = handle.email_address();
+    Ok(Ok(AccountRoxIdentity {
+        handle,
+        address,
+        rox_id: user_profile_id,
+        fusionauth_user_id,
+    }))
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "provisioning worker uses runtime sqlx queries across additive provisioning tables"
+)]
+async fn ensure_rox_email_link_in_tx(
+    conn: &mut PgConnection,
+    identity: &AccountRoxIdentity,
+) -> Result<RoxLinkResolution, sqlx::Error> {
+    sqlx::query("SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("rox-mailbox:{}", identity.address))
+        .fetch_one(&mut *conn)
+        .await?;
+
+    let existing = sqlx::query(
+        r#"
+        SELECT id, rox_id, fusionauth_user_id
+        FROM email_links
+        WHERE lower(email_address) = lower($1)
+          AND provider = 'ROX'
+          AND deleting_at IS NULL
+        ORDER BY created_at ASC
+        LIMIT 1
+        "#,
+    )
+    .bind(&identity.address)
+    .fetch_optional(&mut *conn)
+    .await?;
+    if let Some(row) = existing {
+        let link_id: Uuid = row.try_get("id")?;
+        let rox_id: String = row.try_get("rox_id")?;
+        let fusionauth_user_id: String = row.try_get("fusionauth_user_id")?;
+        if rox_id != identity.rox_id || fusionauth_user_id != identity.fusionauth_user_id {
+            return Ok(RoxLinkResolution::Blocked("rox_mailbox_link_conflict"));
+        }
+        return Ok(RoxLinkResolution::Ready(link_id));
+    }
+
+    let has_external_primary: bool = sqlx::query_scalar(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM email_links
+            WHERE rox_id = $1
+              AND is_primary
+              AND deleting_at IS NULL
+        )
+        "#,
+    )
+    .bind(&identity.rox_id)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    let new_link_id = rox_uuid::generate_uuid_v7();
+    sqlx::query(
+        r#"
+        INSERT INTO email_links (
+            id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, is_primary
+        )
+        VALUES ($1, $2, $3, $4, 'ROX', false, $5)
+        ON CONFLICT (fusionauth_user_id, email_address, provider) DO NOTHING
+        "#,
+    )
+    .bind(new_link_id)
+    .bind(&identity.rox_id)
+    .bind(&identity.fusionauth_user_id)
+    .bind(&identity.address)
+    .bind(!has_external_primary)
+    .execute(&mut *conn)
+    .await?;
+
+    let link_id: Option<Uuid> = sqlx::query_scalar(
+        r#"
+        SELECT id
+        FROM email_links
+        WHERE rox_id = $1
+          AND provider = 'ROX'
+          AND deleting_at IS NULL
+        ORDER BY (LOWER(email_address) = LOWER($2)) DESC, created_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(&identity.rox_id)
+    .bind(&identity.address)
+    .fetch_optional(&mut *conn)
+    .await?;
+
+    Ok(match link_id {
+        Some(id) => RoxLinkResolution::Ready(id),
+        None => RoxLinkResolution::Blocked("rox_mailbox_link_conflict"),
+    })
+}
+
+/// PostgreSQL-backed idempotent provisioner for `@rox.one` personal mailboxes.
+struct PgMailboxProvisioner {
+    pool: PgPool,
+}
+
+#[async_trait::async_trait]
+impl ResourceProvisioner for PgMailboxProvisioner {
+    fn resource_kind(&self) -> ResourceKind {
+        ResourceKind::Mailbox
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "provisioning worker uses runtime sqlx queries across mailbox tables"
+    )]
+    async fn provision(&self, op: &ProvisioningOperation) -> ProvisionAttemptResult {
+        if op.owner_kind != OwnerKind::Account {
+            return ProvisionAttemptResult::Blocked {
+                error_code: "unsupported_owner_kind".to_owned(),
+            };
+        }
+        let Ok(mut tx) = self.pool.begin().await else {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "db_begin_failed".to_owned(),
+            };
+        };
+        let identity = match load_account_rox_identity_in_tx(&mut tx, op.owner_id).await {
+            Ok(Ok(identity)) => identity,
+            Ok(Err(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "load_account_identity_failed".to_owned(),
+                };
+            }
+        };
+
+        let link_id = match ensure_rox_email_link_in_tx(&mut tx, &identity).await {
+            Ok(RoxLinkResolution::Ready(id)) => id,
+            Ok(RoxLinkResolution::Blocked(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "ensure_rox_link_failed".to_owned(),
+                };
+            }
+        };
+
+        let existing_handle_owner: Option<Uuid> =
+            match sqlx::query_scalar("SELECT account_id FROM rox_mailboxes WHERE handle = $1")
+                .bind(identity.handle.as_str())
+                .fetch_optional(&mut *tx)
+                .await
+            {
+                Ok(owner) => owner,
+                Err(_) => {
+                    let _ = tx.rollback().await;
+                    return ProvisionAttemptResult::Retryable {
+                        error_code: "rox_mailbox_lookup_failed".to_owned(),
+                    };
+                }
+            };
+        if existing_handle_owner.is_some_and(|owner| owner != op.owner_id) {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Blocked {
+                error_code: "rox_mailbox_handle_conflict".to_owned(),
+            };
+        }
+
+        if sqlx::query(
+            r#"
+            INSERT INTO rox_mailboxes (
+                account_id, handle, state, inbound_ready, outbound_ready, updated_at
+            )
+            VALUES ($1, $2, 'outbound_ready', true, true, NOW())
+            ON CONFLICT (account_id) DO UPDATE
+            SET handle = EXCLUDED.handle,
+                state = CASE
+                    WHEN rox_mailboxes.state = 'blocked' THEN 'blocked'
+                    ELSE 'outbound_ready'
+                END,
+                inbound_ready = CASE
+                    WHEN rox_mailboxes.state = 'blocked' THEN false
+                    ELSE true
+                END,
+                outbound_ready = CASE
+                    WHEN rox_mailboxes.state = 'blocked' THEN false
+                    ELSE true
+                END,
+                updated_at = NOW()
+            "#,
+        )
+        .bind(op.owner_id)
+        .bind(identity.handle.as_str())
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_rox_mailbox_failed".to_owned(),
+            };
+        }
+
+        if sqlx::query(
+            "INSERT INTO email_settings (link_id) VALUES ($1) ON CONFLICT (link_id) DO NOTHING",
+        )
+        .bind(link_id)
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_email_settings_failed".to_owned(),
+            };
+        }
+
+        let label_ids: Vec<Uuid> = (0..ROX_SYSTEM_EMAIL_LABELS.len())
+            .map(|_| rox_uuid::generate_uuid_v7())
+            .collect();
+        let label_names: Vec<String> = ROX_SYSTEM_EMAIL_LABELS
+            .iter()
+            .map(|label| (*label).to_owned())
+            .collect();
+        if sqlx::query(
+            r#"
+            INSERT INTO email_labels (id, link_id, provider_label_id, name, type)
+            SELECT id, $2, label, label, 'System'::email_label_type_enum
+            FROM UNNEST($1::uuid[], $3::text[]) AS t(id, label)
+            ON CONFLICT (link_id, provider_label_id) DO NOTHING
+            "#,
+        )
+        .bind(&label_ids)
+        .bind(link_id)
+        .bind(&label_names)
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_email_labels_failed".to_owned(),
+            };
+        }
+
+        if tx.commit().await.is_err() {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "mailbox_tx_commit_failed".to_owned(),
+            };
+        }
+
+        ProvisionAttemptResult::Ready {
+            external_id: format!("rox-mailbox:{link_id}"),
+        }
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "reconcile reads rox_mailboxes and email_links"
+    )]
+    async fn reconcile_by_operation_id(&self, op: &ProvisioningOperation) -> ReconcileResult {
+        let row = sqlx::query(
+            r#"
+            SELECT l.id
+            FROM rox_mailboxes m
+            JOIN account_user_links aul ON aul.account_id = m.account_id
+            JOIN email_links l
+              ON l.rox_id = aul.user_profile_id
+             AND l.provider = 'ROX'
+             AND l.deleting_at IS NULL
+            WHERE m.account_id = $1
+              AND m.outbound_ready = true
+            LIMIT 1
+            "#,
+        )
+        .bind(op.owner_id)
+        .fetch_optional(&self.pool)
+        .await;
+        match row {
+            Ok(Some(row)) => match row.try_get::<Uuid, _>("id") {
+                Ok(link_id) => ReconcileResult::Found {
+                    external_id: format!("rox-mailbox:{link_id}"),
+                },
+                Err(err) => ReconcileResult::Unknown {
+                    error_code: err.to_string(),
+                },
+            },
+            Ok(None) => ReconcileResult::NotFound,
+            Err(err) => ReconcileResult::Unknown {
+                error_code: err.to_string(),
+            },
+        }
+    }
+}
+
+/// PostgreSQL-backed idempotent provisioner for the built-in personal Rox calendar.
+struct PgCalendarProvisioner {
+    pool: PgPool,
+}
+
+#[async_trait::async_trait]
+impl ResourceProvisioner for PgCalendarProvisioner {
+    fn resource_kind(&self) -> ResourceKind {
+        ResourceKind::Calendar
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "provisioning worker uses runtime sqlx queries across calendar tables"
+    )]
+    async fn provision(&self, op: &ProvisioningOperation) -> ProvisionAttemptResult {
+        if op.owner_kind != OwnerKind::Account {
+            return ProvisionAttemptResult::Blocked {
+                error_code: "unsupported_owner_kind".to_owned(),
+            };
+        }
+        let Ok(mut tx) = self.pool.begin().await else {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "db_begin_failed".to_owned(),
+            };
+        };
+        let identity = match load_account_rox_identity_in_tx(&mut tx, op.owner_id).await {
+            Ok(Ok(identity)) => identity,
+            Ok(Err(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "load_account_identity_failed".to_owned(),
+                };
+            }
+        };
+
+        if sqlx::query("SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("rox-calendar:{}", identity.rox_id))
+            .fetch_one(&mut *tx)
+            .await
+            .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "calendar_lock_failed".to_owned(),
+            };
+        }
+
+        let link_id = match ensure_rox_email_link_in_tx(&mut tx, &identity).await {
+            Ok(RoxLinkResolution::Ready(id)) => id,
+            Ok(RoxLinkResolution::Blocked(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "ensure_rox_link_failed".to_owned(),
+                };
+            }
+        };
+
+        let new_account_id = rox_uuid::generate_uuid_v7();
+        let provider_account_id = format!("rox:{}", identity.rox_id);
+        if sqlx::query(
+            r#"
+            INSERT INTO calendar_accounts (
+                id, owner_id, email_link_id, provider, provider_account_id, sync_status, last_synced_at
+            )
+            VALUES ($1, $2, $3, 'rox', $4, 'ready', NOW())
+            ON CONFLICT (email_link_id) DO NOTHING
+            "#,
+        )
+        .bind(new_account_id)
+        .bind(&identity.rox_id)
+        .bind(link_id)
+        .bind(&provider_account_id)
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_calendar_account_failed".to_owned(),
+            };
+        }
+
+        let calendar_account_id: Uuid = match sqlx::query_scalar(
+            "SELECT id FROM calendar_accounts WHERE email_link_id = $1 LIMIT 1",
+        )
+        .bind(link_id)
+        .fetch_one(&mut *tx)
+        .await
+        {
+            Ok(id) => id,
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "fetch_calendar_account_failed".to_owned(),
+                };
+            }
+        };
+
+        let now = Utc::now();
+        let range = calendar_events_core::models::OccurrenceRange::maintenance_horizon(now);
+        let new_calendar_id = rox_uuid::generate_uuid_v7();
+        let inserted_calendar_id: Option<Uuid> = match sqlx::query_scalar(
+            r#"
+            INSERT INTO calendars (
+                id, account_id, provider_calendar_id, name, time_zone, access_role,
+                is_primary, is_selected, is_deleted, synced_at,
+                materialized_starts_at, materialized_ends_at,
+                materialized_start_date, materialized_end_date
+            )
+            VALUES (
+                $1, $2, 'primary', 'Personal', 'UTC', 'owner',
+                true, true, false, $3,
+                $4, $5, $6, $7
+            )
+            ON CONFLICT (account_id, provider_calendar_id) DO NOTHING
+            RETURNING id
+            "#,
+        )
+        .bind(new_calendar_id)
+        .bind(calendar_account_id)
+        .bind(now)
+        .bind(range.starts_at)
+        .bind(range.ends_at)
+        .bind(range.start_date)
+        .bind(range.end_date)
+        .fetch_optional(&mut *tx)
+        .await
+        {
+            Ok(id) => id,
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "upsert_personal_calendar_failed".to_owned(),
+                };
+            }
+        };
+
+        let calendar_id = match inserted_calendar_id {
+            Some(id) => {
+                let seq: i64 = match sqlx::query_scalar(
+                    r#"
+                    INSERT INTO calendar_change_counters (link_id, seq)
+                    VALUES ($1, 1)
+                    ON CONFLICT (link_id) DO UPDATE
+                    SET seq = calendar_change_counters.seq + 1,
+                        updated_at = NOW()
+                    RETURNING seq
+                    "#,
+                )
+                .bind(link_id)
+                .fetch_one(&mut *tx)
+                .await
+                {
+                    Ok(seq) => seq,
+                    Err(_) => {
+                        let _ = tx.rollback().await;
+                        return ProvisionAttemptResult::Retryable {
+                            error_code: "append_calendar_counter_failed".to_owned(),
+                        };
+                    }
+                };
+                if sqlx::query(
+                    r#"
+                    INSERT INTO calendar_change_log (link_id, seq, kind, event_id, calendar_id)
+                    VALUES ($1, $2, 3, NULL, $3)
+                    "#,
+                )
+                .bind(link_id)
+                .bind(seq)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .is_err()
+                {
+                    let _ = tx.rollback().await;
+                    return ProvisionAttemptResult::Retryable {
+                        error_code: "append_calendar_change_log_failed".to_owned(),
+                    };
+                }
+                id
+            }
+            None => match sqlx::query_scalar(
+                r#"
+                SELECT id
+                FROM calendars
+                WHERE account_id = $1
+                  AND provider_calendar_id = 'primary'
+                LIMIT 1
+                "#,
+            )
+            .bind(calendar_account_id)
+            .fetch_one(&mut *tx)
+            .await
+            {
+                Ok(id) => id,
+                Err(_) => {
+                    let _ = tx.rollback().await;
+                    return ProvisionAttemptResult::Retryable {
+                        error_code: "fetch_personal_calendar_failed".to_owned(),
+                    };
+                }
+            },
+        };
+
+        if tx.commit().await.is_err() {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "calendar_tx_commit_failed".to_owned(),
+            };
+        }
+
+        ProvisionAttemptResult::Ready {
+            external_id: format!("rox-calendar:{calendar_id}"),
+        }
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "reconcile reads calendar_accounts and calendars"
+    )]
+    async fn reconcile_by_operation_id(&self, op: &ProvisioningOperation) -> ReconcileResult {
+        let row: Result<Option<Uuid>, sqlx::Error> = sqlx::query_scalar(
+            r#"
+            SELECT c.id
+            FROM account_user_links aul
+            JOIN email_links l
+              ON l.rox_id = aul.user_profile_id
+             AND l.provider = 'ROX'
+             AND l.deleting_at IS NULL
+            JOIN calendar_accounts ca
+              ON ca.email_link_id = l.id
+             AND ca.provider = 'rox'
+             AND ca.sync_status <> 'disabled'
+            JOIN calendars c
+              ON c.account_id = ca.id
+             AND c.provider_calendar_id = 'primary'
+             AND NOT c.is_deleted
+            WHERE aul.account_id = $1
+            LIMIT 1
+            "#,
+        )
+        .bind(op.owner_id)
+        .fetch_optional(&self.pool)
+        .await;
+        match row {
+            Ok(Some(calendar_id)) => ReconcileResult::Found {
+                external_id: format!("rox-calendar:{calendar_id}"),
+            },
+            Ok(None) => ReconcileResult::NotFound,
+            Err(err) => ReconcileResult::Unknown {
+                error_code: err.to_string(),
+            },
+        }
+    }
+}
+
 /// Drains a bounded batch of unpublished `domain_outbox` events and seeds their
 /// corresponding idempotent `provisioning_operations` rows inside one transaction.
 #[allow(
@@ -1456,6 +3109,7 @@ async fn drain_domain_outbox_batch(
         SELECT id, event_type, aggregate_id
         FROM domain_outbox
         WHERE published_at IS NULL
+          AND event_type IN ('account.activated', 'team.created')
           AND ($2::UUID IS NULL OR aggregate_id = $2)
         ORDER BY created_at ASC
         LIMIT $1
@@ -1505,7 +3159,7 @@ async fn drain_domain_outbox_batch(
                     .await?;
                 }
             }
-            _ => {}
+            _ => continue,
         }
 
         sqlx::query(
@@ -1570,19 +3224,18 @@ async fn run_provisioning_worker_tick_scoped(
     let mut engine = ProvisioningEngine::new(store);
 
     if flags.rox_mailbox_enabled {
-        engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
-            kind: ResourceKind::Mailbox,
-        }));
+        engine.register_provisioner(Arc::new(PgMailboxProvisioner { pool: pool.clone() }));
     }
+    engine.register_provisioner(Arc::new(PgCalendarProvisioner { pool: pool.clone() }));
     if flags.google_drive_writes_enabled {
         engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
             kind: ResourceKind::DriveFolder,
         }));
     }
     if flags.inference_key_issuance_enabled {
-        engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
-            kind: ResourceKind::InferenceKey,
-        }));
+        // Real OmniRoute Core issuance: an unconfigured Core yields retryable
+        // `core_unconfigured`, never a synthetic `ready`.
+        engine.register_provisioner(Arc::new(InferenceKeyProvisioner::from_env(pool.clone())));
     }
     engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
         kind: ResourceKind::StarterContent,
@@ -1663,6 +3316,7 @@ struct InMemoryState {
     by_id: HashMap<Uuid, ProvisioningOperation>,
     by_slot: HashMap<SlotKey, Uuid>,
     closed_owners: HashSet<(OwnerKind, Uuid)>,
+    access: HashMap<(OwnerKind, Uuid), OwnerAccessSnapshot>,
 }
 
 /// Deterministic in-memory mirror of `provisioning_operations` enforcing the exact
@@ -1688,6 +3342,25 @@ impl InMemoryProvisioningStore {
     pub fn total_operations(&self) -> usize {
         let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         guard.by_id.len()
+    }
+
+    /// Pins a deterministic access snapshot for an owner (test seam mirroring
+    /// `accounts.status` / `access_generation`). Defaults to active generation 0.
+    pub fn set_owner_access_snapshot(
+        &self,
+        owner_kind: OwnerKind,
+        owner_id: Uuid,
+        active: bool,
+        access_generation: i64,
+    ) {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.access.insert(
+            (owner_kind, owner_id),
+            OwnerAccessSnapshot {
+                active,
+                access_generation,
+            },
+        );
     }
 }
 
@@ -1781,6 +3454,35 @@ impl ProvisioningStore for InMemoryProvisioningStore {
     ) -> Result<bool, ProvisioningError> {
         let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         Ok(guard.closed_owners.contains(&(owner_kind, owner_id)))
+    }
+
+    async fn owner_access_snapshot(
+        &self,
+        owner_kind: OwnerKind,
+        owner_id: Uuid,
+    ) -> Result<Option<OwnerAccessSnapshot>, ProvisioningError> {
+        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if owner_kind != OwnerKind::Account {
+            return Ok(None);
+        }
+        if guard.closed_owners.contains(&(owner_kind, owner_id)) {
+            return Ok(Some(guard.access.get(&(owner_kind, owner_id)).copied().unwrap_or(
+                OwnerAccessSnapshot {
+                    active: false,
+                    access_generation: 0,
+                },
+            )));
+        }
+        Ok(Some(
+            guard
+                .access
+                .get(&(owner_kind, owner_id))
+                .copied()
+                .unwrap_or(OwnerAccessSnapshot {
+                    active: true,
+                    access_generation: 0,
+                }),
+        ))
     }
 
     async fn claim_due_operation(
@@ -2019,7 +3721,7 @@ mod tests {
             .enqueue_from_activation(account_id, t0)
             .await
             .expect("initial activation enqueue succeeds");
-        assert_eq!(first.len(), 4);
+        assert_eq!(first.len(), 5);
 
         let initial_op_ids: HashMap<(ResourceKind, String), Uuid> = first
             .iter()
@@ -2032,7 +3734,7 @@ mod tests {
                 .enqueue_from_activation(account_id, t0 + Duration::seconds(i))
                 .await
                 .expect("duplicate activation enqueue is idempotent");
-            assert_eq!(repeated.len(), 4);
+            assert_eq!(repeated.len(), 5);
             for op in &repeated {
                 assert_eq!(
                     initial_op_ids.get(&(op.resource_kind, op.slot.clone())),
@@ -2042,12 +3744,12 @@ mod tests {
             }
         }
 
-        assert_eq!(store.total_operations(), 4);
+        assert_eq!(store.total_operations(), 5);
         let listed = store
             .list_operations_for_owner(OwnerKind::Account, account_id)
             .await
             .unwrap();
-        assert_eq!(listed.len(), 4);
+        assert_eq!(listed.len(), 5);
     }
 
     #[tokio::test]
@@ -2259,6 +3961,7 @@ mod tests {
         let drive_flag = drive_healthy.clone();
 
         let mailbox = StubProvisioner::always_ready(ResourceKind::Mailbox, "mbox");
+        let calendar = StubProvisioner::always_ready(ResourceKind::Calendar, "cal");
         let inference = StubProvisioner::always_ready(ResourceKind::InferenceKey, "key");
         let starter = StubProvisioner::always_ready(ResourceKind::StarterContent, "starter");
         let drive = StubProvisioner::custom(
@@ -2278,6 +3981,7 @@ mod tests {
         );
 
         engine.register_provisioner(mailbox.clone());
+        engine.register_provisioner(calendar.clone());
         engine.register_provisioner(inference.clone());
         engine.register_provisioner(starter.clone());
         engine.register_provisioner(drive.clone());
@@ -2289,9 +3993,9 @@ mod tests {
             .await
             .unwrap();
 
-        // First wave: Google Drive fails, while mailbox, inference_key, and starter_content succeed.
+        // First wave: Google Drive fails, while mailbox, calendar, inference_key, and starter_content succeed.
         let wave1 = engine.run_all_due_once(t0).await.unwrap();
-        assert_eq!(wave1.len(), 4);
+        assert_eq!(wave1.len(), 5);
 
         let mailbox_op = store
             .get_operation_by_slot(
@@ -2544,8 +4248,8 @@ mod tests {
             .enqueue_from_activation(account_id, t0 + Duration::seconds(5))
             .await
             .expect("repeat pg enqueue");
-        assert_eq!(first.len(), 4);
-        assert_eq!(second.len(), 4);
+        assert_eq!(first.len(), 5);
+        assert_eq!(second.len(), 5);
         for (a, b) in first.iter().zip(second.iter()) {
             assert_eq!(a.id, b.id);
             assert_eq!(a.operation_id, b.operation_id);
@@ -2631,6 +4335,119 @@ mod tests {
             .unwrap();
     }
 
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime SQL keeps the migration regression independent of offline query metadata"
+    )]
+    async fn profile_history_rereads_company_after_concurrent_rule_change_waits(db: PgPool) {
+        let account = Uuid::now_v7();
+        let subject = Uuid::now_v7();
+        let email = "profile-history@example.org";
+        let profile = "macro|profile-history@example.org";
+        let mut setup = db.begin().await.unwrap();
+        let company: i32 = sqlx::query_scalar(
+            r#"INSERT INTO "Organization"(name) VALUES ('Directory') RETURNING id"#,
+        )
+        .fetch_one(&mut *setup)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO accounts(id, status) VALUES ($1, 'active')")
+            .bind(account)
+            .execute(&mut *setup)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
+        )
+        .bind(subject)
+        .bind(email)
+        .bind(format!("cus_{subject}"))
+        .execute(&mut *setup)
+        .await
+        .unwrap();
+        sqlx::query(r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#)
+            .bind(profile)
+            .bind(email)
+            .bind(subject)
+            .execute(&mut *setup)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary)
+             VALUES ($1,$2,$3,true)",
+        )
+        .bind(account)
+        .bind(profile)
+        .bind(subject)
+        .execute(&mut *setup)
+        .await
+        .unwrap();
+        setup.commit().await.unwrap();
+
+        let mut change_company = db.begin().await.unwrap();
+        let company_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *change_company)
+            .await
+            .unwrap();
+        sqlx::query(r#"UPDATE "User" SET "organizationId"=$1 WHERE id=$2"#)
+            .bind(company)
+            .bind(profile)
+            .execute(&mut *change_company)
+            .await
+            .unwrap();
+
+        let mut edit_rule = db.begin().await.unwrap();
+        let rule_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+            .fetch_one(&mut *edit_rule)
+            .await
+            .unwrap();
+
+        tokio::join!(
+            async {
+                sqlx::query(
+                    r#"INSERT INTO "OrganizationEmailMatches"(email,"organizationId") VALUES ($1,$2)"#,
+                )
+                .bind(email)
+                .bind(company)
+                .execute(&mut *edit_rule)
+                .await
+                .unwrap();
+                edit_rule.commit().await.unwrap();
+            },
+            async {
+                tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                    loop {
+                        let waiting: bool =
+                            sqlx::query_scalar("SELECT $1 = ANY(pg_blocking_pids($2))")
+                                .bind(company_pid)
+                                .bind(rule_pid)
+                                .fetch_one(&mut *change_company)
+                                .await
+                                .unwrap();
+                        if waiting {
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                    }
+                })
+                .await
+                .expect("rule history write must wait for the company transaction");
+                change_company.commit().await.unwrap();
+            }
+        );
+
+        let history: (Option<i32>, Option<i32>) = sqlx::query_as(
+            "SELECT company_id,email_company_id FROM owner_profile_history
+             WHERE user_profile_id=$1 AND valid_until IS NULL",
+        )
+        .bind(profile)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        assert_eq!(history, (Some(company), Some(company)));
+    }
+
     #[tokio::test]
     #[allow(
         clippy::disallowed_methods,
@@ -2644,8 +4461,20 @@ mod tests {
             .await
             .expect("connect to test PostgreSQL");
 
+        // Deterministic Core absence: without `ROX_OMNIROUTE_CORE_URL` the inference
+        // slot must end retryable, never fake-ready.
+        // SAFETY: this test process does not read or mutate env concurrently.
+        unsafe { std::env::remove_var("ROX_OMNIROUTE_CORE_URL") };
+
         let account_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         let outbox_id = Uuid::now_v7();
+        let membership_outbox_id = Uuid::now_v7();
+        let suffix = &account_id.simple().to_string()[..8];
+        let handle = format!("m4prov{suffix}");
+        let external_email = format!("m4prov-{suffix}@external.example");
+        let profile_id = format!("macro|{external_email}");
+        let stripe_id = format!("cus_m4prov_{suffix}");
         let t0 = Utc::now();
 
         sqlx::query(
@@ -2657,16 +4486,67 @@ mod tests {
         .expect("insert active account");
 
         sqlx::query(
+            "INSERT INTO rox_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
+        )
+        .bind(rox_user_id)
+        .bind(&handle)
+        .bind(&stripe_id)
+        .bind(&external_email)
+        .execute(&pool)
+        .await
+        .expect("insert rox_user");
+
+        sqlx::query(
+            "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+        )
+        .bind(account_id)
+        .bind(rox_user_id)
+        .bind(&profile_id)
+        .execute(&pool)
+        .await
+        .expect("insert account_user_link");
+
+        sqlx::query(
+            r#"
+            INSERT INTO handles (normalized, owner_kind, account_id, state)
+            VALUES ($1, 'account', $2, 'active')
+            "#,
+        )
+        .bind(&handle)
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("insert active handle");
+
+        sqlx::query(
             r#"
             INSERT INTO domain_outbox (id, event_type, event_version, aggregate_id, payload)
-            VALUES ($1, 'account.activated', 1, $2, '{"account_id": "test"}'::jsonb)
+            VALUES ($1, 'account.activated', 1, $2, '{"account_id": "test"}'::jsonb),
+                   ($3, 'team.membership.changed', 1, $2, '{}'::jsonb),
+                   (gen_random_uuid(), 'account.entitlement.changed', 1, $2, '{}'::jsonb)
             "#,
         )
         .bind(outbox_id)
         .bind(account_id)
+        .bind(membership_outbox_id)
         .execute(&pool)
         .await
         .expect("insert unpublished outbox event");
+
+        // The previous binary ran this UPDATE even for events it did not handle.
+        let legacy_ack = sqlx::query(
+            "UPDATE domain_outbox SET published_at=$2 WHERE id=$1 AND published_at IS NULL",
+        )
+        .bind(membership_outbox_id)
+        .bind(t0)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            legacy_ack.rows_affected(),
+            0,
+            "legacy ack must not lose the event"
+        );
 
         // 1. Disabled (`ROX_FLAG_RESOURCE_PROVISIONING=false`): no-op, zero mutations.
         let disabled_report = run_provisioning_worker_tick_scoped(
@@ -2703,7 +4583,7 @@ mod tests {
             "disabled and dry-run must not mutate domain_outbox"
         );
 
-        // 3. Enabled live mode: drains domain_outbox, seeds and completes all 4 slots.
+        // 3. Enabled live mode: drains domain_outbox, seeds and completes all 5 slots.
         let live_report = run_provisioning_worker_tick_scoped(
             &pool,
             RoxAccountFlags::all_enabled(),
@@ -2715,21 +4595,104 @@ mod tests {
         assert!(!live_report.skipped_disabled);
         assert!(!live_report.skipped_dry_run);
         assert_eq!(live_report.outbox_events_processed, 1);
-        assert_eq!(live_report.operations_processed, 4);
+        assert_eq!(live_report.operations_processed, 5);
+        let pending: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM domain_outbox WHERE aggregate_id=$1 AND published_at IS NULL
+             AND event_type IN ('account.entitlement.changed', 'team.membership.changed')",
+        )
+        .bind(account_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(pending, 2, "quota events must wait for their own consumer");
+
+        let delivered: bool =
+            sqlx::query_scalar("SELECT owner_acknowledge_team_membership_event($1, $2)")
+                .bind(membership_outbox_id)
+                .bind(t0)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(
+            delivered,
+            "the membership publisher can acknowledge delivery"
+        );
+        let unpublished: bool =
+            sqlx::query_scalar("SELECT published_at IS NULL FROM domain_outbox WHERE id=$1")
+                .bind(membership_outbox_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(!unpublished);
 
         let store = PgProvisioningStore::new(pool.clone());
         let ops = store
             .list_operations_for_owner(OwnerKind::Account, account_id)
             .await
             .unwrap();
-        assert_eq!(ops.len(), 4);
-        assert!(ops.iter().all(|op| op.state == ProvisioningState::Ready));
+        assert_eq!(ops.len(), 5);
+        for op in &ops {
+            if op.resource_kind == ResourceKind::InferenceKey {
+                // No Core configured: retryable `core_unconfigured`, never fake-ready.
+                assert_eq!(op.state, ProvisioningState::Retryable);
+                assert_eq!(op.error_code.as_deref(), Some(CORE_UNCONFIGURED_ERROR));
+                assert_eq!(op.external_id, None);
+            } else {
+                assert_eq!(op.state, ProvisioningState::Ready);
+            }
+        }
+
+        // Verify real PG provisioning for Mailbox and Personal Calendar.
+        let mailbox_state: (String, bool, bool) = sqlx::query_as(
+            "SELECT state, inbound_ready, outbound_ready FROM rox_mailboxes WHERE account_id = $1 AND handle = $2",
+        )
+        .bind(account_id)
+        .bind(&handle)
+        .fetch_one(&pool)
+        .await
+        .expect("rox_mailboxes row provisioned");
+        assert_eq!(mailbox_state, ("outbound_ready".to_owned(), true, true));
+
+        let link_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM email_links WHERE rox_id = $1 AND provider = 'ROX' AND email_address = $2",
+        )
+        .bind(&profile_id)
+        .bind(format!("{handle}@rox.one"))
+        .fetch_one(&pool)
+        .await
+        .expect("ROX email_link provisioned");
+
+        let label_count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM email_labels WHERE link_id = $1 AND type = 'System'",
+        )
+        .bind(link_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(label_count, 8);
+
+        let calendar_row: (String, String, bool, bool) = sqlx::query_as(
+            r#"
+            SELECT c.name, c.access_role, c.is_primary, c.is_selected
+            FROM calendar_accounts ca
+            JOIN calendars c ON c.account_id = ca.id
+            WHERE ca.email_link_id = $1
+              AND ca.provider = 'rox'
+              AND ca.sync_status = 'ready'
+            "#,
+        )
+        .bind(link_id)
+        .fetch_one(&pool)
+        .await
+        .expect("Personal calendar provisioned");
+        assert_eq!(calendar_row, ("Personal".to_owned(), "owner".to_owned(), true, true));
 
         // 4. Subsequent tick is strictly idempotent (zero duplicate work for this account).
+        // Re-run at the same instant: the retryable inference slot is still backed off.
         let repeat_report = run_provisioning_worker_tick_scoped(
             &pool,
             RoxAccountFlags::all_enabled(),
-            t0 + Duration::seconds(5),
+            t0,
             Some(account_id),
         )
         .await
@@ -2739,11 +4702,31 @@ mod tests {
 
         // 5. `spawn_provisioning_worker` starts and stops cleanly via CancellationToken.
         let stop = CancellationToken::new();
-        let handle = spawn_provisioning_worker(pool.clone(), stop.clone());
+        let handle_join = spawn_provisioning_worker(pool.clone(), stop.clone());
         stop.cancel();
-        handle.await.expect("provisioning worker exits cleanly");
+        handle_join.await.expect("provisioning worker exits cleanly");
 
         // Cleanup test fixtures.
+        let _ = sqlx::query("DELETE FROM email_links WHERE id = $1")
+            .bind(link_id)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM rox_mailboxes WHERE account_id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM handles WHERE normalized = $1")
+            .bind(&handle)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM account_user_links WHERE account_id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM rox_user WHERE id = $1")
+            .bind(rox_user_id)
+            .execute(&pool)
+            .await;
         sqlx::query(
             "DELETE FROM provisioning_operations WHERE owner_kind = 'account' AND owner_id = $1",
         )
@@ -2751,8 +4734,8 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query("DELETE FROM domain_outbox WHERE id = $1")
-            .bind(outbox_id)
+        sqlx::query("DELETE FROM domain_outbox WHERE aggregate_id = $1")
+            .bind(account_id)
             .execute(&pool)
             .await
             .unwrap();
@@ -2761,5 +4744,861 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
+    }
+
+    // ------------------------------------------------------------------
+    // U8: real inference key issuance, late-issuance revocation, reconciliation.
+    // ------------------------------------------------------------------
+
+    use crate::service::inference_keys::{
+        CoreAccountResponse, CoreClaimResponse, CoreManagedUser, CreateInferenceKeyRequest,
+        RotateInferenceKeyRequest, RoxAccountPolicy, RoxKeyOperationStatus, UpdateInferenceKeyRequest,
+    };
+
+    #[derive(Default)]
+    struct FakeCoreState {
+        bindings: HashSet<Uuid>,
+        keys: HashMap<Uuid, Vec<CoreKeyView>>,
+        revoked_log: Vec<(Uuid, String)>,
+        ensure_key_calls: usize,
+        forced_state: Option<RoxKeyOperationState>,
+        on_issue: Option<Box<dyn Fn() + Send + Sync>>,
+    }
+
+    #[derive(Clone)]
+    struct FakeKeyBackend {
+        state: Arc<Mutex<FakeCoreState>>,
+    }
+
+    impl FakeKeyBackend {
+        fn new() -> Self {
+            Self {
+                state: Arc::new(Mutex::new(FakeCoreState::default())),
+            }
+        }
+
+        fn lock(&self) -> std::sync::MutexGuard<'_, FakeCoreState> {
+            self.state.lock().unwrap_or_else(|e| e.into_inner())
+        }
+
+        fn revoked_log(&self) -> Vec<(Uuid, String)> {
+            self.lock().revoked_log.clone()
+        }
+
+        fn on_issue(&self, hook: impl Fn() + Send + Sync + 'static) {
+            self.lock().on_issue = Some(Box::new(hook));
+        }
+
+        fn policy_response(&self, account_id: Uuid) -> CoreAccountResponse {
+            CoreAccountResponse {
+                user: CoreManagedUser {
+                    id: format!("usr_{account_id}"),
+                    status: "active".to_owned(),
+                    origin: "rox".to_owned(),
+                    policy: "standard".to_owned(),
+                    external_issuer: None,
+                    external_account_id: None,
+                    created_at: None,
+                    updated_at: None,
+                },
+                policy: RoxAccountPolicy {
+                    user_id: format!("usr_{account_id}"),
+                    policy_version: "v1".to_owned(),
+                    paid_enabled: false,
+                    budget_micro_usd: 0,
+                    spent_micro_usd: 0,
+                    reserved_micro_usd: 0,
+                    remaining_micro_usd: 0,
+                    max_rpm: 0,
+                    max_tpm: 0,
+                    max_concurrency: 0,
+                    allowed_models: Vec::new(),
+                    allowed_routes: Vec::new(),
+                    reconciliation_hold_micro_usd: 0,
+                    period_start: None,
+                    period_end: None,
+                    issuance_paused: false,
+                    spend_paused: false,
+                    updated_at: None,
+                },
+                status_label: "active".to_owned(),
+            }
+        }
+
+        fn status_response(
+            &self,
+            account_id: Uuid,
+            state: RoxKeyOperationState,
+            key_id: Option<String>,
+        ) -> RoxKeyOperationStatus {
+            RoxKeyOperationStatus {
+                operation_id: "op".to_owned(),
+                user_id: format!("usr_{account_id}"),
+                slot: INFERENCE_KEY_DEFAULT_SLOT.to_owned(),
+                state,
+                key_id,
+                key_prefix: "rk-test".to_owned(),
+                key_last4: "0000".to_owned(),
+                envelope_expires_at: "2026-12-12T00:00:00Z".to_owned(),
+                claimed_at: None,
+            }
+        }
+    }
+
+    fn active_key_view(account_id: Uuid, key_id: &str) -> CoreKeyView {
+        CoreKeyView {
+            id: key_id.to_owned(),
+            user_id: format!("usr_{account_id}"),
+            name: "default".to_owned(),
+            slot: Some(INFERENCE_KEY_DEFAULT_SLOT.to_owned()),
+            key_prefix: "rk-test".to_owned(),
+            key_last4: "0000".to_owned(),
+            issued_at: "2026-12-11T00:00:00Z".to_owned(),
+            last_used_at: None,
+            expires_at: None,
+            revoked_at: None,
+            status: Some(RoxKeyStatus::Active),
+            claim_state: None,
+            limits: None,
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl InferenceKeyBackend for FakeKeyBackend {
+        async fn ensure_account(
+            &self,
+            account_id: Uuid,
+        ) -> Result<CoreAccountResponse, InferenceKeyError> {
+            let response = {
+                let mut state = self.lock();
+                state.bindings.insert(account_id);
+                self.policy_response(account_id)
+            };
+            Ok(response)
+        }
+
+        async fn get_account(
+            &self,
+            account_id: Uuid,
+        ) -> Result<CoreAccountResponse, InferenceKeyError> {
+            if self.lock().bindings.contains(&account_id) {
+                Ok(self.policy_response(account_id))
+            } else {
+                Err(InferenceKeyError::NotFound("no core binding".to_owned()))
+            }
+        }
+
+        async fn ensure_default_key(
+            &self,
+            account_id: Uuid,
+            _req: &EnsureDefaultKeyRequest,
+        ) -> Result<RoxKeyOperationStatus, InferenceKeyError> {
+            let hook = self.lock().on_issue.take();
+            if let Some(hook) = hook {
+                hook();
+            }
+            let mut state = self.lock();
+            state.ensure_key_calls += 1;
+            if let Some(forced) = state.forced_state {
+                let key_id = (forced == RoxKeyOperationState::Ready)
+                    .then(|| format!("core-key-{}", state.ensure_key_calls));
+                return Ok(self.status_response(account_id, forced, key_id));
+            }
+            let revoked_default = state.keys.entry(account_id).or_default().iter().any(|key| {
+                key.slot.as_deref() == Some(INFERENCE_KEY_DEFAULT_SLOT)
+                    && key.revoked_at.is_some()
+            });
+            if revoked_default {
+                // Mirrors Core: a revoked default key stays revoked, never re-minted.
+                return Ok(self.status_response(account_id, RoxKeyOperationState::Revoked, None));
+            }
+            let existing_id = state
+                .keys
+                .entry(account_id)
+                .or_default()
+                .iter()
+                .find(|key| {
+                    key.slot.as_deref() == Some(INFERENCE_KEY_DEFAULT_SLOT)
+                        && core_key_is_active(key)
+                })
+                .map(|key| key.id.clone());
+            if let Some(id) = existing_id {
+                return Ok(self.status_response(account_id, RoxKeyOperationState::Ready, Some(id)));
+            }
+            let key_id = format!("core-key-{}", state.ensure_key_calls);
+            state
+                .keys
+                .entry(account_id)
+                .or_default()
+                .push(active_key_view(account_id, &key_id));
+            Ok(self.status_response(account_id, RoxKeyOperationState::Ready, Some(key_id)))
+        }
+
+        async fn create_key(
+            &self,
+            _account_id: Uuid,
+            _req: &CreateInferenceKeyRequest,
+        ) -> Result<RoxKeyOperationStatus, InferenceKeyError>
+        {
+            Err(InferenceKeyError::InvalidInput(
+                "unused in provisioning tests".to_owned(),
+            ))
+        }
+
+        async fn list_keys(
+            &self,
+            account_id: Uuid,
+        ) -> Result<Vec<CoreKeyView>, InferenceKeyError> {
+            Ok(self.lock().keys.get(&account_id).cloned().unwrap_or_default())
+        }
+
+        async fn claim_key(
+            &self,
+            _account_id: Uuid,
+            _key_id: &str,
+        ) -> Result<CoreClaimResponse, InferenceKeyError> {
+            Err(InferenceKeyError::InvalidInput(
+                "unused in provisioning tests".to_owned(),
+            ))
+        }
+
+        async fn update_key(
+            &self,
+            _account_id: Uuid,
+            _key_id: &str,
+            _req: &UpdateInferenceKeyRequest,
+        ) -> Result<CoreKeyView, InferenceKeyError> {
+            Err(InferenceKeyError::InvalidInput(
+                "unused in provisioning tests".to_owned(),
+            ))
+        }
+
+        async fn rotate_key(
+            &self,
+            _account_id: Uuid,
+            _key_id: &str,
+            _req: &RotateInferenceKeyRequest,
+        ) -> Result<RoxKeyOperationStatus, InferenceKeyError>
+        {
+            Err(InferenceKeyError::InvalidInput(
+                "unused in provisioning tests".to_owned(),
+            ))
+        }
+
+        async fn revoke_key(
+            &self,
+            account_id: Uuid,
+            key_id: &str,
+        ) -> Result<CoreKeyView, InferenceKeyError> {
+            let mut state = self.lock();
+            state.revoked_log.push((account_id, key_id.to_owned()));
+            let keys = state.keys.entry(account_id).or_default();
+            match keys.iter_mut().find(|key| key.id == key_id) {
+                Some(key) => {
+                    key.revoked_at = Some("2026-12-11T01:00:00Z".to_owned());
+                    key.status = Some(RoxKeyStatus::Revoked);
+                    Ok(key.clone())
+                }
+                None => Err(InferenceKeyError::NotFound("unknown key".to_owned())),
+            }
+        }
+    }
+
+    fn inference_test_op(account_id: Uuid, state: ProvisioningState) -> ProvisioningOperation {
+        ProvisioningOperation {
+            id: Uuid::now_v7(),
+            owner_kind: OwnerKind::Account,
+            owner_id: account_id,
+            resource_kind: ResourceKind::InferenceKey,
+            slot: INFERENCE_KEY_DEFAULT_SLOT.to_owned(),
+            operation_id: Uuid::now_v7(),
+            state,
+            external_id: None,
+            attempts: 0,
+            lease_until: None,
+            next_retry_at: None,
+            error_code: None,
+            updated_at: base_time(),
+        }
+    }
+
+    fn ready_test_op(account_id: Uuid, slot: &str) -> ProvisioningOperation {
+        ProvisioningOperation {
+            slot: slot.to_owned(),
+            state: ProvisioningState::Ready,
+            ..inference_test_op(account_id, ProvisioningState::Ready)
+        }
+    }
+
+    fn discrepancy_kinds(out: &[KeyDiscrepancy]) -> Vec<KeyDiscrepancyKind> {
+        let mut kinds: Vec<KeyDiscrepancyKind> =
+            out.iter().map(|finding| finding.kind).collect();
+        kinds.sort_by_key(|kind| kind.as_str());
+        kinds
+    }
+
+    #[tokio::test]
+    async fn u8_unconfigured_core_never_marks_ready() {
+        let gate = Arc::new(StaticInferenceKeyAccessGate::active(0));
+        let provisioner = InferenceKeyProvisioner::<FakeKeyBackend>::unconfigured(gate);
+        let account_id = Uuid::now_v7();
+        let op = inference_test_op(account_id, ProvisioningState::Pending);
+
+        // Direct attempt: retryable, never ready, no backend to call.
+        assert_eq!(
+            provisioner.provision(&op).await,
+            ProvisionAttemptResult::Retryable {
+                error_code: CORE_UNCONFIGURED_ERROR.to_owned(),
+            }
+        );
+
+        // Through the engine: persists as retryable, never ready.
+        let store = InMemoryProvisioningStore::new();
+        let mut engine = ProvisioningEngine::new(store.clone());
+        engine.register_provisioner(Arc::new(provisioner));
+        engine
+            .enqueue_from_activation(account_id, base_time())
+            .await
+            .unwrap();
+        let claimed = store
+            .claim_due_operation(
+                ResourceKind::InferenceKey,
+                Duration::seconds(DEFAULT_LEASE_DURATION_SECS),
+                base_time(),
+            )
+            .await
+            .unwrap()
+            .expect("inference_key claimed");
+        let outcome = engine
+            .execute_claimed_operation(claimed.clone(), base_time())
+            .await
+            .unwrap();
+        assert!(
+            matches!(
+                outcome,
+                WorkerStepOutcome::Retryable { ref error_code, .. }
+                if error_code == CORE_UNCONFIGURED_ERROR
+            ),
+            "unexpected outcome: {outcome:?}"
+        );
+        let persisted = store
+            .get_operation_by_id(claimed.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(persisted.state, ProvisioningState::Retryable);
+        assert_eq!(persisted.external_id, None);
+    }
+
+    #[tokio::test]
+    async fn u8_closed_account_blocks_before_core_call() {
+        let gate = Arc::new(StaticInferenceKeyAccessGate::closed(3));
+        let provisioner = InferenceKeyProvisioner::new(FakeKeyBackend::new(), gate);
+        let account_id = Uuid::now_v7();
+
+        assert_eq!(
+            provisioner
+                .provision(&inference_test_op(account_id, ProvisioningState::Pending))
+                .await,
+            ProvisionAttemptResult::Blocked {
+                error_code: "owner_not_active".to_owned(),
+            }
+        );
+
+        // Engine-level: a closed owner blocks before any Core call.
+        let store = InMemoryProvisioningStore::new();
+        let mut engine = ProvisioningEngine::new(store.clone());
+        engine.register_provisioner(Arc::new(InferenceKeyProvisioner::new(
+            FakeKeyBackend::new(),
+            Arc::new(StaticInferenceKeyAccessGate::active(0)),
+        )));
+        engine
+            .enqueue_from_activation(account_id, base_time())
+            .await
+            .unwrap();
+        let claimed = store
+            .claim_due_operation(
+                ResourceKind::InferenceKey,
+                Duration::seconds(DEFAULT_LEASE_DURATION_SECS),
+                base_time(),
+            )
+            .await
+            .unwrap()
+            .expect("inference_key claimed");
+        store.mark_owner_closed(OwnerKind::Account, account_id);
+        let outcome = engine
+            .execute_claimed_operation(claimed.clone(), base_time())
+            .await
+            .unwrap();
+        assert_eq!(
+            outcome,
+            WorkerStepOutcome::BlockedOwnerClosed {
+                operation_id: claimed.operation_id,
+                resource_kind: ResourceKind::InferenceKey,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn u8_late_closure_revokes_key_and_finalizes_revoked() {
+        let backend = FakeKeyBackend::new();
+        let gate = Arc::new(StaticInferenceKeyAccessGate::active(7));
+        // Simulate closure racing issuance: the gate flips while Core is in flight.
+        let hook_gate = gate.clone();
+        backend.on_issue(move || {
+            hook_gate.set(Some(AccountGate {
+                active: false,
+                access_generation: 8,
+            }));
+        });
+        let provisioner_probe = backend.clone();
+        let provisioner = InferenceKeyProvisioner::new(backend, gate);
+
+        let store = InMemoryProvisioningStore::new();
+        let account_id = Uuid::now_v7();
+        store.set_owner_access_snapshot(OwnerKind::Account, account_id, true, 7);
+        let mut engine = ProvisioningEngine::new(store.clone());
+        engine.register_provisioner(Arc::new(provisioner));
+        engine
+            .enqueue_from_activation(account_id, base_time())
+            .await
+            .unwrap();
+        let claimed = store
+            .claim_due_operation(
+                ResourceKind::InferenceKey,
+                Duration::seconds(DEFAULT_LEASE_DURATION_SECS),
+                base_time(),
+            )
+            .await
+            .unwrap()
+            .expect("inference_key claimed");
+
+        let outcome = engine
+            .execute_claimed_operation(claimed.clone(), base_time())
+            .await
+            .unwrap();
+        assert_eq!(
+            outcome,
+            WorkerStepOutcome::SkippedRevoked {
+                operation_id: claimed.operation_id,
+                resource_kind: ResourceKind::InferenceKey,
+            }
+        );
+        let persisted = store
+            .get_operation_by_id(claimed.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(persisted.state, ProvisioningState::Revoked);
+        assert_eq!(persisted.external_id, None);
+        assert!(
+            persisted
+                .error_code
+                .as_deref()
+                .is_some_and(|code| code.contains("late_issuance")),
+            "late issuance must be recorded, got {:?}",
+            persisted.error_code
+        );
+        let revoked = provisioner_probe.revoked_log();
+        assert_eq!(revoked.len(), 1, "the late Core key must be revoked");
+        assert_eq!(revoked[0].0, account_id);
+    }
+
+    #[tokio::test]
+    async fn u8_generation_change_midflight_revoked_by_engine() {
+        let backend = FakeKeyBackend::new();
+        // The provisioner's own gate stays green, so it returns Ready...
+        let gate = Arc::new(StaticInferenceKeyAccessGate::active(7));
+        let store = InMemoryProvisioningStore::new();
+        let account_id = Uuid::now_v7();
+        store.set_owner_access_snapshot(OwnerKind::Account, account_id, true, 7);
+        // ...but the engine snapshot rotates mid-flight, forcing revocation.
+        let hook_store = store.clone();
+        backend.on_issue(move || {
+            hook_store.set_owner_access_snapshot(OwnerKind::Account, account_id, true, 8);
+        });
+        let provisioner_probe = backend.clone();
+        let provisioner = InferenceKeyProvisioner::new(backend, gate);
+        let mut engine = ProvisioningEngine::new(store.clone());
+        engine.register_provisioner(Arc::new(provisioner));
+        engine
+            .enqueue_from_activation(account_id, base_time())
+            .await
+            .unwrap();
+        let claimed = store
+            .claim_due_operation(
+                ResourceKind::InferenceKey,
+                Duration::seconds(DEFAULT_LEASE_DURATION_SECS),
+                base_time(),
+            )
+            .await
+            .unwrap()
+            .expect("inference_key claimed");
+
+        let outcome = engine
+            .execute_claimed_operation(claimed.clone(), base_time())
+            .await
+            .unwrap();
+        assert_eq!(
+            outcome,
+            WorkerStepOutcome::SkippedRevoked {
+                operation_id: claimed.operation_id,
+                resource_kind: ResourceKind::InferenceKey,
+            }
+        );
+        let persisted = store
+            .get_operation_by_id(claimed.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(persisted.state, ProvisioningState::Revoked);
+        assert_eq!(persisted.external_id, None);
+        let revoked = provisioner_probe.revoked_log();
+        assert_eq!(revoked.len(), 1, "the engine must revoke the late Core key");
+        assert_eq!(revoked[0].0, account_id);
+    }
+
+    #[tokio::test]
+    async fn u8_repair_refuses_missing_or_inactive_account() {
+        let gate = Arc::new(StaticInferenceKeyAccessGate::missing());
+        let store = InMemoryProvisioningStore::new();
+        let provisioner = InferenceKeyProvisioner::new(FakeKeyBackend::new(), gate);
+        let account_id = Uuid::now_v7();
+
+        let outcomes = repair_missed_key_issuance(
+            store.clone(),
+            provisioner,
+            &[account_id],
+            true,
+            base_time(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            outcomes,
+            vec![IssuanceRepairOutcome {
+                account_id,
+                decision: RepairedIssuance::Refused {
+                    reason: IssuanceRepairRefusal::AccountNotActive,
+                },
+            }]
+        );
+        assert_eq!(store.total_operations(), 0);
+    }
+
+    #[tokio::test]
+    async fn u8_reconcile_classifies_all_five_discrepancy_kinds() {
+        let account_id = Uuid::now_v7();
+
+        // 1. Missing binding.
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[],
+            CoreKeyBinding::Missing,
+            &[],
+            None,
+        );
+        assert_eq!(
+            discrepancy_kinds(&out),
+            [KeyDiscrepancyKind::MissingBinding]
+        );
+
+        // 2. False ready: local ready row, no Core key.
+        let ready = ready_test_op(account_id, INFERENCE_KEY_DEFAULT_SLOT);
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[ready.clone()],
+            CoreKeyBinding::Present {
+                budget_micro_usd: 0,
+            },
+            &[],
+            None,
+        );
+        assert_eq!(discrepancy_kinds(&out), [KeyDiscrepancyKind::FalseReady]);
+        assert_eq!(out[0].operation_id, Some(ready.operation_id));
+
+        // 3. Duplicate keys: two active keys, one live (non-ready) operation.
+        let pending = inference_test_op(account_id, ProvisioningState::Pending);
+        let keys = vec![
+            active_key_view(account_id, "key-a"),
+            active_key_view(account_id, "key-b"),
+        ];
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[pending],
+            CoreKeyBinding::Present {
+                budget_micro_usd: 0,
+            },
+            &keys,
+            None,
+        );
+        assert_eq!(
+            discrepancy_kinds(&out),
+            [KeyDiscrepancyKind::DuplicateKeys]
+        );
+
+        // 4. Orphan key: active key without any local operation.
+        let keys = vec![active_key_view(account_id, "key-solo")];
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[],
+            CoreKeyBinding::Present {
+                budget_micro_usd: 0,
+            },
+            &keys,
+            None,
+        );
+        assert_eq!(discrepancy_kinds(&out), [KeyDiscrepancyKind::OrphanKey]);
+        assert_eq!(out[0].key_id.as_deref(), Some("key-solo"));
+
+        // 5. Quota mismatch where representable; silence when matching or unknown.
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[],
+            CoreKeyBinding::Present {
+                budget_micro_usd: 100,
+            },
+            &[],
+            Some(200),
+        );
+        assert_eq!(
+            discrepancy_kinds(&out),
+            [KeyDiscrepancyKind::QuotaMismatch]
+        );
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[],
+            CoreKeyBinding::Present {
+                budget_micro_usd: 200,
+            },
+            &[],
+            Some(200),
+        );
+        assert!(out.is_empty());
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[],
+            CoreKeyBinding::Present {
+                budget_micro_usd: 100,
+            },
+            &[],
+            None,
+        );
+        assert!(out.is_empty());
+
+        // Clean account: ready row plus its live key, matching budget.
+        let keys = vec![active_key_view(account_id, "key-ok")];
+        let out = classify_account_key_discrepancies(
+            account_id,
+            &[ready],
+            CoreKeyBinding::Present {
+                budget_micro_usd: 200,
+            },
+            &keys,
+            Some(200),
+        );
+        assert!(out.is_empty(), "clean account must report nothing: {out:?}");
+    }
+
+    #[tokio::test]
+    async fn u8_repair_requires_confirmation_and_skips_revoked_or_ambiguous() {
+        let gate = Arc::new(StaticInferenceKeyAccessGate::active(0));
+        let store = InMemoryProvisioningStore::new();
+        let provisioner = InferenceKeyProvisioner::new(FakeKeyBackend::new(), gate);
+        let t0 = base_time();
+
+        // No confirmation: refuse before any Core call or row creation.
+        let err = repair_missed_key_issuance(
+            store.clone(),
+            provisioner.clone(),
+            &[Uuid::now_v7()],
+            false,
+            t0,
+        )
+        .await
+        .expect_err("repair without confirmation must fail");
+        assert_eq!(
+            err.to_string(),
+            ProvisioningError::ConfirmationRequired.to_string()
+        );
+        assert_eq!(store.total_operations(), 0);
+
+        // Revoked operation: excluded.
+        let revoked_account = Uuid::now_v7();
+        store
+            .enqueue_operation(
+                OwnerKind::Account,
+                revoked_account,
+                ResourceKind::InferenceKey,
+                INFERENCE_KEY_DEFAULT_SLOT,
+                t0,
+            )
+            .await
+            .unwrap();
+        store
+            .revoke_operation(
+                OwnerKind::Account,
+                revoked_account,
+                ResourceKind::InferenceKey,
+                INFERENCE_KEY_DEFAULT_SLOT,
+                "user_revoked_key",
+                t0,
+            )
+            .await
+            .unwrap();
+        let outcomes = repair_missed_key_issuance(
+            store.clone(),
+            provisioner.clone(),
+            &[revoked_account],
+            true,
+            t0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            outcomes,
+            vec![IssuanceRepairOutcome {
+                account_id: revoked_account,
+                decision: RepairedIssuance::Refused {
+                    reason: IssuanceRepairRefusal::OperationRevoked,
+                },
+            }]
+        );
+
+        // Ambiguous links: duplicate keys, or a key without a ready row.
+        let pending = inference_test_op(Uuid::now_v7(), ProvisioningState::Pending);
+        assert_eq!(
+            plan_issuance_repair(&pending, &["key-a".to_owned(), "key-b".to_owned()], true),
+            IssuanceRepairPlan::Refused {
+                reason: IssuanceRepairRefusal::AmbiguousLink,
+            }
+        );
+        assert_eq!(
+            plan_issuance_repair(&pending, &["key-solo".to_owned()], true),
+            IssuanceRepairPlan::Refused {
+                reason: IssuanceRepairRefusal::AmbiguousLink,
+            }
+        );
+        assert_eq!(
+            plan_issuance_repair(&pending, &[], false),
+            IssuanceRepairPlan::Refused {
+                reason: IssuanceRepairRefusal::ConfirmationRequired,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn u8_repair_issues_missing_key_then_reports_already_issued() {
+        let gate = Arc::new(StaticInferenceKeyAccessGate::active(0));
+        let store = InMemoryProvisioningStore::new();
+        let provisioner = InferenceKeyProvisioner::new(FakeKeyBackend::new(), gate);
+        let account_id = Uuid::now_v7();
+        let t0 = base_time();
+
+        // No local row at all: repair seeds it, issues once, persists ready.
+        let outcomes = repair_missed_key_issuance(
+            store.clone(),
+            provisioner.clone(),
+            &[account_id],
+            true,
+            t0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(outcomes.len(), 1);
+        let external_id = match &outcomes[0].decision {
+            RepairedIssuance::Issued { external_id } => external_id.clone(),
+            other => panic!("expected issuance, got {other:?}"),
+        };
+        assert!(!external_id.is_empty());
+        let op = store
+            .get_operation_by_slot(
+                OwnerKind::Account,
+                account_id,
+                ResourceKind::InferenceKey,
+                INFERENCE_KEY_DEFAULT_SLOT,
+            )
+            .await
+            .unwrap()
+            .expect("repair seeds the missing row");
+        assert_eq!(op.state, ProvisioningState::Ready);
+        assert_eq!(op.external_id.as_deref(), Some(external_id.as_str()));
+
+        // Second pass: already issued, no duplicate Core call.
+        let outcomes = repair_missed_key_issuance(
+            store.clone(),
+            provisioner.clone(),
+            &[account_id],
+            true,
+            t0 + Duration::seconds(60),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            outcomes,
+            vec![IssuanceRepairOutcome {
+                account_id,
+                decision: RepairedIssuance::AlreadyIssued,
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn u8_pg_owner_access_snapshot_tracks_status_and_generation() {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPool::connect(&database_url)
+            .await
+            .expect("connect to test PostgreSQL");
+
+        let account_id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')",
+        )
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("insert active test account");
+
+        let store = PgProvisioningStore::new(pool.clone());
+        let snapshot = store
+            .owner_access_snapshot(OwnerKind::Account, account_id)
+            .await
+            .expect("snapshot reads")
+            .expect("account row exists");
+        assert!(snapshot.active);
+        assert_eq!(snapshot.access_generation, 0);
+
+        sqlx::query("UPDATE accounts SET status = 'closed', access_generation = 3 WHERE id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await
+            .expect("close test account");
+        let snapshot = store
+            .owner_access_snapshot(OwnerKind::Account, account_id)
+            .await
+            .expect("snapshot reads")
+            .expect("account row exists");
+        assert!(!snapshot.active);
+        assert_eq!(snapshot.access_generation, 3);
+
+        let missing = store
+            .owner_access_snapshot(OwnerKind::Account, Uuid::now_v7())
+            .await
+            .expect("snapshot reads");
+        assert_eq!(missing, None);
+
+        let team = store
+            .owner_access_snapshot(OwnerKind::Team, Uuid::now_v7())
+            .await
+            .expect("snapshot reads");
+        assert_eq!(team, None);
+
+        sqlx::query("DELETE FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await
+            .expect("cleanup test account");
     }
 }

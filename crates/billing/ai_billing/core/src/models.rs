@@ -3,6 +3,7 @@
 use super::pricing::AiPricing;
 pub use ai_usage_core::NON_BILLABLE_AI_FEATURES;
 use chrono::{DateTime, Datelike, Months, TimeZone, Utc};
+use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use roles_and_permissions_core::model::RoleId;
@@ -521,6 +522,19 @@ impl Entitlement {
         self.payer.as_ref() == user.as_ref()
     }
 
+    /// Who pays for a manually initiated managed operation (R24): the
+    /// initiating user themself, even when their seat rides on a team.
+    /// Personal and owner scopes keep the shared `payer`; a team member's
+    /// seat right (tier, allowance) is unchanged, only the operation's
+    /// account moves to the member. Already-accepted team obligations keep
+    /// settling through `payer` (R26); this never rewrites them.
+    pub fn operation_payer(&self, user: &RoxUserIdStr<'_>) -> RoxUserIdStr<'static> {
+        match self.scope {
+            PayerScope::TeamMember { .. } => user.clone().into_owned(),
+            PayerScope::Personal | PayerScope::TeamOwner { .. } => self.payer.clone(),
+        }
+    }
+
     /// Paid and finite: usage is metered against a subscription period.
     pub fn is_metered(&self) -> bool {
         self.tier.is_paid() && !self.unlimited
@@ -785,7 +799,10 @@ pub struct UsageSnapshot {
     pub tier: PlanTier,
     /// Enterprise: never metered.
     pub unlimited: bool,
-    /// The payer for this user's AI.
+    /// The account new manually initiated operations bill to
+    /// ([`Entitlement::operation_payer`], R24): the user themself even on a
+    /// team seat. Shared settlement of already-accepted obligations still
+    /// runs through the entitlement's team payer (R26), not this field.
     #[schema(value_type = String)]
     pub payer: RoxUserIdStr<'static>,
     /// Whether the requesting user is the payer.
@@ -885,3 +902,41 @@ pub enum BillingError {
 
 /// Convenience result alias for the crate.
 pub type Result<T> = std::result::Result<T, BillingError>;
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    fn user(email: &str) -> RoxUserIdStr<'static> {
+        RoxUserIdStr::try_from(format!("macro|{email}")).unwrap()
+    }
+
+    #[test]
+    fn operation_payer_is_personal_for_members_only() {
+        // R24: a manual operation bills to the initiating user themself, even
+        // on a team seat. Personal and owner scopes keep the shared payer.
+        let owner = user("owner@x.com");
+        let member = user("member@x.com");
+        let team_id = rox_uuid::generate_uuid_v7();
+
+        let personal = Entitlement::personal(member.clone(), PlanTier::Premium);
+        assert_eq!(personal.operation_payer(&member), member);
+
+        let team_owner = Entitlement {
+            payer: owner.clone(),
+            scope: PayerScope::TeamOwner { team_id },
+            ..Entitlement::personal(owner.clone(), PlanTier::Premium)
+        };
+        assert_eq!(team_owner.operation_payer(&owner), owner);
+
+        let team_member = Entitlement {
+            payer: owner.clone(),
+            scope: PayerScope::TeamMember { team_id },
+            ..Entitlement::personal(member.clone(), PlanTier::Premium)
+        };
+        assert_eq!(team_member.operation_payer(&member), member);
+        // The shared payer still owns already-accepted team obligations (R26).
+        assert_eq!(team_member.payer, owner);
+        assert!(!team_member.is_payer(&member));
+    }
+}

@@ -1,3 +1,23 @@
+import { MailImportPanel } from '@app/features/mail-import/components/mail-import-panel';
+import type { MailImportSource } from '@app/features/mail-import/context/contracts';
+import type {
+  MailImportFailure,
+  MailImportJob,
+} from '@app/features/mail-import/core/mail-import';
+import { createMailImportFlow } from '@app/features/mail-import/primitives/import-flow';
+import { mailImportKeys } from '@app/features/mail-import/queries/keys';
+import { createMailImportHistory } from '@app/features/mail-import/queries/mail-import-history';
+import {
+  toMailImportJob,
+  toMailImportRequest,
+  updateMailImportHistory,
+} from '@app/features/mail-import/queries/mail-import-source';
+import type {
+  ImportJob,
+  ListImportsResponse,
+} from '@service-email/generated/schemas';
+import { QueryClient } from '@tanstack/solid-query';
+import { err, ok, type Result, ResultAsync } from 'neverthrow';
 import '../../../src/index.css';
 import { useViewShell, ViewShell } from '@app/components/view-shell';
 import { SettingsSearchTarget } from '@app/features/settings/components/settings-search-target';
@@ -11,10 +31,11 @@ import {
   SettingsSection,
 } from '@app/features/settings/primitives';
 import { macroLightTheme } from '@app/features/theme/themes/rox-light';
-import { themeCssVars } from '@app/features/theme/utils/themeCssVars';
+import { applyTheme } from '@app/features/theme/utils/themeUtils';
 import type { SettingsTab } from '@core/constant/SettingsState';
 import { SETTINGS_TAB_GROUPS } from '@core/constant/settingsTabsConfig';
-import { createMemo, createSignal, Show } from 'solid-js';
+import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 
 const GROUPS = SETTINGS_TAB_GROUPS.map((group) => ({
@@ -26,8 +47,121 @@ function SettingsNavigationBar() {
   const shell = useViewShell();
   return (
     <Show when={shell.aside.isCollapsed() || shell.aside.isOverlay()}>
-      <ViewShell.TopBar />
+      <ViewShell.TopBar touch />
     </Show>
+  );
+}
+
+/** The actual panel/controller with an explicit HTTP test boundary, not an app auth replacement. */
+function MailImportFixture() {
+  const account = { userId: 'fixture-account', session: 1 };
+  const queryClient = new QueryClient();
+  queryClient.mount();
+  onCleanup(() => {
+    queryClient.unmount();
+    queryClient.clear();
+  });
+  const [opened, setOpened] = createSignal('');
+  const loadReceipt = async (
+    path: string,
+    init: RequestInit
+  ): Promise<ImportJob> => {
+    const response = await fetch(path, init);
+    if (!response.ok) throw new Error('HTTP boundary rejected request');
+    return response.json();
+  };
+  const loadHistory = async (
+    signal: AbortSignal,
+    cursor?: string
+  ): Promise<ListImportsResponse> => {
+    const url = new URL('/email/imports', window.location.origin);
+    if (cursor !== undefined) url.searchParams.set('cursor', cursor);
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error('History unavailable');
+    return response.json();
+  };
+  const receive = async (
+    path: string,
+    init: RequestInit
+  ): Promise<Result<MailImportJob, MailImportFailure>> => {
+    const response = await ResultAsync.fromPromise(
+      loadReceipt(path, init),
+      () => 'request-failed' as const
+    );
+    if (response.isErr()) return err(response.error);
+    const job = toMailImportJob(response.value);
+    await updateMailImportHistory(
+      queryClient,
+      mailImportKeys.historyPages(account.userId, account.session).queryKey,
+      job,
+      () => true
+    );
+    return ok(job);
+  };
+  const source: MailImportSource = {
+    create: (plan, signal) =>
+      receive('/email/imports', {
+        method: 'POST',
+        body: JSON.stringify(toMailImportRequest(plan)),
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+      }),
+    get: (id, signal) => receive(`/email/imports/${id}`, { signal }),
+    control: (id, action, signal) =>
+      receive(`/email/imports/${id}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+      }),
+    upload: (id, key, file, signal) =>
+      receive(`/email/imports/${id}/items/${key}`, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': 'application/octet-stream' },
+        signal,
+      }),
+  };
+  const flow = createMailImportFlow(source, () => true);
+  const history = createMailImportHistory({
+    account,
+    client: {
+      listMailImports: async (signal, cursor) =>
+        ok(await loadHistory(signal, cursor)),
+    },
+    queryClient,
+    assertAccount: () => {},
+  });
+  return (
+    <SettingsPage title="Email">
+      <MailImportPanel
+        display={flow.display()}
+        inboxes={[{ id: 'archive-inbox', address: 'archive@example.test' }]}
+        inboxStatus="ready"
+        onRefreshInboxes={() => {}}
+        jobs={history.jobs()}
+        historyLoading={history.loading()}
+        historyFailed={history.failed()}
+        historyFetching={history.fetching()}
+        historyPaused={history.paused()}
+        historyHasMore={history.hasMore()}
+        historyLoadingMore={history.loadingMore()}
+        historyLoadMoreFailed={history.loadMoreFailed()}
+        onSelectFiles={flow.select}
+        onConfirm={() => flow.dispatch({ t: 'confirm' })}
+        onPause={() => flow.dispatch({ t: 'control', action: 'pause' })}
+        onCancel={() => flow.dispatch({ t: 'control', action: 'cancel' })}
+        onReset={() => flow.dispatch({ t: 'reset' })}
+        onRetryPlan={() => flow.dispatch({ t: 'retry-plan' })}
+        onOpenJob={(id) => flow.dispatch({ t: 'open', id })}
+        onRefreshHistory={history.refresh}
+        onLoadMoreHistory={history.loadMore}
+        onOpenThread={(id) => setOpened(`/app/mail/${encodeURIComponent(id)}`)}
+      />
+      <Show when={opened()}>
+        <p data-testid="opened-import-thread">{opened()}</p>
+      </Show>
+    </SettingsPage>
   );
 }
 
@@ -102,7 +236,10 @@ function SettingsNavigationFixture() {
                   </SettingsSection>
                 </SettingsPage>
               </Show>
-              <Show when={activeTab() !== 'CRM'}>
+              <Show when={activeTab() === 'Email'}>
+                <MailImportFixture />
+              </Show>
+              <Show when={activeTab() !== 'CRM' && activeTab() !== 'Email'}>
                 <SettingsPage title={activeTab()}>
                   <SettingsSection title="General">
                     <p>Settings section</p>
@@ -117,9 +254,8 @@ function SettingsNavigationFixture() {
   );
 }
 
-for (const [key, token] of Object.entries(themeCssVars(macroLightTheme))) {
-  document.documentElement.style.setProperty(key, token);
-}
+document.documentElement.dataset.touchDevice = String(isTouchDevice());
+applyTheme(macroLightTheme.id);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing fixture root');

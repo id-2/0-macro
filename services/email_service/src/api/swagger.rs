@@ -75,6 +75,11 @@ use {
         terms_of_service = "https://rox.one/terms",
     ),
     paths(
+        email::imports::create,
+        email::imports::list,
+        email::imports::get_job,
+        email::imports::control,
+        email::imports::upload,
         agent_mailbox_inbound::axum_router::get_own_mailbox,
         agent_mailbox_inbound::axum_router::list_messages,
         agent_mailbox_inbound::axum_router::read_message,

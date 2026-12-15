@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"User\" (id,email,rox_user_id) VALUES ('macro|own@example.com','own@example.com',$1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4a8cd89c27efbc61901063b47217ed079e18241aa15d08fcd767b5394ba61c60"
+}

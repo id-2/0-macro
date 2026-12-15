@@ -90,3 +90,7 @@ pub mod telemetry_capture;
 /// Conversions from email models into their Soup wire shapes.
 pub mod soup;
 pub mod trace_context;
+
+/// Owner-only historical archive import without live-mail effects.
+#[cfg(feature = "mailbox")]
+pub mod mail_import;

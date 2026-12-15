@@ -1,10 +1,10 @@
 //! Implementation for TeamRepository using RoxDB.
 use self::sql_types::{LinkShare, SeatPlan, TeamPlan, TeamRole};
-use crate::{
-    pg_invite_link_v2::PgInviteLinkV2Store, pg_team_applications::PgTeamApplicationsRepo,
-};
+use crate::{pg_invite_link_v2::PgInviteLinkV2Store, pg_team_applications::PgTeamApplicationsRepo};
 use chrono::{DateTime, Utc};
 use entity_access_db_utils::{EntityAccessSourceType, delete_source_grants, team_share};
+use model_owner::Owner;
+use model_user::Language;
 use rox_user_id::{
     cowlike::CowLike,
     email::{Email, ReadEmailParts},
@@ -12,8 +12,6 @@ use rox_user_id::{
     lowercased::Lowercase,
     user_id::RoxUserIdStr,
 };
-use model_owner::Owner;
-use model_user::Language;
 use teams_core::model as domain;
 
 mod sql_types;
@@ -129,6 +127,24 @@ impl TeamRepositoryImpl {
 }
 
 impl TeamRepositoryImpl {
+    // Transfers lock the team first. Check its current owner under the same lock
+    // before touching a membership, including when undoing an earlier invitation.
+    async fn lock_team_and_check_owner(
+        transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        team_id: &uuid::Uuid,
+        user_id: &RoxUserIdStr<'_>,
+    ) -> Result<bool, TeamError> {
+        sqlx::query_scalar!(
+            r#"SELECT owner_id = $2 AS "is_owner!"
+               FROM team WHERE id = $1 AND archived_at IS NULL FOR UPDATE"#,
+            team_id,
+            user_id.as_ref(),
+        )
+        .fetch_one(transaction.as_mut())
+        .await
+        .map_err(team_error)
+    }
+
     /// Bumps the teams seat count by the quantity number (positive or negative)
     #[tracing::instrument(skip(transaction), err)]
     async fn bump_seat_count<'t>(
@@ -502,20 +518,30 @@ fn busy_or_past_deadline(error: sqlx::Error) -> TeamError {
     }
 }
 
+fn membership_conflict(e: &sqlx::Error) -> bool {
+    matches!(
+        e.as_database_error().and_then(|db| db.constraint()),
+        Some("team_user_user_id_unique" | "owner_team_membership_current")
+    )
+}
+
 pub(crate) fn team_error(e: sqlx::Error) -> TeamError {
     match e {
         sqlx::Error::RowNotFound => TeamError::TeamDoesNotExist,
+        _ if membership_conflict(&e) => {
+            TeamError::BadRequest(CreateTeamError::AlreadyOnTeam.to_string())
+        }
         _ => TeamError::StorageLayerError(e.into()),
     }
 }
 
 fn create_team_error(e: sqlx::Error) -> CreateTeamError {
-    // One team per user: an owner trips `team_owner_id_unique` on the
-    // team insert, a member trips `team_user_user_id_unique` on the
-    // membership insert.
-    match e.as_database_error().and_then(|db| db.constraint()) {
-        Some("team_owner_id_unique" | "team_user_user_id_unique") => CreateTeamError::AlreadyOnTeam,
-        _ => CreateTeamError::StorageLayerError(e.into()),
+    if membership_conflict(&e)
+        || e.as_database_error().and_then(|db| db.constraint()) == Some("team_owner_id_unique")
+    {
+        CreateTeamError::AlreadyOnTeam
+    } else {
+        CreateTeamError::StorageLayerError(e.into())
     }
 }
 
@@ -543,8 +569,7 @@ impl TeamMembersService for TeamRepositoryImpl {
             entity_access_core::models::MemberTeamRole,
         >,
     ) -> Result<TeamMembers, TeamError> {
-        let team_id =
-            rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
+        let team_id = rox_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id).unwrap();
 
         let members = self.get_team_by_id(&team_id).await?.members;
         let invited = self.get_team_invites(&team_id).await?;
@@ -623,7 +648,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
             SELECT tu.plan AS "plan: SeatPlan", t.enterprise
             FROM team_user tu
             JOIN team t ON t.id = tu.team_id
-            WHERE tu.user_id = $1
+            WHERE tu.user_id = $1 AND t.archived_at IS NULL
               AND (t.enterprise OR (t.paying AND t.subscription_id IS NOT NULL))
             LIMIT 1
             "#,
@@ -762,7 +787,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
             r#"
             SELECT owner_id
             FROM team
-            WHERE id = $1
+            WHERE id = $1 AND archived_at IS NULL
         "#,
             team_id,
         )
@@ -1121,22 +1146,19 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
         team_id: &uuid::Uuid,
         user_id: &RoxUserIdStr<'_>,
     ) -> Result<RemovedTeamMember<'static>, RemoveUserFromTeamError> {
-        let owner_id = self.get_team_owner(team_id).await?;
-
-        if user_id.as_ref().eq(owner_id.as_ref()) {
-            return Err(RemoveUserFromTeamError::CannotRemoveOwner);
-        }
-
         let mut transaction = self.pool.begin().await.map_err(remove_user_error)?;
         sqlx::query!("SET LOCAL statement_timeout = '15s'")
             .execute(&mut *transaction)
             .await
             .map_err(remove_user_error)?;
+        if Self::lock_team_and_check_owner(&mut transaction, team_id, user_id).await? {
+            return Err(RemoveUserFromTeamError::CannotRemoveOwner);
+        }
 
         let row = sqlx::query!(
             r#"
             DELETE FROM team_user
-            WHERE team_id = $1 AND user_id = $2
+            WHERE team_id = $1 AND user_id = $2 AND team_role <> 'owner'
             RETURNING team_role AS "team_role: TeamRole", plan AS "plan: SeatPlan", crm_access
             "#,
             team_id,
@@ -1381,8 +1403,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
         let members: Vec<Result<TeamMember, anyhow::Error>> = members
             .into_iter()
             .map(|row| {
-                let user_id =
-                    RoxUserIdStr::parse_from_str(&row.user_id).map(|id| id.into_owned());
+                let user_id = RoxUserIdStr::parse_from_str(&row.user_id).map(|id| id.into_owned());
 
                 if let Ok(user_id) = user_id {
                     Ok(TeamMember {
@@ -1406,123 +1427,92 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
     }
 
     #[tracing::instrument(skip(self), err)]
-    #[allow(clippy::disallowed_methods, reason = "legacy code. fix later")]
     async fn accept_team_invite(
         &self,
         team_invite_id: &uuid::Uuid,
         user_id: &RoxUserIdStr<'_>,
     ) -> Result<AcceptedTeamInvite<'static>, TeamError> {
         let mut transaction = self.pool.begin().await.map_err(team_error)?;
-
         let user_email = user_id.email_part().lowercase();
 
-        // Get invite data before deleting it so the accept can be rolled back later.
-        let invite = sqlx::query(
+        // Owner cancellation takes the team lock before the invite lock.
+        // This lookup takes only the team lock; its invite snapshot may be stale.
+        let team_id = sqlx::query_scalar!(
             r#"
-            SELECT id, email, team_role, team_id, invited_by, created_at, last_sent_at, is_agent
-            FROM team_invite
-            WHERE id = $1 AND email = $2
+            SELECT id FROM team
+            WHERE archived_at IS NULL
+              AND id = (SELECT team_id FROM team_invite WHERE id = $1 AND email = $2)
+            FOR UPDATE
             "#,
+            team_invite_id,
+            user_email.as_ref(),
         )
-        .bind(team_invite_id)
-        .bind(user_email.as_ref())
-        .fetch_one(&mut *transaction)
+        .fetch_optional(&mut *transaction)
         .await
-        .map_err(team_error)?;
+        .map_err(team_error)?
+        .ok_or(TeamError::TeamInviteDoesNotExist)?;
 
-        let invite_snapshot = TeamInviteSnapshot {
-            id: invite.try_get("id").map_err(team_error)?,
-            team_id: invite.try_get("team_id").map_err(team_error)?,
-            email: Email::parse_from_str(
-                invite
-                    .try_get::<String, _>("email")
-                    .map_err(team_error)?
-                    .as_str(),
-            )
-            .map(|e| e.into_owned().lowercase())
-            .map_err(|e| TeamError::StorageLayerError(e.into()))?,
-            team_role: invite
-                .try_get::<TeamRole, _>("team_role")
-                .map_err(team_error)?
-                .into(),
-            invited_by: RoxUserIdStr::parse_from_str(
-                invite
-                    .try_get::<String, _>("invited_by")
-                    .map_err(team_error)?
-                    .as_str(),
-            )
-            .map(|id| id.into_owned())
-            .map_err(|e| TeamError::StorageLayerError(e.into()))?,
-            created_at: chrono::DateTime::from_naive_utc_and_offset(
-                invite.try_get("created_at").map_err(team_error)?,
-                chrono::Utc,
-            ),
-            last_sent_at: chrono::DateTime::from_naive_utc_and_offset(
-                invite.try_get("last_sent_at").map_err(team_error)?,
-                chrono::Utc,
-            ),
-            is_agent: invite.try_get("is_agent").map_err(team_error)?,
-        };
-
-        // Assign user to team_user. An agent account's seat is included:
-        // the team subscription never bills it.
-        let team_member = sqlx::query(
-            r#"
-            INSERT INTO team_user (team_id, user_id, team_role, seat_included)
-            VALUES ($1, $2, $3, EXISTS (SELECT 1 FROM "User" WHERE id = $2 AND "isAgent"))
-            RETURNING user_id, team_role, team_id, plan, seat_included
-            "#,
-        )
-        .bind(invite_snapshot.team_id)
-        .bind(user_id.as_ref())
-        .bind(TeamRole::from(invite_snapshot.team_role))
-        .fetch_one(&mut *transaction)
-        .await
-        .map_err(team_error)?;
-
-        // bump seat count
-        let team_id: uuid::Uuid = team_member.try_get("team_id").map_err(team_error)?;
-        let seat_included: bool = team_member.try_get("seat_included").map_err(team_error)?;
-        TeamRepositoryImpl::bump_seat_count(&mut transaction, &team_id, 1).await?;
-
-        // Remove team invite
-        sqlx::query(
+        // Consume a still-matching invite in a fresh statement, keeping its
+        // details for admission compensation. A failed membership insert rolls
+        // the deletion back along with the rest of the transaction.
+        let invite = sqlx::query!(
             r#"
             DELETE FROM team_invite
-            WHERE id = $1
+            WHERE id = $1 AND team_id = $2 AND email = $3
+            RETURNING team_role AS "team_role!: TeamRole", invited_by,
+                      created_at, last_sent_at, is_agent
             "#,
-        )
-        .bind(team_invite_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(team_error)?;
-
-        transaction.commit().await.map_err(team_error)?;
-
-        let member = TeamMember {
-            user_id: RoxUserIdStr::parse_from_str(
-                team_member
-                    .try_get::<String, _>("user_id")
-                    .map_err(team_error)?
-                    .as_str(),
-            )
-            .map(|id| id.into_owned())
-            .map_err(|e| TeamError::StorageLayerError(e.into()))?,
-            role: team_member
-                .try_get::<TeamRole, _>("team_role")
-                .map_err(team_error)?
-                .into(),
-            plan: team_member
-                .try_get::<SeatPlan, _>("plan")
-                .map_err(team_error)?
-                .into(),
+            team_invite_id,
             team_id,
+            user_email.as_ref(),
+        )
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(team_error)?
+        .ok_or(TeamError::TeamInviteDoesNotExist)?;
+
+        let invite_snapshot = TeamInviteSnapshot {
+            id: *team_invite_id,
+            team_id,
+            email: user_email.into_owned(),
+            team_role: invite.team_role.into(),
+            invited_by: RoxUserIdStr::parse_from_str(&invite.invited_by)
+                .map(|id| id.into_owned())
+                .map_err(|e| TeamError::StorageLayerError(e.into()))?,
+            created_at: invite.created_at.and_utc(),
+            last_sent_at: invite.last_sent_at.and_utc(),
+            is_agent: invite.is_agent,
         };
 
+        // An agent account's seat is included: the subscription never bills it.
+        let admission_id = uuid::Uuid::now_v7();
+        let seat = sqlx::query!(
+            r#"
+            INSERT INTO team_user (team_id, user_id, team_role, seat_included, admission_id)
+            VALUES ($1, $2, $3, EXISTS (SELECT 1 FROM "User" WHERE id = $2 AND "isAgent"), $4)
+            RETURNING plan AS "plan!: SeatPlan", seat_included
+            "#,
+            team_id,
+            user_id.as_ref(),
+            invite.team_role as _,
+            admission_id,
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(team_error)?;
+        Self::bump_seat_count(&mut transaction, &team_id, 1).await?;
+        transaction.commit().await.map_err(team_error)?;
+
         Ok(AcceptedTeamInvite {
-            member,
+            admission_id,
+            member: TeamMember {
+                user_id: user_id.clone().into_owned(),
+                role: invite_snapshot.team_role,
+                plan: seat.plan.into(),
+                team_id,
+            },
             invite: invite_snapshot,
-            seat_included,
+            seat_included: seat.seat_included,
         })
     }
 
@@ -1534,26 +1524,29 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
     ) -> Result<(), TeamError> {
         let mut transaction = self.pool.begin().await.map_err(team_error)?;
 
+        let member = &accepted_invite.member;
+        if Self::lock_team_and_check_owner(&mut transaction, &member.team_id, &member.user_id)
+            .await?
+        {
+            return Err(TeamError::BadRequest("cannot remove the team owner".into()));
+        }
         let deleted = sqlx::query(
             r#"
             DELETE FROM team_user
-            WHERE team_id = $1 AND user_id = $2
+            WHERE team_id = $1 AND user_id = $2 AND team_role <> 'owner' AND admission_id = $3
             "#,
         )
-        .bind(accepted_invite.member.team_id)
-        .bind(accepted_invite.member.user_id.as_ref())
+        .bind(member.team_id)
+        .bind(member.user_id.as_ref())
+        .bind(accepted_invite.admission_id)
         .execute(&mut *transaction)
         .await
         .map_err(team_error)?;
 
-        if deleted.rows_affected() > 0 {
-            TeamRepositoryImpl::bump_seat_count(
-                &mut transaction,
-                &accepted_invite.member.team_id,
-                -1,
-            )
-            .await?;
+        if deleted.rows_affected() == 0 {
+            return Ok(());
         }
+        Self::bump_seat_count(&mut transaction, &member.team_id, -1).await?;
 
         sqlx::query(
             r#"
@@ -1624,10 +1617,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
     }
 
     #[tracing::instrument(skip(self), err)]
-    async fn is_user_member_of_team(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-    ) -> Result<bool, TeamError> {
+    async fn is_user_member_of_team(&self, user_id: &RoxUserIdStr<'_>) -> Result<bool, TeamError> {
         let team_member: Option<()> = sqlx::query!(
             r#"
             SELECT team_id FROM team_user
@@ -1665,8 +1655,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
         let members: Vec<Result<TeamMember, anyhow::Error>> = members
             .into_iter()
             .map(|row| {
-                let user_id =
-                    RoxUserIdStr::parse_from_str(&row.user_id).map(|id| id.into_owned());
+                let user_id = RoxUserIdStr::parse_from_str(&row.user_id).map(|id| id.into_owned());
 
                 if let Ok(user_id) = user_id {
                     Ok(TeamMember {
@@ -1774,7 +1763,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
                 TRUE AS "crm_enabled!"
             FROM team t
             LEFT JOIN team_crm_settings tcs ON tcs.team_id = t.id
-            WHERE t.id = $1
+            WHERE t.id = $1 AND t.archived_at IS NULL
             "#,
             team_id,
         )
@@ -1858,7 +1847,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
             FROM team t
             JOIN team_user tu ON t.id = tu.team_id
             LEFT JOIN team_crm_settings tcs ON tcs.team_id = t.id
-            WHERE tu.user_id = $1
+            WHERE tu.user_id = $1 AND t.archived_at IS NULL
             "#,
             user_id.as_ref(),
         )
@@ -2186,26 +2175,33 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
         user_id: &RoxUserIdStr<'_>,
         team_role: domain::TeamRole,
     ) -> Result<(), TeamError> {
+        if team_role == domain::TeamRole::Owner {
+            return Err(TeamError::BadRequest("cannot assign the Owner role".into()));
+        }
+        let mut transaction = self.pool.begin().await.map_err(team_error)?;
+        if Self::lock_team_and_check_owner(&mut transaction, team_id, user_id).await? {
+            return Err(TeamError::BadRequest(
+                "cannot downgrade the team owner's role".into(),
+            ));
+        }
         let result = sqlx::query!(
             r#"
             UPDATE team_user
             SET team_role = $3
-            WHERE team_id = $1
-            AND user_id = $2
+            WHERE team_id = $1 AND user_id = $2 AND team_role <> 'owner'
             "#,
             team_id,
             user_id.as_ref(),
             TeamRole::from(team_role) as _,
         )
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(team_error)?;
 
         if result.rows_affected() == 0 {
             return Err(TeamError::TeamMemberNotFound(*team_id));
         }
-
-        Ok(())
+        transaction.commit().await.map_err(team_error)
     }
 
     #[tracing::instrument(skip(self), err)]
@@ -2517,17 +2513,19 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
         seat_included: bool,
     ) -> Result<Option<AddedTeamMember<'static>>, TeamError> {
         let mut transaction = self.pool.begin().await.map_err(team_error)?;
+        let admission_id = uuid::Uuid::now_v7();
 
         // An agent account's seat is included: the team subscription never
         // bills it.
         let inserted = sqlx::query_scalar!(
             r#"
-            INSERT INTO team_user (team_id, user_id, team_role, seat_included)
+            INSERT INTO team_user (team_id, user_id, team_role, seat_included, admission_id)
             VALUES (
                 $1,
                 $2,
                 'member',
-                $3 OR EXISTS (SELECT 1 FROM "User" WHERE id = $2 AND "isAgent")
+                $3 OR EXISTS (SELECT 1 FROM "User" WHERE id = $2 AND "isAgent"),
+                $4
             )
             ON CONFLICT DO NOTHING
             RETURNING seat_included
@@ -2535,14 +2533,18 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
             team_id,
             user_id.as_ref(),
             seat_included,
+            admission_id,
         )
         .fetch_optional(&mut *transaction)
-        .await
-        .map_err(team_error)?;
+        .await;
 
-        // Already a member — nothing was added, so don't touch the invite or seat count.
-        let Some(seat_included) = inserted else {
-            return Ok(None);
+        // ON CONFLICT on team_user cannot intercept a second profile's
+        // membership conflict inside the history trigger.
+        let seat_included = match inserted {
+            Ok(Some(included)) => included,
+            Ok(None) => return Ok(None),
+            Err(error) if membership_conflict(&error) => return Ok(None),
+            Err(error) => return Err(team_error(error)),
         };
 
         let user_email = user_id.email_part().lowercase();
@@ -2563,6 +2565,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
         transaction.commit().await.map_err(team_error)?;
 
         Ok(Some(AddedTeamMember {
+            admission_id,
             member: TeamMember {
                 team_id: *team_id,
                 user_id: user_id.clone().into_owned(),

@@ -19,9 +19,9 @@ unprompted calendar nags must stay quiet for the latter. */
   created_at: string;
   email_address: string;
   fusionauth_user_id: string;
-  /** Whether Macro holds calendar data for this inbox. Drives the turn-off
+  /** Whether Rox holds calendar data for this inbox. Drives the turn-off
 control on its own, so removing that data never depends on the recorded
-scopes still matching the set Macro requests today — a set that changes
+scopes still matching the set Rox requests today — a set that changes
 as the integration narrows, stranding data behind a capability check
 that no longer recognizes an older grant. */
   has_calendar_data: boolean;
@@ -32,7 +32,6 @@ own other Macro account's included. */
   is_own: boolean;
   is_primary: boolean;
   is_sync_active: boolean;
-  rox_id: string;
   mailbox_issue?: LinkMailboxIssue;
   /** Whether the link's Google grant is missing the calendar scope. True for
 inboxes connected before the calendar capability existed (and for
@@ -48,6 +47,7 @@ per-inbox reconnect prompt independently of the sync-status badge. */
   /** Whether the inbox was disconnected and its data is still being deleted
 in the background. It leaves the list once that finishes. */
   removing: boolean;
+  rox_id: string;
   settings: Settings;
   /** Reports `INACTIVE` while the inbox is being removed: clients released
 before `removing` existed only know these values. */

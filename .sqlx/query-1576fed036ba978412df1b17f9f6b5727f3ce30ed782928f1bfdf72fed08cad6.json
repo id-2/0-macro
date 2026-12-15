@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_policy_versions\n                 (version,revision,published_at,policy,rollback_of,command_id,actor_account_id)\n                 VALUES ($1,$2,greatest(clock_timestamp(),(\n                     SELECT published_at FROM owner_policy_versions WHERE version=$1::bigint-1\n                 )),$3,$4,$5,$6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Jsonb",
+        "Int8",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1576fed036ba978412df1b17f9f6b5727f3ce30ed782928f1bfdf72fed08cad6"
+}

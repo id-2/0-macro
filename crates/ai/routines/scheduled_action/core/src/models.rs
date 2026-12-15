@@ -366,6 +366,14 @@ pub enum ActionPolicyError {
     /// the author wrote, and this text is recorded on spans.
     #[error("the routine contains a NUL character (U+0000), which a routine can't store")]
     NulCharacter(String),
+    #[error("{}", .0.message())]
+    SponsorshipPaused(crate::sponsorship::SponsorshipPauseReason),
+    #[error(
+        "only the responsible user in their own session may view, confirm, or revoke payment sponsorship"
+    )]
+    SponsorshipSessionRequired,
+    #[error("{0}")]
+    InvalidSponsorshipTerms(String),
 }
 
 impl ActionPolicyError {

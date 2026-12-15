@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"UserApiKey\"(id,name,user_id,hash)\n        VALUES (gen_random_uuid(),'teammate',$1,sha256('fixture'::bytea))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf75c26ba3ea9971ba3856c8bf9665116271e885a745f2e8a1749b3c24ac9c0e"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO public_profiles(owner_kind,owner_id,display_name) VALUES ('account',$1,$2)\n         ON CONFLICT (owner_kind,owner_id) DO UPDATE SET display_name=excluded.display_name,\n           updated_at=now(), version=public_profiles.version+1 WHERE public_profiles.display_name IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2c9da49083fcb1c321393fe63805cbb80c8effc58ee133137873768323e6c12e"
+}

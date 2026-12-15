@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action\n            SET trigger_type = 'once', schedule = NULL, timezone = NULL, next_run_at = NULL,\n                trigger_config = jsonb_build_object('type', 'once', 'at', $2::timestamptz),\n                created_at = $2\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e5eb0c3149cf33e67df60a1fadd8e941766059caf39e155480b92914099641c"
+}

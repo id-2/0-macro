@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE scheduled_sponsorship_consents\n                SET status = 'superseded',\n                    updated_at = now()\n                WHERE action_id = $1 AND status IN ('confirmed', 'paused')\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12b43988473f811eeae063412cef615926a86dee477397e81b49ef8073d06612"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE bots SET deleted_at=clock_timestamp(),updated_at=clock_timestamp()\n         WHERE team_id=$1 AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "17c0bb011625609a17df738ce872123fa137b279ad18b67cd48f9bc56691ba55"
+}

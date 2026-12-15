@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_invitations(invitation_id,command_id,created_by,email,display_name,\n             team_id,plan_tier,ends_at,delivery_id)\n         VALUES ($1,$1,$2,'pending@example.com','Pending',$3,'premium',now()+interval '1 day',$1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5dd89f57ebff2cdc435ad994f4c2e905981a3ec13fe6f62f93e3dd6296ad1831"
+}
