@@ -356,11 +356,355 @@ pub struct NewSponsorshipConsent {
 pub const DEFAULT_SUGGESTED_CEILING_MICRO_USD: i64 = 5_000_000;
 
 /// Whether a TypeScript routine code step can initiate paid AI or spawned sub-routine work.
+///
+/// The check is token-based and conservative: it follows destructuring,
+/// renamed parameters and short aliases such as `const { ai } = macro` or
+/// `const m = macro; m.ai.decide(...)`. A computed property on `macro` or an
+/// uncertain destructuring counts as paid.
 #[must_use]
 pub fn code_uses_ai(source: &str) -> bool {
-    source.contains("macro.ai")
-        || source.contains("routines.create")
-        || source.contains("subRoutines.")
+    let tokens = JsToken::lex(source);
+    let mut macro_aliases = vec!["macro".to_owned()];
+    loop {
+        let before = macro_aliases.len();
+        for i in 0..tokens.len() {
+            if let (
+                Some(JsToken::Ident(alias)),
+                Some(JsToken::Punct('=')),
+                Some(JsToken::Ident(rhs)),
+            ) = (tokens.get(i), tokens.get(i + 1), tokens.get(i + 2))
+                && macro_aliases.contains(rhs)
+                && !is_property_name(&tokens, i)
+                && !macro_aliases.contains(alias)
+            {
+                macro_aliases.push(alias.clone());
+            }
+            if let Some(
+                [
+                    JsToken::Ident(prop),
+                    JsToken::Punct(':'),
+                    JsToken::Ident(alias),
+                ],
+            ) = tokens.get(i..i + 3)
+                && prop == "macro"
+                && !macro_aliases.contains(alias)
+            {
+                macro_aliases.push(alias.clone());
+            }
+        }
+        if macro_aliases.len() == before {
+            break;
+        }
+    }
+
+    let mut routine_aliases = vec!["routines".to_owned()];
+    loop {
+        let before = routine_aliases.len();
+        for i in 0..tokens.len() {
+            if tokens.get(i) != Some(&JsToken::Punct('='))
+                || !is_assignment(&tokens, i)
+                || is_property_name(&tokens, i.saturating_sub(1))
+            {
+                continue;
+            }
+            let Some(JsToken::Ident(alias)) = i.checked_sub(1).and_then(|j| tokens.get(j)) else {
+                continue;
+            };
+            let Some(JsToken::Ident(rhs)) = tokens.get(i + 1) else {
+                continue;
+            };
+            if macro_aliases.contains(rhs)
+                && let Some((property, _)) = property_access(&tokens, i + 2)
+                && property == "routines"
+                && !routine_aliases.contains(alias)
+            {
+                routine_aliases.push(alias.clone());
+            }
+        }
+        if routine_aliases.len() == before {
+            break;
+        }
+    }
+
+    for i in 0..tokens.len() {
+        match &tokens[i] {
+            JsToken::Ident(name) if name == "subRoutines" => return true,
+            JsToken::Ident(name) if macro_aliases.contains(name) => {
+                let Some((property, next)) = property_access(&tokens, i + 1) else {
+                    continue;
+                };
+                if property == "ai" || property == "subRoutines" || property == UNKNOWN_PROPERTY {
+                    return true;
+                }
+                if property == "routines"
+                    && let Some((method, _)) = property_access(&tokens, next)
+                    && (method == "create" || method == UNKNOWN_PROPERTY)
+                {
+                    return true;
+                }
+            }
+            JsToken::Ident(name) if routine_aliases.contains(name) => {
+                if let Some((method, _)) = property_access(&tokens, i + 1)
+                    && (method == "create" || method == UNKNOWN_PROPERTY)
+                {
+                    return true;
+                }
+            }
+            JsToken::Str(value) if value == "subRoutines" => return true,
+            JsToken::Punct('=')
+                if is_assignment(&tokens, i)
+                    && i > 0
+                    && tokens.get(i - 1) == Some(&JsToken::Punct('}')) =>
+            {
+                let Some(open) = matching_open_brace(&tokens, i - 1) else {
+                    continue;
+                };
+                let entries = object_pattern_entries(&tokens, open, i - 1);
+                let Some(JsToken::Ident(rhs)) = tokens.get(i + 1) else {
+                    continue;
+                };
+                if !macro_aliases.contains(rhs) {
+                    continue;
+                }
+                if let Some((property, _)) = property_access(&tokens, i + 2) {
+                    if property == "ai" || property == "subRoutines" || property == UNKNOWN_PROPERTY
+                    {
+                        return true;
+                    }
+                    if property != "routines" {
+                        continue;
+                    }
+                    for entry in &entries {
+                        let Some((key, _, _)) = object_entry_shape(entry) else {
+                            return true;
+                        };
+                        if matches!(key.as_deref(), Some("create") | None) {
+                            return true;
+                        }
+                    }
+                    continue;
+                }
+                for entry in &entries {
+                    let Some((key, alias, nested)) = object_entry_shape(entry) else {
+                        return true;
+                    };
+                    match key.as_deref() {
+                        Some("ai" | "subRoutines") => return true,
+                        Some("routines") if nested => return true,
+                        Some("routines") => {
+                            if let Some(alias) = alias
+                                && !routine_aliases.contains(&alias)
+                            {
+                                routine_aliases.push(alias);
+                            }
+                        }
+                        Some(_) => {}
+                        None => return true,
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+const UNKNOWN_PROPERTY: &str = "\u{0}unknown";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum JsToken {
+    Ident(String),
+    Str(String),
+    Punct(char),
+    Other,
+}
+
+impl JsToken {
+    fn lex(source: &str) -> Vec<Self> {
+        let chars: Vec<char> = source.chars().collect();
+        let mut tokens = Vec::new();
+        let mut i = 0;
+        while i < chars.len() {
+            let c = chars[i];
+            if c.is_whitespace() {
+                i += 1;
+            } else if c == '/' && chars.get(i + 1) == Some(&'/') {
+                i += 2;
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                }
+            } else if c == '/' && chars.get(i + 1) == Some(&'*') {
+                i += 2;
+                while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
+                    i += 1;
+                }
+                i = (i + 2).min(chars.len());
+            } else if c == '"' || c == '\'' || c == '`' {
+                let quote = c;
+                i += 1;
+                let mut value = String::new();
+                while i < chars.len() {
+                    let ch = chars[i];
+                    if ch == '\\' {
+                        i += 2;
+                        continue;
+                    }
+                    if ch == quote {
+                        i += 1;
+                        break;
+                    }
+                    if quote == '`' && ch == '$' && chars.get(i + 1) == Some(&'{') {
+                        let start = i + 2;
+                        let mut depth = 1i32;
+                        let mut j = start;
+                        while j < chars.len() {
+                            match chars[j] {
+                                '{' => depth += 1,
+                                '}' => {
+                                    depth -= 1;
+                                    if depth == 0 {
+                                        break;
+                                    }
+                                }
+                                _ => {}
+                            }
+                            j += 1;
+                        }
+                        let inner: String = chars[start..j.min(chars.len())].iter().collect();
+                        tokens.extend(Self::lex(&inner));
+                        i = (j + 1).min(chars.len());
+                        continue;
+                    }
+                    value.push(ch);
+                    i += 1;
+                }
+                tokens.push(Self::Str(value));
+            } else if c.is_ascii_alphabetic() || c == '_' || c == '$' {
+                let start = i;
+                i += 1;
+                while i < chars.len()
+                    && (chars[i].is_ascii_alphanumeric() || chars[i] == '_' || chars[i] == '$')
+                {
+                    i += 1;
+                }
+                tokens.push(Self::Ident(chars[start..i].iter().collect()));
+            } else if c.is_ascii_digit() {
+                i += 1;
+                while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '.') {
+                    i += 1;
+                }
+                tokens.push(Self::Other);
+            } else {
+                tokens.push(Self::Punct(c));
+                i += 1;
+            }
+        }
+        tokens
+    }
+}
+
+fn is_property_name(tokens: &[JsToken], index: usize) -> bool {
+    matches!(tokens.get(index.wrapping_sub(1)), Some(JsToken::Punct('.')))
+}
+
+fn is_assignment(tokens: &[JsToken], index: usize) -> bool {
+    if matches!(tokens.get(index + 1), Some(JsToken::Punct('=' | '>'))) {
+        return false;
+    }
+    !matches!(
+        tokens.get(index.wrapping_sub(1)),
+        Some(JsToken::Punct('=' | '!' | '<' | '>'))
+    )
+}
+
+/// Property access starting after an object expression: `.name`, `?.name`,
+/// `["name"]`, or a computed `[...]` (reported as unknown).
+fn property_access(tokens: &[JsToken], index: usize) -> Option<(String, usize)> {
+    let mut i = index;
+    if tokens.get(i) == Some(&JsToken::Punct('?')) {
+        i += 1;
+    }
+    match tokens.get(i)? {
+        JsToken::Punct('.') => match tokens.get(i + 1)? {
+            JsToken::Ident(name) => Some((name.clone(), i + 2)),
+            _ => None,
+        },
+        JsToken::Punct('[') => match tokens.get(i + 1)? {
+            JsToken::Str(name) if tokens.get(i + 2) == Some(&JsToken::Punct(']')) => {
+                Some((name.clone(), i + 3))
+            }
+            JsToken::Punct(']') => None,
+            _ => {
+                let mut j = i + 1;
+                while let Some(token) = tokens.get(j) {
+                    if token == &JsToken::Punct(']') {
+                        return Some((UNKNOWN_PROPERTY.to_owned(), j + 1));
+                    }
+                    j += 1;
+                }
+                None
+            }
+        },
+        _ => None,
+    }
+}
+
+fn matching_open_brace(tokens: &[JsToken], close: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    for i in (0..=close).rev() {
+        match tokens.get(i) {
+            Some(JsToken::Punct('}')) => depth += 1,
+            Some(JsToken::Punct('{')) => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn object_pattern_entries(tokens: &[JsToken], open: usize, close: usize) -> Vec<Vec<JsToken>> {
+    let mut entries = Vec::new();
+    let mut start = open + 1;
+    let mut depth = 0i32;
+    for i in open + 1..close {
+        match tokens.get(i) {
+            Some(JsToken::Punct('{' | '[' | '(')) => depth += 1,
+            Some(JsToken::Punct('}' | ']' | ')')) => depth -= 1,
+            Some(JsToken::Punct(',')) if depth == 0 => {
+                entries.push(tokens[start..i].to_vec());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    if start < close {
+        entries.push(tokens[start..close].to_vec());
+    }
+    entries
+}
+
+/// Returns (key, bound alias, nested pattern present). `None` means the entry
+/// is not a plain identifier/string key (for example computed).
+fn object_entry_shape(entry: &[JsToken]) -> Option<(Option<String>, Option<String>, bool)> {
+    let key = match entry.first()? {
+        JsToken::Ident(name) | JsToken::Str(name) => name.clone(),
+        _ => return None,
+    };
+    if entry.len() == 1 {
+        return Some((Some(key.clone()), Some(key), false));
+    }
+    if entry.get(1) != Some(&JsToken::Punct(':')) {
+        return Some((Some(key), None, false));
+    }
+    match entry.get(2)? {
+        JsToken::Ident(alias) => Some((Some(key), Some(alias.clone()), false)),
+        JsToken::Punct('{') => Some((Some(key), None, true)),
+        _ => None,
+    }
 }
 
 /// Whether running or evaluating this schedule can incur paid AI calls.
@@ -1258,5 +1602,71 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
             }
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod code_uses_ai_tests {
+    use super::code_uses_ai;
+
+    #[test]
+    fn detects_direct_and_aliased_ai_calls() {
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { await macro.ai.decide({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { const { ai } = macro; await ai.decide({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro: m }) { return m.ai.decide({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { const m = macro; await m[\"ai\"].decide({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { const { ai: helper } = macro; return helper; }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { const key = 'ai'; return macro[key]; }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { return `value: ${await macro.ai.decide({})}`; }"
+        ));
+        assert!(code_uses_ai(
+            "const m = macro; const { ai } = m; await ai.decide({});"
+        ));
+    }
+
+    #[test]
+    fn detects_spawned_routines_and_subroutines() {
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { await macro.routines.create({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { const { routines } = macro; await routines.create({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { const { routines: r } = macro; await r.create({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ macro }) { const { create } = macro.routines; await create({}); }"
+        ));
+        assert!(code_uses_ai(
+            "export async function main({ subRoutines }) { await subRoutines.followup({}); }"
+        ));
+    }
+
+    #[test]
+    fn leaves_unpaid_code_alone() {
+        assert!(!code_uses_ai(
+            "export async function main({ macro }) { await macro.pages.create({}); return 1; }"
+        ));
+        assert!(!code_uses_ai(
+            "export async function main({ macro }) { const { pages } = macro; return pages.list(); }"
+        ));
+        assert!(!code_uses_ai(
+            "export async function main({ macro }) { const { routines } = macro; return routines.list(); }"
+        ));
+        assert!(!code_uses_ai("// macro.ai.decide in a comment\nreturn 1;"));
     }
 }

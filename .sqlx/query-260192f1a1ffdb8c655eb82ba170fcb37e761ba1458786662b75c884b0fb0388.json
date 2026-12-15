@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT object_key FROM email_draft_object_cleanup\n            WHERE object_key = ANY($1) AND available_at > now()\n                AND lease_id IS NULL AND lease_until IS NULL ORDER BY object_key FOR UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "object_key",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "260192f1a1ffdb8c655eb82ba170fcb37e761ba1458786662b75c884b0fb0388"
+}

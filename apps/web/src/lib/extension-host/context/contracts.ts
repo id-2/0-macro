@@ -15,7 +15,7 @@ import type {
   PackageId,
   Platform,
 } from '../core/types';
-import type { BrokerTransport } from '../primitives/broker';
+import type { BrokerTransport, PackagePolicy } from '../primitives/broker';
 import type { SplitOpener } from '../primitives/package-host';
 
 /**
@@ -114,6 +114,8 @@ export type ExtensionHostServices = {
    * answers. Without it those calls reject `host_unavailable`.
    */
   transport?: BrokerTransport;
+  /** Optional host restrictions, intersected with current service grants. */
+  packagePolicy?: PackagePolicy;
   settings?: StoredSettings;
   openPanel?: PanelOpener;
   /** `Host.ui.openBeside`, checked against `ui.split` before it runs. */

@@ -1,13 +1,16 @@
 import { execFileSync } from "node:child_process";
+import { unstable_readConfig as readConfig } from "wrangler";
 
-// Secrets every dev and prod deploy must already have: the person-token key
-// that src/config.ts requires outside local (see wrangler.jsonc).
 // Wrangler lists names and types only; secret values never enter this process.
 const REQUIRED = ["PERSON_TOKEN_KEY"];
 
 const environment = process.argv[2];
 if (!["dev", "prod"].includes(environment)) {
 	throw new Error("Expected environment: dev or prod");
+}
+const { vars } = readConfig({ env: environment });
+if (vars.EFFECT_POLICY_MODE === "enforce") {
+	REQUIRED.push("EFFECT_POLICY_PROFILES");
 }
 const secrets = JSON.parse(
 	execFileSync("bunx", ["wrangler", "secret", "list", "--env", environment], {

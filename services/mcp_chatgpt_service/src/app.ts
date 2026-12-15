@@ -1,4 +1,12 @@
-import { Telemetry } from '@rox-one/observability';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import {
+  CallToolRequestSchema,
+  ErrorCode,
+  ListToolsRequestSchema,
+  McpError,
+} from '@modelcontextprotocol/sdk/types.js';
+import { type Span, Telemetry } from '@rox-one/observability';
 import {
   buildTools,
   catalog,
@@ -9,22 +17,21 @@ import {
   type Operation,
   OperationError,
   type OperationResult,
+  type PolicyAssessment,
   runOperation,
   type Tool,
   type ToolGrouping,
 } from '@rox-one/sdk-mcp';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import {
-  CallToolRequestSchema,
-  ErrorCode,
-  ListToolsRequestSchema,
-  McpError,
-} from '@modelcontextprotocol/sdk/types.js';
 import { match } from 'ts-pattern';
 import { HOSTS, type ServiceName } from '../../../packages/sdk/src/config';
 import { Macro } from '../../../packages/sdk/src/macro';
-import type { Config } from './config';
+import {
+  APPROVAL_META,
+  policyFor,
+  purgeTarget,
+  type Receipt,
+} from './approval';
+import { type Bindings, type Config, parseConfig } from './config';
 import {
   keyBytes,
   PersonTokenError,
@@ -73,8 +80,31 @@ const PEOPLE_LISTED = {
   },
 };
 
-/** Viewer ids by a hash of the bearer, so a person token costs one lookup per token, not per call. */
-const VIEWERS = new Map<string, Promise<string>>();
+// The instrumented environment can be a fresh proxy on every request.
+// Keep one handler per isolate until a binding used by the handler rotates.
+let cached:
+  | { values: (string | undefined)[]; handle: ReturnType<typeof createHandler> }
+  | undefined;
+export function handlerFor(env: Bindings) {
+  const values = [
+    env.ENVIRONMENT,
+    env.ROX_ENV,
+    env.ROX_HOSTS,
+    env.RESOURCE_URL,
+    env.AUTHORIZATION_SERVER_URL,
+    env.TOOL_GROUPING,
+    env.PERSON_TOKEN_KEY,
+    env.OPENAI_APPS_CHALLENGE,
+    env.EFFECT_POLICY_MODE,
+    env.EFFECT_POLICY_PROFILES,
+  ];
+  if (cached && values.every((value, index) => value === cached?.values[index]))
+    return cached.handle;
+  const handle = createHandler(parseConfig(env));
+  cached = { values, handle };
+  return handle;
+}
+
 const MAX_VIEWERS = 1000;
 
 async function bearerKey(token: string) {
@@ -141,12 +171,25 @@ function unauthorized(config: Config) {
   );
 }
 
+function outcome(result: OperationResult) {
+  const error = result.structuredContent.error;
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String(error.code)
+    : 'ok';
+}
+
+function traceToolCall(
+  run: (span: Pick<Span, 'setAttr'>) => Promise<OperationResult>
+) {
+  return Telemetry.span('mcp_chatgpt.tool_call', run);
+}
+
 /**
  * The Worker's request handler: protected-resource metadata, and the MCP
  * endpoint, a stateless Streamable HTTP server whose tools run the SDK as
  * the bearer token's user.
  */
-export function createHandler(config: Config) {
+export function createHandler(config: Config, withToolSpan = traceToolCall) {
   const tools = buildTools(catalog, config.TOOL_GROUPING);
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
   const listed = tools.map(
@@ -170,6 +213,32 @@ export function createHandler(config: Config) {
       crypto.getRandomValues(new Uint8Array(32))
   );
 
+  const mode = config.EFFECT_POLICY_MODE;
+  const profiles = mode === 'off' ? undefined : config.EFFECT_POLICY_PROFILES;
+  const viewers = new Map<string, Promise<string>>();
+
+  function record(
+    span: Pick<Span, 'setAttr'>,
+    { decision, reason, effects }: PolicyAssessment
+  ) {
+    span.setAttr('mcp.policy.mode', mode);
+    span.setAttr('mcp.policy.version', '2');
+    span.setAttr('mcp.policy.decision', decision);
+    span.setAttr('mcp.policy.reason', reason);
+    if (effects.length) span.setAttr('mcp.policy.effects', effects.join(','));
+  }
+
+  function refuse(
+    span: Pick<Span, 'setAttr'>,
+    reason: PolicyAssessment['reason']
+  ) {
+    record(span, { decision: 'deny', reason, effects: [] });
+    span.setAttr('mcp.outcome', 'forbidden');
+    return errorResult(
+      new OperationError('forbidden', 'Operation blocked by policy.')
+    );
+  }
+
   function macroFor(token: string) {
     return new Macro({
       token,
@@ -182,12 +251,12 @@ export function createHandler(config: Config) {
   function personTokens(token: string): PersonTokens {
     return personKey(async () => {
       const key = await bearerKey(token);
-      let viewer = VIEWERS.get(key);
+      let viewer = viewers.get(key);
       if (!viewer) {
-        if (VIEWERS.size >= MAX_VIEWERS) VIEWERS.clear();
+        if (viewers.size >= MAX_VIEWERS) viewers.clear();
         viewer = macroFor(token).myPrincipalId();
-        viewer.catch(() => VIEWERS.delete(key));
-        VIEWERS.set(key, viewer);
+        viewer.catch(() => viewers.delete(key));
+        viewers.set(key, viewer);
       }
       return viewer;
     });
@@ -251,9 +320,10 @@ export function createHandler(config: Config) {
   async function callTool(
     tool: Tool,
     args: Readonly<Record<string, unknown>>,
-    token: string
+    token: string,
+    supplied: unknown
   ): Promise<OperationResult> {
-    return Telemetry.span('mcp_chatgpt.tool_call', async (span) => {
+    return withToolSpan(async (span) => {
       span.setAttr('mcp.tool', tool.name);
       const selected = selectOperation(config.TOOL_GROUPING, tool, args);
       if (!selected) {
@@ -267,6 +337,13 @@ export function createHandler(config: Config) {
       }
       span.setAttr('mcp.operation', selected.operation.name);
       span.setAttr('mcp.hint', selected.operation.hint);
+      const profile = profiles?.get(await bearerKey(token));
+      // A denied bearer must not trigger even an identity lookup.
+      if (
+        mode === 'enforce' &&
+        !profile?.operations.includes(selected.operation.name)
+      )
+        return refuse(span, 'profile');
       const people = personTokens(token);
       let input: Record<string, unknown>;
       try {
@@ -281,14 +358,45 @@ export function createHandler(config: Config) {
           return errorResult(new OperationError('invalid', error.message));
         throw error;
       }
+      const macro = macroFor(token);
+      const { operation } = selected;
+      let pending: Receipt | undefined;
+      const document =
+        mode === 'enforce' ? purgeTarget(operation, input) : undefined;
+      if (mode === 'enforce' && supplied !== undefined && !document)
+        return refuse(span, 'unsupported');
+
       const raw = await runOperation({
-        operation: selected.operation,
+        operation,
         input,
-        macro: macroFor(token),
+        macro,
         catalog,
         classes: handleClasses,
         validators,
+        policy: policyFor({
+          config,
+          profile,
+          macro,
+          operation,
+          document,
+          supplied,
+          pending(value) {
+            pending = value;
+          },
+        }),
+        observePolicy:
+          mode === 'off' ? undefined : (assessment) => record(span, assessment),
       });
+      if (pending) {
+        span.setAttr('mcp.outcome', 'confirmation_required');
+        const blocked = errorResult(
+          new OperationError(
+            'forbidden',
+            'Approval requested. After approval, retry the same call with its receipt.'
+          )
+        );
+        return { ...blocked, _meta: { [APPROVAL_META]: pending } };
+      }
       // ChatGPT sees people as tokens, never their user ids or emails.
       let result: OperationResult;
       try {
@@ -302,12 +410,7 @@ export function createHandler(config: Config) {
           )
         );
       }
-      const error = result.structuredContent.error;
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String(error.code)
-          : 'ok';
-      span.setAttr('mcp.outcome', code);
+      span.setAttr('mcp.outcome', outcome(result));
       return result;
     });
   }
@@ -319,9 +422,17 @@ export function createHandler(config: Config) {
     }));
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
       if (request.params.name === PEOPLE_TOOL)
-        return Telemetry.span('mcp_chatgpt.tool_call', async (span) => {
+        return withToolSpan(async (span) => {
           span.setAttr('mcp.tool', PEOPLE_TOOL);
-          return lookUpPeople(request.params.arguments ?? {}, token);
+          if (mode === 'enforce') return refuse(span, 'unmapped');
+          if (mode === 'shadow')
+            record(span, { decision: 'deny', reason: 'unmapped', effects: [] });
+          const result = await lookUpPeople(
+            request.params.arguments ?? {},
+            token
+          );
+          span.setAttr('mcp.outcome', outcome(result));
+          return result;
         });
       const tool = toolsByName.get(request.params.name);
       if (!tool)
@@ -329,7 +440,12 @@ export function createHandler(config: Config) {
           ErrorCode.InvalidParams,
           `Unknown tool ${request.params.name}`
         );
-      return callTool(tool, request.params.arguments ?? {}, token);
+      return callTool(
+        tool,
+        request.params.arguments ?? {},
+        token,
+        request.params._meta?.[APPROVAL_META]
+      );
     });
     return server;
   }

@@ -18,9 +18,13 @@ import type {
 import type { Disposer } from '../core/disposal-scope';
 import type { HostManifest } from '../core/types';
 import {
+  authorize,
+  authorizeLocal,
   type BrokerScope,
   type BrokerTransport,
   createPackageBroker,
+  hasCapability,
+  type PackagePolicy,
   saveBrokeredSetting,
 } from './broker';
 import { HostCallError } from './host-call-error';
@@ -34,7 +38,8 @@ export type SplitOpener = (
 ) => void | Promise<void>;
 
 export type PackageHostInput = {
-  manifest: HostManifest;
+  manifest: Pick<HostManifest, 'id' | 'version' | 'permissions' | 'settings'>;
+  packagePolicy?: PackagePolicy;
   installId: string;
   profileId: string;
   locale: string;
@@ -130,6 +135,7 @@ function manifestSettings(
       if (scope.context.signal.aborted) throw new HostCallError('deactivated');
       if (!defaults.has(key)) throw new HostCallError('invalid_input');
       if (input.saveSetting) {
+        authorizeLocal(scope, 'settings.write');
         await input.saveSetting(key, value);
       } else if (input.transport) {
         await saveBrokeredSetting(scope, input.transport, key, value);
@@ -161,7 +167,9 @@ export function createPackageHost(input: PackageHostInput): Host {
     signal: input.signal,
   };
   const scope: BrokerScope = {
-    context,
+    // The package also sees this object. Keep its identity and signal fixed.
+    context: Object.freeze(context),
+    packagePolicy: input.packagePolicy,
     declared: new Set(input.manifest.permissions.map((p) => p.capability)),
     granted: () => new Set(input.granted()),
   };
@@ -174,6 +182,7 @@ export function createPackageHost(input: PackageHostInput): Host {
       input.log?.(level, code, fields);
   const openBeside = async (target: ObjectRef, beside: ObjectRef) => {
     if (scope.context.signal.aborted) throw new HostCallError('deactivated');
+    if (scope.packagePolicy) authorize(scope, 'ui.split');
     if (!input.openBeside) throw new HostCallError('host_unavailable');
     await input.openBeside(
       { type: target.type, id: target.id, title: target.title },
@@ -192,8 +201,7 @@ export function createPackageHost(input: PackageHostInput): Host {
     data: broker?.data ?? UNAVAILABLE_DATA,
     storage: broker?.storage ?? UNAVAILABLE_STORAGE,
     permissions: {
-      has: (capability) =>
-        scope.declared.has(capability) && scope.granted().has(capability),
+      has: (capability) => hasCapability(scope, capability),
       // Grants change through the effective set; losing a required grant
       // disables the package, so a listener never outlives its activation.
       onChange: () => () => {},

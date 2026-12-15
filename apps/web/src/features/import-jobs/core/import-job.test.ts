@@ -1,5 +1,14 @@
 import type { NotionImportReport } from '@service-cognition/import';
 import { describe, expect, it } from 'vitest';
+import {
+  MAX_ARCHIVE_BYTES,
+  MAX_EML_BYTES,
+  MAX_EML_FILES,
+  type MailImportJob,
+  mailImportProgress,
+  matchPendingMailFiles,
+  validateMailFiles,
+} from '../../mail-import/core/mail-import';
 import { importJob, visibleImportRuns } from './import-job';
 
 const NOW = Date.parse('2026-11-06T12:00:00Z');
@@ -211,6 +220,94 @@ describe('a finished import', () => {
     expect(finished(undefined)).toEqual({
       kind: 'completed',
       outcome: { kind: 'some', problems: null },
+    });
+  });
+});
+
+describe('historical mail import planning', () => {
+  it('rejects oversized selection before any file content is read', () => {
+    expect(validateMailFiles([])).toBe('no-files');
+    expect(validateMailFiles([{ name: 'archive.mbox', size: 12 }])).toBe(
+      'invalid-files'
+    );
+    expect(
+      validateMailFiles([{ name: 'message.EML', size: MAX_EML_BYTES }])
+    ).toBeUndefined();
+    expect(
+      validateMailFiles([{ name: 'message.eml', size: MAX_EML_BYTES + 1 }])
+    ).toBe('file-too-large');
+    expect(
+      validateMailFiles(
+        Array.from({ length: MAX_EML_FILES + 1 }, () => ({
+          name: 'a.eml',
+          size: 1,
+        }))
+      )
+    ).toBe('too-many-files');
+    expect(
+      validateMailFiles(
+        Array.from({ length: MAX_ARCHIVE_BYTES / MAX_EML_BYTES + 1 }, () => ({
+          name: 'a.eml',
+          size: MAX_EML_BYTES,
+        }))
+      )
+    ).toBe('archive-too-large');
+  });
+
+  it('rejects empty content and filenames the service cannot accept', () => {
+    for (const file of [
+      { name: 'empty.eml', size: 0 },
+      { name: 'bad\u0001.eml', size: 1 },
+      { name: 'bad\u0085.eml', size: 1 },
+      { name: `${'a'.repeat(252)}.eml`, size: 1 },
+      { name: `${'Ж'.repeat(126)}.eml`, size: 1 },
+    ])
+      expect(validateMailFiles([file])).toBe('invalid-files');
+    expect(
+      validateMailFiles([{ name: `${'a'.repeat(251)}.eml`, size: 1 }])
+    ).toBeUndefined();
+    expect(
+      validateMailFiles([{ name: `${'Ж'.repeat(125)}.eml`, size: 1 }])
+    ).toBeUndefined();
+  });
+
+  it('matches each pending occurrence once by both content hash and size', () => {
+    const job: MailImportJob = {
+      id: 'job',
+      targetLinkId: 'archive',
+      state: 'paused',
+      createdAt: '2026-12-14T12:00:00Z',
+      fallbackReceivedAt: '2026-12-14T12:00:00Z',
+      items: ['imported', 'failed', 'pending', 'pending'].map(
+        (state, index) => ({
+          key: `entry-${index}`,
+          filename: 'same.eml',
+          sha256: 'a'.repeat(64),
+          size: 12,
+          state: state as 'imported' | 'failed' | 'pending',
+          deleted: index === 0,
+        })
+      ),
+    };
+    const file = {
+      key: 'selected',
+      filename: 'renamed.eml',
+      sha256: 'a'.repeat(64),
+      size: 12,
+    };
+    expect(matchPendingMailFiles(job, [file])).toEqual([
+      { itemKey: 'entry-2', fileKey: 'selected' },
+    ]);
+    expect(matchPendingMailFiles(job, [{ ...file, size: 13 }])).toEqual([]);
+    expect(
+      matchPendingMailFiles(job, [{ ...file, sha256: 'b'.repeat(64) }])
+    ).toEqual([]);
+    expect(mailImportProgress(job)).toEqual({
+      total: 4,
+      imported: 1,
+      failed: 1,
+      pending: 2,
+      bytes: 48,
     });
   });
 });

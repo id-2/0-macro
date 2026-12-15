@@ -4,6 +4,8 @@
  * schemas and the hint class its TSDoc tags give it.
  */
 
+import type { Effect } from './policy';
+
 /** A value an operation accepts, as the generator read it from the SDK's types. */
 export type Schema =
   | { type: 'string' }
@@ -63,6 +65,10 @@ export type Operation = {
   /** The SDK entity directory the operation belongs to, e.g. `documents`. */
   group: string;
   hint: HintClass;
+  /** Build-time review. Absent means unmapped, null means stale. */
+  shadowEffects?: readonly Effect[] | null;
+  /** Binds one-time approvals to the reviewed SDK implementation. */
+  reviewFingerprint?: string;
   openWorld: boolean;
   idempotent: boolean;
   description: string;

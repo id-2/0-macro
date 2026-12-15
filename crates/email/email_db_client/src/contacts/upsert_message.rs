@@ -5,8 +5,8 @@ use crate::contacts::normalize;
 use email_types::db;
 use email_types::db::contact::ContactPhotoless;
 use email_types::db::{address, message};
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{Executor, PgConnection, PgPool, Postgres};
 use std::collections::HashMap;
 
 /// upsert methods used when inserting individual threads/messages into the database.
@@ -14,6 +14,20 @@ use std::collections::HashMap;
 #[tracing::instrument(skip(pool, addresses_data), err)]
 pub async fn parse_and_upsert_message_contacts(
     pool: &PgPool,
+    link_id: Uuid,
+    addresses_data: address::ParsedAddresses,
+) -> anyhow::Result<address::UpsertedRecipients> {
+    let mut conn = pool.acquire().await?;
+    parse_and_upsert_message_contacts_with_connection(&mut conn, link_id, addresses_data).await
+}
+
+/// Uses the caller's connection so address facts can commit atomically with a
+/// message. Callers holding a link row lock must use `FOR NO KEY UPDATE`, which
+/// allows the foreign-key key-share lock taken by concurrent contact inserts.
+/// Contact updates and inserts retain their existing deterministic lock order.
+#[tracing::instrument(skip(conn, addresses_data), err)]
+pub async fn parse_and_upsert_message_contacts_with_connection(
+    conn: &mut PgConnection,
     link_id: Uuid,
     addresses_data: address::ParsedAddresses,
 ) -> anyhow::Result<address::UpsertedRecipients> {
@@ -49,7 +63,7 @@ pub async fn parse_and_upsert_message_contacts(
         })
         .collect();
 
-    match upsert_message_contacts(pool, addresses_to_upsert).await {
+    match upsert_message_contacts(conn, addresses_to_upsert).await {
         Ok(email_to_id_map) => {
             if let Some(ref from_addr) = addresses_data.from {
                 let normalized_from = from_addr.email_address.to_lowercase();
@@ -92,9 +106,9 @@ pub async fn parse_and_upsert_message_contacts(
 }
 
 /// inserts email addresses into the database in a batch
-#[tracing::instrument(skip(pool, contacts), err)]
+#[tracing::instrument(skip(conn, contacts), err)]
 async fn upsert_message_contacts(
-    pool: &PgPool,
+    conn: &mut PgConnection,
     contacts: Vec<ContactPhotoless>,
 ) -> anyhow::Result<HashMap<String, Uuid>> {
     if contacts.is_empty() {
@@ -110,7 +124,7 @@ async fn upsert_message_contacts(
     let emails: Vec<String> = contacts.iter().map(|c| c.email_address.clone()).collect();
 
     // Step 1: Fetch existing (fast, no locks)
-    let existing = fetch_contacts_by_emails(pool, link_id, &emails).await?;
+    let existing = fetch_contacts_by_emails(&mut *conn, link_id, &emails).await?;
 
     let mut result_map: HashMap<String, Uuid> = existing
         .into_iter()
@@ -130,7 +144,7 @@ async fn upsert_message_contacts(
         .collect();
 
     if !name_updates.is_empty() {
-        update_missing_contact_names(pool, &name_updates).await?;
+        update_missing_contact_names(&mut *conn, &name_updates).await?;
     }
 
     // Step 2: Filter to contacts we don't have yet
@@ -144,7 +158,7 @@ async fn upsert_message_contacts(
     }
 
     // Step 3: Try to insert new contacts
-    let inserted = insert_new_contacts(pool, &new_contacts).await?;
+    let inserted = insert_new_contacts(&mut *conn, &new_contacts).await?;
 
     let new_emails: Vec<String> = new_contacts
         .iter()
@@ -163,7 +177,7 @@ async fn upsert_message_contacts(
         .collect();
 
     if !still_missing.is_empty() {
-        let fetched = fetch_contacts_by_emails(pool, link_id, &still_missing).await?;
+        let fetched = fetch_contacts_by_emails(&mut *conn, link_id, &still_missing).await?;
 
         for row in fetched {
             result_map.insert(row.email_address, row.id);
@@ -173,9 +187,9 @@ async fn upsert_message_contacts(
     Ok(result_map)
 }
 
-#[tracing::instrument(skip(pool, emails), err)]
-async fn fetch_contacts_by_emails(
-    pool: &PgPool,
+#[tracing::instrument(skip(conn, emails), err)]
+async fn fetch_contacts_by_emails<'e>(
+    conn: impl Executor<'e, Database = Postgres>,
     link_id: Uuid,
     emails: &[String],
 ) -> anyhow::Result<Vec<address::FetchedAddressId>> {
@@ -189,15 +203,15 @@ async fn fetch_contacts_by_emails(
         link_id,
         emails
     )
-    .fetch_all(pool)
+    .fetch_all(conn)
     .await?;
 
     Ok(results)
 }
 
-#[tracing::instrument(skip(pool, updates), err)]
-async fn update_missing_contact_names(
-    pool: &PgPool,
+#[tracing::instrument(skip(conn, updates), err)]
+async fn update_missing_contact_names<'e>(
+    conn: impl Executor<'e, Database = Postgres>,
     updates: &[(Uuid, String)],
 ) -> anyhow::Result<()> {
     // Rows are locked in array order; concurrent messages naming the same contacts must lock
@@ -219,15 +233,15 @@ async fn update_missing_contact_names(
         &ids,
         &names
     )
-    .execute(pool)
+    .execute(conn)
     .await?;
 
     Ok(())
 }
 
-#[tracing::instrument(skip(pool, contacts), err)]
-async fn insert_new_contacts(
-    pool: &PgPool,
+#[tracing::instrument(skip(conn, contacts), err)]
+async fn insert_new_contacts<'e>(
+    conn: impl Executor<'e, Database = Postgres>,
     contacts: &[ContactPhotoless],
 ) -> anyhow::Result<Vec<address::FetchedAddressId>> {
     // Rows claim their (link_id, email_address) keys in array order; concurrent messages that
@@ -261,7 +275,7 @@ async fn insert_new_contacts(
         &emails,
         &names as _
     )
-    .fetch_all(pool)
+    .fetch_all(conn)
     .await?;
 
     Ok(inserted)

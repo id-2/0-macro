@@ -52,10 +52,8 @@ pub(crate) type CalendarMutationSvc = CalendarMutationServiceImpl<
 pub(crate) type EmailEntityAccessService = EntityAccessServiceImpl<PgAccessRepository>;
 pub(crate) type EmailEntityAccessManagementService =
     EntityAccessManagementServiceImpl<entity_access_management_outbound::PgRepository>;
-pub(crate) type EmailEventBroker = RoxEventBrokerService<
-    KafkaEventPublisher,
-    rox_event_broker_outbound::spawner::TrackedSpawner,
->;
+pub(crate) type EmailEventBroker =
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::TrackedSpawner>;
 pub(crate) type MailboxInitializer =
     email_core::mailbox::initialization::MailboxInitializationService<
         PgMailboxInitialization,
@@ -122,6 +120,12 @@ pub(crate) type MessageSourceSvc = email_core::message_source::MessageSourceServ
         email_api_client_core::ports::AlwaysAllowRateLimiter,
     >,
     EmailEntityAccessService,
+>;
+
+pub(crate) type MailImportSvc = email_core::mail_import::MailImportService<
+    EmailPgRepo,
+    crate::outbound::mail_import::ImportMimeParser,
+    crate::outbound::mail_import::S3ImportStorage,
 >;
 
 pub(crate) type RecentInboxSvc = email_core::recent_inbox::RecentInboxService<
@@ -241,6 +245,7 @@ pub(crate) struct ApiContext {
     pub inbox_health: Arc<crate::composition::InboxHealth>,
     pub attachment_reads: Arc<AttachmentReadSvc>,
     pub message_sources: Arc<MessageSourceSvc>,
+    pub mail_imports: Arc<MailImportSvc>,
     pub message_labels: Arc<
         email_core::message_labels::MessageLabelService<
             crate::outbound::message_labels::PgMessageLabels<email_outbound::EmailPgRepo>,

@@ -10,6 +10,7 @@
  *   DD_API_KEY - optional; sent with trace exports to a Datadog intake
  *   OPENAI_APPS_CHALLENGE - the domain verification token from OpenAI's app
  *     dashboard, served at /.well-known/openai-apps-challenge
+ *   EFFECT_POLICY_PROFILES - secret JSON profiles, required for enforce mode
  *   PERSON_TOKEN_KEY - required in dev and prod; base64 of 32+ random bytes
  *     (openssl rand -base64 32). Seals the person tokens ChatGPT sees in place
  *     of user ids and emails. Never commit it.
@@ -39,6 +40,7 @@
     "RESOURCE_URL": "http://localhost:8103/mcp",
     "AUTHORIZATION_SERVER_URL": "http://localhost:8101",
     "TOOL_GROUPING": "entity",
+    "EFFECT_POLICY_MODE": "off",
     "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318/v1/traces"
   },
   "env": {
@@ -49,6 +51,7 @@
         "RESOURCE_URL": "http://localhost:8103/mcp",
         "AUTHORIZATION_SERVER_URL": "http://localhost:8101",
         "TOOL_GROUPING": "entity",
+        "EFFECT_POLICY_MODE": "off",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318/v1/traces"
       }
     },
@@ -62,6 +65,7 @@
         "RESOURCE_URL": "https://mcp-chatgpt-worker-dev.macroverse.workers.dev/mcp",
         "AUTHORIZATION_SERVER_URL": "https://mcp-server-dev.rox.one",
         "TOOL_GROUPING": "entity",
+        "EFFECT_POLICY_MODE": "off",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "https://macro-prox-dev.macroverse.workers.dev/i/otlp/v1/traces"
       }
     },
@@ -75,6 +79,7 @@
         "RESOURCE_URL": "https://mcp-chatgpt-worker.macroverse.workers.dev/mcp",
         "AUTHORIZATION_SERVER_URL": "https://mcp-server.rox.one",
         "TOOL_GROUPING": "entity",
+        "EFFECT_POLICY_MODE": "off",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "https://macro-prox-prod.macroverse.workers.dev/i/otlp/v1/traces"
       }
     }

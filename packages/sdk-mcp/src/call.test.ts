@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { BookingLinkDraft } from '../../sdk/generated/calendar/types.gen';
 import { Macro } from '../../sdk/src/macro';
+import { generateAdapters, planRequest } from '../scripts/openapi';
 import { runOperation } from './call';
 import { catalog, handleClasses } from './generated/catalog';
+import {
+  assessPolicy,
+  type PolicyAssessment,
+  type PolicyControl,
+} from './policy';
 import { InputValidators } from './validate';
 
 const validators = new InputValidators(catalog);
@@ -388,5 +394,629 @@ describe('runOperation', () => {
         JSON.parse(request.body ?? ''),
       ])
     ).toEqual([['POST', { entityId: 'project-1', entityType: 'project' }]]);
+  });
+});
+
+describe('shadow policy', () => {
+  test('a throwing observer cannot prevent or repeat a reversible delete', async () => {
+    const { macro, requests } = macroAnswering(() => Response.json({}));
+    const observations: PolicyAssessment[] = [];
+    const result = await runOperation({
+      operation: operation('Document.delete'),
+      input: { document: 'doc-1' },
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      observePolicy(assessment) {
+        observations.push(assessment);
+        throw new Error('observer unavailable');
+      },
+    });
+    expect(result.isError).toBeUndefined();
+    expect(requests.map((request) => request.url)).toEqual([
+      'https://storage.test/documents/doc-1',
+    ]);
+    expect(observations).toEqual([
+      { decision: 'allow', reason: 'mapped', effects: ['document.trash'] },
+    ]);
+  });
+
+  test('only effect labels leave a validated access operation, even if the recorder rejects', async () => {
+    const { macro, requests } = macroAnswering(() => Response.json({}));
+    const observations: PolicyAssessment[] = [];
+    for (const accessLevel of ['view', undefined, 'owner']) {
+      const result = await runOperation({
+        operation: operation('Document.access.grant'),
+        input: { document: 'doc-1', user: 'user-1', accessLevel },
+        macro,
+        catalog,
+        classes: handleClasses,
+        validators,
+        async observePolicy(assessment) {
+          observations.push(assessment);
+          throw new Error('recording failed');
+        },
+      });
+      expect(result.isError).toBeUndefined();
+    }
+    expect(requests).toHaveLength(3);
+    expect(observations).toEqual([
+      { decision: 'confirm', reason: 'mapped', effects: ['access.setDirect'] },
+      {
+        decision: 'confirm',
+        reason: 'mapped',
+        effects: ['access.revokeDirect'],
+      },
+      { decision: 'deny', reason: 'unsupported', effects: [] },
+    ]);
+  });
+
+  test('estimates the strictest possible action before a response and preserves its conditions', () => {
+    expect(assessPolicy(operation('Document.content'))).toEqual({
+      decision: 'confirm',
+      reason: 'conditional',
+      effects: ['document.read', 'document.download'],
+    });
+    const deletion = operation('Document.delete');
+    expect(assessPolicy(deletion).decision).toBe('confirm');
+    expect(assessPolicy(deletion, {}).decision).toBe('allow');
+    expect(
+      assessPolicy(deletion, { opts: { permanent: true } }).effects
+    ).toEqual(['document.purge']);
+    expect(() => assessPolicy(deletion, { permanent: true })).toThrow();
+    expect(assessPolicy({ ...deletion, shadowEffects: null }, {})).toEqual({
+      decision: 'deny',
+      reason: 'stale',
+      effects: [],
+    });
+  });
+});
+
+describe('host effect policy', () => {
+  const deletion = operation('Document.delete');
+  const purge = { document: 'doc-1', opts: { permanent: true } };
+  const enforce: PolicyControl = {
+    mode: 'enforce',
+    operations: [deletion.name],
+  };
+
+  function client() {
+    const { macro, requests } = macroAnswering(() => Response.json({}));
+    return {
+      requests,
+      options: {
+        macro,
+        catalog,
+        classes: handleClasses,
+        validators,
+        operation: deletion,
+        input: purge,
+      },
+    };
+  }
+
+  test('shadow reports a profile denial without prompting or blocking', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => false);
+    const observePolicy = vi.fn();
+    const result = await runOperation({
+      ...options,
+      policy: { mode: 'shadow', operations: [], confirm },
+      observePolicy,
+    });
+    expect(observePolicy).toHaveBeenCalledWith({
+      decision: 'deny',
+      reason: 'profile',
+      effects: [],
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(result.isError).toBeUndefined();
+    expect(requests).toHaveLength(1);
+  });
+
+  test('an empty profile denies a mapped action and input cannot supply grants', async () => {
+    const { options, requests } = client();
+    const observePolicy = vi.fn();
+    const restricted = {
+      ...options,
+      policy: { ...enforce, operations: [] },
+      observePolicy,
+    };
+    const input = { document: 'doc-1' };
+    const invalid = await runOperation({
+      ...restricted,
+      input: { ...input, policy: enforce },
+    });
+    expect(invalid.structuredContent).toMatchObject({
+      error: { code: 'invalid' },
+    });
+    expect(observePolicy).not.toHaveBeenCalled();
+    const denied = await runOperation({ ...restricted, input });
+    expect(denied.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(observePolicy).toHaveBeenCalledExactlyOnceWith({
+      decision: 'deny',
+      reason: 'profile',
+      effects: [],
+    });
+    expect(requests).toEqual([]);
+  });
+
+  test('an effect allowlist permits trash but refuses purge before confirmation', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => true);
+    const policy = { ...enforce, effects: ['document.trash'], confirm };
+    const trash = await runOperation({
+      ...options,
+      input: { document: 'doc-1' },
+      policy,
+    });
+    expect(trash.isError).toBeUndefined();
+    const result = await runOperation({
+      ...options,
+      policy,
+      observePolicy(assessment) {
+        assessment.decision = 'allow';
+      },
+    });
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(requests.map((request) => request.url)).toEqual([
+      'https://storage.test/documents/doc-1',
+    ]);
+  });
+
+  test('a confirmation sees the original decision and no input, even after observer mutation', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => true);
+    const result = await runOperation({
+      ...options,
+      policy: { ...enforce, confirm },
+      observePolicy(assessment) {
+        assessment.decision = 'allow';
+        Reflect.set(assessment.effects, 0, 'document.trash');
+      },
+    });
+    expect(confirm).toHaveBeenCalledExactlyOnceWith({
+      decision: 'confirm',
+      reason: 'mapped',
+      effects: ['document.purge'],
+    });
+    expect(result.isError).toBeUndefined();
+    expect(requests.map((request) => request.url)).toEqual([
+      'https://storage.test/documents/doc-1/permanent',
+    ]);
+  });
+
+  test.each([
+    { outcome: 'missing', confirm: undefined },
+    { outcome: 'declined', confirm: async () => false },
+    {
+      outcome: 'failed',
+      confirm: async () => {
+        throw new Error('private confirmation details');
+      },
+    },
+  ])('a $outcome confirmation prevents the request', async ({ confirm }) => {
+    const { options, requests } = client();
+    const result = await runOperation({
+      ...options,
+      policy: { ...enforce, confirm },
+    });
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(JSON.stringify(result)).not.toContain(
+      'private confirmation details'
+    );
+    expect(requests).toEqual([]);
+  });
+
+  test('neither proposals nor stale reviews can be confirmed into grants', async () => {
+    const { options, requests } = client();
+    const confirm = vi.fn(async () => true);
+    const observePolicy = vi.fn();
+    const favorite = operation('Document.favorite');
+    for (const candidate of [favorite, { ...deletion, shadowEffects: null }]) {
+      const result = await runOperation({
+        ...options,
+        operation: candidate,
+        input: { document: 'doc-1' },
+        policy: { ...enforce, operations: [candidate.name], confirm },
+        observePolicy,
+      });
+      expect(result.structuredContent).toMatchObject({
+        error: { code: 'forbidden' },
+      });
+    }
+    expect(observePolicy.mock.calls).toEqual([
+      [{ decision: 'deny', reason: 'unmapped', effects: [] }],
+      [{ decision: 'deny', reason: 'stale', effects: [] }],
+    ]);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
+  });
+});
+
+describe('reviewed SDK reads', () => {
+  test('sensitive reads require confirmation on every reviewed entry point', () => {
+    for (const name of [
+      'AgentSession.queue',
+      'Company.contacts',
+      'Contact.readPhones',
+      'Database.rowHistory',
+      'DatabaseRow.history',
+      'EmailThread.calendarInvitations',
+      'EmailThread.readReceipts',
+      'ExternalChat.messageAttachments',
+      'Routine.history',
+    ]) {
+      expect(assessPolicy(operation(name)), name).toMatchObject({
+        decision: 'confirm',
+        reason: 'mapped',
+      });
+    }
+    expect(assessPolicy(operation('DatabaseRow.history')).effects).toEqual(
+      assessPolicy(operation('Database.rowHistory')).effects
+    );
+    expect(assessPolicy(operation('Document.shortId'))).toMatchObject({
+      decision: 'deny',
+      reason: 'unmapped',
+    });
+  });
+
+  test('an operation grant alone does not disclose phone numbers', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ phones: [] })
+    );
+    const op = operation('Contact.readPhones');
+    const options = {
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      operation: op,
+      input: { contact: 'contact-1' },
+    };
+    const policy: PolicyControl = { mode: 'enforce', operations: [op.name] };
+    const blocked = await runOperation({ ...options, policy });
+    expect(blocked.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(requests).toEqual([]);
+    const confirm = vi.fn(async () => true);
+    const allowed = await runOperation({
+      ...options,
+      policy: { ...policy, confirm },
+    });
+    expect(allowed.isError).toBeUndefined();
+    expect(confirm).toHaveBeenCalledExactlyOnceWith({
+      decision: 'confirm',
+      reason: 'mapped',
+      effects: ['contact.readPhones'],
+    });
+    expect(requests.map((r) => r.url)).toEqual([
+      'https://storage.test/crm/contacts/contact-1/phones',
+    ]);
+  });
+
+  test('a spreadsheet read grant does not permit hypothetical calculations on the same workbook', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ action: 'read', sheets: [] })
+    );
+    const policy: PolicyControl = {
+      mode: 'enforce',
+      operations: ['Spreadsheet.read', 'Spreadsheet.calculate'],
+      effects: ['spreadsheet.read'],
+    };
+    const options = {
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      policy,
+    };
+    const input = { spreadsheet: 'sheet-1' };
+    const result = await runOperation({
+      ...options,
+      operation: operation('Spreadsheet.read'),
+      input,
+    });
+    expect(result.isError).toBeUndefined();
+    const blocked = await runOperation({
+      ...options,
+      operation: operation('Spreadsheet.calculate'),
+      input: { ...input, formulas: ['=1+1'] },
+    });
+    expect(blocked.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(requests.map((r) => [r.method, r.url])).toEqual([
+      ['POST', 'https://storage.test/documents/sheet-1/spreadsheet/read'],
+    ]);
+  });
+
+  test('a reviewed slug lookup still rejects a malformed document response', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ data: {} })
+    );
+    const op = operation('documents.byTeamSlug');
+    const result = await runOperation({
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      operation: op,
+      input: { slug: 'TASK-7' },
+      policy: {
+        mode: 'enforce',
+        operations: [op.name],
+        effects: ['document.lookupByTeamSlug'],
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(requests.map((r) => r.url)).toEqual([
+      'https://storage.test/documents/slug/TASK-7',
+    ]);
+  });
+});
+
+describe('composed adapter requests', () => {
+  test.each([
+    {
+      name: 'nullable strings preserve code point bounds',
+      schema: {
+        oneOf: [
+          { type: 'string', minLength: 1, maxLength: 1 },
+          { type: 'null' },
+        ],
+      },
+      accept: ['x', '🚀', null],
+      reject: ['', 'xx', 1],
+    },
+    {
+      name: 'exclusive numeric branches reject overlapping integers',
+      schema: { oneOf: [{ type: 'integer' }, { type: 'number' }] },
+      accept: [1.5],
+      reject: [1, Number.MAX_SAFE_INTEGER + 1, '1', null],
+    },
+    {
+      name: 'inclusive numeric branches allow overlapping integers',
+      schema: {
+        anyOf: [
+          { type: 'integer', minimum: 1 },
+          { type: 'number', maximum: 0 },
+        ],
+      },
+      accept: [1, 0, -0.5],
+      reject: [0.5, '1', null],
+    },
+    {
+      name: 'closing open branches cannot make ambiguous objects valid',
+      schema: {
+        oneOf: [
+          { type: 'object', properties: { a: { type: 'integer' } } },
+          { type: 'object', properties: { b: { type: 'integer' } } },
+          { type: 'string' },
+        ],
+      },
+      accept: ['ok'],
+      reject: [{ a: 1 }, { b: 1 }, { a: 1, b: 1 }, {}],
+    },
+    {
+      name: 'nested closure does not change the original branch count',
+      schema: {
+        oneOf: [
+          {
+            type: 'object',
+            properties: {
+              data: { type: 'object', properties: { a: { type: 'integer' } } },
+            },
+          },
+          {
+            type: 'object',
+            properties: {
+              data: { type: 'object', properties: { b: { type: 'integer' } } },
+            },
+          },
+          { type: 'string' },
+        ],
+      },
+      accept: ['ok'],
+      reject: [{ data: { a: 1 } }, { data: { b: 1 } }, {}],
+    },
+    {
+      name: 'required tags separate formatted branches without changing cardinality',
+      schema: {
+        oneOf: [
+          {
+            type: 'object',
+            required: ['kind', 'at'],
+            properties: {
+              kind: { type: 'string', enum: ['time'] },
+              at: { type: 'string', format: 'date-time' },
+            },
+          },
+          {
+            type: 'object',
+            required: ['kind', 'at'],
+            properties: {
+              kind: { type: 'string', enum: ['text'] },
+              at: { type: 'string' },
+            },
+          },
+        ],
+      },
+      accept: [
+        { kind: 'time', at: '2026-01-01T00:00:00Z' },
+        { kind: 'text', at: 'tomorrow' },
+      ],
+      reject: [{ at: 'tomorrow' }, { kind: 'time', at: 'tomorrow' }],
+    },
+    {
+      name: 'allOf joins object fields and intersects shared constraints',
+      schema: {
+        allOf: [
+          {
+            type: 'object',
+            required: ['title'],
+            properties: {
+              title: { type: 'string', minLength: 2 },
+              score: { type: 'integer', minimum: 1 },
+            },
+          },
+          {
+            type: 'object',
+            required: ['kind'],
+            properties: {
+              kind: { type: 'string', enum: ['note'] },
+              score: { type: 'integer', maximum: 3 },
+            },
+          },
+        ],
+      },
+      accept: [{ title: 'ok', kind: 'note', score: 2 }],
+      reject: [
+        { title: 'x', kind: 'note' },
+        { title: 'ok' },
+        { title: 'ok', kind: 'note', score: 0 },
+        { title: 'ok', kind: 'note', score: 4 },
+        { title: 'ok', kind: 'note', hidden: true },
+      ],
+    },
+    {
+      name: 'allOf cannot extend an explicitly closed source object',
+      schema: {
+        allOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['a'],
+            properties: { a: { type: 'integer' } },
+          },
+          { type: 'object', properties: { b: { type: 'integer' } } },
+        ],
+      },
+      accept: [{ a: 1 }],
+      reject: [{ a: 1, b: 2 }, {}],
+    },
+    {
+      name: 'literal choices cannot bypass type or range constraints',
+      schema: { type: 'integer', enum: [-1, 2, 3.5], minimum: 0 },
+      accept: [2],
+      reject: [-1, 3.5, 0, '2'],
+    },
+    {
+      name: 'array elements keep their union and item bounds',
+      schema: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 2,
+        items: { oneOf: [{ type: 'string', minLength: 1 }, { type: 'null' }] },
+      },
+      accept: [['ok', null], [null]],
+      reject: [[], [''], [1], ['a', 'b', 'c']],
+    },
+    {
+      name: 'tagged object variants retain their distinct required fields',
+      schema: {
+        oneOf: [
+          {
+            type: 'object',
+            required: ['kind', 'text'],
+            properties: {
+              kind: { type: 'string', enum: ['text'] },
+              text: { type: 'string' },
+            },
+          },
+          {
+            type: 'object',
+            required: ['kind', 'count'],
+            properties: {
+              kind: { type: 'string', enum: ['count'] },
+              count: { type: 'integer' },
+            },
+          },
+        ],
+      },
+      accept: [
+        { kind: 'text', text: 'ok' },
+        { kind: 'count', count: 1 },
+      ],
+      reject: [
+        { kind: 'text', count: 1 },
+        { kind: 'count' },
+        { kind: 'text', text: 'ok', count: 1 },
+      ],
+    },
+  ])('$name', ({ schema, accept, reject }) => {
+    const { adapters, rejected } = generateAdapters([
+      {
+        service: 'notes',
+        document: {
+          openapi: '3.1.0',
+          paths: {
+            '/items': {
+              post: {
+                operationId: 'write',
+                requestBody: {
+                  required: true,
+                  content: { 'application/json': { schema } },
+                },
+              },
+            },
+          },
+        },
+      },
+    ]);
+    expect(rejected).toEqual([]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    for (const body of accept)
+      expect(planRequest(adapter, { body }).body).toBe(JSON.stringify(body));
+    for (const body of reject)
+      expect(() => planRequest(adapter, { body })).toThrow(
+        'Invalid adapter input'
+      );
+  });
+
+  test('schema references retain sibling constraints and follow local aliases', () => {
+    const document = {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Name: { type: 'string', maxLength: 3 },
+          Alias: { $ref: '#/components/schemas/Name' },
+        },
+      },
+      paths: {
+        '/items': {
+          post: {
+            operationId: 'write',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/Alias', minLength: 2 },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const { adapters, rejected } = generateAdapters([
+      { service: 'notes', document },
+    ]);
+    expect(rejected).toEqual([]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    expect(planRequest(adapter, { body: 'abc' }).body).toBe('"abc"');
+    for (const body of ['a', 'abcd'])
+      expect(() => planRequest(adapter, { body })).toThrow();
   });
 });

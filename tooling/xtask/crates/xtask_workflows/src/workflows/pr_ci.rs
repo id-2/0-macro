@@ -220,7 +220,7 @@ const CALLS: &[Call] = &[
     Call {
         id: "sdk",
         name: "SDK",
-        workflow: || CallSdkCheck::new().job().inherit_secrets(),
+        workflow: || CallSdkCheck::new().job(),
         paths: Some(sdk_check::PATHS),
         gating: true,
     },

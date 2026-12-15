@@ -8,12 +8,49 @@ export type Bindings = {
   RESOURCE_URL?: string;
   AUTHORIZATION_SERVER_URL?: string;
   TOOL_GROUPING?: string;
+  EFFECT_POLICY_MODE?: string;
+  EFFECT_POLICY_PROFILES?: string;
   ROX_HOSTS?: string;
   OTEL_EXPORTER_OTLP_ENDPOINT?: string;
   DD_API_KEY?: string;
   OPENAI_APPS_CHALLENGE?: string;
   PERSON_TOKEN_KEY?: string;
 };
+
+const names = z
+  .array(z.string().min(1))
+  .refine((values) => new Set(values).size === values.length);
+const profile = z.strictObject({
+  bearerHash: z
+    .base64()
+    .length(44)
+    .endsWith('=')
+    .refine((hash) => atob(hash).length === 32),
+  operations: names,
+  effects: names.optional(),
+  approval: z
+    .strictObject({
+      channel: z.uuid(),
+      key: z.base64().refine((value) => keyBytes(value) !== undefined),
+    })
+    .optional(),
+});
+export type Profile = z.output<typeof profile>;
+
+function parseProfiles(value: string, ctx: z.RefinementCtx) {
+  try {
+    const profiles = z.array(profile).min(1).parse(JSON.parse(value));
+    const entries = new Map(profiles.map((entry) => [entry.bearerHash, entry]));
+    if (entries.size === profiles.length) return entries;
+  } catch {
+    // Discard parsing details. The value contains secrets.
+  }
+  ctx.addIssue({
+    code: 'custom',
+    message: 'Invalid or duplicate policy profiles',
+  });
+  return z.NEVER;
+}
 
 const CONFIG = z
   .object({
@@ -27,6 +64,9 @@ const CONFIG = z
     AUTHORIZATION_SERVER_URL: z.url(),
     /** `entity` tools (`documents_read`) or one tool per operation. */
     TOOL_GROUPING: z.enum(['entity', 'method']),
+    /** Policy is opt-in. Only the Worker may supply profiles. */
+    EFFECT_POLICY_MODE: z.enum(['off', 'shadow', 'enforce']).default('off'),
+    EFFECT_POLICY_PROFILES: z.string().transform(parseProfiles).optional(),
     /** Local only: service hosts of a named local stack, as JSON. */
     ROX_HOSTS: z
       .string()
@@ -56,6 +96,14 @@ const CONFIG = z
         message: 'PERSON_TOKEN_KEY must be base64 of at least 32 bytes',
       }),
   })
+  .refine(
+    (config) =>
+      config.EFFECT_POLICY_MODE !== 'enforce' || config.EFFECT_POLICY_PROFILES,
+    {
+      message: 'EFFECT_POLICY_PROFILES is required in enforce mode',
+      path: ['EFFECT_POLICY_PROFILES'],
+    }
+  )
   .refine((config) => config.ROX_ENV === 'local' || config.PERSON_TOKEN_KEY, {
     message: 'PERSON_TOKEN_KEY is required outside local',
     path: ['PERSON_TOKEN_KEY'],

@@ -5,7 +5,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * Macro body.
- */
-export type ApiDraftOutputBodyMacro = string | null;
+export type MessageBodyRox = string | null;

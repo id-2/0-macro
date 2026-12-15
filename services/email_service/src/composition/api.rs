@@ -35,9 +35,9 @@ use {
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 use {
     rox_event_broker_core::RoxEventBrokerService,
@@ -520,6 +520,17 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
             },
             access: entity_access_service.as_ref().clone(),
         }),
+        mail_imports: Arc::new(email_core::mail_import::MailImportService::new(
+            EmailPgRepo::new(
+                db.clone(),
+                std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(db.clone())),
+            ),
+            crate::outbound::mail_import::ImportMimeParser,
+            crate::outbound::mail_import::S3ImportStorage {
+                s3: s3_client.clone(),
+                bucket: config.attachment_bucket.to_string(),
+            },
+        )),
         attachment_reads: Arc::new(email_core::attachment_access::AttachmentReadService {
             repository: EmailPgRepo::new(
                 db.clone(),

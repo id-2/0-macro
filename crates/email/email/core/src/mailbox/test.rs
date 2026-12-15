@@ -259,3 +259,328 @@ async fn the_last_import_row_completes_when_settling_it_outlasts_a_renewal() {
     assert!(row.completed.load(Ordering::SeqCst));
     assert!(!row.released.load(Ordering::SeqCst));
 }
+
+mod historical_import {
+    use crate::mail_import::{models::*, *};
+    use chrono::{DateTime, Utc};
+    use uuid::Uuid;
+    fn manifest() -> CreateImport {
+        CreateImport {
+            id: Uuid::now_v7(),
+            target_link_id: Uuid::now_v7(),
+            fallback_received_at: DateTime::from_timestamp_micros(Utc::now().timestamp_micros())
+                .unwrap(),
+            entries: vec![ImportEntry {
+                key: "one".into(),
+                filename: "one.eml".into(),
+                sha256: "a".repeat(64),
+                size: 100,
+                received_at: None,
+                is_read: false,
+                is_starred: false,
+                folders: vec!["Archive/2024".into()],
+            }],
+        }
+    }
+    #[test]
+    fn immutable_manifest_rejects_duplicate_occurrences_and_unsafe_paths() {
+        let mut input = manifest();
+        assert!(validate_manifest(&input).is_ok());
+        input.entries.push(input.entries[0].clone());
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+        input.entries.pop();
+        for folder in ["/Inbox", "Archive//2024", "Archive/../Inbox", "Archive/."] {
+            input.entries[0].folders = vec![folder.into()];
+            assert!(matches!(
+                validate_manifest(&input),
+                Err(ImportError::Invalid(_))
+            ));
+        }
+    }
+    #[test]
+    fn manifest_enforces_message_count_and_total_byte_limits() {
+        let mut input = manifest();
+        input.entries[0].size = 0;
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid("messages must not be empty"))
+        ));
+        input.entries[0].size = u64::try_from(MAX_IMPORT_MESSAGE_BYTES + 1).unwrap();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::TooLarge)
+        ));
+        input.entries[0].size = u64::try_from(MAX_IMPORT_MESSAGE_BYTES).unwrap();
+        input.entries = (0..65)
+            .map(|i| {
+                let mut entry = input.entries[0].clone();
+                entry.key = i.to_string();
+                entry
+            })
+            .collect();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::TooLarge)
+        ));
+        input.entries = (0..1001)
+            .map(|i| {
+                let mut entry = input.entries[0].clone();
+                entry.key = i.to_string();
+                entry.size = 1;
+                entry
+            })
+            .collect();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+    }
+    #[test]
+    fn manifest_rejects_timestamp_precision_that_postgres_would_truncate() {
+        let mut input = manifest();
+        let mut json = serde_json::to_value(&input).unwrap();
+        json["entries"][0]["received_at"] = serde_json::json!("2020-01-01T00:00:00.0000000001Z");
+        assert!(serde_json::from_value::<CreateImport>(json).is_err());
+        assert!(
+            serde_json::from_value::<ImportCursor>(serde_json::json!({
+                "id": input.id,
+                "created_at": "2020-01-01T00:00:00.0000000001Z"
+            }))
+            .is_err()
+        );
+        for value in [
+            "2020-01-01T00:00:00.1234567Z",
+            "2020-01-01T00:00:00.12345678Z",
+            "2020-01-01T00:00:00.123456789Z",
+        ] {
+            input.entries[0].received_at = Some(value.parse().unwrap());
+            assert!(matches!(
+                validate_manifest(&input),
+                Err(ImportError::Invalid(_))
+            ));
+            assert!(
+                serde_json::from_value::<ImportCursor>(serde_json::json!({
+                    "id": input.id,
+                    "created_at": value
+                }))
+                .is_err()
+            );
+        }
+        input.entries[0].received_at = None;
+        input.fallback_received_at = "2020-01-01T00:00:00.000000001Z".parse().unwrap();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+    }
+    #[test]
+    fn control_never_reopens_terminal_jobs_or_uploads_before_start() {
+        assert!(matches!(
+            require_running(ImportState::Planned),
+            Err(ImportError::Conflict(_))
+        ));
+        assert!(matches!(
+            transition(ImportState::Cancelled, ImportAction::Resume),
+            Err(ImportError::Cancelled)
+        ));
+        assert!(matches!(
+            transition(ImportState::Completed, ImportAction::Start),
+            Err(ImportError::Conflict(_))
+        ));
+        assert_eq!(
+            transition(ImportState::Running, ImportAction::Pause).unwrap(),
+            ImportState::Paused
+        );
+        assert_eq!(
+            transition(ImportState::Paused, ImportAction::Resume).unwrap(),
+            ImportState::Running
+        );
+        assert_eq!(
+            transition(ImportState::Cancelled, ImportAction::Cancel).unwrap(),
+            ImportState::Cancelled
+        );
+    }
+
+    struct ParsingRepository(ImportJob);
+
+    impl ImportRepository for ParsingRepository {
+        async fn create(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: &CreateImport,
+        ) -> Result<ImportJob, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
+        async fn list(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Option<&ImportCursor>,
+        ) -> Result<ImportPage, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
+        async fn get(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+        ) -> Result<ImportJob, ImportError> {
+            Ok(self.0.clone())
+        }
+        async fn control(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: ImportAction,
+        ) -> Result<ImportJob, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
+        async fn stage(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: &str,
+            _: &[ImportBlob],
+        ) -> Result<Option<ImportJob>, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
+        async fn commit(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: &str,
+            _: email_types::service::message::Message,
+            _: &[ImportBlob],
+        ) -> Result<ImportJob, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
+        async fn failed(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: &str,
+            _: &'static str,
+            _: ImportItemState,
+        ) -> Result<(), ImportError> {
+            Ok(())
+        }
+    }
+
+    struct UnusedImportStorage;
+    impl ImportStorage for UnusedImportStorage {
+        async fn put(&self, _: &ImportObject) -> Result<(), ImportError> {
+            panic!("the controlled parser never produces stored objects")
+        }
+    }
+
+    struct ParsingRelease(std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>);
+    impl Drop for ParsingRelease {
+        fn drop(&mut self) {
+            *self.0.0.lock().unwrap() = true;
+            self.0.1.notify_all();
+        }
+    }
+
+    struct ControlledImportParser {
+        started: tokio::sync::mpsc::UnboundedSender<()>,
+        release: std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+    }
+    impl ImportParser for ControlledImportParser {
+        fn parse(
+            &self,
+            _: Uuid,
+            _: Uuid,
+            _: &ImportEntry,
+            _: DateTime<Utc>,
+            _: &[u8],
+        ) -> Result<ParsedImport, ImportError> {
+            self.started.send(()).unwrap();
+            let (released, waited) = self
+                .release
+                .1
+                .wait_timeout_while(
+                    self.release.0.lock().unwrap(),
+                    std::time::Duration::from_secs(3),
+                    |released| !*released,
+                )
+                .unwrap();
+            drop(released);
+            if waited.timed_out() {
+                return Err(ImportError::Invalid("fixture parser wait expired"));
+            }
+            Err(ImportError::Invalid("fixture parser released"))
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn archive_parsing_leaves_the_async_executor_responsive_and_bounds_in_flight_uploads() {
+        use sha2::{Digest, Sha256};
+        use std::sync::{Arc, Condvar, Mutex};
+        let raw = b"Subject: archived\r\n\r\nbody";
+        let mut input = manifest();
+        input.entries[0].size = raw.len() as u64;
+        input.entries[0].sha256 = format!("{:x}", Sha256::digest(raw));
+        let job = ImportJob {
+            id: input.id,
+            target_link_id: input.target_link_id,
+            state: ImportState::Running,
+            entries: vec![ImportItem {
+                entry: input.entries[0].clone(),
+                state: ImportItemState::Pending,
+                message_id: None,
+                thread_id: None,
+                deleted: false,
+                error: None,
+            }],
+            counts: ImportCounts {
+                total: 1,
+                pending: 1,
+                total_bytes: raw.len() as u64,
+                ..Default::default()
+            },
+            fallback_received_at: input.fallback_received_at,
+            created_at: input.fallback_received_at,
+            updated_at: input.fallback_received_at,
+        };
+        let (started, mut processing) = tokio::sync::mpsc::unbounded_channel();
+        let release = ParsingRelease(Arc::new((Mutex::new(false), Condvar::new())));
+        let service = Arc::new(MailImportService::new(
+            ParsingRepository(job),
+            ControlledImportParser {
+                started,
+                release: release.0.clone(),
+            },
+            UnusedImportStorage,
+        ));
+        let actor =
+            rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|archive@example.invalid")
+                .unwrap();
+        let mut uploads = Vec::new();
+        for _ in 0..2 {
+            let service = service.clone();
+            let actor = actor.clone();
+            uploads.push(tokio::spawn(async move {
+                service.upload(&actor, input.id, "one", raw.to_vec()).await
+            }));
+            tokio::time::timeout(std::time::Duration::from_secs(5), processing.recv())
+                .await
+                .unwrap()
+                .unwrap();
+        }
+        let cancelled = uploads.remove(0);
+        cancelled.abort();
+        assert!(cancelled.await.unwrap_err().is_cancelled());
+        // Cancelling the request must not admit another large MIME body while
+        // its already-started blocking parser still holds the owned bytes.
+        let refused = service.upload(&actor, input.id, "one", raw.to_vec()).await;
+        drop(release);
+        assert!(matches!(refused, Err(ImportError::Busy)));
+        for upload in uploads {
+            assert!(matches!(
+                upload.await.unwrap(),
+                Err(ImportError::Invalid("fixture parser released"))
+            ));
+        }
+    }
+}

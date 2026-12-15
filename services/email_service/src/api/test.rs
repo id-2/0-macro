@@ -7,6 +7,231 @@ use axum::{
 };
 use tower::ServiceExt;
 
+#[test]
+fn historical_import_requires_a_personal_non_program_session() -> anyhow::Result<()> {
+    use axum::response::IntoResponse;
+    use rox_authorization_core::models::{CredentialOrigin, RoxUserAuthentication};
+    use rox_user_id::user_id::RoxUserIdStr;
+
+    let mut user = RoxUserAuthentication {
+        origin: CredentialOrigin::Session,
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: RoxUserIdStr::parse_from_str("macro|user@example.com")?,
+        user_context: Default::default(),
+    };
+    let mut headers = axum::http::HeaderMap::new();
+    assert!(super::email::imports::require_owner_session(&user, &headers).is_ok());
+    for origin in [
+        CredentialOrigin::UserApiKey,
+        CredentialOrigin::RoxApiJwt,
+        CredentialOrigin::ScopedMacroApiJwt,
+        CredentialOrigin::Internal,
+        CredentialOrigin::Bot,
+        CredentialOrigin::Harness,
+    ] {
+        user.origin = origin;
+        assert_eq!(
+            IntoResponse::into_response(
+                super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+            )
+            .status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+    user.origin = CredentialOrigin::Session;
+    user.agent_id = Some(uuid::Uuid::now_v7().to_string().parse()?);
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    user.agent_id = None;
+    user.routine_id = Some(uuid::Uuid::now_v7());
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    user.routine_id = None;
+    user.artifact_id = Some(uuid::Uuid::now_v7());
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    user.artifact_id = None;
+    headers.insert("x-macro-code-execution", "true".parse()?);
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn historical_import_extractor_failures_keep_the_bounded_json_contract() -> anyhow::Result<()>
+{
+    use super::email::imports::{ImportApiError, ListImportsQuery};
+    use axum::{
+        Json,
+        body::Bytes,
+        extract::{
+            DefaultBodyLimit, Path, Query,
+            rejection::{BytesRejection, JsonRejection, PathRejection, QueryRejection},
+        },
+        http::Method,
+        routing::{post, put},
+    };
+    use email_core::mail_import::models::ImportControl;
+    use pagination_types::Base64Str;
+
+    async fn json_body(
+        body: Result<Json<ImportControl>, JsonRejection>,
+    ) -> Result<(), ImportApiError> {
+        let _ = body?;
+        Ok(())
+    }
+    async fn path(path: Result<Path<uuid::Uuid>, PathRejection>) -> Result<(), ImportApiError> {
+        let _ = path?;
+        Ok(())
+    }
+    async fn bytes(body: Result<Bytes, BytesRejection>) -> Result<(), ImportApiError> {
+        let _ = body?;
+        Ok(())
+    }
+    async fn query(
+        query: Result<Query<ListImportsQuery>, QueryRejection>,
+    ) -> Result<(), ImportApiError> {
+        let Query(query) = query?;
+        let _ = query.into_cursor()?;
+        Ok(())
+    }
+    let app = Router::new()
+        .route("/control", post(json_body).layer(DefaultBodyLimit::max(64)))
+        .route("/job/{id}", get(path))
+        .route("/upload", put(bytes).layer(DefaultBodyLimit::max(4)))
+        .route("/imports", get(query));
+    let mut cases = vec![
+        (
+            Method::POST,
+            "/control",
+            Some("application/json"),
+            b"{".to_vec(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::POST,
+            "/control",
+            Some("application/json"),
+            br#"{"action":"do-not-reflect"}"#.to_vec(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::POST,
+            "/control",
+            None,
+            br#"{"action":"start"}"#.to_vec(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::POST,
+            "/control",
+            Some("application/json"),
+            vec![b' '; 65],
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "too_large",
+        ),
+        (
+            Method::GET,
+            "/job/not-a-uuid",
+            None,
+            Vec::new(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::PUT,
+            "/upload",
+            Some("application/octet-stream"),
+            vec![0; 5],
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "too_large",
+        ),
+        (
+            Method::GET,
+            "/imports?cursor=do-not-reflect&cursor=again",
+            None,
+            Vec::new(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+        (
+            Method::GET,
+            "/imports?unexpected=do-not-reflect",
+            None,
+            Vec::new(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        ),
+    ];
+    let invalid_values = [
+        serde_json::json!({"id": "not-a-uuid", "created_at": "2020-01-01T00:00:00Z"}),
+        serde_json::json!({"id": "01900000-0000-7000-8000-000000000001", "created_at": "not-a-date"}),
+        serde_json::json!({"id": "01900000-0000-7000-8000-000000000001", "created_at": "2020-01-01T00:00:00.1234567Z"}),
+        serde_json::json!({"id": "01900000-0000-7000-8000-000000000001", "created_at": "2020-01-01T00:00:00.0000000001Z"}),
+        serde_json::json!({"id": "01900000-0000-7000-8000-000000000001", "created_at": "2020-01-01T00:00:00Z", "unexpected": "do-not-reflect"}),
+    ];
+    let cursor_paths: Vec<_> = ["do-not-reflect".to_owned(), "a".repeat(513)]
+        .into_iter()
+        .chain(invalid_values.map(|value| Base64Str::encode_json(value).type_erase()))
+        .map(|cursor| format!("/imports?cursor={}", urlencoding::encode(&cursor)))
+        .collect();
+    cases.extend(cursor_paths.iter().map(|path| {
+        (
+            Method::GET,
+            path.as_str(),
+            None,
+            Vec::new(),
+            StatusCode::BAD_REQUEST,
+            "invalid",
+        )
+    }));
+    for (method, path, content_type, body, status, code) in cases {
+        let mut request = Request::builder().method(method).uri(path);
+        if let Some(content_type) = content_type {
+            request = request.header("content-type", content_type);
+        }
+        let response = app.clone().oneshot(request.body(Body::from(body))?).await?;
+        assert_eq!(response.status(), status);
+        assert_eq!(response.headers()["content-type"], "application/json");
+        let body = axum::body::to_bytes(response.into_body(), 1024).await?;
+        let json: serde_json::Value = serde_json::from_slice(&body)?;
+        assert_eq!(json["code"], code);
+        assert!(
+            json["message"]
+                .as_str()
+                .is_some_and(|text| text.len() <= 128)
+        );
+        assert!(!String::from_utf8_lossy(&body).contains("do-not-reflect"));
+    }
+    Ok(())
+}
+
 async fn ok() -> &'static str {
     "ok"
 }

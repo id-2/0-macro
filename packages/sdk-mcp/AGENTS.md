@@ -37,3 +37,14 @@ tag changes the snapshots: review the diff, then `bunx vitest run -u`.
   renamed or merged by `GROUP_NAMES`; the leftover `core` group stays empty.
 - TSDoc serves code mode and these tools: no steering (`preferred`), no
   comparing Macro with other apps. `macro.*` refs are rewritten, `{@link}` dropped.
+
+## Capability index
+
+Run `bun run capabilities` for a report or pass an SDK name for source.
+Keep source-bearing reports and [graph snapshots](../../docs/architecture/mcp-surfaces.md#definition-store) private.
+Use `bun run integrations` to join local OpenAPI adapter plans to SDK evidence.
+
+Run `bun run effects` for the [effect registry](../../docs/architecture/mcp-surfaces.md#effect-registry).
+Run `bun run proposals` for review candidates. Never authorize from proposals.
+Recheck helpers and handlers before adding or updating a fingerprint.
+Use `bun run policy` for [shadow decisions](../../docs/architecture/mcp-surfaces.md#shadow-policy).

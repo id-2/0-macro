@@ -1,16 +1,6 @@
 /**
- * Read the SDK's declarations and write the MCP operation catalog
- * (`src/generated/catalog.ts`): one operation per public method of every
- * namespace under `Macro` and every handle class, with parameter schemas
- * from its TypeScript types and the hint class from its TSDoc tags.
- *
- * Usage: bun scripts/generate.ts
- *
- * The output is never committed; the tool-list snapshots in
- * `src/__snapshots__/` are what review sees. Generation fails on an untagged method, a method with two hint classes, a
- * parameter type MCP's JSON can't carry, or a class with tagged methods that
- * no operation can address; `@mcp-exclude <reason>` opts a method or a whole
- * class out.
+ * Generate MCP operations from SDK declarations and TSDoc tags.
+ * Only tool-list snapshots are committed. See AGENTS.md for tag requirements.
  */
 
 import { dirname, relative } from 'node:path';
@@ -28,6 +18,8 @@ import type {
   Schema,
 } from '../src/catalog';
 import { buildTools } from '../src/tools';
+import { capabilityIndex } from './capabilities';
+import { attachEffects, policyReport } from './policy';
 
 const sdkRoot = fileURLToPath(new URL('../../sdk/', import.meta.url));
 const outputPath = fileURLToPath(
@@ -56,7 +48,20 @@ const OPAQUE_TYPES = new Set([
   'WeakMap',
 ]);
 
-const program = ts.createProgram([`${sdkRoot}src/macro.ts`], {
+const command = process.argv[2];
+const symbols =
+  command === 'snapshot' || command === 'verify'
+    ? new Map<string, ts.Node>()
+    : undefined;
+const roots = [`${sdkRoot}src/macro.ts`];
+if (symbols)
+  roots.push(
+    ...ts.sys.readDirectory(sdkRoot, ['.ts'], undefined, [
+      'tests/**/*.test.ts',
+      'src/**/*.test.ts',
+    ])
+  );
+const program = ts.createProgram(roots, {
   strict: true,
   target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.ESNext,
@@ -676,6 +681,7 @@ function groupOf(declaration: ts.ClassDeclaration) {
 }
 
 const operations: Operation[] = [];
+const declarations = new Map<string, ts.MethodDeclaration>();
 const reached = new Set<ts.ClassDeclaration>();
 const RESERVED_INPUTS = new Set(['op', 'maxItems']);
 
@@ -753,6 +759,7 @@ function addOperations(
     }
 
     const symbol = checker.getSymbolAtLocation(method.name);
+    declarations.set(name, method);
     operations.push({
       name,
       group,
@@ -917,8 +924,47 @@ const catalog: Catalog = {
 };
 
 // Both groupings must name every tool uniquely.
-buildTools(catalog, 'entity');
-buildTools(catalog, 'method');
+const entities = buildTools(catalog, 'entity');
+const methods = buildTools(catalog, 'method');
+
+const REPORT_CAPABILITIES = command === '--capabilities';
+const REPORT_PROPOSALS = command === '--proposals';
+const REPORT_EFFECTS = command === '--effects';
+if ((REPORT_CAPABILITIES || REPORT_PROPOSALS) && process.argv.length > 4)
+  throw new Error('Expected at most one operation name');
+if (!REPORT_CAPABILITIES && program.getSyntacticDiagnostics().length)
+  throw new Error('Cannot inspect SDK effects for invalid TypeScript syntax');
+const SDK_INDEX = capabilityIndex(
+  sdkRoot,
+  checker,
+  declarations,
+  entities,
+  methods,
+  {
+    selected: REPORT_CAPABILITIES ? process.argv[3] : undefined,
+    branchEvidence: REPORT_PROPOSALS || command === '--integrations',
+    symbols,
+    sdkOnly: !REPORT_CAPABILITIES && !REPORT_EFFECTS && command !== '--profile',
+  }
+);
+async function printReport(report: unknown): Promise<never> {
+  await Bun.write(Bun.stdout, JSON.stringify(report, null, 2) + '\n');
+  process.exit(process.exitCode ?? 0);
+}
+const reporting = REPORT_PROPOSALS || REPORT_EFFECTS || REPORT_CAPABILITIES;
+if (symbols || reporting || command === '--integrations') {
+  const { report } = await import('./reports');
+  await printReport(report(sdkRoot, program, SDK_INDEX, symbols));
+}
+
+attachEffects(operations, SDK_INDEX);
+if (command === '--profile') {
+  const { profileReport } = await import('./profile');
+  await printReport(profileReport(sdkRoot, SDK_INDEX, operations));
+}
+if (command === '--policy')
+  await printReport(policyReport(operations, process.argv.slice(3)));
+if (command !== undefined) throw new Error(`Unknown command ${command}`);
 
 const imports = [...handleDeclarations]
   .sort(([left], [right]) => left.localeCompare(right))
