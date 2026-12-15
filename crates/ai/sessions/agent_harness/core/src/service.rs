@@ -17,6 +17,7 @@
 mod test;
 
 mod admission;
+pub use admission::{BackgroundPayerGate, SponsoredPayer};
 mod deliver;
 mod external_replies;
 mod fanout;
@@ -137,6 +138,11 @@ struct AgentHarnessInner<
     sessions: Sessions,
     /// The only admission for session work: agent key, else allowance.
     funding: agent_api_keys_core::SessionFunding,
+    /// Verifies background (routine/scheduled) turns against confirmed
+    /// sponsorship plus the active membership generation (R25, R26).
+    /// `None` keeps the legacy owner admission; production composition must
+    /// set a real gate so paid background sends never fall back to the owner.
+    background_gate: Option<std::sync::Arc<dyn crate::service::admission::BackgroundPayerGate>>,
     /// Running slots for sessions in teammates' chains, held to a number per teammate.
     fanout: Arc<dyn crate::fanout::FanoutSlots>,
     containers: Containers,
@@ -373,6 +379,7 @@ where
             inner: Arc::new(AgentHarnessInner {
                 sessions,
                 funding: agent_api_keys_core::SessionFunding::unconfigured(),
+                background_gate: None,
                 // Until the host sets the slot store, a session that might
                 // be held fails instead of running uncapped. Tests start
                 // with no teammates.
@@ -697,6 +704,20 @@ where
         Arc::get_mut(&mut self.inner)
             .expect("configure session funding before sharing the harness")
             .funding = funding;
+        self
+    }
+
+    /// Verify background (routine/scheduled) turns against confirmed
+    /// sponsorship plus the active membership generation before queue start
+    /// and before each new paid send (R25, R26). Without it, background
+    /// turns keep the legacy owner admission.
+    pub fn with_background_gate(
+        mut self,
+        gate: std::sync::Arc<dyn crate::service::admission::BackgroundPayerGate>,
+    ) -> Self {
+        Arc::get_mut(&mut self.inner)
+            .expect("configure the background gate before sharing the harness")
+            .background_gate = Some(gate);
         self
     }
 

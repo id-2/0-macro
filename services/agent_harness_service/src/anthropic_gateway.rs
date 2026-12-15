@@ -30,7 +30,7 @@ use futures::StreamExt;
 use tracing::{Instrument, Span, field::Empty};
 use {
     agent_session_core::credentials::authenticate_session, agent_session_core::model::AgentSession,
-    agent_session_core::ports::AgentSessionRepo,
+    agent_session_core::model::PrompterKind, agent_session_core::ports::AgentSessionRepo,
 };
 use {ai_billing_core::AiAdmissionError, ai_billing_core::AiAdmissionService};
 use {ai_usage_core::AiFeature, ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};
@@ -385,7 +385,8 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
     let mut wake_stamp = None;
     let (owner, entity) = if parts.extensions.get::<BrainRoute>().is_some() {
         let brains = state.brains.as_ref().ok_or(Rejection::NOT_CONFIGURED)?;
-        let brain = authenticate_brain(brains.authenticator.as_ref(), &parts.headers).await?;
+        let (brain, identity) =
+            authenticate_brain(brains.authenticator.as_ref(), &parts.headers).await?;
         span.record(
             "agent.user.id",
             agent_credentials::telemetry_id(brain.user_id.as_ref()),
@@ -405,17 +406,52 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
                 team_id: brain.team_id,
             });
         }
-        // An agent's model calls are its creator's AI usage, kept per agent.
-        (brain.payer, None)
+        // R24/R25: bill whoever the run proved sent this turn — the manual
+        // initiator when proven, else the consented background sponsor —
+        // kept per agent. Sponsorship terms and the active membership
+        // generation ride the span for audit. No shared-key fallback: an
+        // unknown key is refused before this point, and a missing server
+        // key refuses every request below.
+        let payer = identity
+            .as_ref()
+            .map(|identity| identity.executive_payer(&brain.payer).clone())
+            .unwrap_or_else(|| brain.payer.clone());
+        if let Some(terms) = identity.as_ref().and_then(|identity| identity.terms_version) {
+            span.record("sponsorship.terms_version", terms);
+        }
+        if let Some(generation) = identity
+            .as_ref()
+            .and_then(|identity| identity.membership_generation)
+        {
+            span.record("sponsorship.membership_generation", generation);
+        }
+        (payer, None)
     } else {
         let session = authenticate(state.sessions.as_ref(), &parts.headers).await?;
         span.record("agent.session.id", tracing::field::display(session.id));
         span.record("agent.bot.id", tracing::field::display(session.bot_id));
         span.record("agent.harness", session.harness.as_str());
-        let owner = session
+        let session_owner = session
             .owner_user()
             .map_err(|_| Rejection::permission("this session's owner cannot spend Macro credits"))?
             .clone();
+        // R24: bill the verified turn initiator when the harness recorded
+        // one for this turn (a collaborator driving someone else's session,
+        // or a bot acting for them), else the session owner. The harness
+        // already admitted this turn under the same identity at dispatch;
+        // this is the atomic per-request check before the paid send.
+        let owner = state
+            .sessions
+            .turn_prompter(session.id)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|prompter| {
+                (prompter.kind == PrompterKind::User)
+                    .then(|| prompter.user)
+                    .flatten()
+            })
+            .unwrap_or(session_owner);
         // The sandboxed coder runs in a sandbox Macro provisions, on Macro
         // credits. Otherwise the computer is the gate: the rollout limits
         // selling computers, not using them, so a teammate outside it, or
@@ -606,11 +642,11 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
 async fn authenticate_brain(
     brains: &dyn brain::BrainAuthenticator,
     headers: &HeaderMap,
-) -> Result<brain::BrainCaller, Rejection> {
+) -> Result<(brain::BrainCaller, Option<brain::BrainExecutionIdentity>), Rejection> {
     let bearer = headers
         .typed_get::<Authorization<Bearer>>()
         .ok_or(Rejection::BRAIN_UNAUTHENTICATED)?;
-    brains
+    let caller = brains
         .authenticate(bearer.token())
         .await
         .map_err(|error| match error {
@@ -620,7 +656,11 @@ async fn authenticate_brain(
                 Rejection::UPSTREAM_UNREACHABLE
             }
         })?
-        .ok_or(Rejection::BRAIN_UNAUTHENTICATED)
+        .ok_or(Rejection::BRAIN_UNAUTHENTICATED)?;
+    // A bare key proves the agent, never who sent the turn: only a
+    // scheduler-provided binding yields an initiator or sponsorship terms.
+    let identity = brains.execution_identity(&caller).await;
+    Ok((caller, identity))
 }
 
 pub(crate) type UpstreamChunks =

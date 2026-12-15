@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"User\" (id, email, rox_user_id)\n           SELECT $1, $1, id FROM rox_user WHERE email = $1 ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "50414a5ee7608aa4dca1662f7dc9e83f792093173e6340fe4caf341cb4d703ce"
+}
