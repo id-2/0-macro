@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT invitation_id FROM owner_invitations\n         WHERE team_id=$1 AND state='pending' ORDER BY invitation_id FOR UPDATE NOWAIT",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "invitation_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9dbf086555d11bc50f6e3e34bd1eca1e84eb4c1756c2d1d7ce5bbdf2ddcd81e4"
+}

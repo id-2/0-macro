@@ -265,6 +265,16 @@ pub struct CoreKeyView {
     pub limits: Option<RoxKeyLimits>,
 }
 
+impl CoreKeyView {
+    /// True when Core already reports the key as revoked, by status or timestamp.
+    ///
+    /// Revocation is irreversible, so bulk revocation skips revoked keys instead
+    /// of re-revoking them.
+    pub fn is_revoked(&self) -> bool {
+        self.status == Some(RoxKeyStatus::Revoked) || self.revoked_at.is_some()
+    }
+}
+
 /// Safe public metadata for a Rox inference key. Never contains the secret or hash.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -704,6 +714,25 @@ pub trait InferenceKeyBackend: Send + Sync {
         account_id: Uuid,
         key_id: &str,
     ) -> Result<CoreKeyView, InferenceKeyError>;
+
+    /// List every key for the account and revoke each non-revoked one.
+    ///
+    /// Core's per-key response is the confirmation; revocation is irreversible.
+    /// Already-revoked keys are skipped. Fails fast on the first error so a
+    /// partial revocation stays visible to the caller instead of being hidden.
+    async fn revoke_all_for_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<CoreKeyView>, InferenceKeyError> {
+        let mut revoked = Vec::new();
+        for key in self.list_keys(account_id).await? {
+            if key.is_revoked() {
+                continue;
+            }
+            revoked.push(self.revoke_key(account_id, &key.id).await?);
+        }
+        Ok(revoked)
+    }
 }
 
 /// HTTP client implementing [`InferenceKeyBackend`] against OmniRoute Core (`rox-api.ts`).
@@ -1318,6 +1347,23 @@ where
 
         let revoked = self.backend.revoke_key(account_id, key_id).await?;
         Ok(InferenceKeyMetadata::from(revoked))
+    }
+
+    /// Revoke every active personal inference key for an account during teardown.
+    ///
+    /// Takes the raw `account_id` instead of an [`InferenceKeyCaller`] because it
+    /// runs from server-side deletion flows (self-delete, erasure) where no human
+    /// session exists. Lists keys via Core and revokes each non-revoked one;
+    /// Core's per-key response is the confirmation. Revocation is irreversible.
+    pub async fn revoke_all_for_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<InferenceKeyMetadata>, InferenceKeyError> {
+        let revoked = self.backend.revoke_all_for_account(account_id).await?;
+        Ok(revoked
+            .into_iter()
+            .map(InferenceKeyMetadata::from)
+            .collect())
     }
 
     /// Compute an explicit cost & policy preview before running a paid inference connection test.
@@ -2212,5 +2258,78 @@ mod tests {
         assert!(!formatted.contains(&secret));
         assert!(formatted.contains("[REDACTED]"));
         assert_eq!(claimed.expose_plaintext_once(), secret);
+    }
+
+    #[tokio::test]
+    async fn u8_revoke_all_for_account_revokes_only_active_keys() {
+        let server = MockServer::start().await;
+        let mock = MockCoreResponder::new(CORE_TOKEN);
+        mock.mount_on(&server).await;
+
+        let client = OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
+            .expect("build core client");
+        let service = InferenceKeyService::new(client);
+
+        let account_id = Uuid::now_v7();
+        let caller = InferenceKeyCaller::account_holder(account_id);
+
+        let default_op = service
+            .ensure_default_key(
+                &caller,
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-u8-revoke-all-default".to_owned(),
+                    name: Some("default".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("default key");
+        let default_id = default_op.key_id.expect("default key id");
+
+        let custom_op = service
+            .create_key(
+                &caller,
+                CreateInferenceKeyRequest {
+                    operation_id: "op-u8-revoke-all-custom".to_owned(),
+                    slot: None,
+                    name: Some("laptop".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("custom key");
+        let custom_id = custom_op.key_id.expect("custom key id");
+
+        // One key revoked beforehand stays revoked and is skipped by bulk revocation.
+        service
+            .revoke_key(&caller, &custom_id)
+            .await
+            .expect("pre-revoke custom key");
+        assert!(!mock.is_key_active(&custom_id));
+
+        let revoked = service
+            .revoke_all_for_account(account_id)
+            .await
+            .expect("bulk revoke");
+        assert_eq!(revoked.len(), 1);
+        assert_eq!(revoked[0].id, default_id);
+        assert_eq!(revoked[0].status, RoxKeyStatus::Revoked);
+        assert!(!mock.is_key_active(&default_id));
+
+        // A second bulk pass finds nothing active and revokes nothing.
+        let again = service
+            .revoke_all_for_account(account_id)
+            .await
+            .expect("idempotent bulk revoke");
+        assert!(again.is_empty());
+
+        // An account with no keys revokes nothing.
+        let empty = service
+            .revoke_all_for_account(Uuid::now_v7())
+            .await
+            .expect("empty bulk revoke");
+        assert!(empty.is_empty());
     }
 }

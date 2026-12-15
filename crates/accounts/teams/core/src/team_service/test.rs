@@ -11,8 +11,6 @@ use entity_access_core::models::{
     AdminTeamRole, EntityAccessReceipt, EntityType, MemberTeamRole, OwnerTeamRole,
     RequiredPermission,
 };
-use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventBroker};
-use rox_user_id::{email::Email, lowercased::Lowercase, user_id::RoxUserIdStr};
 use notification_core::{
     models::{Notification, NotificationResult, request::SendNotificationRequest},
     service::{NotificationIngress, SendNotificationError},
@@ -21,6 +19,8 @@ use roles_and_permissions_core::{
     model::{PermissionId, RoleId, UserRolesAndPermissionsError},
     port::UserRolesAndPermissionsService,
 };
+use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventBroker};
+use rox_user_id::{email::Email, lowercased::Lowercase, user_id::RoxUserIdStr};
 use team_id::TeamId;
 
 use super::invite_reminders::{InviteReminderReport, InviteReminderSender};
@@ -321,8 +321,18 @@ impl MockTeamRepository {
 impl crate::join_notification::TeamJoinOutbox for MockTeamRepository {
     async fn claim(
         &self,
+        _: bool,
     ) -> Result<Vec<crate::join_notification::LeasedTeamJoinNotification>, TeamError> {
         panic!("the test drives the delivery of a claimed notification directly");
+    }
+
+    async fn can_resume(
+        &self,
+        claimed: &crate::join_notification::LeasedTeamJoinNotification,
+    ) -> Result<bool, TeamError> {
+        Ok(self.join_notifications.lock().unwrap().iter().any(|join| {
+            join.id == claimed.join.id && !join.confirmed && join.recovery.is_some()
+        }))
     }
 
     async fn park_unconfirmed(
@@ -1139,6 +1149,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for MockTeamRepository {
             .add_user_to_team_result
             .clone()
             .map(|member| AddedTeamMember {
+                admission_id: uuid::Uuid::now_v7(),
                 member,
                 seat_included: seat_included || self.joiner_is_agent,
             });
@@ -1313,6 +1324,10 @@ impl MockCustomerRepository {
 
 impl CustomerRepository<stripe_sdk_types::StripeSdk> for MockCustomerRepository {
     type TeamBillingGuard = tokio::sync::OwnedMutexGuard<()>;
+    type MemberAdmissionGuard = ();
+    async fn lock_member_admission(&self, _: &RoxUserIdStr<'_>) -> Result<(), CustomerError> {
+        Ok(())
+    }
 
     async fn lock_team_billing(
         &self,
@@ -2049,9 +2064,7 @@ fn make_invite(email: &str, invite_id: uuid::Uuid, team_id: uuid::Uuid) -> TeamI
 fn make_team_member(team_id: uuid::Uuid, user_id: &str, role: TeamRole) -> TeamMember<'static> {
     TeamMember {
         team_id,
-        user_id: RoxUserIdStr::parse_from_str(user_id)
-            .unwrap()
-            .into_owned(),
+        user_id: RoxUserIdStr::parse_from_str(user_id).unwrap().into_owned(),
         role,
         plan: SeatPlan::Premium,
     }
@@ -2075,6 +2088,7 @@ fn make_accepted_invite(
     user_id: &RoxUserIdStr<'_>,
 ) -> AcceptedTeamInvite<'static> {
     AcceptedTeamInvite {
+        admission_id: uuid::Uuid::now_v7(),
         member: TeamMember {
             team_id,
             user_id: user_id.clone().into_owned(),
@@ -8944,10 +8958,7 @@ async fn try_join_team_by_domain_free_team_adds_sixth_member_without_billing_or_
 
 /// A domain auto-join into a legacy team (no team subscription, not marked
 /// paying) whose owner has a Stripe customer, so joining backfills.
-fn legacy_team_domain_join(
-    team_id: uuid::Uuid,
-    user_id: &RoxUserIdStr<'_>,
-) -> MockTeamRepository {
+fn legacy_team_domain_join(team_id: uuid::Uuid, user_id: &RoxUserIdStr<'_>) -> MockTeamRepository {
     let owner_id = RoxUserIdStr::parse_from_str("macro|owner@example.com").unwrap();
     let member = TeamMember {
         team_id,

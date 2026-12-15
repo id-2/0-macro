@@ -794,7 +794,6 @@ jobs:
     if: needs.start.outputs.run == 'true' && needs.start.outputs.sdk == 'true'
     name: SDK
     uses: ./.github/workflows/sdk-check.yml
-    secrets: inherit
   observability-aws:
     needs:
       - start

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT plan_tier AS \"plan_tier!\" FROM owner_effective_entitlement($1, now())",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "plan_tier!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d309bd62678de8be2c08c94645e0da59bc8448bc6b55cf0e038b70512497940e"
+}

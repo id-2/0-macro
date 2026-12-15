@@ -467,7 +467,7 @@ export function Account() {
       <SettingsRow
         class="px-5"
         label="Delete account"
-        description="Permanently delete your account and all associated data."
+        description="Delete your account. Access ends immediately; an owner can restore it within 30 days after verifying your identity."
       >
         <Button
           variant="danger"
@@ -641,11 +641,15 @@ function IrreversibleWarning() {
       <WarningIcon class="size-5 shrink-0 text-failure" />
       <div class="flex flex-col gap-1">
         <span class="font-semibold text-failure">
-          This is permanent and irreversible.
+          Deletion ends access immediately.
         </span>
         <span class="text-ink">
-          Your account and everything in it, including your documents, messages,
-          files, and settings, will be deleted and cannot be recovered.
+          Your sessions are closed, running tasks stop, and API keys and
+          spending consents are revoked. They cannot be restored, even if the
+          account is recovered. An owner can restore your account after
+          verifying your identity within 30 days. Shared data is transferred or
+          kept where storage is required; personal data is erased after 30
+          days.
         </span>
       </div>
     </div>

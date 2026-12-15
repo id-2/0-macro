@@ -1006,7 +1006,7 @@ export type CalendarMutationErrorCode = 'not_found' | 'occurrence_not_found' | '
 /**
  * Provider selected from the persisted calendar account and email binding.
  */
-export type CalendarProvider = 'google' | 'outlook';
+export type CalendarProvider = 'google' | 'outlook' | 'rox';
 
 /**
  * Edits laid over the saved event in its replacement, as an event update

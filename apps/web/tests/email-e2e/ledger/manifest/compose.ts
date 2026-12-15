@@ -1185,7 +1185,7 @@ export const compose = {
       surface: 'SC-21',
       fn: ['F-014'],
       action: 'start connecting an inbox from the banner',
-      trigger: 'banner button Connect Gmail',
+      trigger: 'banner button Connect email',
       source: ['src/lib/core/component/EmailPermissionsBanner.tsx'],
     },
     {
@@ -1626,7 +1626,7 @@ export const compose = {
       id: 'STC-110',
       surface: 'SC-21',
       fn: ['F-014'],
-      state: 'No email account connected. (button Connect Gmail)',
+      state: 'No email account connected. (button Connect email)',
       trigger: 'inbox list failed to load, or the user has no inbox',
       source: [
         'src/lib/core/component/EmailPermissionsBanner.tsx',

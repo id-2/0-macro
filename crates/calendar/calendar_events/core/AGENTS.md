@@ -18,4 +18,4 @@ The domain: models, ports and services. No I/O. Family guide: [`calendar_events`
 - `models`: Domain models.
 - `mutations`: User-initiated calendar mutation policy.
 - `ports`: Domain ports.
-- also: `reminder_dispatch`, `replacement`, `service`, `providers`, `outlook`, `team`, `team_availability`, `time_zone`
+- also: `reminder_dispatch`, `replacement`, `service`, `sharing`, `providers`, `outlook`, `team`, `team_availability`, `time_zone`

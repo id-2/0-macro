@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import os
 import re
 import signal
 import sys
@@ -27,6 +28,7 @@ from .security import (
 )
 from .slack_client import SlackClient, SlackSocketListener
 from .state import AutomationStore, TaskRecord
+from .upstash import UpstashStatus
 from .worker import WorktreeWorker
 
 LOG = logging.getLogger("rox_automation.server")
@@ -615,10 +617,19 @@ def make_http_handler(orch: Orchestrator) -> type[BaseHTTPRequestHandler]:
 def run_server() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     cfg = Config.from_env()
+    status = UpstashStatus.from_env(os.environ)
     orch = Orchestrator(cfg)
-    orch.start_background_loops()
-
     httpd = ThreadingHTTPServer((cfg.host, cfg.port), make_http_handler(orch))
+    orch.start_background_loops()
+    publisher = None
+    if status is not None:
+        publisher = threading.Thread(
+            target=status.run,
+            args=(orch.store, cfg.pause_autonomous_dispatch, orch.stop_event),
+            name="automation-status",
+            daemon=True,
+        )
+        publisher.start()
 
     def _shutdown(signum: int, _frame: Any) -> None:
         LOG.info("Received signal %s; shutting down", signum)
@@ -631,6 +642,12 @@ def run_server() -> None:
     try:
         httpd.serve_forever()
     finally:
+        orch.stop_event.set()
+        if publisher is not None:
+            # DNS resolution can outlast the HTTP socket timeout.
+            publisher.join(timeout=5)
+            if publisher.is_alive():
+                LOG.warning("Status publisher exceeded the shutdown deadline")
         orch.store.close()
 
 

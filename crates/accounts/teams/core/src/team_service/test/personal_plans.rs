@@ -201,7 +201,7 @@ async fn an_outbox_failure_rolls_back_before_ending_the_personal_plan() {
 }
 
 #[tokio::test]
-async fn an_outbox_confirmation_failure_keeps_the_admitted_membership_and_pending_record() {
+async fn the_worker_recovers_an_admitted_member_after_confirmation_failure() {
     let team_id = uuid::Uuid::from_u128(9107);
     let invite_id = uuid::Uuid::from_u128(91070);
     let mut repo = joining(team_id, invite_id, true);
@@ -210,7 +210,8 @@ async fn an_outbox_confirmation_failure_keeps_the_admitted_membership_and_pendin
     let notifications = repo.join_notifications.clone();
     let customer = paying_for_pro();
     let personal = customer.personal_subscriptions.clone();
-    let service = service(
+    let ended = customer.ended_personal_calls.clone();
+    let mut service = service(
         repo,
         customer,
         MockUserRolesAndPermissionsService::default(),
@@ -221,9 +222,33 @@ async fn an_outbox_confirmation_failure_keeps_the_admitted_membership_and_pendin
 
     assert_eq!(*rollbacks.lock().unwrap(), 0);
     assert!(personal.lock().unwrap().is_empty());
-    let notifications = notifications.lock().unwrap();
-    assert_eq!(notifications.len(), 1);
-    assert!(!notifications[0].confirmed);
+    let held = {
+        let notifications = notifications.lock().unwrap();
+        assert_eq!(notifications.len(), 1);
+        notifications[0].clone()
+    };
+    assert!(!held.confirmed);
+    assert!(matches!(&held.recovery,
+        Some(crate::join_notification::AdmissionRecovery::EndPersonalPlan(customer)) if customer == "cus_joiner"
+    ));
+
+    let claim = || crate::join_notification::LeasedTeamJoinNotification {
+        join: held.clone(),
+        lease_id: uuid::Uuid::now_v7(),
+        created_at: chrono::Utc::now() - chrono::Duration::days(2),
+    };
+    service.team_repository.fail_join_notification_confirmation = false;
+    service.team_repository.stripe_customer_id = Some("cus_other".parse().unwrap());
+    assert!(service.deliver_join_notification(claim()).await.is_err());
+    assert_eq!(*ended.lock().unwrap(), ["cus_joiner"]);
+    assert!(!notifications.lock().unwrap()[0].confirmed);
+
+    service.team_repository.stripe_customer_id = Some("cus_joiner".parse().unwrap());
+    service.deliver_join_notification(claim()).await.unwrap();
+    let ready = notifications.lock().unwrap()[0].clone();
+    assert_eq!(ready.id, held.id);
+    assert!(ready.confirmed);
+    assert_eq!(*rollbacks.lock().unwrap(), 0);
 }
 
 #[tokio::test]
@@ -263,6 +288,7 @@ async fn the_relay_waits_for_explicit_confirmation_and_keeps_the_id_on_retry() {
         member_id: joiner(),
         method: TeamMemberJoinMethod::DomainAutoJoin,
         confirmed: false,
+        recovery: None,
         traceparent: None,
     };
     repo.record_member_join(&join).await.unwrap();

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT entity_id FROM suggestion_target WHERE suggestion_id = $1 AND role = 'produced'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "entity_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "69a97e7b99d1977259534ed18ca18c9ad8fb033bc24b9ea8f64d8dfc9921459f"
+}

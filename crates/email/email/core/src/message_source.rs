@@ -1,5 +1,5 @@
 //! Authorized reads of a message's original RFC 822 source, for `.eml` download.
-//! Access matches attachment reads; the owner mailbox supplies provider credentials.
+//! Access matches attachment reads; originals come from object storage or the owner provider.
 use super::{draft_attachments::AttachmentError, mailbox::MailboxKey, ports::EmailUserRepo};
 use email_types::service::link::Link;
 use entity_access_core::{models::ViewAccessLevel, ports::EntityAccessService};
@@ -10,12 +10,21 @@ use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct MessageSourceRecord {
+    /// An independently stored original, available after its source disconnects.
+    pub blob: Option<StoredMessageSource>,
     pub message_id: Uuid,
     pub thread_id: Uuid,
     pub message_provider_id: String,
     pub subject: Option<String>,
     pub link: Link,
     pub mailbox: MailboxKey,
+}
+
+#[derive(Clone)]
+pub struct StoredMessageSource {
+    pub key: String,
+    pub sha256: String,
+    pub size: i64,
 }
 
 /// A message's original bytes with the file name they download under.
@@ -25,7 +34,7 @@ pub struct MessageSource {
 }
 
 pub trait MessageSourceRepository: EmailUserRepo {
-    /// The provider-backed record of a synced, non-draft message.
+    /// The stored-source or provider record of a non-draft message.
     fn message_source_record(
         &self,
         id: Uuid,

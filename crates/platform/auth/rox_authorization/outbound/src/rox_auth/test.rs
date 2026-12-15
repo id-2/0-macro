@@ -36,6 +36,7 @@ fn access_token(
         rox_user_id: ROX_USER_ID.to_string(),
         rox_organization_id: organization_id,
         root_rox_id: root_rox_id.map(str::to_string),
+        access_generation: None,
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("fusionauth".to_string());

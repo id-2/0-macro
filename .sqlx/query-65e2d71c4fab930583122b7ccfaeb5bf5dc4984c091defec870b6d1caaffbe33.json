@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scheduled_action_code_upgrade SET updated_at = now() - interval '1 hour' WHERE to_sdk = '0.3.0+new'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "65e2d71c4fab930583122b7ccfaeb5bf5dc4984c091defec870b6d1caaffbe33"
+}

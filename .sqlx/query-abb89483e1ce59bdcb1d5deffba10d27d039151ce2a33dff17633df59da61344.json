@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH checkpoints AS (\n            SELECT a.id, unnest($1::timestamptz[]) AS instant\n            FROM (\n                SELECT id FROM accounts WHERE $2::uuid IS NULL OR id=$2\n                LIMIT (($3::bigint-1)/nullif(cardinality($1::timestamptz[]),0)+1)\n            ) a\n            UNION\n            SELECT m.account_id, d.instant FROM owner_plan_assignments m\n            CROSS JOIN LATERAL (VALUES (greatest(m.starts_at,m.created_at)),(m.ends_at)) d(instant)\n            WHERE $2 IS NULL AND m.revoked_at IS NULL AND d.instant > ($1::timestamptz[])[1]\n        )\n        SELECT * FROM (\n        SELECT c.instant AS \"instant!\", a.id AS \"id!\", a.created_at AS \"created_at!\", a.status='active' AS \"active!\",\n            l.rox_user_id AS \"user_id?\", coalesce(l.is_primary,false) AS \"is_primary!\",\n            coalesce(u.\"isAgent\",false) AS \"agent!\", t.id AS \"team_id?\",\n            e.plan_tier AS \"plan!\",e.subscribed AS \"subscribed!\",e.source AS \"source!\",e.expires_at AS \"expires_at?\"\n        FROM checkpoints c JOIN accounts a ON a.id=c.id\n        JOIN LATERAL owner_effective_entitlement(a.id,c.instant) e ON true\n        LEFT JOIN LATERAL (\n            SELECT l.user_profile_id,l.rox_user_id,l.is_primary FROM account_user_links l\n            WHERE l.account_id=a.id AND c.instant >= transaction_timestamp()\n            UNION ALL\n            SELECT h.user_profile_id,h.rox_user_id,h.is_primary FROM owner_profile_history h\n            WHERE h.account_id=a.id AND c.instant < transaction_timestamp()\n              AND h.valid_from <= c.instant AND (h.valid_until IS NULL OR c.instant < h.valid_until)\n        ) l ON true\n        LEFT JOIN \"User\" u ON u.id=l.user_profile_id AND u.rox_user_id=l.rox_user_id\n        LEFT JOIN LATERAL (\n            SELECT t.id FROM team_user tu JOIN team t ON t.id=tu.team_id\n            WHERE tu.user_id=l.user_profile_id AND t.archived_at IS NULL AND c.instant >= transaction_timestamp()\n            UNION ALL\n            SELECT h.team_id FROM owner_team_membership_history h\n            WHERE h.account_id=a.id AND h.user_profile_id=l.user_profile_id\n              AND c.instant < transaction_timestamp()\n              AND h.valid_from <= c.instant AND (h.valid_until IS NULL OR c.instant < h.valid_until)\n        ) t ON true\n        LIMIT $3\n        ) bounded\n        ORDER BY \"id!\",\"instant!\",\"is_primary!\" DESC,\"user_id?\",\"team_id?\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "instant!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "active!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "user_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "is_primary!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "agent!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "team_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "plan!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "subscribed!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "source!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "expires_at?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TimestamptzArray",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "abb89483e1ce59bdcb1d5deffba10d27d039151ce2a33dff17633df59da61344"
+}

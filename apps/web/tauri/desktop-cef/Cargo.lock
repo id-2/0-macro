@@ -286,7 +286,7 @@ dependencies = [
  "libc",
  "log",
  "logger",
- "macro_bundle_updater_plugin",
+ "rox_bundle_updater_plugin",
  "mime_guess",
  "minidump",
  "minisign-verify",
@@ -1044,7 +1044,7 @@ dependencies = [
  "database_sql_engine",
  "item-filter-index",
  "lru",
- "macro_user_id",
+ "rox_user_id",
  "maybe_send",
  "postcard",
  "predicate-index",
@@ -2043,7 +2043,7 @@ dependencies = [
  "chrono",
  "database_id",
  "fractional_index",
- "macro_user_id",
+ "rox_user_id",
  "nom 8.0.0",
  "serde",
  "specta",
@@ -3516,7 +3516,7 @@ dependencies = [
  "document_sub_type",
  "filter_ast",
  "item_filters",
- "macro_user_id",
+ "rox_user_id",
  "model_file_type",
  "model_owner",
  "notification_state",
@@ -4138,7 +4138,7 @@ dependencies = [
 name = "id_newtype"
 version = "0.1.0"
 dependencies = [
- "macro_uuid",
+ "rox_uuid",
  "nutype",
  "uuid",
 ]
@@ -4304,7 +4304,7 @@ dependencies = [
  "document_sub_type",
  "either",
  "filter_ast",
- "macro_user_id",
+ "rox_user_id",
  "model_file_type",
  "model_owner",
  "nom 8.0.0",
@@ -4843,7 +4843,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "macro-desktop-cef"
+name = "rox-desktop-cef"
 version = "0.1.0"
 dependencies = [
  "app",
@@ -4853,7 +4853,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "macro_bundle_updater_plugin"
+name = "rox_bundle_updater_plugin"
 version = "0.1.0"
 dependencies = [
  "digest 0.10.7",
@@ -4880,7 +4880,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "macro_user_id"
+name = "rox_user_id"
 version = "0.1.0"
 dependencies = [
  "cowlike",
@@ -4893,7 +4893,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "macro_uuid"
+name = "rox_uuid"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -5117,7 +5117,7 @@ name = "model_owner"
 version = "0.1.0"
 dependencies = [
  "bot_id",
- "macro_user_id",
+ "rox_user_id",
  "serde",
  "thiserror 2.0.21",
  "uuid",

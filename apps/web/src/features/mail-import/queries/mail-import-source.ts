@@ -1,0 +1,300 @@
+import { anyAbortSignal } from '@core/util/abort-signal';
+import { fireAndForget } from '@core/util/fireAndForget';
+import { catchToResult, throwOnErr } from '@core/util/result';
+import type { QueryAccount } from '@queries/auth/account-scope';
+import type { TraceContext } from '@rox-one/observability';
+import type { emailClient } from '@service-email/client';
+import type { CreateImport, ImportJob } from '@service-email/generated/schemas';
+import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/query-core';
+import { err, ok, type Result } from 'neverthrow';
+import { match } from 'ts-pattern';
+import type { MailImportSource } from '../context/contracts';
+import type {
+  MailImportFailure,
+  MailImportJob,
+  MailImportPlan,
+  MailImportState,
+} from '../core/mail-import';
+import { mailImportKeys, mailImportMutationKeys } from './keys';
+
+export type MailImportHistoryPage = {
+  jobs: readonly MailImportJob[];
+  nextCursor: string | null;
+};
+
+export type MailImportHistoryData = InfiniteData<
+  MailImportHistoryPage,
+  string | undefined
+>;
+
+type MailImportSourceDependencies = {
+  account: QueryAccount;
+  client: Pick<
+    typeof emailClient,
+    | 'createMailImport'
+    | 'getMailImport'
+    | 'controlMailImport'
+    | 'uploadMailImportItem'
+  >;
+  queryClient: QueryClient;
+  isCurrentAccount: (account: QueryAccount) => boolean;
+  captureTrace: () => TraceContext;
+};
+
+type MailImportWrite =
+  | { operation: 'create'; args: Parameters<MailImportSource['create']> }
+  | { operation: 'control'; args: Parameters<MailImportSource['control']> }
+  | { operation: 'upload'; args: Parameters<MailImportSource['upload']> };
+
+async function receiveMailImport<E>(
+  { account, queryClient, isCurrentAccount }: MailImportSourceDependencies,
+  signal: AbortSignal,
+  request: () => PromiseLike<Result<ImportJob, E>>
+): Promise<Result<MailImportJob, MailImportFailure>> {
+  if (signal.aborted || !isCurrentAccount(account))
+    return err('request-failed');
+  const result = await request();
+  if (signal.aborted || !isCurrentAccount(account))
+    return err('request-failed');
+  if (result.isErr()) return err('request-failed');
+  const job = toMailImportJob(result.value);
+  if (
+    !(await updateMailImportHistory(
+      queryClient,
+      mailImportKeys.historyPages(account.userId, account.session).queryKey,
+      job,
+      () => !signal.aborted && isCurrentAccount(account)
+    ))
+  )
+    return err('request-failed');
+  return ok(job);
+}
+
+function mailImportMutationOptions(
+  dependencies: MailImportSourceDependencies,
+  operation: MailImportWrite['operation']
+) {
+  const { account, client } = dependencies;
+  return {
+    mutationKey: mailImportMutationKeys.write(
+      account.userId,
+      account.session,
+      operation
+    ).mutationKey,
+    // A write belongs to the explicit flow action, including when offline.
+    // Reconnection must not replay an abandoned upload or control request.
+    networkMode: 'always' as const,
+    retry: false,
+    mutationFn: ({
+      write,
+      trace,
+    }: {
+      write: MailImportWrite;
+      trace: TraceContext;
+    }) =>
+      trace.run(() =>
+        throwOnErr(async () => {
+          const result = await match(write)
+            .with({ operation: 'create' }, ({ args: [plan, signal] }) =>
+              receiveMailImport(dependencies, signal, () =>
+                client.createMailImport(toMailImportRequest(plan), signal)
+              )
+            )
+            .with({ operation: 'control' }, ({ args: [id, action, signal] }) =>
+              receiveMailImport(dependencies, signal, () =>
+                client.controlMailImport(id, { action }, signal)
+              )
+            )
+            .with(
+              { operation: 'upload' },
+              ({ args: [id, key, file, signal] }) =>
+                receiveMailImport(dependencies, signal, () =>
+                  client.uploadMailImportItem(id, key, file, signal)
+                )
+            )
+            .exhaustive();
+          return result.mapErr((code) => [
+            { code, message: 'Mail import request failed' },
+          ]);
+        })
+      ),
+  };
+}
+
+function mailImportJobQueryOptions(
+  { account, client, isCurrentAccount }: MailImportSourceDependencies,
+  id: string,
+  flowSignal: AbortSignal,
+  trace: TraceContext
+) {
+  return {
+    queryKey: mailImportKeys.job(account.userId, account.session, id).queryKey,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always' as const,
+    queryFn: async ({ signal: querySignal }: { signal: AbortSignal }) => {
+      const lifetime = new AbortController();
+      const signal = anyAbortSignal([flowSignal, querySignal, lifetime.signal]);
+      try {
+        return await throwOnErr(async () => {
+          signal.throwIfAborted();
+          if (!isCurrentAccount(account))
+            return err([
+              {
+                code: 'ACCOUNT_CHANGED',
+                message: 'Mail import account changed',
+              },
+            ]);
+          const result = await trace.run(() =>
+            client.getMailImport(id, signal)
+          );
+          signal.throwIfAborted();
+          if (!isCurrentAccount(account))
+            return err([
+              {
+                code: 'ACCOUNT_CHANGED',
+                message: 'Mail import account changed',
+              },
+            ]);
+          return result;
+        });
+      } finally {
+        // Release merged-signal listeners even when the read succeeds.
+        lifetime.abort();
+      }
+    },
+  };
+}
+
+export function createMailImportSource(
+  dependencies: MailImportSourceDependencies
+): MailImportSource {
+  const { account, queryClient, isCurrentAccount } = dependencies;
+  async function write(operation: MailImportWrite) {
+    // Mutation execution yields before its request; keep the caller's phase.
+    const trace = dependencies.captureTrace();
+    const cache = queryClient.getMutationCache();
+    const mutation = cache.build(
+      queryClient,
+      mailImportMutationOptions(dependencies, operation.operation)
+    );
+    try {
+      const result = await catchToResult(() =>
+        mutation.execute({ write: operation, trace })
+      );
+      return result.mapErr(() => 'request-failed' as const);
+    } finally {
+      // Do not retain file bodies or full receipts after an action settles.
+      mutation.destroy();
+      cache.remove(mutation);
+    }
+  }
+  async function get(
+    id: string,
+    signal: AbortSignal
+  ): ReturnType<MailImportSource['get']> {
+    if (signal.aborted || !isCurrentAccount(account))
+      return err('request-failed');
+    const trace = dependencies.captureTrace();
+    const options = mailImportJobQueryOptions(dependencies, id, signal, trace);
+    // A reconciliation must not join a read begun before its preceding write.
+    await queryClient.cancelQueries({
+      queryKey: options.queryKey,
+      exact: true,
+    });
+    return receiveMailImport(dependencies, signal, () =>
+      catchToResult(() => queryClient.fetchQuery(options))
+    );
+  }
+  return {
+    create: (...args) => write({ operation: 'create', args }),
+    get,
+    control: (...args) => write({ operation: 'control', args }),
+    upload: (...args) => write({ operation: 'upload', args }),
+  };
+}
+
+/** A single receipt can update a known history, but cannot stand in for its list. */
+export async function updateMailImportHistory(
+  client: QueryClient,
+  queryKey: QueryKey,
+  job: MailImportJob,
+  isCurrent: () => boolean
+): Promise<boolean> {
+  await client.cancelQueries({ queryKey, exact: true });
+  if (!isCurrent()) return false;
+  const known = client.getQueryData(queryKey) !== undefined;
+  client.setQueryData<MailImportHistoryData>(queryKey, (previous) => {
+    if (!previous || previous.pages.length === 0) return previous;
+    const containsJob = previous.pages.some((page) =>
+      page.jobs.some((entry) => entry.id === job.id)
+    );
+    return {
+      ...previous,
+      pages: previous.pages.map((page, index) => ({
+        ...page,
+        // Updating a loaded row must leave the page's cursor and position intact.
+        // A newly created import joins the first page without dropping older pages.
+        jobs:
+          index === 0 && !containsJob
+            ? [job, ...page.jobs]
+            : page.jobs.map((entry) => (entry.id === job.id ? job : entry)),
+      })),
+    };
+  });
+  if (!known)
+    fireAndForget(
+      client.invalidateQueries({ queryKey, exact: true }),
+      'mail-import'
+    );
+  return true;
+}
+
+export function toMailImportJob(job: ImportJob): MailImportJob {
+  return {
+    id: job.id,
+    targetLinkId: job.target_link_id,
+    state: match(job.state)
+      .returnType<MailImportState>()
+      .with(
+        'planned',
+        'running',
+        'paused',
+        'completed',
+        'cancelled',
+        (state) => state
+      )
+      .exhaustive(() => 'unavailable'),
+    items: job.entries.map((item) => ({
+      key: item.entry.key,
+      filename: item.entry.filename,
+      sha256: item.entry.sha256,
+      size: item.entry.size,
+      state: match(item.state)
+        .returnType<MailImportJob['items'][number]['state']>()
+        .with('pending', 'imported', 'failed', (state) => state)
+        .exhaustive(() => 'unavailable'),
+      threadId: item.thread_id ?? undefined,
+      deleted: item.deleted,
+      error: item.error ?? undefined,
+    })),
+    fallbackReceivedAt: job.fallback_received_at,
+    createdAt: job.created_at,
+  };
+}
+
+export function toMailImportRequest(plan: MailImportPlan): CreateImport {
+  return {
+    id: plan.id,
+    target_link_id: plan.targetLinkId,
+    fallback_received_at: plan.fallbackReceivedAt,
+    entries: plan.files.map((file) => ({
+      ...file,
+      received_at: null,
+      is_read: true,
+      is_starred: false,
+      folders: [],
+    })),
+  };
+}

@@ -1,10 +1,21 @@
+import { t } from '@app/lib/i18n';
 import { PillTabs } from '@components/app/mobile/PillTabs';
 import { Tabs } from '@ui';
 import type { ActivityScope } from '../core/event';
 
 export const SCOPE_TABS: { value: ActivityScope; label: string }[] = [
-  { value: 'mine', label: 'You' },
-  { value: 'team', label: 'Team' },
+  {
+    value: 'mine',
+    get label() {
+      return t('activity.scopeYou');
+    },
+  },
+  {
+    value: 'team',
+    get label() {
+      return t('activity.scopeTeam');
+    },
+  },
 ];
 
 /** The You / Team switch, as view tabs after the split header title. */
@@ -16,7 +27,7 @@ export function ActivityScopeTabs(props: {
   return (
     <Tabs
       ref={props.ref}
-      aria-label="Whose activity"
+      aria-label={t('activity.whoseActivity')}
       options={SCOPE_TABS}
       value={props.value}
       onChange={props.onChange}

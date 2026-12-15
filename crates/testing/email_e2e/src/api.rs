@@ -65,6 +65,7 @@ impl ApiClient {
                 rox_user_id: self.rox_user_id.clone(),
                 rox_organization_id: None,
                 root_rox_id: None,
+                access_generation: None,
             },
             SESSION_FIXTURE,
         )

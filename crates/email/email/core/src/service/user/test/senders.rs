@@ -83,3 +83,23 @@ async fn outlook_senders_use_the_primary_address_without_a_gmail_lookup() {
     assert!(senders[0].verified);
     assert!(provider.requested.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn rox_senders_use_the_primary_address_without_a_gmail_lookup() {
+    let provider = Provider::default();
+    let mut inbox = link(Uuid::from_u128(4), "viewer@rox.one");
+    inbox.provider = UserProvider::Rox;
+    let service = service(FakeUserRepo {
+        inboxes: vec![inbox.clone()],
+        ..Default::default()
+    })
+    .with_sender_provider(provider.clone());
+    let senders = service
+        .get_user_email_senders(user_id(), inbox.id)
+        .await
+        .unwrap();
+    assert_eq!(senders.len(), 1);
+    assert_eq!(senders[0].email_address.0.as_ref(), "viewer@rox.one");
+    assert!(senders[0].verified);
+    assert!(provider.requested.lock().unwrap().is_empty());
+}

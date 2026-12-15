@@ -41,6 +41,10 @@ pub mod forwarded_attachments;
 pub mod mailbox_settings;
 /// Provider reads of a user's newest inbox messages.
 pub mod recent_inbox;
+/// Outbound HTTP transport for Resend (`POST /emails`).
+pub mod resend_transport;
+/// Projects `@rox.one` inbound deliveries into the unified Mail index.
+pub mod rox_inbound_projection;
 /// Existing Rox mail-host provisioning, without a broker-token source.
 pub mod rox_provisioning;
 
@@ -79,3 +83,8 @@ pub mod user_deletion;
 
 /// Link-maintenance persistence, notifications, and temporary physical deletion.
 pub(crate) mod link_manager;
+
+/// Historical import MIME and object storage adapters.
+pub mod mail_import;
+/// Shared provider-neutral MIME parsing.
+pub(crate) mod mime;

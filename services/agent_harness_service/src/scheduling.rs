@@ -97,6 +97,7 @@ use {
     scheduled_action_core::ports::KnobEntities, scheduled_action_core::ports::KnownPeople,
     scheduled_action_core::ports::LiveItems, scheduled_action_core::ports::RequestSessions,
     scheduled_action_core::ports::ScheduledActionDispatcher,
+    scheduled_action_core::ports::ScheduledActionRepo,
     scheduled_action_core::ports::SessionCreations,
 };
 use {
@@ -307,6 +308,525 @@ where
     }
 }
 
+/// R25/R26: confirmed sponsorship plus the active membership generation,
+/// enforced before queue start and before each paid model/agent call.
+///
+/// [`PgSponsorshipRepo`] is the [`SponsorshipRepository`] over the
+/// `scheduled_sponsorship_*` tables plus `owner_team_membership_history` and
+/// the `ai_usage` ledger. It only *uses* `scheduled_action_core::sponsorship`
+/// types and the membership history the auth service owns: digests,
+/// evaluation, and the pause reasons all come from there. Personal
+/// provider-keyed rows (`ai_usage.agent_api_key_id IS NOT NULL`) never count
+/// toward the ceiling, and a missing personal key fails closed upstream at
+/// the model router rather than falling back to any shared key.
+pub(crate) struct PgSponsorshipRepo<B: entity_registry_core::BotFacts + 'static> {
+    db: sqlx::PgPool,
+    actions: Arc<PgScheduledActionRepo<B>>,
+}
+
+/// Payer identity, eligibility, and accrued spend, read live: the current
+/// `owner_team_membership_history` generation for the payer's account (0 for
+/// a personal payer with no team seat), whether the account may still
+/// sponsor, and what this job spent since `since` (R26 ceiling input).
+pub(crate) struct PgPayerResolver {
+    db: sqlx::PgPool,
+}
+
+impl PgPayerResolver {
+    pub(crate) fn new(db: sqlx::PgPool) -> Self {
+        Self { db }
+    }
+
+    pub(crate) async fn payer_context(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        action_id: Option<uuid::Uuid>,
+        since: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<scheduled_action_core::sponsorship::PayerContext> {
+        use scheduled_action_core::sponsorship::PayerContext;
+        use sqlx::Row as _;
+        let account = sqlx::query(
+            r#"SELECT a.id AS account_id, a.status AS status
+               FROM accounts a JOIN account_user_links l
+                 ON l.account_id = a.id
+               WHERE l.user_profile_id = $1
+               LIMIT 1"#,
+        )
+        .bind(owner.as_ref())
+        .fetch_optional(&self.db)
+        .await
+        .context("could not read the payer's account")?;
+        let Some(account) = account else {
+            // No team account: a personal payer with no membership seat.
+            return Ok(PayerContext::personal(owner.clone()));
+        };
+        let account_id: uuid::Uuid = account.get("account_id");
+        let status: String = account.get("status");
+        let has_conflict: bool = sqlx::query_scalar(
+            r#"SELECT EXISTS(
+                   SELECT 1 FROM owner_team_membership_conflicts WHERE account_id = $1
+               )"#,
+        )
+        .bind(account_id)
+        .fetch_one(&self.db)
+        .await
+        .context("could not check membership conflicts")?;
+        // The live generation: the newest history row, current or ended.
+        // A drift from the confirmed generation pauses paid runs (R26).
+        let generation: i64 = sqlx::query_scalar(
+            r#"SELECT COALESCE(
+                   (SELECT COALESCE(ended_version, version)
+                    FROM owner_team_membership_history
+                    WHERE account_id = $1 ORDER BY version DESC LIMIT 1), 0)"#,
+        )
+        .bind(account_id)
+        .fetch_one(&self.db)
+        .await
+        .context("could not read the membership generation")?;
+        let seat: Option<(uuid::Uuid,)> = sqlx::query_as(
+            r#"SELECT h.team_id
+               FROM owner_team_membership_history h
+               LEFT JOIN team t ON t.id = h.team_id
+               WHERE h.account_id = $1 AND h.valid_until IS NULL AND t.archived_at IS NULL"#,
+        )
+        .bind(account_id)
+        .fetch_optional(&self.db)
+        .await
+        .context("could not read the current team seat")?;
+        let team_id = seat.map(|seat| seat.0);
+        let spent_micro_usd = match (action_id, since) {
+            (Some(action_id), Some(since)) => {
+                // This job's counted Rox spend since the term started.
+                // Personal-key rows never count toward the ceiling (R27:
+                // BYOK hits neither Rox balance).
+                let usd: Option<f64> = sqlx::query_scalar(
+                    r#"SELECT SUM(COALESCE(u.total::float8,
+                           u.input_tokens::float8 / 1000000.0 * $3
+                           + u.output_tokens::float8 / 1000000.0 * $4
+                           + u.cache_read_input_tokens::float8 / 1000000.0 * $5
+                           + u.cache_write_input_tokens::float8 / 1000000.0 * $6))
+                       FROM ai_usage u
+                       WHERE u.created_at >= $2
+                         AND u.agent_api_key_id IS NULL
+                         AND u.count_usage
+                         AND (
+                             u.routine_root_id = $1
+                             OR u.routine_id = $1
+                             OR u.agent_session_id IN (
+                                 SELECT r.id FROM action_execution_record r
+                                 WHERE r.action_id = $1 AND r.start_time >= $2 - interval '1 hour'
+                             )
+                         )"#,
+                )
+                .bind(action_id)
+                .bind(since)
+                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.input)
+                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.output)
+                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.cache_read)
+                .bind(ai_billing_core::FALLBACK_TOKEN_PRICES.cache_write)
+                .fetch_one(&self.db)
+                .await
+                .context("could not read the sponsorship spend")?;
+                (usd.unwrap_or(0.0) * 1_000_000.0) as i64
+            }
+            _ => 0,
+        };
+        Ok(PayerContext {
+            payer_user_id: owner.clone(),
+            payer_account_id: Some(account_id),
+            membership_generation: generation,
+            team_id,
+            payer_eligible: status == "active" && !has_conflict,
+            spent_micro_usd,
+        })
+    }
+}
+
+impl<B: entity_registry_core::BotFacts + 'static> PgSponsorshipRepo<B> {
+    pub(crate) fn new(db: sqlx::PgPool, actions: Arc<PgScheduledActionRepo<B>>) -> Self {
+        Self { db, actions }
+    }
+
+    fn record(
+        terms_version: i64,
+        action_id: uuid::Uuid,
+        configuration_revision: i64,
+        scope_digest: String,
+        terms_digest: String,
+        job_name: String,
+        actions_snapshot: serde_json::Value,
+        trigger_snapshot: serde_json::Value,
+        payer_user_id: String,
+        payer_account_id: Option<uuid::Uuid>,
+        membership_generation: i64,
+        team_id: Option<uuid::Uuid>,
+        term_starts_at: chrono::DateTime<chrono::Utc>,
+        term_ends_at: Option<chrono::DateTime<chrono::Utc>>,
+        ceiling_micro_usd: i64,
+        status: &str,
+        pause_reason: Option<&str>,
+        confirmed_at: chrono::DateTime<chrono::Utc>,
+        revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<scheduled_action_core::sponsorship::SponsorshipRecord> {
+        use scheduled_action_core::sponsorship::{
+            SponsorshipPauseReason, SponsorshipRecord, SponsorshipStatus, SponsorshipTerm,
+        };
+        Ok(SponsorshipRecord {
+            action_id,
+            terms_version,
+            configuration_revision,
+            scope_digest,
+            terms_digest,
+            job_name,
+            actions_snapshot: serde_json::from_value(actions_snapshot)
+                .context("stored sponsorship actions are not action summaries")?,
+            trigger_snapshot: serde_json::from_value(trigger_snapshot)
+                .context("stored sponsorship trigger is not a trigger summary")?,
+            payer_user_id,
+            payer_account_id,
+            membership_generation,
+            team_id,
+            term: SponsorshipTerm {
+                starts_at: term_starts_at,
+                ends_at: term_ends_at,
+            },
+            ceiling_micro_usd,
+            status: SponsorshipStatus::from_db(status).context("unknown sponsorship status")?,
+            pause_reason: pause_reason.and_then(SponsorshipPauseReason::from_code),
+            confirmed_at,
+            revoked_at,
+        })
+    }
+}
+
+// `rox_uuid::Uuid` is a re-export of `uuid::Uuid`: no conversion needed.
+
+impl<B: entity_registry_core::BotFacts + 'static> scheduled_action_core::sponsorship::SponsorshipRepository
+    for PgSponsorshipRepo<B>
+{
+    fn resolve_payer_context<'a>(
+        &'a self,
+        owner: &'a RoxUserIdStr<'static>,
+        action_id: Option<uuid::Uuid>,
+        since: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> futures::future::BoxFuture<'a, Result<scheduled_action_core::sponsorship::PayerContext>>
+    {
+        Box::pin(async move {
+            PgPayerResolver::new(self.db.clone())
+                .payer_context(owner, action_id, since)
+                .await
+        })
+    }
+
+    fn load_latest_for_action<'a>(
+        &'a self,
+        action_id: uuid::Uuid,
+    ) -> futures::future::BoxFuture<
+        'a,
+        Result<(
+            Option<scheduled_action_core::models::ScheduledAction>,
+            Option<scheduled_action_core::sponsorship::SponsorshipRecord>,
+        )>,
+    > {
+        Box::pin(async move {
+        use sqlx::Row as _;
+        let action = self
+            .actions
+            .get_action(&action_id)
+            .await
+            .context("could not read the scheduled action")?;
+        let row = sqlx::query(
+            r#"SELECT t.terms_version, t.configuration_revision, t.scope_digest,
+                      t.terms_digest, t.job_name, t.actions_snapshot, t.trigger_snapshot,
+                      t.user_id, t.payer_account_id,
+                      c.membership_generation, c.team_id,
+                      t.term_starts_at, t.term_ends_at, t.ceiling_micro_usd,
+                      c.status, c.pause_reason, c.confirmed_at, c.revoked_at
+               FROM scheduled_sponsorship_terms t
+               JOIN scheduled_sponsorship_consents c
+                 ON c.action_id = t.action_id AND c.terms_version = t.terms_version
+               WHERE t.action_id = $1
+               ORDER BY t.terms_version DESC LIMIT 1"#,
+        )
+        .bind(action_id)
+        .fetch_optional(&self.db)
+        .await
+        .context("could not read the latest sponsorship consent")?;
+        let Some(row) = row else {
+            return Ok((action, None));
+        };
+        let record = Self::record(
+            row.get("terms_version"),
+            action_id,
+            row.get("configuration_revision"),
+            row.get("scope_digest"),
+            row.get("terms_digest"),
+            row.get("job_name"),
+            row.get("actions_snapshot"),
+            row.get("trigger_snapshot"),
+            row.get("user_id"),
+            row.get("payer_account_id"),
+            row.get("membership_generation"),
+            row.get("team_id"),
+            row.get("term_starts_at"),
+            row.get("term_ends_at"),
+            row.get("ceiling_micro_usd"),
+            row.get("status"),
+            row.get::<Option<String>, _>("pause_reason").as_deref(),
+            row.get("confirmed_at"),
+            row.get("revoked_at"),
+        )?;
+        Ok((action, Some(record)))
+        })
+    }
+
+    fn insert_confirmed_consent<'a>(
+        &'a self,
+        consent: scheduled_action_core::sponsorship::NewSponsorshipConsent,
+    ) -> futures::future::BoxFuture<
+        'a,
+        Result<scheduled_action_core::sponsorship::SponsorshipRecord>,
+    > {
+        Box::pin(async move {
+        use sqlx::Row as _;
+        let mut tx = self.db.begin().await.context("could not begin consent")?;
+        let terms_version: i64 = sqlx::query_scalar(
+            r#"INSERT INTO scheduled_sponsorship_terms
+                   (action_id, configuration_revision, scope_digest, terms_digest, job_name,
+                    actions_snapshot, trigger_snapshot, user_id, payer_account_id,
+                    membership_generation, team_id, term_starts_at, term_ends_at,
+                    ceiling_micro_usd)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+               RETURNING terms_version"#,
+        )
+        .bind(consent.action_id)
+        .bind(consent.configuration_revision)
+        .bind(consent.scope_digest.as_str())
+        .bind(consent.terms_digest.as_str())
+        .bind(consent.job_name.as_str())
+        .bind(serde_json::to_value(&consent.actions_snapshot).context("actions snapshot")?)
+        .bind(serde_json::to_value(&consent.trigger_snapshot).context("trigger snapshot")?)
+        .bind(consent.payer_user_id.as_str())
+        .bind(consent.payer_account_id)
+        .bind(consent.membership_generation)
+        .bind(consent.team_id)
+        .bind(consent.term.starts_at)
+        .bind(consent.term.ends_at)
+        .bind(consent.ceiling_micro_usd)
+        .fetch_one(&mut *tx)
+        .await
+        .context("could not mint sponsorship terms")?;
+        // One confirmed consent per action: supersede, never duplicate.
+        sqlx::query(
+            r#"UPDATE scheduled_sponsorship_consents SET status = 'superseded', updated_at = now()
+               WHERE action_id = $1 AND status = 'confirmed'"#,
+        )
+        .bind(consent.action_id)
+        .execute(&mut *tx)
+        .await
+        .context("could not supersede prior consent")?;
+        let confirmed_at: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
+            r#"INSERT INTO scheduled_sponsorship_consents
+                   (action_id, terms_version, user_id, payer_account_id,
+                    membership_generation, team_id, status, confirmed_by_user_id)
+               VALUES ($1,$2,$3,$4,$5,$6,'confirmed',$7)
+               RETURNING confirmed_at"#,
+        )
+        .bind(consent.action_id)
+        .bind(terms_version)
+        .bind(consent.payer_user_id.as_str())
+        .bind(consent.payer_account_id)
+        .bind(consent.membership_generation)
+        .bind(consent.team_id)
+        .bind(consent.confirmed_by_user_id.as_str())
+        .fetch_one(&mut *tx)
+        .await
+        .context("could not confirm sponsorship consent")?;
+        tx.commit().await.context("could not commit consent")?;
+        Self::record(
+            terms_version,
+            consent.action_id,
+            consent.configuration_revision,
+            consent.scope_digest,
+            consent.terms_digest,
+            consent.job_name,
+            serde_json::to_value(&consent.actions_snapshot).context("actions snapshot")?,
+            serde_json::to_value(&consent.trigger_snapshot).context("trigger snapshot")?,
+            consent.payer_user_id,
+            consent.payer_account_id,
+            consent.membership_generation,
+            consent.team_id,
+            consent.term.starts_at,
+            consent.term.ends_at,
+            consent.ceiling_micro_usd,
+            "confirmed",
+            None,
+            confirmed_at,
+            None,
+        )
+        })
+    }
+
+    fn pause_paid_runs<'a>(
+        &'a self,
+        action_id: uuid::Uuid,
+        reason: scheduled_action_core::sponsorship::SponsorshipPauseReason,
+    ) -> futures::future::BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+        let mut tx = self.db.begin().await.context("could not begin pause")?;
+        sqlx::query(
+            r#"UPDATE scheduled_sponsorship_consents
+               SET status = 'paused', pause_reason = $2, paused_at = now(), updated_at = now()
+               WHERE action_id = $1 AND status IN ('confirmed', 'paused')"#,
+        )
+        .bind(action_id)
+        .bind(reason.code())
+        .execute(&mut *tx)
+        .await
+        .context("could not pause paid runs")?;
+        sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+            .bind(action_id)
+            .execute(&mut *tx)
+            .await
+            .context("could not disable the schedule")?;
+        tx.commit().await.context("could not commit pause")?;
+        Ok(())
+        })
+    }
+
+    fn revoke_consent<'a>(
+        &'a self,
+        action_id: uuid::Uuid,
+        revoked_by: &'a RoxUserIdStr<'static>,
+    ) -> futures::future::BoxFuture<
+        'a,
+        Result<Option<scheduled_action_core::sponsorship::SponsorshipRecord>>,
+    > {
+        Box::pin(async move {
+        use sqlx::Row as _;
+        let mut tx = self.db.begin().await.context("could not begin revoke")?;
+        let row = sqlx::query(
+            r#"UPDATE scheduled_sponsorship_consents
+               SET status = 'revoked', pause_reason = 'consent_revoked',
+                   revoked_at = now(), revoked_by_user_id = $2, updated_at = now()
+               WHERE action_id = $1 AND status IN ('confirmed', 'paused')
+               RETURNING terms_version"#,
+        )
+        .bind(action_id)
+        .bind(revoked_by.as_ref())
+        .fetch_optional(&mut *tx)
+        .await
+        .context("could not revoke consent")?;
+        sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+            .bind(action_id)
+            .execute(&mut *tx)
+            .await
+            .context("could not disable the schedule")?;
+        tx.commit().await.context("could not commit revoke")?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let _revoked_version: i64 = row.get("terms_version");
+        let (_, latest) = self.load_latest_for_action(action_id).await?;
+        Ok(latest)
+        })
+    }
+}
+
+/// Paid draft-finding model calls gated on a live eligible payer (R24-R26).
+/// A draft is manual work for its owner, so the gate is payer eligibility
+/// plus a readable membership generation — not a sponsorship object, which
+/// only scheduled actions carry. It runs before queue start (`admit`) and
+/// before each paid model call (`complete`), and fails closed: an ineligible
+/// payer or an unreadable generation refuses before any model call.
+pub(crate) struct SponsoredDraftModel {
+    inner: routine_drafting::RouterDraftModels,
+    payer: Arc<PgPayerResolver>,
+}
+
+impl SponsoredDraftModel {
+    pub(crate) fn new(inner: routine_drafting::RouterDraftModels, payer: Arc<PgPayerResolver>) -> Self {
+        Self { inner, payer }
+    }
+
+    async fn check(&self, owner: &RoxUserIdStr<'static>) -> Result<(), ai_billing_core::AiAdmissionError> {
+        use ai_billing_core::{AiAdmissionError, DenyReason};
+        let context = self
+            .payer
+            .payer_context(owner, None, None)
+            .await
+            .map_err(|_| AiAdmissionError::Unavailable)?;
+        if !context.payer_eligible {
+            return Err(AiAdmissionError::Denied(DenyReason::AllowanceExhausted));
+        }
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl scheduled_action_core::ports::DraftModel for SponsoredDraftModel {
+    async fn admit(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+    ) -> Result<(), ai_billing_core::AiAdmissionError> {
+        self.check(owner).await?;
+        self.inner.admit(owner).await
+    }
+
+    async fn complete(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        call: scheduled_action_core::drafts::finding::DraftCall<'_>,
+    ) -> Result<String, scheduled_action_core::drafts::finding::DraftCallError> {
+        use rootcause::compat::IntoRootcause as _;
+        use scheduled_action_core::drafts::finding::DraftCallError;
+        self.check(owner).await.map_err(|error| {
+            DraftCallError(anyhow::anyhow!("draft payer ineligible: {error:?}").into_rootcause())
+        })?;
+        self.inner.complete(owner, call).await
+    }
+}
+
+/// Nightly-generation model calls gated on the generation owner's live team
+/// membership (R26). The call itself is `NonBillable` — recorded, never
+/// billed — so no sponsorship consent applies; but a generation for someone
+/// whose membership drifted (or whose payer is gone) must not start. Lookup
+/// failures fail open with a warning here (nothing is billed), while an
+/// explicitly ineligible payer fails closed.
+pub(crate) struct SponsoredWorkModel {
+    inner: routine_suggestions::RouterWorkModel,
+    payer: Arc<PgPayerResolver>,
+}
+
+impl SponsoredWorkModel {
+    pub(crate) fn new(inner: routine_suggestions::RouterWorkModel, payer: Arc<PgPayerResolver>) -> Self {
+        Self { inner, payer }
+    }
+}
+
+#[async_trait::async_trait]
+impl scheduled_action_core::suggestions::ports::WorkModel for SponsoredWorkModel {
+    async fn complete(
+        &self,
+        user: &RoxUserIdStr<'static>,
+        session: uuid::Uuid,
+        model: &str,
+        prompt: String,
+        schema: serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        match self.payer.payer_context(user, None, None).await {
+            Ok(context) if !context.payer_eligible => {
+                anyhow::bail!("generation payer is ineligible")
+            }
+            Ok(_) => self.inner.complete(user, session, model, prompt, schema).await,
+            Err(error) => {
+                tracing::warn!(error = ?error, "generation payer unreadable; proceeding unbilled");
+                self.inner.complete(user, session, model, prompt, schema).await
+            }
+        }
+    }
+}
+
 /// Background runs of suggestions: hidden sessions of the person's, with the full
 /// toolset, billed as their agent usage. The in-process agent takes no
 /// permission prompts; the run's prompt says what, if anything, it sends.
@@ -316,7 +836,19 @@ struct SuggestionRunSessions<Sessions, Stored> {
     /// The stored sessions, to tell a missing session from one that can't
     /// be read.
     stored: Stored,
+    /// Live payer check before queue start: payer eligibility plus the
+    /// current membership generation (R26). Suggestion runs are
+    /// user-accepted (manual, R24) — the acceptance is the consent — so no
+    /// sponsorship object applies, but a run for an ineligible payer never
+    /// starts.
+    payer: Option<Arc<PgPayerResolver>>,
 }
+
+impl<Sessions, Stored> SuggestionRunSessions<Sessions, Stored> {
+    pub(crate) fn with_payer(mut self, payer: Arc<PgPayerResolver>) -> Self {
+        self.payer = Some(payer);
+        self
+    }
 
 impl<Sessions, Stored> SuggestionRunSessions<Sessions, Stored> {
     fn action(
@@ -352,6 +884,22 @@ where
             agent_session_core::routines::ValidateRoutineSession,
         };
         let action = Self::action(run);
+        // R24/R26: the run's user is the initiator — a person accepting
+        // their suggestion into their own hidden session — never a
+        // creator/owner fallback. Refuse before queue start when the live
+        // payer is ineligible; the harness then admits the prompt itself
+        // under the same initiator identity.
+        if let Some(payer) = &self.payer {
+            let context = payer
+                .payer_context(&run.user, None, None)
+                .await
+                .map_err(|error| RunStartError::NotStarted(rootcause::report!("{error:?}")))?;
+            if !context.payer_eligible {
+                return Err(RunStartError::NotStarted(rootcause::report!(
+                    "suggestion payer is ineligible"
+                )));
+            }
+        }
         self.sessions
             .prepare(PrepareRoutineSession {
                 selection: ValidateRoutineSession {
@@ -752,13 +1300,23 @@ where
             }
         });
     }
+    // R25/R26: paid background work starts only under a confirmed
+    // sponsorship bound to immutable terms plus the active membership
+    // generation, re-checked before queue start and before each paid send.
+    let sponsorship: Arc<dyn scheduled_action_core::sponsorship::ScheduledSponsorshipGate> =
+        Arc::new(
+            scheduled_action_core::sponsorship::RepositorySponsorshipGate::new(Arc::new(
+                PgSponsorshipRepo::new(db.clone(), Arc::clone(&repo)),
+            )),
+        );
     let runner = Arc::new(
         ProgramRunner::new(
             Arc::new(TargetRunner::new(Arc::clone(&sessions))),
             Arc::clone(&event_content),
         )
         .with_code(Arc::clone(&code), Arc::clone(&upgrades))
-        .with_knob_entities(Arc::clone(&knob_entities)),
+        .with_knob_entities(Arc::clone(&knob_entities))
+        .with_sponsorship(Arc::clone(&sponsorship)),
     );
     // A stop of a run can reach any instance; every instance hears it through
     // Postgres and the one running the run ends it.
@@ -779,6 +1337,7 @@ where
     )
     .with_stops(run_stops.clone())
     .with_admission(Arc::clone(&ai_admission))
+    .with_sponsorship(Arc::clone(&sponsorship))
     .with_observer(Arc::new((
         routine_analytics::RoutineAnalytics(
             agent_harness_service::product_analytics::ProductAnalytics::new(
@@ -867,7 +1426,8 @@ where
         Arc::clone(&service_executor),
         event_routines.clone(),
     )
-    .with_conditions(Arc::new(conditions));
+    .with_conditions(Arc::new(conditions))
+    .with_sponsorship(Arc::clone(&sponsorship));
     let brokers = config.kafka_brokers.to_string();
     let suggestions_brokers = brokers.clone();
     start_task_dates(
@@ -977,7 +1537,8 @@ where
             ),
         )))
         .with_github_links(PgGithubInstallationClaims::new(db.clone()))
-        .with_code(code, upgrades),
+        .with_code(code, upgrades)
+        .with_sponsorship(Arc::clone(&sponsorship)),
     );
     // AI drafts routines in a hidden session of the in-process Rox agent.
     // Before it starts, a fast call names the items the request refers to and
@@ -1007,16 +1568,19 @@ where
             crate::routine_sessions::RoutineConnectedApps::new(Arc::clone(&connectors)),
         ))
         .with_finding(DraftFinding {
-            model: Arc::new(routine_drafting::RouterDraftModels {
-                admission: Arc::clone(&ai_admission),
-                recorder: ai_billing_outbound::composition::pg_settling_recorder(
-                    db.clone(),
-                    teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
-                    config.enable_ai_usage_enforcement,
-                    config.ai_pricing(),
-                    config.settlement_route()?,
-                ),
-            }),
+            model: Arc::new(SponsoredDraftModel::new(
+                routine_drafting::RouterDraftModels {
+                    admission: Arc::clone(&ai_admission),
+                    recorder: ai_billing_outbound::composition::pg_settling_recorder(
+                        db.clone(),
+                        teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+                        config.enable_ai_usage_enforcement,
+                        config.ai_pricing(),
+                        config.settlement_route()?,
+                    ),
+                },
+                Arc::new(PgPayerResolver::new(db.clone())),
+            )),
             names: Arc::new(routine_drafting::SearchNames::new(search)),
         }),
     );
@@ -1090,15 +1654,18 @@ where
                 conditions: conditions_enabled,
             },
         )
-        .with_work_model(Arc::new(routine_suggestions::RouterWorkModel {
-            recorder: ai_billing_outbound::composition::pg_settling_recorder(
-                db.clone(),
-                teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
-                config.enable_ai_usage_enforcement,
-                config.ai_pricing(),
-                config.settlement_route()?,
-            ),
-        })),
+        .with_work_model(Arc::new(SponsoredWorkModel::new(
+            routine_suggestions::RouterWorkModel {
+                recorder: ai_billing_outbound::composition::pg_settling_recorder(
+                    db.clone(),
+                    teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+                    config.enable_ai_usage_enforcement,
+                    config.ai_pricing(),
+                    config.settlement_route()?,
+                ),
+            },
+            Arc::new(PgPayerResolver::new(db.clone())),
+        ))),
     );
     let feed_repo = Arc::new(PgSuggestionRepo::new(db.clone()));
     let suggestion_access = Arc::new(EntitySuggestionAccess {
@@ -1125,16 +1692,20 @@ where
         // Accepting a background prompt suggestion runs it in a hidden session of the
         // in-process Rox agent, as the person, billed as their agent usage.
         .with_runs(
-            Arc::new(SuggestionRunSessions {
-                sessions: Arc::clone(&sessions),
-                creations: ActivityCreations(
-                    activity_outbound::pg_activity_repo::PgActivityRepo::new(db.clone()),
-                ),
-                stored: agent_session_outbound::postgres::PgAgentSessionRepo::new(
-                    db.clone(),
-                    registrar.clone(),
-                ),
-            }),
+            Arc::new(
+                SuggestionRunSessions {
+                    sessions: Arc::clone(&sessions),
+                    creations: ActivityCreations(
+                        activity_outbound::pg_activity_repo::PgActivityRepo::new(db.clone()),
+                    ),
+                    stored: agent_session_outbound::postgres::PgAgentSessionRepo::new(
+                        db.clone(),
+                        registrar.clone(),
+                    ),
+                    payer: None,
+                }
+                .with_payer(Arc::new(PgPayerResolver::new(db.clone()))),
+            ),
             bot_id::ROX_NEW_BOT_ID.as_uuid(),
         )
         .with_sdk_reference(agent_code_mode_core::index_digest(

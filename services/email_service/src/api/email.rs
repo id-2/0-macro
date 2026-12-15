@@ -8,6 +8,7 @@ pub(crate) mod backfill;
 pub(crate) mod contacts;
 pub(crate) mod drafts;
 pub(crate) mod filters;
+pub(crate) mod imports;
 pub(crate) mod inbound;
 pub(crate) mod init;
 pub(crate) mod labels;
@@ -45,6 +46,7 @@ pub fn router(state: ApiContext) -> Router<ApiContext> {
             agent_mailbox_inbound::webhook::webhook_router(state.agent_mail_webhook_state()),
         )
         .nest("/contacts", contacts::router(state.clone()))
+        .nest("/imports", imports::router())
         .nest("/filters", filters::router())
         .nest("/backfill", backfill::router(state.clone()))
         .nest("/settings", settings::router(state.clone()))

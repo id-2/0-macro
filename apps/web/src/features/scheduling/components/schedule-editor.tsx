@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ArrowLeft from '@icon/system/regular/arrow-left.svg';
 import { Button } from '@ui';
 import { type JSX, Show } from 'solid-js';
@@ -17,8 +18,8 @@ export function ScheduleEditorForm(props: {
       <Show when={!props.topBarOwned}>
         <header class="flex shrink-0 items-center gap-3">
           <Button
-            aria-label="Back to availability"
-            tooltip="Back to availability"
+            aria-label={t('scheduling.backToAvailability')}
+            tooltip={t('scheduling.backToAvailability')}
             variant="ghost"
             size="icon-md"
             disabled={props.saving}
@@ -27,7 +28,9 @@ export function ScheduleEditorForm(props: {
             <ArrowLeft class="size-5" />
           </Button>
           <h1 class="text-lg font-semibold">
-            {props.creating ? 'Create schedule' : 'Edit schedule'}
+            {props.creating
+              ? t('scheduling.createSchedule')
+              : t('scheduling.editSchedule')}
           </h1>
         </header>
       </Show>
@@ -43,7 +46,7 @@ export function ScheduleEditorForm(props: {
           disabled={props.saving}
           onClick={props.onCancel}
         >
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button
           data-save-schedule
@@ -51,7 +54,7 @@ export function ScheduleEditorForm(props: {
           variant="primary"
           disabled={props.saving || props.editingRange}
         >
-          {props.saving ? 'Saving…' : 'Save schedule'}
+          {props.saving ? t('scheduling.saving') : t('scheduling.saveSchedule')}
         </Button>
       </footer>
     </form>

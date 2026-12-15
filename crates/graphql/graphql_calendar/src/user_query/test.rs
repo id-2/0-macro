@@ -325,6 +325,12 @@ async fn calendar_lists_and_deltas_preserve_actual_provider_capabilities() {
             "OUTLOOK",
             None,
         ),
+        (
+            CalendarProvider::Rox,
+            CalendarCapabilities::rox(),
+            "ROX",
+            None,
+        ),
     ];
     let calendars: Vec<_> = cases
         .iter()

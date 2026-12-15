@@ -28,7 +28,15 @@ const markdownNodeSchema = schema.LoroMap({
 markdownNodeSchema.definition.children.itemSchema = markdownNodeSchema;
 
 export const MARKDOWN_LORO_SCHEMA = schema({
-  root: markdownNodeSchema,
+  // A snapshot can have populated children but no root metadata. Concurrent
+  // first additions must land in the same metadata map.
+  root: schema.LoroMap({
+    ...markdownNodeSchema.definition,
+    $: schema.LoroMap(markdownNodeSchema.definition.$.definition, {
+      required: false,
+      mergeable: true,
+    }),
+  }),
 });
 
 export type MarkdownLoroSchemaType = typeof MARKDOWN_LORO_SCHEMA;

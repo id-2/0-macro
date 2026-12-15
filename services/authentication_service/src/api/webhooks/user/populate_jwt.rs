@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod test;
 
-use crate::api::context::{ApiContext, AuthorizationService};
+use crate::{
+    api::context::{ApiContext, AuthorizationService},
+    service::account_lifecycle::account_access_by_profile,
+};
 use axum::{
     Json,
     extract::{self, State},
@@ -47,10 +50,23 @@ async fn populate_jwt_for_email(
             })?;
     }
 
+    // The profile id doubles as the account link key (`token.rox_user_id`).
+    // A lookup failure fails open: the minted token carries no claim and
+    // counts as generation 0, and the account check on protected requests
+    // still applies once the database is reachable again.
+    let access_generation = match account_access_by_profile(db, &user_id).await {
+        Ok(account) => account.map(|account| account.access_generation),
+        Err(error) => {
+            tracing::warn!(?error, "account access lookup failed during JWT populate");
+            None
+        }
+    };
+
     Ok(PopulateJwtWebhookResponse {
         user_id,
         organization_id,
         root_rox_id: Some(rox_user_id),
+        access_generation,
     })
 }
 
