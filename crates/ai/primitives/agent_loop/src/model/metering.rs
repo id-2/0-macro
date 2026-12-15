@@ -74,7 +74,10 @@ pub struct ProviderSupport {
 }
 
 impl ProviderSupport {
-    pub(crate) fn constrain(&self, body: &mut Value) -> Result<TrustedTokenUsage, MeteringError> {
+    /// Verify the request can be bounded by this profile, clamp its output
+    /// ceiling, and return the conservative trusted token budget. Fails closed
+    /// for content or options the profile cannot price.
+    pub fn constrain(&self, body: &mut Value) -> Result<TrustedTokenUsage, MeteringError> {
         if self.input_token_ceiling == 0 || self.output_token_ceiling == 0 {
             return Err(MeteringError::Unsupported);
         }

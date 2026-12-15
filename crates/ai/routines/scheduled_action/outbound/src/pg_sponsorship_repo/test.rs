@@ -8,14 +8,15 @@ use sqlx::PgPool;
 
 use scheduled_action_core::ports::ScheduledActionRepo;
 use scheduled_action_core::sponsorship::{
-    NewSponsorshipConsent, SponsorshipPauseReason, SponsorshipStatus, SponsorshipTerm,
-    SponsorshipTriggerSummary,
+    NewSponsorshipConsent, SponsorshipHoldRequest, SponsorshipHoldState, SponsorshipPauseReason,
+    SponsorshipReserveOutcome, SponsorshipStatus, SponsorshipTerm, SponsorshipTriggerSummary,
 };
 
 use super::*;
 use crate::pg_payer_resolver::PgPayerResolver;
+use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
 use crate::pg_scheduled_action_repo::test::{
-    insert_user, sample_action, test_repo, user_owner,
+    NoBots, insert_user, sample_action, test_repo, user_owner,
 };
 
 const USER: &str = "macro|sponsor-adapter@rox.one";
@@ -805,4 +806,573 @@ async fn reconfirmation_creates_a_zero_ledger_for_the_new_terms_version(pool: Pg
     assert_eq!(held, 0);
     assert_eq!(state, "settled");
     assert_eq!(settled_usage, Some(usage_id));
+}
+
+async fn sponsored(
+    actions: &PgScheduledActionRepo<NoBots>,
+    repo: &PgSponsorshipRepo<NoBots>,
+    ceiling_micro_usd: i64,
+    name: &str,
+) -> (Uuid, i64) {
+    let action_id = actions
+        .create_action(sample_action(user_owner(USER), name), None)
+        .await
+        .expect("action should create")
+        .id
+        .unwrap();
+    let confirmed = repo
+        .insert_confirmed_consent(consent(
+            action_id,
+            ceiling_micro_usd,
+            &format!("digest-{name}"),
+        ))
+        .await
+        .expect("consent should confirm");
+    (action_id, confirmed.terms_version)
+}
+
+fn hold_request(
+    action_id: Uuid,
+    terms_version: i64,
+    invocation_id: Uuid,
+    amount_micro_usd: i64,
+) -> SponsorshipHoldRequest {
+    SponsorshipHoldRequest {
+        action_id,
+        terms_version,
+        invocation_id,
+        amount_micro_usd,
+        expires_at: Utc::now() + Duration::minutes(5),
+    }
+}
+
+async fn ledger(pool: &PgPool, action_id: Uuid, terms_version: i64) -> (i64, i64) {
+    sqlx::query_as(
+        "SELECT spent_micro_usd, held_micro_usd FROM scheduled_sponsorship_spend
+         WHERE action_id = $1 AND terms_version = $2",
+    )
+    .bind(action_id)
+    .bind(terms_version)
+    .fetch_one(pool)
+    .await
+    .expect("spend ledger should load")
+}
+
+async fn hold_count(pool: &PgPool, action_id: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM scheduled_sponsorship_holds WHERE action_id = $1")
+        .bind(action_id)
+        .fetch_one(pool)
+        .await
+        .expect("hold count should load")
+}
+
+async fn insert_hold_usage(
+    pool: &PgPool,
+    user_profile: &str,
+    root_id: Uuid,
+    total: f32,
+    hold_id: Uuid,
+) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO ai_usage (
+             id, feature, user_id, model, input_tokens, output_tokens, total, created_at,
+             count_usage, routine_root_id, sponsorship_hold_id
+         )
+         VALUES ($1, 'automation', $2, 'test-model', 0, 0, $3, now(), true, $4, $5)",
+    )
+    .bind(id)
+    .bind(user_profile)
+    .bind(total)
+    .bind(root_id)
+    .bind(hold_id)
+    .execute(pool)
+    .await
+    .expect("hold usage should insert");
+    id
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn concurrent_reservations_at_ceiling_yield_one_hold(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 100, "concurrent").await;
+
+    let (first, second) = tokio::join!(
+        repo.reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            Uuid::now_v7(),
+            60,
+        )),
+        repo.reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            Uuid::now_v7(),
+            60,
+        ))
+    );
+    let mut reserved = 0;
+    let mut ceiling_reached = 0;
+    for outcome in [first, second] {
+        match outcome.expect("reserve should not error") {
+            SponsorshipReserveOutcome::Reserved(_) => reserved += 1,
+            SponsorshipReserveOutcome::CeilingReached => ceiling_reached += 1,
+            other => panic!("unexpected reserve outcome: {other:?}"),
+        }
+    }
+    assert_eq!(reserved, 1);
+    assert_eq!(ceiling_reached, 1);
+    assert_eq!(hold_count(&pool, action_id).await, 1);
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (0, 60));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn concurrent_duplicate_invocation_returns_existing_without_double_hold(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 500, "duplicate").await;
+    let invocation_id = Uuid::now_v7();
+
+    let (first, second) = tokio::join!(
+        repo.reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            invocation_id,
+            60,
+        )),
+        repo.reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            invocation_id,
+            60,
+        ))
+    );
+    let mut holds = Vec::new();
+    let mut reserved = 0;
+    let mut existing = 0;
+    for outcome in [first, second] {
+        match outcome.expect("reserve should not error") {
+            SponsorshipReserveOutcome::Reserved(hold) => {
+                reserved += 1;
+                holds.push(hold);
+            }
+            SponsorshipReserveOutcome::Existing(hold) => {
+                existing += 1;
+                holds.push(hold);
+            }
+            other => panic!("unexpected reserve outcome: {other:?}"),
+        }
+    }
+    assert_eq!(reserved, 1);
+    assert_eq!(existing, 1);
+    assert_eq!(holds[0].id, holds[1].id);
+    assert_eq!(hold_count(&pool, action_id).await, 1);
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (0, 60));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn same_invocation_with_different_amount_is_rejected(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 500, "different").await;
+    let invocation_id = Uuid::now_v7();
+
+    let reserved = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            invocation_id,
+            60,
+        ))
+        .await
+        .expect("first reserve should succeed");
+    let SponsorshipReserveOutcome::Reserved(first) = reserved else {
+        panic!("first reserve should insert a hold");
+    };
+    let error = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            invocation_id,
+            70,
+        ))
+        .await
+        .expect_err("different amount must conflict");
+    assert!(error.to_string().contains("different terms"));
+    let replay = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            invocation_id,
+            60,
+        ))
+        .await
+        .expect("same request should replay");
+    let SponsorshipReserveOutcome::Existing(second) = replay else {
+        panic!("same request should return existing hold");
+    };
+    assert_eq!(first.id, second.id);
+    assert_eq!(hold_count(&pool, action_id).await, 1);
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (0, 60));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn ceiling_equality_is_accepted_and_overflow_rejected(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 100, "ceiling").await;
+    insert_usage(
+        &pool,
+        USER,
+        Some(action_id),
+        None,
+        None,
+        Some(0.00004),
+        true,
+        None,
+        Utc::now(),
+    )
+    .await;
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (40, 0));
+
+    let outcome = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            Uuid::now_v7(),
+            60,
+        ))
+        .await
+        .expect("ceiling equality reserve should not error");
+    assert!(matches!(outcome, SponsorshipReserveOutcome::Reserved(_)));
+
+    let over = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            Uuid::now_v7(),
+            1,
+        ))
+        .await
+        .expect("overflow reserve should return outcome");
+    assert!(matches!(over, SponsorshipReserveOutcome::CeilingReached));
+    assert_eq!(hold_count(&pool, action_id).await, 1);
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (40, 60));
+    let context = repo
+        .resolve_payer_context(&user(USER), Some(action_id), Some(Utc::now()))
+        .await
+        .expect("payer context should resolve");
+    assert_eq!(context.spent_micro_usd, 40);
+    assert_eq!(context.held_micro_usd, 60);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn release_hold_only_releases_held_and_is_idempotent(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 1000, "release").await;
+
+    let invocation_id = Uuid::now_v7();
+    let SponsorshipReserveOutcome::Reserved(hold) = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            invocation_id,
+            100,
+        ))
+        .await
+        .expect("reserve should succeed")
+    else {
+        panic!("reserve should insert a hold");
+    };
+    let wrong = repo
+        .release_hold(hold.id, Uuid::now_v7())
+        .await
+        .expect_err("wrong invocation must not release");
+    assert!(wrong.to_string().contains("does not belong"));
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (0, 100));
+
+    repo.release_hold(hold.id, invocation_id)
+        .await
+        .expect("held hold should release");
+    repo.release_hold(hold.id, invocation_id)
+        .await
+        .expect("released hold should replay");
+    let (held, state): (i64, String) = sqlx::query_as(
+        "SELECT s.held_micro_usd, h.state
+         FROM scheduled_sponsorship_spend s
+         JOIN scheduled_sponsorship_holds h
+           ON h.action_id = s.action_id AND h.terms_version = s.terms_version
+         WHERE h.id = $1",
+    )
+    .bind(hold.id)
+    .fetch_one(&pool)
+    .await
+    .expect("hold should load");
+    assert_eq!(held, 0);
+    assert_eq!(state, "released");
+
+    let settled_invocation = Uuid::now_v7();
+    let SponsorshipReserveOutcome::Reserved(settled_hold) = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            settled_invocation,
+            100,
+        ))
+        .await
+        .expect("settled reserve should succeed")
+    else {
+        panic!("reserve should insert a hold");
+    };
+    insert_hold_usage(&pool, USER, action_id, 0.00005, settled_hold.id).await;
+    let error = repo
+        .release_hold(settled_hold.id, settled_invocation)
+        .await
+        .expect_err("settled hold must not release");
+    assert!(error.to_string().contains("cannot be released"));
+
+    let forfeited_invocation = Uuid::now_v7();
+    let SponsorshipHoldRequest {
+        action_id: forfeit_action,
+        terms_version: forfeit_terms,
+        invocation_id: forfeit_invocation_id,
+        amount_micro_usd: forfeit_amount,
+        ..
+    } = hold_request(action_id, terms_version, forfeited_invocation, 100);
+    let SponsorshipReserveOutcome::Reserved(forfeited_hold) = repo
+        .reserve_hold(SponsorshipHoldRequest {
+            action_id: forfeit_action,
+            terms_version: forfeit_terms,
+            invocation_id: forfeit_invocation_id,
+            amount_micro_usd: forfeit_amount,
+            expires_at: Utc::now() - Duration::minutes(1),
+        })
+        .await
+        .expect("forfeited reserve should succeed")
+    else {
+        panic!("reserve should insert a hold");
+    };
+    assert_eq!(
+        repo.forfeit_expired_holds(Utc::now(), 10)
+            .await
+            .expect("expired sweep should succeed"),
+        1
+    );
+    let error = repo
+        .release_hold(forfeited_hold.id, forfeited_invocation)
+        .await
+        .expect_err("forfeited hold must not release");
+    assert!(error.to_string().contains("cannot be released"));
+    let state: String =
+        sqlx::query_scalar("SELECT state FROM scheduled_sponsorship_holds WHERE id = $1")
+            .bind(forfeited_hold.id)
+            .fetch_one(&pool)
+            .await
+            .expect("forfeited hold should load");
+    assert_eq!(state, SponsorshipHoldState::Forfeited.as_db());
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn expired_sweep_forfeits_each_hold_once_in_bounded_batches(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 1000, "sweep").await;
+
+    for _ in 0..2 {
+        let outcome = repo
+            .reserve_hold(hold_request(
+                action_id,
+                terms_version,
+                Uuid::now_v7(),
+                100,
+            ))
+            .await
+            .expect("reserve should succeed");
+        assert!(matches!(outcome, SponsorshipReserveOutcome::Reserved(_)));
+    }
+    sqlx::query(
+        "UPDATE scheduled_sponsorship_holds
+         SET expires_at = now() - interval '1 minute'
+         WHERE action_id = $1",
+    )
+    .bind(action_id)
+    .execute(&pool)
+    .await
+    .expect("holds should expire");
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (0, 200));
+
+    let now = Utc::now();
+    assert_eq!(
+        repo.forfeit_expired_holds(now, 1)
+            .await
+            .expect("first sweep should succeed"),
+        1
+    );
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (100, 100));
+    assert_eq!(
+        repo.forfeit_expired_holds(now, 1)
+            .await
+            .expect("second sweep should succeed"),
+        1
+    );
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (200, 0));
+    assert_eq!(
+        repo.forfeit_expired_holds(now, 10)
+            .await
+            .expect("third sweep should succeed"),
+        0
+    );
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (200, 0));
+    let all_forfeited: bool = sqlx::query_scalar(
+        "SELECT bool_and(state = 'forfeited') FROM scheduled_sponsorship_holds
+         WHERE action_id = $1",
+    )
+    .bind(action_id)
+    .fetch_one(&pool)
+    .await
+    .expect("hold states should load");
+    assert!(all_forfeited);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn late_usage_after_forfeit_settles_without_double_count(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 1000, "late").await;
+    let invocation_id = Uuid::now_v7();
+    let SponsorshipReserveOutcome::Reserved(hold) = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            invocation_id,
+            100,
+        ))
+        .await
+        .expect("reserve should succeed")
+    else {
+        panic!("reserve should insert a hold");
+    };
+    sqlx::query("UPDATE scheduled_sponsorship_holds SET expires_at = now() - interval '1 minute' WHERE id = $1")
+        .bind(hold.id)
+        .execute(&pool)
+        .await
+        .expect("hold should expire");
+    assert_eq!(
+        repo.forfeit_expired_holds(Utc::now(), 10)
+            .await
+            .expect("sweep should succeed"),
+        1
+    );
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (100, 0));
+
+    let usage_id = insert_hold_usage(&pool, USER, action_id, 0.00005, hold.id).await;
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (50, 0));
+    let (state, settled_usage): (String, Option<Uuid>) = sqlx::query_as(
+        "SELECT state, usage_id FROM scheduled_sponsorship_holds WHERE id = $1",
+    )
+    .bind(hold.id)
+    .fetch_one(&pool)
+    .await
+    .expect("hold should load");
+    assert_eq!(state, "settled");
+    assert_eq!(settled_usage, Some(usage_id));
+    assert_eq!(
+        repo.forfeit_expired_holds(Utc::now(), 10)
+            .await
+            .expect("second sweep should succeed"),
+        0
+    );
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (50, 0));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn actual_cost_or_reprice_above_hold_pauses_schedule_with_ceiling_reached(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let repo = PgSponsorshipRepo::new(pool.clone(), Arc::clone(&actions));
+    let (action_id, terms_version) = sponsored(&actions, &repo, 1000, "overage").await;
+
+    let SponsorshipReserveOutcome::Reserved(hold) = repo
+        .reserve_hold(hold_request(
+            action_id,
+            terms_version,
+            Uuid::now_v7(),
+            100,
+        ))
+        .await
+        .expect("reserve should succeed")
+    else {
+        panic!("reserve should insert a hold");
+    };
+    insert_hold_usage(&pool, USER, action_id, 0.0002, hold.id).await;
+    assert_eq!(ledger(&pool, action_id, terms_version).await, (200, 0));
+
+    let (status, reason, enabled): (String, Option<String>, bool) = sqlx::query_as(
+        "SELECT c.status, c.pause_reason, a.enabled
+         FROM scheduled_sponsorship_consents c
+         JOIN scheduled_action a ON a.id = c.action_id
+         WHERE c.action_id = $1 AND c.terms_version = $2",
+    )
+    .bind(action_id)
+    .bind(terms_version)
+    .fetch_one(&pool)
+    .await
+    .expect("consent state should load");
+    assert_eq!(status, "paused");
+    assert_eq!(reason.as_deref(), Some("ceiling_reached"));
+    assert!(!enabled);
+
+    // Reprice below the hold, then above it on a fresh consent.
+    let (second_action, second_terms) =
+        sponsored(&actions, &repo, 1000, "reprice").await;
+    let SponsorshipReserveOutcome::Reserved(second_hold) = repo
+        .reserve_hold(hold_request(
+            second_action,
+            second_terms,
+            Uuid::now_v7(),
+            100,
+        ))
+        .await
+        .expect("second reserve should succeed")
+    else {
+        panic!("reserve should insert a hold");
+    };
+    let usage_id =
+        insert_hold_usage(&pool, USER, second_action, 0.00005, second_hold.id).await;
+    assert_eq!(
+        ledger(&pool, second_action, second_terms).await,
+        (50, 0)
+    );
+    sqlx::query("UPDATE ai_usage SET total = 0.0002 WHERE id = $1")
+        .bind(usage_id)
+        .execute(&pool)
+        .await
+        .expect("usage should reprice");
+    assert_eq!(
+        ledger(&pool, second_action, second_terms).await,
+        (200, 0)
+    );
+    let (status, reason, enabled): (String, Option<String>, bool) = sqlx::query_as(
+        "SELECT c.status, c.pause_reason, a.enabled
+         FROM scheduled_sponsorship_consents c
+         JOIN scheduled_action a ON a.id = c.action_id
+         WHERE c.action_id = $1 AND c.terms_version = $2",
+    )
+    .bind(second_action)
+    .bind(second_terms)
+    .fetch_one(&pool)
+    .await
+    .expect("repriced consent state should load");
+    assert_eq!(status, "paused");
+    assert_eq!(reason.as_deref(), Some("ceiling_reached"));
+    assert!(!enabled);
 }

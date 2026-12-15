@@ -17,7 +17,7 @@ use std::time::Duration;
 use agent_egress_core::model::SessionToken;
 use axum::{
     Json, Router,
-    body::{Body, to_bytes},
+    body::{Body, Bytes, to_bytes},
     extract::{Request, State},
     http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
@@ -33,8 +33,18 @@ use {
     agent_session_core::model::PrompterKind, agent_session_core::ports::AgentSessionRepo,
 };
 use {ai_billing_core::AiAdmissionError, ai_billing_core::AiAdmissionService};
-use {ai_usage_core::AiFeature, ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};
+use {
+    ai_usage_core::AiFeature, ai_usage_core::UsageContext, ai_usage_core::UsageRecorder,
+    ai_usage_core::financial::{
+        InvocationId, ProviderModel, RateSnapshot, RateVersion, TokenRates,
+    },
+    ai_usage_core::{ModelPricing, UsageRepo},
+};
 use {brain_gateway_core::rejection::REFUSAL_HEADER, brain_gateway_core::rejection::RefusalCode};
+use agent_loop::{ProviderSupport, WireProtocol};
+use scheduled_action_core::sponsorship::{
+    ScheduledSponsorshipGate, SponsorshipDenied, SponsorshipGrant, SponsorshipPauseReason,
+};
 
 use usage::{SseUsage, TokenUsage};
 
@@ -146,6 +156,82 @@ impl BotComputers for harnesses_outbound::pg_harness_repo::PgHarnessRepo {
     }
 }
 
+/// Resolves immutable per-token rates for a model, in picodollars.
+pub(super) trait GatewayPricing: Send + Sync + 'static {
+    /// The rates for `model`, or `None` when no pricing is configured for it.
+    fn token_rates<'a>(
+        &'a self,
+        model: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<TokenRates>, String>> + Send + 'a>>;
+}
+
+impl GatewayPricing for ai_usage_outbound::pg_usage_repo::PgUsageRepo {
+    fn token_rates<'a>(
+        &'a self,
+        model: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<TokenRates>, String>> + Send + 'a>> {
+        Box::pin(async move {
+            let Some(pricing) = UsageRepo::get_pricing(self, model)
+                .await
+                .map_err(|error| format!("pricing lookup failed: {error}"))?
+            else {
+                return Ok(None);
+            };
+            let ModelPricing::Tokens {
+                input,
+                output,
+                cache_read,
+                cache_write,
+            } = pricing
+            else {
+                return Err("model pricing is not per token".to_owned());
+            };
+            // The conservative token budget always includes both cache
+            // dimensions, so an unpublished cache rate cannot be priced.
+            let cache_read = cache_read
+                .ok_or_else(|| "model pricing has no cache-read rate".to_owned())?;
+            let cache_write = cache_write
+                .ok_or_else(|| "model pricing has no cache-write rate".to_owned())?;
+            let output = picodollars_per_token(output)?;
+            Ok(Some(TokenRates {
+                input: picodollars_per_token(input)?,
+                output,
+                cache_read: picodollars_per_token(cache_read)?,
+                cache_write: picodollars_per_token(cache_write)?,
+                reasoning: output,
+            }))
+        })
+    }
+}
+
+/// Converts a per-million-token USD rate to picodollars per token, rounding up.
+fn picodollars_per_token(usd_per_million: f32) -> Result<u64, String> {
+    if !usd_per_million.is_finite() || usd_per_million < 0.0 {
+        return Err("model pricing rate is negative or not finite".to_owned());
+    }
+    let picodollars = (f64::from(usd_per_million) * 1_000_000.0).ceil();
+    if picodollars > u64::MAX as f64 {
+        return Err("model pricing rate overflows".to_owned());
+    }
+    Ok(picodollars as u64)
+}
+
+/// The default gateway profiles: every allowed Anthropic model with its
+/// reviewed input and output ceilings.
+fn default_supports() -> Vec<ProviderSupport> {
+    ALLOWED_MODELS
+        .iter()
+        .map(|model| ProviderSupport {
+            model: ProviderModel::new("anthropic", model.pricing_id())
+                .expect("gateway model ids are valid provider models"),
+            protocol: WireProtocol::Anthropic,
+            input_token_ceiling: 1_000_000,
+            output_token_ceiling: 128_000,
+            zero_usage_is_missing: false,
+        })
+        .collect()
+}
+
 /// Everything the gateway routes share.
 pub(super) struct GatewayState<Sessions, Computers> {
     sessions: Arc<Sessions>,
@@ -160,6 +246,12 @@ pub(super) struct GatewayState<Sessions, Computers> {
     brains: Option<AnthropicBrains>,
     /// Screen take-over notices for agents' next brain request.
     screens: Option<Arc<crate::computers::screen::Screens>>,
+    /// Enforces confirmed sponsorship for sponsored paid brain calls.
+    sponsorship: Option<Arc<dyn ScheduledSponsorshipGate>>,
+    /// Resolves the token rates sponsorship bounds are priced with.
+    pricing: Option<Arc<dyn GatewayPricing>>,
+    /// Verified provider profiles a sponsored request must match.
+    supports: Vec<ProviderSupport>,
 }
 
 /// What serving agent teammates' brains under `/brain/anthropic` takes, all
@@ -208,7 +300,27 @@ impl<Sessions, Computers> GatewayState<Sessions, Computers> {
             api_key,
             brains: None,
             screens: None,
+            sponsorship: None,
+            pricing: None,
+            supports: default_supports(),
         })
+    }
+
+    /// Reserve a hold and price each sponsored paid brain call through `gate`.
+    pub(super) fn with_sponsorship(
+        mut self,
+        gate: Arc<dyn ScheduledSponsorshipGate>,
+        pricing: Arc<dyn GatewayPricing>,
+    ) -> Self {
+        self.sponsorship = Some(gate);
+        self.pricing = Some(pricing);
+        self
+    }
+
+    /// Override the verified provider profiles sponsored calls are bounded by.
+    pub(super) fn with_supports(mut self, supports: Vec<ProviderSupport>) -> Self {
+        self.supports = supports;
+        self
     }
 
     /// Serve agent teammates' brains under `/brain/anthropic`, to agents with
@@ -383,6 +495,7 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
     let (parts, body) = request.into_parts();
     let mut brain_agent = None;
     let mut wake_stamp = None;
+    let mut sponsorship_grant: Option<SponsorshipGrant> = None;
     let (owner, entity) = if parts.extensions.get::<BrainRoute>().is_some() {
         let brains = state.brains.as_ref().ok_or(Rejection::NOT_CONFIGURED)?;
         let (brain, identity) =
@@ -425,6 +538,7 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         {
             span.record("sponsorship.membership_generation", generation);
         }
+        sponsorship_grant = identity.and_then(|identity| identity.sponsorship);
         (payer, None)
     } else {
         let session = authenticate(state.sessions.as_ref(), &parts.headers).await?;
@@ -471,7 +585,7 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         (owner, Some(session.id.as_uuid()))
     };
 
-    let body = to_bytes(body, MAX_REQUEST_BYTES)
+    let mut body = to_bytes(body, MAX_REQUEST_BYTES)
         .await
         .map_err(|_| Rejection::invalid_request("request body is unreadable or too large"))?;
     let shape: RequestShape = serde_json::from_slice(&body).map_err(|_| {
@@ -517,6 +631,100 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         _ => None,
     };
 
+    // A sponsored brain call reserves its conservative upper bound before
+    // screen notices are claimed or anything reaches the provider. No path
+    // below may send without a hold; any failure refuses before upstream.
+    let mut held = None;
+    let mut sponsorship_hold_id = None;
+    if endpoint == Endpoint::Messages
+        && let Some(grant) = sponsorship_grant.as_ref()
+    {
+        let gate = state
+            .sponsorship
+            .as_ref()
+            .ok_or(Rejection::SPONSORSHIP_UNAVAILABLE)?;
+        let pricing = state
+            .pricing
+            .as_ref()
+            .ok_or(Rejection::SPONSORSHIP_UNAVAILABLE)?;
+        let mut value: serde_json::Value = serde_json::from_slice(&body).map_err(|_| {
+            Rejection::invalid_request("request body must be a JSON object with a `model`")
+        })?;
+        let provider_model = ProviderModel::new("anthropic", model.pricing_id())
+            .map_err(|_| Rejection::SPONSORSHIP_UNPRICEABLE)?;
+        let support = state
+            .supports
+            .iter()
+            .find(|support| {
+                support.model == provider_model && support.protocol == WireProtocol::Anthropic
+            })
+            .ok_or(Rejection::SPONSORSHIP_UNPRICEABLE)?;
+        let budget = support.constrain(&mut value).map_err(|error| {
+            tracing::warn!(
+                error = ?error,
+                model = model.request_id(),
+                "sponsored request cannot be bounded"
+            );
+            Rejection::sponsorship_unsupported(error.to_string())
+        })?;
+        let rates = pricing
+            .token_rates(model.pricing_id())
+            .await
+            .map_err(|error| {
+                tracing::warn!(
+                    error,
+                    model = model.pricing_id(),
+                    "could not resolve sponsored token rates"
+                );
+                Rejection::SPONSORSHIP_UNPRICEABLE
+            })?
+            .ok_or(Rejection::SPONSORSHIP_UNPRICEABLE)?;
+        let now = chrono::Utc::now();
+        let snapshot = RateSnapshot {
+            version: RateVersion::new(),
+            model: provider_model,
+            effective_at: now,
+            tokens: rates,
+        };
+        let priced = snapshot.tokens.price(budget).map_err(|error| {
+            tracing::warn!(
+                error = ?error,
+                model = model.pricing_id(),
+                "sponsored token bound could not be priced"
+            );
+            Rejection::SPONSORSHIP_UNPRICEABLE
+        })?;
+        let amount_micro_usd = picodollars_to_micro_usd_ceil(priced.units())
+            .ok_or(Rejection::SPONSORSHIP_UNPRICEABLE)?;
+        let invocation = InvocationId::new();
+        let request = scheduled_action_core::sponsorship::SponsorshipHoldRequest {
+            action_id: grant.job_id,
+            terms_version: grant.terms_version,
+            invocation_id: invocation.as_uuid(),
+            amount_micro_usd,
+            expires_at: now + chrono::Duration::minutes(15),
+        };
+        // Serialize before reserving so no fallible step remains between a
+        // reserved hold and the send or its proven-unsent release.
+        let rewritten = serde_json::to_vec(&value)
+            .map_err(|_| Rejection::SPONSORSHIP_UNPRICEABLE)?;
+        let hold = gate
+            .reserve_paid_send(grant, request)
+            .await
+            .map_err(|error| {
+                tracing::warn!(error = ?error, "sponsored paid send was refused before upstream");
+                Rejection::sponsorship_denied(error)
+            })?
+            .ok_or(Rejection::SPONSORSHIP_UNAVAILABLE)?;
+        body = Bytes::from(rewritten);
+        sponsorship_hold_id = Some(hold.id);
+        held = Some(HeldSponsorship {
+            gate: Arc::clone(gate),
+            hold_id: hold.id,
+            invocation_id: invocation.as_uuid(),
+        });
+    }
+
     // Claimed last, so nothing between here and the answer returns early
     // with them.
     let (body, carried_notices) = match (&brain_agent, &state.screens) {
@@ -533,6 +741,23 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         .send()
         .await
         .inspect_err(|error| tracing::warn!(error = ?error, "anthropic request failed"));
+    // Release only when the request provably never went out. Other errors
+    // leave the hold until its expiry so an unknown outcome still counts.
+    if let Err(error) = &upstream
+        && (error.is_connect() || error.is_builder())
+        && let Some(held) = held.as_ref()
+    {
+        if let Err(release_error) = held
+            .gate
+            .release_paid_send(held.hold_id, held.invocation_id)
+            .await
+        {
+            tracing::warn!(
+                error = ?release_error,
+                "could not release sponsorship hold for an unsent request"
+            );
+        }
+    }
 
     // The notices count as delivered only once a finished answer was handed
     // whole to the caller's connection (not necessarily read by the agent):
@@ -577,11 +802,17 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
 
     let meter = (endpoint == Endpoint::Messages).then(|| UsageMeter {
         recorder: state.recorder.clone(),
-        context: match &brain_agent {
-            Some(agent) => UsageContext::new(AiFeature::AgentSession, owner)
-                .with_entity(entity)
-                .with_agent_user(agent.clone()),
-            None => UsageContext::new(AiFeature::AgentSession, owner).with_entity(entity),
+        context: {
+            let context = match &brain_agent {
+                Some(agent) => UsageContext::new(AiFeature::AgentSession, owner)
+                    .with_entity(entity)
+                    .with_agent_user(agent.clone()),
+                None => UsageContext::new(AiFeature::AgentSession, owner).with_entity(entity),
+            };
+            match sponsorship_hold_id {
+                Some(hold_id) => context.with_sponsorship_hold_id(hold_id),
+                None => context,
+            }
         },
         model: model.pricing_id(),
         usage: TokenUsage::default(),
@@ -665,6 +896,19 @@ async fn authenticate_brain(
 
 pub(crate) type UpstreamChunks =
     Pin<Box<dyn futures::Stream<Item = reqwest::Result<axum::body::Bytes>> + Send>>;
+
+/// A reserved sponsorship hold for the paid send in flight.
+struct HeldSponsorship {
+    gate: Arc<dyn ScheduledSponsorshipGate>,
+    hold_id: uuid::Uuid,
+    invocation_id: uuid::Uuid,
+}
+
+/// Picodollars to micro-USD, rounding up so a hold never understates its bound.
+fn picodollars_to_micro_usd_ceil(picodollars: u64) -> Option<i64> {
+    let micro_usd = picodollars.checked_add(999_999)? / 1_000_000;
+    i64::try_from(micro_usd).ok()
+}
 
 /// Screen notices a request carried, settled once its answer finished.
 struct CarriedNotices {
@@ -997,6 +1241,61 @@ impl Rejection {
         refusal: None,
         message: std::borrow::Cow::Borrowed("Macro's Anthropic gateway has no API key configured"),
     };
+
+    /// Fails closed: a sponsored paid call could not be priced or reserved.
+    const SPONSORSHIP_UNAVAILABLE: Self = Self {
+        status: StatusCode::SERVICE_UNAVAILABLE,
+        kind: "api_error",
+        outcome: "sponsorship_unavailable",
+        retry_after_seconds: None,
+        refusal: None,
+        message: std::borrow::Cow::Borrowed(
+            "this sponsored paid call cannot be priced and reserved",
+        ),
+    };
+
+    /// Fails closed: the request has no verified token bound to hold against.
+    const SPONSORSHIP_UNPRICEABLE: Self = Self::SPONSORSHIP_UNAVAILABLE;
+
+    fn sponsorship_unsupported(detail: String) -> Self {
+        Self {
+            status: StatusCode::BAD_REQUEST,
+            kind: "invalid_request_error",
+            outcome: "sponsorship_unsupported",
+            retry_after_seconds: None,
+            refusal: None,
+            message: format!("sponsored call has no verified token bound: {detail}").into(),
+        }
+    }
+
+    fn sponsorship_denied(error: anyhow::Error) -> Self {
+        match error.downcast_ref::<SponsorshipDenied>() {
+            Some(denied) if denied.reason == SponsorshipPauseReason::CeilingReached => Self {
+                status: StatusCode::FORBIDDEN,
+                kind: "permission_error",
+                outcome: "sponsorship_ceiling_reached",
+                retry_after_seconds: None,
+                refusal: None,
+                message: error.to_string().into(),
+            },
+            Some(_) => Self {
+                status: StatusCode::FORBIDDEN,
+                kind: "permission_error",
+                outcome: "sponsorship_denied",
+                retry_after_seconds: None,
+                refusal: None,
+                message: error.to_string().into(),
+            },
+            None => Self {
+                status: StatusCode::SERVICE_UNAVAILABLE,
+                kind: "api_error",
+                outcome: "sponsorship_unavailable",
+                retry_after_seconds: None,
+                refusal: None,
+                message: error.to_string().into(),
+            },
+        }
+    }
 
     const UPSTREAM_UNREACHABLE: Self = Self {
         status: StatusCode::SERVICE_UNAVAILABLE,

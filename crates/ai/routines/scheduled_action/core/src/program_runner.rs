@@ -93,7 +93,9 @@ impl<Agents, Content, Code, Upgrades> ProgramRunner<Agents, Content, Code, Upgra
         self
     }
 
-    /// Re-check sponsorship consent before each paid AI step.
+    /// Re-check sponsorship consent, scope, and membership before each paid
+    /// AI step. This gate checks eligibility only; the provider gateway
+    /// reserves the actual spending hold per send.
     pub fn with_sponsorship(mut self, sponsorship: Arc<dyn ScheduledSponsorshipGate>) -> Self {
         self.sponsorship = sponsorship;
         self
@@ -179,6 +181,9 @@ where
                         }),
                     };
                     if code_uses_ai(&step.source) || handle.sponsorship.is_some() {
+                        // Eligibility re-check only: consent, scope, and
+                        // membership. The gateway reserves the hold for each
+                        // provider send made by this step.
                         handle.sponsorship = self
                             .sponsorship
                             .authorize_paid_send(action, handle.sponsorship.as_ref())
@@ -429,6 +434,8 @@ where
         outputs: &Value,
     ) -> Result<()> {
         let owner = action.owner_user()?;
+        // Eligibility re-checks only; actual spending holds are reserved per
+        // provider send in the gateway.
         handle.sponsorship = self
             .sponsorship
             .authorize_paid_send(action, handle.sponsorship.as_ref())

@@ -934,6 +934,7 @@ mod brain_route {
                         ),
                         terms_version: Some(11),
                         membership_generation: Some(5),
+                        sponsorship: None,
                     })
                 })
             }
@@ -1433,6 +1434,409 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
         drop((chunks, tail));
         pumped.await.unwrap();
         assert_eq!(waiting(&screens, &agent).await, 2);
+    }
+
+    use scheduled_action_core::models::ScheduledAction;
+    use scheduled_action_core::sponsorship::{
+        ConfirmSponsorshipRequest, RevokeSponsorshipRequest, SponsorshipDenied,
+        SponsorshipGrant, SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState,
+        SponsorshipPauseReason, SponsorshipTerm, SponsorshipView,
+    };
+
+    const HOLD_ID: uuid::Uuid =
+        uuid::Uuid::from_u128(0x0198_f1a4_0000_7000_8000_0000_0000_0f0f);
+    const SPONSORED_RATES: TokenRates = TokenRates {
+        input: 1_000_000,
+        output: 5_000_000,
+        cache_read: 100_000,
+        cache_write: 1_250_000,
+        reasoning: 5_000_000,
+    };
+
+    fn sponsored_grant(job_id: uuid::Uuid) -> SponsorshipGrant {
+        SponsorshipGrant {
+            job_id,
+            terms_version: 7,
+            scope_digest: "scope".to_owned(),
+            terms_digest: "terms".to_owned(),
+            configuration_revision: 3,
+            payer_user_id: RoxUserIdStr::parse_from_str(CREATOR)
+                .unwrap()
+                .into_owned(),
+            payer_account_id: None,
+            membership_generation: 5,
+            team_id: Some(TEAM),
+            ceiling_micro_usd: 5_000_000,
+            term: SponsorshipTerm {
+                starts_at: chrono::Utc::now(),
+                ends_at: None,
+            },
+        }
+    }
+
+    /// An agent key whose scheduler-proven run carries a sponsorship grant.
+    struct SponsoredAgent(SponsorshipGrant);
+
+    impl BrainAuthenticator for SponsoredAgent {
+        fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a> {
+            Box::pin(async move {
+                Ok((key == "mak_agent").then(|| BrainCaller {
+                    user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
+                    team_id: TEAM,
+                    payer: RoxUserIdStr::parse_from_str(CREATOR)
+                        .unwrap()
+                        .into_owned(),
+                }))
+            })
+        }
+
+        fn execution_identity<'a>(
+            &'a self,
+            _caller: &'a BrainCaller,
+        ) -> Pin<Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>> {
+            let grant = self.0.clone();
+            Box::pin(async move {
+                Some(BrainExecutionIdentity {
+                    initiator: None,
+                    terms_version: Some(grant.terms_version),
+                    membership_generation: Some(grant.membership_generation),
+                    sponsorship: Some(grant),
+                })
+            })
+        }
+    }
+
+    #[derive(Clone, Copy)]
+    enum GateReply {
+        Reserve,
+        Ceiling,
+        Unavailable,
+    }
+
+    struct FakeGate {
+        reply: GateReply,
+        requests: Mutex<Vec<SponsorshipHoldRequest>>,
+        releases: Mutex<Vec<(uuid::Uuid, uuid::Uuid)>>,
+    }
+
+    impl FakeGate {
+        fn new(reply: GateReply) -> Self {
+            Self {
+                reply,
+                requests: Mutex::new(Vec::new()),
+                releases: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn reserved() -> Self {
+            Self::new(GateReply::Reserve)
+        }
+    }
+
+    impl ScheduledSponsorshipGate for FakeGate {
+        fn authorize_queue_start<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Option<SponsorshipGrant>>> {
+            Box::pin(async { Ok(None) })
+        }
+
+        fn authorize_queued_action_id(
+            &self,
+            _action_id: uuid::Uuid,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsorshipGrant>>> {
+            Box::pin(async { Ok(None) })
+        }
+
+        fn authorize_paid_send<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+            _queued_grant: Option<&'a SponsorshipGrant>,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Option<SponsorshipGrant>>> {
+            Box::pin(async { Ok(None) })
+        }
+
+        fn view_sponsorship<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<SponsorshipView>> {
+            Box::pin(async { anyhow::bail!("not used in this test") })
+        }
+
+        fn confirm_sponsorship<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+            _confirmed_by: &'a RoxUserIdStr<'static>,
+            _request: ConfirmSponsorshipRequest,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<SponsorshipView>> {
+            Box::pin(async { anyhow::bail!("not used in this test") })
+        }
+
+        fn revoke_sponsorship<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+            _revoked_by: &'a RoxUserIdStr<'static>,
+            _request: RevokeSponsorshipRequest,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<SponsorshipView>> {
+            Box::pin(async { anyhow::bail!("not used in this test") })
+        }
+
+        fn handle_scope_change<'a>(
+            &'a self,
+            _action: &'a ScheduledAction,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<()>> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn reserve_paid_send<'a>(
+            &'a self,
+            _grant: &'a SponsorshipGrant,
+            request: SponsorshipHoldRequest,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Option<SponsorshipHold>>> {
+            let action_id = request.action_id;
+            let terms_version = request.terms_version;
+            let invocation_id = request.invocation_id;
+            let amount_micro_usd = request.amount_micro_usd;
+            let expires_at = request.expires_at;
+            self.requests.lock().unwrap().push(request);
+            let reply = self.reply;
+            Box::pin(async move {
+                match reply {
+                    GateReply::Reserve => Ok(Some(SponsorshipHold {
+                        id: HOLD_ID,
+                        action_id,
+                        terms_version,
+                        invocation_id,
+                        amount_micro_usd,
+                        state: SponsorshipHoldState::Held,
+                        expires_at,
+                    })),
+                    GateReply::Ceiling => {
+                        Err(SponsorshipDenied::from(SponsorshipPauseReason::CeilingReached).into())
+                    }
+                    GateReply::Unavailable => Err(anyhow::anyhow!("hold store unavailable")),
+                }
+            })
+        }
+
+        fn release_paid_send(
+            &self,
+            hold_id: uuid::Uuid,
+            invocation_id: uuid::Uuid,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<()>> {
+            self.releases.lock().unwrap().push((hold_id, invocation_id));
+            Box::pin(async { Ok(()) })
+        }
+
+        fn forfeit_expired_holds(
+            &self,
+            _now: chrono::DateTime<chrono::Utc>,
+            _limit: i64,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<usize>> {
+            Box::pin(async { Ok(0) })
+        }
+    }
+
+    #[derive(Clone, Copy)]
+    enum PricingReply {
+        Rates(TokenRates),
+        Missing,
+        Error,
+    }
+
+    struct FakePricing {
+        reply: PricingReply,
+        calls: Mutex<Vec<String>>,
+    }
+
+    impl FakePricing {
+        fn new(reply: PricingReply) -> Self {
+            Self {
+                reply,
+                calls: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl GatewayPricing for FakePricing {
+        fn token_rates<'a>(
+            &'a self,
+            model: &'a str,
+        ) -> Pin<Box<dyn Future<Output = Result<Option<TokenRates>, String>> + Send + 'a>> {
+            self.calls.lock().unwrap().push(model.to_owned());
+            let reply = self.reply;
+            Box::pin(async move {
+                match reply {
+                    PricingReply::Rates(rates) => Ok(Some(rates)),
+                    PricingReply::Missing => Ok(None),
+                    PricingReply::Error => Err("pricing store unavailable".to_owned()),
+                }
+            })
+        }
+    }
+
+    async fn sponsored_gateway(
+        upstream_url: &str,
+        grant: SponsorshipGrant,
+        gate: Arc<dyn ScheduledSponsorshipGate>,
+        pricing: Arc<dyn GatewayPricing>,
+        supports: Option<Vec<ProviderSupport>>,
+    ) -> (Router, Arc<RecordingUsage>) {
+        let usage = Arc::new(RecordingUsage::default());
+        let mut state = GatewayState::new(
+            Arc::new(InMemoryAgentSessionRepo::new()),
+            FixedComputer(None),
+            Arc::new(DisabledAiAdmissionService),
+            usage.clone(),
+            upstream_url,
+            "upstream-key",
+        )
+        .unwrap()
+        .with_brains(brains_with(
+            Arc::new(SponsoredAgent(grant)),
+            rollout_for_creator(true),
+            Arc::default(),
+            &tokio_util::task::TaskTracker::new(),
+        ))
+        .with_sponsorship(gate, pricing);
+        if let Some(supports) = supports {
+            state = state.with_supports(supports);
+        }
+        (router(state), usage)
+    }
+
+    #[tokio::test]
+    async fn a_sponsored_brain_call_reserves_a_bounded_hold_and_records_its_id() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let grant = sponsored_grant(job_id);
+        let gate = Arc::new(FakeGate::reserved());
+        let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+        let (app, usage) = sponsored_gateway(
+            &upstream_url,
+            grant.clone(),
+            gate.clone(),
+            pricing.clone(),
+            None,
+        )
+        .await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        let requests = gate.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        let request = &requests[0];
+        assert_eq!(request.action_id, job_id);
+        assert_eq!(request.terms_version, grant.terms_version);
+        assert!(!request.invocation_id.is_nil());
+        assert_eq!(request.amount_micro_usd, 2_350_160);
+        assert!(request.amount_micro_usd <= grant.ceiling_micro_usd);
+        assert!(request.expires_at > chrono::Utc::now());
+        assert_eq!(
+            pricing
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            vec!["claude-haiku-4-5"]
+        );
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].sponsorship_hold_id, Some(HOLD_ID));
+    }
+
+    #[tokio::test]
+    async fn an_unpriceable_sponsored_call_is_refused_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let grant = sponsored_grant(uuid::Uuid::now_v7());
+
+        let gate = Arc::new(FakeGate::reserved());
+        let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+        let (app, usage) = sponsored_gateway(
+            &upstream_url,
+            grant.clone(),
+            gate.clone(),
+            pricing.clone(),
+            Some(Vec::new()),
+        )
+        .await;
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(gate.requests.lock().unwrap().is_empty());
+        assert!(usage.0.lock().unwrap().is_empty());
+
+        for reply in [PricingReply::Missing, PricingReply::Error] {
+            let gate = Arc::new(FakeGate::reserved());
+            let pricing = Arc::new(FakePricing::new(reply));
+            let (app, usage) = sponsored_gateway(
+                &upstream_url,
+                grant.clone(),
+                gate.clone(),
+                pricing.clone(),
+                None,
+            )
+            .await;
+            let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            assert!(gate.requests.lock().unwrap().is_empty());
+            assert!(usage.0.lock().unwrap().is_empty());
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_refused_sponsored_reservation_is_rejected_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let grant = sponsored_grant(uuid::Uuid::now_v7());
+        for (reply, expected) in [
+            (GateReply::Ceiling, StatusCode::FORBIDDEN),
+            (GateReply::Unavailable, StatusCode::SERVICE_UNAVAILABLE),
+        ] {
+            let gate = Arc::new(FakeGate::new(reply));
+            let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+            let (app, usage) = sponsored_gateway(
+                &upstream_url,
+                grant.clone(),
+                gate.clone(),
+                pricing.clone(),
+                None,
+            )
+            .await;
+            let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+            assert_eq!(response.status(), expected);
+            assert_eq!(gate.requests.lock().unwrap().len(), 1);
+            assert!(usage.0.lock().unwrap().is_empty());
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_sponsored_call_that_cannot_connect_releases_its_hold() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        drop(listener);
+        let upstream_url = format!("http://{address}");
+        let grant = sponsored_grant(uuid::Uuid::now_v7());
+        let gate = Arc::new(FakeGate::reserved());
+        let pricing = Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES)));
+        let (app, usage) =
+            sponsored_gateway(&upstream_url, grant, gate.clone(), pricing, None).await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let requests = gate.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        let invocation_id = requests[0].invocation_id;
+        assert_eq!(
+            gate.releases.lock().unwrap().as_slice(),
+            &[(HOLD_ID, invocation_id)]
+        );
+        assert!(usage.0.lock().unwrap().is_empty());
     }
 
     #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]

@@ -2,6 +2,7 @@ use std::{future::Future, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use axum::Router;
+use chrono::Utc;
 use bots_outbound::pg_bots_repo::PgBotsRepo;
 use connection_gateway_client::client::ConnectionGatewayClient;
 use email_service_client::EmailServiceClient;
@@ -157,6 +158,11 @@ const ADMISSION_PAGE_SIZE: u16 = 100;
 const GATEWAY_PATH_PREFIX: &str = "/scheduled-action";
 /// How often drafts a stopped process left behind are cleaned up.
 const DRAFT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// How often expired sponsorship holds are forfeited so they stop counting
+/// toward the payer's ceiling.
+const HOLD_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// Holds forfeited per sweep, so one worker's pass stays bounded.
+const HOLD_SWEEP_LIMIT: i64 = 100;
 /// How often the generation sweep marks generations whose process died
 /// interrupted and deletes the sessions left behind.
 const GENERATION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
@@ -727,6 +733,8 @@ fn live_check_error(error: &(dyn std::error::Error + 'static)) -> rootcause::Rep
 /// Scheduling routes and workers owned by the harness process.
 pub struct SchedulingRuntime {
     pub router: Router,
+    /// Shared sponsorship gate, also used by the gateway to reserve holds.
+    pub sponsorship: Arc<dyn scheduled_action_core::sponsorship::ScheduledSponsorshipGate>,
     lifecycle: ServiceLifecycle,
 }
 
@@ -881,12 +889,29 @@ where
     // R25/R26: paid background work starts only under a confirmed
     // sponsorship bound to immutable terms plus the active membership
     // generation, re-checked before queue start and before each paid send.
+    let sponsorship_repo = Arc::new(PgSponsorshipRepo::new(db.clone(), Arc::clone(&repo)));
     let sponsorship: Arc<dyn scheduled_action_core::sponsorship::ScheduledSponsorshipGate> =
         Arc::new(
-            scheduled_action_core::sponsorship::RepositorySponsorshipGate::new(Arc::new(
-                PgSponsorshipRepo::new(db.clone(), Arc::clone(&repo)),
-            )),
+            scheduled_action_core::sponsorship::RepositorySponsorshipGate::new(sponsorship_repo),
         );
+    // Expired holds stop counting toward the payer's ceiling even when the
+    // provider send that reserved them never settled or released.
+    {
+        let sponsorship = Arc::clone(&sponsorship);
+        spawn_sweep(&lifecycle, HOLD_SWEEP_INTERVAL, move || {
+            let sponsorship = Arc::clone(&sponsorship);
+            async move {
+                match sponsorship
+                    .forfeit_expired_holds(Utc::now(), HOLD_SWEEP_LIMIT)
+                    .await
+                {
+                    Ok(0) => {}
+                    Ok(count) => tracing::info!(count, "forfeited expired sponsorship holds"),
+                    Err(error) => tracing::warn!(?error, "sponsorship hold sweep failed"),
+                }
+            }
+        });
+    }
     let runner = Arc::new(
         ProgramRunner::new(
             Arc::new(TargetRunner::new(Arc::clone(&sessions))),
@@ -1482,7 +1507,11 @@ where
             rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_millis(200))
                 .into_inner(),
         );
-    Ok(SchedulingRuntime { router, lifecycle })
+    Ok(SchedulingRuntime {
+        router,
+        lifecycle,
+        sponsorship,
+    })
 }
 
 fn mount_router(routes: Router) -> Router {

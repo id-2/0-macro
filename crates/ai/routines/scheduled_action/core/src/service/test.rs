@@ -2459,6 +2459,7 @@ impl crate::sponsorship::SponsorshipRepository for TestSponsorshipRepo {
             team_id: state.team_id,
             payer_eligible: state.payer_eligible,
             spent_micro_usd: state.spent_micro_usd,
+            held_micro_usd: 0,
         };
         Box::pin(async move { Ok(ctx) })
     }

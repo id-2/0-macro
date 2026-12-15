@@ -59,6 +59,8 @@ pub(crate) struct BrainExecutionIdentity {
     pub(crate) terms_version: Option<i64>,
     /// Active `owner_team_membership_history` generation at authorization.
     pub(crate) membership_generation: Option<i64>,
+    /// Confirmed sponsorship grant the run executes under, when scheduled.
+    pub(crate) sponsorship: Option<scheduled_action_core::sponsorship::SponsorshipGrant>,
 }
 
 impl BrainExecutionIdentity {

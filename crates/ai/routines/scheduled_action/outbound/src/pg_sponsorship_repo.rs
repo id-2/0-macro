@@ -15,8 +15,9 @@ use sqlx::PgPool;
 use scheduled_action_core::models::ScheduledAction;
 use scheduled_action_core::ports::ScheduledActionRepo;
 use scheduled_action_core::sponsorship::{
-    NewSponsorshipConsent, PayerContext, SponsorshipPauseReason, SponsorshipRecord,
-    SponsorshipRepository, SponsorshipStatus, SponsorshipTerm,
+    NewSponsorshipConsent, PayerContext, SponsorshipHold, SponsorshipHoldRequest,
+    SponsorshipHoldState, SponsorshipPauseReason, SponsorshipRecord, SponsorshipRepository,
+    SponsorshipReserveOutcome, SponsorshipStatus, SponsorshipTerm,
 };
 
 use crate::pg_payer_resolver::PgPayerResolver;
@@ -92,6 +93,27 @@ impl<B: entity_registry_core::BotFacts + 'static> PgSponsorshipRepo<B> {
             revoked_at,
         })
     }
+
+    fn hold_from_row(row: &sqlx::postgres::PgRow) -> Result<SponsorshipHold> {
+        use sqlx::Row as _;
+        let state: String = row.get("state");
+        Ok(SponsorshipHold {
+            id: row.get("id"),
+            action_id: row.get("action_id"),
+            terms_version: row.get("terms_version"),
+            invocation_id: row.get("invocation_id"),
+            amount_micro_usd: row.get("amount_micro_usd"),
+            state: SponsorshipHoldState::from_db(&state)
+                .with_context(|| format!("unknown sponsorship hold state {state}"))?,
+            expires_at: row.get("expires_at"),
+        })
+    }
+}
+
+fn hold_matches_request(hold: &SponsorshipHold, request: &SponsorshipHoldRequest) -> bool {
+    hold.action_id == request.action_id
+        && hold.terms_version == request.terms_version
+        && hold.amount_micro_usd == request.amount_micro_usd
 }
 
 impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSponsorshipRepo<B> {
@@ -316,6 +338,350 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
             let _revoked_version: i64 = row.get("terms_version");
             let (_, latest) = self.load_latest_for_action(action_id).await?;
             Ok(latest)
+        })
+    }
+
+    fn reserve_hold(
+        &self,
+        request: SponsorshipHoldRequest,
+    ) -> BoxFuture<'_, Result<SponsorshipReserveOutcome>> {
+        Box::pin(async move {
+            use sqlx::Row as _;
+            if request.amount_micro_usd <= 0 {
+                anyhow::bail!("sponsorship hold amount must be positive");
+            }
+            let mut tx = self
+                .db
+                .begin()
+                .await
+                .context("could not begin sponsorship hold reservation")?;
+            let consent = sqlx::query(
+                r#"SELECT c.status, t.ceiling_micro_usd,
+                          (t.term_ends_at IS NOT NULL AND t.term_ends_at <= now()) AS term_ended
+                   FROM scheduled_sponsorship_consents c
+                   JOIN scheduled_sponsorship_terms t
+                     ON t.action_id = c.action_id AND t.terms_version = c.terms_version
+                   WHERE c.action_id = $1 AND c.terms_version = $2
+                   FOR UPDATE OF c"#,
+            )
+            .bind(request.action_id)
+            .bind(request.terms_version)
+            .fetch_optional(&mut *tx)
+            .await
+            .context("could not lock sponsorship consent")?
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "missing sponsorship consent for action {} terms {}",
+                    request.action_id,
+                    request.terms_version
+                )
+            })?;
+            let status: String = consent.get("status");
+            if status != "confirmed" {
+                anyhow::bail!("sponsorship consent is {status}, not confirmed");
+            }
+            if consent.get::<bool, _>("term_ended") {
+                anyhow::bail!("sponsorship consent term has ended");
+            }
+            let ceiling_micro_usd: i64 = consent.get("ceiling_micro_usd");
+
+            let ledger = sqlx::query(
+                r#"SELECT spent_micro_usd, held_micro_usd
+                   FROM scheduled_sponsorship_spend
+                   WHERE action_id = $1 AND terms_version = $2
+                   FOR UPDATE"#,
+            )
+            .bind(request.action_id)
+            .bind(request.terms_version)
+            .fetch_optional(&mut *tx)
+            .await
+            .context("could not lock sponsorship spend ledger")?
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "missing sponsorship spend ledger for action {} terms {}",
+                    request.action_id,
+                    request.terms_version
+                )
+            })?;
+            let spent_micro_usd: i64 = ledger.get("spent_micro_usd");
+            let held_micro_usd: i64 = ledger.get("held_micro_usd");
+
+            // Replay of the same invocation returns the existing hold without
+            // reserving twice; the same key under different terms is a conflict.
+            let existing = sqlx::query(
+                r#"SELECT id, action_id, terms_version, invocation_id, amount_micro_usd,
+                          state, expires_at
+                   FROM scheduled_sponsorship_holds
+                   WHERE invocation_id = $1
+                   FOR UPDATE"#,
+            )
+            .bind(request.invocation_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .context("could not read existing sponsorship hold")?;
+            if let Some(row) = existing {
+                let hold = Self::hold_from_row(&row)?;
+                if !hold_matches_request(&hold, &request) {
+                    anyhow::bail!(
+                        "sponsorship invocation {} is already reserved with different terms",
+                        request.invocation_id
+                    );
+                }
+                tx.commit()
+                    .await
+                    .context("could not commit sponsorship hold replay")?;
+                return Ok(SponsorshipReserveOutcome::Existing(hold));
+            }
+
+            if i128::from(spent_micro_usd)
+                + i128::from(held_micro_usd)
+                + i128::from(request.amount_micro_usd)
+                > i128::from(ceiling_micro_usd)
+            {
+                tx.rollback()
+                    .await
+                    .context("could not roll back sponsorship ceiling check")?;
+                return Ok(SponsorshipReserveOutcome::CeilingReached);
+            }
+
+            let inserted = sqlx::query(
+                r#"INSERT INTO scheduled_sponsorship_holds
+                       (action_id, terms_version, invocation_id, amount_micro_usd, state, expires_at)
+                   VALUES ($1, $2, $3, $4, 'held', $5)
+                   ON CONFLICT (invocation_id) DO NOTHING
+                   RETURNING id, action_id, terms_version, invocation_id, amount_micro_usd,
+                             state, expires_at"#,
+            )
+            .bind(request.action_id)
+            .bind(request.terms_version)
+            .bind(request.invocation_id)
+            .bind(request.amount_micro_usd)
+            .bind(request.expires_at)
+            .fetch_optional(&mut *tx)
+            .await
+            .context("could not insert sponsorship hold")?;
+            let Some(row) = inserted else {
+                tx.rollback()
+                    .await
+                    .context("could not roll back sponsorship hold race")?;
+                let row = sqlx::query(
+                    r#"SELECT id, action_id, terms_version, invocation_id, amount_micro_usd,
+                              state, expires_at
+                       FROM scheduled_sponsorship_holds
+                       WHERE invocation_id = $1"#,
+                )
+                .bind(request.invocation_id)
+                .fetch_optional(&self.db)
+                .await
+                .context("could not read raced sponsorship hold")?
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "sponsorship hold conflict for invocation {}",
+                        request.invocation_id
+                    )
+                })?;
+                let hold = Self::hold_from_row(&row)?;
+                if !hold_matches_request(&hold, &request) {
+                    anyhow::bail!(
+                        "sponsorship invocation {} is already reserved with different terms",
+                        request.invocation_id
+                    );
+                }
+                return Ok(SponsorshipReserveOutcome::Existing(hold));
+            };
+            let hold = Self::hold_from_row(&row)?;
+            sqlx::query(
+                r#"UPDATE scheduled_sponsorship_spend
+                   SET held_micro_usd = held_micro_usd + $3, updated_at = now()
+                   WHERE action_id = $1 AND terms_version = $2"#,
+            )
+            .bind(request.action_id)
+            .bind(request.terms_version)
+            .bind(request.amount_micro_usd)
+            .execute(&mut *tx)
+            .await
+            .context("could not reserve sponsorship hold in ledger")?;
+            tx.commit()
+                .await
+                .context("could not commit sponsorship hold reservation")?;
+            Ok(SponsorshipReserveOutcome::Reserved(hold))
+        })
+    }
+
+    fn release_hold(
+        &self,
+        hold_id: Uuid,
+        invocation_id: Uuid,
+    ) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            let mut tx = self
+                .db
+                .begin()
+                .await
+                .context("could not begin sponsorship hold release")?;
+            let row = sqlx::query(
+                r#"SELECT id, action_id, terms_version, invocation_id, amount_micro_usd,
+                          state, expires_at
+                   FROM scheduled_sponsorship_holds
+                   WHERE id = $1
+                   FOR UPDATE"#,
+            )
+            .bind(hold_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .context("could not lock sponsorship hold")?
+            .ok_or_else(|| anyhow::anyhow!("missing sponsorship hold {hold_id}"))?;
+            let hold = Self::hold_from_row(&row)?;
+            if hold.invocation_id != invocation_id {
+                anyhow::bail!(
+                    "sponsorship hold {hold_id} does not belong to invocation {invocation_id}"
+                );
+            }
+            match hold.state {
+                SponsorshipHoldState::Held => {
+                    let ledger = sqlx::query(
+                        r#"SELECT spent_micro_usd, held_micro_usd
+                           FROM scheduled_sponsorship_spend
+                           WHERE action_id = $1 AND terms_version = $2
+                           FOR UPDATE"#,
+                    )
+                    .bind(hold.action_id)
+                    .bind(hold.terms_version)
+                    .fetch_optional(&mut *tx)
+                    .await
+                    .context("could not lock sponsorship spend ledger")?;
+                    if ledger.is_none() {
+                        anyhow::bail!(
+                            "missing sponsorship spend ledger for action {} terms {}",
+                            hold.action_id,
+                            hold.terms_version
+                        );
+                    }
+                    sqlx::query(
+                        r#"UPDATE scheduled_sponsorship_spend
+                           SET held_micro_usd = GREATEST(held_micro_usd - $3, 0),
+                               updated_at = now()
+                           WHERE action_id = $1 AND terms_version = $2"#,
+                    )
+                    .bind(hold.action_id)
+                    .bind(hold.terms_version)
+                    .bind(hold.amount_micro_usd)
+                    .execute(&mut *tx)
+                    .await
+                    .context("could not release sponsorship hold in ledger")?;
+                    sqlx::query(
+                        r#"UPDATE scheduled_sponsorship_holds
+                           SET state = 'released'
+                           WHERE id = $1 AND state = 'held'"#,
+                    )
+                    .bind(hold.id)
+                    .execute(&mut *tx)
+                    .await
+                    .context("could not mark sponsorship hold released")?;
+                    tx.commit()
+                        .await
+                        .context("could not commit sponsorship hold release")?;
+                    Ok(())
+                }
+                SponsorshipHoldState::Released => {
+                    tx.commit()
+                        .await
+                        .context("could not commit sponsorship hold release replay")?;
+                    Ok(())
+                }
+                SponsorshipHoldState::Settled | SponsorshipHoldState::Forfeited => {
+                    anyhow::bail!(
+                        "sponsorship hold {hold_id} is {} and cannot be released",
+                        hold.state.as_db()
+                    )
+                }
+            }
+        })
+    }
+
+    fn forfeit_expired_holds(
+        &self,
+        now: DateTime<Utc>,
+        limit: i64,
+    ) -> BoxFuture<'_, Result<usize>> {
+        Box::pin(async move {
+            if limit <= 0 {
+                return Ok(0);
+            }
+            let mut tx = self
+                .db
+                .begin()
+                .await
+                .context("could not begin expired hold forfeiture")?;
+            let rows = sqlx::query(
+                r#"SELECT id, action_id, terms_version, invocation_id, amount_micro_usd,
+                          state, expires_at
+                   FROM scheduled_sponsorship_holds
+                   WHERE state = 'held' AND expires_at <= $1
+                   ORDER BY expires_at
+                   LIMIT $2
+                   FOR UPDATE SKIP LOCKED"#,
+            )
+            .bind(now)
+            .bind(limit)
+            .fetch_all(&mut *tx)
+            .await
+            .context("could not select expired sponsorship holds")?;
+            let mut forfeited = 0usize;
+            for row in &rows {
+                let hold = Self::hold_from_row(row)?;
+                let ledger = sqlx::query(
+                    r#"SELECT spent_micro_usd, held_micro_usd
+                       FROM scheduled_sponsorship_spend
+                       WHERE action_id = $1 AND terms_version = $2
+                       FOR UPDATE"#,
+                )
+                .bind(hold.action_id)
+                .bind(hold.terms_version)
+                .fetch_optional(&mut *tx)
+                .await
+                .context("could not lock sponsorship spend ledger")?;
+                if ledger.is_none() {
+                    anyhow::bail!(
+                        "missing sponsorship spend ledger for action {} terms {}",
+                        hold.action_id,
+                        hold.terms_version
+                    );
+                }
+                sqlx::query(
+                    r#"UPDATE scheduled_sponsorship_spend
+                       SET held_micro_usd = GREATEST(held_micro_usd - $3, 0),
+                           spent_micro_usd = spent_micro_usd + $3,
+                           updated_at = now()
+                       WHERE action_id = $1 AND terms_version = $2"#,
+                )
+                .bind(hold.action_id)
+                .bind(hold.terms_version)
+                .bind(hold.amount_micro_usd)
+                .execute(&mut *tx)
+                .await
+                .context("could not forfeit sponsorship hold in ledger")?;
+                let updated = sqlx::query(
+                    r#"UPDATE scheduled_sponsorship_holds
+                       SET state = 'forfeited'
+                       WHERE id = $1 AND state = 'held'"#,
+                )
+                .bind(hold.id)
+                .execute(&mut *tx)
+                .await
+                .context("could not mark sponsorship hold forfeited")?;
+                if updated.rows_affected() != 1 {
+                    anyhow::bail!(
+                        "sponsorship hold {} changed during forfeiture",
+                        hold.id
+                    );
+                }
+                forfeited += 1;
+            }
+            tx.commit()
+                .await
+                .context("could not commit expired hold forfeiture")?;
+            Ok(forfeited)
         })
     }
 }

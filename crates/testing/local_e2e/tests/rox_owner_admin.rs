@@ -800,6 +800,262 @@ async fn sponsorship_scenario(
              immutability not verified on this database"
         );
     }
+
+    // U3 hold lifecycle on real PostgreSQL: a reservation counts against the
+    // ceiling, usage settles it exactly once, a forfeited hold absorbs a late
+    // usage record without double counting, and cost above the hold pauses the
+    // schedule for the existing ceiling reason.
+    if table_present(pool, "scheduled_sponsorship_holds").await? {
+        sqlx::query(
+            "INSERT INTO scheduled_sponsorship_spend
+             (action_id, terms_version, spent_micro_usd, held_micro_usd)
+             VALUES ($1, $2, 0, 0)",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .execute(pool)
+        .await
+        .context("creating new-member spend ledger")?;
+
+        let hold_a = Uuid::now_v7();
+        let invocation_a = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO scheduled_sponsorship_holds
+             (id, action_id, terms_version, invocation_id, amount_micro_usd, state, expires_at)
+             VALUES ($1, $2, $3, $4, 600, 'held', now() + interval '15 minutes')",
+        )
+        .bind(hold_a)
+        .bind(action_id)
+        .bind(terms_b)
+        .bind(invocation_a)
+        .execute(pool)
+        .await
+        .context("reserving first sponsorship hold")?;
+        sqlx::query(
+            "UPDATE scheduled_sponsorship_spend SET held_micro_usd = 600
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .execute(pool)
+        .await
+        .context("recording reserved hold on ledger")?;
+
+        // A repeated invocation key is rejected by the unique index.
+        let duplicate_invocation = sqlx::query(
+            "INSERT INTO scheduled_sponsorship_holds
+             (action_id, terms_version, invocation_id, amount_micro_usd, state, expires_at)
+             VALUES ($1, $2, $3, 10, 'held', now() + interval '15 minutes')",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .bind(invocation_a)
+        .execute(pool)
+        .await;
+        ensure!(
+            duplicate_invocation.is_err(),
+            "the same invocation must not reserve a second hold"
+        );
+
+        let usage_a = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO ai_usage
+             (id, feature, user_id, model, input_tokens, output_tokens,
+              total, count_usage, routine_root_id, sponsorship_hold_id)
+             VALUES ($1, 'automation', $2, 'test-model', 0, 0, 0.0004, true, $3, $4)",
+        )
+        .bind(usage_a)
+        .bind(user_b)
+        .bind(action_id)
+        .bind(hold_a)
+        .execute(pool)
+        .await
+        .context("settling sponsorship hold with usage")?;
+        let (spent_a, held_a): (i64, i64) = sqlx::query_as(
+            "SELECT spent_micro_usd, held_micro_usd FROM scheduled_sponsorship_spend
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .fetch_one(pool)
+        .await
+        .context("reading settled ledger")?;
+        let hold_state: String =
+            sqlx::query_scalar("SELECT state FROM scheduled_sponsorship_holds WHERE id = $1")
+                .bind(hold_a)
+                .fetch_one(pool)
+                .await
+                .context("reading settled hold state")?;
+        ensure!(
+            spent_a == 400 && held_a == 0 && hold_state == "settled",
+            "usage did not settle its hold once: spent={spent_a} held={held_a} state={hold_state}"
+        );
+        let duplicate_usage = sqlx::query(
+            "INSERT INTO ai_usage
+             (id, feature, user_id, model, input_tokens, output_tokens,
+              total, count_usage, routine_root_id, sponsorship_hold_id)
+             VALUES ($1, 'automation', $2, 'test-model', 0, 0, 0.0001, true, $3, $4)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(user_b)
+        .bind(action_id)
+        .bind(hold_a)
+        .execute(pool)
+        .await;
+        ensure!(
+            duplicate_usage.is_err(),
+            "one hold must settle at most one usage row"
+        );
+
+        // Unknown outcome: the expiry sweep forfeits the hold into spend. A
+        // late usage row then replaces that charge instead of adding to it.
+        let hold_b = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO scheduled_sponsorship_holds
+             (id, action_id, terms_version, invocation_id, amount_micro_usd, state, expires_at)
+             VALUES ($1, $2, $3, $4, 300, 'held', now() - interval '1 minute')",
+        )
+        .bind(hold_b)
+        .bind(action_id)
+        .bind(terms_b)
+        .bind(Uuid::now_v7())
+        .execute(pool)
+        .await
+        .context("reserving expired hold")?;
+        sqlx::query(
+            "UPDATE scheduled_sponsorship_spend
+             SET held_micro_usd = held_micro_usd + 300, updated_at = now()
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .execute(pool)
+        .await
+        .context("recording expired hold on ledger")?;
+        sqlx::query(
+            "UPDATE scheduled_sponsorship_spend
+             SET held_micro_usd = GREATEST(held_micro_usd - 300, 0),
+                 spent_micro_usd = spent_micro_usd + 300,
+                 updated_at = now()
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .execute(pool)
+        .await
+        .context("forfeiting expired hold into spend")?;
+        sqlx::query(
+            "UPDATE scheduled_sponsorship_holds SET state = 'forfeited' WHERE id = $1",
+        )
+        .bind(hold_b)
+        .execute(pool)
+        .await
+        .context("marking hold forfeited")?;
+
+        sqlx::query(
+            "INSERT INTO ai_usage
+             (id, feature, user_id, model, input_tokens, output_tokens,
+              total, count_usage, routine_root_id, sponsorship_hold_id)
+             VALUES ($1, 'automation', $2, 'test-model', 0, 0, 0.00025, true, $3, $4)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(user_b)
+        .bind(action_id)
+        .bind(hold_b)
+        .execute(pool)
+        .await
+        .context("recording late usage for forfeited hold")?;
+        let (spent_b, held_b): (i64, i64) = sqlx::query_as(
+            "SELECT spent_micro_usd, held_micro_usd FROM scheduled_sponsorship_spend
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .fetch_one(pool)
+        .await
+        .context("reading ledger after late usage")?;
+        let state_b: String =
+            sqlx::query_scalar("SELECT state FROM scheduled_sponsorship_holds WHERE id = $1")
+                .bind(hold_b)
+                .fetch_one(pool)
+                .await
+                .context("reading late-settled hold state")?;
+        ensure!(
+            spent_b == 650 && held_b == 0 && state_b == "settled",
+            "late usage double counted the forfeited hold: spent={spent_b} held={held_b} state={state_b}"
+        );
+
+        // Cost above the authorized hold is a ceiling violation: the actual
+        // cost is applied once and the schedule pauses for re-confirmation.
+        let hold_c = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO scheduled_sponsorship_holds
+             (id, action_id, terms_version, invocation_id, amount_micro_usd, state, expires_at)
+             VALUES ($1, $2, $3, $4, 100, 'held', now() + interval '15 minutes')",
+        )
+        .bind(hold_c)
+        .bind(action_id)
+        .bind(terms_b)
+        .bind(Uuid::now_v7())
+        .execute(pool)
+        .await
+        .context("reserving understated hold")?;
+        sqlx::query(
+            "UPDATE scheduled_sponsorship_spend
+             SET held_micro_usd = held_micro_usd + 100, updated_at = now()
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .execute(pool)
+        .await
+        .context("recording understated hold on ledger")?;
+        sqlx::query(
+            "INSERT INTO ai_usage
+             (id, feature, user_id, model, input_tokens, output_tokens,
+              total, count_usage, routine_root_id, sponsorship_hold_id)
+             VALUES ($1, 'automation', $2, 'test-model', 0, 0, 0.00015, true, $3, $4)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(user_b)
+        .bind(action_id)
+        .bind(hold_c)
+        .execute(pool)
+        .await
+        .context("recording usage above hold")?;
+        let (spent_c, held_c): (i64, i64) = sqlx::query_as(
+            "SELECT spent_micro_usd, held_micro_usd FROM scheduled_sponsorship_spend
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .fetch_one(pool)
+        .await
+        .context("reading ledger after overage")?;
+        let (consent_status, pause_reason): (String, Option<String>) = sqlx::query_as(
+            "SELECT status, pause_reason FROM scheduled_sponsorship_consents
+             WHERE action_id = $1 AND terms_version = $2",
+        )
+        .bind(action_id)
+        .bind(terms_b)
+        .fetch_one(pool)
+        .await
+        .context("reading paused consent")?;
+        let enabled: bool =
+            sqlx::query_scalar("SELECT enabled FROM scheduled_action WHERE id = $1")
+                .bind(action_id)
+                .fetch_one(pool)
+                .await
+                .context("reading disabled action")?;
+        ensure!(
+            spent_c == 800
+                && held_c == 0
+                && consent_status == "paused"
+                && pause_reason.as_deref() == Some("ceiling_reached")
+                && !enabled,
+            "overage did not pause the schedule: spent={spent_c} held={held_c} status={consent_status} reason={pause_reason:?} enabled={enabled}"
+        );
+    }
     Ok(())
 }
 
