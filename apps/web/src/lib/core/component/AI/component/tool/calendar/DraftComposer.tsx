@@ -167,13 +167,10 @@ function CalendarDraftComposerContent(props: CalendarDraftComposerProps) {
   );
   const writableCalendars = createMemo(() =>
     calendars().filter((calendar) => {
+      if (!calendar.isWritable) return false;
+      if (calendar.provider === 'rox') return true;
       const link = links().find((link) => link.id === calendar.emailLinkId);
-      return (
-        calendar.isWritable &&
-        link &&
-        !link.needs_reauth &&
-        !link.needs_calendar_permission
-      );
+      return !!link && !link.needs_reauth && !link.needs_calendar_permission;
     })
   );
   // Nothing will sync and nothing can be chosen: no inbox of theirs holds the

@@ -171,3 +171,29 @@ async fn the_primary_address_carries_its_saved_name_and_an_alias_keeps_its_own()
         .unwrap();
     assert_eq!(bare.name, None);
 }
+
+#[tokio::test]
+async fn non_gmail_inboxes_reject_alternate_aliases_without_provider_lookup() {
+    let provider = Provider {
+        fail: true,
+        ..Default::default()
+    };
+    let service = service(provider.clone());
+    for kind in [UserProvider::Rox, UserProvider::Outlook, UserProvider::Imap] {
+        let mut link = inbox();
+        link.provider = kind;
+        link.email_address = address("owner@rox.one");
+        let primary = service
+            .resolve_sender(&link, Some(&address("OWNER@rox.one")), None, true)
+            .await
+            .unwrap();
+        assert_eq!(primary.email, "owner@rox.one");
+        assert!(matches!(
+            service
+                .resolve_sender(&link, Some(&address("other@rox.one")), None, true)
+                .await,
+            Err(EmailErr::InvalidSender)
+        ));
+    }
+    assert!(provider.calls.lock().unwrap().is_empty());
+}

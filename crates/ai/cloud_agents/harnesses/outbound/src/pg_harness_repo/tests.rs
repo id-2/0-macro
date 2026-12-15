@@ -1461,22 +1461,7 @@ async fn bound_agents_leave_out_residents_whose_owner_lost_access(pool: PgPool) 
     );
 }
 
-/// A computer's harness follows its team: admins own it, members use it,
-/// and its buyer keeps nothing once they leave.
-#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn a_computer_harness_belongs_to_its_team_not_its_buyer(pool: PgPool) {
-    const ADMIN_ID: &str = "macro|admin@example.com";
-    const MEMBER_ID: &str = "macro|member@example.com";
-    let repo = PgHarnessRepo::new(pool.clone());
-    // OWNER_ID is the team's owner and buys the computer.
-    let team_id = team_of(&pool, &[OWNER_ID, ADMIN_ID, MEMBER_ID]).await;
-    sqlx::query!(
-        "UPDATE team_user SET team_role = 'admin'::team_role WHERE user_id = $1",
-        ADMIN_ID,
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
+async fn computer_harness(pool: &PgPool, repo: &PgHarnessRepo, team_id: Uuid) -> HarnessId {
     let computer_id = ComputerId::new_from_uuid(Uuid::new_v4());
     let harness = hosted_harness(team_id, computer_id);
     let harness_id = harness.id;
@@ -1494,7 +1479,7 @@ async fn a_computer_harness_belongs_to_its_team_not_its_buyer(pool: PgPool) {
         "#,
         host_id,
     )
-    .execute(&pool)
+    .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
@@ -1511,9 +1496,75 @@ async fn a_computer_harness_belongs_to_its_team_not_its_buyer(pool: PgPool) {
         harness_id.as_uuid(),
         OWNER_ID,
     )
+    .execute(pool)
+    .await
+    .unwrap();
+    harness_id
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn archived_team_revokes_computer_and_shared_harness_access(pool: PgPool) {
+    let repo = PgHarnessRepo::new(pool.clone());
+    let team_id = team_of(&pool, &[OWNER_ID, TEAMMATE_ID]).await;
+    let computer = computer_harness(&pool, &repo, team_id).await;
+    let shared = private_harness(&pool, TEAMMATE_ID).await;
+    repo.set_team_access(shared, team_id, true).await.unwrap();
+    let direct = private_harness(&pool, TEAMMATE_ID).await;
+    grant_directly(&pool, direct, OWNER_ID).await;
+
+    assert_eq!(repo.list_usable_harnesses(caller()).await.unwrap().len(), 3);
+    sqlx::query!("UPDATE team SET archived_at = now() WHERE id = $1", team_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Neither retained seats nor the historical owner_id are grants.
+    assert!(!repo.user_has_team(caller(), team_id).await.unwrap());
+    assert!(!repo.user_owns_team(caller(), team_id).await.unwrap());
+    assert!(
+        repo.list_usable_harnesses(caller())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        repo.list_directory_harnesses(caller())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        repo.harness_access(shared, user(TEAMMATE_ID)).await.unwrap(),
+        HarnessAccess::Owner
+    );
+
+    sqlx::query!("DELETE FROM team_user WHERE team_id = $1", team_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo.harness_access(computer, caller()).await.unwrap(),
+        HarnessAccess::None
+    );
+}
+
+/// A computer's harness follows its team: admins own it, members use it,
+/// and its buyer keeps nothing once they leave.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_computer_harness_belongs_to_its_team_not_its_buyer(pool: PgPool) {
+    const ADMIN_ID: &str = "macro|admin@example.com";
+    const MEMBER_ID: &str = "macro|member@example.com";
+    let repo = PgHarnessRepo::new(pool.clone());
+    // OWNER_ID is the team's owner and buys the computer.
+    let team_id = team_of(&pool, &[OWNER_ID, ADMIN_ID, MEMBER_ID]).await;
+    sqlx::query!(
+        "UPDATE team_user SET team_role = 'admin'::team_role WHERE user_id = $1",
+        ADMIN_ID,
+    )
     .execute(&pool)
     .await
     .unwrap();
+    let harness_id = computer_harness(&pool, &repo, team_id).await;
 
     assert_eq!(
         repo.harness_access(harness_id, user(OWNER_ID))

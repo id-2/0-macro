@@ -40,6 +40,11 @@ use super::ports::{
     ScheduledActionService, StepProblems, SubRoutines, SuggestionOrigins, TaskTargetValidator,
 };
 use super::routine_limit::RoutineLimit;
+use super::sponsorship::{
+    ConfirmSponsorshipRequest, DisabledSponsorshipGate, RevokeSponsorshipRequest,
+    ScheduledSponsorshipGate, SponsorshipDenied, SponsorshipView, compute_scope_digest,
+    requires_paid_sponsorship,
+};
 
 mod sub_routines;
 use super::run_stops::RunStops;
@@ -85,6 +90,8 @@ pub struct ScheduledActionServiceImpl<
     stops: RunStops,
     /// Each owner's plan, which limits their active routines.
     plans: Plans,
+    /// Payment sponsorship consent gate for paid background runs.
+    sponsorship: Arc<dyn ScheduledSponsorshipGate>,
 }
 
 /// Composition without plan lookups: every owner gets the Free routine
@@ -147,6 +154,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants> ScheduledActionServiceImpl<Rpo, Exe,
             inboxes: None,
             stops: RunStops::default(),
             plans: FreePlans,
+            sponsorship: Arc::new(DisabledSponsorshipGate),
         }
     }
 }
@@ -176,6 +184,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             inboxes: self.inboxes,
             stops: self.stops,
             plans: self.plans,
+            sponsorship: self.sponsorship,
         }
     }
 
@@ -202,6 +211,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             inboxes: self.inboxes,
             stops: self.stops,
             plans: self.plans,
+            sponsorship: self.sponsorship,
         }
     }
 
@@ -228,6 +238,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             inboxes: self.inboxes,
             stops: self.stops,
             plans: self.plans,
+            sponsorship: self.sponsorship,
         }
     }
 
@@ -255,6 +266,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             inboxes: self.inboxes,
             stops: self.stops,
             plans: self.plans,
+            sponsorship: self.sponsorship,
         }
     }
 
@@ -281,7 +293,14 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             inboxes: self.inboxes,
             stops: self.stops,
             plans,
+            sponsorship: self.sponsorship,
         }
+    }
+
+    /// Enforce payment sponsorship consent across creation, updates, and execution.
+    pub fn with_sponsorship(mut self, sponsorship: Arc<dyn ScheduledSponsorshipGate>) -> Self {
+        self.sponsorship = sponsorship;
+        self
     }
 
     /// Keep a routine draft's session's checks as its answer, finding the
@@ -585,7 +604,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             sub_routine,
         };
         let activation = self.activation_limit(false, &action).await?;
-        let created = self.repo.create_action(action, activation).await?;
+        let mut created = self.repo.create_action(action, activation).await?;
+        if self.sponsorship.is_enforced() && requires_paid_sponsorship(&created) && created.enabled
+        {
+            self.sponsorship.handle_scope_change(&created).await?;
+            created.enabled = false;
+        }
         self.dispatcher_tx
             .send(DispatchEvent::Create(created.clone()))
             .await
@@ -805,6 +829,19 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Err(ActionPolicyError::OwnerIdentityNeedsPerson.into());
         }
         let was_enabled = action.enabled;
+        // Switching a paid schedule on without a grant must fail loudly, not
+        // silently park it disabled: the owner has to confirm sponsorship.
+        if self.sponsorship.is_enforced()
+            && !was_enabled
+            && input.enabled
+            && requires_paid_sponsorship(&action)
+            && let Err(error) = self.sponsorship.authorize_queue_start(&action).await
+        {
+            if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
+                return Err(ActionPolicyError::SponsorshipPaused(denied.reason).into());
+            }
+            return Err(error);
+        }
         // An edit keeps a spawned routine's inputs; a keyed create or spawn
         // replaces the task whole, so it never inherits them.
         let mut input = input;
@@ -914,6 +951,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
     {
         require_explicit_selection(&action.task, &input.task)?;
         refuse_nul(&input)?;
+        let old_scope_digest = compute_scope_digest(&action);
         let was_active = action.is_active();
         input.task = named_steps(&input.task);
         // Clients don't echo the SDK the stored code was checked against.
@@ -1000,11 +1038,33 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             link.paused_by_parent = !input.enabled && (with_parent || link.paused_by_parent);
         }
 
+        if self.sponsorship.is_enforced()
+            && !configuration_changed
+            && input.enabled
+            && !action.enabled
+            && requires_paid_sponsorship(&action)
+            && let Err(error) = self.sponsorship.authorize_queue_start(&action).await
+        {
+            if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
+                return Err(ActionPolicyError::SponsorshipPaused(denied.reason).into());
+            }
+            return Err(error);
+        }
         let activation = self.activation_limit(was_active, &action).await?;
-        let updated = self
+        let mut updated = self
             .repo
             .update_action(action, activation, spawned_by)
             .await?;
+        if self.sponsorship.is_enforced() {
+            self.sponsorship.handle_scope_change(&updated).await?;
+            if requires_paid_sponsorship(&updated)
+                && (compute_scope_digest(&updated) != old_scope_digest || updated.enabled)
+                && let Err(error) = self.sponsorship.authorize_queue_start(&updated).await
+                && error.is::<SponsorshipDenied>()
+            {
+                updated.enabled = false;
+            }
+        }
         self.dispatcher_tx
             .send(DispatchEvent::Update(updated.clone()))
             .await
@@ -1671,6 +1731,66 @@ where
         self.targets
             .unusable_knobs(&action.task, action.owner_user()?)
             .await
+    }
+
+    async fn view_sponsorship(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+    ) -> Result<SponsorshipView> {
+        if requester != Requester::Person {
+            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
+        }
+        let action = self.load_granted(&receipt).await?;
+        self.sponsorship.view_sponsorship(&action).await
+    }
+
+    async fn confirm_sponsorship(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+        request: ConfirmSponsorshipRequest,
+    ) -> Result<SponsorshipView> {
+        if requester != Requester::Person {
+            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
+        }
+        let action = self.load_granted(&receipt).await?;
+        let acting_user = receipt
+            .acting_user_id()
+            .ok_or(ActionPolicyError::SponsorshipSessionRequired)?
+            .clone();
+        self.sponsorship
+            .confirm_sponsorship(&action, &acting_user, request)
+            .await
+    }
+
+    async fn revoke_sponsorship(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+        request: RevokeSponsorshipRequest,
+    ) -> Result<SponsorshipView> {
+        if requester != Requester::Person {
+            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
+        }
+        let action = self.load_granted(&receipt).await?;
+        let acting_user = receipt
+            .acting_user_id()
+            .ok_or(ActionPolicyError::SponsorshipSessionRequired)?
+            .clone();
+        let view = self
+            .sponsorship
+            .revoke_sponsorship(&action, &acting_user, request)
+            .await?;
+        if let Some(id) = action.id
+            && let Ok(Some(reloaded)) = self.repo.get_action(&id).await
+        {
+            let _ = self
+                .dispatcher_tx
+                .send(DispatchEvent::Update(reloaded))
+                .await;
+        }
+        Ok(view)
     }
 }
 

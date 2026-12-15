@@ -114,6 +114,42 @@ pub(super) fn repo(server: &MockServer, pool: sqlx::PgPool) -> CustomerRepositor
         pool,
     )
 }
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn admission_lock_releases_after_drop_and_a_cancelled_wait(pool: sqlx::PgPool) {
+    let mock = MockServer::start().await;
+    let repo = repo(&mock, pool.clone());
+    let user = RoxUserIdStr::parse_from_str("macro|admission@example.com").unwrap();
+    let guard = repo.lock_member_admission(&user).await.unwrap();
+
+    assert!(
+        tokio::time::timeout(
+            std::time::Duration::from_millis(100),
+            repo.lock_member_admission(&user)
+        )
+        .await
+        .is_err()
+    );
+    let mut repair = pool.begin().await.unwrap();
+    let key = format!("member-admission:{}", user.as_ref());
+    let available = sqlx::query_scalar!(
+        r#"SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS "available!""#,
+        key
+    )
+    .fetch_one(&mut *repair)
+    .await
+    .unwrap();
+    assert!(!available);
+    drop(guard);
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        sqlx::query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", key)
+            .execute(&mut *repair),
+    )
+    .await
+    .expect("session guard and cancelled waiter must release their connections")
+    .unwrap();
+}
+
 pub(super) async fn mount<T: Serialize + DeserializeOwned>(
     server: &MockServer,
     verb: &str,
@@ -589,9 +625,7 @@ async fn personal_upgrade_replaces_the_existing_item_and_invoices_proration(pool
         })
         .unwrap();
     assert!(release < upgrade);
-    assert!(
-        chrono::DateTime::parse_from_rfc3339(&update["metadata[rox_plan_change_at]"]).is_ok()
-    );
+    assert!(chrono::DateTime::parse_from_rfc3339(&update["metadata[rox_plan_change_at]"]).is_ok());
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

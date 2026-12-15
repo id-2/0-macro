@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_policy_versions\n         (version,revision,published_at,policy,command_id,actor_account_id)\n         VALUES (1,1,$1,$2,$3,$4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Jsonb",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b0f64f34cd6d4eb6c4bde750249020b45cd53e3165e5c38e4fcccc53a4808594"
+}

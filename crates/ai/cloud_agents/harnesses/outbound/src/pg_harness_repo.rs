@@ -646,6 +646,11 @@ impl HarnessRepo for PgHarnessRepo {
         let rows = sqlx::query_as!(
             HarnessRow,
             r#"
+            WITH memberships AS (
+                SELECT tu.team_id FROM team_user tu
+                JOIN team t ON t.id = tu.team_id
+                WHERE tu.user_id = $1 AND t.archived_at IS NULL
+            )
             SELECT
                 h.id, h.kind, h.name, h.owner_user_id, h.created_by, h.allow_permission_bypass,
                 h.created_at, h.updated_at, h.last_connected_at, h.last_disconnected_at,
@@ -659,16 +664,15 @@ impl HarnessRepo for PgHarnessRepo {
             WHERE h.deleted_at IS NULL
               AND (
                 h.computer_id IN (SELECT c.id FROM hosted_runtime c WHERE c.team_id IN (
-                    SELECT tu.team_id FROM team_user tu WHERE tu.user_id = $1
-                    UNION SELECT t.id FROM team t WHERE t.owner_id = $1
+                    SELECT team_id FROM memberships
+                    UNION ALL SELECT t.id FROM team t WHERE t.owner_id = $1 AND t.archived_at IS NULL
                 )) OR (
                 h.computer_id IS NULL AND (
                     COALESCE(h.owner_user_id, h.created_by) = $1
                     OR COALESCE(h.owner_user_id, h.created_by) IN (
                         SELECT theirs.user_id
-                        FROM team_user mine
+                        FROM memberships mine
                         JOIN team_user theirs ON theirs.team_id = mine.team_id
-                        WHERE mine.user_id = $1
                     )
                 ))
               )
@@ -853,9 +857,10 @@ impl HarnessRepo for PgHarnessRepo {
             r#"
             SELECT EXISTS (
                 SELECT 1
-                FROM team_user
-                WHERE user_id = $1 AND team_id = $2
-                UNION SELECT 1 FROM team WHERE id = $2 AND owner_id = $1
+                FROM team t
+                LEFT JOIN team_user tu ON tu.team_id = t.id AND tu.user_id = $1
+                WHERE t.id = $2 AND t.archived_at IS NULL
+                  AND (t.owner_id = $1 OR tu.user_id IS NOT NULL)
             ) AS "has_team!"
             "#,
             caller.as_ref(),
@@ -876,11 +881,10 @@ impl HarnessRepo for PgHarnessRepo {
             r#"
             SELECT EXISTS (
                 SELECT 1
-                FROM team_user
-                WHERE user_id = $1
-                  AND team_id = $2
-                  AND team_role = 'owner'::team_role
-                UNION SELECT 1 FROM team WHERE id = $2 AND owner_id = $1
+                FROM team t
+                LEFT JOIN team_user tu ON tu.team_id = t.id AND tu.user_id = $1
+                WHERE t.id = $2 AND t.archived_at IS NULL
+                  AND (t.owner_id = $1 OR tu.team_role = 'owner')
             ) AS "owns_team!"
             "#,
             caller.as_ref(),

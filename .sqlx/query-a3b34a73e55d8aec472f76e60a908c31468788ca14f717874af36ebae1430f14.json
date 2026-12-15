@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE agent_repos SET token_hash=encode(sha256(uuid_send(gen_random_uuid())), 'hex')\n         WHERE team_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3b34a73e55d8aec472f76e60a908c31468788ca14f717874af36ebae1430f14"
+}

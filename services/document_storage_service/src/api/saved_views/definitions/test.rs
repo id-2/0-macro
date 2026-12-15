@@ -236,6 +236,7 @@ fn user_access_token() -> String {
         rox_user_id: VIEWER.into(),
         rox_organization_id: None,
         root_rox_id: None,
+        access_generation: None,
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("test-access-token".into());

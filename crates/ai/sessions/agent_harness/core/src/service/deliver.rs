@@ -617,7 +617,7 @@ where
             action,
             actor,
             announce: _,
-            context: _,
+            context,
             client: _,
             prompter: _,
         } = command;
@@ -630,8 +630,16 @@ where
                 .authorize_prompt(session_id, session.bot_id, if matches!(&action, AgentAction::Prompt(prompt) if prompt.notifications.as_ref().is_some_and(|input| input.system_turn)) { session.owner_id.as_user() } else { actor.as_ref() })
                 .await?;
         }
+        // R24-R26: re-check payer eligibility (plus the active membership
+        // generation for background work) before each new paid send, under
+        // the turn's own execution identity rather than the session owner.
         if action.occupies_turn() {
-            self.admit_session_id(session_id).await?;
+            self.admit_session_id_as(
+                session_id,
+                actor.as_ref(),
+                context.as_ref(),
+            )
+            .await?;
             self.refresh_mcp_servers(session_id).await;
             self.refresh_permission_policy(session_id).await;
         }
@@ -653,7 +661,8 @@ where
             Err(AgentSessionError::Disconnected(_)) => {
                 let session = self.reconnect(session_id).await?;
                 if action.occupies_turn() {
-                    self.admit_session(&session).await?;
+                    self.admit_entry(&session, actor.as_ref(), context.as_ref())
+                        .await?;
                 }
                 self.sessions
                     .send_action(session_id, actor, action, id)

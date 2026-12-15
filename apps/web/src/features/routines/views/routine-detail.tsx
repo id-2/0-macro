@@ -17,6 +17,7 @@ import { type Accessor, createSignal, type JSX, Show } from 'solid-js';
 import { CodeReviewNotice } from '../components/routine-code-review';
 import { RoutineEditor } from '../components/routine-editor';
 import { RoutineRunButton } from '../components/routine-run-button';
+import { RoutineSponsorshipConsent } from '../components/routine-schedule-settings';
 import { RoutineDetailSkeleton } from '../components/routine-skeletons';
 import {
   RoutineSubRoutines,
@@ -360,8 +361,7 @@ export function RoutineDetailView(props: {
                 <span class="font-medium text-ink">
                   {routine().ownerId === props.userId()
                     ? 'You'
-                    : getDisplayName(tryRoxId(routine().ownerId)) ||
-                      'Someone'}
+                    : getDisplayName(tryRoxId(routine().ownerId)) || 'Someone'}
                 </span>
               </span>
               <Show when={isOwned() && lastRunTime(props.source.history())}>
@@ -443,17 +443,50 @@ export function RoutineDetailView(props: {
             )
           }
           notice={
-            <Show when={isOwned() && props.source.codeReview()}>
-              {(review) => (
-                <CodeReviewNotice
-                  review={review()}
-                  pending={props.source.codeUpdatePending()}
-                  onApprove={() =>
-                    fireAndForget(props.source.approveCodeUpdate(), 'routines')
-                  }
-                />
-              )}
-            </Show>
+            <>
+              <Show when={isOwned() && props.source.codeReview()}>
+                {(review) => (
+                  <CodeReviewNotice
+                    review={review()}
+                    pending={props.source.codeUpdatePending()}
+                    onApprove={() =>
+                      fireAndForget(
+                        props.source.approveCodeUpdate(),
+                        'routines'
+                      )
+                    }
+                  />
+                )}
+              </Show>
+              <Show
+                when={
+                  isOwned() &&
+                  props.source.sponsorship?.()?.requiresPaidSponsorship &&
+                  props.source.sponsorship?.()
+                }
+              >
+                {(view) => (
+                  <RoutineSponsorshipConsent
+                    view={view()}
+                    pending={props.source.sponsorshipPending?.() ?? false}
+                    onConfirm={(body) =>
+                      props.source.confirmSponsorship &&
+                      fireAndForget(
+                        props.source.confirmSponsorship(body),
+                        'routines'
+                      )
+                    }
+                    onRevoke={(body) =>
+                      props.source.revokeSponsorship &&
+                      fireAndForget(
+                        props.source.revokeSponsorship(body),
+                        'routines'
+                      )
+                    }
+                  />
+                )}
+              </Show>
+            </>
           }
           feedback={
             <>

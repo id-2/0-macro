@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT 1 FROM account_user_links l\n                             JOIN team_user m ON m.user_id=l.user_profile_id\n                             WHERE m.team_id=$1 AND l.account_id=$2 AND m.user_id<>$3) AS \"remains!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "remains!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "92bf238fa41c118fe255f868f85c6fd94d52099639d1de3d3d7d95779f32701a"
+}

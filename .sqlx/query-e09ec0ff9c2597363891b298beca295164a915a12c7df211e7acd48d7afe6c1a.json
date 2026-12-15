@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM handles WHERE normalized=$1 AND\n                        (state<>'reserved' OR expires_at>now())\n                    UNION ALL SELECT 1 FROM rox_user WHERE lower(username)=$1) AS \"taken!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "taken!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e09ec0ff9c2597363891b298beca295164a915a12c7df211e7acd48d7afe6c1a"
+}

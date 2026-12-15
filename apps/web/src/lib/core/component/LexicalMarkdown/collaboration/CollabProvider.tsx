@@ -72,6 +72,7 @@ import {
   type Setter,
 } from 'solid-js';
 import { FLUSH_COLLABORATION_COMMAND } from './flush';
+import { registerListWriter } from './list-insertion';
 
 type MutatedNodes = UpdateListenerPayload['mutatedNodes'];
 type LoroState = Parameters<LoroManager['syncToLoro']>[0];
@@ -163,6 +164,17 @@ export function CollabProvider(props: CollabProviderProps) {
       syncSource()!.documentId
     ),
   });
+  onCleanup(
+    registerListWriter(
+      loroManager,
+      () =>
+        syncEngine.isRunning() &&
+        !readOnly() &&
+        props.editorError() === null &&
+        props.editor.isEditable() &&
+        !props.editor.isComposing()
+    )
+  );
   const writeStateToLoro: typeof syncEngine.syncStateToLoro = async (state) => {
     if (!readOnly()) await syncEngine.syncStateToLoro(state);
   };

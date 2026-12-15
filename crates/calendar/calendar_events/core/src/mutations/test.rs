@@ -593,6 +593,13 @@ impl CalendarRepository for FakeRepo {
         Ok(self.visible_calendars.clone())
     }
 
+    async fn ensure_personal_rox_calendar(
+        &self,
+        _requester_id: &str,
+    ) -> Result<Option<Uuid>, rootcause::Report> {
+        Ok(None)
+    }
+
     async fn set_calendar_color(
         &self,
         _requester_id: &str,
@@ -720,9 +727,15 @@ impl FakeProvider {
         let mut upsert = echo_upsert(&target.owner_id);
         if target.provider == CalendarProvider::Outlook {
             upsert.source = match upsert.source {
-                CalendarEventSource::Google(source) | CalendarEventSource::Outlook(source) => {
-                    CalendarEventSource::Outlook(source)
-                }
+                CalendarEventSource::Google(source)
+                | CalendarEventSource::Outlook(source)
+                | CalendarEventSource::Rox(source) => CalendarEventSource::Outlook(source),
+            };
+        } else if target.provider == CalendarProvider::Rox {
+            upsert.source = match upsert.source {
+                CalendarEventSource::Google(source)
+                | CalendarEventSource::Outlook(source)
+                | CalendarEventSource::Rox(source) => CalendarEventSource::Rox(source),
             };
         }
         upsert.source.details_mut().email_link_id = target.email_link_id;

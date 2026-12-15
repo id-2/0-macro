@@ -1,7 +1,7 @@
 //! PostgreSQL adapter for Team join applications (`team_join_applications`).
 
 use rox_user_id::user_id::RoxUserIdStr;
-use sqlx::{PgPool, Row};
+use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
 use teams_core::team_service::applications::{
@@ -168,8 +168,24 @@ impl PgTeamApplicationsRepo {
         rows.iter().map(decode_application_row).collect()
     }
 
-    /// Transactionally approves a pending application: locks the application row
-    /// (`FOR UPDATE`), verifies the reviewer's admin/owner role on that team,
+    #[allow(clippy::disallowed_methods, reason = "runtime query for application review")]
+    async fn lock_review_team(
+        conn: &mut PgConnection,
+        team: Uuid,
+    ) -> Result<(), TeamJoinApplicationError> {
+        sqlx::query_scalar::<_, Uuid>(
+            "SELECT id FROM team WHERE id=$1 AND archived_at IS NULL FOR UPDATE",
+        )
+        .bind(team)
+        .fetch_optional(conn)
+        .await
+        .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?
+        .ok_or(TeamJoinApplicationError::TeamNotFound)?;
+        Ok(())
+    }
+
+    /// Transactionally approves a pending application: locks the team before
+    /// the application, verifies the reviewer's admin/owner role on that team,
     /// ensures the applicant is not already on another team, creates the single
     /// `team_user` membership row and increments `team.seat_count` by 1.
     #[allow(
@@ -187,6 +203,13 @@ impl PgTeamApplicationsRepo {
             .begin()
             .await
             .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
+
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("team-billing:{expected_team_id}"))
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
+        Self::lock_review_team(&mut tx, expected_team_id).await?;
 
         let app_row = sqlx::query(
             r#"
@@ -279,6 +302,21 @@ impl PgTeamApplicationsRepo {
             return Err(TeamJoinApplicationError::AlreadyInAnotherTeam);
         }
 
+        let coordinated_billing_required = sqlx::query_scalar::<_, bool>(
+            r#"SELECT (t.enterprise OR t.paying OR t.subscription_id IS NOT NULL
+                       OR u."stripeCustomerId" IS NOT NULL)
+               FROM team t JOIN "User" u ON u.id=t.owner_id WHERE t.id=$1 FOR SHARE OF u NOWAIT"#,
+        )
+        .bind(app.team_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
+        if coordinated_billing_required {
+            return Err(TeamJoinApplicationError::Forbidden(
+                "team seats must be changed through team billing".into(),
+            ));
+        }
+
         let insert_member = sqlx::query(
             r#"
             INSERT INTO team_user (team_id, user_id, team_role)
@@ -353,6 +391,7 @@ impl PgTeamApplicationsRepo {
             .begin()
             .await
             .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
+        Self::lock_review_team(&mut tx, expected_team_id).await?;
 
         let app_row = sqlx::query(
             r#"

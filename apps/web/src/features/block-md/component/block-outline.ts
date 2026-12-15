@@ -1,5 +1,6 @@
 import { $isListItemNode, $isListNode, type ListNode } from '@lexical/list';
 import { $isHeadingNode } from '@lexical/rich-text';
+import { $dfsIterator } from '@lexical/utils';
 import { $getId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
 import {
   $getNodeByKey,
@@ -14,6 +15,7 @@ export type OutlineBlock = {
   id: string | null;
   depth: number;
   text: string;
+  searchText?: string;
   heading: boolean;
   hasChildren: boolean;
 };
@@ -38,6 +40,7 @@ export function $readBlockOutline(): OutlineBlock[] {
       key: node.getKey(),
       id: $getId(node),
       depth,
+      ...(text.length > PREVIEW_LENGTH ? { searchText: text } : {}),
       text:
         text.length > PREVIEW_LENGTH
           ? `${text.slice(0, PREVIEW_LENGTH)}…`
@@ -117,4 +120,21 @@ export function visibleOutlineBlocks(
 export function $isOutlineTarget(row: OutlineBlock) {
   const node = $getNodeByKey(row.key);
   return !!node?.isAttached() && $getId(node) === row.id;
+}
+
+export function $unambiguousRows(rows: readonly OutlineBlock[]) {
+  // A colliding ID may also belong to an inline span or empty paragraph
+  // omitted from the outline. Avoid routing to an ambiguous destination.
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { node } of $dfsIterator()) {
+    const id = $getId(node);
+    if (!id) continue;
+    if (seen.has(id)) duplicates.add(id);
+    seen.add(id);
+  }
+  if (!duplicates.size) return rows;
+  return rows.map((row) =>
+    row.id && duplicates.has(row.id) ? { ...row, id: null } : row
+  );
 }

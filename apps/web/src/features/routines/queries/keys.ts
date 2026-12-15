@@ -27,6 +27,9 @@ export const scheduledActionKeys = createQueryKeys('scheduledAction', {
   unusableItems: (params: { scheduleId: string }) => ({
     queryKey: [params.scheduleId, 'unusable-items'],
   }),
+  sponsorship: (params: { scheduleId: string }) => ({
+    queryKey: [params.scheduleId, 'sponsorship'],
+  }),
   template: (params: { scheduleId: string }) => ({
     queryKey: [params.scheduleId, 'template'],
   }),

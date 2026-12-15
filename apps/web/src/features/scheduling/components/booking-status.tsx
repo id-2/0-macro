@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { propertyPillClasses } from '@property/extractors/property-pill-classes';
 import { Badge } from '@ui';
 import { bookingAbandoned, bookingIsPast } from '../core/booking-list';
@@ -5,15 +6,25 @@ import type { Booking } from '../core/types';
 
 export function BookingStatus(props: { booking: Booking; class?: string }) {
   const label = () => {
-    if (props.booking.status === 'pending') return 'Unconfirmed';
-    if (bookingAbandoned(props.booking)) return 'Not on calendar';
-    if (props.booking.status === 'failed') return 'Calendar sync failed';
-    if (props.booking.status === 'processing') return 'Syncing calendar';
-    if (props.booking.status === 'cancelled') return 'Cancelled';
-    if (props.booking.attendance === 'guestNoShow') return 'Guest no-show';
-    if (props.booking.attendance === 'hostNoShow') return 'Host no-show';
-    if (props.booking.attendance === 'attended') return 'Attended';
-    return bookingIsPast(props.booking, Date.now()) ? 'Ended' : 'Confirmed';
+    if (props.booking.status === 'pending')
+      return t('scheduling.statusUnconfirmed');
+    if (bookingAbandoned(props.booking))
+      return t('scheduling.statusNotOnCalendar');
+    if (props.booking.status === 'failed')
+      return t('scheduling.statusSyncFailed');
+    if (props.booking.status === 'processing')
+      return t('scheduling.statusSyncing');
+    if (props.booking.status === 'cancelled')
+      return t('scheduling.statusCancelled');
+    if (props.booking.attendance === 'guestNoShow')
+      return t('scheduling.statusGuestNoShow');
+    if (props.booking.attendance === 'hostNoShow')
+      return t('scheduling.statusHostNoShow');
+    if (props.booking.attendance === 'attended')
+      return t('scheduling.statusAttended');
+    return bookingIsPast(props.booking, Date.now())
+      ? t('scheduling.statusEnded')
+      : t('scheduling.statusConfirmed');
   };
   return (
     <Badge

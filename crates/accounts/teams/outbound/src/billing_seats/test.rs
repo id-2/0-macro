@@ -1,9 +1,9 @@
 use super::*;
 use ai_billing_outbound::RolesTeamsEntitlementSource;
 use chrono::{DateTime, Duration};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use roles_and_permissions_core::service::UserRolesAndPermissionsServiceImpl;
 use roles_and_permissions_outbound::pgpool::RoxDB;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use {
     ai_billing_core::BillingPeriod, ai_billing_core::Entitlement,
@@ -42,14 +42,44 @@ fn every_purchasable_seat_plan_is_a_paid_billing_tier() {
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("entitlement_teams"))
 )]
+async fn archived_team_has_no_payer_or_billed_seats(pool: PgPool) {
+    let entitlements = RolesTeamsEntitlementSource::new(
+        UserRolesAndPermissionsServiceImpl::new(RoxDB::new(pool.clone())),
+        TeamRepositoryImpl::new(pool.clone()),
+    );
+    let team = Uuid::parse_str("11111111-1111-1111-1111-111111111111").unwrap();
+    let owner = RoxUserIdStr::try_from("macro|paid-owner@example.com".to_owned()).unwrap();
+    assert_eq!(
+        entitlements.team_payer(team).await.unwrap(),
+        Some(owner.clone())
+    );
+
+    sqlx::query!("UPDATE team SET archived_at = now() WHERE id = $1", team)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(entitlements.team_payer(team).await.unwrap(), None);
+    assert_eq!(
+        entitlements.user_plan(&owner).await.unwrap().tier,
+        PlanTier::Free
+    );
+    assert_eq!(
+        entitlements.entitlement(&owner).await.unwrap(),
+        Entitlement::personal(owner, PlanTier::Free)
+    );
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("entitlement_teams"))
+)]
 async fn only_a_paying_team_bills_its_members_seats(pool: PgPool) {
     let entitlements = RolesTeamsEntitlementSource::new(
         UserRolesAndPermissionsServiceImpl::new(RoxDB::new(pool.clone())),
         TeamRepositoryImpl::new(pool),
     );
 
-    let paid_member =
-        RoxUserIdStr::try_from("macro|paid-member@example.com".to_string()).unwrap();
+    let paid_member = RoxUserIdStr::try_from("macro|paid-member@example.com".to_string()).unwrap();
     let paid = entitlements.entitlement(&paid_member).await.unwrap();
     assert_eq!(paid.tier, PlanTier::Premium);
     assert_eq!(
@@ -93,8 +123,7 @@ async fn user_plan_distinguishes_business_max_enterprise_and_personal_tiers(pool
         UserRolesAndPermissionsServiceImpl::new(RoxDB::new(pool.clone())),
         TeamRepositoryImpl::new(pool.clone()),
     );
-    let paid_member =
-        RoxUserIdStr::try_from("macro|paid-member@example.com".to_string()).unwrap();
+    let paid_member = RoxUserIdStr::try_from("macro|paid-member@example.com".to_string()).unwrap();
     sqlx::query!(
         "UPDATE team_user SET plan = 'business' WHERE user_id = $1",
         paid_member.as_ref()

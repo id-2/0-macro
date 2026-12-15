@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT convalidated AS \"valid!\" FROM pg_constraint\n           WHERE conname = 'routine_suggestion_state_check'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "valid!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "441c50e161ef7ba1044699fd623b304bf87e5ea2576610dcdbd14362949a2344"
+}

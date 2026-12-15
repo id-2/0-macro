@@ -1,7 +1,7 @@
 import { type ResultError, ThrownResultError } from '@core/util/result';
 import type { BaseFetchErrorCode } from '@core/util/safeFetch';
-import { NOOP_SPAN, Telemetry } from '@rox-one/observability';
 import { queryClient } from '@queries/client';
+import { NOOP_SPAN, Telemetry } from '@rox-one/observability';
 import { schedulingClient } from '@service-email/scheduling';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';

@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import CalendarBlank from '@icon/system/regular/calendar-blank.svg';
 import { Popover } from '@kobalte/core/popover';
 import { Button, Calendar as MiniCalendar } from '@ui';
@@ -13,7 +14,11 @@ export function AvailabilityMonthPicker(props: {
   const [trigger, setTrigger] = createSignal<HTMLButtonElement>();
   const [month, setMonth] = createSignal(parseISO(props.date));
   const [focusedDay, setFocusedDay] = createSignal(parseISO(props.date));
-  const label = () => format(parseISO(props.date), 'MMMM yyyy');
+  const label = () =>
+    new Intl.DateTimeFormat(formatLocale(), {
+      month: 'long',
+      year: 'numeric',
+    }).format(parseISO(props.date));
   const changeOpen = (value: boolean) => {
     if (value) {
       const date = parseISO(props.date);
@@ -36,7 +41,7 @@ export function AvailabilityMonthPicker(props: {
         ref={setTrigger}
         variant="ghost"
         size="sm"
-        aria-label="Choose availability month"
+        aria-label={t('scheduling.chooseAvailabilityMonth')}
         disabled={props.disabled}
       >
         <CalendarBlank class="size-3.5" />
@@ -47,12 +52,12 @@ export function AvailabilityMonthPicker(props: {
       >
         <Popover.Content class="portal-scope menu-surface z-action-menu w-72 max-w-[calc(100vw-1rem)] p-4 outline-none">
           <Popover.Title class="sr-only">
-            Choose availability month
+            {t('scheduling.chooseAvailabilityMonth')}
           </Popover.Title>
           <MiniCalendar
             required
             fixedWeeks
-            startOfWeek={0}
+            startOfWeek={1}
             value={parseISO(props.date)}
             month={month()}
             focusedDay={focusedDay()}

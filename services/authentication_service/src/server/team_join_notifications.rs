@@ -5,12 +5,12 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use crate::api::context::TeamsServiceType;
 
-pub(super) async fn run(teams: Arc<TeamsServiceType>) {
+pub(super) async fn run(teams: Arc<TeamsServiceType>, deliver_notifications: bool) {
     let mut ticks = interval(Duration::from_secs(2));
     ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
     loop {
         ticks.tick().await;
-        let batch = match teams.claim_join_notifications().await {
+        let batch = match teams.claim_join_notifications(deliver_notifications).await {
             Ok(batch) => batch,
             Err(error) => {
                 tracing::error!(?error, "could not claim team join notifications");

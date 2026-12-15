@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { TZDateMini } from '@date-fns/tz';
 import type { Booking } from './types';
 
@@ -240,17 +241,17 @@ export function insightsCsv(
 ): string {
   const rows = [
     [
-      'Booking ID',
-      'Event',
-      'Guest name',
-      'Guest email',
-      'Start',
-      'End',
-      'Guest time zone',
-      'Status',
-      'Attendance',
-      'Times rescheduled',
-      'Hosts',
+      t('scheduling.csvBookingId'),
+      t('scheduling.csvEvent'),
+      t('scheduling.csvGuestName'),
+      t('scheduling.csvGuestEmail'),
+      t('scheduling.csvStart'),
+      t('scheduling.csvEnd'),
+      t('scheduling.csvGuestTimeZone'),
+      t('scheduling.csvStatus'),
+      t('scheduling.csvAttendance'),
+      t('scheduling.csvTimesRescheduled'),
+      t('scheduling.csvHosts'),
     ],
     ...bookings.map((b) => [
       b.id,

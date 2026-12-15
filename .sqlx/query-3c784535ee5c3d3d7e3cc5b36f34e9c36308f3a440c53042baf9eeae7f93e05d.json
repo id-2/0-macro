@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET state='cancelled',resolved_at=clock_timestamp()\n         WHERE team_id=$1 AND state='pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c784535ee5c3d3d7e3cc5b36f34e9c36308f3a440c53042baf9eeae7f93e05d"
+}
