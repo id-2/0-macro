@@ -829,6 +829,19 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Err(ActionPolicyError::OwnerIdentityNeedsPerson.into());
         }
         let was_enabled = action.enabled;
+        // Switching a paid schedule on without a grant must fail loudly, not
+        // silently park it disabled: the owner has to confirm sponsorship.
+        if self.sponsorship.is_enforced()
+            && !was_enabled
+            && input.enabled
+            && requires_paid_sponsorship(&action)
+            && let Err(error) = self.sponsorship.authorize_queue_start(&action).await
+        {
+            if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
+                return Err(ActionPolicyError::SponsorshipPaused(denied.reason).into());
+            }
+            return Err(error);
+        }
         // An edit keeps a spawned routine's inputs; a keyed create or spawn
         // replaces the task whole, so it never inherits them.
         let mut input = input;

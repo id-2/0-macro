@@ -104,7 +104,7 @@ async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_sco
 
     // Modifying the paid action pauses the schedule because confirmed scope changed.
     let mut modified_cfg = configuration(false);
-    modified_cfg.task = json!({"model": "gpt-5", "prompt": "updated"});
+    modified_cfg.task = json!({"model": "gpt-5", "prompt": "summarize", "user_prompt": "updated"});
     let updated = service
         .update_action(edit_receipt(id), update(modified_cfg), Requester::Person)
         .await
