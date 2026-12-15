@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE scheduled_action\n                SET enabled = FALSE, updated_at = now()\n                WHERE id = $1 AND enabled\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eeea2152a759076b5192a561e0f64543a0b27237062e1275358255c796986f98"
+}

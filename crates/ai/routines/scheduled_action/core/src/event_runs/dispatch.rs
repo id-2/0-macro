@@ -9,6 +9,7 @@ use super::*;
 use crate::event_rollout::EventRoutineRollout;
 use crate::event_trigger::{ConditionRequirement, EventName};
 use crate::models::{ConditionResult, MAX_ACTION_TIME};
+use crate::sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate, SponsorshipDenied};
 
 /// How long after admission a condition that cannot be checked is retried
 /// before the run is skipped as unavailable.
@@ -47,6 +48,7 @@ pub struct EventDispatchService<R, A, E, O, C = NoConditionCheck> {
     executor: Arc<E>,
     rollout: O,
     conditions: Arc<C>,
+    sponsorship: Arc<dyn ScheduledSponsorshipGate>,
 }
 
 impl<R, A, E, O> EventDispatchService<R, A, E, O> {
@@ -59,6 +61,7 @@ impl<R, A, E, O> EventDispatchService<R, A, E, O> {
             executor,
             rollout,
             conditions: Arc::new(NoConditionCheck),
+            sponsorship: Arc::new(DisabledSponsorshipGate),
         }
     }
 }
@@ -71,7 +74,13 @@ impl<R, A, E, O, C> EventDispatchService<R, A, E, O, C> {
             executor: self.executor,
             rollout: self.rollout,
             conditions,
+            sponsorship: self.sponsorship,
         }
+    }
+
+    pub fn with_sponsorship(mut self, sponsorship: Arc<dyn ScheduledSponsorshipGate>) -> Self {
+        self.sponsorship = sponsorship;
+        self
     }
 }
 
@@ -203,6 +212,19 @@ impl<
             Ok(run) => run,
             Err(reason) => return self.cancel(&pending, reason).await,
         };
+        if let Err(error) = self
+            .sponsorship
+            .authorize_queued_action_id(pending.action_id)
+            .await
+        {
+            if error.is::<SponsorshipDenied>() {
+                return self.cancel(&pending, CancellationReason::NotEnabled).await;
+            }
+            return Err(rootcause::Report::new(std::io::Error::other(
+                error.to_string(),
+            ))
+            .into_dynamic());
+        }
         // The run's id from here on: its condition check's AI, its history
         // when skipped, and its claim all carry it.
         let token = ClaimToken::generate();

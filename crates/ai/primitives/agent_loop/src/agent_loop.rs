@@ -88,12 +88,16 @@ impl AgentLoop {
 
     /// Run the model's calls on `api_key` instead of the deployment's key for
     /// its provider. Call after [`Self::with_model`]: the key is for the
-    /// selected model's provider, which must be native Anthropic or OpenAI.
+    /// selected model's provider — native Anthropic/OpenAI or any compatible
+    /// gateway (Fireworks, Rox, and the other registered OpenAI-compatible
+    /// providers).
     ///
-    /// Fails rather than falling back when the model does not route, since a
-    /// fallback would run on the deployment's key while the usage is recorded
-    /// as the caller's. Only the loop's own model calls use the key; tools
-    /// that call models themselves still use the deployment's keys.
+    /// Fails rather than falling back when the model does not route or the
+    /// key is missing, since a fallback would run on the deployment's key
+    /// while the usage is recorded as the caller's. Keyed calls are metered
+    /// with the agent's key, so BYOK usage skips both Rox balances. Only
+    /// the loop's own model calls use the key; tools that call models
+    /// themselves still use the deployment's keys.
     pub fn with_provider_api_key(mut self, api_key: &str) -> Result<Self, AgentError> {
         let provider = Model::try_from(self.model.as_str())?.provider().to_owned();
         let router = ModelRouter::shared()?.with_provider_api_key(&provider, api_key)?;

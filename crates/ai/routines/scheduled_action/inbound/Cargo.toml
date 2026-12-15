@@ -20,6 +20,7 @@ rootcause = { workspace = true }
 routine_program = { workspace = true, features = ["schema"] }
 scheduled_action_core = { workspace = true, default-features = false }
 serde = { workspace = true }
+serde_json = { workspace = true }
 shared_types = { workspace = true, default-features = true }
 task_date_firings_core = { workspace = true }
 tokio = { workspace = true, features = ["signal"] }
@@ -51,5 +52,4 @@ documents_core = {workspace = true,  default-features = false}
 [dev-dependencies]
 scheduled_action_core = { workspace = true, default-features = false, features = ["test-utils"] }
 bot_id = { workspace = true, features = ["test-utils"] }
-serde_json = {workspace = true}
 tower = {workspace = true, features = ["util"]}
