@@ -1566,6 +1566,54 @@ pub async fn revoke_credential(
     Ok(())
 }
 
+/// Pin the independently trusted owner key until the command and audit commit.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query consistent with WebAuthn credential storage"
+)]
+pub(crate) async fn lock_owner_credential_in_tx(
+    conn: &mut sqlx::PgConnection,
+    account_id: Uuid,
+    credential_id: &str,
+    trusted_key: &[u8; 32],
+) -> Result<StoredCredential, WebAuthnError> {
+    let id = decode_b64_bytes(credential_id)?;
+    let row = sqlx::query(
+        "SELECT id, account_id, credential_id, public_key_cose, sign_count,
+                 backup_eligible, backup_state, transports, label, revoked_at
+          FROM webauthn_credentials
+          WHERE account_id = $1 AND credential_id = $2 AND revoked_at IS NULL
+          FOR UPDATE",
+    )
+    .bind(account_id)
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(|e| WebAuthnError::Database(e.to_string()))?
+    .ok_or(WebAuthnError::CredentialNotFound)?;
+    let stored = row_to_stored_credential(row)?;
+    let fingerprint: [u8; 32] = Sha256::digest(&stored.public_key_cose).into();
+    if &fingerprint != trusted_key {
+        return Err(WebAuthnError::CredentialNotFound);
+    }
+    Ok(stored)
+}
+
+/// A command-specific assertion must not satisfy a general session step-up.
+pub(crate) async fn verify_owner_assertion_in_tx(
+    conn: &mut sqlx::PgConnection,
+    config: &WebAuthnConfig,
+    stored: &StoredCredential,
+    challenge: &str,
+    input: &AssertionInput<'_>,
+) -> Result<(), WebAuthnError> {
+    let verified = verify_assertion(config, challenge, stored, input)?;
+    if !verified.user_verified {
+        return Err(WebAuthnError::UserVerificationRequired);
+    }
+    update_credential_after_assertion_in_tx(conn, stored.id, &verified).await
+}
+
 fn row_to_stored_credential(row: sqlx::postgres::PgRow) -> Result<StoredCredential, WebAuthnError> {
     let sign_count_i64: i64 = row
         .try_get("sign_count")
