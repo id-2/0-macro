@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary)\n         VALUES ($1,$2,$3,true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8d0a47a80b33d093d0b75c42ff601919953ea8d29c4f5bbd13b7cff4ff3c1304"
+}

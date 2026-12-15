@@ -14,6 +14,8 @@ mod owned_purge;
 #[cfg(test)]
 mod routine_limit;
 #[cfg(test)]
+mod sponsorship;
+#[cfg(test)]
 mod stop;
 #[cfg(test)]
 mod sub_routines;
@@ -2407,4 +2409,219 @@ async fn task_date_triggers_need_their_own_rollout() {
         .create_action(&user_principal(), config)
         .await
         .unwrap();
+}
+
+
+#[derive(Default)]
+pub struct TestSponsorshipState {
+    records: Vec<crate::sponsorship::SponsorshipRecord>,
+    next_version: i64,
+    account_id: Option<Uuid>,
+    membership_generation: i64,
+    team_id: Option<Uuid>,
+    payer_eligible: bool,
+    spent_micro_usd: i64,
+}
+
+pub struct TestSponsorshipRepo {
+    repo: Arc<FakeRepo>,
+    state: Mutex<TestSponsorshipState>,
+}
+
+impl TestSponsorshipRepo {
+    pub fn set_membership(
+        &self,
+        account_id: Option<Uuid>,
+        membership_generation: i64,
+        team_id: Option<Uuid>,
+        payer_eligible: bool,
+    ) {
+        let mut state = self.state.lock().unwrap();
+        state.account_id = account_id;
+        state.membership_generation = membership_generation;
+        state.team_id = team_id;
+        state.payer_eligible = payer_eligible;
+    }
+}
+
+impl crate::sponsorship::SponsorshipRepository for TestSponsorshipRepo {
+    fn resolve_payer_context<'a>(
+        &'a self,
+        owner: &'a RoxUserIdStr<'static>,
+        _action_id: Option<Uuid>,
+        _since: Option<chrono::DateTime<Utc>>,
+    ) -> futures::future::BoxFuture<'a, Result<crate::sponsorship::PayerContext>> {
+        let state = self.state.lock().unwrap();
+        let ctx = crate::sponsorship::PayerContext {
+            payer_user_id: owner.clone(),
+            payer_account_id: state.account_id,
+            membership_generation: state.membership_generation,
+            team_id: state.team_id,
+            payer_eligible: state.payer_eligible,
+            spent_micro_usd: state.spent_micro_usd,
+        };
+        Box::pin(async move { Ok(ctx) })
+    }
+
+    fn load_latest_for_action(
+        &self,
+        action_id: Uuid,
+    ) -> futures::future::BoxFuture<
+        '_,
+        Result<(
+            Option<ScheduledAction>,
+            Option<crate::sponsorship::SponsorshipRecord>,
+        )>,
+    > {
+        let action = self
+            .repo
+            .actions
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|a| a.id == Some(action_id))
+            .cloned();
+        let latest = self
+            .state
+            .lock()
+            .unwrap()
+            .records
+            .iter()
+            .rev()
+            .find(|r| r.action_id == action_id)
+            .cloned();
+        Box::pin(async move { Ok((action, latest)) })
+    }
+
+    fn insert_confirmed_consent(
+        &self,
+        consent: crate::sponsorship::NewSponsorshipConsent,
+    ) -> futures::future::BoxFuture<'_, Result<crate::sponsorship::SponsorshipRecord>> {
+        let mut state = self.state.lock().unwrap();
+        let version = state.next_version.max(1);
+        state.next_version = version + 1;
+        for rec in state
+            .records
+            .iter_mut()
+            .filter(|r| r.action_id == consent.action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
+        {
+            rec.status = crate::sponsorship::SponsorshipStatus::Superseded;
+        }
+        let record = crate::sponsorship::SponsorshipRecord {
+            action_id: consent.action_id,
+            terms_version: version,
+            configuration_revision: consent.configuration_revision,
+            scope_digest: consent.scope_digest,
+            terms_digest: consent.terms_digest,
+            job_name: consent.job_name,
+            actions_snapshot: consent.actions_snapshot,
+            trigger_snapshot: consent.trigger_snapshot,
+            payer_user_id: consent.payer_user_id,
+            payer_account_id: consent.payer_account_id,
+            membership_generation: consent.membership_generation,
+            team_id: consent.team_id,
+            term: consent.term,
+            ceiling_micro_usd: consent.ceiling_micro_usd,
+            status: crate::sponsorship::SponsorshipStatus::Confirmed,
+            pause_reason: None,
+            confirmed_at: Utc::now(),
+            revoked_at: None,
+        };
+        state.records.push(record.clone());
+        Box::pin(async move { Ok(record) })
+    }
+
+    fn pause_paid_runs(
+        &self,
+        action_id: Uuid,
+        reason: crate::sponsorship::SponsorshipPauseReason,
+    ) -> futures::future::BoxFuture<'_, Result<()>> {
+        if let Some(action) = self
+            .repo
+            .actions
+            .lock()
+            .unwrap()
+            .iter_mut()
+            .find(|a| a.id == Some(action_id))
+        {
+            action.enabled = false;
+        }
+        if let Some(rec) = self
+            .state
+            .lock()
+            .unwrap()
+            .records
+            .iter_mut()
+            .rev()
+            .find(|r| r.action_id == action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
+        {
+            rec.status = crate::sponsorship::SponsorshipStatus::Paused;
+            rec.pause_reason = Some(reason);
+        }
+        Box::pin(async { Ok(()) })
+    }
+
+    fn revoke_consent<'a>(
+        &'a self,
+        action_id: Uuid,
+        _revoked_by: &'a RoxUserIdStr<'static>,
+    ) -> futures::future::BoxFuture<'a, Result<Option<crate::sponsorship::SponsorshipRecord>>> {
+        if let Some(action) = self
+            .repo
+            .actions
+            .lock()
+            .unwrap()
+            .iter_mut()
+            .find(|a| a.id == Some(action_id))
+        {
+            action.enabled = false;
+        }
+        let updated = self
+            .state
+            .lock()
+            .unwrap()
+            .records
+            .iter_mut()
+            .rev()
+            .find(|r| {
+                r.action_id == action_id
+                    && r.status != crate::sponsorship::SponsorshipStatus::Superseded
+            })
+            .map(|rec| {
+                rec.status = crate::sponsorship::SponsorshipStatus::Revoked;
+                rec.pause_reason = Some(crate::sponsorship::SponsorshipPauseReason::ConsentRevoked);
+                rec.revoked_at = Some(Utc::now());
+                rec.clone()
+            });
+        Box::pin(async move { Ok(updated) })
+    }
+}
+
+pub fn service_with_sponsorship(enabled: bool) -> (Arc<TestService>, Arc<TestSponsorshipRepo>) {
+    let repo = Arc::new(FakeRepo::default());
+    let sponsorship_repo = Arc::new(TestSponsorshipRepo {
+        repo: Arc::clone(&repo),
+        state: Mutex::new(TestSponsorshipState {
+            next_version: 1,
+            membership_generation: 0,
+            payer_eligible: true,
+            ..TestSponsorshipState::default()
+        }),
+    });
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(
+        Arc::clone(&sponsorship_repo),
+    ));
+    let (tx, mut rx) = tokio::sync::mpsc::channel(32);
+    tokio::spawn(async move { while rx.recv().await.is_some() {} });
+    let service = Arc::new(
+        ScheduledActionServiceImpl::new(
+            Arc::clone(&repo),
+            Arc::new(FakeExecutor::default()),
+            tx,
+            grants(&repo),
+        )
+        .with_event_routines(Rollout(Some(enabled)))
+        .with_sponsorship(gate),
+    );
+    (service, sponsorship_repo)
 }

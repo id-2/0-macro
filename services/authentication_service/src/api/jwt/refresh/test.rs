@@ -14,6 +14,7 @@ use fusionauth::FusionAuthClient;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use rox_auth::{constant::ROX_REFRESH_TOKEN_HEADER, middleware::decode_jwt::JwtValidationArgs};
 use shared_types::response::UserTokensResponse;
+use sqlx::PgPool;
 use tower::{ServiceBuilder, ServiceExt};
 use tower_cookies::CookieManagerLayer;
 use wiremock::{
@@ -32,6 +33,7 @@ const TWO_HOURS: u64 = 7200;
 struct RefreshState {
     auth_client: Arc<FusionAuthClient>,
     jwt: JwtValidationArgs,
+    db: PgPool,
 }
 
 fn now() -> u64 {
@@ -106,6 +108,8 @@ async fn post_refresh(fusionauth: &MockServer, access_token: &str) -> (StatusCod
         .with_state(RefreshState {
             auth_client: Arc::new(auth_client),
             jwt: JwtValidationArgs::new_testing(),
+            // Unreachable: the account gate fails open when the database is down.
+            db: PgPool::connect_lazy("postgres://nobody@127.0.0.1:1/none").unwrap(),
         })
         .oneshot(
             Request::builder()

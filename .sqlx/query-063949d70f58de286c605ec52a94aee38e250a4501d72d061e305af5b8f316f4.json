@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jsonb_build_object('version',version,'account_id',account_id,'rox_user_id',rox_user_id,\n                      'primary',is_primary,'company_id',company_id,'email_company_id',email_company_id,\n                      'domain_company_id',domain_company_id,'valid_from',valid_from,'valid_until',valid_until) AS \"item!\"\n               FROM owner_profile_history WHERE ($1::uuid IS NULL OR account_id=$1)\n                 AND ($2::integer IS NULL OR company_id=$2)\n               ORDER BY valid_from DESC, version DESC LIMIT $3 OFFSET $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "063949d70f58de286c605ec52a94aee38e250a4501d72d061e305af5b8f316f4"
+}

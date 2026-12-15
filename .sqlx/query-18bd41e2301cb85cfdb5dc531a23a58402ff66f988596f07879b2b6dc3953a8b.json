@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_policy_head SET version=1,revision=1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "18bd41e2301cb85cfdb5dc531a23a58402ff66f988596f07879b2b6dc3953a8b"
+}

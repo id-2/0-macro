@@ -1014,6 +1014,13 @@ pub trait CalendarRepository: Send + Sync + 'static {
         requester_id: &str,
     ) -> impl Future<Output = Result<Vec<VisibleCalendar>, Report>> + Send;
 
+    /// Ensure the requester has a built-in personal Rox calendar when they
+    /// hold a valid handle, returning its calendar id if present.
+    fn ensure_personal_rox_calendar(
+        &self,
+        requester_id: &str,
+    ) -> impl Future<Output = Result<Option<Uuid>, Report>> + Send;
+
     /// Store the requester's own color for a calendar they can see, or
     /// clear it with `None`, and log the calendar's change for its inbox's
     /// viewers in the same transaction.

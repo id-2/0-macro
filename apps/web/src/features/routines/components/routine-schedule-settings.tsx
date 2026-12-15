@@ -7,9 +7,21 @@ import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
 import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
+import type {
+  ConfirmSponsorshipRequest,
+  RevokeSponsorshipRequest,
+  SponsorshipView,
+} from '@service-scheduled-action/sponsorship';
 import { Button, cn, Input, Tabs } from '@ui';
 import { addDays, format } from 'date-fns';
-import { createSignal, For, type JSX, onMount, Show } from 'solid-js';
+import {
+  createEffect,
+  createSignal,
+  For,
+  type JSX,
+  onMount,
+  Show,
+} from 'solid-js';
 import {
   type ScheduleTriggerDraft,
   triggerFrequencies,
@@ -415,16 +427,238 @@ function TimezoneChoices(props: {
   );
 }
 
+function formatMicroUsd(microUsd: number): string {
+  const dollars = microUsd / 1_000_000;
+  return dollars.toFixed(2);
+}
+
+function sponsorshipStatusLabel(status: SponsorshipView['status']): string {
+  switch (status) {
+    case 'confirmed':
+      return 'Confirmed';
+    case 'unconfirmed':
+      return 'Consent required';
+    case 'paused':
+      return 'Paused';
+    case 'revoked':
+      return 'Revoked';
+    case 'superseded':
+      return 'Superseded';
+    case 'not_required':
+      return 'Not required';
+  }
+}
+
+export function RoutineSponsorshipConsent(props: {
+  view: SponsorshipView;
+  pending: boolean;
+  onConfirm(body: ConfirmSponsorshipRequest): void;
+  onRevoke(body?: RevokeSponsorshipRequest): void;
+}) {
+  const [ceilingUsd, setCeilingUsd] = createSignal(
+    formatMicroUsd(props.view.ceilingMicroUsd || 5_000_000)
+  );
+  const [endsAtLocal, setEndsAtLocal] = createSignal(
+    props.view.term.endsAt
+      ? format(new Date(props.view.term.endsAt), "yyyy-MM-dd'T'HH:mm")
+      : ''
+  );
+  const [validationError, setValidationError] = createSignal<string | null>(
+    null
+  );
+  createEffect(() => {
+    setCeilingUsd(formatMicroUsd(props.view.ceilingMicroUsd || 5_000_000));
+    setEndsAtLocal(
+      props.view.term.endsAt
+        ? format(new Date(props.view.term.endsAt), "yyyy-MM-dd'T'HH:mm")
+        : ''
+    );
+  });
+
+  const handleConfirm = () => {
+    const parsedDollars = Number(ceilingUsd());
+    if (!Number.isFinite(parsedDollars) || parsedDollars <= 0) {
+      setValidationError('Enter a positive spending ceiling in USD.');
+      return;
+    }
+    const ceilingMicroUsd = Math.round(parsedDollars * 1_000_000);
+    if (ceilingMicroUsd <= 0) {
+      setValidationError('Enter a positive spending ceiling in USD.');
+      return;
+    }
+    const rawEndsAt = endsAtLocal().trim();
+    let endsAt: string | undefined;
+    if (rawEndsAt) {
+      const parsedDate = new Date(rawEndsAt);
+      if (Number.isNaN(parsedDate.getTime()) || parsedDate <= new Date()) {
+        setValidationError('Expiration date must be in the future.');
+        return;
+      }
+      endsAt = parsedDate.toISOString();
+    }
+    setValidationError(null);
+    props.onConfirm({ ceilingMicroUsd, endsAt });
+  };
+
+  return (
+    <section
+      aria-label="Payment sponsorship consent"
+      class="grid min-w-0 gap-3 rounded-xl border border-edge-muted bg-control/40 px-4 py-3 text-sm"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="grid min-w-0 gap-0.5">
+          <span class="text-sm font-medium text-ink">
+            Background AI sponsorship:{' '}
+            <span>{props.view.jobName || 'Untitled routine'}</span>
+          </span>
+          <span class="text-xs text-ink-muted">
+            Status: {sponsorshipStatusLabel(props.view.status)}
+            {props.view.termsVersion !== undefined
+              ? ` · Terms v${props.view.termsVersion}`
+              : ''}
+            {` · Membership gen ${props.view.membershipGeneration}`}
+          </span>
+        </div>
+        <span class="rounded-md bg-ink/5 px-2 py-0.5 text-xs text-ink-muted">
+          Payer: {props.view.payerUserId}
+        </span>
+      </div>
+
+      <Show when={props.view.pauseReasonMessage}>
+        {(message) => (
+          <p
+            role="status"
+            class="rounded-lg border border-failure/30 bg-failure-bg px-3 py-2 text-xs text-ink"
+          >
+            {message()}
+          </p>
+        )}
+      </Show>
+
+      <div class="grid gap-2 text-xs text-ink-muted">
+        <div class="grid gap-1">
+          <span class="font-medium text-ink">Actions</span>
+          <ul class="grid gap-1">
+            <For each={props.view.actions}>
+              {(action) => (
+                <li class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-ink">{action.title}</span>
+                  <span>
+                    {action.kind}
+                    {action.target ? ` (${action.target})` : ''}
+                    {action.paid ? ' · Paid' : ' · Free'}
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+
+        <div class="grid gap-0.5">
+          <span class="font-medium text-ink">Trigger conditions</span>
+          <span>
+            {props.view.triggerConditions.description}
+            {props.view.triggerConditions.hasConditions
+              ? ' (AI condition check)'
+              : ''}
+          </span>
+        </div>
+
+        <div class="grid gap-0.5">
+          <span class="font-medium text-ink">Validity term</span>
+          <span>
+            Starts {props.view.term.startsAt}
+            {props.view.term.endsAt
+              ? ` · Ends ${props.view.term.endsAt}`
+              : ' · No expiration'}
+          </span>
+        </div>
+      </div>
+
+      <div class="grid gap-2 @[34rem]/routine:grid-cols-2">
+        <label class="grid gap-1 text-xs text-ink-muted">
+          <span>Spending ceiling (USD)</span>
+          <Input
+            aria-label="Spending ceiling (USD)"
+            type="number"
+            min="0.01"
+            step="0.50"
+            value={ceilingUsd()}
+            onInput={(e) => setCeilingUsd(e.currentTarget.value)}
+          />
+        </label>
+        <label class="grid gap-1 text-xs text-ink-muted">
+          <span>Term end (optional)</span>
+          <Input
+            aria-label="Term end"
+            type="datetime-local"
+            value={endsAtLocal()}
+            onInput={(e) => setEndsAtLocal(e.currentTarget.value)}
+          />
+        </label>
+      </div>
+
+      <Show when={validationError()}>
+        {(err) => (
+          <p role="alert" class="text-xs text-failure">
+            {err()}
+          </p>
+        )}
+      </Show>
+
+      <div class="flex flex-wrap gap-2">
+        <Button size="sm" disabled={props.pending} onClick={handleConfirm}>
+          {props.view.termsVersion !== undefined
+            ? 'Re-confirm sponsorship'
+            : 'Confirm sponsorship'}
+        </Button>
+        <Show
+          when={
+            props.view.status === 'confirmed' || props.view.status === 'paused'
+          }
+        >
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={props.pending}
+            onClick={() => props.onRevoke({})}
+          >
+            Revoke consent
+          </Button>
+        </Show>
+      </div>
+    </section>
+  );
+}
+
 export function RoutineScheduleSettings(props: {
   trigger: ScheduleTriggerDraft;
   onChange: (patch: Partial<ScheduleTriggerDraft>) => void;
+  sponsorship?: {
+    view: SponsorshipView;
+    pending: boolean;
+    onConfirm(body: ConfirmSponsorshipRequest): void;
+    onRevoke(body?: RevokeSponsorshipRequest): void;
+  };
 }) {
   return (
-    <Show
-      when={props.trigger.frequency === 'once'}
-      fallback={<RecurringSettings {...props} />}
-    >
-      <RunOnceSettings {...props} />
-    </Show>
+    <div class="grid gap-3">
+      <Show
+        when={props.trigger.frequency === 'once'}
+        fallback={<RecurringSettings {...props} />}
+      >
+        <RunOnceSettings {...props} />
+      </Show>
+      <Show when={props.sponsorship}>
+        {(consent) => (
+          <RoutineSponsorshipConsent
+            view={consent().view}
+            pending={consent().pending}
+            onConfirm={consent().onConfirm}
+            onRevoke={consent().onRevoke}
+          />
+        )}
+      </Show>
+    </div>
   );
 }

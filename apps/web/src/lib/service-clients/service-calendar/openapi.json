@@ -2943,7 +2943,7 @@
       "CalendarProvider": {
         "type": "string",
         "description": "Provider selected from the persisted calendar account and email binding.",
-        "enum": ["google", "outlook"]
+        "enum": ["google", "outlook", "rox"]
       },
       "CalendarReplacementChanges": {
         "type": "object",

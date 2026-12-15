@@ -159,7 +159,7 @@ pub async fn complete_registration_tx(
 /// 3. Insert default private `public_profiles` row (`ON CONFLICT DO NOTHING`).
 /// 4. Insert 1 TB personal quota into `storage_accounts` (`ON CONFLICT DO NOTHING`).
 /// 5. Idempotently insert one PII-free `account.activated.v1` event into `domain_outbox`.
-/// 6. Idempotently insert the 4 account `provisioning_operations` slots preserving `operation_id`.
+/// 6. Idempotently insert the 5 account `provisioning_operations` slots preserving `operation_id`.
 pub async fn complete_registration_in_tx(
     conn: &mut PgConnection,
     input: &CompleteRegistrationInput,
@@ -607,7 +607,7 @@ mod tests {
         assert_eq!(first.handle, handle);
         assert_eq!(first.address, format!("{handle}@rox.one"));
         assert_eq!(first.plan_tier, "rox_pilot");
-        assert_eq!(first.operations.len(), 4);
+        assert_eq!(first.operations.len(), 5);
 
         // Verify accounts row activated.
         let account_row = sqlx::query("SELECT status, activated_at FROM accounts WHERE id = $1")

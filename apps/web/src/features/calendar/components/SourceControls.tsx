@@ -117,10 +117,20 @@ export function SourceControls(props: SourceControlsProps) {
                         <span class="-mx-1 flex shrink-0 touch:-mx-2">
                           <CalendarColorPicker
                             compact
-                            label={t('calendar.colorFor', {
-                              name: source().name,
-                              address: source().emailAddress ?? '',
-                            })}
+                            label={
+                              source().provider === 'rox' ||
+                              !source().emailAddress
+                                ? t('calendar.namedColor', {
+                                    name:
+                                      source().provider === 'rox'
+                                        ? t('calendar.personalCalendar')
+                                        : source().name,
+                                  })
+                                : t('calendar.colorFor', {
+                                    name: source().name,
+                                    address: source().emailAddress ?? '',
+                                  })
+                            }
                             color={source().color}
                             overridden={source().hasCustomColor === true}
                             onChange={(color) =>
@@ -173,7 +183,11 @@ export function CalendarSourceLabel(props: { source: CalendarSource }) {
   return (
     <>
       <span class="flex min-w-0 flex-1 flex-col">
-        <span class="truncate">{props.source.name}</span>
+        <span class="truncate">
+          {props.source.provider === 'rox'
+            ? t('calendar.personalCalendar')
+            : props.source.name}
+        </span>
         <Show when={syncFailure()}>
           <span class="sr-only text-xs text-alert-ink wrap-anywhere touch:not-sr-only">
             {syncFailure()}

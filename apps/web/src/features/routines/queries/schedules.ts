@@ -11,6 +11,11 @@ import type { ActionConfigurationUpdate } from '@service-scheduled-action/genera
 import type { InProgressExecution } from '@service-scheduled-action/generated/schemas/inProgressExecution';
 import { RoutineAppsCode } from '@service-scheduled-action/generated/schemas/routineAppsCode';
 import type { ScheduledAction } from '@service-scheduled-action/generated/schemas/scheduledAction';
+import type {
+  ConfirmSponsorshipRequest,
+  RevokeSponsorshipRequest,
+  SponsorshipView,
+} from '@service-scheduled-action/sponsorship';
 import {
   keepPreviousData,
   queryOptions,
@@ -255,6 +260,9 @@ export function invalidateSchedules() {
     // A save may have repicked one, or picked one its owner can't use.
     queryClient.invalidateQueries({
       queryKey: scheduledActionKeys.unusableItems._def,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: scheduledActionKeys.sponsorship._def,
     }),
   ]);
 }
@@ -529,6 +537,85 @@ export function useStopRoutineRunMutation(
         // awaited: the stop is done once the server took it.
         onSuccess: () => {
           fireAndForget(invalidateSchedules(), 'routines');
+        },
+      },
+      callbacks
+    ),
+  }));
+}
+
+export function useSponsorshipQuery(
+  scheduleId: Accessor<string>,
+  enabled: Accessor<boolean> = () => true
+) {
+  return useQuery(() => ({
+    queryKey: scheduledActionKeys.sponsorship({ scheduleId: scheduleId() })
+      .queryKey,
+    queryFn: async () =>
+      throwOnErr(
+        async () =>
+          await scheduledActionClient.getSponsorship({
+            scheduleId: scheduleId(),
+          })
+      ),
+    enabled: Boolean(scheduleId()) && enabled(),
+    ...QUERY_REFETCH_BEHAVIOR,
+  }));
+}
+
+export function useConfirmSponsorshipMutation(
+  callbacks?: MutationCallbacks<
+    SponsorshipView,
+    Error,
+    { scheduleId: string; body: ConfirmSponsorshipRequest }
+  >
+) {
+  return useMutation(() => ({
+    mutationFn: async (args: {
+      scheduleId: string;
+      body: ConfirmSponsorshipRequest;
+    }) =>
+      throwOnErr(
+        async () => await scheduledActionClient.confirmSponsorship(args)
+      ),
+    ...withCallbacks(
+      {
+        onSuccess: async (view, { scheduleId }) => {
+          queryClient.setQueryData(
+            scheduledActionKeys.sponsorship({ scheduleId }).queryKey,
+            view
+          );
+          await invalidateSchedules();
+        },
+      },
+      callbacks
+    ),
+  }));
+}
+
+export function useRevokeSponsorshipMutation(
+  callbacks?: MutationCallbacks<
+    SponsorshipView,
+    Error,
+    { scheduleId: string; body?: RevokeSponsorshipRequest }
+  >
+) {
+  return useMutation(() => ({
+    mutationFn: async (args: {
+      scheduleId: string;
+      body?: RevokeSponsorshipRequest;
+    }) =>
+      throwOnErr(
+        async () => await scheduledActionClient.revokeSponsorship(args)
+      ),
+    ...withCallbacks(
+      {
+        onSuccess: async (view, { scheduleId }) => {
+          queryClient.setQueryData(
+            scheduledActionKeys.sponsorship({ scheduleId }).queryKey,
+            view
+          );
+          await invalidateSchedules();
         },
       },
       callbacks

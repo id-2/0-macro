@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_invitations SET delivery_id=$2, delivery_state='queued',\n                      queued_at=now(), claimed_at=NULL WHERE invitation_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e4c011b503ac112643b32731d507696af23d60c6a36bd4a914a890dffe36832b"
+}

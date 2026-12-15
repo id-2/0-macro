@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id, email_address, provider as \"provider: DbUserProvider\",\n               sync_generation, grant_generation\n        FROM email_links\n        WHERE rox_id = $1 AND NOT needs_reauth AND deleting_at IS NULL AND disconnect_requested_at IS NULL\n          AND (\n              (is_sync_active AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP'))\n              OR provider = 'ROX'\n          )\n        ORDER BY created_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "email_address",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "provider: DbUserProvider",
+        "type_info": {
+          "Custom": {
+            "name": "email_user_provider_enum",
+            "kind": {
+              "Enum": [
+                "GMAIL",
+                "OUTLOOK",
+                "ROX",
+                "IMAP"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sync_generation",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "grant_generation",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "af6d5f8b0f7ce0bcf666b6386d92e39fcc203ae4cffe2ad04150abfe89391b94"
+}

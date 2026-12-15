@@ -1,8 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { createMemo, Show } from 'solid-js';
 import {
   type BookingAccount,
   bookingAccountFor,
-  PRIMARY_ACCOUNT_LABEL,
 } from '../core/booking-account';
 import { BookingFieldInfo } from './booking-field-info';
 import { SelectInput } from './fields';
@@ -27,11 +27,14 @@ export function BookingAccountField(props: {
       label: item.emailAddress,
     }));
     if (props.emailLinkId && !account())
-      items.push({ value: props.emailLinkId, label: 'Disconnected account' });
+      items.push({
+        value: props.emailLinkId,
+        label: t('scheduling.disconnectedAccount'),
+      });
     // A link on a primary inbox that lists no bookable calendar still needs
     // an option to show, and choosing it keeps the link on the primary inbox.
     if (!props.emailLinkId && !account())
-      items.unshift({ value: '', label: PRIMARY_ACCOUNT_LABEL });
+      items.unshift({ value: '', label: t('scheduling.primaryAccount') });
     return items;
   });
   // Only a chosen account is named here: a link left on the primary account
@@ -49,15 +52,15 @@ export function BookingAccountField(props: {
     <section class="flex min-w-0 flex-col gap-2">
       <div class="flex items-center gap-1">
         <h4 class="text-sm font-normal tracking-wide text-ink-muted">
-          Calendar account
+          {t('scheduling.calendarAccount')}
         </h4>
         <BookingFieldInfo
-          label="Calendar account"
-          description="Bookings are added to this account's calendar, and invitations come from its address. Busy times on all your connected calendars still count."
+          label={t('scheduling.calendarAccount')}
+          description={t('scheduling.calendarAccountDescription')}
         />
       </div>
       <SelectInput
-        label="Calendar account"
+        label={t('scheduling.calendarAccount')}
         value={shownAccountId()}
         class="h-9 rounded-lg px-3 text-sm"
         disabled={props.disabled}
@@ -68,8 +71,7 @@ export function BookingAccountField(props: {
       <Show when={staleAccount()}>
         {(stale) => (
           <p class="text-xs text-ink-muted">
-            Reconnect {stale().emailAddress} in Settings → Calendar. Until then
-            this link offers no times.
+            {t('scheduling.reconnectAccount', { email: stale().emailAddress })}
           </p>
         )}
       </Show>

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Select, Tabs } from '@ui';
 import { createMemo, createSignal, Show } from 'solid-js';
 import type { BookingValueUnit } from '../core/booking-units';
@@ -17,7 +18,7 @@ export function BookingPresets(props: {
 }) {
   return (
     <Tabs
-      aria-label={`${props.label} presets`}
+      aria-label={t('scheduling.presetsAriaLabel', { label: props.label })}
       size={props.compact ? 'sm' : 'md'}
       wrap
       disabled={props.disabled}
@@ -26,7 +27,7 @@ export function BookingPresets(props: {
           value: String(preset.value),
           label: preset.label,
         })),
-        { value: 'custom', label: 'Custom' },
+        { value: 'custom', label: t('scheduling.customPreset') },
       ]}
       value={props.custom ? 'custom' : String(props.value)}
       onChange={(value) => {
@@ -139,7 +140,7 @@ export function BookingRuleSelect(props: {
       value: String(preset.value),
       label: preset.label,
     })),
-    { value: 'custom', label: 'Custom' },
+    { value: 'custom', label: t('scheduling.customPreset') },
   ]);
   return (
     <div class="flex min-w-0 flex-col items-start gap-2">

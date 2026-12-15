@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ConfirmDialog, Dialog } from '@ui';
 import { createSignal, type JSX, onCleanup, Show } from 'solid-js';
 import { EventEditor as EventEditorForm } from '../components/event-editor';
@@ -156,10 +157,10 @@ export function EventEditor(props: EventEditorViewProps) {
             returnFocus.focus({ preventScroll: true });
           }
         }}
-        title="Discard changes?"
-        body="Your changes to this booking link have not been saved."
-        confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
+        title={t('scheduling.discardChangesTitle')}
+        body={t('scheduling.discardChangesBody')}
+        confirmLabel={t('scheduling.discardChangesConfirm')}
+        cancelLabel={t('scheduling.discardChangesCancel')}
         tone="danger"
         pending={props.saving}
         onConfirm={discard}

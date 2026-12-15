@@ -224,6 +224,9 @@ where
         &self,
         requester_id: &str,
     ) -> Result<Vec<super::models::VisibleCalendar>, Report> {
+        self.repository
+            .ensure_personal_rox_calendar(requester_id)
+            .await?;
         self.repository.list_visible_calendars(requester_id).await
     }
 

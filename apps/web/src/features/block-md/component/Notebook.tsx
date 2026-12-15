@@ -125,7 +125,8 @@ export function Notebook(props: {
   const canUseLexicalStateDebugger = useCanUseLexicalStateDebugger();
   const outline = useMarkdownOutline({
     editor: () => md.editor,
-    enabled: () => outlineFitsGutter(contentInset()) && !isMobile(),
+    enabled: () =>
+      !md.outlineOpen && outlineFitsGutter(contentInset()) && !isMobile(),
   });
 
   const hasComment = createMemo(() => {
@@ -241,7 +242,7 @@ export function Notebook(props: {
         hotkeyToken: TOKENS.block.focus,
         description: 'Focus Title or Markdown Editor',
         keyDownHandler: (event) => {
-          if (ownsEnter(event?.target)) return false;
+          if (md.outlineOpen || ownsEnter(event?.target)) return false;
           const titleEditor = md.titleEditor;
           const markdownEditor = md.editor;
           const docName = untrack(documentName);

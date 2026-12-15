@@ -1,13 +1,29 @@
 /** @vitest-environment jsdom */
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { Telemetry } from '@rox-one/observability';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { ImperativeDialogHost } from '@ui';
 import { createRoot, getOwner } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   EmailProviderSelectionDialog,
   selectEmailProvider,
 } from './ProviderDialog';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const providers = vi.hoisted(() => vi.fn());
 const cached = vi.hoisted(() => vi.fn());
@@ -76,29 +92,28 @@ it('keeps IMAP hidden when connecting a calendar even when enrollment is enabled
   expect(screen.queryByRole('button', { name: /^Other/ })).toBeNull();
 });
 
-it.each([
-  { gmail: true, outlook: false, expected: 'GMAIL' },
-  { gmail: false, outlook: true, expected: 'OUTLOOK' },
-])(
-  'starts the sole $expected provider directly without another click',
-  async ({ gmail, outlook, expected }) => {
-    providers.mockResolvedValue({ gmail, outlook, imap: false });
-    const selected = vi.fn();
-    render(() => (
-      <EmailProviderSelectionDialog
-        open
-        onOpenChange={() => {}}
-        mailOnly
-        onSelect={selected}
-      />
-    ));
-    await vi.waitFor(() =>
-      expect(selected).toHaveBeenCalledExactlyOnceWith(expected)
-    );
-  }
-);
+it('keeps the provider chooser open instead of auto-selecting a single available provider', async () => {
+  providers.mockResolvedValue({ gmail: true, outlook: false, imap: false });
+  const selected = vi.fn();
+  render(() => (
+    <EmailProviderSelectionDialog
+      open
+      onOpenChange={() => {}}
+      mailOnly={false}
+      onSelect={selected}
+    />
+  ));
+  const gmailButton = await screen.findByRole('button', { name: /Gmail/ });
+  const outlookButton = screen.getByRole('button', { name: /Outlook/ });
+  expect(outlookButton.hasAttribute('disabled')).toBe(true);
+  expect(outlookButton.textContent).toContain('Soon');
+  expect(selected).not.toHaveBeenCalled();
 
-it('waits for a successful retry before starting a sole Gmail provider', async () => {
+  fireEvent.click(gmailButton);
+  expect(selected).toHaveBeenCalledExactlyOnceWith('GMAIL');
+});
+
+it('waits for a successful retry and lets the user choose Gmail explicitly', async () => {
   providers
     .mockRejectedValueOnce(new Error('availability unavailable'))
     .mockResolvedValueOnce({ gmail: true, outlook: false, imap: false });
@@ -114,9 +129,10 @@ it('waits for a successful retry before starting a sole Gmail provider', async (
   await screen.findByRole('alert');
   expect(selected).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await vi.waitFor(() =>
-    expect(selected).toHaveBeenCalledExactlyOnceWith('GMAIL')
-  );
+  const gmailButton = await screen.findByRole('button', { name: /Gmail/ });
+  expect(selected).not.toHaveBeenCalled();
+  fireEvent.click(gmailButton);
+  expect(selected).toHaveBeenCalledExactlyOnceWith('GMAIL');
 });
 
 it.each([

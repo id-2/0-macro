@@ -11,8 +11,8 @@ import { createMemo } from 'solid-js';
 /** The one calendar action a connected account offers from the calendar view. */
 type CalendarAccountAction = 'enable' | 'reconnect' | 'turnOff';
 
-/** Providers whose inboxes carry a calendar; IMAP mailboxes have none. */
-type CalendarProvider = Exclude<EmailLink['provider'], 'IMAP'>;
+/** External OAuth providers whose inboxes carry a manageable calendar; IMAP and ROX are excluded. */
+type CalendarProvider = Extract<EmailLink['provider'], 'GMAIL' | 'OUTLOOK'>;
 
 /** A viewer-owned inbox rendered as a manageable calendar account. */
 export interface CalendarAccount {
@@ -35,10 +35,10 @@ export interface CalendarAccount {
  * capability ({@link calendarStoppedSyncing}) offers `reconnect` instead of
  * `enable`, marked `stoppedSyncing`: its events are gone until it re-grants.
  *
- * IMAP inboxes have no calendar and are dropped. Delegated inboxes are dropped
- * too: the viewer reads the owner's calendar but must not enable or delete the
- * owner's calendar from here. The viewer's primary inbox sorts first; the rest
- * keep the links list's order.
+ * IMAP and built-in ROX inboxes are dropped: neither uses external calendar
+ * OAuth setup/removal. Delegated inboxes are dropped too: the viewer reads the
+ * owner's calendar but must not enable or delete the owner's calendar from here.
+ * The viewer's primary inbox sorts first; the rest keep the links list's order.
  */
 export function toCalendarAccounts(
   links: readonly EmailLink[],
@@ -47,7 +47,8 @@ export function toCalendarAccounts(
   return links
     .filter(
       (link): link is EmailLink & { provider: CalendarProvider } =>
-        link.rox_id === userId && link.provider !== 'IMAP'
+        link.rox_id === userId &&
+        (link.provider === 'GMAIL' || link.provider === 'OUTLOOK')
     )
     .sort((a, b) => Number(b.is_primary) - Number(a.is_primary))
     .map((link) => {

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_credit_reload SET updated_at = NOW() - INTERVAL '11 minutes' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1df3d6f31b196189dd2aebf2a77d621a2385c106dfb5aa8f2afd8b03b795434c"
+}

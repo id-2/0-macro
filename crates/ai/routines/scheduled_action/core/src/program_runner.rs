@@ -23,6 +23,7 @@ use trigger_context::{
 use super::{
     code_upgrade::{NoCodeUpgrades, current_code},
     event_runs::{AuthorizedEventRun, condition::EventContentReader},
+    sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate, code_uses_ai},
     event_trigger::{
         ActionTrigger, ConditionRequirement, EventFilters, EventReference, RoutineTrigger,
     },
@@ -51,6 +52,7 @@ pub struct ProgramRunner<Agents, Content, Code = NoRoutineCode, Upgrades = NoCod
     code: Arc<Code>,
     upgrades: Arc<Upgrades>,
     entities: Arc<dyn KnobEntities>,
+    sponsorship: Arc<dyn ScheduledSponsorshipGate>,
 }
 
 impl<Agents, Content> ProgramRunner<Agents, Content> {
@@ -61,6 +63,7 @@ impl<Agents, Content> ProgramRunner<Agents, Content> {
             code: Arc::new(NoRoutineCode),
             upgrades: Arc::new(NoCodeUpgrades),
             entities: Arc::new(NoKnobEntities),
+            sponsorship: Arc::new(DisabledSponsorshipGate),
         }
     }
 }
@@ -79,6 +82,7 @@ impl<Agents, Content, Code, Upgrades> ProgramRunner<Agents, Content, Code, Upgra
             code,
             upgrades,
             entities: self.entities,
+            sponsorship: self.sponsorship,
         }
     }
 
@@ -86,6 +90,12 @@ impl<Agents, Content, Code, Upgrades> ProgramRunner<Agents, Content, Code, Upgra
     /// items its entity knobs name, each item once a run.
     pub fn with_knob_entities(mut self, entities: Arc<dyn KnobEntities>) -> Self {
         self.entities = entities;
+        self
+    }
+
+    /// Re-check sponsorship consent before each paid AI step.
+    pub fn with_sponsorship(mut self, sponsorship: Arc<dyn ScheduledSponsorshipGate>) -> Self {
+        self.sponsorship = sponsorship;
         self
     }
 }
@@ -168,6 +178,12 @@ where
                             ..usage
                         }),
                     };
+                    if code_uses_ai(&step.source) || handle.sponsorship.is_some() {
+                        handle.sponsorship = self
+                            .sponsorship
+                            .authorize_paid_send(action, handle.sponsorship.as_ref())
+                            .await?;
+                    }
                     let outcome = match self.unusable_item(owner, step, &mut known_items).await {
                         Some(failure) => CodeOutcome {
                             result: Err(failure),
@@ -413,9 +429,17 @@ where
         outputs: &Value,
     ) -> Result<()> {
         let owner = action.owner_user()?;
+        handle.sponsorship = self
+            .sponsorship
+            .authorize_paid_send(action, handle.sponsorship.as_ref())
+            .await?;
         if handle.agent.is_none() {
             self.agents
                 .prepare(action, step, &program.mcp_servers, handle)
+                .await?;
+            handle.sponsorship = self
+                .sponsorship
+                .authorize_paid_send(action, handle.sponsorship.as_ref())
                 .await?;
         }
         let instructions = AgentInstructions::of(action, step);

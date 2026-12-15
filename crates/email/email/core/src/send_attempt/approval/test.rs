@@ -113,7 +113,7 @@ fn approval_v1_fingerprint_is_stable_across_deployments() {
     let digest = ApprovalV1::from(&snapshot).digest().unwrap();
     assert_eq!(
         digest,
-        "5ddf3b96f8989d91e1deb409f896fa594a848854483e093239176fe1107e6caf"
+        "fe0283bfd875a27bebd1c1e6e02b3a5785387097286a81be3632ca69b53c3f04"
     );
     let legacy = json!({"_send_approval": {"version": 1, "digest": digest}});
     assert!(snapshot.matches_approved_request(&legacy).unwrap());

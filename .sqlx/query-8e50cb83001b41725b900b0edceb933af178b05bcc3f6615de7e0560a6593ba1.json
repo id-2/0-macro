@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM team_user WHERE team_id=$1 AND ($2::text IS NULL OR (user_id=$2 AND team_role<>'owner'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e50cb83001b41725b900b0edceb933af178b05bcc3f6615de7e0560a6593ba1"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO harnesses (id, name, owner_user_id, created_by, last_connected_at, last_disconnected_at)\n        VALUES ($1, 'mine', $2, $2, now(), now() + interval '1 hour')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3dffffd73a1215832377368ea473179f8c16ce6f714a3521d69164794c62da4d"
+}

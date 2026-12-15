@@ -22,6 +22,7 @@ use crate::{
     },
     service::{
         activation::{ActivationError, CompleteRegistrationInput, complete_registration_in_tx},
+        owner_directory::accept_invitation,
         webauthn::{
             self, AssertionInput, ChallengeCeremony, RegistrationInput, RegistrationSessionStore,
             WebAuthnConfig, WebAuthnError,
@@ -382,6 +383,10 @@ pub async fn handler(
             .await
             .map_err(map_activation_error)?;
 
+            accept_invitation(&mut tx, account_id, &session.email)
+                .await
+                .map_err(|err| map_activation_error(ActivationError::Database(err)))?;
+
             tx.commit().await.map_err(|e| {
                 tracing::error!(error = ?e, "unable to commit registration completion transaction");
                 handle_error_response(
@@ -475,6 +480,10 @@ pub async fn handler(
             )
             .await
             .map_err(map_activation_error)?;
+
+            accept_invitation(&mut tx, account_id, &session.email)
+                .await
+                .map_err(|err| map_activation_error(ActivationError::Database(err)))?;
 
             tx.commit().await.map_err(|e| {
                 tracing::error!(error = ?e, "unable to commit registration completion transaction");

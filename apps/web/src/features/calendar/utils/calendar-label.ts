@@ -23,9 +23,15 @@ export function calendarPeriodLabel(view: CalendarPeriodView): string {
  * account.
  */
 export function calendarDisplayLabel(
-  calendar: Pick<CalendarSource, 'name' | 'emailAddress' | 'isPrimary'>,
+  calendar: Pick<
+    CalendarSource,
+    'name' | 'emailAddress' | 'isPrimary' | 'provider'
+  >,
   spansInboxes: boolean
 ): string {
+  if (calendar.provider === 'rox') {
+    return t('calendar.personalCalendar');
+  }
   const { emailAddress } = calendar;
   if (emailAddress && (calendar.isPrimary || calendar.name === emailAddress)) {
     return emailAddress;

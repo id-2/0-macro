@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT id\n                    FROM email_links\n                    WHERE rox_id = $1\n                      AND provider = 'ROX'\n                      AND deleting_at IS NULL\n                    ORDER BY created_at ASC\n                    LIMIT 1\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9384f0112e950f352f12d18102d442445ac8d6b5d251e4f86a60e2af3738a8fe"
+}

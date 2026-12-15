@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE suggestion SET state = $2 WHERE id = (\n               SELECT suggestion_id FROM suggestion_routine WHERE routine_suggestion_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3235f25d0145ebb25819cf78a9d5507e61f7d3094efb94547d20c4d733eb529c"
+}

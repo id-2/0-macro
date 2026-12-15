@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO scheduled_sponsorship_terms (\n                    action_id, configuration_revision, scope_digest, terms_digest,\n                    job_name, actions_snapshot, trigger_snapshot, user_id,\n                    payer_account_id, membership_generation, team_id,\n                    term_starts_at, term_ends_at, ceiling_micro_usd\n                )\n                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)\n                RETURNING terms_version\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "terms_version",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Uuid",
+        "Int8",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f1c3888e6f5d701dfe81fd2b5454f9acf7593316321c7441f92df4f44615fe1a"
+}

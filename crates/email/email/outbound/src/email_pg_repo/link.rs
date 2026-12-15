@@ -137,13 +137,13 @@ pub(super) async fn inboxes_for_rox_id(
             SELECT el.id, el.rox_id, el.fusionauth_user_id, el.email_address,
                    el.provider, el.is_sync_active, el.is_primary, el.created_at, el.updated_at
             FROM email_links el
-            WHERE el.rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+            WHERE el.rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
             UNION
             SELECT el.id, el.rox_id, el.fusionauth_user_id, el.email_address,
                    el.provider, el.is_sync_active, el.is_primary, el.created_at, el.updated_at
             FROM email_links el
             JOIN rox_user_links mul ON el.id = mul.link_id
-            WHERE mul.primary_rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+            WHERE mul.primary_rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
         ) AS combined
         ORDER BY created_at DESC
         "#,
