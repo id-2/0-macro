@@ -32,7 +32,11 @@ use github_outbound::github_auth_client::GithubAuthImpl;
 use github_outbound::github_oauth_client::GithubOauthImpl;
 use github_outbound::pg_github_repo::PgGithubRepo;
 use loops_client::LoopsClient;
-use rox_auth::{InternalApiKey, middleware::decode_jwt::JwtValidationArgs};
+use rootcause::Report;
+use rox_auth::{
+    InternalApiKey,
+    middleware::decode_jwt::{self, JwtToken, JwtValidationArgs, ensure_access_current},
+};
 use rox_cache_client::RoxCache;
 use rox_env::Environment;
 use rox_env_var::env_var;
@@ -41,6 +45,7 @@ use notification_outbound::queue::SqsQueue;
 use notification_outbound::rate_limit::RedisRateLimitAdapter;
 use rate_limit_core::service::RateLimitServiceImpl;
 use remote_env_var::LocalOrRemoteSecret;
+use shared_types::user::UserContext;
 use sqlx::PgPool;
 use {
     github_pull_requests_core::service::GithubPullRequestServiceImpl,
@@ -51,7 +56,15 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
-    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_core::{
+        models::{
+            AuthorizedUserApiKey, BotActingUserClaims, BotAuthentication, BotScope,
+            HarnessAuthentication, InternalAuthConfig, InternalIdentityClaims, RoxAuthorizationError,
+            ValidatedCredential,
+        },
+        ports::{BotAuthorizer, RoxAuthorizationService, UserApiKeyAuthorizer},
+        service::RoxAuthorizationServiceImpl,
+    },
     rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_outbound::RoxAuthJwtValidator,
 };
@@ -83,7 +96,7 @@ use {
 
 use crate::account_link_state::AccountLinkStateKey;
 use crate::domain::microsoft::MicrosoftAuth;
-use crate::service::signup_policy::SignupPolicy;
+use crate::service::{account_lifecycle::account_access_by_profile, signup_policy::SignupPolicy};
 use cursor_api_key::cipher::CursorApiKeyCipher;
 
 pub(crate) type NotificationIngressType = SqsNotificationIngress<SqsQueue>;
@@ -294,7 +307,139 @@ pub(crate) type FavoritesServiceType = favorites_core::service::FavoritesService
     favorites_outbound::pg_favorites_repo::PgFavoritesRepo,
 >;
 
-pub(crate) type AuthorizationService = RoxAuthorizationServiceImpl<RoxAuthJwtValidator>;
+/// Session authorization that additionally enforces account state (RX owner admin U8).
+///
+/// Cryptographic validation still happens in [`decode_jwt::handler`] via the
+/// inner service, whose pure signature is unchanged. For personal-session
+/// credentials this wrapper then loads the linked account and rejects the
+/// request when the account is closed or suspended, or when the token's access
+/// generation no longer matches the account's: a token minted before a closure
+/// stays invalid after the restore, and only a newly minted token works.
+/// Credentials without an account generation (API tokens, bots, harness and
+/// internal callers) and profiles that were never linked to an account pass
+/// through unchanged.
+#[derive(Clone)]
+pub(crate) struct AuthorizationService {
+    inner: RoxAuthorizationServiceImpl<RoxAuthJwtValidator>,
+    jwt_args: JwtValidationArgs,
+    db: PgPool,
+}
+
+impl AuthorizationService {
+    pub(crate) fn new(
+        validator: RoxAuthJwtValidator,
+        internal_auth: InternalAuthConfig,
+        bot_authorizer: impl BotAuthorizer,
+        user_api_key_authorizer: impl UserApiKeyAuthorizer,
+        jwt_args: JwtValidationArgs,
+        db: PgPool,
+    ) -> Self {
+        Self {
+            inner: RoxAuthorizationServiceImpl::new(
+                validator,
+                internal_auth,
+                bot_authorizer,
+                user_api_key_authorizer,
+            ),
+            jwt_args,
+            db,
+        }
+    }
+
+    /// Rejects session tokens whose account is closed/suspended or whose
+    /// access generation is stale. Non-session credentials and tokens the
+    /// inner service rejected already pass through: the inner service owns
+    /// cryptographic validation, and unlinked profiles have no generation to
+    /// compare against.
+    async fn reject_stale_session(&self, jwt: &str) -> Result<(), Report<RoxAuthorizationError>> {
+        let claims = match decode_jwt::handler(&self.jwt_args, jwt) {
+            Ok(JwtToken::RoxAccessToken(claims)) => claims,
+            Ok(JwtToken::RoxApiToken(_)) => return Ok(()),
+            Err(_) => return Ok(()),
+        };
+        let account = account_access_by_profile(&self.db, &claims.rox_user_id)
+            .await
+            .map_err(|error| {
+                tracing::warn!(?error, "account access lookup failed during authorization");
+                Report::new(RoxAuthorizationError::Unavailable)
+            })?;
+        let Some(account) = account else {
+            tracing::debug!("no linked account for session token; allowing legacy session");
+            return Ok(());
+        };
+        ensure_access_current(&claims, &account.status, account.access_generation).map_err(
+            |error| {
+                tracing::info!(
+                    account_id = %account.account_id,
+                    status = %account.status,
+                    account_generation = account.access_generation,
+                    token_generation = claims.access_generation.unwrap_or(0),
+                    %error,
+                    "rejecting session token for a closed, suspended or superseded account"
+                );
+                Report::new(RoxAuthorizationError::InvalidCredentials)
+            },
+        )
+    }
+}
+
+impl RoxAuthorizationService for AuthorizationService {
+    async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        let credential = self.inner.authorize_identity(jwt).await?;
+        self.reject_stale_session(jwt).await?;
+        Ok(UserContext {
+            user_id: credential.identity.user_id,
+            fusion_user_id: credential.identity.fusion_user_id,
+            permissions: credential.identity.permissions,
+            organization_id: credential.identity.organization_id,
+        })
+    }
+
+    async fn authorize_identity(
+        &self,
+        jwt: &str,
+    ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
+        let credential = self.inner.authorize_identity(jwt).await?;
+        self.reject_stale_session(jwt).await?;
+        Ok(credential)
+    }
+
+    async fn authorize_bot(
+        &self,
+        bot_token: &str,
+        bot_scope: BotScope,
+        acting_user: Option<BotActingUserClaims>,
+    ) -> Result<BotAuthentication, Report<RoxAuthorizationError>> {
+        self.inner
+            .authorize_bot(bot_token, bot_scope, acting_user)
+            .await
+    }
+
+    async fn authorize_harness(
+        &self,
+        harness_token: &str,
+        acting_user_claim: Option<String>,
+    ) -> Result<HarnessAuthentication, Report<RoxAuthorizationError>> {
+        self.inner
+            .authorize_harness(harness_token, acting_user_claim)
+            .await
+    }
+
+    async fn authorize_internal(
+        &self,
+        provided_key: &str,
+        claims: InternalIdentityClaims,
+    ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
+        self.inner.authorize_internal(provided_key, claims).await
+    }
+
+    async fn authorize_user_api_key(
+        &self,
+        api_key: &str,
+    ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
+        self.inner.authorize_user_api_key(api_key).await
+    }
+}
 
 pub(crate) type AgentApiKeysType = agent_api_keys_core::AgentKeyService<
     agent_api_keys_outbound::PgAgentKeyRepo,

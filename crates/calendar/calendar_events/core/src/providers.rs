@@ -2,15 +2,17 @@
 use super::{models::*, ports::*};
 use uuid::Uuid;
 
-/// Provider composition without leaking either transport into callers.
-pub struct CalendarProviders<G, O> {
+/// Provider composition without leaking any transport into callers.
+pub struct CalendarProviders<G, O, R> {
     /// Google Calendar adapter.
     pub google: G,
     /// Microsoft Graph adapter.
     pub outlook: O,
+    /// Built-in Rox calendar adapter.
+    pub rox: R,
 }
-impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationProvider
-    for CalendarProviders<G, O>
+impl<G: CalendarMutationProvider, O: CalendarMutationProvider, R: CalendarMutationProvider>
+    CalendarMutationProvider for CalendarProviders<G, O, R>
 {
     async fn delete_created_event(
         &self,
@@ -23,6 +25,7 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
             CalendarProvider::Outlook => {
                 self.outlook.delete_created_event(token, target, key).await
             }
+            CalendarProvider::Rox => self.rox.delete_created_event(token, target, key).await,
         }
     }
     async fn create_event(
@@ -36,6 +39,7 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
             CalendarProvider::Outlook => {
                 self.outlook.create_event(access_token, target, draft).await
             }
+            CalendarProvider::Rox => self.rox.create_event(access_token, target, draft).await,
         }
     }
     async fn update_event(
@@ -56,6 +60,11 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
                     .update_event(access_token, target, provider_event_id, patch)
                     .await
             }
+            CalendarProvider::Rox => {
+                self.rox
+                    .update_event(access_token, target, provider_event_id, patch)
+                    .await
+            }
         }
     }
     async fn refresh_event(
@@ -72,6 +81,11 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
             }
             CalendarProvider::Outlook => {
                 self.outlook
+                    .refresh_event(access_token, target, master_provider_event_id)
+                    .await
+            }
+            CalendarProvider::Rox => {
+                self.rox
                     .refresh_event(access_token, target, master_provider_event_id)
                     .await
             }
@@ -108,6 +122,17 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
                     )
                     .await
             }
+            CalendarProvider::Rox => {
+                self.rox
+                    .update_event_instance(
+                        access_token,
+                        target,
+                        master_provider_event_id,
+                        original_start,
+                        patch,
+                    )
+                    .await
+            }
         }
     }
     async fn delete_event(
@@ -124,6 +149,11 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
             }
             CalendarProvider::Outlook => {
                 self.outlook
+                    .delete_event(access_token, target, provider_event_id)
+                    .await
+            }
+            CalendarProvider::Rox => {
+                self.rox
                     .delete_event(access_token, target, provider_event_id)
                     .await
             }
@@ -157,6 +187,16 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
                     )
                     .await
             }
+            CalendarProvider::Rox => {
+                self.rox
+                    .delete_event_instance(
+                        access_token,
+                        target,
+                        master_provider_event_id,
+                        original_start,
+                    )
+                    .await
+            }
         }
     }
     async fn truncate_recurring_event(
@@ -179,6 +219,16 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
             }
             CalendarProvider::Outlook => {
                 self.outlook
+                    .truncate_recurring_event(
+                        access_token,
+                        target,
+                        master_provider_event_id,
+                        original_start,
+                    )
+                    .await
+            }
+            CalendarProvider::Rox => {
+                self.rox
                     .truncate_recurring_event(
                         access_token,
                         target,
@@ -226,6 +276,19 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
                     )
                     .await
             }
+            CalendarProvider::Rox => {
+                self.rox
+                    .rsvp_event(
+                        access_token,
+                        target,
+                        master_provider_event_id,
+                        stand_in_provider_event_id,
+                        actor,
+                        response,
+                        scope,
+                    )
+                    .await
+            }
         }
     }
     async fn add_attendees(
@@ -262,6 +325,18 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
                     )
                     .await
             }
+            CalendarProvider::Rox => {
+                self.rox
+                    .add_attendees(
+                        access_token,
+                        target,
+                        master_provider_event_id,
+                        actor,
+                        guests,
+                        scope,
+                    )
+                    .await
+            }
         }
     }
     async fn import_event(
@@ -279,6 +354,7 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
                     .import_event(access_token, target, source)
                     .await
             }
+            CalendarProvider::Rox => self.rox.import_event(access_token, target, source).await,
         }
     }
     async fn stop_watch_channel(
@@ -294,8 +370,11 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider> CalendarMutationP
     }
 }
 
-impl<G: Send + Sync + 'static, O: super::replacement::CalendarReplacementProvider>
-    super::replacement::CalendarReplacementProvider for CalendarProviders<G, O>
+impl<
+    G: Send + Sync + 'static,
+    O: super::replacement::CalendarReplacementProvider,
+    R: Send + Sync + 'static,
+> super::replacement::CalendarReplacementProvider for CalendarProviders<G, O, R>
 {
     async fn inspect_replacement(
         &self,

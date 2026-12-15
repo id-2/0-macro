@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_command_outbox SET expires_at=clock_timestamp()-interval '1 second'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "78f55f0e980cf4874c994804a697680c662ae4d434a3e2aaf6af4c5d4a59af14"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (NOT enterprise AND NOT paying AND subscription_id IS NOT NULL)\n                          AS \"lapsed!\" FROM team WHERE id=$1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lapsed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "45f7795dda6413f2551afa12425feca73269063a5d0483326d8647b99ea23b86"
+}

@@ -19,7 +19,10 @@ export function WhenMonthGrid(props: {
     () => new Intl.DateTimeFormat(props.locale, { weekday: 'long' })
   );
   const narrowWeekdayFormatter = createMemo(
-    () => new Intl.DateTimeFormat(props.locale, { weekday: 'narrow' })
+    () =>
+      new Intl.DateTimeFormat(props.locale, {
+        weekday: props.locale.startsWith('ru') ? 'short' : 'narrow',
+      })
   );
   const month = () => monthFormatter().format(calendar.month());
   return (

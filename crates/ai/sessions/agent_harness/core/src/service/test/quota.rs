@@ -1,5 +1,6 @@
 use super::*;
 use ai_billing_core::{AdmissionFuture, AiAdmissionError, AiAdmissionService, DenyReason};
+use rox_user_id::user_id::RoxUserIdStr;
 use ai_usage_core::AiFeature;
 use model_owner::Owner;
 
@@ -263,8 +264,12 @@ async fn managed_open_checks_quota_before_provisioning_without_an_initial_prompt
     }
 }
 
+/// R24: a manual/interactive turn charges the manual initiator's personal
+/// account even when the session owner differs and the executor is a bot.
+/// (This replaces the old owner-billing rule, which charged the persisted
+/// session owner for every turn regardless of who sent it.)
 #[tokio::test]
-async fn spending_actions_charge_the_persisted_owner_not_the_actor() {
+async fn spending_actions_charge_the_manual_initiator_not_the_owner() {
     for failure in [denied(), AiAdmissionError::Unavailable] {
         for (bot, harness) in [
             (bot_id::ROX_CODER_BOT_ID, "opencode"),
@@ -272,6 +277,8 @@ async fn spending_actions_charge_the_persisted_owner_not_the_actor() {
         ] {
             for action in [AgentAction::prompt("hello"), AgentAction::Compact] {
                 let (service, repo, admission) = bench(Some(failure));
+                // Owner and initiator differ: the initiator drives someone
+                // else's session, as a collaborator or a bot acting for them.
                 let id = session(&repo, bot, harness, Owner::User(sender())).await;
                 // Busy sessions must reject before accepting durable queued work too.
                 service.inner.busy.admit(id);
@@ -280,14 +287,129 @@ async fn spending_actions_charge_the_persisted_owner_not_the_actor() {
                     .await;
                 assert!(matches!(result, Err(HarnessError::Admission(error)) if error == failure));
                 assert!(repo.list_queued_actions(id).await.unwrap().is_empty());
+                // The initiator (`staff_sender` via `action`) pays, not the owner.
                 assert_eq!(
                     *admission.calls.lock().unwrap(),
-                    [(sender().to_string(), AiFeature::AgentSession)]
+                    [(staff_sender().to_string(), AiFeature::AgentSession)]
                 );
                 assert_no_provisioning(&service);
             }
         }
     }
+}
+
+/// Work nobody in particular sent still falls back to the session owner.
+#[tokio::test]
+async fn unattributed_work_without_an_actor_charges_the_owner() {
+    for failure in [denied(), AiAdmissionError::Unavailable] {
+        let (service, repo, admission) = bench(Some(failure));
+        let id = session(&repo, BotId::TEST_A, "macro-inmem", Owner::User(sender())).await;
+        service.inner.busy.admit(id);
+        let mut command = self::action(AgentAction::Compact);
+        command.actor = None;
+        let result = service
+            .execute_here(id, HarnessCommand::Deliver(command))
+            .await;
+        assert!(matches!(result, Err(HarnessError::Admission(error)) if error == failure));
+        assert_eq!(
+            *admission.calls.lock().unwrap(),
+            [(sender().to_string(), AiFeature::AgentSession)]
+        );
+        assert_no_provisioning(&service);
+    }
+}
+
+/// R25/R26: background (routine) turns charge the confirmed sponsorship's
+/// payer — bound to the immutable terms version and the active membership
+/// generation — never the session owner by fallback.
+#[tokio::test]
+async fn background_work_charges_the_sponsored_payer_not_the_owner() {
+    struct FixedGate {
+        payer: RoxUserIdStr<'static>,
+        failure: Option<AiAdmissionError>,
+    }
+
+    #[async_trait::async_trait]
+    impl crate::service::BackgroundPayerGate for FixedGate {
+        async fn authorize_background(
+            &self,
+            _routine_id: rox_uuid::Uuid,
+            _session_owner: &RoxUserIdStr<'static>,
+        ) -> Result<crate::service::SponsoredPayer, AiAdmissionError> {
+            if let Some(failure) = &self.failure {
+                return Err(failure.clone());
+            }
+            Ok(crate::service::SponsoredPayer {
+                payer: self.payer.clone(),
+                terms_version: 7,
+                membership_generation: 3,
+            })
+        }
+    }
+
+    fn routine_action() -> DeliverAction {
+        DeliverAction {
+            id: AgentActionId::mint(),
+            action: AgentAction::Compact,
+            actor: None,
+            announce: None,
+            context: Some(trigger_context::TriggerContext::Routine(
+                trigger_context::RoutineContext {
+                    routine_id: rox_uuid::Uuid::from_u128(0x9a7c4d2e1f0a4b6c8d2e5f6a7b8c9d0e),
+                    name: "nightly".to_owned(),
+                    owner: trigger_context::ContextPerson {
+                        id: "macro|sender@example.com".to_owned(),
+                        name: "sender".to_owned(),
+                        email: None,
+                    },
+                    instructions: "summarize".to_owned(),
+                    triggers: Vec::new(),
+                    firing: trigger_context::RoutineFiring::Manual {
+                        requested_at: chrono::Utc::now(),
+                    },
+                },
+            )),
+            client: None,
+            prompter: agent_session_core::model::PrompterKind::User,
+        }
+    }
+
+    let sponsor = RoxUserIdStr::try_from_email("sponsor@example.com").expect("a valid user id");
+    for failure in [denied(), AiAdmissionError::Unavailable] {
+        let (service, repo, admission) = bench(Some(failure));
+        let service = service.with_background_gate(std::sync::Arc::new(FixedGate {
+            payer: sponsor.clone(),
+            failure: None,
+        }));
+        let id = session(&repo, BotId::TEST_A, "macro-inmem", Owner::User(sender())).await;
+        service.inner.busy.admit(id);
+        let result = service
+            .execute_here(id, HarnessCommand::Deliver(routine_action()))
+            .await;
+        // The sponsor's allowance refuses: the denial is the sponsor's, and
+        // nothing was charged to the session owner.
+        assert!(matches!(result, Err(HarnessError::Admission(error)) if error == failure));
+        assert_eq!(
+            *admission.calls.lock().unwrap(),
+            [(sponsor.to_string(), AiFeature::AgentSession)]
+        );
+        assert_no_provisioning(&service);
+    }
+
+    // A revoked/expired grant denies before any allowance is touched.
+    let (service, repo, admission) = bench(None);
+    let service = service.with_background_gate(std::sync::Arc::new(FixedGate {
+        payer: sponsor.clone(),
+        failure: Some(denied()),
+    }));
+    let id = session(&repo, BotId::TEST_A, "macro-inmem", Owner::User(sender())).await;
+    service.inner.busy.admit(id);
+    let result = service
+        .execute_here(id, HarnessCommand::Deliver(routine_action()))
+        .await;
+    assert!(matches!(result, Err(HarnessError::Admission(_))));
+    assert!(admission.calls.lock().unwrap().is_empty());
+    assert_no_provisioning(&service);
 }
 
 #[tokio::test]

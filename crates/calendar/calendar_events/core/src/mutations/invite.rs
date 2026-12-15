@@ -199,8 +199,8 @@ where
 }
 
 /// Why an actor without `invite_guests` may not add guests. Every guest may
-/// answer, so a seat on the event shows as `rsvp`. Outlook lets only the
-/// organizer change a meeting, so its guests may never invite.
+/// answer, so a seat on the event shows as `rsvp`. Only Google supports
+/// guest-policy invite delegation; Outlook and Rox guests may never invite.
 fn invite_refusal(
     capabilities: ViewerCapabilities,
     policy: GuestPolicy,
@@ -208,7 +208,7 @@ fn invite_refusal(
 ) -> CalendarMutationError {
     if !capabilities.rsvp {
         CalendarMutationError::NotAttendee
-    } else if provider == CalendarProvider::Outlook
+    } else if provider != CalendarProvider::Google
         || !(policy.can_modify || policy.can_invite_others)
     {
         CalendarMutationError::GuestsCannotInvite

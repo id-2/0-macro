@@ -17,10 +17,14 @@ const link = (id: string, overrides: Partial<EmailLink> = {}): EmailLink =>
   }) as unknown as EmailLink;
 
 describe('toCalendarAccounts', () => {
-  it('drops IMAP inboxes, which have no calendar', () => {
+  it('drops IMAP and ROX inboxes, which have no external calendar OAuth', () => {
     expect(
       toCalendarAccounts(
-        [link('a', { provider: 'IMAP' }), link('b')],
+        [
+          link('a', { provider: 'IMAP' }),
+          link('r', { provider: 'ROX' }),
+          link('b'),
+        ],
         'macro|self'
       ).map(({ linkId }) => linkId)
     ).toEqual(['b']);

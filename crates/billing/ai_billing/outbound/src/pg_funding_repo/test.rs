@@ -1230,3 +1230,287 @@ async fn funding_pool_acquire_preserves_sqlx_source(pool: sqlx::PgPool) {
         Some(sqlx::Error::PoolClosed)
     ));
 }
+
+/// A member seat under an open owner-paid team period, already carrying one
+/// posted owner-paid operation, then transitioned to a personal successor.
+struct TransitionWorld {
+    repo: PgFundingRepo,
+    billing: PgBillingRepo,
+    owner: RoxUserIdStr<'static>,
+    member: RoxUserIdStr<'static>,
+    team: FundingPeriod,
+    personal: FundingPeriod,
+    rate: RateSnapshot,
+    before_id: InvocationId,
+    old_included: u64,
+    old_prepaid: u64,
+    old_postpaid: u64,
+}
+
+fn member_request(rate: &RateSnapshot, member: &RoxUserIdStr<'static>, at: DateTime<Utc>, maximum: u64) -> BeginInvocation {
+    BeginInvocation {
+        run_id: RunId::new(),
+        invocation_id: InvocationId::new(),
+        user: member.clone(),
+        feature: AiFeature::Chat,
+        entity: None,
+        model: rate.model.clone(),
+        occurred_at: at,
+        token_budget: TrustedTokenUsage::from_disjoint(maximum, 0, 0, 0, 0),
+    }
+}
+
+async fn transition_world(pool: &PgPool) -> TransitionWorld {
+    let repo = PgFundingRepo::new(pool.clone(), crate::pricing_fixture::pricing());
+    let billing = PgBillingRepo::new(pool.clone(), crate::pricing_fixture::pricing());
+    let start = DateTime::from_timestamp(1_800_000_000, 0).unwrap();
+    let owner = user("team-owner");
+    let member = user("team-member");
+    let team = FundingPeriod {
+        seat: member.clone(),
+        payer: owner.clone(),
+        subscription: FundingSubscription::new("sub_team".into()).unwrap(),
+        period: BillingPeriod {
+            start,
+            end: start + Duration::days(30),
+        },
+        policy: UsagePolicy::PublicAllowanceV1,
+    };
+    repo.record_period(team.clone()).await.unwrap();
+    billing.update_overage(&owner, true, 5_000).await.unwrap();
+    billing
+        .record_credit_purchase(&owner, 1_050, "cs_owner")
+        .await
+        .unwrap();
+    // One owner-paid operation posts before the transition (R26: accepted
+    // team obligations stay with their original payer).
+    let rate = rate();
+    let before = member_request(&rate, &member, start + Duration::seconds(1), 30 * DOLLAR);
+    let funding = repo.authorize(before.clone(), rate.clone()).await.unwrap();
+    let before_id = before.invocation_id;
+    repo.finalize(completed(
+        AuthorizedInvocation {
+            request: before,
+            rate: rate.clone(),
+            funding,
+        },
+        30 * DOLLAR,
+    ))
+    .await
+    .unwrap();
+    let old = repo.allocation(before_id).await.unwrap().unwrap();
+    let transition = start + Duration::days(10);
+    let personal = FundingPeriod {
+        seat: member.clone(),
+        payer: member.clone(),
+        subscription: FundingSubscription::new("sub_personal".into()).unwrap(),
+        period: BillingPeriod {
+            start: transition,
+            end: transition + Duration::days(30),
+        },
+        policy: UsagePolicy::PublicAllowanceV1,
+    };
+    repo.record_period(personal.clone()).await.unwrap();
+    TransitionWorld {
+        repo,
+        billing,
+        owner,
+        member,
+        team,
+        personal,
+        rate,
+        before_id,
+        old_included: old.included_public.units(),
+        old_prepaid: old.prepaid.units(),
+        old_postpaid: old.postpaid.units(),
+    }
+}
+
+async fn owner_reservations(pool: &PgPool, owner: &RoxUserIdStr<'static>) -> i64 {
+    sqlx::query_scalar!(
+        "SELECT COUNT(*)::bigint AS \"count!\" FROM ai_funding_reservation WHERE payer_id = $1",
+        owner.as_ref(),
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn member_personal_successor_funds_new_operations_on_the_member_only(pool: PgPool) {
+    let world = transition_world(&pool).await;
+    let TransitionWorld {
+        repo,
+        billing,
+        owner,
+        member,
+        team,
+        personal,
+        rate,
+        before_id,
+        old_included,
+        old_prepaid,
+        old_postpaid,
+    } = &world;
+    let transition = personal.period.start;
+    // The open team period is immutable for history and still answers for
+    // earlier instants; the successor answers from the transition on.
+    assert_eq!(
+        repo.period(member.clone(), team.period.start + Duration::seconds(1))
+            .await
+            .unwrap(),
+        Some(team.clone())
+    );
+    assert_eq!(
+        repo.period(member.clone(), transition + Duration::seconds(1))
+            .await
+            .unwrap()
+            .map(|period| period.payer),
+        Some(member.clone())
+    );
+    // Genuine overlaps stay denied: a backdated personal start, a
+    // contradictory same-window binding, and a stacked second successor.
+    let mut backdated = personal.clone();
+    backdated.period.start = team.period.start + Duration::days(5);
+    assert!(repo.record_period(backdated).await.is_err());
+    let mut contradictory = personal.clone();
+    contradictory.subscription = FundingSubscription::new("sub_other".into()).unwrap();
+    assert!(repo.record_period(contradictory).await.is_err());
+    let mut stacked = personal.clone();
+    stacked.period.start = transition + Duration::days(1);
+    assert!(repo.record_period(stacked).await.is_err());
+    // A different payer still cannot take the seat's window.
+    let mut hostile = personal.clone();
+    hostile.payer = user("stranger");
+    assert!(repo.record_period(hostile).await.is_err());
+    // Re-recording the identical successor is a no-op, not a conflict.
+    assert!(repo.record_period(personal.clone()).await.is_ok());
+    let owner_balance_cents = billing.credit_balance_cents(owner).await.unwrap();
+    let owner_rows = owner_reservations(&pool, owner).await;
+    // The member funds new operations personally: overage on, credits of their own.
+    billing.update_overage(member, true, 5_000).await.unwrap();
+    billing
+        .record_credit_purchase(member, 1_050, "cs_member")
+        .await
+        .unwrap();
+    let after = member_request(rate, member, transition + Duration::seconds(1), 30 * DOLLAR);
+    let after_id = after.invocation_id;
+    let funding = repo.authorize(after.clone(), rate.clone()).await.unwrap();
+    // The hold landed on the member, not the owner.
+    let held = sqlx::query!(
+        "SELECT payer_id, user_id FROM ai_funding_reservation WHERE invocation_id = $1",
+        after_id.as_uuid(),
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(held.payer_id.as_str(), member.as_ref());
+    assert_eq!(held.user_id.as_str(), member.as_ref());
+    repo.finalize(completed(
+        AuthorizedInvocation {
+            request: after,
+            rate: rate.clone(),
+            funding,
+        },
+        30 * DOLLAR,
+    ))
+    .await
+    .unwrap();
+    assert!(repo.allocation(after_id).await.unwrap().is_some());
+    // R26: the old posting is unchanged, the owner paid nothing new, and the
+    // team period row still names the owner.
+    assert_eq!(owner_reservations(&pool, owner).await, owner_rows);
+    assert_eq!(
+        billing.credit_balance_cents(owner).await.unwrap(),
+        owner_balance_cents
+    );
+    let old_again = repo.allocation(*before_id).await.unwrap().unwrap();
+    assert_eq!(old_again.included_public.units(), *old_included);
+    assert_eq!(old_again.prepaid.units(), *old_prepaid);
+    assert_eq!(old_again.postpaid.units(), *old_postpaid);
+    assert_eq!(
+        repo.period(member.clone(), team.period.start + Duration::seconds(1))
+            .await
+            .unwrap(),
+        Some(team.clone())
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn rejected_personal_operation_releases_only_the_member_hold(pool: PgPool) {
+    let world = transition_world(&pool).await;
+    let TransitionWorld {
+        repo,
+        billing,
+        owner,
+        member,
+        team,
+        personal,
+        rate,
+        ..
+    } = &world;
+    let transition = personal.period.start;
+    let owner_rows = owner_reservations(&pool, owner).await;
+    let owner_balance_cents = billing.credit_balance_cents(owner).await.unwrap();
+    // Two member operations hold the personal allowance; the second keeps
+    // its hold while the first is rejected with zero usage.
+    let first = member_request(rate, member, transition + Duration::seconds(1), 10 * DOLLAR);
+    let second = member_request(rate, member, transition + Duration::seconds(2), 10 * DOLLAR);
+    let first_id = first.invocation_id;
+    let second_id = second.invocation_id;
+    let funding = repo.authorize(first.clone(), rate.clone()).await.unwrap();
+    let held = sqlx::query!(
+        "SELECT payer_id FROM ai_funding_reservation WHERE invocation_id = $1",
+        first_id.as_uuid(),
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(held.payer_id.as_str(), member.as_ref());
+    repo.finalize(completed(
+        AuthorizedInvocation {
+            request: first,
+            rate: rate.clone(),
+            funding,
+        },
+        0,
+    ))
+    .await
+    .unwrap();
+    let funding = repo.authorize(second.clone(), rate.clone()).await.unwrap();
+    let held = sqlx::query!(
+        "SELECT payer_id FROM ai_funding_reservation WHERE invocation_id = $1",
+        second_id.as_uuid(),
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(held.payer_id.as_str(), member.as_ref());
+    let _second_authorization = AuthorizedInvocation {
+        request: second,
+        rate: rate.clone(),
+        funding,
+    };
+    // The rejected operation posted nothing…
+    let released = repo.allocation(first_id).await.unwrap().unwrap();
+    assert_eq!(released.prepaid.units(), 0);
+    assert_eq!(released.postpaid.units(), 0);
+    // …while the sibling hold is retained: only the released allowance admits
+    // another operation of the same size.
+    assert!(repo.allocation(second_id).await.unwrap().is_none());
+    let third = member_request(rate, member, transition + Duration::seconds(3), 10 * DOLLAR);
+    assert!(repo.authorize(third, rate.clone()).await.is_ok());
+    // The owner's posted operation and balance are untouched.
+    assert_eq!(owner_reservations(&pool, owner).await, owner_rows);
+    assert_eq!(
+        billing.credit_balance_cents(owner).await.unwrap(),
+        owner_balance_cents
+    );
+    assert_eq!(
+        repo.period(member.clone(), team.period.start + Duration::seconds(1))
+            .await
+            .unwrap()
+            .map(|period| period.payer),
+        Some(owner.clone())
+    );
+}

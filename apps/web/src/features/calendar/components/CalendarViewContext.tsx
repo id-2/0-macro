@@ -2,7 +2,6 @@ import { useCalendarFocus } from '@app/features/calendar-view/calendar-focus-tar
 import { beginInteraction } from '@app/observability/flow';
 import { createAssertedContextProvider } from '@core/context/createContext';
 import { parseLocalDate } from '@core/util/local-date';
-import { Telemetry } from '@rox-one/observability';
 import {
   type CalendarOccurrenceMove,
   type CalendarOccurrenceRef,
@@ -16,6 +15,7 @@ import {
   subscribeToTeamCalendarReset,
   subscribeToTeamOutOfOfficeAnswers,
 } from '@queries/calendar/team-cache';
+import { Telemetry } from '@rox-one/observability';
 import {
   batch,
   createEffect,
@@ -45,6 +45,11 @@ import { useCalendarPreferences } from '../utils/preferences';
 interface CalendarDisplaySettings {
   readonly periodView: CalendarPeriodView;
   readonly showWeekends: boolean;
+  readonly highlightWeekends: boolean;
+  readonly showWorkingHours: boolean;
+  readonly workingHoursStart: string;
+  readonly workingHoursEnd: string;
+  readonly workingDays: readonly number[];
   readonly weekStartsOn: CalendarWeekStart;
   readonly timeFormat: CalendarTimeFormat;
 }
@@ -439,6 +444,21 @@ export const [CalendarViewContextProvider, useCalendarView] =
         get showWeekends() {
           return preferences.showWeekends;
         },
+        get highlightWeekends() {
+          return preferences.highlightWeekends;
+        },
+        get showWorkingHours() {
+          return preferences.showWorkingHours;
+        },
+        get workingHoursStart() {
+          return preferences.workingHoursStart;
+        },
+        get workingHoursEnd() {
+          return preferences.workingHoursEnd;
+        },
+        get workingDays() {
+          return preferences.workingDays;
+        },
         get weekStartsOn() {
           return preferences.weekStartsOn;
         },
@@ -599,6 +619,16 @@ export const [CalendarViewContextProvider, useCalendarView] =
         },
         setShowWeekends: (showWeekends: boolean) =>
           setPreferences('showWeekends', showWeekends),
+        setHighlightWeekends: (highlightWeekends: boolean) =>
+          setPreferences('highlightWeekends', highlightWeekends),
+        setShowWorkingHours: (showWorkingHours: boolean) =>
+          setPreferences('showWorkingHours', showWorkingHours),
+        setWorkingHoursStart: (workingHoursStart: string) =>
+          setPreferences('workingHoursStart', workingHoursStart),
+        setWorkingHoursEnd: (workingHoursEnd: string) =>
+          setPreferences('workingHoursEnd', workingHoursEnd),
+        setWorkingDays: (workingDays: number[]) =>
+          setPreferences('workingDays', [...workingDays]),
         setWeekStartsOn: (weekStartsOn: CalendarWeekStart) =>
           setPreferences('weekStartsOn', weekStartsOn),
         setTimeFormat: (timeFormat: CalendarTimeFormat) =>

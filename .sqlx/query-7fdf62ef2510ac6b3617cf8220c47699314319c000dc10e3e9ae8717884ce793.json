@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO domain_outbox(id,event_type,event_version,aggregate_id,payload)\n                     VALUES ($1,$2,1,$3,'{}')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7fdf62ef2510ac6b3617cf8220c47699314319c000dc10e3e9ae8717884ce793"
+}

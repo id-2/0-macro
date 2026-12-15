@@ -952,11 +952,19 @@ pub fn export_safe_usage_report(
     }
 }
 
+/// Quote one CSV cell. Cells that start (after optional whitespace) with `=`,
+/// `+`, `-` or `@` are prefixed with a single quote so spreadsheet exports
+/// never execute formulas (R66; mirrors
+/// `crate::service::owner_reporting::neutralize_csv_cell`).
 fn csv_cell(value: &str) -> String {
-    if value.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
+    let mut cell = value.to_owned();
+    if cell.trim_start().starts_with(['=', '+', '-', '@']) {
+        cell.insert(0, '\'');
+    }
+    if cell.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", cell.replace('"', "\"\""))
     } else {
-        value.to_owned()
+        cell
     }
 }
 

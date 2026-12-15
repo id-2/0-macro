@@ -18,10 +18,12 @@ import { Button } from '@ui';
 import { onCleanup, onMount } from 'solid-js';
 import {
   bookingReceiptRoute,
+  calendarShareAcceptRoute,
   EMAIL_SIGNUP_CALLBACK_PATH,
   formRespondRoute,
   INBOX_LINK_CALLBACK_PATH,
   publicBookingRoute,
+  publicCalendarRoute,
   taskSlugRoute,
 } from './routes';
 import { TaskRoute } from './TaskRoute';
@@ -154,4 +156,25 @@ export function FormRespondRoutePage() {
 export function BookingReceiptRoutePage() {
   const params = useRouteParams(bookingReceiptRoute);
   return <BookingReceiptPage id={params.id} />;
+}
+
+const PublicCalendarPage = lazy(async () => ({
+  default: (await import('@app/features/calendar-sharing/PublicCalendarPage'))
+    .PublicCalendarPage,
+}));
+
+export function PublicCalendarRoutePage() {
+  const params = useRouteParams(publicCalendarRoute);
+  return <PublicCalendarPage token={params.token} />;
+}
+
+const CalendarShareAcceptPage = lazy(async () => ({
+  default: (
+    await import('@app/features/calendar-sharing/CalendarShareAcceptPage')
+  ).CalendarShareAcceptPage,
+}));
+
+export function CalendarShareAcceptRoutePage() {
+  const params = useRouteParams(calendarShareAcceptRoute);
+  return <CalendarShareAcceptPage token={params.token} />;
 }

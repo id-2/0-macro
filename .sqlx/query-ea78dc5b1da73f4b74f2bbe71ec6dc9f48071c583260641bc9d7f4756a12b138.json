@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE rox_user SET signup_confirmed=TRUE WHERE id=$1 AND NOT signup_confirmed",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea78dc5b1da73f4b74f2bbe71ec6dc9f48071c583260641bc9d7f4756a12b138"
+}

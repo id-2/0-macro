@@ -119,7 +119,10 @@ async fn a_teammates_counted_call_reaches_the_other_member_with_their_own_number
         .await
         .expect("the member hears of their own spending")
         .unwrap();
-    assert_eq!(pushed.snapshot.payer, owner);
+    // R24: the member's own manual call bills to the member themself, even
+    // though the seat rides on the team; the owner's push above still shows
+    // the team's shared view of the same legacy-recorded row.
+    assert_eq!(pushed.snapshot.payer, member);
     assert_eq!(pushed.snapshot.used_cents, 3_000);
     assert_eq!(pushed.snapshot.remaining_cents, 0);
 

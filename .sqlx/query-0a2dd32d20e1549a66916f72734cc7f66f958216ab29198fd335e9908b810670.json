@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO comms_channel_participants(channel_id,user_id,role)\n         SELECT id,$2,'member'::comms_participant_role FROM comms_channels WHERE team_id=$1 AND auto_join_team\n         ON CONFLICT (channel_id,user_id) DO UPDATE SET joined_at=now(),left_at=NULL,role=EXCLUDED.role\n         WHERE comms_channel_participants.left_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a2dd32d20e1549a66916f72734cc7f66f958216ab29198fd335e9908b810670"
+}

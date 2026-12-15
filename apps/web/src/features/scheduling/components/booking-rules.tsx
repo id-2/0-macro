@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createUniqueId, type JSX } from 'solid-js';
 import { MINUTE_UNITS } from '../core/booking-units';
 import type { EventType, EventValidationIssue } from '../core/types';
@@ -56,7 +57,7 @@ export function BookingRules(props: {
         }
       }}
     >
-      <legend class="sr-only">Booking rules</legend>
+      <legend class="sr-only">{t('scheduling.rulesLegend')}</legend>
       <BookingRange
         draft={props.draft}
         disabled={props.disabled}
@@ -64,20 +65,20 @@ export function BookingRules(props: {
         onUpdate={props.onUpdate}
       />
       <section
-        aria-label="Booking frequency"
+        aria-label={t('scheduling.frequencySection')}
         class="flex min-w-0 flex-col gap-8"
       >
         <div
           role="group"
-          aria-label="Time-slot interval"
+          aria-label={t('scheduling.intervalLabel')}
           class="flex min-w-0 flex-col gap-2"
         >
           <RuleLabel
-            label="Time-slot interval"
-            description="Spacing between the meeting start times guests can choose."
+            label={t('scheduling.intervalLabel')}
+            description={t('scheduling.intervalDescription')}
           />
           <BookingRulePresets
-            label="Time-slot interval"
+            label={t('scheduling.intervalLabel')}
             value={props.draft.intervalMinutes}
             min={5}
             max={480}
@@ -86,37 +87,41 @@ export function BookingRules(props: {
             error={error('intervalMinutes')}
             presets={[5, 10, 15, 20, 30, 45, 60].map((value) => ({
               value,
-              label: `${value} mins`,
+              label: t('scheduling.minutesPreset', { value }),
             }))}
             onChange={(value) => update('intervalMinutes', value)}
           />
         </div>
         <div
           role="group"
-          aria-label="Daily booking limit"
+          aria-label={t('scheduling.dailyLimitLabel')}
           class="flex min-w-0 flex-col gap-2"
         >
           <RuleLabel
-            label="Daily booking limit"
-            description="The maximum meetings guests can book each day."
+            label={t('scheduling.dailyLimitLabel')}
+            description={t('scheduling.dailyLimitDescription')}
           />
           <BookingRulePresets
-            label="Daily booking limit"
+            label={t('scheduling.dailyLimitLabel')}
             value={props.draft.dailyLimit ?? 0}
             min={0}
             max={100}
             units={[
               {
                 id: 'bookings',
-                label: 'Bookings',
-                short: 'bookings',
+                get label() {
+                  return t('scheduling.unitBookings');
+                },
+                get short() {
+                  return t('scheduling.unitBookingsShort');
+                },
                 factor: 1,
               },
             ]}
             disabled={props.disabled}
             error={error('dailyLimit')}
             presets={[
-              { value: 0, label: 'No limit' },
+              { value: 0, label: t('scheduling.noLimit') },
               ...[1, 3, 5, 10, 20].map((value) => ({
                 value,
                 label: String(value),
@@ -131,20 +136,20 @@ export function BookingRules(props: {
         </div>
       </section>
       <section
-        aria-label="Time between meetings"
+        aria-label={t('scheduling.buffersLabel')}
         class="flex min-w-0 flex-col gap-3"
       >
         <RuleLabel
-          label="Time between meetings"
-          description="Add time before a meeting to prepare or after one to take a break."
+          label={t('scheduling.buffersLabel')}
+          description={t('scheduling.buffersDescription')}
         />
         <div class="grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-8">
           <div class="flex min-w-0 flex-col gap-1.5">
             <label for={beforeId} class="text-sm font-normal text-ink-muted">
-              Before each meeting
+              {t('scheduling.beforeMeeting')}
             </label>
             <BookingValueInput
-              label="Before each meeting"
+              label={t('scheduling.beforeMeeting')}
               inputId={beforeId}
               value={props.draft.beforeMinutes}
               min={0}
@@ -158,10 +163,10 @@ export function BookingRules(props: {
           </div>
           <div class="flex min-w-0 flex-col gap-1.5">
             <label for={afterId} class="text-sm font-normal text-ink-muted">
-              After each meeting
+              {t('scheduling.afterMeeting')}
             </label>
             <BookingValueInput
-              label="After each meeting"
+              label={t('scheduling.afterMeeting')}
               inputId={afterId}
               value={props.draft.afterMinutes}
               min={0}

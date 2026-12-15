@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getDisplayNameParts, type RoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
@@ -170,8 +171,8 @@ export function createSchedulingSource(
       profile.isError ||
       (loadBookings() && bookings.isError && bookings.data === undefined)
         ? profile.isError
-          ? 'Calendar scheduling could not be loaded. Check your connection and try again.'
-          : 'Bookings could not be loaded. Try a shorter date range or check your connection.'
+          ? t('scheduling.validationSchedulingLoadFailed')
+          : t('scheduling.validationBookingsLoadFailed')
         : undefined,
     saving: () => save.isPending,
     save: async (next) => {

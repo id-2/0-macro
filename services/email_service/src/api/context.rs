@@ -43,6 +43,7 @@ pub(crate) type CalendarMutationSvc = CalendarMutationServiceImpl<
     calendar_events_core::providers::CalendarProviders<
         GoogleCalendarClient<RedisCalendarRequestGate>,
         email_api_client_outbound::OutlookApiClientRepository,
+        calendar_events_outbound::rox_provider::RoxCalendarProvider,
     >,
     CalendarTokenProviderAdapter,
     EmailEventBroker,

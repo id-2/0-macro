@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_command_outbox SET cancelled_at=clock_timestamp()\n             WHERE command_id=$1 AND cancelled_at IS NULL AND expires_at>clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "504eb5ed9f58eb1ce41d409a99699d5b24033c09b3c81067f48ccea5b1b30aad"
+}

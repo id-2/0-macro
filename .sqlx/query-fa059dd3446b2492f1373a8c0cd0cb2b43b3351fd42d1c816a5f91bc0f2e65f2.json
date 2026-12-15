@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_audit_events SET outcome='changed'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "fa059dd3446b2492f1373a8c0cd0cb2b43b3351fd42d1c816a5f91bc0f2e65f2"
+}

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import Info from '@icon/system/regular/info.svg';
 import { Popover } from '@kobalte/core/popover';
 import { Button } from '@ui';
@@ -25,7 +26,9 @@ export function BookingFieldInfo(props: {
         type="button"
         variant="ghost"
         size="icon-xs"
-        aria-label={`About ${props.label.toLowerCase()}`}
+        aria-label={t('scheduling.aboutField', {
+          label: props.label.toLowerCase(),
+        })}
         class="text-ink-muted"
       >
         {props.children ?? <Info class="size-3.5" aria-hidden="true" />}
@@ -45,7 +48,9 @@ export function BookingFieldInfo(props: {
           class="menu-surface z-action-menu w-72 max-w-[min(18rem,var(--kb-popper-content-available-width),calc(100vw-2rem))] p-3 text-xs leading-relaxed whitespace-normal break-words outline-none"
         >
           <Popover.Title class="sr-only">
-            About {props.label.toLowerCase()}
+            {t('scheduling.aboutField', {
+              label: props.label.toLowerCase(),
+            })}
           </Popover.Title>
           <Popover.Description>{props.description}</Popover.Description>
         </Popover.Content>

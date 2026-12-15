@@ -25,6 +25,12 @@ function populate(jwt, user, _registration) {
     if(jsonResponse.organization_id){
       jwt.rox_organization_id = jsonResponse.organization_id;
     }
+
+    /* Generation 0 is falsy, so check for null/undefined instead of truthiness:
+       a token minted after a restore must carry the new generation. */
+    if (jsonResponse.access_generation !== undefined && jsonResponse.access_generation !== null) {
+      jwt.access_generation = jsonResponse.access_generation;
+    }
   } else {
     throw new Error('unable to get user info for jwt');
   }

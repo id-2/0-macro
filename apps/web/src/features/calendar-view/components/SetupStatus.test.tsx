@@ -30,7 +30,13 @@ const mocks = vi.hoisted(() => ({ startAddInbox: vi.fn() }));
 const [userId, setUserId] = createSignal<string | undefined>('macro|self');
 const [links, setLinks] = createSignal<EmailLink[]>([]);
 const [calendars, setCalendars] = createSignal<
-  { emailAddress: string; name: string; syncError?: string }[]
+  {
+    emailAddress: string;
+    name: string;
+    provider?: string;
+    isWritable?: boolean;
+    syncError?: string;
+  }[]
 >([]);
 const [teamEvents, setTeamEvents] = createSignal<{ id: string }[]>([]);
 
@@ -67,7 +73,7 @@ vi.mock('@queries/email/link', () => ({
 import { SetupBanner, SetupStatus } from './SetupStatus';
 
 const CONNECT_DESCRIPTION =
-  'Connect a Google or Microsoft account to show your calendar events.';
+  'Connect your existing calendars if you want to see their events here.';
 const GRANT_DESCRIPTION = 'Grant calendar access to show your events in Rox.';
 
 // The calendar view puts the banner above the grid and the status over it.
@@ -412,5 +418,62 @@ describe('SetupStatus', () => {
     expect(
       view.aboveGrid().getByRole('button', { name: 'Grant access' })
     ).toBeTruthy();
+  });
+
+  it('hides the connect banner when a built-in Rox personal calendar is visible with no external links', () => {
+    setLinks([link('rox', { provider: 'ROX', email_address: 'alex@rox.one' })]);
+    setCalendars([
+      {
+        emailAddress: 'calendar-self@rox.one',
+        name: 'Personal',
+        provider: 'rox',
+        isWritable: true,
+      },
+    ]);
+    const view = renderSetup();
+
+    expect(view.aboveGrid().queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Connect your calendar')).toBeNull();
+  });
+
+  it('shows the external repair banner when a Rox calendar exists beside a broken Gmail link', () => {
+    setLinks([
+      link('rox', { provider: 'ROX', email_address: 'alex@rox.one' }),
+      link('own', { needs_reauth: true }),
+    ]);
+    setCalendars([
+      {
+        emailAddress: 'calendar-self@rox.one',
+        name: 'Personal',
+        provider: 'rox',
+        isWritable: true,
+      },
+    ]);
+    const view = renderSetup();
+
+    expect(
+      view.aboveGrid().getByRole('button', { name: 'Reconnect' })
+    ).toBeTruthy();
+    expect(screen.getByText('Reconnect calendar')).toBeTruthy();
+  });
+
+  it('hides the connect banner while calendars are still empty when an own Rox link exists', () => {
+    setLinks([link('rox', { provider: 'ROX', email_address: 'alex@rox.one' })]);
+    setCalendars([]);
+    const view = renderSetup();
+
+    expect(view.aboveGrid().queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Connect your calendar')).toBeNull();
+  });
+
+  it('shows the connect banner when no calendars and no external links exist', () => {
+    setLinks([]);
+    setCalendars([]);
+    const view = renderSetup();
+
+    expect(
+      view.aboveGrid().getByRole('button', { name: 'Connect calendar' })
+    ).toBeTruthy();
+    expect(screen.getByText('Connect your calendar')).toBeTruthy();
   });
 });

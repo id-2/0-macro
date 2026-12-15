@@ -1037,7 +1037,6 @@ fn normalized_profile_id(email: &str) -> String {
 
 // ---------------------------------------------------------------------------
 // PostgreSQL persistence (`webauthn_credentials` & `webauthn_challenges`)
-// Uses runtime-checked `sqlx::query` so `.sqlx/` offline cache stays untouched.
 // ---------------------------------------------------------------------------
 
 /// Resolves the immutable `account_id` linked to `email`, if present.
@@ -1566,42 +1565,91 @@ pub async fn revoke_credential(
     Ok(())
 }
 
+/// Pin the independently trusted owner key until the command and audit commit.
+pub(crate) async fn lock_owner_credential_in_tx(
+    conn: &mut sqlx::PgConnection,
+    account_id: Uuid,
+    credential_id: &str,
+    trusted_key: &[u8; 32],
+) -> Result<StoredCredential, WebAuthnError> {
+    let id = decode_b64_bytes(credential_id)?;
+    let row = sqlx::query_as!(
+        CredentialRow,
+        "SELECT id, account_id, credential_id, public_key_cose, sign_count,
+                 backup_eligible, backup_state, transports, label, revoked_at
+          FROM webauthn_credentials
+          WHERE account_id = $1 AND credential_id = $2 AND revoked_at IS NULL
+          FOR UPDATE",
+        account_id,
+        id.as_slice(),
+    )
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(|e| WebAuthnError::Database(e.to_string()))?
+    .ok_or(WebAuthnError::CredentialNotFound)?;
+    let stored = StoredCredential::try_from(row)?;
+    let fingerprint: [u8; 32] = Sha256::digest(&stored.public_key_cose).into();
+    if &fingerprint != trusted_key {
+        return Err(WebAuthnError::CredentialNotFound);
+    }
+    Ok(stored)
+}
+
+/// A command-specific assertion must not satisfy a general session step-up.
+pub(crate) async fn verify_owner_assertion_in_tx(
+    conn: &mut sqlx::PgConnection,
+    config: &WebAuthnConfig,
+    stored: &StoredCredential,
+    challenge: &str,
+    input: &AssertionInput<'_>,
+) -> Result<(), WebAuthnError> {
+    let verified = verify_assertion(config, challenge, stored, input)?;
+    if !verified.user_verified {
+        return Err(WebAuthnError::UserVerificationRequired);
+    }
+    update_credential_after_assertion_in_tx(conn, stored.id, &verified).await
+}
+
+#[derive(sqlx::FromRow)]
+struct CredentialRow {
+    id: Uuid,
+    account_id: Uuid,
+    credential_id: Vec<u8>,
+    public_key_cose: Vec<u8>,
+    sign_count: i64,
+    backup_eligible: bool,
+    backup_state: bool,
+    transports: Vec<String>,
+    label: Option<String>,
+    revoked_at: Option<DateTime<Utc>>,
+}
+
+impl TryFrom<CredentialRow> for StoredCredential {
+    type Error = WebAuthnError;
+
+    fn try_from(row: CredentialRow) -> Result<Self, Self::Error> {
+        let sign_count = u32::try_from(row.sign_count).map_err(|_| {
+            WebAuthnError::Database("negative or overflowing sign_count".to_string())
+        })?;
+        Ok(Self {
+            id: row.id,
+            account_id: row.account_id,
+            credential_id: row.credential_id,
+            public_key_cose: row.public_key_cose,
+            sign_count,
+            backup_eligible: row.backup_eligible,
+            backup_state: row.backup_state,
+            transports: row.transports,
+            label: row.label,
+            revoked_at: row.revoked_at,
+        })
+    }
+}
+
 fn row_to_stored_credential(row: sqlx::postgres::PgRow) -> Result<StoredCredential, WebAuthnError> {
-    let sign_count_i64: i64 = row
-        .try_get("sign_count")
-        .map_err(|e| WebAuthnError::Database(e.to_string()))?;
-    let sign_count = u32::try_from(sign_count_i64)
-        .map_err(|_| WebAuthnError::Database("negative or overflowing sign_count".to_string()))?;
-    Ok(StoredCredential {
-        id: row
-            .try_get("id")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        account_id: row
-            .try_get("account_id")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        credential_id: row
-            .try_get("credential_id")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        public_key_cose: row
-            .try_get("public_key_cose")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        sign_count,
-        backup_eligible: row
-            .try_get("backup_eligible")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        backup_state: row
-            .try_get("backup_state")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        transports: row
-            .try_get("transports")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        label: row
-            .try_get("label")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-        revoked_at: row
-            .try_get("revoked_at")
-            .map_err(|e| WebAuthnError::Database(e.to_string()))?,
-    })
+    let row: CredentialRow =
+        sqlx::FromRow::from_row(&row).map_err(|e| WebAuthnError::Database(e.to_string()))?;
+    row.try_into()
 }
 
 // ---------------------------------------------------------------------------

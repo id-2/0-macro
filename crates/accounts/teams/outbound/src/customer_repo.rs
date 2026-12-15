@@ -43,6 +43,7 @@ pub struct CustomerRepositoryImpl {
     pool: sqlx::PgPool,
     team_locks: sqlx::PgPool,
     subscription_locks: sqlx::PgPool,
+    admission_locks: sqlx::PgPool,
 }
 
 /// One plan's seat item on a subscription.
@@ -60,6 +61,29 @@ struct SeatItems {
 
 impl CustomerRepository<stripe_sdk_types::StripeSdk> for CustomerRepositoryImpl {
     type TeamBillingGuard = sqlx::Transaction<'static, sqlx::Postgres>;
+    type MemberAdmissionGuard = sqlx::pool::PoolConnection<sqlx::Postgres>;
+
+    async fn lock_member_admission(
+        &self,
+        user: &RoxUserIdStr<'_>,
+    ) -> Result<Self::MemberAdmissionGuard, CustomerError> {
+        let mut session = self
+            .admission_locks
+            .acquire()
+            .await
+            .map_err(|error| CustomerError::StorageLayerError(error.into()))?;
+        // Arm this before the query: cancellation after PostgreSQL acquired
+        // the lock but before this Future receives the result is also safe.
+        session.close_on_drop();
+        sqlx::query!(
+            "SELECT pg_advisory_lock(hashtextextended('member-admission:' || $1, 0))",
+            user.as_ref()
+        )
+        .execute(&mut *session)
+        .await
+        .map_err(|error| CustomerError::StorageLayerError(error.into()))?;
+        Ok(session)
+    }
 
     async fn lock_team_billing(
         &self,

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH account AS (INSERT INTO accounts (id) VALUES (gen_random_uuid()) RETURNING id)\n        INSERT INTO account_user_links (account_id, user_profile_id, is_primary)\n        SELECT id, 'macro|user4@user.com', true FROM account\n        UNION ALL SELECT id, 'macro|user3@user.com', false FROM account\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "96b18095d0156a3c830a9e8a462b5e1157c8c1bbc94173de36457e1cb6c6fe67"
+}

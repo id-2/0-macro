@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO team(id,name,owner_id,slug) VALUES ($1,$2,$3,\n                     COALESCE(NULLIF(rtrim(left(trim(both '_' from regexp_replace(upper($4::text),'[^A-Z]+','_','g')),20),'_'),''),'ROX'))\n                     RETURNING slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "851b278bedb9cf61284c7e080f06c7b020372d876f568040676ac9503764aa49"
+}

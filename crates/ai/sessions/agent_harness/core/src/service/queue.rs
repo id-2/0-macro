@@ -1092,7 +1092,17 @@ where
         {
             return Ok(CommandOutcome::Completed);
         }
-        if let Err(error) = self.admit_session(&session).await {
+        // R24-R26: charge this turn under its own execution identity (the
+        // manual initiator, or the confirmed background sponsor), not the
+        // session owner, before accepting it into the queue.
+        if let Err(error) = self
+            .admit_entry(
+                &session,
+                command.actor.as_ref(),
+                command.context.as_ref(),
+            )
+            .await
+        {
             // Forwarding acknowledges bus acceptance before this worker runs.
             // Publish even an ingress refusal so the submitting replica hears it.
             if let HarnessError::Admission(failure) = &error {
@@ -1637,7 +1647,13 @@ where
                 return Err(error);
             }
 
-            if let Err(error) = self.admit_session_id(session_id).await {
+            // R24-R26: re-check payer eligibility plus the active membership
+            // generation before each new paid send, under the entry's own
+            // execution identity.
+            if let Err(error) = self
+                .admit_entry(&session, entry.actor.as_ref(), entry.context.as_ref())
+                .await
+            {
                 self.requeue_claimed(session_id, entry).await?;
                 self.reject_waiting_on_denial(session_id, &error).await?;
                 return Err(error);

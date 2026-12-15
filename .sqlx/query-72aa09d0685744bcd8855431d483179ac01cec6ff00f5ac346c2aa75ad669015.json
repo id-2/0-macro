@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT now() AS \"now!\" FROM pg_advisory_xact_lock(hashtextextended($1, 41000))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "now!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "72aa09d0685744bcd8855431d483179ac01cec6ff00f5ac346c2aa75ad669015"
+}

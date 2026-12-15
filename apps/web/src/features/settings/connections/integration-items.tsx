@@ -73,14 +73,16 @@ function agentToolStatus(
   );
 }
 
-const CONNECT_LABELS: Record<EmailLink['provider'], string> = {
+type ExternalEmailProvider = Exclude<EmailLink['provider'], 'ROX'>;
+
+const CONNECT_LABELS: Record<ExternalEmailProvider, string> = {
   GMAIL: 'Connect a Google Workspace account',
   OUTLOOK: 'Connect an Outlook account',
   IMAP: 'Connect an IMAP inbox',
 };
 
 function emailItem(
-  provider: EmailLink['provider'],
+  provider: ExternalEmailProvider,
   links: Accessor<EmailLink[]>,
   actions: IntegrationItem['Actions']
 ): IntegrationItem {
@@ -151,9 +153,9 @@ export function useEmailItems(
   const outlookOffered = useOutlookAvailable();
   const imapOffered = useImapAvailable();
   const links = () => (query.isSuccess ? query.data.links : []);
-  const linksFor = (provider: EmailLink['provider']) =>
+  const linksFor = (provider: ExternalEmailProvider) =>
     links().filter((link) => link.provider === provider);
-  const actionsFor = (provider: EmailLink['provider']) => () => (
+  const actionsFor = (provider: ExternalEmailProvider) => () => (
     <>
       <Show
         when={

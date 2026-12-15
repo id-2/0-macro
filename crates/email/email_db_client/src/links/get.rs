@@ -1,5 +1,5 @@
 //! Queries that pick among or sweep across a user's links read only the
-//! providers this binary can decode (`GMAIL`, `OUTLOOK`, `IMAP`): a newer binary can
+//! providers this binary can decode (`GMAIL`, `OUTLOOK`, `IMAP`, `ROX`): a newer binary can
 //! store links of another provider, and one such row must not hide or fail
 //! the user's other inboxes. Lookups of one link by id stay unfiltered.
 use chrono::{DateTime, Utc};
@@ -61,7 +61,7 @@ pub async fn fetch_link_by_rox_id(
         SELECT id, rox_id, fusionauth_user_id, email_address, provider as "provider: _",
                is_sync_active, is_primary, needs_reauth, last_sync_error_at, created_at, updated_at
         FROM email_links
-        WHERE rox_id = $1 AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+        WHERE rox_id = $1 AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
         ORDER BY created_at DESC
         LIMIT 1
         "#,
@@ -104,6 +104,7 @@ pub async fn fetch_link_by_rox_id_and_email_address(
                is_sync_active, is_primary, needs_reauth, last_sync_error_at, created_at, updated_at
         FROM email_links
         WHERE rox_id = $1 AND LOWER(email_address) = $2
+          AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
         ORDER BY created_at DESC
         LIMIT 1
         "#,
@@ -135,6 +136,7 @@ pub async fn fetch_primary_link_by_rox_id(
                is_sync_active, is_primary, needs_reauth, last_sync_error_at, created_at, updated_at
         FROM email_links
         WHERE rox_id = $1 AND is_primary
+          AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
         ORDER BY created_at DESC
         LIMIT 1
         "#,
@@ -176,14 +178,14 @@ pub async fn fetch_inboxes_for_rox_id(
                    el.provider, el.is_sync_active, el.is_primary, el.needs_reauth,
                    el.last_sync_error_at, el.created_at, el.updated_at,el.sync_generation,el.grant_generation
             FROM email_links el
-            WHERE el.rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+            WHERE el.rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
             UNION
             SELECT el.id, el.rox_id, el.fusionauth_user_id, el.email_address,
                    el.provider, el.is_sync_active, el.is_primary, el.needs_reauth,
                    el.last_sync_error_at, el.created_at, el.updated_at,el.sync_generation,el.grant_generation
             FROM email_links el
             JOIN rox_user_links mul ON el.id = mul.link_id
-            WHERE mul.primary_rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+            WHERE mul.primary_rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
         ) AS combined
         ORDER BY created_at DESC
         "#,
@@ -411,7 +413,7 @@ pub async fn fetch_inbox_details_for_rox_id(
             FROM
                 email_links el
             WHERE
-                el.rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+                el.rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
             UNION
             SELECT
                 el.id,
@@ -434,7 +436,7 @@ pub async fn fetch_inbox_details_for_rox_id(
                 email_links el
                 JOIN rox_user_links mul ON el.id = mul.link_id
             WHERE
-                mul.primary_rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')) l
+                mul.primary_rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')) l
             LEFT JOIN email_imap_link_state ils ON ils.link_id = l.id
             LEFT JOIN email_link_google_scopes g ON g.link_id = l.id
             LEFT JOIN email_link_microsoft_scopes ms ON ms.link_id = l.id
@@ -519,7 +521,7 @@ pub async fn fetch_links_by_fusionauth_user_id(
         SELECT id, fusionauth_user_id, rox_id, email_address, provider as "provider: _",
                is_sync_active, is_primary, needs_reauth, last_sync_error_at, created_at, updated_at
         FROM email_links
-        WHERE fusionauth_user_id = $1 AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+        WHERE fusionauth_user_id = $1 AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP', 'ROX')
         ORDER BY created_at DESC
         "#,
         fusionauth_user_id
@@ -657,8 +659,11 @@ pub async fn fetch_readable_owned_inboxes(
         SELECT id, email_address, provider as "provider: DbUserProvider",
                sync_generation, grant_generation
         FROM email_links
-        WHERE rox_id = $1 AND is_sync_active AND NOT needs_reauth
-          AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+        WHERE rox_id = $1 AND NOT needs_reauth AND deleting_at IS NULL AND disconnect_requested_at IS NULL
+          AND (
+              (is_sync_active AND provider IN ('GMAIL', 'OUTLOOK', 'IMAP'))
+              OR provider = 'ROX'
+          )
         ORDER BY created_at DESC
         "#,
         rox_id.as_ref()

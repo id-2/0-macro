@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO promoted_shared_mailboxes (rox_id) VALUES ($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "db3dcdb743bc366e408afa17a232a30a2595363e50a2e1ebe1aaaaf6303a24bf"
+}

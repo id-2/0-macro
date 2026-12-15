@@ -1,4 +1,9 @@
 import type { RoutineEntity } from '@entity/types/entity';
+import type {
+  ConfirmSponsorshipRequest,
+  RevokeSponsorshipRequest,
+  SponsorshipView,
+} from '@service-scheduled-action/sponsorship';
 import type { Accessor } from 'solid-js';
 import type { CodeReview } from '../core/code-review';
 import type { ScheduleDraft } from '../core/draft';
@@ -44,6 +49,11 @@ export type RoutineDetailSource = {
   /** Make this sub-routine the owner's own: it stops following its parent. */
   keepAsOwn(): void;
   keepAsOwnPending: Accessor<boolean>;
+  /** Payment sponsorship state and consent controls in the owner's session. */
+  sponsorship?: Accessor<SponsorshipView | undefined>;
+  confirmSponsorship?(body: ConfirmSponsorshipRequest): Promise<void>;
+  revokeSponsorship?(body?: RevokeSponsorshipRequest): Promise<void>;
+  sponsorshipPending?: Accessor<boolean>;
 };
 export type RoutineCreatorSource = {
   pending: Accessor<boolean>;
