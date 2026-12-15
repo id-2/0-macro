@@ -1,12 +1,25 @@
 import ts from 'typescript6';
 
+// The parser recovers partial objects from invalid code. Check syntax before
+// trusting the extracted entries, even when an object looks complete.
+function parseHostSource(fileName: string, source: string) {
+  const { diagnostics } = ts.transpileModule(source, {
+    fileName,
+    compilerOptions: {
+      target: ts.ScriptTarget.Latest,
+      module: ts.ModuleKind.ESNext,
+    },
+    reportDiagnostics: true,
+  });
+  if (diagnostics?.length) throw new Error(`Invalid TypeScript in ${fileName}`);
+  return ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+}
+
 /** Read documented requirements only. Runtime brokers enforce their own checks. */
 export function hostData(indexSource: string, manifestSource: string) {
-  const manifest = ts.createSourceFile(
+  const manifest = parseHostSource(
     'packages/extension-sdk/src/generated/manifest.ts',
-    manifestSource,
-    ts.ScriptTarget.Latest,
-    true
+    manifestSource
   );
   const [alias, ...otherAliases] = manifest.statements
     .filter(ts.isTypeAliasDeclaration)
@@ -23,11 +36,9 @@ export function hostData(indexSource: string, manifestSource: string) {
     return node.literal.text;
   });
 
-  const index = ts.createSourceFile(
+  const index = parseHostSource(
     'packages/extension-sdk/src/index.ts',
-    indexSource,
-    ts.ScriptTarget.Latest,
-    true
+    indexSource
   );
   const [host, ...otherHosts] = index.statements
     .filter(ts.isInterfaceDeclaration)
@@ -73,4 +84,84 @@ export function hostData(indexSource: string, manifestSource: string) {
   });
 
   return { capabilities, calls };
+}
+
+function capabilityTable(file: string, source: string, capabilities: string[]) {
+  const tree = parseHostSource(file, source);
+  const [table, ...others] = tree.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .filter(
+      (node) =>
+        ts.isIdentifier(node.name) && node.name.text === 'DATA_CAPABILITIES'
+    );
+  if (
+    !table?.initializer ||
+    others.length ||
+    !(table.parent.flags & ts.NodeFlags.Const)
+  )
+    throw new Error(`Expected one const DATA_CAPABILITIES in ${file}`);
+
+  let value = table.initializer;
+  while (
+    ts.isAsExpression(value) ||
+    ts.isSatisfiesExpression(value) ||
+    ts.isParenthesizedExpression(value)
+  )
+    value = value.expression;
+  if (!ts.isObjectLiteralExpression(value))
+    throw new Error(`Expected a literal DATA_CAPABILITIES in ${file}`);
+
+  const entries = new Map<string, string>();
+  for (const property of value.properties) {
+    if (
+      !ts.isPropertyAssignment(property) ||
+      !ts.isStringLiteral(property.name) ||
+      !ts.isStringLiteral(property.initializer)
+    )
+      throw new Error(`Expected literal method and capability in ${file}`);
+    const name = property.name.text;
+    const capability = property.initializer.text;
+    if (entries.has(name))
+      throw new Error(`Duplicate method ${name} in ${file}`);
+    if (!capabilities.includes(capability))
+      throw new Error(`Invalid capability for ${name} in ${file}`);
+    entries.set(name, capability);
+  }
+  return entries;
+}
+
+/** Compare declarations only. Runtime guards can impose additional checks or exceptions. */
+export function hostRequirements(
+  documented: ReturnType<typeof hostData>,
+  brokerSource: string,
+  testingSource: string
+) {
+  const docs = new Map(
+    documented.calls.map((call) => [call.name, call.capabilities])
+  );
+  const web = capabilityTable(
+    'broker.ts',
+    brokerSource,
+    documented.capabilities
+  );
+  const tests = capabilityTable(
+    'testing.ts',
+    testingSource,
+    documented.capabilities
+  );
+  const names = new Set([...docs.keys(), ...web.keys(), ...tests.keys()]);
+  return [...names].sort().map((name) => {
+    const required = [...(docs.get(name) ?? [])].sort();
+    const broker = web.get(name) ?? null;
+    const testing = tests.get(name) ?? null;
+    return {
+      name,
+      documented: required,
+      broker,
+      testing,
+      differs:
+        required.length !== 1 || required[0] !== broker || broker !== testing,
+    };
+  });
 }

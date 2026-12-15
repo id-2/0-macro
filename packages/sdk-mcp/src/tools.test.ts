@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
-import { hostData } from '../scripts/host-data';
+import { compareEffects, snapshot } from '../scripts/effect-report';
+import { describeOperation, preview } from '../scripts/effects';
+import { hostData, hostRequirements } from '../scripts/host-data';
 import { httpRoutes } from '../scripts/routes';
 import { catalog } from './generated/catalog';
 import { buildTools, type Tool, type ToolGrouping } from './tools';
@@ -254,4 +256,167 @@ describe('capability index', () => {
     );
     expect(download?.boundaries).toContainEqual({ expression: 'fetch' });
   }, 60_000);
+});
+
+describe('effect registry', () => {
+  let report: z.infer<typeof snapshot>;
+
+  beforeAll(() => {
+    const output = execFileSync('bun', ['scripts/generate.ts', '--effects'], {
+      cwd: new URL('../', import.meta.url),
+      encoding: 'utf8',
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 45_000,
+    });
+    report = snapshot.parse(JSON.parse(output));
+  }, 60_000);
+
+  test('keeps both deletion paths until supplied options select one', () => {
+    const op = report.operations.find(
+      (entry) => entry.name === 'Document.delete'
+    );
+    expect.assert(op);
+    expect(op.effects).toHaveLength(2);
+    expect(preview(op, {})).toMatchObject({
+      kind: 'document.trash',
+      documentAccess: 'owner',
+    });
+    expect(preview(op, { opts: { permanent: false } }).kind).toBe(
+      'document.trash'
+    );
+    expect(preview(op, { opts: { permanent: true } }).kind).toBe(
+      'document.purge'
+    );
+    expect(() => preview(op, { permanent: true })).toThrow();
+    expect(() => preview(op, { opts: { permanent: 'false' } })).toThrow();
+    expect(() => preview({ ...op, effects: null }, {})).toThrow(
+      'No current rule'
+    );
+  });
+
+  test('omitting a level revokes a direct grant across shared receivers', () => {
+    for (const name of ['Project.access.grant', 'Document.access.grant']) {
+      const op = report.operations.find((entry) => entry.name === name);
+      expect.assert(op);
+      expect(preview(op, {}).kind).toBe('access.revokeDirect');
+      expect(preview(op, { accessLevel: 'view' }).kind).toBe(
+        'access.setDirect'
+      );
+      expect(() => preview(op, { accessLevel: null })).toThrow();
+      expect(() => preview(op, { accessLevel: 'owner' })).toThrow();
+    }
+  });
+
+  test('does not treat a read hint as proof of no other effects', () => {
+    const read = report.operations.find(
+      (entry) => entry.name === 'Document.content'
+    );
+    expect(read).toMatchObject({
+      hint: 'read',
+      effects: [
+        { kind: 'document.read' },
+        { kind: 'document.download', when: 'text is null' },
+      ],
+    });
+    expect(
+      report.operations.find((entry) => entry.name === 'Document.webUrl')
+    ).toMatchObject({ hint: 'read', status: 'unmapped', effects: null });
+  });
+
+  test('withholds labels after helper changes and ignores line movement', () => {
+    const op = report.operations.find(
+      (entry) => entry.name === 'Document.content'
+    );
+    expect.assert(op);
+    const operation = {
+      ...op,
+      definition: 'root',
+      method: 'document-content',
+      groupDifferences: [],
+    };
+    const node = {
+      file: 'src/sample.ts',
+      line: 1,
+      name: 'read',
+      sha256: 'a'.repeat(64),
+      calls: ['helper'],
+      requests: [],
+      boundaries: [],
+    };
+    const helper = { ...node, name: 'download', calls: ['root'] };
+    const graph = { definitions: { root: node, helper }, missingRoutes: [] };
+    const changed = describeOperation(graph, operation);
+    expect(changed).toMatchObject({ status: 'stale', effects: null });
+    helper.line = 100;
+    expect(describeOperation(graph, operation)).toEqual(changed);
+    helper.sha256 = 'b'.repeat(64);
+    expect(describeOperation(graph, operation).fingerprint).not.toBe(
+      changed.fingerprint
+    );
+  });
+
+  test('compares named entries despite reordering and rejects incomplete baselines', () => {
+    const baseline = structuredClone(report);
+    baseline.operations.reverse();
+    expect(compareEffects(baseline, report)).toEqual({
+      operations: [],
+      host: [],
+    });
+    const removed = baseline.operations.pop();
+    expect.assert(removed);
+    expect(() => compareEffects(baseline, report)).toThrow('Incomplete');
+    baseline.operations.push({ ...removed, name: 'previous.operation' });
+    const call = baseline.host[0];
+    expect.assert(call);
+    call.broker = null;
+    expect(compareEffects(baseline, report)).toMatchObject({
+      operations: expect.arrayContaining([
+        { name: removed.name, before: null, after: removed },
+        expect.objectContaining({ name: 'previous.operation', after: null }),
+      ]),
+      host: [{ name: call.name, before: { broker: null } }],
+    });
+    baseline.operations.push(removed, removed);
+    baseline.operationCount += 2;
+    expect(() => compareEffects(baseline, report)).toThrow('Duplicate entry');
+  });
+
+  test('rejects an unfinished permission table even when the parsed entry matches', () => {
+    const documents = {
+      capabilities: ['tasks.read'],
+      calls: [{ name: 'tasks.get', capabilities: ['tasks.read'], line: 1 }],
+    };
+    const incomplete = "const DATA_CAPABILITIES = {'tasks.get': 'tasks.read'";
+    expect(() =>
+      hostRequirements(documents, incomplete, incomplete + '};')
+    ).toThrow('Invalid TypeScript in broker.ts');
+  });
+
+  test('keeps compound host requirements and missing table entries visible', () => {
+    const documented = {
+      capabilities: ['sessions.read', 'sessions.start'],
+      calls: [
+        {
+          name: 'sessions.fork',
+          capabilities: ['sessions.start', 'sessions.read'],
+          line: 1,
+        },
+      ],
+    };
+    const web =
+      "const DATA_CAPABILITIES = { 'sessions.fork': 'sessions.start' } as const;";
+    const tests = 'const DATA_CAPABILITIES = {};';
+    expect(hostRequirements(documented, web, tests)).toEqual([
+      {
+        name: 'sessions.fork',
+        documented: ['sessions.read', 'sessions.start'],
+        broker: 'sessions.start',
+        testing: null,
+        differs: true,
+      },
+    ]);
+    expect(() =>
+      hostRequirements(documented, web, 'const DATA_CAPABILITIES = {...data};')
+    ).toThrow('Expected literal');
+  });
 });
