@@ -56,6 +56,23 @@ export function definition(value: unknown) {
   );
 }
 
+function parseSchema(raw: unknown, dialect: OpenApiDialect) {
+  const parsed = schemaShape.safeParse(definition(raw));
+  if (!parsed.success) throw new Error('unsupported-schema');
+  const data = parsed.data;
+  if (data.enum && new Set(data.enum).size !== data.enum.length)
+    throw new Error('unsupported-enum');
+  if (data.required && new Set(data.required).size !== data.required.length)
+    throw new Error('unsupported-schema');
+  if (
+    (dialect === '3.1' && data.nullable !== undefined) ||
+    (dialect === '3.0' &&
+      (Array.isArray(data.type) || data.type === 'null' || 'const' in data))
+  )
+    throw new Error('unsupported-schema');
+  return data;
+}
+
 function reference(
   ref: string,
   components: Record<string, unknown>,
@@ -262,19 +279,7 @@ export class InputSchema {
 
   private source(raw: unknown, depth: number, url: boolean): Schema {
     if (--this.remaining < 0 || depth > 16) throw new Error('schema-budget');
-    const parsed = schemaShape.safeParse(definition(raw));
-    if (!parsed.success) throw new Error('unsupported-schema');
-    const data = parsed.data;
-    if (data.enum && new Set(data.enum).size !== data.enum.length)
-      throw new Error('unsupported-enum');
-    if (data.required && new Set(data.required).size !== data.required.length)
-      throw new Error('unsupported-schema');
-    if (
-      (this.dialect === '3.1' && data.nullable !== undefined) ||
-      (this.dialect === '3.0' &&
-        (Array.isArray(data.type) || data.type === 'null' || 'const' in data))
-    )
-      throw new Error('unsupported-schema');
+    const data = parseSchema(raw, this.dialect);
 
     if (data.$ref !== undefined) {
       const { $ref, ...siblings } = data;
@@ -331,11 +336,9 @@ export class InputSchema {
     } = data;
     if (type === undefined) {
       if (
-        nullable !== undefined ||
-        properties !== undefined ||
-        required !== undefined ||
-        items !== undefined ||
-        additionalProperties !== undefined ||
+        [nullable, properties, required, items, additionalProperties].some(
+          (value) => value !== undefined
+        ) ||
         Object.keys(checks).some((key) => key !== 'enum' && key !== 'const')
       )
         throw new Error('unsupported-schema');
@@ -379,19 +382,8 @@ export class InputSchema {
         result.additionalProperties = additionalProperties ?? true;
       } else if (type === 'array') {
         result.items = this.source(items, depth + 1, url);
-        if (checks.minItems !== undefined) result.minItems = checks.minItems;
-        if (checks.maxItems !== undefined) result.maxItems = checks.maxItems;
-      } else if (type === 'string') {
-        if (checks.minLength !== undefined) result.minLength = checks.minLength;
-        if (checks.maxLength !== undefined) result.maxLength = checks.maxLength;
-      } else if (type === 'number' || type === 'integer') {
-        if (checks.minimum !== undefined) result.minimum = checks.minimum;
-        if (checks.maximum !== undefined) result.maximum = checks.maximum;
       }
-      if (checks.format !== undefined && type !== 'null') {
-        result.format = checks.format;
-        applyFormat(type, result);
-      }
+      applyChecks(type, checks, result);
       return result;
     });
     return union(atoms);
@@ -507,6 +499,23 @@ export class InputSchema {
       required: [...required],
       additionalProperties: false,
     };
+  }
+}
+
+function applyChecks(kind: string, checks: Schema, result: Schema) {
+  if (kind === 'array') {
+    if (checks.minItems !== undefined) result.minItems = checks.minItems;
+    if (checks.maxItems !== undefined) result.maxItems = checks.maxItems;
+  } else if (kind === 'string') {
+    if (checks.minLength !== undefined) result.minLength = checks.minLength;
+    if (checks.maxLength !== undefined) result.maxLength = checks.maxLength;
+  } else if (kind === 'number' || kind === 'integer') {
+    if (checks.minimum !== undefined) result.minimum = checks.minimum;
+    if (checks.maximum !== undefined) result.maximum = checks.maximum;
+  }
+  if (checks.format !== undefined && kind !== 'null') {
+    result.format = checks.format;
+    applyFormat(kind, result);
   }
 }
 
