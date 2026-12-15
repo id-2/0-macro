@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_invite_links_v2 SET revoked_at=now() WHERE team_id=$1 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "684b8769503651fdd15b0d36b63b1a82fce8282189f163e4d9ef12238c049475"
+}

@@ -1,7 +1,7 @@
 import { interfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError, throwOnErr } from '@core/util/result';
-import { type Span, Telemetry } from '@rox-one/observability';
 import { queryClient } from '@queries/client';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { schedulingClient } from '@service-email/scheduling';
 import {
   queryOptions,

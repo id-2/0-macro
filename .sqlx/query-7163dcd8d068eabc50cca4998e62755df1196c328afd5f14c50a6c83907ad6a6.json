@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_policy_targets (version,account_id,channel)\n                 SELECT $1,t.account_id,t.channel FROM unnest($2::uuid[],$3::text[]) t(account_id,channel)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7163dcd8d068eabc50cca4998e62755df1196c328afd5f14c50a6c83907ad6a6"
+}

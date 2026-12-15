@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { NumberUnitInput, Select } from '@ui';
 import {
   batch,
@@ -77,7 +78,11 @@ export function BookingValueInput(props: {
   const bounds = () => bookingValueBounds(props.min, props.max, currentUnit());
   // Keep option identities stable so duplicate selection events only reflect user choices.
   const options = createMemo<UnitOption[]>(() => [
-    { id: 'auto', label: 'Auto', short: 'Auto' },
+    {
+      id: 'auto',
+      label: t('scheduling.autoUnit'),
+      short: t('scheduling.autoUnit'),
+    },
     ...availableUnits(),
   ]);
   const selectedOption = () =>

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"UserApiKey\"(id,user_id,name,hash)\n           VALUES ($1,'macro|key@example.org','private-key-name',digest('not-for-output','sha256'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f0ab1d9321c2e7bb75120da59c7560e9d881cfff8d283e4262c647257f5e5703"
+}

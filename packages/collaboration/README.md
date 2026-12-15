@@ -18,6 +18,14 @@ Shared collaboration runtime used by the web app and non-browser workers.
 Browser authentication, sync HTTP endpoints, and document history UI remain in
 `apps/web` because they depend on app state and browser policy.
 
+The sync engine accepts captured editor states, so queued local writes must
+finish before an unseen remote packet is imported. It waits for those writes
+outside the document lock, then checks the queue again after acquiring it.
+Native imports update the manager synchronously; the engine delivers that
+state to the editor before yielding, so a later capture includes the remote
+changes. A late state builder alone does not rebase an older captured state.
+Stopped or replaced sessions discard their outstanding delivery callbacks.
+
 Document load callers may pass `parentSpan` to the Loro manager and sync engine.
 Seed and catch-up phases then retain their caller's trace across asynchronous
 work. These components own their child phases and never end the supplied span.

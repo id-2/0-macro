@@ -1,6 +1,7 @@
 import { useViewControlHotkeys } from '@app/components/view-shell';
 import { useConnectCalendar } from '@app/features/calendar/hooks/use-connect-calendar';
 import { openChatWithInput } from '@app/features/chat/ChatWithAgentButton';
+import { t } from '@app/lib/i18n';
 import { createSearchParams, useBeforeLeave } from '@app/lib/split-router';
 import {
   useSplitDisplayName,
@@ -63,7 +64,7 @@ export function SchedulingHost(props: ParentProps) {
     const result: SchedulingScope[] = [
       {
         id: user.userId() ?? 'me',
-        name: 'Personal',
+        name: t('scheduling.personal'),
         canEdit: true,
         canManageBookings: true,
       },
@@ -106,7 +107,7 @@ export function SchedulingHost(props: ParentProps) {
         openTeamSettings: () => settings.openSettings('Team'),
         copyLink: async (profile, slug, options) => {
           if (!(await copyBookingLink(profile, slug, options)))
-            throw new Error('Could not copy booking link');
+            throw new Error(t('scheduling.couldNotCopyBookingLink'));
         },
       }}
     >
@@ -122,12 +123,12 @@ export function BookingLinksWorkspace() {
     scopeId: panel.splitHotkeyScope,
     enabled: () => panel.isPanelActive() && !isTouchDevice(),
     search: {
-      description: 'Search scheduling',
+      description: t('scheduling.searchScheduling'),
       run: () => focusSearch?.() ?? false,
     },
   });
   const [search, setSearch] = createSearchParams(bookingLinksSearch);
-  useSplitDisplayName(() => 'Scheduling');
+  useSplitDisplayName(() => t('scheduling.title'));
   let beforeLeave:
     | ((signal: AbortSignal) => boolean | Promise<boolean>)
     | undefined;
@@ -137,7 +138,11 @@ export function BookingLinksWorkspace() {
   return (
     <SplitPanel.Root>
       <SplitPanel.Body>
-        <Suspense fallback={<Skeleton.Pane label="Loading booking links" />}>
+        <Suspense
+          fallback={
+            <Skeleton.Pane label={t('scheduling.loadingBookingLinks')} />
+          }
+        >
           <SchedulingHost>
             <BookingWorkspaceView
               registerSearchFocus={(focus) => (focusSearch = focus)}

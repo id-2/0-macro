@@ -215,6 +215,11 @@ async fn main() -> anyhow::Result<()> {
             config.team_sharing_enabled(),
         ),
     );
+    let calendar_sharing_service = Arc::new(
+        calendar_events_core::sharing::CalendarSharingServiceImpl::new(
+            calendar_events_outbound::pg_sharing::PgCalendarSharingRepository::new(db.clone()),
+        ),
+    );
     let outlook_provider =
         email_api_client_outbound::OutlookApiClientRepository::with_gate(Arc::new(
             email_api_client_outbound::microsoft_gate::RedisMicrosoftRequestGate::new(
@@ -280,18 +285,36 @@ async fn main() -> anyhow::Result<()> {
             }
         });
     }
+    let http_client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .context("failed to build the calendar http client")?;
+    let mut rox_provider =
+        calendar_events_outbound::rox_provider::RoxCalendarProvider::new(db.clone());
+    if let Some(resend_api_key) = rox_env_var::maybe_read_env("RESEND_API_KEY")
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    {
+        let base_url = rox_env_var::maybe_read_env("RESEND_API_BASE_URL")
+            .map(|value| value.trim().trim_end_matches('/').to_owned())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "https://api.resend.com".to_owned());
+        rox_provider = rox_provider.with_invite_sender(Arc::new(ResendInviteEmailSender {
+            http_client: http_client.clone(),
+            api_key: resend_api_key,
+            base_url,
+        }));
+    }
     let calendar_mutation_service = Arc::new(
         CalendarMutationServiceImpl::new(
             PgCalendarRepository::new(db.clone()),
             calendar_events_core::providers::CalendarProviders {
                 outlook: outlook_provider,
                 google: GoogleCalendarClient::with_gate(
-                    reqwest::Client::builder()
-                        .timeout(Duration::from_secs(30))
-                        .build()
-                        .context("failed to build the google calendar mutation http client")?,
+                    http_client,
                     RedisCalendarRequestGate::new(rate_limiter),
                 ),
+                rox: rox_provider,
             },
             CalendarTokenProviderAdapter::new(redis_conn, Arc::new(auth_service_client)),
             rox_event_broker.clone(),
@@ -320,24 +343,36 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
+    let app_service_url = AppServiceUrl::new()?;
     let meeting_links = Arc::new(
         calendar_scheduling_outbound::meeting_links::HttpMeetingLinks::new(
             DocumentStorageServiceUrl::new()?.as_str(),
-            AppServiceUrl::new()?.as_str(),
+            app_service_url.as_str(),
             config.internal_api_key.to_string(),
         ),
     );
+    let management_origin = match config.environment {
+        Environment::Production => Some("https://rox.one".into()),
+        Environment::Develop => Some("https://dev.rox.one".into()),
+        Environment::Local => {
+            let origin = app_service_url.as_str().trim_end_matches('/');
+            let host = origin
+                .strip_prefix("https://")
+                .and_then(|rest| rest.split(['/', ':']).next());
+            matches!(
+                host,
+                Some(h) if !h.is_empty() && h != "localhost" && h != "127.0.0.1"
+            )
+            .then(|| origin.to_string())
+        }
+    };
     let scheduling_service = Arc::new(calendar_scheduling_core::service::Service::new(
         calendar_scheduling_outbound::postgres::PostgresRepository::new(db.clone()),
         calendar_scheduling_outbound::rox_services::RoxCalendars::with_meeting_links(
             calendar_service.clone(),
             calendar_mutation_service.clone(),
             meeting_links.clone(),
-            match config.environment {
-                Environment::Production => Some("https://rox.one".into()),
-                Environment::Develop => Some("https://dev.rox.one".into()),
-                Environment::Local => None,
-            },
+            management_origin,
         ),
         calendar_scheduling_outbound::rox_services::RoxDirectory(
             teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
@@ -359,6 +394,7 @@ async fn main() -> anyhow::Result<()> {
         calendar_service,
         calendar_mutation_service,
         calendar_team_service,
+        calendar_sharing_service,
         scheduling_service,
         meeting_links,
     })
@@ -382,4 +418,79 @@ async fn main() -> anyhow::Result<()> {
     }
 
     api_result
+}
+
+struct ResendInviteEmailSender {
+    http_client: reqwest::Client,
+    api_key: String,
+    base_url: String,
+}
+
+impl calendar_events_outbound::rox_provider::RoxInviteEmailSender for ResendInviteEmailSender {
+    fn send_invite(
+        &self,
+        organizer_email: String,
+        organizer_name: Option<String>,
+        recipients: Vec<String>,
+        subject: String,
+        ics_content: String,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
+        let http_client = self.http_client.clone();
+        let api_key = self.api_key.clone();
+        let base_url = self.base_url.clone();
+        Box::pin(async move {
+            use base64::Engine as _;
+            let email = organizer_email.trim();
+            let from = match organizer_name
+                .as_deref()
+                .map(|n| n.replace(['\r', '\n'], " "))
+                .map(|n| n.trim().to_owned())
+                .filter(|n| !n.is_empty())
+            {
+                Some(name) => {
+                    let needs_quotes = name.chars().any(|c| {
+                        matches!(
+                            c,
+                            '"' | '\\' | ',' | ';' | '<' | '>' | '(' | ')' | ':' | '@' | '.'
+                        )
+                    });
+                    if needs_quotes {
+                        let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
+                        format!("\"{escaped}\" <{email}>")
+                    } else {
+                        format!("{name} <{email}>")
+                    }
+                }
+                None => email.to_owned(),
+            };
+            let encoded_ics =
+                base64::engine::general_purpose::STANDARD.encode(ics_content.as_bytes());
+            let body = serde_json::json!({
+                "from": from,
+                "to": recipients,
+                "subject": subject,
+                "text": format!("Calendar invitation: {subject}"),
+                "attachments": [{
+                    "filename": "invite.ics",
+                    "content": encoded_ics,
+                    "content_type": "text/calendar; method=REQUEST"
+                }]
+            });
+            let result = http_client
+                .post(format!("{base_url}/emails"))
+                .bearer_auth(api_key)
+                .json(&body)
+                .send()
+                .await;
+            match result {
+                Ok(resp) if !resp.status().is_success() => {
+                    tracing::warn!(status = %resp.status(), "Resend rejected calendar .ics invite");
+                }
+                Err(error) => {
+                    tracing::warn!(error = ?error, "failed to deliver calendar .ics invite via Resend");
+                }
+                Ok(_) => {}
+            }
+        })
+    }
 }

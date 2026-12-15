@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT i.job_id, i.key, i.state, i.message_id, i.thread_id, i.error,\n            (i.state = 'imported' AND m.id IS NULL) AS \"deleted!\"\n        FROM email_import_items i\n        LEFT JOIN LATERAL (\n            SELECT id FROM email_messages WHERE id = i.message_id OFFSET 0\n        ) m ON true\n        WHERE i.job_id = ANY($1)\n        ORDER BY i.job_id, i.ordinal\n    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "thread_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "error",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "deleted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "acbe35351da93c4714ca573525128a22f3a85ce6e47e48d6050aa82217031c96"
+}

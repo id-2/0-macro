@@ -150,8 +150,8 @@ test.describe('someone with no inbox connected', () => {
   test.beforeEach(({ page }) => loadAppSteadily(page));
 
   // When this fails, a composer opened without an inbox does not say that
-  // none is connected, or its "Connect Gmail" does not start a connection.
-  test('a new email says no account is connected, and its Connect Gmail reaches consent', async ({
+  // none is connected, or its "Connect email" does not start a connection.
+  test('a new email says no account is connected, and its Connect email reaches consent', async ({
     page,
     mailbox,
     auth,
@@ -161,7 +161,7 @@ test.describe('someone with no inbox connected', () => {
     await mailbox.open('/app/mail/new');
     await expect(page.getByText('No email account connected.')).toBeVisible();
     saw('STC-110');
-    await page.getByRole('button', { name: 'Connect Gmail' }).click();
+    await page.getByRole('button', { name: 'Connect email' }).click();
     did('AC-321');
     await page.waitForURL(/\/o\/oauth2\/v2\/auth/);
     expect(auth.starts.map(({ provider }) => provider)).toEqual(['GMAIL']);

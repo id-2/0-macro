@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_command_outbox o SET delivered_at=COALESCE(delivered_at,clock_timestamp())\n         FROM owner_commands c WHERE o.command_id=c.command_id AND c.command_id=$1\n           AND c.actor_account_id=$2 AND c.session_fingerprint=$3 AND c.action='issue_audit_export'\n           AND o.cancelled_at IS NULL AND o.expires_at>clock_timestamp()\n         RETURNING o.event_ids,o.next_before",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "event_ids",
+        "type_info": "Int8Array"
+      },
+      {
+        "ordinal": 1,
+        "name": "next_before",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "4527b5cf6356f5d19e8d83ab73e902c710ebd12cbb313ada7fc30ff6d81e9cc7"
+}

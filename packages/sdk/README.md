@@ -1319,8 +1319,8 @@ This section is just if you are contributing to the SDK.
 
 ## Releases
 
-See [Releasing the SDK](RELEASING.md) for patch version bumps, npm setup,
-and tag-triggered publishing. Agents can use the
+See [Releasing the SDK](RELEASING.md) for version bumps, npm trusted publishing,
+provenance verification, and tag-triggered recovery. Agents can use the
 [`release-sdk`](../../.agents/skills/release-sdk/SKILL.md) skill.
 
 ## Coverage checking

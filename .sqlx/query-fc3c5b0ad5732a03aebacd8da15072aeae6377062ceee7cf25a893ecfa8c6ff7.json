@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_change_receipts (command_id,result) VALUES ($1,$2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fc3c5b0ad5732a03aebacd8da15072aeae6377062ceee7cf25a893ecfa8c6ff7"
+}

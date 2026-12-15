@@ -330,23 +330,32 @@ struct VisibleCalendarRow {
     web_subscription: bool,
 }
 
-fn visible_calendar(row: VisibleCalendarRow) -> VisibleCalendar {
-    let outlook = row.provider == "outlook";
-    VisibleCalendar {
-        provider: if outlook {
-            CalendarProvider::Outlook
-        } else {
-            CalendarProvider::Google
-        },
-        capabilities: if outlook {
+fn visible_calendar(row: VisibleCalendarRow) -> Result<VisibleCalendar, Report> {
+    let (provider, capabilities, is_subscription) = match row.provider.as_str() {
+        "google" => (
+            CalendarProvider::Google,
+            CalendarCapabilities::google(),
+            is_google_subscription(&row.provider_calendar_id),
+        ),
+        "outlook" => (
+            CalendarProvider::Outlook,
             CalendarCapabilities::outlook(
                 row.online_meeting_providers
                     .iter()
                     .any(|provider| provider == "teamsForBusiness"),
-            )
-        } else {
-            CalendarCapabilities::google()
-        },
+            ),
+            row.web_subscription,
+        ),
+        "rox" => (CalendarProvider::Rox, CalendarCapabilities::rox(), false),
+        other => {
+            return Err(rootcause::report!(
+                "unsupported calendar provider: {other}"
+            ));
+        }
+    };
+    Ok(VisibleCalendar {
+        provider,
+        capabilities,
         id: row.id,
         email_link_id: row.email_link_id,
         email_address: row.email_address,
@@ -355,11 +364,7 @@ fn visible_calendar(row: VisibleCalendarRow) -> VisibleCalendar {
         custom_color: row.custom_color,
         is_primary: row.is_primary,
         is_writable: matches!(row.access_role.as_deref(), Some("owner" | "writer")),
-        is_subscription: if outlook {
-            row.web_subscription
-        } else {
-            is_google_subscription(&row.provider_calendar_id)
-        },
+        is_subscription,
         contributes_to_availability: row.contributes_to_availability,
         sync_error: VisibleCalendar::sync_issue(
             row.last_sync_error,
@@ -371,7 +376,7 @@ fn visible_calendar(row: VisibleCalendarRow) -> VisibleCalendar {
                 tracing::error!(error = ?e, calendar_id = %row.id, "malformed calendar default_reminders json");
             })
             .unwrap_or_default(),
-    }
+    })
 }
 
 struct OccurrenceJoinRow {
@@ -479,13 +484,13 @@ struct AttendeeRow {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct StoredSourceProjection {
+pub(crate) struct StoredSourceProjection {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    automatic_decline: Option<calendar_events_core::models::AutomaticDeclinePolicy>,
+    pub(crate) automatic_decline: Option<calendar_events_core::models::AutomaticDeclinePolicy>,
     #[serde(serialize_with = "serialize_stored_event")]
-    event: CalendarEvent,
-    overrides: Vec<CalendarEventOverride>,
-    occurrences: Vec<CalendarOccurrence>,
+    pub(crate) event: CalendarEvent,
+    pub(crate) overrides: Vec<CalendarEventOverride>,
+    pub(crate) occurrences: Vec<CalendarOccurrence>,
 }
 
 /// The entity as a source projection stores it: never the viewer's
@@ -2468,7 +2473,7 @@ impl CalendarRepository for PgCalendarRepository {
                         ON organizer_calendar.id = organizer_source.calendar_id
                        AND organizer_calendar.account_id = organizer_source.account_id
                     WHERE organizer_source.event_id = event.id
-                      AND organizer_source.source_kind IN ('google','outlook')
+                      AND organizer_source.source_kind IN ('google', 'outlook', 'rox')
                       AND organizer_source.calendar_id <> source.calendar_id
                       AND NOT organizer_calendar.is_deleted
                       AND organizer_calendar.access_role IN ('owner', 'writer')
@@ -2483,7 +2488,7 @@ impl CalendarRepository for PgCalendarRepository {
             FROM calendar_events event
             JOIN calendar_event_sources source
                 ON source.event_id = event.id
-               AND source.source_kind IN ('google','outlook')
+               AND source.source_kind IN ('google', 'outlook', 'rox')
             JOIN calendars calendar ON calendar.id = source.calendar_id
                 AND calendar.account_id = source.account_id
             JOIN calendar_accounts account ON account.id = source.account_id
@@ -2635,6 +2640,7 @@ impl CalendarRepository for PgCalendarRepository {
         email_link_id: Option<Uuid>,
         calendar_id: Option<Uuid>,
     ) -> Result<Option<CalendarCreationTarget>, Report> {
+        self.ensure_personal_rox_calendar(requester_id).await?;
         let row = sqlx::query!(
             r#"
             SELECT
@@ -2653,7 +2659,7 @@ impl CalendarRepository for PgCalendarRepository {
             JOIN calendars calendar ON calendar.account_id = account.id
             WHERE NOT calendar.is_deleted
               AND account.sync_status <> 'disabled'
-              AND link.provider IN ('GMAIL', 'OUTLOOK')
+              AND link.provider IN ('GMAIL', 'OUTLOOK', 'ROX')
               AND (
                     ($3::uuid IS NOT NULL AND calendar.id = $3)
                     OR ($3::uuid IS NULL AND calendar.is_primary)
@@ -2850,7 +2856,15 @@ impl CalendarRepository for PgCalendarRepository {
         .fetch_all(&self.pool)
         .await
         .map_err(report)?;
-        Ok(rows.into_iter().map(visible_calendar).collect())
+        rows.into_iter().map(visible_calendar).collect()
+    }
+
+    #[tracing::instrument(skip(self, requester_id), err)]
+    async fn ensure_personal_rox_calendar(
+        &self,
+        requester_id: &str,
+    ) -> Result<Option<Uuid>, Report> {
+        self.ensure_personal_rox_calendar_impl(requester_id).await
     }
 
     #[tracing::instrument(skip(self, requester_id, color), err)]
@@ -2932,7 +2946,7 @@ impl CalendarRepository for PgCalendarRepository {
                 ) AS "writable_calendar_ids!"
             FROM email_links link
             -- Only providers with a calendar: IMAP inboxes have none.
-            WHERE link.rox_id = $1 AND link.provider IN ('GMAIL', 'OUTLOOK')
+            WHERE link.rox_id = $1 AND link.provider IN ('GMAIL', 'OUTLOOK', 'ROX')
             "#,
             requester_id,
         )
@@ -2969,7 +2983,7 @@ impl CalendarRepository for PgCalendarRepository {
             r#"
             WITH deleted_sources AS (
                 DELETE FROM calendar_event_sources source
-                WHERE source.source_kind IN ('google', 'outlook')
+                WHERE source.source_kind IN ('google', 'outlook', 'rox')
                   AND source.account_id = $1
                   AND source.calendar_id = $2
                   AND (
@@ -3034,6 +3048,298 @@ impl PgCalendarRepository {
         disable_calendar_capability_tx(&mut tx, &mut log, email_link_id).await?;
         log.commit(tx).await?;
         Ok(true)
+    }
+
+    async fn ensure_personal_rox_calendar_impl(
+        &self,
+        requester_id: &str,
+    ) -> Result<Option<Uuid>, Report> {
+        if let Some(calendar_id) = sqlx::query_scalar!(
+            r#"
+            SELECT calendar.id
+            FROM email_links link
+            JOIN calendar_accounts account ON account.email_link_id = link.id
+            JOIN calendars calendar ON calendar.account_id = account.id
+            WHERE link.rox_id = $1
+              AND link.provider = 'ROX'
+              AND link.deleting_at IS NULL
+              AND account.provider = 'rox'
+              AND account.sync_status <> 'disabled'
+              AND calendar.provider_calendar_id = 'primary'
+              AND NOT calendar.is_deleted
+            ORDER BY calendar.created_at ASC
+            LIMIT 1
+            "#,
+            requester_id,
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(report)?
+        {
+            return Ok(Some(calendar_id));
+        }
+
+        let mut tx = self.pool.begin().await.map_err(report)?;
+        sqlx::query!(
+            r#"SELECT 1 AS "locked!" FROM pg_advisory_xact_lock(hashtextextended($1, 0))"#,
+            format!("rox-calendar:{requester_id}"),
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(report)?;
+
+        if let Some(calendar_id) = sqlx::query_scalar!(
+            r#"
+            SELECT calendar.id
+            FROM email_links link
+            JOIN calendar_accounts account ON account.email_link_id = link.id
+            JOIN calendars calendar ON calendar.account_id = account.id
+            WHERE link.rox_id = $1
+              AND link.provider = 'ROX'
+              AND link.deleting_at IS NULL
+              AND account.provider = 'rox'
+              AND account.sync_status <> 'disabled'
+              AND calendar.provider_calendar_id = 'primary'
+              AND NOT calendar.is_deleted
+            ORDER BY calendar.created_at ASC
+            LIMIT 1
+            "#,
+            requester_id,
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(report)?
+        {
+            tx.commit().await.map_err(report)?;
+            return Ok(Some(calendar_id));
+        }
+
+        let existing_link_id = sqlx::query_scalar!(
+            r#"
+            SELECT id
+            FROM email_links
+            WHERE rox_id = $1
+              AND provider = 'ROX'
+              AND deleting_at IS NULL
+            ORDER BY created_at ASC
+            LIMIT 1
+            "#,
+            requester_id,
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(report)?;
+
+        let link_id = match existing_link_id {
+            Some(id) => id,
+            None => {
+                let user_row = sqlx::query!(
+                    r#"
+                    SELECT rox_user_id AS "rox_user_id!", username AS "username!"
+                    FROM (
+                        SELECT mu.id AS rox_user_id, mu.username
+                        FROM "User" u
+                        JOIN rox_user mu ON mu.id = u.rox_user_id
+                        WHERE u.id = $1
+                        UNION ALL
+                        SELECT mu.id AS rox_user_id, mu.username
+                        FROM account_user_links aul
+                        JOIN rox_user mu ON mu.id = aul.rox_user_id
+                        WHERE aul.user_profile_id = $1
+                    ) matched
+                    LIMIT 1
+                    "#,
+                    requester_id,
+                )
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(report)?;
+                let Some(user_row) = user_row else {
+                    tx.rollback().await.map_err(report)?;
+                    return Ok(None);
+                };
+                let Ok(handle) = rox_user_id::handle::MailboxHandle::parse(&user_row.username)
+                else {
+                    tx.rollback().await.map_err(report)?;
+                    return Ok(None);
+                };
+                let address = handle.email_address();
+                let fusionauth_user_id = user_row.rox_user_id.to_string();
+
+                let address_taken = sqlx::query_scalar!(
+                    r#"
+                    SELECT rox_id
+                    FROM email_links
+                    WHERE lower(email_address) = lower($1)
+                      AND provider = 'ROX'
+                      AND deleting_at IS NULL
+                    LIMIT 1
+                    "#,
+                    address,
+                )
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(report)?;
+                if address_taken
+                    .as_deref()
+                    .is_some_and(|owner| owner != requester_id)
+                {
+                    tx.rollback().await.map_err(report)?;
+                    return Ok(None);
+                }
+
+                let has_external_primary = sqlx::query_scalar!(
+                    r#"
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM email_links
+                        WHERE rox_id = $1
+                          AND is_primary
+                          AND deleting_at IS NULL
+                          AND provider <> 'ROX'
+                    ) AS "exists!"
+                    "#,
+                    requester_id,
+                )
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(report)?;
+
+                let new_link_id = Uuid::now_v7();
+                sqlx::query!(
+                    r#"
+                    INSERT INTO email_links (
+                        id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, is_primary
+                    )
+                    VALUES ($1, $2, $3, $4, 'ROX', false, $5)
+                    ON CONFLICT (fusionauth_user_id, email_address, provider) DO NOTHING
+                    "#,
+                    new_link_id,
+                    requester_id,
+                    fusionauth_user_id,
+                    address,
+                    !has_external_primary,
+                )
+                .execute(&mut *tx)
+                .await
+                .map_err(report)?;
+
+                let Some(id) = sqlx::query_scalar!(
+                    r#"
+                    SELECT id
+                    FROM email_links
+                    WHERE rox_id = $1
+                      AND provider = 'ROX'
+                      AND deleting_at IS NULL
+                    ORDER BY created_at ASC
+                    LIMIT 1
+                    "#,
+                    requester_id,
+                )
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(report)?
+                else {
+                    tx.rollback().await.map_err(report)?;
+                    return Ok(None);
+                };
+                id
+            }
+        };
+
+        let new_account_id = Uuid::now_v7();
+        let provider_account_id = format!("rox:{requester_id}");
+        sqlx::query!(
+            r#"
+            INSERT INTO calendar_accounts (
+                id, owner_id, email_link_id, provider, provider_account_id, sync_status, last_synced_at
+            )
+            VALUES ($1, $2, $3, 'rox', $4, 'ready', now())
+            ON CONFLICT (email_link_id) DO NOTHING
+            "#,
+            new_account_id,
+            requester_id,
+            link_id,
+            provider_account_id,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(report)?;
+
+        let account_id = sqlx::query_scalar!(
+            "SELECT id FROM calendar_accounts WHERE email_link_id = $1 LIMIT 1",
+            link_id,
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(report)?;
+
+        let now = Utc::now();
+        let range = OccurrenceRange::maintenance_horizon(now);
+        let new_calendar_id = Uuid::now_v7();
+        let inserted_calendar_id = sqlx::query_scalar!(
+            r#"
+            INSERT INTO calendars (
+                id, account_id, provider_calendar_id, name, time_zone, access_role,
+                is_primary, is_selected, is_deleted, synced_at,
+                materialized_starts_at, materialized_ends_at,
+                materialized_start_date, materialized_end_date
+            )
+            VALUES (
+                $1, $2, 'primary', 'Personal', 'UTC', 'owner',
+                true, true, false, $3,
+                $4, $5, $6, $7
+            )
+            ON CONFLICT (account_id, provider_calendar_id) DO UPDATE
+            SET is_deleted = false,
+                is_selected = true,
+                synced_at = EXCLUDED.synced_at,
+                materialized_starts_at = COALESCE(calendars.materialized_starts_at, EXCLUDED.materialized_starts_at),
+                materialized_ends_at = COALESCE(calendars.materialized_ends_at, EXCLUDED.materialized_ends_at),
+                materialized_start_date = COALESCE(calendars.materialized_start_date, EXCLUDED.materialized_start_date),
+                materialized_end_date = COALESCE(calendars.materialized_end_date, EXCLUDED.materialized_end_date)
+            WHERE calendars.is_deleted
+            RETURNING id
+            "#,
+            new_calendar_id,
+            account_id,
+            now,
+            range.starts_at,
+            range.ends_at,
+            range.start_date,
+            range.end_date,
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(report)?;
+
+        let calendar_id = match inserted_calendar_id {
+            Some(id) => {
+                let mut log = ChangeLogBatch::default();
+                log.record(link_id, CalendarChangeOp::UpsertCalendar(id));
+                log.commit(tx).await?;
+                id
+            }
+            None => {
+                let id = sqlx::query_scalar!(
+                    r#"
+                    SELECT id
+                    FROM calendars
+                    WHERE account_id = $1
+                      AND provider_calendar_id = 'primary'
+                    LIMIT 1
+                    "#,
+                    account_id,
+                )
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(report)?;
+                tx.commit().await.map_err(report)?;
+                id
+            }
+        };
+
+        Ok(Some(calendar_id))
     }
 }
 
@@ -3906,7 +4212,7 @@ async fn disable_calendar_capability_tx(
         r#"
         WITH deleted_sources AS (
             DELETE FROM calendar_event_sources
-            WHERE source_kind IN ('google','outlook')
+            WHERE source_kind IN ('google', 'outlook', 'rox')
               AND account_id = $1
             RETURNING event_id
         )
@@ -4993,17 +5299,30 @@ async fn fetch_calendar_reminder_context(
     .fetch_optional(&mut **tx)
     .await
     .map_err(report)?;
-    Ok(row.map(|row| CalendarReminderContext {
-        provider: if row.provider=="outlook" {CalendarProvider::Outlook} else {CalendarProvider::Google},
-        time_zone: row.time_zone,
-        // This feeds the firing schedule: a malformed value silently drops
-        // every default reminder on the calendar, so it must leave a trace.
-        default_reminders: serde_json::from_value(row.default_reminders)
-            .inspect_err(|e| {
-                tracing::error!(error = ?e, %calendar_id, "malformed calendar default_reminders json");
-            })
-            .unwrap_or_default(),
-    }))
+    row.map(|row| {
+        let provider = match row.provider.as_str() {
+            "google" => CalendarProvider::Google,
+            "outlook" => CalendarProvider::Outlook,
+            "rox" => CalendarProvider::Rox,
+            other => {
+                return Err(rootcause::report!(
+                    "unsupported calendar provider: {other}"
+                ));
+            }
+        };
+        Ok(CalendarReminderContext {
+            provider,
+            time_zone: row.time_zone,
+            // This feeds the firing schedule: a malformed value silently drops
+            // every default reminder on the calendar, so it must leave a trace.
+            default_reminders: serde_json::from_value(row.default_reminders)
+                .inspect_err(|e| {
+                    tracing::error!(error = ?e, %calendar_id, "malformed calendar default_reminders json");
+                })
+                .unwrap_or_default(),
+        })
+    })
+    .transpose()
 }
 
 /// The zone that anchors an all-day occurrence's midnight, validated against
@@ -5073,7 +5392,12 @@ async fn rebuild_event_reminder_firings(
     })
     .map_err(report)?;
     let default_reminders = serde_json::to_value(defaults).map_err(report)?;
-    let delivers_email = calendar.is_some_and(|c| c.provider == CalendarProvider::Outlook);
+    let delivers_email = calendar.is_some_and(|c| {
+        matches!(
+            c.provider,
+            CalendarProvider::Outlook | CalendarProvider::Rox
+        )
+    });
     let time_zone = anchor_time_zone(
         tx,
         calendar.and_then(|calendar| calendar.time_zone.as_deref()),
@@ -5188,7 +5512,7 @@ async fn rebuild_calendar_reminder_firings(
                 END
             ) AS reminder(value)
             WHERE (reminder.value ->> 'method' = 'popup' OR (reminder.value ->> 'method' = 'email'
-                AND EXISTS(SELECT 1 FROM calendar_accounts account WHERE account.id=source.account_id AND account.provider='outlook')))
+                AND EXISTS(SELECT 1 FROM calendar_accounts account WHERE account.id=source.account_id AND account.provider IN ('outlook', 'rox'))))
               AND (reminder.value ->> 'minutes')::bigint BETWEEN 0 AND 2147483647
         ) offsets
         WHERE source.calendar_id = $1

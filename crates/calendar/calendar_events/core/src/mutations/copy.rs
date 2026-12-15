@@ -76,11 +76,14 @@ where
         if target.is_read_only {
             return Err(CalendarMutationError::ReadOnly);
         }
-        // Only Google imports an event under another meeting's UID, which is
-        // what lets the copy stand in for the meeting once it syncs.
-        if target.token_identity.provider != CalendarProvider::Google {
+        // Google and Rox import an event under another meeting's UID, which is
+        // what lets the copy stand in for the meeting.
+        if !matches!(
+            target.token_identity.provider,
+            CalendarProvider::Google | CalendarProvider::Rox
+        ) {
             return Err(CalendarMutationError::InvalidInput(
-                "shared events can be added to Google calendars only".to_string(),
+                "shared events can be added to Google or Rox calendars only".to_string(),
             ));
         }
         let access_token = self.fetch_token(&target.token_identity).await?;
@@ -98,20 +101,21 @@ where
                 self.persist_echo(target.actor.as_ref(), *upsert).await
             }
             ProviderImportOutcome::AlreadyHeld => {
-                // Google already has the meeting on that calendar, most likely
-                // an invitation Macro has not synced yet; pull it in so the
-                // mention resolves to it.
-                self.repository
-                    .schedule_google_sync_for_link(target.email_link_id)
-                    .await
-                    .inspect_err(|error| {
-                        tracing::warn!(
-                            error = ?error,
-                            email_link_id = %target.email_link_id,
-                            "failed to schedule a sync for an already-held event"
-                        );
-                    })
-                    .ok();
+                // Google may already have the meeting on that calendar from an
+                // unsynced invitation; pull it in so the mention resolves to it.
+                if target.token_identity.provider == CalendarProvider::Google {
+                    self.repository
+                        .schedule_google_sync_for_link(target.email_link_id)
+                        .await
+                        .inspect_err(|error| {
+                            tracing::warn!(
+                                error = ?error,
+                                email_link_id = %target.email_link_id,
+                                "failed to schedule a sync for an already-held event"
+                            );
+                        })
+                        .ok();
+                }
                 Err(CalendarMutationError::AlreadyOnCalendar)
             }
             ProviderImportOutcome::Refused(error) => {

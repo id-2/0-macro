@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_policy_versions(version,revision,published_at,policy,command_id,actor_account_id)\n        SELECT 2,2,now()-interval '1 day',policy,$1,$2 FROM owner_policy_versions WHERE version=1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f21d259470eddf96c23752c4f2148720768fd8499bc6ea9fd19457811695814"
+}

@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT FROM owner_plan_assignments WHERE account_id=$1\n            AND revoked_at IS NULL AND starts_at < $3\n            AND ends_at > greatest(coalesce($4,now()),$2)) AS \"overlaps!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "overlaps!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "51e82ac2bd110555f9d3c6a011d3d8e34efdfca3f279983e083b1c82f4682067"
+}

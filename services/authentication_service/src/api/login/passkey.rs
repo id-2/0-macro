@@ -10,7 +10,6 @@ use rox_authorization_core::models::RoxUserAuthentication;
 use rox_authorization_inbound::{OptionalMacroAuthorizationExtractor, UserOnly};
 use rox_db_client::user::{account::AccountStatus, handles::HandleError};
 use rox_user_id::handle::MailboxHandle;
-use sqlx::Row;
 use tower_cookies::Cookies;
 use uuid::Uuid;
 
@@ -26,6 +25,11 @@ use crate::{
         activation::{
             ActivationError, CompleteRegistrationInput, PERSONAL_QUOTA_BYTES,
             complete_registration_in_tx,
+        },
+        owner_directory::accept_invitation,
+        owner_reporting::{
+            self, FunnelStageInput, SigninInput, STAGE_ACTIVATED, STAGE_PASSKEY_REGISTERED,
+            SIGNIN_ATTEMPT, SIGNIN_REFUSED, SIGNIN_SUCCESS,
         },
         webauthn::{
             self, AssertionInput, CHALLENGE_TTL_SECONDS, ChallengeCeremony, RegistrationInput,
@@ -71,6 +75,30 @@ pub(in crate::api) struct AssertPasskeyRequest {
     signature: String,
     #[serde(default)]
     attempt_id: Option<Uuid>,
+}
+
+/// Best-effort owner reporting for passkey sign-in outcomes. Never blocks the
+/// request and never changes its result; failures are only logged.
+fn note_signin(
+    db: &sqlx::PgPool,
+    source: &'static str,
+    kind: &str,
+    account_id: Option<Uuid>,
+    reason: Option<&str>,
+) {
+    owner_reporting::capture_signin(
+        db,
+        SigninInput {
+            event_id: Uuid::now_v7().to_string(),
+            kind: kind.to_owned(),
+            account_id,
+            profile_id: None,
+            reason: reason.map(str::to_owned),
+            occurred_at: chrono::Utc::now(),
+            source: source.to_owned(),
+            properties: std::collections::BTreeMap::new(),
+        },
+    );
 }
 
 fn text(status: StatusCode, body: &'static str) -> Response {
@@ -578,13 +606,82 @@ pub(in crate::api) async fn challenge(
         .into_response())
 }
 
-/// Verifies a WebAuthn registration ceremony per W3C §7.1, stores the verified
-/// COSE public key in PostgreSQL for an active account (or adds a 2nd+ passkey for
-/// an authenticated human session), and upgrades any held registration session into
-/// real session cookies.
-///
-/// Pending accounts MUST activate exclusively through transactional
-/// `POST /registration/complete` (`complete_registration_in_tx`).
+// This endpoint also completes first registration for clients that do not
+// submit a handle. Never redeem an invitation when adding a second Passkey.
+async fn activate_pending_registration(
+    conn: &mut sqlx::PgConnection,
+    account_id: Uuid,
+    email: &str,
+    auth: &PasskeyRegistrationAuth,
+) -> Result<(), Response> {
+    if !matches!(auth, PasskeyRegistrationAuth::RegistrationSession { .. }) {
+        return Err(text(StatusCode::UNAUTHORIZED, "registration session required"));
+    }
+    let database_error = |err| map_activation_error(ActivationError::Database(err));
+    let user = sqlx::query!(
+        "SELECT r.id, r.username FROM accounts a
+         JOIN account_user_links l ON l.account_id=a.id
+         JOIN rox_user r ON r.id=l.rox_user_id
+         WHERE a.id=$1 AND a.status='pending' AND lower(r.email)=$2
+           AND EXISTS(SELECT FROM webauthn_credentials w WHERE w.account_id=a.id AND w.revoked_at IS NULL)
+         ORDER BY l.is_primary DESC, l.created_at LIMIT 1 FOR UPDATE OF a,l,r",
+        account_id, email,
+    )
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(database_error)?
+    .ok_or_else(|| text(StatusCode::CONFLICT, "registration subject changed"))?;
+
+    if let Ok(handle) = MailboxHandle::parse_normalized(&user.username) {
+        complete_registration_in_tx(
+            conn,
+            &CompleteRegistrationInput {
+                account_id,
+                handle: handle.into_string(),
+                reservation_id: None,
+                rox_user_id: Some(user.id),
+            },
+        )
+        .await
+        .map_err(map_activation_error)?;
+    } else {
+        sqlx::query!(
+            "UPDATE accounts SET status='active', activated_at=coalesce(activated_at,now()) WHERE id=$1",
+            account_id,
+        )
+        .execute(&mut *conn)
+        .await
+        .map_err(database_error)?;
+        sqlx::query!(
+            "INSERT INTO public_profiles(owner_kind,owner_id) VALUES ('account',$1)
+             ON CONFLICT (owner_kind,owner_id) DO NOTHING",
+            account_id,
+        )
+        .execute(&mut *conn)
+        .await
+        .map_err(database_error)?;
+        sqlx::query!(
+            "INSERT INTO storage_accounts(owner_kind,owner_id,quota_bytes) VALUES ('account',$1,$2)
+             ON CONFLICT (owner_kind,owner_id) DO NOTHING",
+            account_id,
+            PERSONAL_QUOTA_BYTES,
+        )
+        .execute(&mut *conn)
+        .await
+        .map_err(database_error)?;
+    }
+    sqlx::query!(
+        "UPDATE rox_user SET signup_confirmed=TRUE WHERE id=$1 AND NOT signup_confirmed",
+        user.id,
+    )
+    .execute(&mut *conn)
+    .await
+    .map_err(database_error)?;
+    accept_invitation(conn, account_id, email).await.map_err(database_error)
+}
+
+/// Verifies registration, stores the Passkey and completes any pending
+/// activation in one transaction before issuing the held session cookies.
 #[utoipa::path(
     post,
     operation_id = "passkey_register",
@@ -610,40 +707,79 @@ pub(in crate::api) async fn register_passkey(
     if email.is_empty() {
         return Err(text(StatusCode::BAD_REQUEST, "email is required"));
     }
+    note_signin(&ctx.db, "passkey_register", SIGNIN_ATTEMPT, None, None);
 
     let reg_token = registration_session_token(&cookies);
-    let registration_auth = authorize_passkey_registration_async(
+    let registration_auth = match authorize_passkey_registration_async(
         RegistrationSessionStore::global(),
         reg_token.as_deref(),
         auth.authorization.as_ref(),
         &email,
         req.attempt_id,
     )
-    .await?;
+    .await
+    {
+        Ok(registration_auth) => registration_auth,
+        Err(response) => {
+            let reason = match response.status() {
+                StatusCode::BAD_REQUEST => "registration_session_mismatch",
+                StatusCode::UNAUTHORIZED => "registration_session_expired",
+                _ => "upstream_unavailable",
+            };
+            note_signin(&ctx.db, "passkey_register", SIGNIN_REFUSED, None, Some(reason));
+            return Err(response);
+        }
+    };
 
     let effective_attempt_id = match registration_auth {
         PasskeyRegistrationAuth::RegistrationSession { attempt_id } => Some(attempt_id),
         PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id } => attempt_id,
     };
 
-    // Pending accounts must activate strictly through transactional `POST /registration/complete`
-    // (`complete_registration_in_tx`), never through this endpoint.
     let passkey_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &email)
         .await
         .map_err(map_webauthn_error)?;
-    ensure_account_status_allows_direct_passkey_register(passkey_state.status)?;
+    if let Err(response) =
+        ensure_account_status_allows_direct_passkey_register(passkey_state.status)
+    {
+        let reason = match passkey_state.status {
+            Some(AccountStatus::Suspended) => "account_suspended",
+            Some(AccountStatus::Closed) => "account_closed",
+            _ => "account_inactive",
+        };
+        note_signin(
+            &ctx.db,
+            "passkey_register",
+            SIGNIN_REFUSED,
+            passkey_state.account_id,
+            Some(reason),
+        );
+        return Err(response);
+    }
 
-    let challenge = webauthn::consume_challenge(
+    let challenge = match webauthn::consume_challenge(
         &ctx.db,
         effective_attempt_id,
         &email,
         ChallengeCeremony::Register,
     )
     .await
-    .map_err(map_webauthn_error)?;
+    {
+        Ok(challenge) => challenge,
+        Err(error) => {
+            note_signin(
+                &ctx.db,
+                "passkey_register",
+                SIGNIN_REFUSED,
+                passkey_state.account_id,
+                Some("challenge_expired"),
+            );
+            return Err(map_webauthn_error(error));
+        }
+    };
 
     let config = WebAuthnConfig::from_env();
-    let verified = webauthn::verify_registration(
+    let verified = match webauthn::verify_registration(
         &config,
         &challenge.challenge_b64,
         &RegistrationInput {
@@ -651,18 +787,67 @@ pub(in crate::api) async fn register_passkey(
             client_data_json: &req.client_data_json,
             attestation_object: &req.attestation_object,
         },
-    )
-    .map_err(map_webauthn_error)?;
+    ) {
+        Ok(verified) => verified,
+        Err(error) => {
+            note_signin(
+                &ctx.db,
+                "passkey_register",
+                SIGNIN_REFUSED,
+                passkey_state.account_id,
+                Some("verification_failed"),
+            );
+            return Err(map_webauthn_error(error));
+        }
+    };
 
-    let account_id = ensure_account_id_for_verified_email(&ctx, &email)
-        .await?
-        .ok_or_else(|| text(StatusCode::NOT_FOUND, "account not found"))?;
+    let account_id = match ensure_account_id_for_verified_email(&ctx, &email).await {
+        Ok(Some(account_id)) => account_id,
+        Ok(None) => {
+            note_signin(
+                &ctx.db,
+                "passkey_register",
+                SIGNIN_REFUSED,
+                passkey_state.account_id,
+                Some("account_not_found"),
+            );
+            return Err(text(StatusCode::NOT_FOUND, "account not found"));
+        }
+        Err(response) => return Err(response),
+    };
+
+    if challenge.account_id.is_some_and(|id| id != account_id) {
+        note_signin(
+            &ctx.db,
+            "passkey_register",
+            SIGNIN_REFUSED,
+            Some(account_id),
+            Some("subject_changed"),
+        );
+        return Err(text(StatusCode::CONFLICT, "registration subject changed"));
+    }
 
     // Re-verify persisted status after resolve/ensure so suspended/closed accounts stay blocked.
     let refreshed_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &email)
         .await
         .map_err(map_webauthn_error)?;
-    ensure_account_status_allows_direct_passkey_register(refreshed_state.status)?;
+    if let Err(response) =
+        ensure_account_status_allows_direct_passkey_register(refreshed_state.status)
+    {
+        let reason = match refreshed_state.status {
+            Some(AccountStatus::Suspended) => "account_suspended",
+            Some(AccountStatus::Closed) => "account_closed",
+            _ => "account_inactive",
+        };
+        note_signin(
+            &ctx.db,
+            "passkey_register",
+            SIGNIN_REFUSED,
+            Some(account_id),
+            Some(reason),
+        );
+        return Err(response);
+    }
 
     let transports = req.transports.unwrap_or_default();
     let mut tx = ctx
@@ -682,114 +867,7 @@ pub(in crate::api) async fn register_passkey(
     .map_err(map_webauthn_error)?;
 
     if refreshed_state.status == Some(AccountStatus::Pending) {
-        let user_row = sqlx::query(
-            r#"
-            SELECT u.id, u.username
-            FROM account_user_links l
-            INNER JOIN rox_user u ON u.id = l.rox_user_id
-            WHERE l.account_id = $1
-            ORDER BY l.is_primary DESC, l.created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(account_id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-
-        let rox_user_id = match user_row {
-            Some(row) => {
-                let uid: Uuid = row
-                    .try_get("id")
-                    .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-                let username: String = row
-                    .try_get("username")
-                    .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-                Some((uid, username))
-            }
-            None => None,
-        };
-
-        if let Some((uid, ref username)) = rox_user_id
-            && let Ok(handle) = MailboxHandle::parse_normalized(username)
-        {
-            complete_registration_in_tx(
-                &mut tx,
-                &CompleteRegistrationInput {
-                    account_id,
-                    handle: handle.into_string(),
-                    reservation_id: None,
-                    rox_user_id: Some(uid),
-                },
-            )
-            .await
-            .map_err(map_activation_error)?;
-        } else {
-            sqlx::query(
-                r#"
-                UPDATE accounts
-                SET status = 'active',
-                    activated_at = COALESCE(activated_at, NOW())
-                WHERE id = $1
-                  AND status = 'pending'
-                "#,
-            )
-            .bind(account_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO public_profiles (
-                    owner_kind,
-                    owner_id,
-                    visibility,
-                    allow_indexing,
-                    show_rox_email,
-                    dm_policy
-                )
-                VALUES ('account', $1, 'private', FALSE, FALSE, 'requests')
-                ON CONFLICT (owner_kind, owner_id) DO NOTHING
-                "#,
-            )
-            .bind(account_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO storage_accounts (
-                    owner_kind,
-                    owner_id,
-                    quota_bytes
-                )
-                VALUES ('account', $1, $2)
-                ON CONFLICT (owner_kind, owner_id) DO NOTHING
-                "#,
-            )
-            .bind(account_id)
-            .bind(PERSONAL_QUOTA_BYTES)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-        }
-
-        if let Some((uid, _)) = rox_user_id {
-            sqlx::query(
-                r#"
-                UPDATE rox_user
-                SET signup_confirmed = TRUE
-                WHERE id = $1
-                  AND signup_confirmed = FALSE
-                "#,
-            )
-            .bind(uid)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
-        }
+        activate_pending_registration(&mut tx, account_id, &email, &registration_auth).await?;
     }
 
     tx.commit()
@@ -812,6 +890,32 @@ pub(in crate::api) async fn register_passkey(
         account_id,
     )
     .await?;
+
+    // Confirmed stages only: a stored credential proves the passkey step, and
+    // an upgraded session is an interactive login. Activation is recorded
+    // exactly where it ran, never speculated.
+    if session_upgraded {
+        note_signin(
+            &ctx.db,
+            "passkey_register",
+            SIGNIN_SUCCESS,
+            Some(account_id),
+            None,
+        );
+        let stage = |stage: &'static str| FunnelStageInput {
+            event_id: Uuid::now_v7().to_string(),
+            stage,
+            account_id: Some(account_id),
+            profile_id: None,
+            occurred_at: chrono::Utc::now(),
+            source: "passkey_register".to_owned(),
+            properties: std::collections::BTreeMap::new(),
+        };
+        owner_reporting::capture_funnel_stage(&ctx.db, stage(STAGE_PASSKEY_REGISTERED));
+        if refreshed_state.status == Some(AccountStatus::Pending) {
+            owner_reporting::capture_funnel_stage(&ctx.db, stage(STAGE_ACTIVATED));
+        }
+    }
 
     Ok((
         StatusCode::OK,
@@ -849,14 +953,34 @@ pub(in crate::api) async fn assert_passkey(
     if email.is_empty() {
         return Err(text(StatusCode::BAD_REQUEST, "email is required"));
     }
+    note_signin(&ctx.db, "passkey_assert", SIGNIN_ATTEMPT, None, None);
 
     let effective_attempt_id = if let Some(tok) = registration_session_token(&cookies) {
-        let session = RegistrationSessionStore::global()
+        let session = match RegistrationSessionStore::global()
             .validate_async(&tok)
             .await
-            .map_err(map_webauthn_error)?
-            .ok_or_else(|| text(StatusCode::UNAUTHORIZED, "registration session expired"))?;
+        {
+            Ok(Some(session)) => session,
+            Ok(None) => {
+                note_signin(
+                    &ctx.db,
+                    "passkey_assert",
+                    SIGNIN_REFUSED,
+                    None,
+                    Some("registration_session_expired"),
+                );
+                return Err(text(StatusCode::UNAUTHORIZED, "registration session expired"));
+            }
+            Err(error) => return Err(map_webauthn_error(error)),
+        };
         if session.email != email || session.required_ceremony != ChallengeCeremony::Assert {
+            note_signin(
+                &ctx.db,
+                "passkey_assert",
+                SIGNIN_REFUSED,
+                None,
+                Some("registration_session_mismatch"),
+            );
             return Err(text(
                 StatusCode::BAD_REQUEST,
                 "registration session mismatch",
@@ -866,6 +990,13 @@ pub(in crate::api) async fn assert_passkey(
             && !session.attempt_id.is_nil()
             && requested_attempt != session.attempt_id
         {
+            note_signin(
+                &ctx.db,
+                "passkey_assert",
+                SIGNIN_REFUSED,
+                None,
+                Some("registration_session_mismatch"),
+            );
             return Err(text(
                 StatusCode::BAD_REQUEST,
                 "registration session mismatch",
@@ -880,24 +1011,52 @@ pub(in crate::api) async fn assert_passkey(
         req.attempt_id
     };
 
-    let challenge = webauthn::consume_challenge(
+    let challenge = match webauthn::consume_challenge(
         &ctx.db,
         effective_attempt_id,
         &email,
         ChallengeCeremony::Assert,
     )
     .await
-    .map_err(map_webauthn_error)?;
+    {
+        Ok(challenge) => challenge,
+        Err(error) => {
+            note_signin(
+                &ctx.db,
+                "passkey_assert",
+                SIGNIN_REFUSED,
+                None,
+                Some("challenge_expired"),
+            );
+            return Err(map_webauthn_error(error));
+        }
+    };
 
     let cred_id_bytes =
         webauthn::decode_b64_bytes(&req.credential_id).map_err(map_webauthn_error)?;
-    let stored = webauthn::find_active_credential_for_email_and_id(&ctx.db, &email, &cred_id_bytes)
-        .await
-        .map_err(map_webauthn_error)?
-        .ok_or_else(|| text(StatusCode::NOT_FOUND, "no passkey"))?;
+    let stored = match webauthn::find_active_credential_for_email_and_id(
+        &ctx.db,
+        &email,
+        &cred_id_bytes,
+    )
+    .await
+    {
+        Ok(Some(stored)) => stored,
+        Ok(None) => {
+            note_signin(
+                &ctx.db,
+                "passkey_assert",
+                SIGNIN_REFUSED,
+                None,
+                Some("credential_not_found"),
+            );
+            return Err(text(StatusCode::NOT_FOUND, "no passkey"));
+        }
+        Err(error) => return Err(map_webauthn_error(error)),
+    };
 
     let config = WebAuthnConfig::from_env();
-    let verified = webauthn::verify_assertion(
+    let verified = match webauthn::verify_assertion(
         &config,
         &challenge.challenge_b64,
         &stored,
@@ -907,8 +1066,19 @@ pub(in crate::api) async fn assert_passkey(
             authenticator_data: &req.authenticator_data,
             signature: &req.signature,
         },
-    )
-    .map_err(map_webauthn_error)?;
+    ) {
+        Ok(verified) => verified,
+        Err(error) => {
+            note_signin(
+                &ctx.db,
+                "passkey_assert",
+                SIGNIN_REFUSED,
+                Some(stored.account_id),
+                Some("verification_failed"),
+            );
+            return Err(map_webauthn_error(error));
+        }
+    };
 
     webauthn::update_credential_after_assertion(&ctx.db, stored.id, &verified)
         .await
@@ -931,6 +1101,18 @@ pub(in crate::api) async fn assert_passkey(
     )
     .await?;
 
+    // Only a session upgrade is an interactive login; a bare assertion (for
+    // example a step-up check) is not recorded as one.
+    if session_upgraded {
+        note_signin(
+            &ctx.db,
+            "passkey_assert",
+            SIGNIN_SUCCESS,
+            Some(stored.account_id),
+            None,
+        );
+    }
+
     Ok((
         StatusCode::OK,
         Json(serde_json::json!({
@@ -944,6 +1126,57 @@ pub(in crate::api) async fn assert_passkey(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn owner_directory_direct_passkey_registration_requires_verified_email_and_passkey(
+        db: sqlx::PgPool,
+    ) {
+        let mut tx = db.begin().await.unwrap();
+        let account = Uuid::now_v7();
+        let subject = Uuid::now_v7();
+        let email = "direct@example.org";
+        let profile = format!("macro|{email}");
+        sqlx::query!(
+            "INSERT INTO owner_invitations(invitation_id,command_id,created_by,email,display_name,
+                    plan_tier,ends_at,delivery_id,delivery_state,sent_at)
+             VALUES ($1,$2,$3,$4,'Direct','premium',now()+interval '1 month',$2,'sent',now())",
+            Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7(), email,
+        ).execute(&mut *tx).await.unwrap();
+        sqlx::query!("INSERT INTO accounts(id,status) VALUES ($1,'pending')", account)
+            .execute(&mut *tx).await.unwrap();
+        sqlx::query!(
+            "INSERT INTO rox_user(id,username,email,stripe_customer_id,signup_confirmed)
+             VALUES ($1,$2,$2,'cus_direct',false)", subject, email,
+        ).execute(&mut *tx).await.unwrap();
+        sqlx::query!(
+            r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#, profile, email, subject,
+        ).execute(&mut *tx).await.unwrap();
+        sqlx::query!(
+            "INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary)
+             VALUES ($1,$2,$3,true)", account, profile, subject,
+        ).execute(&mut *tx).await.unwrap();
+
+        let session = PasskeyRegistrationAuth::RegistrationSession { attempt_id: Uuid::now_v7() };
+        assert!(activate_pending_registration(&mut tx, account, email, &session).await.is_err());
+        sqlx::query!(
+            "INSERT INTO webauthn_credentials(id,account_id,credential_id,public_key_cose,sign_count)
+             VALUES ($1,$2,$3,$3,0)", Uuid::now_v7(), account, account.as_bytes().as_slice(),
+        ).execute(&mut *tx).await.unwrap();
+        let extra = PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id: None };
+        assert!(activate_pending_registration(&mut tx, account, email, &extra).await.is_err());
+        assert_eq!(sqlx::query_scalar!("SELECT status FROM accounts WHERE id=$1", account)
+            .fetch_one(&mut *tx).await.unwrap(), "pending");
+        activate_pending_registration(&mut tx, account, email, &session).await.unwrap();
+        let row = sqlx::query!(
+            r#"SELECT a.status, e.plan_tier AS "tier!", i.state
+               FROM accounts a JOIN owner_invitations i ON i.account_id=a.id
+               JOIN LATERAL owner_effective_entitlement(a.id, now()) e ON true
+               WHERE a.id=$1"#, account
+        ).fetch_one(&mut *tx).await.unwrap();
+        assert_eq!(row.status, "active");
+        assert_eq!(row.state, "accepted");
+        assert_eq!(row.tier, "premium");
+    }
 
     #[test]
     fn assert_passkey_request_requires_authenticator_data_and_signature() {

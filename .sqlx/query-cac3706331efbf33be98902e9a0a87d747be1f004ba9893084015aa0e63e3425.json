@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (published_at IS NULL AND available_at>now()) AS \"waiting!\"\n           FROM domain_outbox WHERE id=$1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "waiting!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "cac3706331efbf33be98902e9a0a87d747be1f004ba9893084015aa0e63e3425"
+}

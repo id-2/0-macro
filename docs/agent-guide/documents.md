@@ -319,6 +319,39 @@ When an editor's selection spans two or more checklist items, the button reads
 **N tasks** and creates one task per item without opening the composer; each
 item is replaced by its task mention and a **Created N tasks** toast appears.
 
+## Recover text after a concurrent list move
+
+When a list item changes parents while someone is typing, the open editor
+can automatically carry one concurrent text insertion into the moved
+item or its descendant. The author sends one additional update only when
+the old and new items and text nodes match uniquely, the operation history
+proves the insertion, and the original text and formatting still match.
+The editor must still be able to write to the same live document. Text inside
+unchanged links or comment marks can be carried too; formatting-only changes
+are not reconstructed. A second concurrent move can carry the recovered text
+again when the same history checks succeed.
+
+If the editor detects displaced text but cannot prove a safe insertion,
+a notice lets you compare the displaced plain text with
+the text at the time of the move. **Copy this version** copies the displaced
+local text. Paste what
+you need into the document. If clipboard access is unavailable, select and
+copy the text manually. Each **Dismiss this copy** action removes one notice.
+Viewing, copying and dismissing never write to the shared document.
+
+This is a temporary copy in the editing pane. Copy before closing the pane,
+opening History, switching accounts or losing edit access. It covers concurrent
+replacement of text in a list item, including text inside links and comment marks,
+when both the item and text node IDs survive.
+Deleting the item, replacing its IDs or reopening the document does not
+produce a recovery notice. Resetting the live document clears visible notices
+and cancels queued writes from the previous instance. Opening History, including
+its **Current version** preview, clears recovery notices and stops that pane's
+recovery observer, cancelling its queued replays. The live editor stays mounted
+and continues receiving remote updates. Closing History starts a new recovery
+observer for subsequent local edits; it does not revive earlier notices or
+queued replays.
+
 ## Images in lists
 
 An image inserted or dropped while the caret is in a list item goes under that
@@ -332,7 +365,127 @@ above. Markdown saves the image as an indented line under its item.
 
 ## Markdown outline
 
-On desktop, Markdown documents with at least three headings show a tick rail in
+Choose **Document structure** in an ordinary Markdown document's title menu
+to see headings, paragraphs, and nested list items in this pane. Code blocks
+and tables each occupy one row. Use the carets to fold branches in the plan,
+or the arrows beside a branch to focus just that branch. **Back** restores
+the full plan. Choose a row to reveal its original block in the editor.
+A wide pane opens the plan next to the text. Use **Expand** or **Side by
+side** to switch. A narrow pane shows one surface at a time. Escape closes
+the current action, then leaves a focused branch, then closes the plan.
+Folding and focus are local to the open pane. Tasks, snippets, and skills
+keep their usual menus.
+
+In an editable live document, open **Block actions** to edit a simple line,
+add a line below it, move adjacent paragraphs, move a list item with its
+children or change its indent. A heading moves with its section among peers
+of the same level. Edit mixed formatting and embedded content in the source.
+**Copy block link** uses the unique stored block ID. Opening a copied link
+still requires document access.
+
+## Block properties and views
+
+Use **Edit tags and properties** to enter comma-separated tags and add
+text, number, date or checkbox fields. **Reuse these fields for the first
+tag** stores the field names and types as a template. Choose that tag on
+another block to add empty fields without copying values. Saving a template
+with no fields removes the template. Existing values on other blocks remain.
+Changing a field type keeps a compatible value and clears an incompatible
+draft value before saving. New additions are limited to 64 fields and 32 tags
+per block. Concurrent additions may produce a larger merged set; all existing
+values remain readable and editable, and can be removed, without allowing
+further growth. Applying a template that would exceed the permitted size
+leaves the draft intact and explains the limit. Template names and field
+names must remain unique after trimming.
+
+Open **Views** for a table, gallery or whiteboard of the same document.
+Search includes the entire block text, tags, field names and values. Filter
+by tag or sort and group a table or gallery. Drag a card by its handle or
+focus the handle and use arrow keys. Zoom and filtering are local. The card
+position belongs to the block and is shared by all boards of this document.
+Card movement preserves the order in the text.
+
+Tables display fields in pages of 24 columns. **Previous fields** and **Next
+fields** expose the remaining columns; search, filtering, sorting and the
+stored schema still use all fields. Column paging is local and does not
+write to the document. Use a card's **Calculations and properties** button
+to read its complete text, tags, field names, values and calculation results,
+including when the compact card clips them or the document is read-only.
+
+Opening properties keeps the current view mounted underneath the form.
+Cancel and successful Save return keyboard focus to the invoking control,
+or an available workspace control if that result is no longer present.
+Pagination, board zoom and the underlying view's scroll state are retained.
+
+Choose **Save view** to share a named layout, including its search and
+filters. Select the tab to return to it. Update the tab explicitly or save
+a new one. Removing a view leaves its blocks intact. Readers may explore
+and open blocks but cannot save shared changes. People and agent counts
+come from other active cursors. A participant without a cursor may be absent.
+A document accepts at most 64 named views. At that limit, update an existing
+view or remove one before saving another.
+
+Different fields, named views and positions synchronize separately. A
+concurrent edit to the same field or same named view follows the document
+map's conflict resolution. Reopen a stale draft to compare before saving.
+
+## Notes and references in a document
+
+In **Block actions**, choose **Add a margin note**. Select a phrase in the
+source preview or annotate the whole block. The note is visible to everyone
+who can read the document. It is independent of comment threads. Editors
+can edit it or confirm deletion for everyone. Deleting the block leaves a
+detached note. A changed or ambiguous phrase is flagged for review. Open
+the note to select a replacement phrase or choose **Entire block**.
+The source preview updates while the form is open without discarding the
+note body. A whitespace-only selection leaves the existing anchor intact;
+use **Entire block** to clear it explicitly.
+
+With room for both columns, notes align beside their passages. Choose the
+source in a note to return to the passage. In narrower panes find the same
+notes below the text. Drag the outline divider or use its arrow keys to
+adjust the width. The layout is local to the open pane.
+Phrase highlighting excludes child list items. When a phrase spans text on
+both sides of an excluded list, navigation highlights the containing block
+instead of selecting the child item's text as part of the phrase.
+
+Open **Block references** in the block actions or on a row or card to link
+another block in this document. Search for the target and choose it. The
+outline shows its latest text and the target lists the incoming link.
+Cycles stay one level deep. Missing or ambiguous destinations are marked
+unavailable. Remove the link from either end without deleting any text.
+
+The whiteboard draws connections between matching cards. On a card title,
+use Left or Right to move through the results, or Home and End to jump to
+the first and last cards. The board mounts nearby cards and keeps focused
+and dragged cards available. The move handle still uses arrows for movement.
+
+## Saved calculations and filters
+
+In **Views**, open **Filters and calculations**. Give a calculated column a
+name and use braces around numeric property names, for example
+`{Unit price} * {Quantity}`. Use parentheses, decimal points, addition,
+subtraction, multiplication and division. Choose a property button to insert
+a safe reference for names containing braces or backslashes, such as
+`["price}net"]`. Previously saved `{name}` references retain literal
+backslashes. Calculations use original fields
+only. A missing or nonnumeric input or division by zero displays a dash.
+Results use 15 significant digits. Use the results for approximate
+comparisons. Renaming an input field requires updating the formula.
+
+Combine up to twelve conditions with **all** or **any** in addition to tag
+and text search. Greater and less comparisons accept numbers for numeric
+properties and calculations, or YYYY-MM-DD values for date properties.
+Text and tag conditions do not support those comparisons.
+Use **Apply to view** to preview changes locally.
+Save or update the named view to share up to eight calculated columns and
+the conditions. Opening a shared view does not write derived values back
+to the blocks. Tables and galleries can group or sort by a calculation.
+
+## Compact heading navigation
+
+When the block outline is closed, desktop Markdown documents with at least
+three headings show a tick rail in
 the left margin. The rail appears only where the text column's left margin is
 wide enough to hold it clear of the text, so it never overlaps the checkbox
 markers of a checklist; a document whose margin comments have pushed the text

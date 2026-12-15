@@ -90,11 +90,6 @@ pub fn validate_attachment_edit(
     if facts.scheduled || !facts.generation_matches {
         return Err(AttachmentError::DeliveryConflict);
     }
-    if facts.provider == UserProvider::Rox {
-        return Err(AttachmentError::Invalid(
-            "first-party mailbox attachments are not available",
-        ));
-    }
     let maximum = u64::from(facts.provider.max_message_bytes());
     if added_bytes > 0 && facts.total_bytes.saturating_add(added_bytes) > maximum {
         return Err(AttachmentError::Invalid(

@@ -63,11 +63,14 @@ impl ToolAnnotated for AddSharedCalendarEvent {
         ToolAnnotations::additive("Add shared event to calendar").with_open_world();
 }
 
-/// The calendars the event card offers: only a writable Google calendar that
-/// a person maintains imports a copy under the meeting's own UID.
+/// The calendars the event card offers: writable Google or Rox calendars
+/// that a person maintains can import a copy under the meeting's own UID.
 fn takes_copies(calendar: &VisibleCalendar) -> bool {
     calendar.is_writable
-        && calendar.provider == CalendarProvider::Google
+        && matches!(
+            calendar.provider,
+            CalendarProvider::Google | CalendarProvider::Rox
+        )
         && !calendar.is_subscription
 }
 
@@ -87,8 +90,8 @@ fn named_target(calendars: &[VisibleCalendar], calendar_id: Uuid) -> Result<Uuid
         return Ok(calendar_id);
     }
     Err(refused(
-        "That calendar can't take a copy: shared events can be added only to a writable Google \
-         calendar the user keeps, not a subscribed one. Pick another from ListCalendars, or \
+        "That calendar can't take a copy: shared events can be added only to a writable Google or \
+         Rox calendar the user keeps, not a subscribed one. Pick another from ListCalendars, or \
          suggest downloading the event's .ics file from its card."
             .to_string(),
     ))
@@ -104,7 +107,8 @@ fn only_target(calendars: &[VisibleCalendar]) -> Result<Uuid, ToolCallError> {
     match targets.as_slice() {
         [] => Err(refused(
             "None of the user's calendars can take a copy: shared events can be added only to a \
-             writable Google calendar. Suggest downloading the event's .ics file from its card."
+             writable Google or Rox calendar. Suggest downloading the event's .ics file from its \
+             card."
                 .to_string(),
         )),
         [target] => Ok(target.id),
@@ -117,9 +121,8 @@ fn only_target(calendars: &[VisibleCalendar]) -> Result<Uuid, ToolCallError> {
                 .collect::<Vec<_>>()
                 .join(", ");
             Err(refused(format!(
-                "The user has several Google calendars that can take a copy. Ask which one, \
-                 naming them from ListCalendars, and call again with its calendarId, one of: \
-                 {choices}."
+                "The user has several calendars that can take a copy. Ask which one, naming them \
+                 from ListCalendars, and call again with its calendarId, one of: {choices}."
             )))
         }
     }

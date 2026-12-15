@@ -53,6 +53,7 @@ bot_id = { workspace = true }
 channels_inbound = { workspace = true, default-features = false }
 channels_outbound = { workspace = true, default-features = true }
 chrono = { workspace = true }
+chrono-tz = { workspace = true }
 comms_db_client = { workspace = true }
 connection_gateway_client = { workspace = true }
 cookie = { workspace = true }
@@ -102,6 +103,7 @@ rox_uuid = { workspace = true }
 maud = { version = "0.27.0" }
 mobile_welcome_email_db_client = { workspace = true }
 email_types = { workspace = true }
+model_notifications = { workspace = true }
 mockall = { workspace = true }
 shared_types = { workspace = true, default-features = true }
 entity_kind = { workspace = true }

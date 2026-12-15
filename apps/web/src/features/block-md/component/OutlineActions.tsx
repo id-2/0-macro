@@ -1,0 +1,288 @@
+import { t } from '@app/lib/i18n';
+import Down from '@icon/system/regular/arrow-down.svg';
+import Up from '@icon/system/regular/arrow-up.svg';
+import Link from '@icon/system/regular/link-simple.svg';
+import Pencil from '@icon/system/regular/pencil-simple.svg';
+import Plus from '@icon/system/regular/plus.svg';
+import Indent from '@icon/system/regular/text-indent.svg';
+import Outdent from '@icon/system/regular/text-outdent.svg';
+import { Button, Input } from '@ui';
+import type { LexicalEditor } from 'lexical';
+import { createMemo, createSignal, onMount, Show } from 'solid-js';
+import { BlockNoteEditor } from './BlockNotes';
+import { BlockReferenceButton } from './BlockReferences';
+import { BlockPropertiesButton } from './BlockWorkspace';
+import type { OutlineBlock } from './block-outline';
+import {
+  $outlineLink,
+  $outlineOptions,
+  applyOutlineChange,
+  type OutlineMove,
+} from './outline-edit';
+
+export function OutlineInput(props: {
+  label: string;
+  initial?: string;
+  onCancel: () => void;
+  apply: (text: string) => boolean;
+}) {
+  const [text, setText] = createSignal(props.initial ?? '');
+  const [changed, setChanged] = createSignal(false);
+  let field: HTMLInputElement | undefined;
+  onMount(() => field?.focus());
+  function save() {
+    if (!text().trim()) return;
+    if (!props.apply(text())) setChanged(true);
+  }
+  return (
+    <div class="ph-no-capture flex min-w-0 flex-col gap-1.5">
+      <Input
+        ref={(el) => {
+          field = el;
+        }}
+        aria-label={props.label}
+        placeholder={props.label}
+        value={text()}
+        onInput={(event) => setText(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.isComposing) return;
+          event.stopPropagation();
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            save();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            props.onCancel();
+          }
+        }}
+      />
+      <Show when={changed()}>
+        <p role="alert" class="text-sm text-failure-ink">
+          {t('markdownEditor.outlineChanged')}
+        </p>
+      </Show>
+      <div class="flex flex-wrap items-center gap-1">
+        <Button size="sm" disabled={!text().trim()} onClick={save}>
+          {t('markdownEditor.outlineApply')}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={props.onCancel}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function OutlineActions(props: {
+  row: OutlineBlock;
+  editor: LexicalEditor;
+  canEdit: boolean;
+  documentId: string;
+  allowLinks: boolean;
+  onMissing: () => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = createSignal<{
+    row: OutlineBlock;
+    before?: string;
+  }>();
+  const [copy, setCopy] = createSignal<'copied' | { url: string }>();
+  let editButton: HTMLButtonElement | undefined;
+  let insertButton: HTMLButtonElement | undefined;
+  const options = createMemo(() => {
+    const row = props.row;
+    return props.editor.getEditorState().read(() => $outlineOptions(row));
+  });
+  const canEdit = () => props.canEdit;
+  function cancelDraft() {
+    const inserting = draft()?.before === undefined;
+    setDraft(undefined);
+    queueMicrotask(() => {
+      const button = inserting ? insertButton : editButton;
+      if (button?.isConnected) button.focus({ preventScroll: true });
+    });
+  }
+  function move(direction: OutlineMove) {
+    if (
+      !applyOutlineChange(props.editor, canEdit, {
+        type: 'move',
+        row: props.row,
+        direction,
+      })
+    )
+      props.onMissing();
+  }
+  async function copyLink() {
+    if (!props.allowLinks) return;
+    const url = props.editor
+      .getEditorState()
+      .read(() => $outlineLink(props.row, props.documentId));
+    if (!url) return props.onMissing();
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopy('copied');
+    } catch {
+      setCopy({ url });
+    }
+  }
+  return (
+    <div class="mb-2 rounded-lg bg-surface-2 p-2">
+      <Show
+        when={props.canEdit && draft()}
+        keyed
+        fallback={
+          <div class="flex flex-wrap items-center gap-1">
+            <Show when={props.canEdit && options()}>
+              {(available) => (
+                <>
+                  <Show when={available().text !== undefined}>
+                    <Button
+                      ref={(element) => {
+                        editButton = element;
+                      }}
+                      size="icon-md"
+                      variant="ghost"
+                      aria-label={t('markdownEditor.outlineEdit')}
+                      tooltip={t('markdownEditor.outlineEdit')}
+                      onClick={() =>
+                        setDraft({ row: props.row, before: available().text })
+                      }
+                    >
+                      <Pencil />
+                    </Button>
+                  </Show>
+                  <Show when={available().insert}>
+                    <Button
+                      ref={(element) => {
+                        insertButton = element;
+                      }}
+                      size="icon-md"
+                      variant="ghost"
+                      aria-label={t('markdownEditor.outlineInsert')}
+                      tooltip={t('markdownEditor.outlineInsert')}
+                      onClick={() => setDraft({ row: props.row })}
+                    >
+                      <Plus />
+                    </Button>
+                  </Show>
+                  <Show when={available().up || available().down}>
+                    <Button
+                      size="icon-md"
+                      variant="ghost"
+                      disabled={!available().up}
+                      aria-label={t('markdownEditor.outlineUp')}
+                      tooltip={t('markdownEditor.outlineUp')}
+                      onClick={() => move('up')}
+                    >
+                      <Up />
+                    </Button>
+                    <Button
+                      size="icon-md"
+                      variant="ghost"
+                      disabled={!available().down}
+                      aria-label={t('markdownEditor.outlineDown')}
+                      tooltip={t('markdownEditor.outlineDown')}
+                      onClick={() => move('down')}
+                    >
+                      <Down />
+                    </Button>
+                  </Show>
+                  <Show when={available().indent || available().outdent}>
+                    <Button
+                      size="icon-md"
+                      variant="ghost"
+                      disabled={!available().outdent}
+                      aria-label={t('markdownEditor.outlineOutdent')}
+                      tooltip={t('markdownEditor.outlineOutdent')}
+                      onClick={() => move('outdent')}
+                    >
+                      <Outdent />
+                    </Button>
+                    <Button
+                      size="icon-md"
+                      variant="ghost"
+                      disabled={!available().indent}
+                      aria-label={t('markdownEditor.outlineIndent')}
+                      tooltip={t('markdownEditor.outlineIndent')}
+                      onClick={() => move('indent')}
+                    >
+                      <Indent />
+                    </Button>
+                  </Show>
+                </>
+              )}
+            </Show>
+            <Show when={props.allowLinks && props.row.id}>
+              <Button
+                size="icon-md"
+                variant="ghost"
+                aria-label={t('markdownEditor.outlineCopy')}
+                tooltip={t('markdownEditor.outlineCopy')}
+                onClick={copyLink}
+              >
+                <Link />
+              </Button>
+              <Show when={copy() === 'copied'}>
+                <span class="text-xs text-ink-muted" role="status">
+                  {t('common.copied')}
+                </span>
+              </Show>
+              <Show when={copy()} keyed>
+                {(status) =>
+                  status !== 'copied' && (
+                    <Input
+                      readOnly
+                      aria-label={t('markdownEditor.outlineManualCopy')}
+                      value={status.url}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                  )
+                }
+              </Show>
+            </Show>
+            <Show when={props.canEdit && props.allowLinks && props.row.id}>
+              <BlockReferenceButton row={props.row} />
+              <BlockPropertiesButton row={props.row} />
+              <BlockNoteEditor
+                row={props.row}
+                editor={props.editor}
+                canEdit={props.canEdit}
+              />
+            </Show>
+            <Show
+              when={props.canEdit && options() && options()?.text === undefined}
+            >
+              <p class="w-full text-xs text-ink-muted">
+                {t('markdownEditor.outlineRich')}
+              </p>
+            </Show>
+          </div>
+        }
+      >
+        {(active) => (
+          <OutlineInput
+            initial={active.before}
+            label={
+              active.before === undefined
+                ? t('markdownEditor.outlineInsert')
+                : t('markdownEditor.outlineEdit')
+            }
+            onCancel={cancelDraft}
+            apply={(text) => {
+              const row = active.row;
+              const applied = applyOutlineChange(
+                props.editor,
+                canEdit,
+                active.before === undefined
+                  ? { type: 'insert', row, text }
+                  : { type: 'edit', row, before: active.before, text }
+              );
+              if (applied) props.onClose();
+              return applied;
+            }}
+          />
+        )}
+      </Show>
+    </div>
+  );
+}

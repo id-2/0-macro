@@ -436,9 +436,9 @@ impl InboxLifecycleRepository for PgMailboxSync {
         // of a newer provider would fail its snapshot and stop the cleanup of
         // the user's other inboxes.
         let rows=sqlx::query!(r#"SELECT c.link_id AS "link_id!",c.actor_id AS "actor_id!",true AS "is_custodian!" FROM email_mailbox_custodians c
-                JOIN email_links custodied ON custodied.id = c.link_id AND custodied.provider IN ('GMAIL','OUTLOOK','IMAP')
+                JOIN email_links custodied ON custodied.id = c.link_id AND custodied.provider IN ('GMAIL','OUTLOOK','IMAP','ROX')
                 WHERE c.fusionauth_user_id = $1
-            UNION SELECT l.id AS link_id,l.rox_id AS actor_id,false AS is_custodian FROM email_links l WHERE l.fusionauth_user_id = $1 AND l.provider IN ('GMAIL','OUTLOOK','IMAP')
+            UNION SELECT l.id AS link_id,l.rox_id AS actor_id,false AS is_custodian FROM email_links l WHERE l.fusionauth_user_id = $1 AND l.provider IN ('GMAIL','OUTLOOK','IMAP','ROX')
                 AND NOT EXISTS(SELECT 1 FROM promoted_shared_mailboxes p WHERE p.rox_id = l.rox_id)
                 AND NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id = l.rox_id AND u.rox_user_id::text <> lower($1))"#,owner).fetch_all(&self.db).await.map_err(failed)?;
         rows.into_iter()

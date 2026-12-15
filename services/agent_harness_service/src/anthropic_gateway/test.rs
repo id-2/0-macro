@@ -680,7 +680,7 @@ async fn bundled_claude_models_reach_upstream_and_keep_their_billing_model() {
 mod brain_route {
     use super::*;
     use crate::anthropic_gateway::brain::{
-        BrainAuthenticator, BrainCaller, BrainLookup, BrainRollout,
+        BrainAuthenticator, BrainCaller, BrainExecutionIdentity, BrainLookup, BrainRollout,
     };
     use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
     use {
@@ -876,6 +876,9 @@ mod brain_route {
             .unwrap()
     }
 
+    // The old rule, kept for the background path (R25): a bare agent key
+    // proves the agent, never who sent the turn, so the call is the
+    // consented sponsor's AI usage, kept per agent.
     #[tokio::test]
     async fn an_agents_brain_calls_with_its_key_and_its_usage_is_its_creators_kept_per_agent() {
         let (upstream_url, seen) = fake_anthropic().await;
@@ -897,6 +900,123 @@ mod brain_route {
             Some(AGENT)
         );
         assert_eq!(events[0].entity, None);
+    }
+
+    /// A scheduler-provisioned run proves who sent the turn: R24 bills the
+    /// proven manual initiator instead of the consented sponsor.
+    #[tokio::test]
+    async fn a_proven_manual_initiator_is_billed_instead_of_the_sponsor() {
+        const INITIATOR: &str = "macro|teammate@rox.one";
+
+        struct InitiatorAgent;
+
+        impl BrainAuthenticator for InitiatorAgent {
+            fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a> {
+                Box::pin(async move {
+                    Ok((key == "mak_agent").then(|| BrainCaller {
+                        user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
+                        team_id: TEAM,
+                        payer: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
+                    }))
+                })
+            }
+
+            fn execution_identity<'a>(
+                &'a self,
+                _caller: &'a BrainCaller,
+            ) -> std::pin::Pin<
+                Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>,
+            > {
+                Box::pin(async {
+                    Some(BrainExecutionIdentity {
+                        initiator: Some(
+                            RoxUserIdStr::parse_from_str(INITIATOR).unwrap().into_owned(),
+                        ),
+                        terms_version: Some(11),
+                        membership_generation: Some(5),
+                    })
+                })
+            }
+        }
+
+        let (upstream_url, seen) = fake_anthropic().await;
+        let (app, usage) = brain_gateway(&upstream_url, Some(Arc::new(InitiatorAgent))).await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].user.as_ref(), INITIATOR);
+        assert_eq!(
+            events[0].agent_user_id.as_ref().map(|agent| agent.as_ref()),
+            Some(AGENT)
+        );
+        assert_eq!(events[0].entity, None);
+    }
+
+    /// R24 on the session path: the gateway bills the verified turn
+    /// initiator the harness recorded at dispatch, not the session owner.
+    #[tokio::test]
+    async fn a_session_call_is_billed_to_the_recorded_turn_initiator() {
+        use agent_session_core::ports::AgentSessionRepo as _;
+
+        let (upstream_url, seen) = fake_anthropic().await;
+        let mut session = test_agent_session(AgentSessionId::new());
+        session.harness = "roxd".into();
+        let repo = InMemoryAgentSessionRepo::new();
+        repo.insert_session(session.clone());
+        repo.set_egress_token_hash(session.id, &SessionToken::new("session-secret").hash())
+            .await
+            .unwrap();
+        let initiator = RoxUserIdStr::parse_from_str("macro|teammate@rox.one")
+            .unwrap()
+            .into_owned();
+        repo.set_turn_prompter(
+            session.id,
+            &agent_session_core::model::TurnPrompter {
+                kind: agent_session_core::model::PrompterKind::User,
+                action_id: agent_runtime_protocol_core::action::AgentActionId::mint(),
+                user: Some(initiator.clone()),
+                client: None,
+            },
+        )
+        .await
+        .unwrap();
+        let usage = Arc::new(RecordingUsage::default());
+        let state = GatewayState::new(
+            Arc::new(repo),
+            FixedComputer(Some(COMPUTER)),
+            Arc::new(DisabledAiAdmissionService),
+            usage.clone(),
+            &upstream_url,
+            "upstream-key",
+        )
+        .unwrap();
+        let app = router(state);
+
+        let response = app
+            .oneshot(
+                HttpRequest::post("/anthropic/v1/messages")
+                    .header("authorization", "Bearer session-secret")
+                    .body(Body::from(
+                        r#"{"model":"claude-sonnet-5","max_tokens":16,"messages":[]}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        // The initiator pays even though they do not own the session.
+        assert_ne!(&events[0].user, session.owner_user().unwrap());
+        assert_eq!(events[0].user, initiator);
+        assert_eq!(events[0].entity, Some(session.id.as_uuid()));
     }
 
     #[tokio::test]

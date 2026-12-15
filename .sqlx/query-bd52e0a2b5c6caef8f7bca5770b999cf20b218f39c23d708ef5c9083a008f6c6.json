@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.username FROM accounts a\n         JOIN account_user_links l ON l.account_id=a.id\n         JOIN rox_user r ON r.id=l.rox_user_id\n         WHERE a.id=$1 AND a.status='pending' AND lower(r.email)=$2\n           AND EXISTS(SELECT FROM webauthn_credentials w WHERE w.account_id=a.id AND w.revoked_at IS NULL)\n         ORDER BY l.is_primary DESC, l.created_at LIMIT 1 FOR UPDATE OF a,l,r",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "username",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "bd52e0a2b5c6caef8f7bca5770b999cf20b218f39c23d708ef5c9083a008f6c6"
+}

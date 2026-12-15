@@ -669,6 +669,101 @@ fn t14_contributor_exit_triggers_non_destructive_deficit_and_recovery() {
         .expect("all invariants must hold across T14 deficit and recovery");
 }
 
+/// AE15 via contribution lowering (not exit): capping a member below the
+/// covered team usage rejects new team growth locally, leaves every existing
+/// byte untouched, keeps unrelated actions working, and recovers on restore.
+#[test]
+fn ae15_lowering_contribution_blocks_team_growth_without_deleting_data() {
+    let now = Utc::now();
+    let engine = StorageQuotaEngine::new(large_healthy_pool(now));
+
+    let alice = Uuid::from_u128(110);
+    let team_id = Uuid::now_v7();
+    engine.register_account(alice);
+    engine.register_team(team_id);
+
+    commit_bytes(&engine, StorageOwner::account(alice), 100 * GB, now);
+    engine
+        .set_contribution(alice, team_id, PERSONAL_QUOTA_BYTES)
+        .unwrap();
+    // Shared disk occupied: 10 GB base + 500 GB covered by Alice.
+    commit_bytes(&engine, StorageOwner::team(team_id), 510 * GB, now);
+    assert_eq!(engine.team_summary(team_id).unwrap().deficit_bytes, 0);
+
+    // Lowering Alice's cap below the covered usage enters deficit mode.
+    engine.update_contribution(alice, team_id, 100 * GB).unwrap();
+    let deficit = engine.team_summary(team_id).unwrap();
+    assert_eq!(deficit.ceiling_bytes, 110 * GB);
+    assert_eq!(deficit.deficit_bytes, 400 * GB);
+    assert_eq!(deficit.available_bytes, 0);
+
+    // New team growth is rejected locally with the deficit cause.
+    let write_err = engine
+        .reserve_upload_at(
+            StorageOwner::team(team_id),
+            Uuid::now_v7(),
+            1 * GB,
+            0,
+            Duration::seconds(60),
+            now,
+        )
+        .expect_err("writes must be blocked while team is in deficit");
+    assert!(matches!(
+        write_err,
+        StorageQuotaError::TeamInDeficit { deficit_bytes: 400_000_000_000, .. }
+    ));
+
+    // No bytes were deleted by the transition.
+    assert_eq!(engine.team_summary(team_id).unwrap().used_bytes, 510 * GB);
+
+    // Unaffected actions keep working: reads, personal writes, paydown.
+    assert_eq!(
+        engine.personal_summary(alice).unwrap().available_bytes,
+        800 * GB
+    );
+    let personal_upload = Uuid::now_v7();
+    engine
+        .reserve_upload_at(
+            StorageOwner::account(alice),
+            personal_upload,
+            1 * GB,
+            0,
+            Duration::seconds(60),
+            now,
+        )
+        .expect("personal writes must keep working in team deficit");
+    engine.release_upload(personal_upload).unwrap();
+    engine
+        .delete_object(StorageOwner::team(team_id), 100 * GB)
+        .expect("paydown must work while team is in deficit");
+    assert_eq!(engine.team_summary(team_id).unwrap().deficit_bytes, 300 * GB);
+
+    // Recovery: restoring the cap clears the deficit and reopens team writes.
+    engine
+        .update_contribution(alice, team_id, PERSONAL_QUOTA_BYTES)
+        .unwrap();
+    let recovered = engine.team_summary(team_id).unwrap();
+    assert_eq!(recovered.deficit_bytes, 0);
+    assert_eq!(recovered.available_bytes, 500 * GB);
+    let team_upload = Uuid::now_v7();
+    engine
+        .reserve_upload_at(
+            StorageOwner::team(team_id),
+            team_upload,
+            1 * GB,
+            0,
+            Duration::seconds(60),
+            now,
+        )
+        .expect("team writes must resume after recovery");
+    engine.release_upload(team_upload).unwrap();
+    assert_eq!(engine.team_summary(team_id).unwrap().used_bytes, 410 * GB);
+
+    engine
+        .verify_invariants()
+        .expect("all invariants must hold across AE15 cap lowering and recovery");
+}
+
 #[test]
 fn transfer_ownership_and_reconciliation_zero_drift() {
     let now = Utc::now();
