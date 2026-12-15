@@ -1,5 +1,7 @@
 -- Platform ownership is configured outside the database. Neither a staff role
 -- nor a command row is an authority to enter the owner area.
+SET LOCAL lock_timeout = '3s';
+
 CREATE TABLE owner_command_previews (
     preview_id UUID PRIMARY KEY,
     actor_account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

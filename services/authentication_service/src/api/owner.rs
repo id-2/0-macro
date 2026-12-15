@@ -1,9 +1,5 @@
 //! A platform owner is a deployment binding, never a permission on a team or staff role.
 //! The browser can only request typed operations on its own audit exports.
-#![allow(
-    clippy::disallowed_methods,
-    reason = "runtime SQL for the additive owner tables; no offline metadata changes"
-)]
 
 #[cfg(test)]
 mod test;
@@ -27,7 +23,12 @@ use rox_auth::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use sqlx::{Acquire, PgConnection, PgPool, Row};
+use sqlx::{Acquire, PgConnection, PgPool};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::time::Instant;
 use uuid::Uuid;
 
 use super::context::ApiContext;
@@ -35,13 +36,16 @@ use crate::service::webauthn::{self, AssertionInput, WebAuthnConfig, WebAuthnErr
 
 pub(super) const CSRF: &str = "x-rox-owner-csrf";
 
-#[derive(Clone)]
+const ANONYMOUS_AUDIT_LIMIT: usize = 8;
+const AUDIT_JOURNAL_LOCK: i64 = i64::from_be_bytes(*b"roxowner");
+
 struct OwnerState {
     db: PgPool,
     jwt: JwtValidationArgs,
     owner: Option<Uuid>,
     passkey_sha256: Option<[u8; 32]>,
     webauthn: WebAuthnConfig,
+    anonymous_audit_slots: Mutex<[Instant; ANONYMOUS_AUDIT_LIMIT]>,
 }
 
 fn configured_owner(value: Option<&str>) -> Option<Uuid> {
@@ -51,6 +55,17 @@ fn configured_owner(value: Option<&str>) -> Option<Uuid> {
 }
 
 impl OwnerState {
+    fn from_env(db: PgPool, jwt: JwtValidationArgs, webauthn: WebAuthnConfig) -> Self {
+        let setting = |key| rox_env_var::optional_read_env_var(key).ok().flatten();
+        Self::new(
+            db,
+            jwt,
+            setting("ROX_OWNER_ACCOUNT_ID").as_deref(),
+            setting("ROX_OWNER_PASSKEY_SHA256").as_deref(),
+            webauthn,
+        )
+    }
+
     fn new(
         db: PgPool,
         jwt: JwtValidationArgs,
@@ -73,7 +88,23 @@ impl OwnerState {
                 (len == digest.len()).then_some(digest)
             }),
             webauthn,
+            anonymous_audit_slots: Mutex::new([Instant::now(); ANONYMOUS_AUDIT_LIMIT]),
         }
+    }
+
+    // Each slot admits one rejection per rolling minute, across all routes and
+    // both mounts. No request-controlled keys or locks across await points.
+    fn admit_anonymous_audit(&self) -> bool {
+        let mut slots = self
+            .anonymous_audit_slots
+            .lock()
+            .expect("anonymous audit budget");
+        let now = Instant::now();
+        let Some(slot) = slots.iter_mut().find(|deadline| **deadline <= now) else {
+            return false;
+        };
+        *slot = now + Duration::from_secs(60);
+        true
     }
 
     fn command_key(&self) -> Result<&[u8; 32], Failure> {
@@ -83,11 +114,9 @@ impl OwnerState {
 
 pub(super) fn router(ctx: &ApiContext, correlation: CorrelationState) -> Router {
     router_with_state(
-        OwnerState::new(
+        OwnerState::from_env(
             ctx.db.clone(),
             ctx.jwt_args.clone(),
-            std::env::var("ROX_OWNER_ACCOUNT_ID").ok().as_deref(),
-            std::env::var("ROX_OWNER_PASSKEY_SHA256").ok().as_deref(),
             WebAuthnConfig::from_env(),
         ),
         correlation,
@@ -117,9 +146,10 @@ impl Endpoint {
 
 fn router_with_state(state: OwnerState, correlation: CorrelationState) -> Router {
     use Endpoint::*;
+    let state = Arc::new(state);
     let route = |method, endpoint| {
         on(method, move |State(s), r| serve(s, endpoint, r)).route_layer(from_fn_with_state(
-            (correlation.clone(), state.db.clone(), endpoint),
+            (correlation.clone(), state.clone(), endpoint),
             audited_attribution,
         ))
     };
@@ -324,7 +354,7 @@ impl DirectSession {
     async fn lock_account(&self, conn: &mut PgConnection) -> Result<Option<Uuid>, Failure> {
         // A stable parent serializes version checks even before the first grant
         // exists. Lock the live identity links until audit and result commit.
-        Ok(sqlx::query_scalar(
+        Ok(sqlx::query_scalar!(
             r#"
             SELECT a.id FROM accounts a
             JOIN account_user_links l ON l.account_id=a.id
@@ -333,9 +363,9 @@ impl DirectSession {
             WHERE l.rox_user_id=$1 AND l.user_profile_id=$2 AND l.is_primary
               AND NOT p."isAgent" AND u.signup_confirmed AND a.status='active'
             FOR UPDATE OF a FOR SHARE OF l,p,u"#,
+            self.subject,
+            self.profile,
         )
-        .bind(self.subject)
-        .bind(&self.profile)
         .fetch_optional(conn)
         .await?)
     }
@@ -381,20 +411,20 @@ impl AuditFilter {
         request_id: Uuid,
     ) -> Result<(Vec<i64>, Option<i64>), Failure> {
         let limit = self.limit.unwrap_or(100);
-        let mut ids = sqlx::query_scalar::<_, i64>(
+        let mut ids = sqlx::query_scalar!(
             "SELECT event_id FROM owner_audit_events WHERE request_id <> $1
              AND ($2::timestamptz IS NULL OR occurred_at >= $2)
              AND ($3::timestamptz IS NULL OR occurred_at < $3)
              AND ($4::text IS NULL OR action = $4)
              AND ($5::bigint IS NULL OR event_id < $5)
              ORDER BY event_id DESC LIMIT $6",
+            request_id,
+            self.from,
+            self.until,
+            self.action.as_deref(),
+            self.before_id,
+            limit + 1,
         )
-        .bind(request_id)
-        .bind(self.from)
-        .bind(self.until)
-        .bind(&self.action)
-        .bind(self.before_id)
-        .bind(limit + 1)
         .fetch_all(conn)
         .await?;
         let next = if ids.len() > limit as usize {
@@ -585,12 +615,38 @@ impl Event {
         phase: &str,
         outcome: &str,
     ) -> Result<(), Failure> {
-        sqlx::query("INSERT INTO owner_audit_events
-            (request_id,actor_account_id,operation,action,target_id,command_id,reason,scope,before_value,after_value,phase,outcome,replay_of)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)")
-            .bind(self.request_id).bind(self.actor).bind(self.operation).bind(self.action).bind(self.target_id).bind(self.command_id)
-            .bind(self.reason.as_ref().and_then(Value::as_str)).bind(&self.scope).bind(&self.before).bind(&self.after)
-            .bind(phase).bind(outcome).bind(self.replay_of).execute(conn).await?;
+        if phase == "attempt" {
+            // Allocate identity values in commit order, including denials with no
+            // account lock. Audit reads and export previews take their snapshot
+            // after this point, so a cursor cannot pass an uncommitted event.
+            sqlx::query!(
+                "SELECT 1 AS locked FROM pg_advisory_xact_lock($1)",
+                AUDIT_JOURNAL_LOCK,
+            )
+            .fetch_one(&mut *conn)
+            .await?;
+        }
+        sqlx::query!(
+            "INSERT INTO owner_audit_events
+             (request_id,actor_account_id,operation,action,target_id,command_id,reason,
+              scope,before_value,after_value,phase,outcome,replay_of)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+            self.request_id,
+            self.actor,
+            self.operation,
+            self.action,
+            self.target_id,
+            self.command_id,
+            self.reason.as_ref().and_then(Value::as_str),
+            self.scope,
+            self.before,
+            self.after,
+            phase,
+            outcome,
+            self.replay_of,
+        )
+        .execute(conn)
+        .await?;
         Ok(())
     }
 }
@@ -600,7 +656,7 @@ impl Event {
 #[derive(Clone, Copy)]
 struct OwnerHandled;
 
-async fn serve(state: OwnerState, endpoint: Endpoint, request: Request) -> Response {
+async fn serve(state: Arc<OwnerState>, endpoint: Endpoint, request: Request) -> Response {
     let mut response = match transact(&state, endpoint, request).await {
         Ok(value) => {
             let mut response = Json(value).into_response();
@@ -618,25 +674,31 @@ async fn serve(state: OwnerState, endpoint: Endpoint, request: Request) -> Respo
     response
 }
 
-async fn record_attribution_rejection(db: &PgPool, endpoint: Endpoint) -> Result<(), Failure> {
-    let mut tx = db.begin().await?;
+async fn record_anonymous_rejection(
+    state: &OwnerState,
+    endpoint: Endpoint,
+    outcome: &str,
+) -> Result<(), Failure> {
+    if !state.admit_anonymous_audit() {
+        return Ok(());
+    }
+    let mut tx = state.db.begin().await?;
     let event = Event::new(endpoint, None, None);
     event.record(&mut tx, "attempt", "started").await?;
-    event
-        .record(&mut tx, "result", "attribution_rejected")
-        .await?;
+    event.record(&mut tx, "result", outcome).await?;
     tx.commit().await?;
     Ok(())
 }
 
 async fn audited_attribution(
-    State((correlation, db, endpoint)): State<(CorrelationState, PgPool, Endpoint)>,
+    State((correlation, state, endpoint)): State<(CorrelationState, Arc<OwnerState>, Endpoint)>,
     request: Request,
     next: Next,
 ) -> Response {
     let mut response = propagate(State(correlation), request, next).await;
     if response.extensions_mut().remove::<OwnerHandled>().is_none()
-        && let Err(failure) = record_attribution_rejection(&db, endpoint).await
+        && let Err(failure) =
+            record_anonymous_rejection(&state, endpoint, "attribution_rejected").await
     {
         response = failure.into_response();
     }
@@ -659,25 +721,24 @@ async fn transact(
     request: Request,
 ) -> Result<Value, Failure> {
     let (mut parts, body) = request.into_parts();
-    let session = direct_session(&mut parts, &state.jwt);
-    // Never wait for the browser's request body with an account locked.
-    let op = match &session {
-        Err(error) => Err(*error),
-        Ok(auth) => match auth.protect(state, endpoint, &parts.headers) {
-            Err(error) => Err(error),
-            Ok(()) => Operation::parse(endpoint, parts, body).await,
-        },
+    let auth = match direct_session(&mut parts, &state.jwt) {
+        Ok(auth) => auth,
+        Err(error) => {
+            record_anonymous_rejection(state, endpoint, error.details().1).await?;
+            return Err(error);
+        }
+    };
+    // Never wait for the browser's request body with an account or journal locked.
+    let op = match auth.protect(state, endpoint, &parts.headers) {
+        Err(error) => Err(error),
+        Ok(()) => Operation::parse(endpoint, parts, body).await,
     };
     let mut tx = state.db.begin().await?;
-    let actor = match &session {
-        Ok(auth) => auth.lock_account(&mut tx).await?,
-        Err(_) => None,
-    };
+    let actor = auth.lock_account(&mut tx).await?;
     let mut event = Event::new(endpoint, actor, op.as_ref().ok());
     event.record(&mut tx, "attempt", "started").await?;
-    let result = match (session, actor, op) {
-        (Err(error), _, _) => Err(error),
-        (Ok(auth), Some(id), op) if Some(id) == state.owner => {
+    let result = match actor {
+        Some(id) if Some(id) == state.owner => {
             if auth.expires_at <= Utc::now().timestamp() {
                 Err(Failure::Unauthorized)
             } else {
@@ -743,18 +804,18 @@ async fn read_events(
     export: bool,
 ) -> Result<Value, Failure> {
     // Use an allowlist: adding an internal column later must not export it.
-    let events = sqlx::query_scalar::<_, Value>(
-        "SELECT jsonb_build_object(
+    let events = sqlx::query_scalar!(
+        r#"SELECT jsonb_build_object(
         'event_id',event_id,'request_id',request_id,'occurred_at',occurred_at,
         'phase',phase,'operation',operation,'action',action,'command_id',command_id,
         'scope',scope,'reason',reason,'outcome',outcome,'before',before_value,
         'after',after_value,'replay_of',replay_of)
         || CASE WHEN $2 THEN '{}'::jsonb ELSE jsonb_build_object(
-            'actor_account_id',actor_account_id,'target_id',target_id) END
-        FROM owner_audit_events WHERE event_id=ANY($1) ORDER BY event_id DESC",
+            'actor_account_id',actor_account_id,'target_id',target_id) END AS "event!"
+        FROM owner_audit_events WHERE event_id=ANY($1) ORDER BY event_id DESC"#,
+        ids,
+        export,
     )
-    .bind(ids)
-    .bind(export)
     .fetch_all(conn)
     .await?;
     Ok(json!({"events":events,"next_before":next}))
@@ -766,20 +827,20 @@ async fn download(
     owner: Uuid,
     id: Uuid,
 ) -> Result<Value, Failure> {
-    let (ids, next) = sqlx::query_as::<_, (Vec<i64>, Option<i64>)>(
+    let export = sqlx::query!(
         "UPDATE owner_command_outbox o SET delivered_at=COALESCE(delivered_at,clock_timestamp())
          FROM owner_commands c WHERE o.command_id=c.command_id AND c.command_id=$1
            AND c.actor_account_id=$2 AND c.session_fingerprint=$3 AND c.action='issue_audit_export'
            AND o.cancelled_at IS NULL AND o.expires_at>clock_timestamp()
          RETURNING o.event_ids,o.next_before",
+        id,
+        owner,
+        auth.fingerprint.as_slice(),
     )
-    .bind(id)
-    .bind(owner)
-    .bind(auth.fingerprint.as_slice())
     .fetch_optional(&mut *conn)
     .await?
     .ok_or(Failure::Forbidden)?;
-    read_events(conn, &ids, next, true).await
+    read_events(conn, &export.event_ids, export.next_before, true).await
 }
 
 // The configured owner is the only platform authority. A grant can be withdrawn
@@ -794,15 +855,15 @@ async fn target_version(
         Action::RevokeOwner { account_id } if account_id == owner => Err(Failure::LastOwner),
         Action::RevokeOwner { .. } => Err(Failure::Forbidden),
         Action::IssueAuditExport { .. } => Ok(0),
-        Action::RevokeExport { export_id } => sqlx::query_scalar(
+        Action::RevokeExport { export_id } => sqlx::query_scalar!(
             "SELECT c.generation FROM owner_commands c
                 JOIN owner_command_outbox o ON o.command_id=c.command_id
                 WHERE c.command_id=$1 AND c.actor_account_id=$2 AND c.action='issue_audit_export'
                   AND o.cancelled_at IS NULL AND o.expires_at>clock_timestamp()
                 FOR UPDATE OF o",
+            export_id,
+            owner,
         )
-        .bind(export_id)
-        .bind(owner)
         .fetch_optional(conn)
         .await?
         .ok_or(Failure::Conflict),
@@ -823,22 +884,22 @@ async fn preview(
     event: &mut Event,
 ) -> Result<Value, Failure> {
     let version = target_version(conn, owner, command).await?;
-    if sqlx::query_scalar::<_, bool>(
-        "SELECT EXISTS(SELECT 1 FROM owner_commands WHERE command_id=$1)",
+    if sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM owner_commands WHERE command_id=$1) AS "present!""#,
+        command.command_id,
     )
-    .bind(command.command_id)
     .fetch_one(&mut *conn)
     .await?
     {
         return Err(Failure::Conflict);
     }
-    let credentials = sqlx::query_scalar::<_, Vec<u8>>(
+    let credentials = sqlx::query_scalar!(
         "SELECT credential_id FROM webauthn_credentials
          WHERE account_id=$1 AND revoked_at IS NULL AND sha256(public_key_cose)=$2
          FOR SHARE",
+        owner,
+        state.command_key()?.as_slice(),
     )
-    .bind(owner)
-    .bind(state.command_key()?.as_slice())
     .fetch_all(&mut *conn)
     .await?;
     if credentials.is_empty() {
@@ -856,16 +917,31 @@ async fn preview(
     };
     let preview_id = Uuid::now_v7();
     let challenge = webauthn::generate_challenge_b64();
-    sqlx::query("DELETE FROM owner_command_previews WHERE expires_at<=clock_timestamp()")
+    sqlx::query!("DELETE FROM owner_command_previews WHERE expires_at<=clock_timestamp()")
         .execute(&mut *conn)
         .await?;
-    let expires_at=sqlx::query_scalar::<_,DateTime<Utc>>("INSERT INTO owner_command_previews
-        (preview_id,actor_account_id,command_id,session_fingerprint,command_fingerprint,target_version,challenge,event_ids,next_before,expires_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,LEAST(to_timestamp($10::bigint),clock_timestamp()+$11::bigint*interval '1 second'))
-        RETURNING expires_at")
-        .bind(preview_id).bind(owner).bind(command.command_id).bind(auth.fingerprint.as_slice())
-        .bind(command.fingerprint()?.as_slice()).bind(version).bind(&challenge).bind(&ids).bind(next)
-        .bind(auth.expires_at).bind(webauthn::CHALLENGE_TTL_SECONDS).fetch_one(conn).await?;
+    let digest = command.fingerprint()?;
+    let expires_at = sqlx::query_scalar!(
+        "INSERT INTO owner_command_previews
+         (preview_id,actor_account_id,command_id,session_fingerprint,command_fingerprint,
+          target_version,challenge,event_ids,next_before,expires_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,
+                 LEAST(to_timestamp($10::bigint),clock_timestamp()+$11::bigint*interval '1 second'))
+         RETURNING expires_at",
+        preview_id,
+        owner,
+        command.command_id,
+        auth.fingerprint.as_slice(),
+        digest.as_slice(),
+        version,
+        challenge,
+        ids.as_slice(),
+        next,
+        auth.expires_at,
+        webauthn::CHALLENGE_TTL_SECONDS,
+    )
+    .fetch_one(conn)
+    .await?;
     effects(event, version, ids.len());
     Ok(
         json!({"preview_id":preview_id,"command":command,"version":version,"challenge":challenge,
@@ -893,45 +969,42 @@ async fn execute(
     let command = &proof.command;
     let digest = command.fingerprint()?;
     let (action, target) = command.target();
-    let previous = sqlx::query(
+    let previous = sqlx::query!(
         "SELECT request_id,actor_account_id,session_fingerprint,command_fingerprint,preview_id,generation
-        FROM owner_commands WHERE command_id=$1",
+         FROM owner_commands WHERE command_id=$1",
+        command.command_id,
     )
-    .bind(command.command_id)
     .fetch_optional(&mut *conn)
     .await?;
     if let Some(row) = previous {
-        if row.try_get::<Uuid, _>("actor_account_id")? != owner
-            || row.try_get::<Vec<u8>, _>("session_fingerprint")? != auth.fingerprint
-        {
+        if row.actor_account_id != owner || row.session_fingerprint != auth.fingerprint {
             return Err(Failure::Forbidden);
         }
-        let generation: i64 = row.try_get("generation")?;
-        if row.try_get::<Vec<u8>, _>("command_fingerprint")? != digest
-            || generation - 1 != proof.version
-            || row.try_get::<Uuid, _>("preview_id")? != proof.preview_id
+        if row.command_fingerprint != digest
+            || row.generation - 1 != proof.version
+            || row.preview_id != proof.preview_id
         {
             return Err(Failure::Conflict);
         }
-        event.replay_of = Some(row.try_get("request_id")?);
-        return Ok(receipt(command.command_id, target, generation));
+        event.replay_of = Some(row.request_id);
+        return Ok(receipt(command.command_id, target, row.generation));
     }
     let version = target_version(conn, owner, command).await?;
-    let row = sqlx::query(
+    let row = sqlx::query!(
         "SELECT command_id,command_fingerprint,target_version,challenge,event_ids,next_before
-        FROM owner_command_previews WHERE preview_id=$1 AND actor_account_id=$2
-        AND session_fingerprint=$3 AND expires_at>clock_timestamp() FOR UPDATE",
+         FROM owner_command_previews WHERE preview_id=$1 AND actor_account_id=$2
+         AND session_fingerprint=$3 AND expires_at>clock_timestamp() FOR UPDATE",
+        proof.preview_id,
+        owner,
+        auth.fingerprint.as_slice(),
     )
-    .bind(proof.preview_id)
-    .bind(owner)
-    .bind(auth.fingerprint.as_slice())
     .fetch_optional(&mut *conn)
     .await?
     .ok_or(Failure::Forbidden)?;
     if proof.version != version
-        || row.try_get::<i64, _>("target_version")? != version
-        || row.try_get::<Uuid, _>("command_id")? != command.command_id
-        || row.try_get::<Vec<u8>, _>("command_fingerprint")? != digest
+        || row.target_version != version
+        || row.command_id != command.command_id
+        || row.command_fingerprint != digest
     {
         return Err(Failure::Conflict);
     }
@@ -939,7 +1012,7 @@ async fn execute(
         conn,
         &state.webauthn,
         &credential,
-        row.try_get("challenge")?,
+        &row.challenge,
         &AssertionInput {
             credential_id: &assertion.credential_id,
             client_data_json: &assertion.client_data_json,
@@ -948,46 +1021,65 @@ async fn execute(
         },
     )
     .await?;
-    let consumed = sqlx::query(
+    let consumed = sqlx::query!(
         "DELETE FROM owner_command_previews WHERE preview_id=$1 AND expires_at>clock_timestamp()",
+        proof.preview_id,
     )
-    .bind(proof.preview_id)
     .execute(&mut *conn)
     .await?;
     if consumed.rows_affected() != 1 {
         return Err(Failure::Forbidden);
     }
     let generation = version + 1;
-    let inserted=sqlx::query("INSERT INTO owner_commands
-        (command_id,request_id,preview_id,actor_account_id,action,target_id,generation,session_fingerprint,command_fingerprint)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING")
-        .bind(command.command_id).bind(event.request_id).bind(proof.preview_id).bind(owner).bind(action).bind(target)
-        .bind(generation).bind(auth.fingerprint.as_slice()).bind(digest.as_slice()).execute(&mut *conn).await?;
+    let inserted = sqlx::query!(
+        "INSERT INTO owner_commands
+         (command_id,request_id,preview_id,actor_account_id,action,target_id,generation,
+          session_fingerprint,command_fingerprint)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING",
+        command.command_id,
+        event.request_id,
+        proof.preview_id,
+        owner,
+        action,
+        target,
+        generation,
+        auth.fingerprint.as_slice(),
+        digest.as_slice(),
+    )
+    .execute(&mut *conn)
+    .await?;
     if inserted.rows_affected() != 1 {
         return Err(Failure::Conflict);
     }
     let revoke = matches!(command.action, Action::RevokeExport { .. });
     if revoke {
-        let cancelled = sqlx::query(
+        let cancelled = sqlx::query!(
             "UPDATE owner_command_outbox SET cancelled_at=clock_timestamp()
-            WHERE command_id=$1 AND cancelled_at IS NULL AND expires_at>clock_timestamp()",
+             WHERE command_id=$1 AND cancelled_at IS NULL AND expires_at>clock_timestamp()",
+            target,
         )
-        .bind(target)
         .execute(&mut *conn)
         .await?;
         if cancelled.rows_affected() != 1 {
             return Err(Failure::Conflict);
         }
     }
-    let ids: Vec<i64> = row.try_get("event_ids")?;
     // Withdrawal is local and synchronous. An issue is delivered only when
     // pulled by the still-authorized owner from the same session.
-    sqlx::query("INSERT INTO owner_command_outbox (command_id,event_ids,next_before,expires_at,delivered_at)
-        VALUES ($1,$2,$3,CASE WHEN NOT $4 THEN LEAST(to_timestamp($5::bigint),clock_timestamp()+interval '5 minutes') END,
-            CASE WHEN $4 THEN clock_timestamp() END)")
-        .bind(command.command_id).bind(&ids).bind(row.try_get::<Option<i64>,_>("next_before")?).bind(revoke)
-        .bind(auth.expires_at).execute(conn).await?;
-    effects(event, version, ids.len());
+    sqlx::query!(
+        "INSERT INTO owner_command_outbox (command_id,event_ids,next_before,expires_at,delivered_at)
+         VALUES ($1,$2,$3,
+                 CASE WHEN NOT $4 THEN LEAST(to_timestamp($5::bigint),clock_timestamp()+interval '5 minutes') END,
+                 CASE WHEN $4 THEN clock_timestamp() END)",
+        command.command_id,
+        row.event_ids.as_slice(),
+        row.next_before,
+        revoke,
+        auth.expires_at,
+    )
+    .execute(conn)
+    .await?;
+    effects(event, version, row.event_ids.len());
     Ok(receipt(command.command_id, target, generation))
 }
 

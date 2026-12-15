@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT credential_id FROM webauthn_credentials\n         WHERE account_id=$1 AND revoked_at IS NULL AND sha256(public_key_cose)=$2\n         FOR SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "credential_id",
+        "type_info": "Bytea"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "60e5cf17aa3443ccd6d0b563845feab1bf0a0b187b55108259935010808bf0e8"
+}

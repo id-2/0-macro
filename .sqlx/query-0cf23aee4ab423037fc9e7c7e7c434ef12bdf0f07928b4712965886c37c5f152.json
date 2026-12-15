@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.generation FROM owner_commands c\n                JOIN owner_command_outbox o ON o.command_id=c.command_id\n                WHERE c.command_id=$1 AND c.actor_account_id=$2 AND c.action='issue_audit_export'\n                  AND o.cancelled_at IS NULL AND o.expires_at>clock_timestamp()\n                FOR UPDATE OF o",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "generation",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0cf23aee4ab423037fc9e7c7e7c434ef12bdf0f07928b4712965886c37c5f152"
+}

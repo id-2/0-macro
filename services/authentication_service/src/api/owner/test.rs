@@ -46,22 +46,42 @@ impl Person {
     async fn create(db: &PgPool) -> Self {
         let user = Self::new();
         let email = user.profile.strip_prefix("macro|").unwrap();
-        sqlx::query("INSERT INTO rox_user (id,username,email,stripe_customer_id,signup_confirmed) VALUES ($1,$2,$2,$3,true)")
-            .bind(user.subject).bind(email).bind(user.subject.to_string()).execute(db).await.unwrap();
-        sqlx::query(r#"INSERT INTO "User" (id,email,rox_user_id) VALUES ($1,$2,$3)"#)
-            .bind(&user.profile)
-            .bind(email)
-            .bind(user.subject)
-            .execute(db)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO accounts(id,status) VALUES ($1,'active')")
-            .bind(user.account)
-            .execute(db)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary) VALUES ($1,$2,$3,true)")
-            .bind(user.account).bind(&user.profile).bind(user.subject).execute(db).await.unwrap();
+        sqlx::query!(
+            "INSERT INTO rox_user (id,username,email,stripe_customer_id,signup_confirmed)
+             VALUES ($1,$2,$2,$3,true)",
+            user.subject,
+            email,
+            user.subject.to_string(),
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        sqlx::query!(
+            r#"INSERT INTO "User" (id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+            user.profile,
+            email,
+            user.subject,
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "INSERT INTO accounts(id,status) VALUES ($1,'active')",
+            user.account
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary)
+             VALUES ($1,$2,$3,true)",
+            user.account,
+            user.profile,
+            user.subject,
+        )
+        .execute(db)
+        .await
+        .unwrap();
         user
     }
 }
@@ -177,24 +197,28 @@ async fn only_configured_active_human_can_read_or_start_an_action(db: PgPool) {
     let staff = Person::create(&db).await;
     let admin = Person::create(&db).await;
     let member = Person::create(&db).await;
-    sqlx::query("INSERT INTO staff_roles(account_id,role) VALUES ($1,'admin')")
-        .bind(staff.account)
-        .execute(&db)
-        .await
-        .unwrap();
-    let team = Uuid::now_v7();
-    sqlx::query("INSERT INTO team (id,name,owner_id,slug) VALUES ($1,'Test team',$2,'OWNER_TEST')")
-        .bind(team)
-        .bind(&staff.profile)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query(
-        "INSERT INTO team_user(user_id,team_id,team_role) VALUES ($1,$2,'admin'),($3,$2,'member')",
+    sqlx::query!(
+        "INSERT INTO staff_roles(account_id,role) VALUES ($1,'admin')",
+        staff.account,
     )
-    .bind(&admin.profile)
-    .bind(team)
-    .bind(&member.profile)
+    .execute(&db)
+    .await
+    .unwrap();
+    let team = Uuid::now_v7();
+    sqlx::query!(
+        "INSERT INTO team (id,name,owner_id,slug) VALUES ($1,'Test team',$2,'OWNER_TEST')",
+        team,
+        staff.profile,
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "INSERT INTO team_user(user_id,team_id,team_role) VALUES ($1,$2,'admin'),($3,$2,'member')",
+        admin.profile,
+        team,
+        member.profile,
+    )
     .execute(&db)
     .await
     .unwrap();
@@ -261,29 +285,35 @@ async fn only_configured_active_human_can_read_or_start_an_action(db: PgPool) {
     );
     assert!(!audit.to_string().contains("@example.com"));
     assert!(!audit.to_string().contains(&token));
-    sqlx::query(r#"UPDATE "User" SET "isAgent"=true WHERE id=$1"#)
-        .bind(&owner.profile)
-        .execute(&db)
-        .await
-        .unwrap();
+    sqlx::query!(
+        r#"UPDATE "User" SET "isAgent"=true WHERE id=$1"#,
+        owner.profile
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     send(
         &routes,
         request(SESSION, &token, None),
         StatusCode::FORBIDDEN,
     )
     .await;
-    sqlx::query(r#"UPDATE "User" SET "isAgent"=false WHERE id=$1"#)
-        .bind(&owner.profile)
+    sqlx::query!(
+        r#"UPDATE "User" SET "isAgent"=false WHERE id=$1"#,
+        owner.profile
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    for status in ["pending", "closed", "suspended"] {
+        sqlx::query!(
+            "UPDATE accounts SET status=$1 WHERE id=$2",
+            status,
+            owner.account
+        )
         .execute(&db)
         .await
         .unwrap();
-    for status in ["pending", "closed", "suspended"] {
-        sqlx::query("UPDATE accounts SET status=$1 WHERE id=$2")
-            .bind(status)
-            .bind(owner.account)
-            .execute(&db)
-            .await
-            .unwrap();
         send(
             &routes,
             request(SESSION, &token, None),
@@ -291,16 +321,20 @@ async fn only_configured_active_human_can_read_or_start_an_action(db: PgPool) {
         )
         .await;
     }
-    sqlx::query("UPDATE accounts SET status='active' WHERE id=$1")
-        .bind(owner.account)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query("DELETE FROM account_user_links WHERE account_id=$1")
-        .bind(owner.account)
-        .execute(&db)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "UPDATE accounts SET status='active' WHERE id=$1",
+        owner.account
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "DELETE FROM account_user_links WHERE account_id=$1",
+        owner.account
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     send(
         &routes,
         request(SESSION, &token, None),
@@ -308,11 +342,13 @@ async fn only_configured_active_human_can_read_or_start_an_action(db: PgPool) {
     )
     .await;
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM account_user_links WHERE account_id=$1")
-            .bind(owner.account)
-            .fetch_one(&db)
-            .await
-            .unwrap(),
+        sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM account_user_links WHERE account_id=$1"#,
+            owner.account,
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap(),
         0
     );
 }
@@ -335,8 +371,8 @@ async fn attribution_rejections_and_handler_decisions_are_audited_once_on_both_m
         send(&c.routes, delegated, StatusCode::FORBIDDEN).await;
         send(&c.routes, request(&path, &c.token, None), StatusCode::OK).await;
     }
-    let events = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(e) FROM owner_audit_events e ORDER BY event_id",
+    let events = sqlx::query_scalar!(
+        r#"SELECT to_jsonb(e) AS "event!" FROM owner_audit_events e ORDER BY event_id"#,
     )
     .fetch_all(&db)
     .await
@@ -370,6 +406,126 @@ async fn attribution_rejections_and_handler_decisions_are_audited_once_on_both_m
     }
 }
 
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn anonymous_and_attribution_denials_share_a_bound_without_silencing_sessions(db: PgPool) {
+    let c = Client::new(&db).await;
+    let other = Person::create(&db).await;
+    let anonymous = || {
+        HttpRequest::builder()
+            .uri("/owner/audit")
+            .body(Body::empty())
+            .unwrap()
+    };
+    let conflict = || {
+        let mut req = request("/auth/owner/session", CANARY, None);
+        req.headers_mut()
+            .insert("x-macro-user-api-key", HeaderValue::from_static(CANARY));
+        req
+    };
+
+    let mut expected = vec!["started", "allowed"]; // Client::new
+    for i in 0..ANONYMOUS_AUDIT_LIMIT + 2 {
+        let outcome = if i % 2 == 0 {
+            send(&c.routes, anonymous(), StatusCode::UNAUTHORIZED).await;
+            "unauthorized"
+        } else {
+            send(&c.routes, conflict(), StatusCode::BAD_REQUEST).await;
+            "attribution_rejected"
+        };
+        if i < ANONYMOUS_AUDIT_LIMIT {
+            expected.extend(["started", outcome]);
+        }
+    }
+    send(
+        &c.routes,
+        request(SESSION, &other.token(json!({})), None),
+        StatusCode::FORBIDDEN,
+    )
+    .await;
+    send(&c.routes, request(SESSION, &c.token, None), StatusCode::OK).await;
+    expected.extend(["started", "forbidden", "started", "allowed"]);
+    let outcomes = sqlx::query_scalar!("SELECT outcome FROM owner_audit_events ORDER BY event_id")
+        .fetch_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(outcomes, expected);
+
+    // Over-budget rejections must not need a database connection at all.
+    db.close().await;
+    send(&c.routes, anonymous(), StatusCode::UNAUTHORIZED).await;
+    send(&c.routes, conflict(), StatusCode::BAD_REQUEST).await;
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn audit_pagination_waits_for_pending_events_and_excludes_newer_writes(db: PgPool) {
+    use tokio::time::{Duration, sleep, timeout};
+
+    let c = Client::new(&db).await;
+    let mut writer = db.begin().await.unwrap();
+    let pending = Event::new(Endpoint::Session, None, None);
+    assert!(
+        pending
+            .record(&mut writer, "attempt", "started")
+            .await
+            .is_ok()
+    );
+    assert!(
+        pending
+            .record(&mut writer, "result", "unauthorized")
+            .await
+            .is_ok()
+    );
+    let expected =
+        sqlx::query_scalar!("SELECT event_id FROM owner_audit_events ORDER BY event_id DESC")
+            .fetch_all(&mut *writer)
+            .await
+            .unwrap();
+
+    let first = send(
+        &c.routes,
+        request("/owner/audit?limit=2", &c.token, None),
+        StatusCode::OK,
+    );
+    tokio::pin!(first);
+    // Release the writer only once PostgreSQL sees the reader blocked on it.
+    let reader_blocked = async {
+        while !sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                SELECT 1 FROM pg_locks
+                WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+            ) AS "blocked!""#,
+        )
+        .fetch_one(&mut *writer)
+        .await
+        .unwrap()
+        {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::select! {
+        _ = &mut first => panic!("audit cursor advanced past an uncommitted event"),
+        result = timeout(Duration::from_secs(5), reader_blocked) => result.expect("reader did not wait for the writer"),
+    }
+    writer.commit().await.unwrap();
+    let first = first.await;
+    assert_eq!(first["next_before"], expected[1]);
+
+    send(&c.routes, request(SESSION, &c.token, None), StatusCode::OK).await;
+    let path = format!(
+        "/auth/owner/audit?limit=2&before_id={}",
+        first["next_before"]
+    );
+    let second = send(&c.routes, request(&path, &c.token, None), StatusCode::OK).await;
+    assert_eq!(second["next_before"], Value::Null);
+    for (page, ids) in [(&first, &expected[..2]), (&second, &expected[2..])] {
+        let events = page["events"].as_array().unwrap();
+        assert_eq!(events.len(), ids.len());
+        for (event, &id) in events.iter().zip(ids) {
+            assert_eq!(event["event_id"], id);
+        }
+    }
+}
+
 async fn enroll(db: &PgPool, account: Uuid, credential: Uuid, key: &SigningKey) -> String {
     // ES256 COSE_Key with the uncompressed affine X/Y coordinates.
     let point = key.verifying_key().to_encoded_point(false);
@@ -378,8 +534,17 @@ async fn enroll(db: &PgPool, account: Uuid, credential: Uuid, key: &SigningKey) 
     cose.extend([0x22, 0x58, 32]);
     cose.extend_from_slice(point.y().unwrap());
     let pin = URL_SAFE_NO_PAD.encode(Sha256::digest(&cose));
-    sqlx::query("INSERT INTO webauthn_credentials(id,account_id,credential_id,public_key_cose) VALUES ($1,$2,$3,$4)")
-        .bind(Uuid::now_v7()).bind(account).bind(credential.as_bytes().as_slice()).bind(cose).execute(db).await.unwrap();
+    sqlx::query!(
+        "INSERT INTO webauthn_credentials(id,account_id,credential_id,public_key_cose)
+         VALUES ($1,$2,$3,$4)",
+        Uuid::now_v7(),
+        account,
+        credential.as_bytes().as_slice(),
+        cose.as_slice(),
+    )
+    .execute(db)
+    .await
+    .unwrap();
     pin
 }
 
@@ -442,6 +607,20 @@ impl Client {
     }
 }
 
+async fn command_count(db: &PgPool) -> i64 {
+    sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM owner_commands"#)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn outbox_count(db: &PgPool) -> i64 {
+    sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM owner_command_outbox"#)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
 fn export() -> Value {
     json!({"command_id":Uuid::now_v7(),"reason":"security_review","action":{"kind":"issue_audit_export", "filter":{ "action":"session" }}})
 }
@@ -476,13 +655,7 @@ async fn enrolling_a_login_passkey_does_not_grant_owner_command_authority(db: Pg
         send(&routes, c.post(PREVIEW, &cmd), StatusCode::FORBIDDEN).await;
         send(&routes, c.post(EXECUTE, &trusted), StatusCode::FORBIDDEN).await;
     }
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_commands")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
+    assert_eq!(command_count(&db).await, 0);
     send(&c.routes, c.post(EXECUTE, &trusted), StatusCode::OK).await;
     send(
         &c.routes,
@@ -492,10 +665,10 @@ async fn enrolling_a_login_passkey_does_not_grant_owner_command_authority(db: Pg
     .await;
 
     // Keep the ordinary login passkey active while revoking just the trusted one.
-    sqlx::query(
+    sqlx::query!(
         "UPDATE webauthn_credentials SET revoked_at=clock_timestamp() WHERE credential_id=$1",
+        c.owner.subject.as_bytes().as_slice(),
     )
-    .bind(c.owner.subject.as_bytes().as_slice())
     .execute(&db)
     .await
     .unwrap();
@@ -524,13 +697,7 @@ async fn execute_checks_origin_and_csrf_before_consuming_a_valid_confirmation(db
         )
         .await;
     }
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_commands")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
+    assert_eq!(command_count(&db).await, 0);
     send(&c.routes, c.post(EXECUTE, &signed), StatusCode::OK).await;
 }
 
@@ -600,25 +767,19 @@ async fn origin_csrf_and_fresh_verified_passkey_bind_the_specific_preview(db: Pg
         StatusCode::FORBIDDEN,
     )
     .await;
-    sqlx::query(
+    sqlx::query!(
         "UPDATE owner_command_previews SET expires_at=clock_timestamp()-interval '1 second'",
     )
     .execute(&db)
     .await
     .unwrap();
     send(&c.routes, c.post(EXECUTE, &signed), StatusCode::FORBIDDEN).await;
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_commands")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
+    assert_eq!(command_count(&db).await, 0);
     assert!(
-        !sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(SELECT 1 FROM owner_audit_events e WHERE to_jsonb(e)::text LIKE $1)"
+        !sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM owner_audit_events e WHERE to_jsonb(e)::text LIKE $1) AS "leaked!""#,
+            format!("%{CANARY}%"),
         )
-        .bind(format!("%{CANARY}%"))
         .fetch_one(&db)
         .await
         .unwrap()
@@ -637,16 +798,11 @@ async fn concurrent_execution_and_replay_do_not_issue_twice_or_grant_stale_expor
     assert_eq!(a, b);
     let id = &issue["command_id"];
     assert_eq!(a["target_id"], *id);
+    assert_eq!(outbox_count(&db).await, 1);
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_command_outbox")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        1
-    );
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM owner_audit_events WHERE replay_of IS NOT NULL AND phase='result'"
+        sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM owner_audit_events
+               WHERE replay_of IS NOT NULL AND phase='result'"#
         )
         .fetch_one(&db)
         .await
@@ -697,13 +853,7 @@ async fn concurrent_execution_and_replay_do_not_issue_twice_or_grant_stale_expor
         StatusCode::FORBIDDEN,
     )
     .await;
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_commands")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        2
-    );
+    assert_eq!(command_count(&db).await, 2);
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
@@ -720,8 +870,10 @@ async fn export_pins_reviewed_rows_and_checks_the_live_grant_on_every_download(d
         receipt["target_id"].as_str().unwrap()
     );
     let delivered = || {
-        sqlx::query_scalar::<_, bool>("SELECT delivered_at IS NOT NULL FROM owner_command_outbox")
-            .fetch_one(&db)
+        sqlx::query_scalar!(
+            r#"SELECT delivered_at IS NOT NULL AS "delivered!" FROM owner_command_outbox"#
+        )
+        .fetch_one(&db)
     };
     let mut head = request(&path, &c.token, None);
     *head.method_mut() = axum::http::Method::HEAD;
@@ -760,26 +912,32 @@ async fn export_pins_reviewed_rows_and_checks_the_live_grant_on_every_download(d
             .iter()
             .all(|row| row["event_id"] != page["next_before"])
     );
-    sqlx::query("UPDATE accounts SET status='suspended' WHERE id=$1")
-        .bind(c.owner.account)
-        .execute(&db)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "UPDATE accounts SET status='suspended' WHERE id=$1",
+        c.owner.account
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     send(
         &c.routes,
         request(&path, &c.token, None),
         StatusCode::FORBIDDEN,
     )
     .await;
-    sqlx::query("UPDATE accounts SET status='active' WHERE id=$1")
-        .bind(c.owner.account)
-        .execute(&db)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE owner_command_outbox SET expires_at=clock_timestamp()-interval '1 second'")
-        .execute(&db)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "UPDATE accounts SET status='active' WHERE id=$1",
+        c.owner.account
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "UPDATE owner_command_outbox SET expires_at=clock_timestamp()-interval '1 second'"
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     send(
         &c.routes,
         request(&path, &c.token, None),
@@ -805,26 +963,16 @@ async fn signed_challenge_cannot_be_moved_between_previews_or_used_after_key_rev
     let mut second = c.confirm(&command, true).await;
     second["assertion"] = signed["assertion"].clone();
     send(&c.routes, c.post(EXECUTE, &second), StatusCode::FORBIDDEN).await;
-    sqlx::query("UPDATE webauthn_credentials SET revoked_at=clock_timestamp() WHERE account_id=$1")
-        .bind(c.owner.account)
-        .execute(&db)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "UPDATE webauthn_credentials SET revoked_at=clock_timestamp() WHERE account_id=$1",
+        c.owner.account,
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     send(&c.routes, c.post(EXECUTE, &signed), StatusCode::FORBIDDEN).await;
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_commands")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_command_outbox")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
+    assert_eq!(command_count(&db).await, 0);
+    assert_eq!(outbox_count(&db).await, 0);
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
@@ -839,65 +987,64 @@ async fn racing_attempts_cannot_remove_the_platform_owner(db: PgPool) {
     assert_eq!(b, a);
     send(&c.routes, request(SESSION, &c.token, None), StatusCode::OK).await;
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_command_previews")
+        sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM owner_command_previews"#)
             .fetch_one(&db)
             .await
             .unwrap(),
         0
     );
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_commands")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
+    assert_eq!(command_count(&db).await, 0);
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn failed_result_audit_rolls_back_command_delivery_and_passkey_consumption(db: PgPool) {
     let c = Client::new(&db).await;
     let signed = c.confirm(&export(), true).await;
-    sqlx::query("ALTER TABLE owner_audit_events ADD CONSTRAINT reject_execute_result CHECK (NOT (phase='result' AND action='issue_audit_export' AND outcome='applied')) NOT VALID").execute(&db).await.unwrap();
+    // Inject a write failure only in this test database.
+    sqlx::raw_sql(
+        "ALTER TABLE owner_audit_events ADD CONSTRAINT reject_execute_result
+         CHECK (NOT (phase='result' AND action='issue_audit_export' AND outcome='applied')) NOT VALID",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     send(
         &c.routes,
         c.post(EXECUTE, &signed),
         StatusCode::SERVICE_UNAVAILABLE,
     )
     .await;
+    assert_eq!(outbox_count(&db).await, 0);
+    assert_eq!(command_count(&db).await, 0);
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_command_outbox")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_commands")
-            .fetch_one(&db)
-            .await
-            .unwrap(),
-        0
-    );
-    assert_eq!(
-        sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM webauthn_credentials WHERE last_used_at IS NOT NULL"
+        sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM webauthn_credentials WHERE last_used_at IS NOT NULL"#
         )
         .fetch_one(&db)
         .await
         .unwrap(),
         0
     );
-    sqlx::query("ALTER TABLE owner_audit_events DROP CONSTRAINT reject_execute_result")
+    sqlx::raw_sql("ALTER TABLE owner_audit_events DROP CONSTRAINT reject_execute_result")
         .execute(&db)
         .await
         .unwrap();
     send(&c.routes, c.post(EXECUTE, &signed), StatusCode::OK).await;
-    for sql in [
-        "DELETE FROM owner_audit_events",
-        "UPDATE owner_audit_events SET outcome='changed'",
-        "TRUNCATE owner_audit_events",
+    for result in [
+        sqlx::query!("DELETE FROM owner_audit_events")
+            .execute(&db)
+            .await,
+        sqlx::query!("UPDATE owner_audit_events SET outcome='changed'")
+            .execute(&db)
+            .await,
+        sqlx::query!("TRUNCATE owner_audit_events")
+            .execute(&db)
+            .await,
     ] {
-        assert!(sqlx::query(sql).execute(&db).await.is_err());
+        let err = result.unwrap_err();
+        assert_eq!(
+            err.as_database_error().unwrap().code().as_deref(),
+            Some("42501")
+        );
     }
 }
