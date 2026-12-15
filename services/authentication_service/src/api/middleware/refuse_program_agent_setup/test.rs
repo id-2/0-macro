@@ -32,14 +32,17 @@ fn router() -> Router {
         .acquire_timeout(std::time::Duration::from_millis(200))
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
+    let jwt_args = JwtValidationArgs::testing_macro_token("fixture", PUBLIC);
     let authorization = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
-        RoxAuthJwtValidator::new(JwtValidationArgs::testing_macro_token("fixture", PUBLIC)),
+        RoxAuthJwtValidator::new(jwt_args.clone()),
         InternalAuthConfig {
             api_key: "test-internal-key".to_owned(),
             default_user_id: None,
         },
         rox_authorization_core::ports::NoBotAuthorizer,
-        PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db)),
+        PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
+        jwt_args,
+        db,
     )));
     Router::new()
         .route("/user/agent_setup", post(|| async { StatusCode::OK }))

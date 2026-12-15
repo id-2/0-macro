@@ -354,6 +354,8 @@ async fn run_server() -> anyhow::Result<()> {
         },
         rox_authorization_core::ports::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
+        jwt_args.clone(),
+        db.clone(),
     )));
 
     let redis_client = redis::Client::open(config.redis_uri.to_string().as_str())
