@@ -4,10 +4,24 @@ import type { capabilityIndex } from './capabilities';
 
 type Index = ReturnType<typeof capabilityIndex>;
 type Operation = Index['operations'][number];
+export type EffectDefinition = {
+  file: string;
+  sha256: string;
+  calls: readonly string[];
+  requests: readonly { key: string }[];
+  boundaries: readonly { expression: string }[];
+};
+export type EffectGraph = {
+  definitions: Readonly<Record<string, EffectDefinition>>;
+  missingRoutes: readonly string[];
+};
 
 // Number nodes by traversal order. Shared helpers and cycles stay explicit,
 // while unrelated edits that shift file offsets do not invalidate a review.
-function fingerprint(operation: Operation, definitions: Index['definitions']) {
+function fingerprint(
+  operation: Operation,
+  definitions: EffectGraph['definitions']
+) {
   const ids = new Map([[operation.definition, 0]]);
   const graph = [];
   for (const id of ids.keys()) {
@@ -402,10 +416,7 @@ for (const [name, kind, fingerprint] of reviewedReads) {
   REVIEWS.set(name, { fingerprint, effects: [effect] });
 }
 
-export function describeOperation(
-  index: Pick<Index, 'definitions' | 'missingRoutes'>,
-  operation: Operation
-) {
+export function describeOperation(index: EffectGraph, operation: Operation) {
   const { name, group, hint, routeKeys, annotations, groupDifferences } =
     operation;
   const hash = fingerprint(operation, index.definitions);

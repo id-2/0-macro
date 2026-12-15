@@ -121,9 +121,23 @@ export type BrokerScope = {
   granted: () => ReadonlySet<Capability>;
 };
 
-function readMethodPolicy(
-  policy: MethodPolicy | ReadonlySet<Right>
-): MethodPolicy | undefined {
+function isDataMethod(name: unknown): name is DataMethod {
+  return typeof name === 'string' && Object.hasOwn(DATA_CAPABILITIES, name);
+}
+
+function policyRights(method: DataMethod): [Capability, ...Capability[]] {
+  const rights: [Capability, ...Capability[]] = [DATA_CAPABILITIES[method]];
+  if (method === 'sessions.fork') rights.push('sessions.read');
+  if (method === 'sessions.setTask') rights.push('sessions.link');
+  return rights;
+}
+
+function readMethodPolicy(policy: MethodPolicy | ReadonlySet<Right>):
+  | {
+      capabilities: readonly string[];
+      methods: readonly DataMethod[];
+    }
+  | undefined {
   if (
     !('methods' in policy && 'capabilities' in policy) ||
     !Object.hasOwn(policy, 'methods') ||
@@ -133,10 +147,12 @@ function readMethodPolicy(
   const { capabilities, methods } = policy;
   if (!Array.isArray(capabilities) || !Array.isArray(methods)) return;
   for (const name of capabilities) if (!DATA_RIGHTS.has(name)) return;
-  for (const name of methods)
-    if (typeof name !== 'string' || !Object.hasOwn(DATA_CAPABILITIES, name))
-      return;
-  return { capabilities, methods };
+  const permitted: DataMethod[] = [];
+  for (const name of methods) {
+    if (!isDataMethod(name)) return;
+    permitted.push(name);
+  }
+  return { capabilities, methods: permitted };
 }
 
 // Resolve once per call so compound operations cannot combine rights from
@@ -157,11 +173,17 @@ function deniedByPolicy<T extends Right>(
     // when a card answer happens to share sessions.write with a data call.
     if (!method) return rights[0];
     const profile = readMethodPolicy(policy);
-    if (
-      !profile ||
-      (method !== 'permissions.has' && !profile.methods.includes(method))
-    )
-      return rights[0];
+    if (!profile) return rights[0];
+    if (method === 'permissions.has') {
+      return rights.find(
+        (right) =>
+          !profile.capabilities.includes(right) ||
+          !profile.methods.some((permitted) =>
+            policyRights(permitted).some((used) => used === right)
+          )
+      );
+    }
+    if (!profile.methods.includes(method)) return rights[0];
     return rights.find((right) => !profile.capabilities.includes(right));
   } catch {
     return rights[0];
@@ -205,11 +227,9 @@ function authorizeCall(
 }
 
 function authorizeData(scope: BrokerScope, method: DataMethod) {
-  const rights: [Capability, ...Capability[]] = [DATA_CAPABILITIES[method]];
-  if (scope.packagePolicy) {
-    if (method === 'sessions.fork') rights.push('sessions.read');
-    if (method === 'sessions.setTask') rights.push('sessions.link');
-  }
+  const rights: [Capability, ...Capability[]] = scope.packagePolicy
+    ? policyRights(method)
+    : [DATA_CAPABILITIES[method]];
   authorizeCall(scope, rights, method);
 }
 

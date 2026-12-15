@@ -127,7 +127,7 @@ export function generateAdapters(sources: Iterable<Source>) {
     if (!/^[\w.-]+$/.test(service) || seen.has(service))
       throw new Error('Invalid or duplicate service');
     seen.add(service);
-    const { paths, components = {} } = documentSchema.parse(document);
+    const { openapi, paths, components = {} } = documentSchema.parse(document);
     const reserved = credentials(components);
     const siblings = Object.keys(paths)
       .sort()
@@ -155,7 +155,11 @@ export function generateAdapters(sources: Iterable<Source>) {
             route,
             pathItem.parameters,
             entry,
-            new AdapterInput(components, reserved),
+            new AdapterInput(
+              components,
+              reserved,
+              openapi.startsWith('3.0.') ? '3.0' : '3.1'
+            ),
             siblings
           );
           if (ids.has(next.name)) throw new Error('duplicate-name');
@@ -189,11 +193,11 @@ const envelope = z.strictObject({
   body: z.unknown().optional(),
 });
 
-// Compile the closed shapes emitted by AdapterInput. JSON Schema counts
-// code points, whereas the built-in string length checks count UTF-16 units.
-function validator(schema: z.core.JSONSchema.JSONSchema | boolean): z.ZodType {
-  if (typeof schema === 'boolean') throw new Error('Unexpected schema');
-  if (schema.anyOf) return z.union(schema.anyOf.map(validator));
+// Validate both source constraints and the closed input boundary. In oneOf,
+// closing branches before counting matches can turn an ambiguous value into
+// an accepted one. Every branch sees the same input, without stripping keys.
+function shapeValidator(schema: z.core.JSONSchema.JSONSchema): z.ZodType {
+  let field: z.ZodType;
   if (schema.type === 'object') {
     const shape = Object.entries(schema.properties ?? {}).map(
       ([name, field]) => {
@@ -201,26 +205,139 @@ function validator(schema: z.core.JSONSchema.JSONSchema | boolean): z.ZodType {
         return [name, schema.required?.includes(name) ? item : item.optional()];
       }
     );
-    return z.strictObject(Object.fromEntries(shape));
-  }
-  if (schema.type === 'array' && schema.items && !Array.isArray(schema.items)) {
+    const properties = Object.fromEntries(shape);
+    if (schema.additionalProperties === false)
+      field = z.strictObject(properties);
+    else if (typeof schema.additionalProperties === 'object')
+      field = z
+        .object(properties)
+        .catchall(validator(schema.additionalProperties));
+    else field = z.looseObject(properties);
+    // A source allOf branch can require a property declared by another branch.
+    const required = schema.required;
+    if (required?.length)
+      field = field.refine(
+        (value) =>
+          value !== null &&
+          typeof value === 'object' &&
+          required.every(
+            (key) =>
+              Object.hasOwn(value, key) && Reflect.get(value, key) !== undefined
+          )
+      );
+  } else if (
+    schema.type === 'array' &&
+    schema.items &&
+    !Array.isArray(schema.items)
+  ) {
     let array = z.array(validator(schema.items));
     if (schema.minItems !== undefined) array = array.min(schema.minItems);
     if (schema.maxItems !== undefined) array = array.max(schema.maxItems);
-    return array;
+    field = array;
+  } else {
+    // z.fromJSONSchema returns early for enum/const, so retain their sibling
+    // type and range checks separately. Length is in Unicode code points.
+    const {
+      minLength,
+      maxLength,
+      enum: values,
+      const: literal,
+      allOf,
+      anyOf,
+      oneOf,
+      ...base
+    } = schema;
+    // JSON Schema integers have no implicit safe-integer range. Adding one
+    // inside an exclusive union would change how many source branches match.
+    field = schema.type
+      ? z.fromJSONSchema({
+          ...base,
+          type: schema.type === 'integer' ? 'number' : schema.type,
+        })
+      : z.unknown();
+    if (schema.type === 'integer') field = field.refine(Number.isInteger);
+    if (minLength !== undefined || maxLength !== undefined)
+      field = field.refine((value) => {
+        if (typeof value !== 'string') return true;
+        const count = Array.from(value).length;
+        return count >= (minLength ?? 0) && count <= (maxLength ?? Infinity);
+      });
   }
-  const { minLength, maxLength, ...base } = schema;
-  const field = z.fromJSONSchema(base);
-  if (minLength === undefined && maxLength === undefined) return field;
-  return field.refine((value) => {
-    if (typeof value !== 'string') return true;
-    const count = Array.from(value).length;
-    return count >= (minLength ?? 0) && count <= (maxLength ?? Infinity);
-  });
+  return field;
+}
+
+function validator(schema: z.core.JSONSchema.JSONSchema | boolean): z.ZodType {
+  if (typeof schema === 'boolean') throw new Error('Unexpected schema');
+  let field = shapeValidator(schema);
+  if (schema.enum) {
+    const values = schema.enum;
+    field = field.refine((value) =>
+      values.some((allowed) => value === allowed)
+    );
+  }
+  if (Object.hasOwn(schema, 'const'))
+    field = field.refine((value) => value === schema.const);
+  // Check each branch independently. The pinned Zod intersection can drop
+  // strict-object issues while merging results, which would admit extra keys.
+  const every = schema.allOf?.map(validator);
+  const some = schema.anyOf?.map(validator);
+  const one = schema.oneOf?.map(validator);
+  if (every || some || one)
+    field = field.refine(
+      (value) =>
+        (!every || every.every((branch) => branch.safeParse(value).success)) &&
+        (!some || some.some((branch) => branch.safeParse(value).success)) &&
+        (!one ||
+          one.filter((branch) => branch.safeParse(value).success).length === 1)
+    );
+  return field;
+}
+
+function isJsonValue(value: unknown, seen = new Set<object>()): boolean {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+    return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'object' || seen.has(value)) return false;
+  if (Object.getOwnPropertySymbols(value).length > 0) return false;
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (
+        Object.getPrototypeOf(value) !== Array.prototype ||
+        Object.keys(value).length !== value.length
+      )
+        return false;
+      for (let i = 0; i < value.length; i++) {
+        const entry = Object.getOwnPropertyDescriptor(value, i);
+        if (
+          !entry?.enumerable ||
+          !('value' in entry) ||
+          !isJsonValue(entry.value, seen)
+        )
+          return false;
+      }
+      return true;
+    }
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return false;
+    for (const key of Object.getOwnPropertyNames(value)) {
+      const entry = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        !entry?.enumerable ||
+        !('value' in entry) ||
+        !isJsonValue(entry.value, seen)
+      )
+        return false;
+    }
+    return true;
+  } finally {
+    seen.delete(value);
+  }
 }
 
 /** Pass an adapter selected from the trusted catalog. Only arguments come from the model. */
 export function planRequest(adapter: Adapter, input: unknown) {
+  if (!isJsonValue(input)) throw new Error('Invalid adapter input');
   const parsed = validator(adapter.inputSchema).safeParse(input);
   if (!parsed.success) throw new Error('Invalid adapter input');
   const args = envelope.parse(parsed.data);

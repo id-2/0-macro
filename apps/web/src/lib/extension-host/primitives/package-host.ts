@@ -168,7 +168,7 @@ export function createPackageHost(input: PackageHostInput): Host {
   };
   const scope: BrokerScope = {
     // The package also sees this object. Keep its identity and signal fixed.
-    context: input.packagePolicy ? Object.freeze(context) : context,
+    context: Object.freeze(context),
     packagePolicy: input.packagePolicy,
     declared: new Set(input.manifest.permissions.map((p) => p.capability)),
     granted: () => new Set(input.granted()),

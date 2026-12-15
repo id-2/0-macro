@@ -1,16 +1,25 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { adapterDigest, adapterTools } from '../scripts/adapter-tools';
-import { compareEffects, snapshot } from '../scripts/effect-report';
+import {
+  compareEffects,
+  effectReport,
+  snapshot,
+} from '../scripts/effect-report';
 import { describeOperation, preview } from '../scripts/effects';
 import { hostData, hostRequirements } from '../scripts/host-data';
 import { generateAdapters, planRequest } from '../scripts/openapi';
+import { attachEffects } from '../scripts/policy';
 import { profileCandidate } from '../scripts/profile';
+import { classifyProposal } from '../scripts/proposals';
 import { httpRoutes } from '../scripts/routes';
 import { rustEvidence } from '../scripts/rust-evidence';
+import type { Operation } from './catalog';
 import { catalog } from './generated/catalog';
 import { policyAllows } from './policy';
 import { buildTools, type Tool, type ToolGrouping } from './tools';
@@ -332,7 +341,9 @@ describe('effect registry', () => {
       row.name === 'sessions.fork' ? { ...row, testing: 'sessions.write' } : row
     );
     expect(() =>
-      profileCandidate(catalog.operations, changed, { host: ['sessions.fork'] })
+      profileCandidate(catalog.operations, changed, {
+        host: ['sessions.fork'],
+      })
     ).toThrow();
   });
 
@@ -364,10 +375,12 @@ describe('effect registry', () => {
       const op = report.operations.find((entry) => entry.name === name);
       expect.assert(op);
       expect(preview(op, {}).kind).toBe('access.revokeDirect');
+      expect(preview(op, { accessLevel: null }).kind).toBe(
+        'access.revokeDirect'
+      );
       expect(preview(op, { accessLevel: 'view' }).kind).toBe(
         'access.setDirect'
       );
-      expect(() => preview(op, { accessLevel: null })).toThrow();
       expect(() => preview(op, { accessLevel: 'owner' })).toThrow();
     }
   });
@@ -418,6 +431,37 @@ describe('effect registry', () => {
     expect(describeOperation(graph, operation).fingerprint).not.toBe(
       changed.fingerprint
     );
+    const review = {
+      ...changed,
+      status: 'mapped' as const,
+      effects: [{ kind: 'document.read' as const }],
+    };
+    const evidence: Parameters<typeof classifyProposal>[2] = {
+      routes: [],
+      boundaries: [],
+    };
+    expect(classifyProposal(review, operation, evidence).status).toBe('mapped');
+    evidence.routes.push({
+      key: 'storage GET /sample',
+      client: 'getSample',
+      activity: 'read',
+      file: 'src/sample.ts',
+      line: 1,
+      branches: [],
+      operationId: 'get_sample',
+      deprecated: false,
+      rust: {
+        file: 'sample.rs',
+        line: 1,
+        access: [],
+        responseShape: { declared: 'String', jsonType: 'Response' },
+      },
+    });
+    expect(classifyProposal(review, operation, evidence)).toMatchObject({
+      status: 'review',
+      effects: [],
+      reasons: expect.arrayContaining(['response-shape']),
+    });
   });
 
   test('compares named entries despite reordering and rejects incomplete baselines', () => {
@@ -484,6 +528,117 @@ describe('effect registry', () => {
       hostRequirements(documented, web, 'const DATA_CAPABILITIES = {...data};')
     ).toThrow('Expected literal');
   });
+
+  test('attaches review fingerprints only to mapped operations and names bad report arguments', () => {
+    const output = execFileSync(
+      'bun',
+      ['scripts/generate.ts', '--capabilities', 'Document.content'],
+      {
+        cwd: new URL('../', import.meta.url),
+        encoding: 'utf8',
+        timeout: 45_000,
+      }
+    );
+    const slice = z
+      .object({
+        operations: z.array(
+          z.object({
+            name: z.string(),
+            definition: z.string(),
+            hint: z.enum(['read', 'write', 'send', 'delete']),
+            group: z.string(),
+            method: z.string(),
+            annotations: z.object({
+              title: z.string(),
+              readOnlyHint: z.boolean(),
+              destructiveHint: z.boolean(),
+              idempotentHint: z.boolean(),
+              openWorldHint: z.boolean(),
+            }),
+            groupDifferences: z.array(
+              z.enum([
+                'readOnlyHint',
+                'destructiveHint',
+                'idempotentHint',
+                'openWorldHint',
+              ])
+            ),
+            routeKeys: z.array(z.string()),
+          })
+        ),
+        definitions: z.record(
+          z.string(),
+          z.object({
+            file: z.string(),
+            line: z.number(),
+            name: z.string(),
+            sha256: z.string(),
+            calls: z.array(z.string()),
+            requests: z.array(
+              z.object({
+                key: z.string(),
+                client: z.string(),
+                activity: z.string().optional(),
+              })
+            ),
+            boundaries: z.array(
+              z.object({ line: z.number(), expression: z.string() })
+            ),
+          })
+        ),
+        missingRoutes: z.array(z.string()),
+      })
+      .parse(JSON.parse(output));
+    const [entry] = slice.operations;
+    const contentOp = catalog.operations.find(
+      (op) => op.name === 'Document.content'
+    );
+    const unmappedBase = catalog.operations.find(
+      (op) => op.name === 'Document.webUrl'
+    );
+    expect.assert(entry && contentOp && unmappedBase);
+
+    const strip = ({
+      shadowEffects: _effects,
+      reviewFingerprint: _fingerprint,
+      ...rest
+    }: Operation): Operation => structuredClone(rest);
+
+    const mapped = strip(contentOp);
+    const unmapped = strip(unmappedBase);
+    attachEffects([mapped, unmapped], {
+      ...slice,
+      operations: [entry, { ...entry, name: unmapped.name }],
+    });
+    expect(mapped.shadowEffects).toEqual(contentOp.shadowEffects);
+    expect(mapped.reviewFingerprint).toBe(contentOp.reviewFingerprint);
+    expect(mapped.reviewFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(unmapped.shadowEffects).toBeUndefined();
+    expect(unmapped.reviewFingerprint).toBeUndefined();
+
+    const stale = strip(contentOp);
+    attachEffects([stale], { ...slice, missingRoutes: [...entry.routeKeys] });
+    expect(stale.shadowEffects).toBeNull();
+    expect(stale.reviewFingerprint).toBeUndefined();
+
+    const sdkRoot = fileURLToPath(new URL('../../sdk/', import.meta.url));
+    const documentedHost = hostData(
+      readFileSync(join(sdkRoot, '../extension-sdk/src/index.ts'), 'utf8'),
+      readFileSync(
+        join(sdkRoot, '../extension-sdk/src/generated/manifest.ts'),
+        'utf8'
+      )
+    );
+    expect(() =>
+      effectReport(sdkRoot, slice, ['Document.content', '{bad-json'])
+    ).toThrow(/Invalid options JSON for Document\.content/);
+    expect(() =>
+      effectReport(sdkRoot, { ...slice, documentedHost }, [
+        '--diff',
+        '/nonexistent/missing-effects.json',
+      ])
+    ).toThrow(/Invalid --diff snapshot \/nonexistent\/missing-effects\.json/);
+  }, 60_000);
 });
 
 describe('Rust route evidence', () => {
@@ -770,6 +925,7 @@ describe('OpenAPI adapter generation', () => {
 
   test('string bounds count Unicode code points in nested nullable arrays', () => {
     const spec = structuredClone(document);
+    spec.openapi = '3.0.3';
     const { properties } = spec.components.schemas.Note;
     Object.assign(properties.text, { minLength: 2 });
     Object.assign(properties.tags.items, { nullable: true, maxLength: 1 });
@@ -859,6 +1015,18 @@ describe('OpenAPI adapter generation', () => {
         properties: { args: { type: 'object', properties: {} } },
       },
       closed: { type: 'object', additionalProperties: false },
+      formatted: {
+        oneOf: [{ type: 'string', format: 'date-time' }, { type: 'string' }],
+      },
+      nestedFormatted: {
+        oneOf: [
+          {
+            type: 'object',
+            properties: { at: { type: 'string', format: 'date-time' } },
+          },
+          { type: 'object', properties: { at: { type: 'string' } } },
+        ],
+      },
     };
     const paths = Object.fromEntries(
       Object.entries(inputs).map(([operationId, schema]) => [
@@ -877,7 +1045,12 @@ describe('OpenAPI adapter generation', () => {
     const { adapters, rejected } = generateAdapters([
       { service: 'notes', document: { openapi: '3.1.0', paths } },
     ]);
-    expect(rejected.map((route) => route.path)).toEqual(['/direct', '/nested']);
+    expect(rejected.map((route) => route.path)).toEqual([
+      '/direct',
+      '/nested',
+      '/formatted',
+      '/nestedFormatted',
+    ]);
     const [closed] = adapters;
     expect.assert(closed);
     expect(planRequest(closed, { body: {} })).toMatchObject({
@@ -937,5 +1110,38 @@ describe('OpenAPI adapter generation', () => {
     expect(tools.plan(updated.name, { path: { id: 'draft' }, body }).path).toBe(
       '/notes/draft'
     );
+  });
+  test('nullable never escapes an enum and dialect-specific forms remain explicit', () => {
+    const document = {
+      openapi: '3.0.3',
+      paths: {
+        '/items': {
+          post: {
+            operationId: 'write',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: { type: 'string', nullable: true, enum: ['ok'] },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const { adapters, rejected } = generateAdapters([
+      { service: 'notes', document },
+    ]);
+    expect(rejected).toEqual([]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    expect(planRequest(adapter, { body: 'ok' }).body).toBe('"ok"');
+    expect(() => planRequest(adapter, { body: null })).toThrow();
+    const modern = generateAdapters([
+      { service: 'notes', document: { ...document, openapi: '3.1.0' } },
+    ]);
+    expect(modern.adapters).toEqual([]);
+    expect(modern.rejected).toHaveLength(1);
   });
 });

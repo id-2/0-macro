@@ -59,7 +59,7 @@ const deleteOptions = z.strictObject({
   opts: z.strictObject({ permanent: z.boolean().optional() }).optional(),
 });
 const grantOptions = z.strictObject({
-  accessLevel: z.enum(['view', 'comment', 'edit']).optional(),
+  accessLevel: z.enum(['view', 'comment', 'edit']).nullable().optional(),
 });
 
 // The CLI accepts only these options. The SDK passes a projection of an
@@ -199,7 +199,7 @@ export type PolicyControl = {
 };
 
 async function notify(
-  record: (assessment: PolicyAssessment) => void,
+  record: (assessment: PolicyAssessment) => void | Promise<void>,
   assessment: PolicyAssessment
 ) {
   try {
@@ -215,7 +215,7 @@ export async function policyAllows(
   operation: Operation,
   input: unknown,
   control?: PolicyControl,
-  record?: (assessment: PolicyAssessment) => void
+  record?: (assessment: PolicyAssessment) => void | Promise<void>
 ) {
   let assessment: PolicyAssessment;
   try {

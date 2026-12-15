@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import ts from 'typescript6';
 import { z } from 'zod';
 import {
@@ -107,18 +107,30 @@ export function checkGraph(
 }
 
 export function buildSdk(store: GraphStore, sdkRoot: string) {
-  const files = ts.sys
-    .readDirectory(
-      sdkRoot,
-      ['.ts'],
-      ['**/*.test.ts', '**/*.d.ts'],
-      ['src/**/*.ts']
-    )
+  const config = ts.readConfigFile(
+    join(sdkRoot, 'tsconfig.build.json'),
+    ts.sys.readFile
+  );
+  if (config.error)
+    throw new Error(
+      ts.flattenDiagnosticMessageText(config.error.messageText, '\n')
+    );
+  const project = ts.parseJsonConfigFileContent(config.config, ts.sys, sdkRoot);
+  if (project.errors.length)
+    throw new Error(
+      project.errors
+        .map(({ messageText }) =>
+          ts.flattenDiagnosticMessageText(messageText, '\n')
+        )
+        .join('\n')
+    );
+  const files = project.fileNames
+    .filter((file) => !file.endsWith('.test.ts') && !file.endsWith('.d.ts'))
     .sort();
   const outputs = [];
   let hits = 0;
   for (const file of files) {
-    const name = file.slice(sdkRoot.length).replace(/^\//, '');
+    const name = relative(sdkRoot, file).split(sep).join('/');
     const { key, hit, bytes } = emit(
       store.directory,
       name,

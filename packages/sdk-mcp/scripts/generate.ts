@@ -933,7 +933,7 @@ const REPORT_EFFECTS = command === '--effects';
 if ((REPORT_CAPABILITIES || REPORT_PROPOSALS) && process.argv.length > 4)
   throw new Error('Expected at most one operation name');
 if (!REPORT_CAPABILITIES && program.getSyntacticDiagnostics().length)
-  throw new Error('Cannot report effects for invalid SDK syntax');
+  throw new Error('Cannot inspect SDK effects for invalid TypeScript syntax');
 const SDK_INDEX = capabilityIndex(
   sdkRoot,
   checker,
@@ -964,6 +964,7 @@ if (command === '--profile') {
 }
 if (command === '--policy')
   await printReport(policyReport(operations, process.argv.slice(3)));
+if (command !== undefined) throw new Error(`Unknown command ${command}`);
 
 const imports = [...handleDeclarations]
   .sort(([left], [right]) => left.localeCompare(right))
