@@ -125,7 +125,8 @@ export function Notebook(props: {
   const canUseLexicalStateDebugger = useCanUseLexicalStateDebugger();
   const outline = useMarkdownOutline({
     editor: () => md.editor,
-    enabled: () => outlineFitsGutter(contentInset()) && !isMobile(),
+    enabled: () =>
+      !md.outlineOpen && outlineFitsGutter(contentInset()) && !isMobile(),
   });
 
   const hasComment = createMemo(() => {

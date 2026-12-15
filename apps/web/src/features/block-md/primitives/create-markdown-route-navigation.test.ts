@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import {
+  markdownCommentRoute,
+  markdownDetailSearch,
+  markdownDetailSearchCodec,
+} from '../markdown-route';
 import { markdownRouteLocation } from './create-markdown-route-navigation';
 
 const search = (fields: Partial<Record<string, string>>) => ({
@@ -33,6 +38,26 @@ describe('markdownRouteLocation', () => {
         search({ documentId: 'other', commentId: 'comment' }),
         'doc'
       )
+    ).toBeUndefined();
+  });
+
+  it('restores a block link after a touch remount and ignores other documents', () => {
+    const search = markdownCommentRoute({
+      type: 'md',
+      id: 'doc',
+      params: { node_id: 'stable' },
+    });
+    const persisted = search?.[markdownDetailSearch.namespace];
+    if (!persisted) throw new Error('Missing route search');
+    const { value } = markdownDetailSearchCodec.parse(persisted);
+    expect(markdownRouteLocation(value, 'doc')).toEqual({ node_id: 'stable' });
+    expect(markdownRouteLocation(value, 'another')).toBeUndefined();
+    expect(
+      markdownCommentRoute({
+        type: 'pdf',
+        id: 'doc',
+        params: { node_id: 'stable' },
+      })
     ).toBeUndefined();
   });
 
