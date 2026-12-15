@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE accounts SET status='active', activated_at=coalesce(activated_at,now()) WHERE id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d2e2c8024eade0b8c2189951a3c626eb563f38f5648f3e4c59092a22606f01fb"
+}

@@ -25,6 +25,7 @@ afterAll(() => {
 import { BookingRejectedError } from '../core/booking-error';
 import type { BookingReceipt, PublicEvent, PublicProfile } from '../core/types';
 import type { BookingSource } from '../primitives/booking-flow';
+import { guestWeekdays } from './booking-page-text';
 import { BookingPicker } from './booking-picker';
 
 // The scheduling project has no SVG loader for the combobox's icons, and the
@@ -456,5 +457,43 @@ describe('BookingPicker', () => {
     await Promise.resolve();
     expect(source.book).not.toHaveBeenCalled();
     expect(onReceipt).not.toHaveBeenCalled();
+  });
+
+  it('aligns Monday-first weekday headers with the calendar grid columns', () => {
+    const source: BookingSource = {
+      slots: vi.fn().mockResolvedValue([nineAm]),
+      book: vi.fn().mockResolvedValue(receipt),
+    };
+    render(() => (
+      <BookingPicker
+        profile={profile}
+        event={intro}
+        source={source}
+        onReceipt={vi.fn()}
+      />
+    ));
+
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers).toHaveLength(7);
+    expect(headers[0].getAttribute('abbr')).toBe('Monday');
+    expect(headers[1].getAttribute('abbr')).toBe('Tuesday');
+    expect(headers[6].getAttribute('abbr')).toBe('Sunday');
+
+    // October 20, 2026 is a Tuesday — it must sit in column index 1 under Tuesday.
+    const tuesdayCell = screen.getByRole('gridcell', { name: october20 });
+    const rowCells = Array.from(
+      tuesdayCell.closest('tr')?.querySelectorAll('td') ?? []
+    );
+    expect(rowCells.indexOf(tuesdayCell.closest('td')!)).toBe(1);
+
+    setInterfaceLanguage('ru');
+    try {
+      const ruWeekdays = guestWeekdays().map((day) =>
+        day.initial.toLowerCase()
+      );
+      expect(ruWeekdays).toEqual(['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']);
+    } finally {
+      setInterfaceLanguage('en');
+    }
   });
 });

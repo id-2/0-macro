@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useLocale } from '@kobalte/core/i18n';
 import { Slider } from '@ui';
 import { createUniqueId, For, Show } from 'solid-js';
@@ -33,10 +34,10 @@ export function BookingRuleTimeline(props: {
       )
     );
   const describe = () => {
-    if (!Number.isFinite(props.value)) return 'Set value';
-    if (props.days)
-      return `${props.value} ${props.value === 1 ? 'day' : 'days'}`;
-    if (!Number.isInteger(props.value)) return `${props.value} minutes`;
+    if (!Number.isFinite(props.value)) return t('scheduling.setValue');
+    if (props.days) return t('scheduling.unitDays') + ': ' + props.value;
+    if (!Number.isInteger(props.value))
+      return `${props.value} ${t('scheduling.unitMinutesShort')}`;
     return describeBookingValue(props.value, MINUTE_UNITS);
   };
   const keyboard = (event: KeyboardEvent) => {

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                    SELECT 1 FROM \"User\" u JOIN team_user m ON m.user_id=u.id WHERE lower(u.email)=$1\n                    UNION ALL SELECT 1 FROM \"User\" u JOIN account_user_links l ON l.user_profile_id=u.id\n                    JOIN owner_team_membership_history h ON h.account_id=l.account_id AND h.valid_until IS NULL\n                    WHERE lower(u.email)=$1) AS \"occupied!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "occupied!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ea1005d45015db0eb3ee74213c7e0a67c0d2aea49f96e9fa6d8ba05df27aca6a"
+}

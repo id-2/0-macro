@@ -26,6 +26,9 @@ use crate::ports::{
     ScheduledActionExecutor, ScheduledActionLiveUpdate, ScheduledActionRepo, ScheduledAgentRunner,
 };
 use crate::run_stops::{RunStops, StopWatch};
+use crate::sponsorship::{
+    DisabledSponsorshipGate, ScheduledSponsorshipGate, SponsorshipDenied, SponsorshipGrant,
+};
 
 /// Run identity allocated before any awaited preparation. Runners can cancel
 /// partially created remote sessions even when preparation never returns.
@@ -53,6 +56,8 @@ pub struct ExecutionHandle {
     pub run: Option<RunInfo>,
     /// What fired the routine, for the session this run opens.
     pub firing: Option<trigger_context::origin::RoutineCause>,
+    /// Verified sponsorship terms grant bound at queue start and re-checked before sends.
+    pub sponsorship: Option<SponsorshipGrant>,
     // Cancellation during admission must not contact a runner that never started.
     preparation_started: bool,
     // Started was published, so Stopped must follow even without a transcript.
@@ -70,6 +75,7 @@ impl Default for ExecutionHandle {
             history: RunHistory::default(),
             run: None,
             firing: None,
+            sponsorship: None,
             preparation_started: false,
             announced: false,
         }
@@ -93,6 +99,7 @@ pub struct InProcessExecutor<Rpo, Live, Runner> {
     live_updates: Arc<Live>,
     runner: Arc<Runner>,
     admission: Arc<dyn AiAdmissionService>,
+    sponsorship: Arc<dyn ScheduledSponsorshipGate>,
     observer: Arc<dyn RoutineRunObserver>,
     stops: RunStops,
     tracker: TaskTracker,
@@ -106,6 +113,7 @@ impl<Rpo, Live, Runner> Clone for InProcessExecutor<Rpo, Live, Runner> {
             live_updates: self.live_updates.clone(),
             runner: self.runner.clone(),
             admission: self.admission.clone(),
+            sponsorship: self.sponsorship.clone(),
             observer: self.observer.clone(),
             stops: self.stops.clone(),
             tracker: self.tracker.clone(),
@@ -134,6 +142,7 @@ where
             runner,
             live_updates,
             admission: Arc::new(DisabledAiAdmissionService),
+            sponsorship: Arc::new(DisabledSponsorshipGate),
             observer: Arc::new(()),
             stops: RunStops::default(),
             tracker,
@@ -145,6 +154,12 @@ where
     /// session/harness service, not to the scheduler's model policy.
     pub fn with_admission(mut self, admission: Arc<dyn AiAdmissionService>) -> Self {
         self.admission = admission;
+        self
+    }
+
+    /// Enforce scheduled sponsorship consent before queue start and before each paid send.
+    pub fn with_sponsorship(mut self, sponsorship: Arc<dyn ScheduledSponsorshipGate>) -> Self {
+        self.sponsorship = sponsorship;
         self
     }
 
@@ -173,6 +188,10 @@ where
         let action_id = action.id.context("persisted action required")?;
         let program =
             RoutineProgram::from_task(&action.task).context("invalid routine task definition")?;
+        handle.sponsorship = self
+            .sponsorship
+            .authorize_paid_send(action, handle.sponsorship.as_ref())
+            .await?;
         let runs_model = program.agent_steps().into_iter().any(|step| {
             matches!(
                 ResolvedTaskTarget::of(step),
@@ -212,7 +231,8 @@ where
         error: &anyhow::Error,
     ) {
         if !handle.preparation_started
-            || (handle.resource.is_none() && error.is::<AiAdmissionError>())
+            || (handle.resource.is_none()
+                && (error.is::<AiAdmissionError>() || error.is::<SponsorshipDenied>()))
         {
             return;
         }
@@ -332,6 +352,7 @@ fn finished_run(
         Err(error) if error.is::<RunStopped>() => RunEnd::Stopped,
         Err(error) => match error.downcast_ref::<AiAdmissionError>() {
             Some(AiAdmissionError::Denied(_)) => RunEnd::AiLimitReached,
+            _ if error.is::<SponsorshipDenied>() => RunEnd::AiLimitReached,
             _ => RunEnd::Failed,
         },
     };
@@ -391,6 +412,7 @@ where
         action.owner_user()?;
         anyhow::ensure!(!self.cancellation.is_cancelled(), "executor is stopping");
         let id = action.id.context("persisted action required")?;
+        let initial_grant = self.sponsorship.authorize_queue_start(&action).await?;
         let start_time = Utc::now();
         let deadline = start_time + MAX_ACTION_TIME;
         // The claim is fenced to `next_run_at`, so a run started once it is
@@ -460,6 +482,7 @@ where
             let mut ready_tx = Some(ready_tx);
             let mut handle = ExecutionHandle {
                 firing: Some(firing.cause()),
+                sponsorship: initial_grant,
                 ..ExecutionHandle::for_run(token)
             };
             let execution = async {
@@ -471,6 +494,10 @@ where
                         resource,
                     }));
                 }
+                handle.sponsorship = executor
+                    .sponsorship
+                    .authorize_paid_send(&action, handle.sponsorship.as_ref())
+                    .await?;
                 executor.runner.run(&action, &mut handle, firing).await
             };
             let result = bounded(
@@ -571,7 +598,12 @@ where
         };
         let deadline = run.deadline.min(run.started_at + MAX_ACTION_TIME);
         let execution = async {
+            handle.sponsorship = self.sponsorship.authorize_queue_start(&run.action).await?;
             self.prepare(&run.action, &mut handle).await?;
+            handle.sponsorship = self
+                .sponsorship
+                .authorize_paid_send(&run.action, handle.sponsorship.as_ref())
+                .await?;
             self.runner
                 .run(&run.action, &mut handle, RoutineRun::Event(&run.run))
                 .await

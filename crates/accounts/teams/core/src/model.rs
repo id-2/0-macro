@@ -3,12 +3,10 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
-use rox_user_id::{
-    cowlike::CowLike, email::Email, lowercased::Lowercase, user_id::RoxUserIdStr,
-};
 use model_user::Language;
 use permissions_types::share_permission::LinkShare;
 use roles_and_permissions_core::model::{ProductTier, RoleId, UserRolesAndPermissionsError};
+use rox_user_id::{cowlike::CowLike, email::Email, lowercased::Lowercase, user_id::RoxUserIdStr};
 
 use crate::owned_entity_cleanup::OwnedEntityCleanupError;
 
@@ -611,7 +609,15 @@ pub use generic_email_domains::{GENERIC_EMAIL_DOMAINS, is_generic_email_domain};
 
 /// Public profile visibility for a team (`"private"` by default).
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
 )]
 #[serde(rename_all = "lowercase")]
 pub enum TeamVisibility {
@@ -913,6 +919,8 @@ pub struct RemovedTeamMember<'a> {
 /// Result of accepting a team invite, including the data needed to roll it back.
 #[derive(Debug, Clone)]
 pub struct AcceptedTeamInvite<'a> {
+    /// Identifies this exact compensatable admission.
+    pub admission_id: uuid::Uuid,
     /// The accepted team member
     pub member: TeamMember<'a>,
     /// Snapshot of the invite before it was accepted
@@ -925,6 +933,8 @@ pub struct AcceptedTeamInvite<'a> {
 /// link, agent teammate).
 #[derive(Debug, Clone)]
 pub struct AddedTeamMember<'a> {
+    /// Identifies this exact compensatable admission.
+    pub admission_id: uuid::Uuid,
     /// The new member
     pub member: TeamMember<'a>,
     /// The seat is included, never billed: it was asked for, or the joiner

@@ -1,4 +1,6 @@
 #[cfg(test)]
+mod access_current_test;
+#[cfg(test)]
 mod agent_test;
 #[cfg(test)]
 mod fusionauth_access_token_test;
@@ -133,6 +135,11 @@ pub struct RoxAccessToken {
     pub rox_organization_id: Option<i32>,
     /// The root macro id. If provided, if None, use fusion_user_id
     pub root_rox_id: Option<String>,
+    /// The account's access generation when this token was minted.
+    /// Tokens minted before generations existed omit the claim and count as
+    /// generation 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access_generation: Option<i64>,
 }
 
 #[derive(serde::Deserialize)]
@@ -155,6 +162,8 @@ struct RawRoxAccessToken {
     root_rox_id: Option<String>,
     #[serde(default)]
     root_macro_id: Option<String>,
+    #[serde(default)]
+    access_generation: Option<i64>,
 }
 
 impl TryFrom<RawRoxAccessToken> for RoxAccessToken {
@@ -175,6 +184,7 @@ impl TryFrom<RawRoxAccessToken> for RoxAccessToken {
             rox_user_id,
             rox_organization_id: raw.rox_organization_id.or(raw.macro_organization_id),
             root_rox_id: raw.root_rox_id.or(raw.root_macro_id),
+            access_generation: raw.access_generation,
         })
     }
 }
@@ -212,6 +222,30 @@ pub fn validate_macro_access_token(
     )
 }
 
+/// Decodes a macro access token without validating expiry, returning the full
+/// claims. Signature, audience and issuer are still verified; only `exp` is
+/// ignored. This is useful for reading a superseded generation from an expired
+/// token (e.g., to refuse a refresh for a closed account).
+pub fn decode_macro_access_token_claims_allow_expired(
+    rox_access_token: &str,
+    args: &JwtValidationArgs,
+) -> Result<RoxAccessToken, RoxAuthError> {
+    let mut validation = Validation::new(Algorithm::HS256);
+    validation.set_audience(&[args.audience.as_ref()]);
+    validation.set_issuer(&[args.issuer.as_ref()]);
+    validation.validate_exp = false;
+
+    decode::<RoxAccessToken>(
+        rox_access_token,
+        &DecodingKey::from_secret(args.jwt_secret.as_ref().as_bytes()),
+        &validation,
+    )
+    .map(|decoded| decoded.claims)
+    .map_err(|e| RoxAuthError::JwtValidationFailed {
+        details: e.to_string(),
+    })
+}
+
 /// Decodes a macro access token without validating expiry and the macro user id.
 /// This is useful for extracting the user ID from an expired token
 /// (e.g., for advisory lock acquisition during token refresh).
@@ -220,20 +254,7 @@ pub fn decode_macro_access_token_allow_expired(
     rox_access_token: &str,
     args: &JwtValidationArgs,
 ) -> Result<RoxUserId<Lowercase<'static>>, RoxAuthError> {
-    let mut validation = Validation::new(Algorithm::HS256);
-    validation.set_audience(&[args.audience.as_ref()]);
-    validation.set_issuer(&[args.issuer.as_ref()]);
-    validation.validate_exp = false;
-
-    let decoded_jwt: RoxAccessToken = decode::<RoxAccessToken>(
-        rox_access_token,
-        &DecodingKey::from_secret(args.jwt_secret.as_ref().as_bytes()),
-        &validation,
-    )
-    .map_err(|e| RoxAuthError::JwtValidationFailed {
-        details: e.to_string(),
-    })?
-    .claims;
+    let decoded_jwt = decode_macro_access_token_claims_allow_expired(rox_access_token, args)?;
 
     let rox_user_id = RoxUserId::parse_from_str(&decoded_jwt.rox_user_id)
         .map_err(|_| RoxAuthError::from(anyhow::anyhow!("invalid macro user id in token")))?
@@ -241,6 +262,55 @@ pub fn decode_macro_access_token_allow_expired(
         .into_owned();
 
     Ok(rox_user_id)
+}
+
+/// Why a cryptographically valid session token no longer grants access: the
+/// account was closed or suspended, or the token was minted before the
+/// account's current access generation (for example before a closure and the
+/// restore that followed it).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum AccessCheckError {
+    /// The account exists but its status does not allow access.
+    #[error("account status {status} does not allow access")]
+    AccountNotActive {
+        /// The account's current status (e.g. `closed` or `suspended`).
+        status: String,
+    },
+    /// The token's generation does not match the account's generation.
+    #[error(
+        "token access generation {token_generation} no longer matches account generation {account_generation}"
+    )]
+    StaleGeneration {
+        /// The generation the token was minted at (0 when the claim is absent).
+        token_generation: i64,
+        /// The account's current access generation.
+        account_generation: i64,
+    },
+}
+
+/// Pure account-state check for a decoded session token: rejects closed and
+/// suspended accounts, then accepts the token only when the generation it was
+/// minted at matches the account's current access generation. A missing claim
+/// counts as generation 0, so any pre-generation token stops working as soon
+/// as the account's generation advances (including after a close+restore).
+pub fn ensure_access_current(
+    token: &RoxAccessToken,
+    account_status: &str,
+    account_generation: i64,
+) -> Result<(), AccessCheckError> {
+    if matches!(account_status, "closed" | "suspended") {
+        return Err(AccessCheckError::AccountNotActive {
+            status: account_status.to_string(),
+        });
+    }
+    let token_generation = token.access_generation.unwrap_or(0);
+    if token_generation != account_generation {
+        return Err(AccessCheckError::StaleGeneration {
+            token_generation,
+            account_generation,
+        });
+    }
+    Ok(())
 }
 
 #[derive(serde::Deserialize)]
@@ -462,6 +532,7 @@ mod tests {
             rox_user_id: "macro|testing".to_string(),
             rox_organization_id: None,
             root_rox_id: None,
+            access_generation: None,
         };
 
         let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
@@ -915,6 +986,8 @@ CwIDAQAB
         assert_eq!(validated.rox_user_id, "macro|legacy@rox.one");
         assert_eq!(validated.rox_organization_id, Some(42));
         assert_eq!(validated.root_rox_id.as_deref(), Some("root-1"));
+        // Tokens minted before generations existed carry no claim.
+        assert_eq!(validated.access_generation, None);
 
         Ok(())
     }

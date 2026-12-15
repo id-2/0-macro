@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO public_profiles(owner_kind,owner_id) VALUES ('account',$1)\n             ON CONFLICT (owner_kind,owner_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30dc5eed78c9b0ce1bd222266d1cba5763daa9157e14c91fc396b4da6ef06871"
+}

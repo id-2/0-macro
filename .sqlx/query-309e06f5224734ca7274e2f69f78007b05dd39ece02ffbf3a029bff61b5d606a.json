@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT version,revision,published_at,rollback_of,command_id,\n            lead(published_at) OVER (ORDER BY version) AS \"until?\"\n           FROM owner_policy_versions WHERE version <= $1 ORDER BY version DESC LIMIT $2 OFFSET $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "published_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "rollback_of",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "command_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "until?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "309e06f5224734ca7274e2f69f78007b05dd39ece02ffbf3a029bff61b5d606a"
+}

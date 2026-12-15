@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import Check from '@icon/system/regular/check.svg';
 import { Dropdown } from '@ui';
 import { For, onCleanup, Show } from 'solid-js';
@@ -11,11 +12,15 @@ export function EventEditorProgress(props: { step: number }) {
   return (
     <div
       role="progressbar"
-      aria-label="Booking setup progress"
+      aria-label={t('scheduling.setupProgress')}
       aria-valuemin={0}
       aria-valuemax={total}
       aria-valuenow={position()}
-      aria-valuetext={`Step ${position()} of ${total}: ${currentStep().heading}`}
+      aria-valuetext={t('scheduling.stepProgressValue', {
+        position: position(),
+        total,
+        heading: currentStep().heading,
+      })}
       aria-live="polite"
       aria-atomic="true"
       class="h-2 w-16 shrink-0 overflow-hidden rounded-full bg-active sm:w-20"

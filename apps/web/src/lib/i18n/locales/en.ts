@@ -1,4 +1,5 @@
 import accountManager from './en/account-manager';
+import activity from './en/activity';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
@@ -117,6 +118,7 @@ import routineTemplates from './en/routine-templates';
 import routinesList from './en/routines-list';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
+import scheduling from './en/scheduling';
 import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
 import settingsAgents from './en/settings-agents';
@@ -145,6 +147,7 @@ import viewMenus from './en/view-menus';
 
 export default {
   accountManager,
+  activity,
   agentAssignee,
   agentAutoArchive,
   agentCards,
@@ -263,6 +266,7 @@ export default {
   routinesList,
   roxAccount,
   runtimeSharing,
+  scheduling,
   searchOperators,
   searchResults,
   settingsAgents,

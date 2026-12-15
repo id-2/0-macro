@@ -173,4 +173,51 @@ describe('CalendarGrid chips', () => {
     week.chips()[0]?.click();
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it('applies weekend highlight, working hours attributes, and FullCalendar businessHours', () => {
+    const [highlightWeekends, setHighlightWeekends] = createSignal(true);
+    const [showWorkingHours, setShowWorkingHours] = createSignal(true);
+    let handle: CalendarGridHandle | undefined;
+
+    const { container } = render(() => (
+      <CalendarGrid
+        initialDate={new Date(2026, 10, 2)}
+        events={[]}
+        eventsById={new Map()}
+        settings={{
+          initialView: 'timeGridWeek',
+          showWeekends: true,
+          highlightWeekends: highlightWeekends(),
+          showWorkingHours: showWorkingHours(),
+          workingHoursStart: '09:00',
+          workingHoursEnd: '18:00',
+          workingDays: [1, 2, 3, 4, 5],
+          weekStartsOn: 1,
+          timeFormat: '24-hour',
+          useNarrowDayHeaders: false,
+          useNarrowEventContent: false,
+        }}
+        selection={{ color: 'blue' }}
+        children={(value) => {
+          handle = value;
+          return null;
+        }}
+      />
+    ));
+
+    const view = container.querySelector('.calendar-view');
+    expect(view?.getAttribute('data-highlight-weekends')).toBe('true');
+    expect(view?.getAttribute('data-show-working-hours')).toBe('true');
+    expect(handle?.api()?.getOption('businessHours')).toEqual({
+      daysOfWeek: [1, 2, 3, 4, 5],
+      startTime: '09:00',
+      endTime: '18:00',
+    });
+
+    setHighlightWeekends(false);
+    setShowWorkingHours(false);
+    expect(view?.hasAttribute('data-highlight-weekends')).toBe(false);
+    expect(view?.hasAttribute('data-show-working-hours')).toBe(false);
+    expect(handle?.api()?.getOption('businessHours')).toBe(false);
+  });
 });

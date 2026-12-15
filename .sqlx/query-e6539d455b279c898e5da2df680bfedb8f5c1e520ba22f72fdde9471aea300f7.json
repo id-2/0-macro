@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE account_user_links SET account_id=$1,is_primary=false WHERE account_id=$2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e6539d455b279c898e5da2df680bfedb8f5c1e520ba22f72fdde9471aea300f7"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO routine_suggestion\n             (id, user_id, session_id, surfaces, catalog_key, reason, keep_probability,\n              created_at, state, retired_at)\n           VALUES ($1, $2, $3, '{email}', 'email_tags', 'Fits', 0.5, now(),\n                   CASE WHEN $4 THEN 'retired' ELSE 'open' END, CASE WHEN $4 THEN now() END)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d56491615c96eea45b9706401d7247b2d23062e1561b3994b133213031807a00"
+}

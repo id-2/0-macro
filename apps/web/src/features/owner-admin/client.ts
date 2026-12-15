@@ -1,0 +1,336 @@
+import { SERVER_HOSTS } from '@core/constant/servers';
+import { platformFetch } from '@core/util/platformFetch';
+
+/**
+ * HTTP client for the platform owner boundary.
+ *
+ * Server endpoints (services/authentication_service/src/api/owner.rs):
+ * - GET  /owner/session            -> { owner_account_id, csrf_token }
+ * - POST /owner/read               -> { domain, query } -> domain projection
+ * - GET  /owner/audit?...         -> { events, next_before }
+ * - POST /owner/commands/preview  -> { preview_id, command, version,
+ *                                      challenge, rp_id, user_verification,
+ *                                      allow_credentials, expires_at,
+ *                                      before, after, next_before }
+ * - POST /owner/commands/execute   -> { command_id, target_id, generation,
+ *                                      result? } (replay-safe receipt)
+ * - GET  /owner/exports/{id}       -> audit export payload
+ *
+ * Read/preview/execute require the `x-rox-owner-csrf` header issued with the
+ * session. No personal data ever goes into the URL: every selector travels in
+ * the POST body as an opaque id.
+ */
+
+export const OWNER_CSRF_HEADER = 'x-rox-owner-csrf';
+
+export type OwnerDomain =
+  | 'directory'
+  | 'membership'
+  | 'policy'
+  | 'services'
+  | 'capacity';
+
+export type OwnerReason =
+  | 'security_review'
+  | 'incident_response'
+  | 'access_review'
+  | 'privacy_request'
+  | 'entitlement_change'
+  | 'account_management'
+  | 'policy_change';
+
+export type OwnerAction =
+  | { kind: 'issue_audit_export'; filter: OwnerAuditFilter }
+  | { kind: 'revoke_export'; export_id: string }
+  | { kind: 'revoke_owner'; account_id: string }
+  | { kind: 'change'; domain: OwnerDomain; input: Record<string, unknown> };
+
+export type OwnerCommand = {
+  command_id: string;
+  reason: OwnerReason;
+  action: OwnerAction;
+};
+
+export type OwnerAuditFilter = {
+  from?: string;
+  until?: string;
+  action?: string;
+  before_id?: number;
+  limit?: number;
+};
+
+export type OwnerAuditEvent = {
+  event_id: number;
+  request_id: string;
+  occurred_at: string;
+  phase: string;
+  operation: string;
+  action: string;
+  command_id?: string | null;
+  scope?: unknown;
+  reason?: string | null;
+  outcome: string;
+  replay_of?: string | null;
+  actor_account_id?: string;
+  target_id?: string;
+  before?: unknown;
+  after?: unknown;
+};
+
+export type OwnerPreview = {
+  preview_id: string;
+  command: OwnerCommand;
+  version: number;
+  challenge: string;
+  rp_id: string;
+  user_verification: string;
+  allow_credentials: string[];
+  expires_at: string;
+  before: unknown;
+  after: unknown;
+  next_before?: number | null;
+};
+
+export type OwnerAssertion = {
+  credential_id: string;
+  client_data_json: string;
+  authenticator_data: string;
+  signature: string;
+};
+
+export type OwnerReceipt = {
+  command_id: string;
+  target_id: string;
+  generation: number;
+  result?: unknown;
+};
+
+export type OwnerSession = {
+  owner_account_id: string;
+  csrf_token: string;
+};
+
+export type OwnerApiError = Error & {
+  status: number;
+  code: string;
+  referenceCode: string;
+  retryable: boolean;
+};
+
+function ownerUrl(path: string): string {
+  return `${SERVER_HOSTS['auth-service']}${path}`;
+}
+
+function makeRefCode(prefix = 'OWN'): string {
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+}
+
+function toOwnerError(status: number, body: unknown, fallback: string): OwnerApiError {
+  let code = 'unknown';
+  let message = fallback;
+  if (body && typeof body === 'object') {
+    const wire = body as { code?: unknown; error?: unknown; message?: unknown };
+    if (typeof wire.code === 'string') code = wire.code;
+    else if (typeof wire.error === 'string') code = wire.error;
+    if (typeof wire.message === 'string' && wire.message.length > 0) {
+      message = wire.message;
+    }
+  }
+  const error = new Error(message) as OwnerApiError;
+  error.status = status;
+  error.code = code;
+  error.referenceCode = makeRefCode();
+  // 409 (stale version / duplicate) and 5xx / network failures are safe to
+  // retry with the SAME command_id: execute is idempotent per command_id.
+  // 4xx (except 409) means the request itself is wrong: do not resend blindly.
+  error.retryable = status === 409 || status === 429 || status >= 500 || status === 0;
+  return error;
+}
+
+async function requestJson<T>(
+  path: string,
+  init: { method: string; body?: unknown; csrf?: string; signal: AbortSignal }
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await platformFetch(ownerUrl(path), {
+      method: init.method,
+      headers: {
+        'content-type': 'application/json',
+        ...(init.csrf ? { [OWNER_CSRF_HEADER]: init.csrf } : {}),
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: 'no-store',
+      signal: init.signal,
+    });
+  } catch (networkError) {
+    if ((networkError as Error)?.name === 'AbortError') throw networkError;
+    // Lost gateway: status 0, retryable, never a success.
+    throw toOwnerError(0, null, 'Шлюз недоступен: соединение потеряно');
+  }
+  if (!response.ok) {
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    throw toOwnerError(response.status, body, `Запрос отклонён (${response.status})`);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+function auditQuery(filter: OwnerAuditFilter): string {
+  const params = new URLSearchParams();
+  if (filter.from) params.set('from', filter.from);
+  if (filter.until) params.set('until', filter.until);
+  if (filter.action) params.set('action', filter.action);
+  if (filter.before_id !== undefined) params.set('before_id', String(filter.before_id));
+  if (filter.limit !== undefined) params.set('limit', String(filter.limit));
+  const query = params.toString();
+  return query ? `/owner/audit?${query}` : '/owner/audit';
+}
+
+export type OwnerRequestContext = {
+  signal: AbortSignal;
+};
+
+export type OwnerAdminClient = {
+  fetchSession: (ctx: OwnerRequestContext) => Promise<OwnerSession>;
+  readDomain: (
+    ctx: OwnerRequestContext,
+    csrf: string,
+    domain: OwnerDomain,
+    query: Record<string, unknown>
+  ) => Promise<unknown>;
+  fetchAudit: (
+    ctx: OwnerRequestContext,
+    filter: OwnerAuditFilter
+  ) => Promise<{ events: OwnerAuditEvent[]; next_before: number | null }>;
+  previewCommand: (
+    ctx: OwnerRequestContext,
+    csrf: string,
+    command: OwnerCommand
+  ) => Promise<OwnerPreview>;
+  executeCommand: (
+    ctx: OwnerRequestContext,
+    csrf: string,
+    input: {
+      command: OwnerCommand;
+      preview_id: string;
+      version: number;
+      assertion: OwnerAssertion;
+    }
+  ) => Promise<OwnerReceipt>;
+  downloadExport: (ctx: OwnerRequestContext, exportId: string) => Promise<unknown>;
+};
+
+export function createHttpOwnerAdminClient(): OwnerAdminClient {
+  return {
+    fetchSession: (ctx) =>
+      requestJson<OwnerSession>('/owner/session', { method: 'GET', signal: ctx.signal }),
+    readDomain: (ctx, csrf, domain, query) =>
+      requestJson<unknown>('/owner/read', {
+        method: 'POST',
+        body: { domain, query },
+        csrf,
+        signal: ctx.signal,
+      }),
+    fetchAudit: (ctx, filter) =>
+      requestJson<{ events: OwnerAuditEvent[]; next_before: number | null }>(
+        auditQuery(filter),
+        { method: 'GET', signal: ctx.signal }
+      ),
+    previewCommand: (ctx, csrf, command) =>
+      requestJson<OwnerPreview>('/owner/commands/preview', {
+        method: 'POST',
+        body: command,
+        csrf,
+        signal: ctx.signal,
+      }),
+    executeCommand: (ctx, csrf, input) =>
+      requestJson<OwnerReceipt>('/owner/commands/execute', {
+        method: 'POST',
+        body: {
+          command: input.command,
+          preview_id: input.preview_id,
+          version: input.version,
+          assertion: input.assertion,
+        },
+        csrf,
+        signal: ctx.signal,
+      }),
+    downloadExport: (ctx, exportId) =>
+      requestJson<unknown>(`/owner/exports/${exportId}`, {
+        method: 'GET',
+        signal: ctx.signal,
+      }),
+  };
+}
+
+/** Fresh command id per draft. Retries MUST reuse it: execute is idempotent. */
+export function newCommandId(): string {
+  const random = crypto?.randomUUID?.bind(crypto);
+  if (random) return random();
+  return `cmd-${Date.now().toString(36)}-${Math.floor(Math.random() * 2 ** 32).toString(36)}`;
+}
+
+/** Human-readable failure class for the owner console. Never invents success. */
+export function describeOwnerError(error: unknown): {
+  message: string;
+  code: string;
+  retryable: boolean;
+} {
+  const typed = error as Partial<OwnerApiError> | null;
+  if (typed && typeof typed.status === 'number') {
+    if (typed.status === 0) {
+      return {
+        message:
+          typed.message ||
+          'Шлюз недоступен: соединение потеряно. Ничего не применено.',
+        code: String(typed.code ?? 'gateway_lost'),
+        retryable: true,
+      };
+    }
+    if (typed.status === 401 || typed.status === 403) {
+      return {
+        message: 'Доступ владельца не подтверждён. Раздел закрыт.',
+        code: String(typed.code ?? 'forbidden'),
+        retryable: false,
+      };
+    }
+    if (typed.status === 404) {
+      return {
+        message: 'Объект не найден. Возможно, он уже удалён.',
+        code: String(typed.code ?? 'not_found'),
+        retryable: false,
+      };
+    }
+    if (typed.status === 409) {
+      return {
+        message:
+          'Версия объекта изменилась или команда уже выполнена. Обновите данные и повторите с тем же идентификатором команды.',
+        code: String(typed.code ?? 'conflict'),
+        retryable: true,
+      };
+    }
+    return {
+      message: typed.message || `Запрос отклонён (${typed.status})`,
+      code: String(typed.code ?? 'unknown'),
+      retryable:
+        typed.status === 409 ||
+        typed.status === 429 ||
+        typed.status >= 500 ||
+        (typed.retryable ?? false),
+    };
+  }
+  if ((error as Error)?.name === 'AbortError') {
+    return { message: 'Запрос отменён', code: 'aborted', retryable: true };
+  }
+  return {
+    message: (error as Error)?.message || 'Неизвестная ошибка',
+    code: 'unknown',
+    retryable: false,
+  };
+}

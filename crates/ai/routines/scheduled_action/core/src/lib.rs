@@ -19,6 +19,7 @@ pub mod read_service;
 pub mod routine_limit;
 pub mod run_stops;
 pub mod service;
+pub mod sponsorship;
 pub mod suggestions;
 pub mod target_runner;
 pub mod target_validation;

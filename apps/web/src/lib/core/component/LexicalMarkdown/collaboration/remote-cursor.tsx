@@ -23,6 +23,8 @@ import type { FloatingStyle } from '../plugins/find-and-replace';
 import { $cursorToLexicalPoint } from './cursor';
 import type { LexicalSelectionAwareness } from './LexicalAwareness';
 
+import { attachDocumentPresence } from './workspace-presence';
+
 const warn = (...args: any[]) => {
   if (DEV_MODE_ENV) {
     console.warn('Remote cursors:', ...args);
@@ -203,6 +205,7 @@ type UseRemoteCursors = {
 export function useRemoteCursors(
   props: UseRemoteCursorsProps
 ): UseRemoteCursors {
+  attachDocumentPresence(props.editor, props.awareness.remote);
   const [remoteCursors, setRemoteCursors] = createSignal<
     RemoteCursorWithStyle[]
   >([]);

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT calendar.id\n            FROM email_links link\n            JOIN calendar_accounts account ON account.email_link_id = link.id\n            JOIN calendars calendar ON calendar.account_id = account.id\n            WHERE link.rox_id = $1\n              AND link.provider = 'ROX'\n              AND link.deleting_at IS NULL\n              AND account.provider = 'rox'\n              AND account.sync_status <> 'disabled'\n              AND calendar.provider_calendar_id = 'primary'\n              AND NOT calendar.is_deleted\n            ORDER BY calendar.created_at ASC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "03f3dc6670a8c105dd585aa79466a6231f45d006a76abe3bdafada6fcc4cc536"
+}
