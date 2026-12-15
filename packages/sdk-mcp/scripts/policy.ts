@@ -1,13 +1,13 @@
 import type { Operation } from '../src/catalog';
 import { assessPolicy } from '../src/policy';
 import type { capabilityIndex } from './capabilities';
-import { describeOperation } from './effects';
+import { describeOperation, type EffectGraph } from './effects';
 
 // Bind a review only after checking the SDK graph in this generation.
 // The Worker receives small action labels, never compiler or source data.
 export function attachEffects(
   operations: Operation[],
-  index: ReturnType<typeof capabilityIndex>
+  index: EffectGraph & Pick<ReturnType<typeof capabilityIndex>, 'operations'>
 ) {
   const byName = new Map(index.operations.map((entry) => [entry.name, entry]));
   for (const operation of operations) {

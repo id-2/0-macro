@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import type { capabilityIndex } from './capabilities';
-import { describeOperation, preview } from './effects';
-import { hostRequirements } from './host-data';
+import { describeOperation, type EffectGraph, preview } from './effects';
+import { type hostData, hostRequirements } from './host-data';
 
 const strings = z.array(z.string());
 const operationSchema = z
@@ -94,9 +94,14 @@ export function compareEffects(
   };
 }
 
+type ReportIndex = EffectGraph &
+  Pick<ReturnType<typeof capabilityIndex>, 'operations'> & {
+    documentedHost?: ReturnType<typeof hostData>;
+  };
+
 export function effectReport(
   sdkRoot: string,
-  index: ReturnType<typeof capabilityIndex>,
+  index: ReportIndex,
   args: string[]
 ) {
   const [name, value] = args;
@@ -110,7 +115,14 @@ export function effectReport(
     if (!entry) throw new Error(`Unknown SDK operation ${name}`);
     const operation = describeOperation(index, entry);
     if (value === undefined) return { operation };
-    return { operation, selected: preview(operation, JSON.parse(value)) };
+    let options: unknown;
+    try {
+      options = JSON.parse(value);
+    } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(`Invalid options JSON for ${name}: ${detail}`, { cause });
+    }
+    return { operation, selected: preview(operation, options) };
   }
 
   const host = reportHost(sdkRoot, index);
@@ -123,16 +135,19 @@ export function effectReport(
     hostCount: host.length,
     host,
   } as const;
-  return value === undefined
-    ? report
-    : compareEffects(JSON.parse(readFileSync(value, 'utf8')), report);
+  if (value === undefined) return report;
+  let previous: unknown;
+  try {
+    previous = JSON.parse(readFileSync(value, 'utf8'));
+  } catch (cause) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(`Invalid --diff snapshot ${value}: ${detail}`, { cause });
+  }
+  return compareEffects(previous, report);
 }
 
-export function reportHost(
-  sdkRoot: string,
-  index: ReturnType<typeof capabilityIndex>
-) {
-  if (!('documentedHost' in index))
+export function reportHost(sdkRoot: string, index: ReportIndex) {
+  if (!index.documentedHost)
     throw new Error('Expected the full capability index');
   return hostRequirements(
     index.documentedHost,

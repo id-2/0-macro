@@ -365,12 +365,14 @@ describe('activation-bound package policy', () => {
     };
     const { host, requests } = fixture(() => profile);
     expect(host.permissions.has('sessions.read')).toBe(true);
+    expect(host.permissions.has('sessions.start')).toBe(false);
     await host.data.sessions.get('session');
     await expect(host.data.sessions.list()).rejects.toMatchObject(denied);
     await expect(
       host.data.sessions.fork({ sourceSessionId: 'source', teamId: 'team' })
     ).rejects.toMatchObject(denied);
     profile.methods.length = 0;
+    expect(host.permissions.has('sessions.read')).toBe(false);
     await expect(host.data.sessions.get('session')).rejects.toMatchObject(
       denied
     );
@@ -453,13 +455,16 @@ describe('activation-bound package policy', () => {
     const methods = ['sessions.setTask'];
     const snapshots = [
       { capabilities, methods: ['tasks.update'] },
+      { capabilities, methods: ['tasks.update'] },
       { capabilities: ['tasks.write'], methods },
       { capabilities: ['sessions.link'], methods },
+      { capabilities, methods },
       { capabilities, methods },
     ];
     const { host, requests } = fixture(() => snapshots.shift());
     const link = () =>
       host.data.sessions.setTask({ sessionId: 'session', taskId: 'task' });
+    expect(host.permissions.has('sessions.link')).toBe(false);
     await expect(link()).rejects.toMatchObject(denied);
     await expect(link()).rejects.toMatchObject({
       ...denied,
@@ -469,6 +474,7 @@ describe('activation-bound package policy', () => {
       ...denied,
       capability: 'tasks.write',
     });
+    expect(host.permissions.has('sessions.link')).toBe(true);
     await link();
     expect(requests.map((r) => r.service)).toEqual(['agent-harness']);
   });
@@ -500,6 +506,8 @@ describe('activation-bound package policy', () => {
 
   it('keeps the existing grants and local storage behavior without a policy', async () => {
     const { host, requests, grants } = fixture();
+    expect(Object.isFrozen(host.context)).toBe(true);
+    expect(Reflect.set(host.context, 'profileId', 'profile-b')).toBe(false);
     grants.splice(0, grants.length, 'tasks.write');
     await host.data.sessions.setTask({ sessionId: 'session', taskId: 'task' });
     await host.storage.delete('draft');

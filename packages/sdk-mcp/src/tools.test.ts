@@ -1,17 +1,25 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { adapterDigest, adapterTools } from '../scripts/adapter-tools';
-import { compareEffects, snapshot } from '../scripts/effect-report';
+import {
+  compareEffects,
+  effectReport,
+  snapshot,
+} from '../scripts/effect-report';
 import { describeOperation, preview } from '../scripts/effects';
 import { hostData, hostRequirements } from '../scripts/host-data';
 import { generateAdapters, planRequest } from '../scripts/openapi';
+import { attachEffects } from '../scripts/policy';
 import { profileCandidate } from '../scripts/profile';
 import { classifyProposal } from '../scripts/proposals';
 import { httpRoutes } from '../scripts/routes';
 import { rustEvidence } from '../scripts/rust-evidence';
+import type { Operation } from './catalog';
 import { catalog } from './generated/catalog';
 import { policyAllows } from './policy';
 import { buildTools, type Tool, type ToolGrouping } from './tools';
@@ -367,10 +375,12 @@ describe('effect registry', () => {
       const op = report.operations.find((entry) => entry.name === name);
       expect.assert(op);
       expect(preview(op, {}).kind).toBe('access.revokeDirect');
+      expect(preview(op, { accessLevel: null }).kind).toBe(
+        'access.revokeDirect'
+      );
       expect(preview(op, { accessLevel: 'view' }).kind).toBe(
         'access.setDirect'
       );
-      expect(() => preview(op, { accessLevel: null })).toThrow();
       expect(() => preview(op, { accessLevel: 'owner' })).toThrow();
     }
   });
@@ -518,6 +528,117 @@ describe('effect registry', () => {
       hostRequirements(documented, web, 'const DATA_CAPABILITIES = {...data};')
     ).toThrow('Expected literal');
   });
+
+  test('attaches review fingerprints only to mapped operations and names bad report arguments', () => {
+    const output = execFileSync(
+      'bun',
+      ['scripts/generate.ts', '--capabilities', 'Document.content'],
+      {
+        cwd: new URL('../', import.meta.url),
+        encoding: 'utf8',
+        timeout: 45_000,
+      }
+    );
+    const slice = z
+      .object({
+        operations: z.array(
+          z.object({
+            name: z.string(),
+            definition: z.string(),
+            hint: z.enum(['read', 'write', 'send', 'delete']),
+            group: z.string(),
+            method: z.string(),
+            annotations: z.object({
+              title: z.string(),
+              readOnlyHint: z.boolean(),
+              destructiveHint: z.boolean(),
+              idempotentHint: z.boolean(),
+              openWorldHint: z.boolean(),
+            }),
+            groupDifferences: z.array(
+              z.enum([
+                'readOnlyHint',
+                'destructiveHint',
+                'idempotentHint',
+                'openWorldHint',
+              ])
+            ),
+            routeKeys: z.array(z.string()),
+          })
+        ),
+        definitions: z.record(
+          z.string(),
+          z.object({
+            file: z.string(),
+            line: z.number(),
+            name: z.string(),
+            sha256: z.string(),
+            calls: z.array(z.string()),
+            requests: z.array(
+              z.object({
+                key: z.string(),
+                client: z.string(),
+                activity: z.string().optional(),
+              })
+            ),
+            boundaries: z.array(
+              z.object({ line: z.number(), expression: z.string() })
+            ),
+          })
+        ),
+        missingRoutes: z.array(z.string()),
+      })
+      .parse(JSON.parse(output));
+    const [entry] = slice.operations;
+    const contentOp = catalog.operations.find(
+      (op) => op.name === 'Document.content'
+    );
+    const unmappedBase = catalog.operations.find(
+      (op) => op.name === 'Document.webUrl'
+    );
+    expect.assert(entry && contentOp && unmappedBase);
+
+    const strip = ({
+      shadowEffects: _effects,
+      reviewFingerprint: _fingerprint,
+      ...rest
+    }: Operation): Operation => structuredClone(rest);
+
+    const mapped = strip(contentOp);
+    const unmapped = strip(unmappedBase);
+    attachEffects([mapped, unmapped], {
+      ...slice,
+      operations: [entry, { ...entry, name: unmapped.name }],
+    });
+    expect(mapped.shadowEffects).toEqual(contentOp.shadowEffects);
+    expect(mapped.reviewFingerprint).toBe(contentOp.reviewFingerprint);
+    expect(mapped.reviewFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(unmapped.shadowEffects).toBeUndefined();
+    expect(unmapped.reviewFingerprint).toBeUndefined();
+
+    const stale = strip(contentOp);
+    attachEffects([stale], { ...slice, missingRoutes: [...entry.routeKeys] });
+    expect(stale.shadowEffects).toBeNull();
+    expect(stale.reviewFingerprint).toBeUndefined();
+
+    const sdkRoot = fileURLToPath(new URL('../../sdk/', import.meta.url));
+    const documentedHost = hostData(
+      readFileSync(join(sdkRoot, '../extension-sdk/src/index.ts'), 'utf8'),
+      readFileSync(
+        join(sdkRoot, '../extension-sdk/src/generated/manifest.ts'),
+        'utf8'
+      )
+    );
+    expect(() =>
+      effectReport(sdkRoot, slice, ['Document.content', '{bad-json'])
+    ).toThrow(/Invalid options JSON for Document\.content/);
+    expect(() =>
+      effectReport(sdkRoot, { ...slice, documentedHost }, [
+        '--diff',
+        '/nonexistent/missing-effects.json',
+      ])
+    ).toThrow(/Invalid --diff snapshot \/nonexistent\/missing-effects\.json/);
+  }, 60_000);
 });
 
 describe('Rust route evidence', () => {

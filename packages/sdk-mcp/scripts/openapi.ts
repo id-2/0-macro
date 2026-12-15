@@ -220,7 +220,10 @@ function shapeValidator(schema: z.core.JSONSchema.JSONSchema): z.ZodType {
         (value) =>
           value !== null &&
           typeof value === 'object' &&
-          required.every((key) => Object.hasOwn(value, key))
+          required.every(
+            (key) =>
+              Object.hasOwn(value, key) && Reflect.get(value, key) !== undefined
+          )
       );
   } else if (
     schema.type === 'array' &&
@@ -290,8 +293,51 @@ function validator(schema: z.core.JSONSchema.JSONSchema | boolean): z.ZodType {
   return field;
 }
 
+function isJsonValue(value: unknown, seen = new Set<object>()): boolean {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+    return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'object' || seen.has(value)) return false;
+  if (Object.getOwnPropertySymbols(value).length > 0) return false;
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      if (
+        Object.getPrototypeOf(value) !== Array.prototype ||
+        Object.keys(value).length !== value.length
+      )
+        return false;
+      for (let i = 0; i < value.length; i++) {
+        const entry = Object.getOwnPropertyDescriptor(value, i);
+        if (
+          !entry?.enumerable ||
+          !('value' in entry) ||
+          !isJsonValue(entry.value, seen)
+        )
+          return false;
+      }
+      return true;
+    }
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return false;
+    for (const key of Object.getOwnPropertyNames(value)) {
+      const entry = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        !entry?.enumerable ||
+        !('value' in entry) ||
+        !isJsonValue(entry.value, seen)
+      )
+        return false;
+    }
+    return true;
+  } finally {
+    seen.delete(value);
+  }
+}
+
 /** Pass an adapter selected from the trusted catalog. Only arguments come from the model. */
 export function planRequest(adapter: Adapter, input: unknown) {
+  if (!isJsonValue(input)) throw new Error('Invalid adapter input');
   const parsed = validator(adapter.inputSchema).safeParse(input);
   if (!parsed.success) throw new Error('Invalid adapter input');
   const args = envelope.parse(parsed.data);

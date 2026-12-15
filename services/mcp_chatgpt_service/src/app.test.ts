@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createHandler, handlerFor } from './app';
 import { parseConfig } from './config';
+
+const { listDeploySecrets, readWranglerConfig } = vi.hoisted(() => ({
+  listDeploySecrets: vi.fn(),
+  readWranglerConfig: vi.fn(),
+}));
+vi.mock('node:child_process', () => ({ execFileSync: listDeploySecrets }));
+vi.mock('wrangler', () => ({ unstable_readConfig: readWranglerConfig }));
 
 const BINDINGS = {
   ENVIRONMENT: 'test',
@@ -766,5 +773,63 @@ describe('operation profiles', () => {
       'DELETE /documents/' + document + '/permanent',
     ]);
     expect(JSON.stringify(fields)).not.toContain(receipt.signature);
+  });
+});
+
+describe('check-deploy-secrets', () => {
+  const originalArgv = process.argv;
+
+  beforeEach(() => {
+    vi.resetModules();
+    listDeploySecrets.mockReset();
+    readWranglerConfig.mockReset();
+    process.argv = ['node', 'check-deploy-secrets.mjs', 'prod'];
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    process.argv = originalArgv;
+    vi.restoreAllMocks();
+  });
+
+  test('requires EFFECT_POLICY_PROFILES in enforce mode and only PERSON_TOKEN_KEY in shadow or off', async () => {
+    readWranglerConfig.mockReturnValue({
+      vars: { EFFECT_POLICY_MODE: 'enforce' },
+    });
+    listDeploySecrets.mockReturnValue(
+      JSON.stringify([{ name: 'PERSON_TOKEN_KEY' }])
+    );
+    await expect(import('../scripts/check-deploy-secrets.mjs')).rejects.toThrow(
+      'Missing EFFECT_POLICY_PROFILES in prod'
+    );
+
+    vi.resetModules();
+    listDeploySecrets.mockReturnValue(
+      JSON.stringify([
+        { name: 'PERSON_TOKEN_KEY' },
+        { name: 'EFFECT_POLICY_PROFILES' },
+      ])
+    );
+    await expect(
+      import('../scripts/check-deploy-secrets.mjs')
+    ).resolves.toBeDefined();
+    expect(listDeploySecrets).toHaveBeenLastCalledWith(
+      'bunx',
+      ['wrangler', 'secret', 'list', '--env', 'prod'],
+      { encoding: 'utf8' }
+    );
+
+    for (const mode of ['off', 'shadow']) {
+      vi.resetModules();
+      readWranglerConfig.mockReturnValue({
+        vars: { EFFECT_POLICY_MODE: mode },
+      });
+      listDeploySecrets.mockReturnValue(
+        JSON.stringify([{ name: 'PERSON_TOKEN_KEY' }])
+      );
+      await expect(
+        import('../scripts/check-deploy-secrets.mjs')
+      ).resolves.toBeDefined();
+    }
   });
 });

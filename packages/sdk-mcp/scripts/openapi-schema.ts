@@ -293,7 +293,10 @@ export class InputSchema {
       // A constraint-only sibling applies to the same already-typed value.
       // Inheriting that type preserves the conjunction without an untyped
       // validator that might accidentally constrain a different JSON kind.
-      if (!siblings.type && typeof target.type === 'string')
+      const hasBaseSibling = Object.keys(siblings).some(
+        (key) => key !== 'allOf' && key !== 'anyOf' && key !== 'oneOf'
+      );
+      if (!siblings.type && hasBaseSibling && typeof target.type === 'string')
         siblings.type = kind.parse(target.type);
       return intersection([target, this.source(siblings, depth + 1, url)]);
     }
@@ -474,6 +477,7 @@ export class InputSchema {
     for (const atom of typed) {
       if (
         !Object.keys(atom.properties ?? {}).length &&
+        !atom.required?.length &&
         atom.additionalProperties !== false
       )
         throw new Error('unbounded-object');
@@ -496,7 +500,7 @@ export class InputSchema {
           this.close(intersection(values)),
         ])
       ),
-      required: [...required],
+      required: [...properties.keys()].filter((name) => required.has(name)),
       additionalProperties: false,
     };
   }

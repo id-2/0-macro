@@ -10,11 +10,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript6';
 import { describe, expect, test } from 'vitest';
+import { adapterDigest } from '../scripts/adapter-tools';
 import { buildSdk, checkGraph, emit } from '../scripts/graph-check';
 import { affectedOperations, mergeGraphs } from '../scripts/graph-merge';
 import { verify } from '../scripts/graph-snapshot';
 import { type GraphSnapshot, GraphStore } from '../scripts/graph-store';
 import { rank, requireCompleteTests } from '../scripts/graph-trials';
+import { generateAdapters, planRequest } from '../scripts/openapi';
 
 describe('definition merge and impact', () => {
   const base: GraphSnapshot = {
@@ -423,4 +425,253 @@ test('a skipped or missing linked suite cannot support a cost comparison', () =>
   expect(() =>
     requireCompleteTests(report.replace('</testsuite>', ''), [file])
   ).toThrow();
+});
+
+describe('OpenAPI adapter plain-JSON and schema normalization', () => {
+  test('planRequest rejects non-JSON JS inputs before composed validation or serialization', () => {
+    const { adapters, rejected } = generateAdapters([
+      {
+        service: 'notes',
+        document: {
+          openapi: '3.1.0',
+          paths: {
+            '/exclusive': {
+              post: {
+                operationId: 'exclusive',
+                requestBody: {
+                  required: true,
+                  content: {
+                    'application/json': {
+                      schema: {
+                        oneOf: [
+                          {
+                            type: 'object',
+                            additionalProperties: false,
+                            required: ['a'],
+                            properties: { a: { type: 'string' } },
+                          },
+                          {
+                            type: 'object',
+                            required: ['a'],
+                            properties: {
+                              a: { type: 'string' },
+                              c: { type: 'integer' },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            '/required': {
+              post: {
+                operationId: 'required_cross_branch',
+                requestBody: {
+                  required: true,
+                  content: {
+                    'application/json': {
+                      schema: {
+                        allOf: [
+                          {
+                            type: 'object',
+                            properties: {
+                              a: { type: 'string' },
+                              b: { type: 'string' },
+                            },
+                          },
+                          { type: 'object', required: ['b'] },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ]);
+    expect(rejected).toEqual([]);
+    const [exclusive, requiredCross] = adapters;
+    expect.assert(exclusive && requiredCross);
+
+    expect(planRequest(exclusive, { body: { a: 'hi', c: 1 } }).body).toBe(
+      '{"a":"hi","c":1}'
+    );
+    expect(() => planRequest(exclusive, { body: { a: 'hi' } })).toThrow(
+      'Invalid adapter input'
+    );
+    expect(() =>
+      planRequest(exclusive, { body: { a: 'hi', c: undefined } })
+    ).toThrow('Invalid adapter input');
+
+    class PayloadWithToJson {
+      a = 'hi';
+      c = 1;
+      toJSON() {
+        return { bypassed: true };
+      }
+    }
+    expect(() =>
+      planRequest(exclusive, { body: new PayloadWithToJson() })
+    ).toThrow('Invalid adapter input');
+    expect(() =>
+      planRequest(exclusive, { body: { a: 'hi', c: Number.NaN } })
+    ).toThrow('Invalid adapter input');
+
+    expect(
+      planRequest(requiredCross, { body: { a: 'hi', b: 'ok' } }).body
+    ).toBe('{"a":"hi","b":"ok"}');
+    expect(() =>
+      planRequest(requiredCross, { body: { a: 'hi', b: undefined } })
+    ).toThrow('Invalid adapter input');
+  });
+
+  test('handles composition-only and required $ref siblings and canonicalizes required ordering', () => {
+    const makeDoc = (requiredOrder: string[]) => ({
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          BaseObj: {
+            type: 'object',
+            properties: {
+              first: { type: 'string' },
+              second: { type: 'integer' },
+            },
+          },
+          Tags: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+        },
+      },
+      paths: {
+        '/composed-ref': {
+          post: {
+            operationId: 'composed_ref',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/BaseObj',
+                    oneOf: [
+                      {
+                        type: 'object',
+                        required: ['first'],
+                        properties: { first: { type: 'string', minLength: 2 } },
+                      },
+                      {
+                        type: 'object',
+                        required: ['second'],
+                        properties: { second: { type: 'integer', minimum: 1 } },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/array-ref': {
+          post: {
+            operationId: 'array_ref',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/Tags',
+                    allOf: [
+                      {
+                        type: 'array',
+                        items: { type: 'string', minLength: 2 },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/required-ref': {
+          post: {
+            operationId: 'required_ref',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    $ref: '#/components/schemas/BaseObj',
+                    required: ['first', 'second'],
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/canonical-required': {
+          post: {
+            operationId: 'canonical_required',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      first: { type: 'string' },
+                      second: { type: 'integer' },
+                    },
+                    required: requiredOrder,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const forward = generateAdapters([
+      { service: 'notes', document: makeDoc(['first', 'second']) },
+    ]);
+    const reversed = generateAdapters([
+      { service: 'notes', document: makeDoc(['second', 'first']) },
+    ]);
+    expect(forward.rejected).toEqual([]);
+    expect(reversed.rejected).toEqual([]);
+
+    const [composedRef, arrayRef, requiredRef, forwardReq] = forward.adapters;
+    const [, , , reversedReq] = reversed.adapters;
+    expect.assert(
+      composedRef && arrayRef && requiredRef && forwardReq && reversedReq
+    );
+
+    expect(planRequest(composedRef, { body: { first: 'ok' } }).body).toBe(
+      '{"first":"ok"}'
+    );
+    expect(() =>
+      planRequest(composedRef, { body: { first: 'ok', second: 2 } })
+    ).toThrow('Invalid adapter input');
+
+    expect(planRequest(arrayRef, { body: ['ab', 'cd'] }).body).toBe(
+      '["ab","cd"]'
+    );
+    expect(() => planRequest(arrayRef, { body: ['a'] })).toThrow(
+      'Invalid adapter input'
+    );
+
+    expect(
+      planRequest(requiredRef, { body: { first: 'a', second: 1 } }).body
+    ).toBe('{"first":"a","second":1}');
+    expect(() => planRequest(requiredRef, { body: { first: 'a' } })).toThrow(
+      'Invalid adapter input'
+    );
+
+    expect(adapterDigest(forwardReq)).toBe(adapterDigest(reversedReq));
+    expect(forwardReq.inputSchema).toEqual(reversedReq.inputSchema);
+  });
 });

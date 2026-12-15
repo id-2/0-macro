@@ -52,8 +52,8 @@ type FunctionNode =
   | ts.ArrowFunction
   | ts.FunctionExpression;
 
-// Record lexical conditions only. Earlier returns, caller predicates and
-// callback scheduling can still make a call conditional at runtime.
+// Record direct if, ternary and &&/||/?? conditions only.
+// Earlier returns, caller predicates and callback scheduling can still make a call conditional at runtime.
 function branchPath(expression: ts.CallExpression, owner: FunctionNode) {
   const branches: Branch[] = [];
   const file = expression.getSourceFile();

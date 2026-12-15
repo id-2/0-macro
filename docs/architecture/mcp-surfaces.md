@@ -96,9 +96,9 @@ shown here. No identifiers or real request bodies are needed.
   Only `true` selects irreversible deletion. Both require owner access in
   the inspected handlers. Restore applies to soft deletion only.
 - For the supported `*.access.grant` calls, `view`, `comment` or `edit`
-  requests a direct level. Omitting `accessLevel` revokes the direct grant.
-  Inherited access can remain. The preview rejects `owner` and invalid
-  shapes. Actual levels depend on the entity and the caller.
+  requests a direct level. Omitting `accessLevel` or passing `null` revokes
+  the direct grant. Inherited access can remain. The preview rejects `owner`
+  and invalid shapes. Actual levels depend on the entity and the caller.
 - For `Document.content`, only a null text response triggers export and
   download via a signed URL. Options cannot select a response-dependent
   branch. `routeKeys` always covers the static graph across branches.

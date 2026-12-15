@@ -234,7 +234,7 @@ export async function runOperation(options: {
   /** Host configuration only. Never read an authority from the tool input. */
   policy?: PolicyControl;
   /** Observe a copy of the decision for valid inputs. */
-  observePolicy?: (assessment: PolicyAssessment) => void;
+  observePolicy?: (assessment: PolicyAssessment) => void | Promise<void>;
 }): Promise<OperationResult> {
   const { operation, input, macro, catalog, classes, validators } = options;
   try {
