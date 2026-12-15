@@ -47,3 +47,29 @@ server exposes the SDK as generated tools instead of code mode:
 Add an SDK method (`add-sdk-endpoint` skill) with its hint tag. Code mode picks
 it up from the SDK docs; the Worker picks it up from the generator, and the
 tool snapshots in `packages/sdk-mcp` show the change.
+
+## Capability index
+
+From `packages/sdk-mcp`, run `bun run capabilities > /tmp/capabilities.json` for a
+read-only report over the current checkout. Use
+`bun run capabilities Document.content` to get one operation and the source
+of the SDK helpers it reaches. Keep source-bearing reports local. Unknown
+names fail. Normal generation and the published tool surface stay unchanged.
+
+- `operations` connects each method to its grouped tool, differing hints,
+  definition and statically reachable HTTP routes. Routes use service, verb
+  and default path. The full report also includes `duplicateOperationIds`
+  for OpenAPI operation IDs repeated within a single service.
+  A client route absent from the specifications appears in `missingRoutes`.
+- `definitions` uses snapshot-local file and offset keys relative to the SDK.
+  SHA-256 covers declaration text including attached documentation. Identical
+  text alone cannot identify a reusable compilation result.
+- The graph follows resolved TypeScript calls, including calls inside inline
+  callbacks and alternative branches. It does not evaluate arguments, lazy
+  loaders, constructors, default parameters or dynamic dispatch. The
+  `boundaries` list records calls outside the resolved graph, including
+  standard library calls. An empty route list proves nothing about effects.
+- The full report also includes `documentedHost`, which lists extension
+  interface comments as documented capability requirements. Neither these
+  declarations nor tool hints grant access. Check the actual broker and
+  service before relying on a policy.

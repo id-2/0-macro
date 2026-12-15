@@ -676,6 +676,7 @@ function groupOf(declaration: ts.ClassDeclaration) {
 }
 
 const operations: Operation[] = [];
+const declarations = new Map<string, ts.MethodDeclaration>();
 const reached = new Set<ts.ClassDeclaration>();
 const RESERVED_INPUTS = new Set(['op', 'maxItems']);
 
@@ -753,6 +754,7 @@ function addOperations(
     }
 
     const symbol = checker.getSymbolAtLocation(method.name);
+    declarations.set(name, method);
     operations.push({
       name,
       group,
@@ -917,8 +919,24 @@ const catalog: Catalog = {
 };
 
 // Both groupings must name every tool uniquely.
-buildTools(catalog, 'entity');
-buildTools(catalog, 'method');
+const entities = buildTools(catalog, 'entity');
+const methods = buildTools(catalog, 'method');
+
+if (process.argv[2] === '--capabilities') {
+  if (process.argv.length > 4)
+    throw new Error('Expected at most one operation name');
+  const { capabilityIndex } = await import('./capabilities');
+  const index = capabilityIndex(
+    sdkRoot,
+    checker,
+    declarations,
+    entities,
+    methods,
+    process.argv[3]
+  );
+  await Bun.write(Bun.stdout, JSON.stringify(index, null, 2) + '\n');
+  process.exit(0);
+}
 
 const imports = [...handleDeclarations]
   .sort(([left], [right]) => left.localeCompare(right))

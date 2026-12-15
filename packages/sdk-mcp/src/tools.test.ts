@@ -1,5 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
+import { hostData } from '../scripts/host-data';
+import { httpRoutes } from '../scripts/routes';
 import { catalog } from './generated/catalog';
 import { buildTools, type Tool, type ToolGrouping } from './tools';
 
@@ -173,4 +177,81 @@ describe('buildTools', () => {
       ])
     );
   });
+});
+
+describe('capability index', () => {
+  test('keeps different paths with the same operation id and skips path metadata', () => {
+    const routes = httpRoutes('sample', {
+      paths: {
+        '/first': { parameters: [], get: { operationId: 'state' } },
+        '/second': { get: { operationId: 'state' } },
+      },
+    });
+    expect(routes.map((route) => route.key)).toEqual([
+      'sample GET /first',
+      'sample GET /second',
+    ]);
+  });
+
+  test('retains compound requirements and ignores identifiers in prose', () => {
+    const source = `interface HostData {
+      sessions: {
+        /** \`sessions.read\` + \`sessions.start\`: returns \`id\`. */
+        fork(): void;
+      };
+    }`;
+    const { calls } = hostData(
+      source,
+      "type Capability = 'sessions.read' | 'sessions.start';"
+    );
+    expect(calls).toMatchObject([
+      {
+        name: 'sessions.fork',
+        capabilities: ['sessions.read', 'sessions.start'],
+      },
+    ]);
+    expect(() =>
+      hostData(source, "type Capability = 'sessions.read';")
+    ).toThrow('Invalid capability for sessions.fork');
+  });
+
+  test('follows the document text fallback and keeps the external download visible', () => {
+    const output = execFileSync(
+      'bun',
+      ['scripts/generate.ts', '--capabilities', 'Document.content'],
+      {
+        cwd: new URL('../', import.meta.url),
+        encoding: 'utf8',
+        timeout: 45_000,
+      }
+    );
+    const result: unknown = JSON.parse(output);
+    expect(result).toMatchObject({
+      operations: [
+        {
+          name: 'Document.content',
+          routeKeys: [
+            'storage GET /documents/{document_id}/export',
+            'storage GET /documents/{document_id}/text-content',
+          ],
+        },
+      ],
+      missingRoutes: [],
+    });
+    const { definitions } = z
+      .object({
+        definitions: z.record(
+          z.string(),
+          z.object({
+            name: z.string(),
+            boundaries: z.array(z.object({ expression: z.string() })),
+          })
+        ),
+      })
+      .parse(result);
+    const download = Object.values(definitions).find(
+      (node) => node.name === 'download'
+    );
+    expect(download?.boundaries).toContainEqual({ expression: 'fetch' });
+  }, 60_000);
 });
