@@ -9,6 +9,7 @@ import { describeOperation, preview } from '../scripts/effects';
 import { hostData, hostRequirements } from '../scripts/host-data';
 import { generateAdapters, planRequest } from '../scripts/openapi';
 import { profileCandidate } from '../scripts/profile';
+import { classifyProposal } from '../scripts/proposals';
 import { httpRoutes } from '../scripts/routes';
 import { rustEvidence } from '../scripts/rust-evidence';
 import { catalog } from './generated/catalog';
@@ -418,6 +419,37 @@ describe('effect registry', () => {
     expect(describeOperation(graph, operation).fingerprint).not.toBe(
       changed.fingerprint
     );
+    const review = {
+      ...changed,
+      status: 'mapped' as const,
+      effects: [{ kind: 'document.read' as const }],
+    };
+    const evidence: Parameters<typeof classifyProposal>[2] = {
+      routes: [],
+      boundaries: [],
+    };
+    expect(classifyProposal(review, operation, evidence).status).toBe('mapped');
+    evidence.routes.push({
+      key: 'storage GET /sample',
+      client: 'getSample',
+      activity: 'read',
+      file: 'src/sample.ts',
+      line: 1,
+      branches: [],
+      operationId: 'get_sample',
+      deprecated: false,
+      rust: {
+        file: 'sample.rs',
+        line: 1,
+        access: [],
+        responseShape: { declared: 'String', jsonType: 'Response' },
+      },
+    });
+    expect(classifyProposal(review, operation, evidence)).toMatchObject({
+      status: 'review',
+      effects: [],
+      reasons: expect.arrayContaining(['response-shape']),
+    });
   });
 
   test('compares named entries despite reordering and rejects incomplete baselines', () => {

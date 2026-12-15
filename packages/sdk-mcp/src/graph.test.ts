@@ -1,9 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript6';
 import { describe, expect, test } from 'vitest';
-import { checkGraph, emit } from '../scripts/graph-check';
+import { buildSdk, checkGraph, emit } from '../scripts/graph-check';
 import { affectedOperations, mergeGraphs } from '../scripts/graph-merge';
 import { verify } from '../scripts/graph-snapshot';
 import { type GraphSnapshot, GraphStore } from '../scripts/graph-store';
@@ -275,6 +282,50 @@ test('graph verification reports a stale test after its last SDK method disappea
   });
 });
 
+test('build inputs follow the SDK configuration and cache generated modules', ({
+  onTestFinished,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), 'sdk-build-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const store = new GraphStore(join(root, 'store'));
+  mkdirSync(join(root, 'src/coverage'), { recursive: true });
+  mkdirSync(join(root, 'generated'));
+  writeFileSync(
+    join(root, 'tsconfig.json'),
+    JSON.stringify({
+      include: ['src/**/*.ts', 'generated/**/*.ts'],
+      exclude: ['src/coverage/**', 'src/excluded.ts'],
+    })
+  );
+  writeFileSync(
+    join(root, 'tsconfig.build.json'),
+    JSON.stringify({ extends: './tsconfig.json' })
+  );
+  writeFileSync(join(root, 'src/main.ts'), 'export const result = 1;');
+  writeFileSync(join(root, 'generated/api.ts'), 'export const version = 1;');
+  writeFileSync(
+    join(root, 'src/coverage/check.ts'),
+    'export const invalid = ;'
+  );
+  writeFileSync(join(root, 'src/excluded.ts'), 'export const invalid = ;');
+  writeFileSync(join(root, 'src/main.test.ts'), 'export const invalid = ;');
+  writeFileSync(
+    join(root, 'src/globals.d.ts'),
+    'declare const setting: string;'
+  );
+
+  const first = buildSdk(store, root);
+  expect(first.outputs.map(({ name }) => name)).toEqual([
+    'generated/api.ts',
+    'src/main.ts',
+  ]);
+  expect(first).toMatchObject({ modules: 2, hits: 0, compiled: 2 });
+  expect(buildSdk(store, root)).toMatchObject({ hits: 2, compiled: 0 });
+
+  writeFileSync(join(root, 'generated/api.ts'), 'export const version = 2;');
+  expect(buildSdk(store, root)).toMatchObject({ hits: 1, compiled: 1 });
+});
+
 test('cost comparison refuses missing test evidence and helper-only coverage', ({
   onTestFinished,
 }) => {
@@ -317,15 +368,59 @@ test('cost comparison refuses missing test evidence and helper-only coverage', (
   expect(() => compare(indirect)).toThrow('No tests linked directly');
 });
 
+test('a successful Bun report with nested describe groups supports comparison', ({
+  onTestFinished,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), 'sdk-junit-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'tests'));
+  writeFileSync(
+    join(root, 'tests/read.test.ts'),
+    `import { describe, expect, test } from 'bun:test';
+describe('read', () => {
+  test('first', () => expect(1).toBe(1));
+  describe('nested', () => {
+    test('second', () => expect(2).toBe(2));
+  });
+});
+describe('other', () => {
+  test('third', () => expect(3).toBe(3));
+});`
+  );
+  const output = join(root, 'result.xml');
+  execFileSync(
+    'bun',
+    [
+      'test',
+      './tests/read.test.ts',
+      '--reporter',
+      'junit',
+      '--reporter-outfile',
+      output,
+    ],
+    { cwd: root, stdio: 'pipe' }
+  );
+  expect(() =>
+    requireCompleteTests(readFileSync(output, 'utf8'), ['tests/read.test.ts'])
+  ).not.toThrow();
+});
+
 test('a skipped or missing linked suite cannot support a cost comparison', () => {
   const file = 'tests/read.test.ts';
   const report =
-    '<testsuite file="tests/read.test.ts" tests="2" failures="0" skipped="0">';
+    '<testsuites><testsuite file="tests/read.test.ts" tests="2" failures="0" skipped="0"></testsuite></testsuites>';
   expect(() => requireCompleteTests(report, [file])).not.toThrow();
   expect(() =>
     requireCompleteTests(report.replace('skipped="0"', 'skipped="1"'), [file])
   ).toThrow();
   expect(() =>
     requireCompleteTests(report, [file, 'tests/edit.test.ts'])
+  ).toThrow();
+  expect(() => requireCompleteTests(report + report, [file])).toThrow();
+  expect(() =>
+    requireCompleteTests(report.replace('tests="2"', 'tests="0"'), [file])
+  ).toThrow();
+  expect(() =>
+    requireCompleteTests(report.replace('</testsuite>', ''), [file])
   ).toThrow();
 });

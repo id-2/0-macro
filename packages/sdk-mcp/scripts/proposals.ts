@@ -113,7 +113,10 @@ function trace(
 
 type Evidence = ReturnType<typeof trace>;
 
-function reviewReasons(operation: Operation, { routes, boundaries }: Evidence) {
+function reviewReasons(
+  operation: Pick<Operation, 'hint' | 'annotations'>,
+  { routes, boundaries }: Evidence
+) {
   const reasons = [];
   if (!routes.length) reasons.push('no-route');
   if (routes.some((route) => route.rust?.responseShape))
@@ -140,9 +143,17 @@ function reviewReasons(operation: Operation, { routes, boundaries }: Evidence) {
   return reasons;
 }
 
-function classify(index: Index, operation: Operation, evidence: Evidence) {
-  const review = describeOperation(index, operation);
-  if (review.status === 'mapped') {
+export function classifyProposal(
+  review: ReturnType<typeof describeOperation>,
+  operation: Pick<Operation, 'hint' | 'annotations'>,
+  evidence: Evidence
+) {
+  // Server-only edits are outside the SDK fingerprint. A newly detected
+  // response discrepancy needs another review even when that hash matches.
+  if (
+    review.status === 'mapped' &&
+    !evidence.routes.some((route) => route.rust?.responseShape)
+  ) {
     return {
       status: 'mapped',
       effects: review.effects.map((effect) => effect.kind),
@@ -193,7 +204,11 @@ export function proposals(sdkRoot: string, index: Index, selected?: string) {
     const root = index.definitions[operation.definition];
     if (!root) throw new Error(`Missing definition ${operation.definition}`);
     const evidence = trace(index, operation, specs, handlers);
-    const result = classify(index, operation, evidence);
+    const result = classifyProposal(
+      describeOperation(index, operation),
+      operation,
+      evidence
+    );
     if (result.status === 'mapped' && evidence.routes.length) {
       const key = routeSignature(hint, evidence.routes);
       const matches = reviewed.get(key) ?? [];

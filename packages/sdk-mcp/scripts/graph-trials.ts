@@ -88,21 +88,35 @@ export function testCheckout(
   return { ...record, tests: paths };
 }
 
-// Accept only the local runner's per-file JUnit summary. A successful
-// exit with a skipped, pending or empty suite is insufficient for ranking.
+// Bun nests describe groups inside each file's JUnit suite. Validate their
+// results while counting the enclosing file once. Every linked file must
+// report tests without failures or skips, and the report must be complete.
 export function requireCompleteTests(report: string, paths: string[]) {
+  if (!report.trimEnd().endsWith('</testsuites>'))
+    throw new Error('Incomplete SDK test report');
   const remaining = new Set(paths);
-  for (const [tag] of report.matchAll(/<testsuite\s[^>]*>/g)) {
+  const suites: string[] = [];
+  for (const [tag, closing] of report.matchAll(/<(\/?)testsuite\b[^>]*>/g)) {
+    if (closing) {
+      if (!suites.pop()) throw new Error('Incomplete SDK test report');
+      continue;
+    }
     const file = /\sfile="([^"]+)"/.exec(tag)?.[1];
+    const nested = suites.length > 0;
+    const tests = Number(/\stests="(\d+)"/.exec(tag)?.[1]);
     if (
       !file ||
-      !remaining.delete(file) ||
-      !/\stests="[1-9]\d*"/.test(tag) ||
+      !Number.isSafeInteger(tests) ||
+      tests < (nested ? 0 : 1) ||
+      (nested ? file !== suites[0] : !remaining.delete(file)) ||
       !/\sskipped="0"/.test(tag) ||
-      !/\sfailures="0"/.test(tag)
+      !/\sfailures="0"/.test(tag) ||
+      /\serrors="(?!0")/.test(tag)
     )
       throw new Error('Incomplete SDK tests');
+    if (!tag.endsWith('/>')) suites.push(file);
   }
+  if (suites.length) throw new Error('Incomplete SDK test report');
   if (remaining.size) throw new Error('Missing SDK test results');
 }
 
