@@ -23,6 +23,7 @@ from jmap_client import (
 from transfer import inventory, json_bytes, metadata, source_rows, utc, write_private
 
 MANIFEST_LIMIT = 2 * 1024 * 1024
+JOB_STATES = ("planned", "running", "paused", "completed", "cancelled")
 
 
 def job_uuid():
@@ -257,6 +258,12 @@ class RoxClient(HttpTransport):
     def job(self, manifest):
         return self.request("GET", self.base + "/email/imports/" + manifest["id"])
 
+    def item(self, manifest, key):
+        return self.request(
+            "GET",
+            self.base + "/email/imports/" + manifest["id"] + "/items/" + key,
+        )
+
     def control(self, manifest, action):
         return self.request(
             "POST",
@@ -265,43 +272,99 @@ class RoxClient(HttpTransport):
         )
 
 
+def validate_item(item, expected):
+    """Bind a receipt to one immutable occurrence, including all metadata."""
+    if not isinstance(item, dict) or not isinstance(item.get("entry"), dict):
+        raise TransferError("invalid_receipt")
+    actual = dict(item["entry"])
+    expected = dict(expected)
+    if (
+        type(actual.get("size")) is not int
+        or type(actual.get("is_read")) is not bool
+        or type(actual.get("is_starred")) is not bool
+        or type(item.get("deleted")) is not bool
+    ):
+        raise TransferError("invalid_receipt")
+    try:
+        for entry in (actual, expected):
+            if entry.get("received_at") is not None:
+                entry["received_at"] = utc(entry["received_at"])
+    except TransferError:
+        raise TransferError("invalid_receipt") from None
+    if actual != expected:
+        raise TransferError("manifest_changed")
+    if item.get("state") not in ("pending", "imported", "failed"):
+        raise TransferError("invalid_receipt")
+    error = item.get("error")
+    if error is not None and (
+        not isinstance(error, str) or not re.fullmatch("[a-zA-Z0-9_]{1,64}", error)
+    ):
+        raise TransferError("invalid_receipt")
+    if item["state"] == "imported":
+        try:
+            identifier(item.get("message_id"))
+            identifier(item.get("thread_id"))
+        except TransferError:
+            raise TransferError("invalid_receipt") from None
+        if error is not None:
+            raise TransferError("invalid_receipt")
+    elif (
+        item.get("message_id") is not None
+        or item.get("thread_id") is not None
+        or item["deleted"]
+    ):
+        raise TransferError("invalid_receipt")
+    return item
+
+
 def receipt(job, manifest):
+    """Validate a full report at a job boundary, never per uploaded item."""
+    if not isinstance(job, dict):
+        raise TransferError("invalid_receipt")
     if (
         job.get("id") != manifest["id"]
         or job.get("target_link_id") != manifest["target_link_id"]
     ):
         raise TransferError("destination_changed")
-    if utc(job["fallback_received_at"]) != manifest["fallback_received_at"]:
+    try:
+        fallback = utc(job.get("fallback_received_at"))
+    except TransferError:
+        raise TransferError("invalid_receipt") from None
+    if fallback != manifest["fallback_received_at"]:
         raise TransferError("manifest_changed")
     items = job.get("entries")
     if not isinstance(items, list) or len(items) != len(manifest["entries"]):
         raise TransferError("invalid_receipt")
     for item, expected in zip(items, manifest["entries"], strict=True):
-        if not isinstance(item, dict) or not isinstance(item.get("entry"), dict):
-            raise TransferError("invalid_receipt")
-        actual = dict(item["entry"])
-        expected = dict(expected)
-        for entry in (actual, expected):
-            if entry.get("received_at") is not None:
-                entry["received_at"] = utc(entry["received_at"])
-        if actual != expected:
-            raise TransferError("manifest_changed")
-        if item.get("state") not in ("pending", "imported", "failed"):
-            raise TransferError("invalid_receipt")
-        if item["state"] == "imported":
-            identifier(item.get("message_id"))
-            identifier(item.get("thread_id"))
-            if type(item.get("deleted")) is not bool:
-                raise TransferError("invalid_receipt")
-    if job.get("state") not in (
-        "planned",
-        "running",
-        "paused",
-        "completed",
-        "cancelled",
-    ):
+        validate_item(item, expected)
+    if job.get("state") not in JOB_STATES:
         raise TransferError("invalid_receipt")
     return items
+
+
+def item_receipt(response, manifest, expected):
+    """Validate the bounded PUT/GET item shape before replacing one local item."""
+    if not isinstance(response, dict) or not {
+        "job_id",
+        "target_link_id",
+        "job_state",
+        "item",
+        "updated_at",
+    }.issubset(response):
+        raise TransferError("invalid_receipt")
+    if (
+        response["job_id"] != manifest["id"]
+        or response["target_link_id"] != manifest["target_link_id"]
+    ):
+        raise TransferError("destination_changed")
+    if response["job_state"] not in JOB_STATES:
+        raise TransferError("invalid_receipt")
+    try:
+        utc(response["updated_at"])
+    except TransferError:
+        raise TransferError("invalid_receipt") from None
+    # updated_at is a database transaction timestamp, not a monotonic revision.
+    return validate_item(response["item"], expected)
 
 
 def execute(db, value, client, *, verify_only=False, resume=False):
@@ -314,25 +377,24 @@ def execute(db, value, client, *, verify_only=False, resume=False):
         job = client.request(
             "POST", client.base + "/email/imports", json_bytes(manifest)
         )
-    receipt(job, manifest)
+    items = receipt(job, manifest)
     if not verify_only:
         if job["state"] == "planned":
             job = client.control(manifest, "start")
+            items = receipt(job, manifest)
         elif job["state"] == "paused" and resume:
             job = client.control(manifest, "resume")
+            items = receipt(job, manifest)
         elif job["state"] == "paused":
             raise TransferError("import_paused_use_resume")
         elif job["state"] == "cancelled":
             raise TransferError("import_cancelled")
-    outcomes = []
-    with closing(archive.connect(db, False)) as conn:
-        for index, entry in enumerate(manifest["entries"]):
-            item = receipt(job, manifest)[index]
-            if (
-                item["state"] == "pending"
-                and not verify_only
-                and job["state"] == "running"
-            ):
+    if not verify_only and job["state"] == "running":
+        attempted_upload = False
+        with closing(archive.connect(db, False)) as conn:
+            for index, entry in enumerate(manifest["entries"]):
+                if items[index]["state"] != "pending":
+                    continue
                 raw = conn.execute(
                     "SELECT data FROM item JOIN blob USING(h) WHERE k=?",
                     (entry["key"],),
@@ -343,8 +405,9 @@ def execute(db, value, client, *, verify_only=False, resume=False):
                     or archive.digest(raw[0]) != entry["sha256"]
                 ):
                     raise TransferError("archive_changed")
+                attempted_upload = True
                 try:
-                    job = client.request(
+                    response = client.request(
                         "PUT",
                         client.base
                         + "/email/imports/"
@@ -355,47 +418,56 @@ def execute(db, value, client, *, verify_only=False, resume=False):
                         mime="application/octet-stream",
                     )
                 except TransferError:
-                    # A missing response is ambiguous. Consult the same durable
-                    # job before deciding whether any message needs uploading.
-                    job = client.job(manifest)
-                item = receipt(job, manifest)[index]
-            status = item["state"]
-            if status == "imported":
-                if item["deleted"]:
-                    status = "deleted_after_import"
-                else:
-                    try:
-                        raw = client.request(
-                            "GET",
-                            client.base
-                            + "/email/messages/"
-                            + item["message_id"]
-                            + "/eml",
-                            binary=True,
-                        )
-                        status = (
-                            "verified"
-                            if len(raw) == entry["size"]
-                            and archive.digest(raw) == entry["sha256"]
-                            else "source_mismatch"
-                        )
-                    except TransferError as error:
-                        status = str(error)
-            outcome = {"ref": entry["key"], "status": status}
-            error = item.get("error")
-            if isinstance(error, str) and re.fullmatch("[a-zA-Z0-9_]{1,64}", error):
-                outcome["error"] = error
-            outcomes.append(outcome)
-    counts = {
-        state: sum(item["status"] == state for item in outcomes)
-        for state in sorted({item["status"] for item in outcomes})
-    }
+                    # Reconcile only this occurrence. A pending result stays
+                    # pending; never retransmit bytes after an ambiguous reply.
+                    response = client.item(manifest, entry["key"])
+                items[index] = item_receipt(response, manifest, entry)
+                job["state"] = response["job_state"]
+                if job["state"] != "running":
+                    break
+        if attempted_upload:
+            # Other devices may have changed items we did not upload. Refresh
+            # once after the loop (including pause/cancel/completion) before
+            # verifying and reporting the whole job. This never restarts writes.
+            job = client.job(manifest)
+            items = receipt(job, manifest)
+
+    outcomes = []
+    counts = {}
+    for entry, item in zip(manifest["entries"], items, strict=True):
+        status = item["state"]
+        if status == "imported":
+            if item["deleted"]:
+                status = "deleted_after_import"
+            else:
+                try:
+                    raw = client.request(
+                        "GET",
+                        client.base
+                        + "/email/messages/"
+                        + item["message_id"]
+                        + "/eml",
+                        binary=True,
+                    )
+                    status = (
+                        "verified"
+                        if len(raw) == entry["size"]
+                        and archive.digest(raw) == entry["sha256"]
+                        else "source_mismatch"
+                    )
+                except TransferError as error:
+                    status = str(error)
+        outcome = {"ref": entry["key"], "status": status}
+        if item.get("error") is not None:
+            outcome["error"] = item["error"]
+        outcomes.append(outcome)
+        counts[status] = counts.get(status, 0) + 1
     return {
         "ok": all(item["status"] == "verified" for item in outcomes),
         "job": manifest["id"],
         "mode": "verify" if verify_only else "apply",
         "state": job["state"],
-        "counts": counts,
+        "counts": dict(sorted(counts.items())),
         "items": outcomes,
     }
 

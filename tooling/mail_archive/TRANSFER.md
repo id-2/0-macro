@@ -299,6 +299,27 @@ archive, plan and credential arguments. Cancellation retains accepted mail;
 it never performs a destructive rollback. A completed occurrence that the user
 subsequently deleted is reported as `deleted_after_import`, never recreated.
 
+Uploads and reconciliation share the compact `ImportItemReceipt` contract:
+`PUT` and `GET /email/imports/{job}/items/{key}` return `job_id`,
+`target_link_id`, `job_state`, one `item`, and `updated_at`. The client checks
+the job, target, occurrence key and all frozen entry metadata before merging
+that item. It does not use the timestamp to order receipts. A lost PUT reply
+causes one item GET, without retransmitting the message. If that GET still
+reports pending, a later invocation with the same plan can resume it.
+
+The complete manifest is validated after create/get/control, not on every
+occurrence. After uploads, the client refreshes the full job once and verifies
+that authoritative report. A non-running state in any item receipt stops new
+uploads immediately, including when another device completed the remaining
+items. A final refresh never restarts uploads. No full job GET is used for
+each upload or reconciliation; complete reports at start, an optional control
+transition and the final boundary are the remaining linear-sized reads.
+
+This client and the compact-receipt service are one coordinated release.
+The earlier unreleased full-job PUT response is deliberately rejected. Do not
+deploy just one side of this contract change. Saved plans keep their existing
+IDs, digests and format; source IMAP/JMAP behavior is unchanged.
+
 Verification downloads each original through the normal
 `/email/messages/{id}/eml` endpoint and compares its byte count and SHA-256.
 Exit 0 means every planned original was independently read back; exit 2 means
@@ -364,36 +385,63 @@ source_metadata invalid_plan
 ...     def __init__(self, value):
 ...         self.base = value["api"]
 ...         self.manifest = value["manifest"]
-...         self.state = {**copy.deepcopy(self.manifest), "state": "planned", "entries": [{"entry": copy.deepcopy(entry), "state": "pending", "deleted": False} for entry in self.manifest["entries"]]}
+...         self.state = {**copy.deepcopy(self.manifest), "state": "planned", "created_at": "2026-12-15T00:00:00Z", "updated_at": "2026-12-15T00:00:00Z", "entries": [{"entry": copy.deepcopy(entry), "state": "pending", "message_id": None, "thread_id": None, "deleted": False, "error": None} for entry in self.manifest["entries"]], "counts": {"total": len(self.manifest["entries"]), "pending": len(self.manifest["entries"]), "imported": 0, "failed": 0, "total_bytes": sum(entry["size"] for entry in self.manifest["entries"]), "imported_bytes": 0}}
+...         self.rows = {item["entry"]["key"]: item for item in self.state["entries"]}
 ...         self.puts = 0
+...         self.commits = 0
+...         self.job_gets = 0
+...         self.item_gets = 0
+...         self.eml_gets = 0
 ...         self.lose_reply = True
 ...         self.bytes = raw
 ...     def job(self, manifest):
+...         self.job_gets += 1
 ...         return copy.deepcopy(self.state)
+...     def receipt(self, key):
+...         return {"job_id": self.state["id"], "target_link_id": self.state["target_link_id"], "job_state": self.state["state"], "item": copy.deepcopy(self.rows[key]), "updated_at": self.state["updated_at"]}
+...     def item(self, manifest, key):
+...         self.item_gets += 1
+...         return self.receipt(key)
 ...     def control(self, manifest, action):
 ...         self.state["state"] = {"start": "running", "pause": "paused", "resume": "running", "cancel": "cancelled"}[action]
-...         return self.job(manifest)
+...         return copy.deepcopy(self.state)
 ...     def request(self, method, url, body=None, **options):
 ...         if method == "POST":
-...             return self.job(self.manifest)
+...             return copy.deepcopy(self.state)
 ...         if method == "GET":
+...             self.eml_gets += 1
 ...             return self.bytes
-...         item = next(item for item in self.state["entries"] if url.endswith("/" + item["entry"]["key"]))
+...         key = url.rsplit("/", 1)[-1]
+...         item = self.rows[key]
 ...         self.puts += 1
-...         item.update(state="imported", message_id=str(uuid.uuid4()), thread_id=str(uuid.uuid4()))
-...         if all(item["state"] == "imported" for item in self.state["entries"]):
+...         if len(body) != item["entry"]["size"] or archive.digest(body) != item["entry"]["sha256"]:
+...             raise TransferError("content_mismatch")
+...         if item["state"] == "pending":
+...             item.update(state="imported", message_id=str(uuid.uuid4()), thread_id=str(uuid.uuid4()))
+...             self.commits += 1
+...             self.state["counts"]["pending"] -= 1
+...             self.state["counts"]["imported"] += 1
+...             self.state["counts"]["imported_bytes"] += item["entry"]["size"]
+...         if self.state["counts"]["pending"] == 0:
 ...             self.state["state"] = "completed"
 ...         if self.lose_reply:
 ...             self.lose_reply = False
 ...             raise TransferError("transport_failed")
-...         return self.job(self.manifest)
+...         return self.receipt(key)
 >>> target = Target(saved)
->>> rox_import.execute(root / "archive.db", saved, target)["counts"]
-{'verified': 2}
->>> target.puts
+>>> from unittest.mock import patch
+>>> with patch.object(rox_import, "receipt", wraps=rox_import.receipt) as full_validation:
+...     report = rox_import.execute(root / "archive.db", saved, target)
+...     report["counts"], full_validation.call_count
+({'verified': 2}, 3)
+>>> target.puts, target.commits, target.item_gets, target.job_gets, target.eml_gets
+(2, 2, 1, 1, 2)
+>>> len({item["message_id"] for item in target.state["entries"]})
 2
 >>> rox_import.execute(root / "archive.db", saved, target)["counts"], target.puts
 ({'verified': 2}, 2)
+>>> target.item_gets, target.job_gets
+(1, 1)
 >>> target.state["entries"][0]["deleted"] = True
 >>> rox_import.execute(root / "archive.db", saved, target)["counts"], target.puts
 ({'deleted_after_import': 1, 'verified': 1}, 2)
@@ -431,6 +479,260 @@ manifest_changed
 ... except TransferError as error:
 ...     print(error)
 unsupported_date_precision
+
+```
+
+A pending answer after an interrupted upload remains pending until the next
+invocation. Neither the first attempt nor reconciliation blindly resends bytes.
+
+```pycon
+>>> class UnacceptedTarget(Target):
+...     def request(self, method, url, body=None, **options):
+...         if method == "PUT" and self.puts == 0:
+...             self.puts += 1
+...             raise TransferError("transport_failed")
+...         return super().request(method, url, body, **options)
+>>> target = UnacceptedTarget(saved)
+>>> target.lose_reply = False
+>>> rox_import.execute(root / "archive.db", saved, target)["counts"]
+{'pending': 1, 'verified': 1}
+>>> target.puts, target.item_gets, target.job_gets
+(2, 1, 1)
+>>> rox_import.execute(root / "archive.db", saved, target)["counts"]
+{'verified': 2}
+>>> target.puts, target.commits, target.item_gets, target.job_gets
+(3, 2, 1, 2)
+
+```
+
+Receipt validation binds one occurrence to its frozen job and rejects changes
+to size, hash, flags, dates or folders, even when another occurrence has exactly
+the same MIME. Invalid envelopes and ID half-pairs fail with bounded codes.
+
+```pycon
+>>> first, second = saved["manifest"]["entries"]
+>>> compact = target.receipt(first["key"])
+>>> for field in ("job_id", "target_link_id"):
+...     malformed = copy.deepcopy(compact)
+...     malformed[field] = str(uuid.uuid4())
+...     try:
+...         rox_import.item_receipt(malformed, saved["manifest"], first)
+...     except TransferError as error:
+...         print(field, error)
+job_id destination_changed
+target_link_id destination_changed
+>>> changes = {"key": second["key"], "sha256": "0" * 64, "size": first["size"] + 1, "filename": "changed.eml", "is_read": not first["is_read"], "is_starred": not first["is_starred"], "received_at": "2020-01-01T00:00:00Z", "folders": ["Changed"]}
+>>> for field, changed in changes.items():
+...     malformed = copy.deepcopy(compact)
+...     malformed["item"]["entry"][field] = changed
+...     try:
+...         rox_import.item_receipt(malformed, saved["manifest"], first)
+...     except TransferError as error:
+...         print(field, error)
+key manifest_changed
+sha256 manifest_changed
+size manifest_changed
+filename manifest_changed
+is_read manifest_changed
+is_starred manifest_changed
+received_at manifest_changed
+folders manifest_changed
+>>> malformed_cases = [None, [], target.state, {**compact, "updated_at": None}, {**compact, "job_state": "unknown"}, {**compact, "item": {**compact["item"], "thread_id": None}}, {**compact, "item": {**compact["item"], "deleted": "false"}}, {**compact, "item": {**compact["item"], "error": "unbounded diagnostics"}}]
+>>> failures = []
+>>> for malformed in malformed_cases:
+...     try:
+...         rox_import.item_receipt(malformed, saved["manifest"], first)
+...     except TransferError as error:
+...         failures.append(str(error))
+>>> failures == ["invalid_receipt"] * len(malformed_cases)
+True
+>>> class WrongReceiptTarget(Target):
+...     def receipt(self, key):
+...         response = super().receipt(key)
+...         response["item"]["entry"]["key"] = "f" * 64
+...         return response
+>>> target = WrongReceiptTarget(saved)
+>>> target.lose_reply = False
+>>> try:
+...     rox_import.execute(root / "archive.db", saved, target)
+... except TransferError as error:
+...     print(error)
+manifest_changed
+>>> target.puts, target.item_gets, target.job_gets
+(1, 0, 0)
+
+```
+
+A terminal receipt can announce another device's writes. The client stops
+uploading and refreshes once, then verifies all items from that full snapshot.
+Pause and cancellation likewise stop after the acknowledged occurrence.
+
+```pycon
+>>> class ConcurrentTarget(Target):
+...     def request(self, method, url, body=None, **options):
+...         response = super().request(method, url, body, **options)
+...         if method == "PUT":
+...             for item in self.state["entries"]:
+...                 if item["state"] == "pending":
+...                     item.update(state="imported", message_id=str(uuid.uuid4()), thread_id=str(uuid.uuid4()))
+...             self.state["state"] = "completed"
+...             self.state["counts"].update(pending=0, imported=len(self.rows), imported_bytes=self.state["counts"]["total_bytes"])
+...             response["job_state"] = "completed"
+...         return response
+>>> target = ConcurrentTarget(saved)
+>>> target.lose_reply = False
+>>> rox_import.execute(root / "archive.db", saved, target)["counts"]
+{'verified': 2}
+>>> target.puts, target.job_gets, target.item_gets, target.eml_gets
+(1, 1, 0, 2)
+>>> class StoppedTarget(Target):
+...     def request(self, method, url, body=None, **options):
+...         response = super().request(method, url, body, **options)
+...         if method == "PUT":
+...             self.state["state"] = self.stop_state
+...             response["job_state"] = self.stop_state
+...         return response
+>>> for stop_state in ("paused", "cancelled"):
+...     target = StoppedTarget(saved)
+...     target.lose_reply = False
+...     target.stop_state = stop_state
+...     report = rox_import.execute(root / "archive.db", saved, target)
+...     print(report["state"], report["counts"], target.puts, target.job_gets)
+paused {'pending': 1, 'verified': 1} 1 1
+cancelled {'pending': 1, 'verified': 1} 1 1
 >>> folder.cleanup()
 
 ```
+
+### Reproduce client and response-serialization measurements
+
+Run the real old/new CLI implementations against an in-memory transport that
+actually serializes and decodes the corresponding HTTP response shapes:
+
+```sh
+python3 -B tooling/mail_archive/benchmark_receipts.py \
+  --output /tmp/mail-receipts-benchmark.json
+```
+
+Defaults cover 10, 100 and 1,000 occurrences, successful replies, the first
+PUT reply lost and every PUT reply lost. Entries have the same byte length;
+the 1,000-entry manifest is close to the 2 MiB limit. The fixture preserves
+distinct occurrence keys for identical synthetic MIME. It discards a selected
+reply only after commit and JSON serialization, then exercises the ordinary
+CLI recovery path. The command sends no network requests.
+
+The baseline is the exact `rox_import.py` at
+`a47dcfcc396cd59b4ef15f74410e9e9c1117af85`, checked by SHA-256. If the checkout
+does not contain that Git object, export the file from a checkout that does
+and pass it explicitly; the harness never substitutes a rewritten baseline:
+
+```sh
+git show a47dcfcc396cd59b4ef15f74410e9e9c1117af85:tooling/mail_archive/rox_import.py \
+  > /tmp/mail-import-baseline.py
+python3 -B tooling/mail_archive/benchmark_receipts.py \
+  --baseline /tmp/mail-import-baseline.py \
+  --output /tmp/mail-receipts-benchmark.json
+```
+
+JSON output contains actual serialized and delivered metadata byte counters,
+operation counts, response-fixture report assemblies, real validator call
+counts, wall/CPU samples and source hashes. Dropped replies count as serialized
+but not delivered; downloaded original MIME is counted separately. Byte
+reduction factors are explicitly derived from measured counters. Assertions
+reject per-item full GET/full validation regressions and check that both
+clients independently verify the same result. Use `--repeats 3` to repeat each
+case, with alternating execution order; one default run is not a latency
+distribution.
+
+JSON byte totals are uncompressed; no HTTP compression is simulated. The
+long folder paths are deterministic synthetic padding, not a measured real-mail
+metadata distribution. "Delivered" means decoded by the in-memory client,
+not observed network traffic.
+
+These measurements include Python JSON processing, SQLite reads and source
+hashing. They exclude fixture setup, network, Rust, PostgreSQL and object
+storage. Fixture report assemblies must not be reported as database report
+assemblies or as end-to-end service performance. PostgreSQL plans and actual
+HTTP acceptance remain separate evidence.
+
+### Reproduce production HTTP acceptance and wire measurements
+
+The existing `email_e2e` fault scenarios also run the production `email_service`
+binary with its real authorization, MIME parser and PostgreSQL repository. The
+API-only stack needs an owned PostgreSQL server that permits temporary database
+creation and a local Redis server; it starts the existing loopback S3 stand-in
+itself. It does not require Kafka, SQS, provider workers or real credentials.
+Run in the repository's normal Rust development environment:
+
+```sh
+SQLX_OFFLINE=true cargo build -p email_service --bin email_service
+EMAIL_E2E_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres \
+EMAIL_E2E_REDIS_URL=redis://127.0.0.1:6379 \
+SQLX_OFFLINE=true cargo test -p email_e2e --test faults \
+  historical_import_http_ -- --test-threads=1 --nocapture
+```
+
+Use `EMAIL_E2E_BIN_DIR` if the production binary lives outside the test build's
+profile directory. Each scenario owns and removes its PostgreSQL database and
+leased Redis database. The tests cover real session verification, application
+API-key and program refusals for both item methods, wrong owners and malformed
+paths, pause/cancel, coherent item reads while another request commits, exact
+original bytes, permanent MIME failures, post-commit reply loss, process restart,
+duplicate occurrences and deletion tombstones.
+
+`historical_import_http_benchmark_10_100_1000` commits every occurrence in six
+batches: 10, 100 and 1,000 entries, each with successful replies and with every
+PUT reply discarded after the upstream server answers. The gateway returns
+502 for discarded replies; one item GET reconciles each. It measures actual
+upstream response body bytes, including those discarded by the gateway, and
+elapsed time. The 1,000-entry manifest is close to 2 MiB using deterministic
+synthetic folder paths. An enabled SQLx debug event inside the
+`assemble_mail_import` span proves the instrumentation is active: each batch
+must produce three full-report queries at create, start and final GET, and zero
+inside its PUT/item-GET loop. A regression causes the test to fail.
+
+The printed artifact path ends in `historical-import-http-benchmark.json` next
+to the scenario's ordinary `evidence.json` and process log. It contains measured
+wire/body counts, request counts, assembly events, the PostgreSQL version and
+source-verification counts. All stored originals are checked; the first and last
+also pass through the public EML download route. Timing includes HTTP, SQL debug
+logging, Rust, PostgreSQL and AWS SDK calls to in-memory S3. It excludes startup,
+fixture generation and final source checks. The artifact also records the
+scenario database's applied migration count and latest version. This is a single
+local measurement, with synthetic storage and without a production latency or
+durability claim.
+
+For the suite's reachability report, run with `cargo-nextest` so the harness's
+`NEXTEST_RUN_ID` matches a real JUnit result. With the same database/Redis/binary
+environment as above:
+
+```sh
+cargo x email-coverage list
+SQLX_OFFLINE=true cargo nextest run -P email-e2e -p email_e2e \
+  -E 'binary(faults) and test(historical_import_http_)' --test-threads 1
+```
+
+Preserve `target/nextest/email-e2e/junit.xml` under a distinct results directory
+before starting another nextest run. The scenario records stay under
+`target/debug/email-e2e`; the report matches records to the JUnit run IDs and
+ignores unrelated attempts. Stress the three functional recovery/auth/state
+scenarios separately; the benchmark above is one measured run:
+
+```sh
+SQLX_OFFLINE=true cargo nextest run -P email-e2e -p email_e2e \
+  -E 'binary(faults) and test(historical_import_http_) and not test(benchmark_)' \
+  --test-threads 1 --stress-count 20
+cargo x email-coverage list --check
+cargo x email-coverage report --enforce \
+  --results target/debug/email-e2e --results /path/to/preserved-nextest-results \
+  --out /tmp/historical-import-coverage
+```
+
+The global `--enforce` report also requires the rest of the email suite's evidence;
+a focused import run alone cannot close those unrelated gaps. `F-201` maps the
+six archive-import routes to a separate Rox coverage category, independently of
+Gmail/Outlook provider backfill `F-016`. The original evidence retains `rox` as
+the mailbox provider.
+`checks.tsv` identifies asserted behavior. Add a `proofs.tsv` row only after an
+observed product mutation makes that scenario fail and restoring it passes;
+passing tests or measured byte counts alone are not mutation proofs.
