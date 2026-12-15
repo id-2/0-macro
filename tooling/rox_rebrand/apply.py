@@ -16,7 +16,6 @@ from pathlib import Path
 import re
 import shutil
 import sys
-import tomllib
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -31,13 +30,16 @@ from rules import (  # noqa: E402
     NPM_SCOPE_FROM,
     NPM_SCOPE_TO,
     PRESERVED_IDENTIFIERS,
+    PRESERVED_JWT_IDENTIFIERS_BY_PATH,
     PROTECTED_PATH_PREFIXES,
     RENAMED_CRATE_BASES,
     SKIP_DIRS,
     UPSTREAM_DEPLOY_CALLERS,
     UPSTREAM_REUSABLE_DEPLOYS,
     UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS,
+    is_imported_postmortem,
     map_crate_name,
+    rewrite_cargo_lock,
     transform_identifier_token,
 )
 
@@ -413,46 +415,6 @@ def rewrite_cargo_toml(text: str) -> str:
     return "".join(out)
 
 
-def rewrite_cargo_lock(text: str) -> str:
-    """Rename local packages and their edges without rewriting registry or git identities."""
-    packages = tomllib.loads(text).get("package", [])
-    references: dict[str, str] = {}
-    local_names: dict[tuple[str, str], str] = {}
-    for package in packages:
-        name, version = package["name"], package["version"]
-        renamed = map_crate_name(name)
-        if "source" in package or renamed == name:
-            continue
-        local_names[name, version] = renamed
-        matches = [other for other in packages if other["name"] == name]
-        if len(matches) == 1:
-            references[name] = renamed
-        # A same-version registry/git package has a source-qualified edge;
-        # Cargo's local edge has only the name and version.
-        references[f"{name} {version}"] = f"{renamed} {version}"
-
-    # Keep formatting, versions, checksums and source URLs byte-for-byte. A
-    # dependency can be qualified by version or source when package names collide.
-    blocks = re.split(r"(?m)(?=^\[\[package\]\]\r?$)", text)
-    for index, package in enumerate(packages, 1):
-        block = blocks[index]
-        renamed = local_names.get((package["name"], package["version"]))
-        if "source" not in package and renamed:
-            block = re.sub(
-                r'(?m)^(name = ")[^"]+("\r?)$',
-                lambda match: f"{match[1]}{renamed}{match[2]}",
-                block,
-                count=1,
-            )
-        block = re.sub(
-            r'(?m)^( ")([^"\r\n]+)(",?\r?)$',
-            lambda match: f"{match[1]}{references.get(match[2], match[2])}{match[3]}",
-            block,
-        )
-        blocks[index] = block
-    return "".join(blocks)
-
-
 def neutralize_upstream_workflow(text: str, wf_name: str) -> str:
     """Allow manual entry points and retain generated contracts only for their deploy jobs."""
     if wf_name not in UPSTREAM_DEPLOY_CALLERS and ".github/workflows/" in text:
@@ -499,7 +461,10 @@ def neutralize_upstream_workflow(text: str, wf_name: str) -> str:
 
 
 def rewrite_text_content(rel: str, text: str) -> str:
+    if Path(rel).name == "Cargo.lock":
+        return rewrite_cargo_lock(text)
     orig = text
+    preserved = PRESERVED_JWT_IDENTIFIERS_BY_PATH.get(rel, frozenset())
 
     # 1. Upstream auto-deploy / noisy schedule workflow neutralization
     if rel.startswith(".github/workflows/"):
@@ -524,7 +489,10 @@ def rewrite_text_content(rel: str, text: str) -> str:
         for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True):
             text = re.sub(rf'"{re.escape(c)}"', f'"{map_crate_name(c)}"', text)
     else:
-        text = QUOTED_CRATE_NAME_RE.sub(lambda m: m.group(1) + map_crate_name(m.group(2)) + m.group(3), text)
+        text = QUOTED_CRATE_NAME_RE.sub(
+            lambda m: m.group(0) if m.group(2) in preserved else m.group(1) + map_crate_name(m.group(2)) + m.group(3),
+            text,
+        )
 
     # 5. File/component import path strings
     for old_s, new_s in IMPORT_STRING_SUBS:
@@ -578,7 +546,7 @@ def rewrite_text_content(rel: str, text: str) -> str:
 
     # 7. Code & UI identifier tokens (skips PRESERVED_IDENTIFIERS automatically)
     # Do not rewrite historical doc prose changelogs under apps/docs/changelog or legal notices
-    text = IDENTIFIER_TOKEN_RE.sub(lambda m: transform_identifier_token(m.group(0)), text)
+    text = IDENTIFIER_TOKEN_RE.sub(lambda m: m.group(0) if m.group(0) in preserved else transform_identifier_token(m.group(0)), text)
 
     # 8. Native Tauri / iOS / Android bundle, CSS, Groma, and test gates required by check-old-brand.sh
     text = text.replace("com.macro.app.prod", "com.rox.one")
@@ -706,9 +674,7 @@ def rewrite_files(root: Path, check_only: bool) -> list[str]:
                 text = raw.decode("utf-8")
             except UnicodeDecodeError:
                 continue
-            if fname == "Cargo.lock":
-                new_text = rewrite_cargo_lock(text)
-            elif is_domain_only:
+            if is_domain_only:
                 new_text = LEGACY_MACRO_DOMAIN_RE.sub(_replace_macro_com_match, text) if not should_preserve_legacy_macro_com(rel) else text
             else:
                 new_text = rewrite_text_content(rel, text)
@@ -955,30 +921,30 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
 
 
 def purge_legacy_artifacts(root: Path, check_only: bool) -> list[str]:
-    """Delete explicitly upstream postmortems and legacy logo binaries."""
+    """Delete identified upstream postmortem imports and legacy logo binaries."""
     purged: list[str] = []
 
     pm_root = root / "postmortems"
-    if pm_root.is_dir():
+    if pm_root.is_dir() and not pm_root.is_symlink():
         for child in sorted(pm_root.iterdir()):
             if not child.is_dir() or child.is_symlink() or not re.fullmatch(r"\d{4}", child.name):
                 continue
-            for postmortem in sorted(child.glob("*.md")):
-                if postmortem.is_symlink():
+            imports = []
+            for record in sorted(child.glob("*.md")):
+                if not record.is_file() or record.is_symlink():
                     continue
-                # The primary PR link identifies provenance; a year directory
-                # also contains this fork's new fixes. Prior-art citations do
-                # not make an authored postmortem an upstream record.
-                header = postmortem.read_text(encoding="utf-8").split("\n## ", 1)[0]
-                number = re.search(r"(?m)^pr: (\d+)$", header)
-                primary = re.search(r"(?m)^\[(?:PR\s+)?#(\d+)\]\((https://github\.com/[^)\s]+)\)", header)
-                if not number or not primary or number[1] != primary[1]:
+                try:
+                    imported = is_imported_postmortem(record.read_text(encoding="utf-8"))
+                except (OSError, UnicodeError):
                     continue
-                if primary[2] != f"https://github.com/macro-inc/macro/pull/{number[1]}":
-                    continue
-                purged.append(postmortem.relative_to(root).as_posix())
-                if not check_only:
-                    postmortem.unlink()
+                if imported:
+                    imports.append(record)
+                    purged.append(record.relative_to(root).as_posix())
+            if not check_only and imports:
+                for record in imports:
+                    record.unlink()
+                if not any(child.iterdir()):
+                    child.rmdir()
 
     for rel in LEGACY_PURGE_PATHS:
         target = root / rel

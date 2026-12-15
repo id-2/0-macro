@@ -12,6 +12,9 @@
 
 | Имя | Где | Почему |
 | --- | --- | --- |
+| `macro_user`, `macro_organization` | `crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs` | входные JWT claims `macro_user_id`, `macro_organization_id` сохраняются как aliases действующих токенов; parser предпочитает новые `rox_*` claims, а regression tests проверяют legacy и dual-claim токены |
+| `macro_user` | `infra/stacks/fusionauth-instance/templates/populate_jwt_local.js` | локальный FusionAuth выдаёт одновременно `rox_user_id` и совместимый `macro_user_id`; удалять старый claim можно только вместе с миграцией его потребителей |
+| `macro_aliases` | `crates/ai/routines/scheduled_action/core/src/sponsorship.rs` | локальный список синонимов глобального объекта `macro` в анализаторе шагов кода рутин |
 | `macro-inc` | `*` | ссылки на исходный публичный репозиторий `macro-inc/macro` и одноимённую организацию на GitHub; это чужое имя, а не наше |
 | `macro-demo` | `README.md`, `apps/docs/*` | адрес опубликованной страницы записи на демонстрацию и запись журнала изменений о том же маршруте |
 | `macro-app` | `README.md`, `docs/*` | имя страницы приложения в App Store и имена проектов Firebase `macro-app-prod` и `macro-app-dev`; адреса магазина и проектов менять нельзя |

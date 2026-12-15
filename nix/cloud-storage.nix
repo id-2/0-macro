@@ -1299,6 +1299,7 @@
           # Cursor cloud agents can dial a local stack's MCP servers.
           cloudflared
           curl
+          git
           openssh
           wget
           kcat
