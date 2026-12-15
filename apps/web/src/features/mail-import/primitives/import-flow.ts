@@ -55,7 +55,7 @@ type FlowEvent =
   | { t: 'select'; files: readonly File[]; plan: Omit<MailImportPlan, 'files'> }
   | { t: 'hashed'; selected: SelectedMail }
   | { t: 'loaded'; job: MailImportJob }
-  | { t: 'failed'; failure: MailImportFailure }
+  | { t: 'failed'; failure: MailImportFailure; job?: MailImportJob }
   | { t: 'confirm' }
   | { t: 'retry-plan' }
   | { t: 'control'; action: 'pause' | 'cancel' }
@@ -181,7 +181,7 @@ function transition(
         return { state: ready(job, bindFiles(job, state.files)) };
       if (state.t === 'loading') return { state: ready(job, []) };
     })
-    .with({ t: 'failed' }, ({ failure }) => {
+    .with({ t: 'failed' }, ({ failure, job }) => {
       if (state.t === 'planning')
         return {
           state: {
@@ -191,16 +191,18 @@ function transition(
             files: state.files,
           },
         };
-      if ('job' in state && state.job)
+      if ('job' in state && state.job) {
+        const current = job ?? state.job;
         return {
           state: ready(
-            state.job,
+            current,
             'selected' in state
-              ? bindFiles(state.job, state.selected)
+              ? bindFiles(current, state.selected)
               : state.files,
             failure
           ),
         };
+      }
       return { state: { t: 'failed' as const, failure } };
     })
     .with({ t: 'confirm' }, () => {
@@ -337,6 +339,21 @@ export function createMailImportFlow(
     return () => controller.abort();
   }
 
+  const reconcile = (
+    jobId: string,
+    signal: AbortSignal,
+    context: MailImportTraceContext
+  ) =>
+    context.run(() =>
+      trace({ name: 'reconcile', jobId }, async (reconciliation) => {
+        const result = await reconciliation.run(() =>
+          source.get(jobId, signal)
+        );
+        if (result.isErr()) reconciliation.failed(result.error);
+        return result;
+      })
+    );
+
   const machine = createSolidMachine<MailImportFlowState, FlowEvent>({
     initial: { t: 'idle' },
     def: IMPORT_FLOW,
@@ -405,17 +422,24 @@ export function createMailImportFlow(
       controlling: (state, dispatch) =>
         scope(
           { name: 'control', jobId: state.job.id, action: state.action },
-          async (signal, send) => {
-            const result = await source.control(
-              state.job.id,
-              state.action,
-              signal
+          async (signal, send, context) => {
+            const attempt = await ResultAsync.fromPromise(
+              (async () =>
+                source.control(state.job.id, state.action, signal))(),
+              () => 'request-failed' as const
             );
-            send(
-              result.isOk()
-                ? { t: 'loaded', job: result.value }
-                : { t: 'failed', failure: result.error }
-            );
+            const result = attempt.andThen((value) => value);
+            if (result.isOk()) return send({ t: 'loaded', job: result.value });
+            if (signal.aborted || !isCurrentAccount()) {
+              context.cancelled();
+              return;
+            }
+            const saved = await reconcile(state.job.id, signal, context);
+            send({
+              t: 'failed',
+              failure: result.error,
+              job: saved.isOk() ? saved.value : undefined,
+            });
           },
           dispatch
         ),
@@ -441,18 +465,7 @@ export function createMailImportFlow(
             context.failed(result.error);
             // A rejected MIME can be terminal in the ledger, and a lost response
             // can hide a committed import. Read that outcome without retrying bytes.
-            const saved = await context.run(() =>
-              trace(
-                { name: 'reconcile', jobId: state.job.id },
-                async (reconciliation) => {
-                  const result = await reconciliation.run(() =>
-                    source.get(state.job.id, signal)
-                  );
-                  if (result.isErr()) reconciliation.failed(result.error);
-                  return result;
-                }
-              )
-            );
+            const saved = await reconcile(state.job.id, signal, context);
             send({
               t: 'uploaded',
               job: saved.isOk() ? saved.value : undefined,

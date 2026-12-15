@@ -17,7 +17,7 @@ import type {
   ListImportsResponse,
 } from '@service-email/generated/schemas';
 import { QueryClient } from '@tanstack/solid-query';
-import { ok, type Result, ResultAsync } from 'neverthrow';
+import { err, ok, type Result, ResultAsync } from 'neverthrow';
 import '../../../src/index.css';
 import { useViewShell, ViewShell } from '@app/components/view-shell';
 import { SettingsSearchTarget } from '@app/features/settings/components/settings-search-target';
@@ -88,7 +88,7 @@ function MailImportFixture() {
       loadReceipt(path, init),
       () => 'request-failed' as const
     );
-    if (response.isErr()) return response;
+    if (response.isErr()) return err(response.error);
     const job = toMailImportJob(response.value);
     await updateMailImportHistory(
       queryClient,

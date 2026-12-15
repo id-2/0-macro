@@ -50,7 +50,8 @@ export default {
     'Keep this tab open while uploading. Closing it stops further uploads. You can return and select the remaining files; their contents must match the saved plan.',
   matchedFiles: {
     one: '{{count}} selected file matches a remaining message ({{pending}} remaining).',
-    other: '{{count}} selected files match the {{pending}} remaining messages.',
+    other:
+      '{{count}} selected files match remaining messages ({{pending}} remaining).',
   },
   failedFilesRemain:
     'Failed files were not imported. Correct them before creating a new import; completed imports cannot be resumed.',

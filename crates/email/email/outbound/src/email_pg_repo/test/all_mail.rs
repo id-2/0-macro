@@ -747,6 +747,26 @@ mod historical_import {
             .await,
             Err(ImportError::Busy)
         ));
+        let expired = blobs(&input, entry);
+        repo.stage(&owner, input.id, &entry.key, &expired).await?;
+        #[allow(clippy::disallowed_methods)]
+        sqlx::query(
+            "UPDATE email_draft_object_cleanup SET available_at = now() - interval '1 minute', lease_id = NULL, lease_until = NULL WHERE object_key = $1",
+        )
+        .bind(&expired[0].key)
+        .execute(&pool)
+        .await?;
+        assert!(matches!(
+            repo.commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message_with_contacts(&input, entry),
+                &expired
+            )
+            .await,
+            Err(ImportError::Busy)
+        ));
         // Fail after contacts were written, proving their changes roll back
         // with the message rather than committing in an earlier pool call.
         let rollback_blobs = blobs(&input, entry);

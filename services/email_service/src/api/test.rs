@@ -9,6 +9,7 @@ use tower::ServiceExt;
 
 #[test]
 fn historical_import_requires_a_personal_non_program_session() -> anyhow::Result<()> {
+    use axum::response::IntoResponse;
     use rox_authorization_core::models::{CredentialOrigin, RoxUserAuthentication};
     use rox_user_id::user_id::RoxUserIdStr;
 
@@ -32,20 +33,50 @@ fn historical_import_requires_a_personal_non_program_session() -> anyhow::Result
         CredentialOrigin::Harness,
     ] {
         user.origin = origin;
-        assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+        assert_eq!(
+            IntoResponse::into_response(
+                super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+            )
+            .status(),
+            StatusCode::FORBIDDEN
+        );
     }
     user.origin = CredentialOrigin::Session;
     user.agent_id = Some(uuid::Uuid::now_v7().to_string().parse()?);
-    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
     user.agent_id = None;
     user.routine_id = Some(uuid::Uuid::now_v7());
-    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
     user.routine_id = None;
     user.artifact_id = Some(uuid::Uuid::now_v7());
-    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
     user.artifact_id = None;
     headers.insert("x-macro-code-execution", "true".parse()?);
-    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    assert_eq!(
+        IntoResponse::into_response(
+            super::email::imports::require_owner_session(&user, &headers).unwrap_err()
+        )
+        .status(),
+        StatusCode::FORBIDDEN
+    );
     Ok(())
 }
 

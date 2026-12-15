@@ -1104,7 +1104,7 @@ describe('historical mail uploads', () => {
     let settle!: (value: Result<MailImportJob, MailImportFailure>) => void;
     api.source.upload = vi.fn(
       () =>
-        new Promise((resolve) => {
+        new Promise<Result<MailImportJob, MailImportFailure>>((resolve) => {
           settle = resolve;
         })
     );
@@ -1129,7 +1129,7 @@ describe('historical mail uploads', () => {
     let settle!: (value: Result<MailImportJob, MailImportFailure>) => void;
     api.source.upload = vi.fn(
       () =>
-        new Promise((resolve) => {
+        new Promise<Result<MailImportJob, MailImportFailure>>((resolve) => {
           settle = resolve;
         })
     );
@@ -1153,6 +1153,54 @@ describe('historical mail uploads', () => {
         job: { state: 'paused' },
       });
       expect(api.source.upload).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('reconciles saved server state when a control request fails after the final upload commits', async () => {
+    const api = transport();
+    let uploadStarted!: () => void;
+    const uploading = new Promise<void>((resolve) => {
+      uploadStarted = resolve;
+    });
+    const normalControl = api.source.control;
+    api.source.upload = vi.fn(
+      () =>
+        new Promise<Result<MailImportJob, MailImportFailure>>(() => {
+          uploadStarted();
+        })
+    );
+    api.source.control = vi.fn(async (id, action, signal) => {
+      if (action === 'pause') {
+        const job = api.current();
+        api.save({
+          ...job,
+          state: 'completed',
+          items: job.items.map((item) => ({
+            ...item,
+            state: 'imported' as const,
+            threadId: `thread-${item.key}`,
+          })),
+        });
+        return err('request-failed');
+      }
+      return normalControl(id, action, signal);
+    });
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.select([eml('one.eml')], 'archive');
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await uploading;
+      flow.dispatch({ t: 'control', action: 'pause' });
+      await ready(flow);
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        job: { state: 'completed' },
+        failure: 'request-failed',
+      });
+      expect(api.source.get).toHaveBeenCalledOnce();
     } finally {
       dispose();
     }
