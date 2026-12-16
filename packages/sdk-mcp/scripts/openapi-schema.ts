@@ -320,6 +320,8 @@ export class InputSchema {
       checkFormattedUnion(branches);
       parts.push({ oneOf: branches });
     }
+    // A schema with only annotations (or no keywords) accepts any JSON value.
+    if (!parts.length) return {};
     return intersection(parts);
   }
 
