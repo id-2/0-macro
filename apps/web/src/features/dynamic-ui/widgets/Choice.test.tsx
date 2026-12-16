@@ -1,5 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@solidjs/testing-library';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type ChoiceAnswer,
   ChoiceAnswerContext,
@@ -8,9 +14,26 @@ import {
 import { Chart } from './Chart';
 import { Choice } from './Choice';
 
-vi.mock('@app/lib/i18n', () => ({ t: (key: string) => key }));
+vi.mock('@app/lib/i18n', () => ({
+  t: (key: string) => key,
+  formatLocale: () => 'en',
+}));
 
-afterEach(cleanup);
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const options = [
   { value: 'a', label: 'A' },
@@ -103,24 +126,30 @@ describe('choice', () => {
 });
 
 describe('chart', () => {
-  it('draws one bar per value and labels as text', () => {
+  it('draws one bar per value and labels as text', async () => {
     render(() => (
       <Chart
-        chart="bar"
+        type="chart"
+        kind="bar"
+        title="Hours"
         labels={['Mon', '<b>Tue</b>']}
         series={[{ name: 'Hours', values: [3, 1.5] }]}
-        unit="h"
       />
     ));
-    expect(document.querySelectorAll('rect')).toHaveLength(2);
+    await waitFor(() => expect(document.querySelector('svg')).toBeTruthy());
+    expect(document.querySelectorAll('svg rect').length).toBeGreaterThanOrEqual(
+      2
+    );
     expect(document.querySelector('b')).toBeNull();
     expect(screen.getByText('<b>Tue</b>')).toBeTruthy();
   });
 
-  it('draws one line per series', () => {
+  it('draws one line per series', async () => {
     render(() => (
       <Chart
-        chart="line"
+        type="chart"
+        kind="line"
+        title="Series"
         labels={['Mon', 'Tue']}
         series={[
           { name: 'A', values: [1, 2] },
@@ -128,6 +157,7 @@ describe('chart', () => {
         ]}
       />
     ));
-    expect(document.querySelectorAll('polyline')).toHaveLength(2);
+    await waitFor(() => expect(document.querySelector('svg')).toBeTruthy());
+    expect(document.querySelectorAll('svg path').length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -60,6 +60,7 @@ const unauthenticatedUserInfo: UserInfoData = {
   permissions: [],
   email: '',
   name: null,
+  handle: undefined,
   licenseStatus: 'inactive',
   tutorialComplete: false,
   isAgent: false,

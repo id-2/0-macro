@@ -3,7 +3,6 @@ import type { SplitContent } from '@components/app/split-layout/layoutManager';
 import {
   ENABLE_CALLS,
   enableActivityFeed,
-  enablePasswords,
   enableSuggestions,
   enableTasksReviews,
   enableWhatsappLinked,
@@ -38,7 +37,6 @@ export function landingNavItemGates(
     showCalls: ENABLE_CALLS,
     showReviews: notOff(enableTasksReviews),
     showActivity: notOff(enableActivityFeed),
-    showPasswords: notOff(enablePasswords),
     showExternal: notOff(enableWhatsappLinked),
   };
 }

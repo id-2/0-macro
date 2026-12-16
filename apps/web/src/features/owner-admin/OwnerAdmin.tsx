@@ -870,6 +870,10 @@ function TopBar(props: { onSearch: (query: string) => void }) {
 export function OwnerAdminRoot() {
   const owner = useOwnerAdmin();
   const [search, setSearch] = createSignal('');
+  const denied = createMemo(() => {
+    const admission = owner.admission();
+    return admission.state === 'denied' ? admission : undefined;
+  });
 
   return (
     <div class="owner-admin">
@@ -916,10 +920,10 @@ export function OwnerAdminRoot() {
                 <Match when={owner.admission().state === 'loading'}>
                   <OwnerLoading label="Проверяю допуск владельца…" />
                 </Match>
-                <Match when={owner.admission().state === 'denied'}>
-                  {(denied) => (
+                <Match when={denied()}>
+                  {(problem) => (
                     <div role="alert" class="owner-status owner-status-error">
-                      Раздел владельца закрыт: {denied().message}
+                      Раздел владельца закрыт: {problem().message}
                     </div>
                   )}
                 </Match>

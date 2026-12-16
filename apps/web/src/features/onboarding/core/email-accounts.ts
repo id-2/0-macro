@@ -1,8 +1,10 @@
+import type { UserProvider } from '@service-email/generated/schemas/userProvider';
+
 /** A connected Google inbox as onboarding shows it. */
 export type EmailAccount = {
   address: string;
   /** Absent in older fixtures, which represent external imports. */
-  provider?: 'GMAIL' | 'OUTLOOK' | 'ROX';
+  provider?: UserProvider;
   isPrimary: boolean;
   /** The Rox user who owns the link — another user's for a shared inbox. */
   ownerId: string;

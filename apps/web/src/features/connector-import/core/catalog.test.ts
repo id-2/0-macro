@@ -1,5 +1,7 @@
 import {
+  enableAsanaImport,
   enableAttioImport,
+  enableClickupImport,
   enableGoogleDriveImport,
 } from '@core/constant/featureFlags';
 import { describe, expect, it } from 'vitest';
@@ -18,7 +20,11 @@ const flagged = {
     provider.appSlug === 'hubspot'
       ? {
           ...provider,
-          flag: { key: 'enable-example-import', override: undefined },
+          flag: {
+            key: 'enable-example-import',
+            override: undefined,
+            fallback: false,
+          },
         }
       : provider
   ),
@@ -56,7 +62,7 @@ describe('offered import providers', () => {
         (provider) => provider.appSlug === 'asana'
       );
     expect(asana(off)?.ledger).toBeUndefined();
-    expect(asana((flag) => flag.key === 'enable-asana-import')?.ledger).toBe(
+    expect(asana((flag) => flag.key === enableAsanaImport.key)?.ledger).toBe(
       'asana'
     );
   });
@@ -66,7 +72,7 @@ describe('offered import providers', () => {
       (provider) => provider.appSlug === 'clickup'
     );
     expect(clickup?.ledger).toBe('clickup');
-    expect(clickup?.flag?.key).toBe('enable-clickup-import');
+    expect(clickup?.flag?.key).toBe(enableClickupImport.key);
     expect(slugs(IMPORT_CATEGORIES.tasks, off)).not.toContain('clickup');
     expect(slugs(IMPORT_CATEGORIES.tasks, on)).toContain('clickup');
   });
@@ -76,14 +82,16 @@ describe('offered import providers', () => {
     expect(agentLed.ledger).toBeUndefined();
     const handoff = agentImportHandoff(files, agentLed);
     expect(handoff.input).toBe(
-      'Import my most recent documents and files from Google Drive into my Rox Drive.'
+      'Import my most recent documents and files from Google Drive into my Drive.'
     );
     expect(handoff.instructions).not.toContain('ImportFromGoogleDrive');
     expect(handoff.instructions).not.toContain('CreateImportEntity');
   });
 
   it("runs Macro's Drive importer once its flag is on", () => {
-    const reviewed = drive((flag) => flag.key === 'enable-google-drive-import');
+    const reviewed = drive(
+      (flag) => flag.key === enableGoogleDriveImport.key
+    );
     expect(reviewed.ledger).toBe('google_drive');
     const handoff = agentImportHandoff(files, reviewed);
     expect(handoff.input).toBe('Import my Google Drive into Rox.');
@@ -99,7 +107,7 @@ describe('offered import providers', () => {
     const attio = crm.providers.find(
       (provider) => provider.appSlug === 'attio'
     );
-    expect(attio?.flag?.key).toBe('enable-attio-import');
+    expect(attio?.flag?.key).toBe(enableAttioImport.key);
     expect(enableAttioImport.override).toBeUndefined();
 
     expect(slugs(crm, off)).not.toContain('attio');
