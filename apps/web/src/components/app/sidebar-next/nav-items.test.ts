@@ -8,7 +8,11 @@ import {
   SIDEBAR_NEXT_NAV_ITEMS,
   visibleNavItems,
 } from './nav-items';
-import { railNavFitCount } from './rail-fit';
+import {
+  RAIL_EXTENSION_LIMIT,
+  railExtensionZone,
+  railNavFitCount,
+} from './rail-fit';
 import { DEFAULT_HIDDEN_IDS, type SidebarPrefs } from './use-sidebar-prefs';
 
 const defaultPrefs = (overrides: Partial<SidebarPrefs> = {}): SidebarPrefs => ({
@@ -362,5 +366,30 @@ describe('the default page', () => {
   it('is Home when every item is hidden', () => {
     const everything = new Set(SIDEBAR_NEXT_NAV_ITEMS.map((item) => item.id));
     expect(page({ hidden: everything, order: ['mail'] })).toBe('home');
+  });
+});
+
+describe('railExtensionZone', () => {
+  const rows = (keys: string[]) => keys.map((key) => ({ key }));
+
+  it('orders by key whatever the registration order', () => {
+    const zone = railExtensionZone(rows(['rox.c/p', 'rox.a/p', 'rox.b/p']));
+    expect(zone.rail.map((r) => r.key)).toEqual([
+      'rox.a/p',
+      'rox.b/p',
+      'rox.c/p',
+    ]);
+    expect(zone.overflow).toEqual([]);
+  });
+
+  it('keeps four on the rail and moves the rest to the zone overflow', () => {
+    const keys = Array.from(
+      { length: 11 },
+      (_, i) => `rox.p${String(i).padStart(2, '0')}/rail`
+    );
+    const zone = railExtensionZone(rows([...keys].reverse()));
+    expect(RAIL_EXTENSION_LIMIT).toBe(4);
+    expect(zone.rail.map((r) => r.key)).toEqual(keys.slice(0, 4));
+    expect(zone.overflow.map((r) => r.key)).toEqual(keys.slice(4));
   });
 });

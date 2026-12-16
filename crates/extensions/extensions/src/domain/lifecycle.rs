@@ -271,6 +271,19 @@ fn check_requested_version(
     }
 }
 
+/// An enable that adds `adding` rail panels next to `held` ones fits the rail
+/// ([`extension_manifest::RAIL_PANEL_LIMIT`]). A profile already over the
+/// limit keeps what it has; only new panels are refused, with
+/// `registration_slot_taken`.
+pub fn check_rail_room(held: u32, adding: u32) -> Result<(), ErrorCode> {
+    let limit = u32::try_from(extension_manifest::RAIL_PANEL_LIMIT).unwrap_or(u32::MAX);
+    if adding == 0 || held.saturating_add(adding) <= limit {
+        Ok(())
+    } else {
+        Err(ErrorCode::RegistrationSlotTaken)
+    }
+}
+
 /// A step that refused at plan time, kept so the plan lists every change.
 pub fn blocked_step(change: &Change) -> PlannedStep {
     PlannedStep {

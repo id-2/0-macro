@@ -3,6 +3,7 @@
  * `AppProviders`. Imports no package code: the generated table holds only
  * `import()` loaders, the manifest table only data.
  */
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import { paneRoute } from '@app/routes/app-route';
 import { globalSplitManager } from '@app/signal/splitLayout';
@@ -12,6 +13,7 @@ import {
   subscribeSessionTurns,
 } from '@core/agent-session/session-turn';
 import { toast } from '@core/component/Toast/Toast';
+import { enableExtensionSurfacesV2 } from '@core/constant/featureFlags';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -277,6 +279,7 @@ export function ExtensionHostProvider(
     packagePolicy?: PackagePolicy;
   }>
 ) {
+  const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
   const host = createExtensionHost({
     enablement: useEnablementSource(),
     entries: EXTENSION_ENTRIES,
@@ -296,6 +299,8 @@ export function ExtensionHostProvider(
       toast.alert(text);
     },
     reportError: (error, tags) => Telemetry.error(error, tags),
+    surfacesEnabled: () => surfacesFlag().enabled,
+    styleSurface: document.documentElement.style,
   });
   onCleanup(() => fireAndForget(host.dispose(), 'extension-host'));
   return (

@@ -1,6 +1,7 @@
 // Writes the extension host's generated tables from the bundled manifests:
 //   src/lib/extension-host/entries.generated.ts    one literal import() per release
 //   src/lib/extension-host/manifests.generated.ts  contribution data per release
+//   src/lib/extension-host/rail-icons.generated.ts icon of every rail panel
 //
 // Layout: the current release of a package lives in src/extensions/<id>/,
 // the previous one (rollback target) in src/extensions/<id>/previous/. Each
@@ -35,6 +36,79 @@ export const HOST_FIELDS = [
 ] as const;
 
 const ID_PATTERN = /^[a-z][a-z0-9-]{0,30}[a-z0-9](\.[a-z][a-z0-9-]{0,30}[a-z0-9]){1,2}$/;
+
+// The icon a manifest `icon` name shows, as a file of @icon/system/regular.
+// Keys must equal ICON_NAMES in crates/extensions/extension_manifest/src/validate.rs
+// (the test checks it); an unknown name fails generation.
+export const PANEL_ICON_FILES: Readonly<Record<string, string>> = {
+  activity: 'pulse',
+  archive: 'archive',
+  'arrow-right-left': 'arrows-left-right',
+  bookmark: 'flag',
+  brain: 'brain',
+  bug: 'bug',
+  calendar: 'calendar',
+  check: 'check',
+  'check-square': 'check-square',
+  code: 'code',
+  coins: 'currency-dollar',
+  'columns-2': 'columns',
+  eye: 'eye',
+  'eye-off': 'eye-slash',
+  'file-code': 'file-code',
+  'file-text': 'file-text',
+  'flask-conical': 'flask',
+  folder: 'folder',
+  'folder-tree': 'tree-structure',
+  gauge: 'gauge',
+  'git-branch': 'git-branch',
+  'git-diff': 'git-diff',
+  'git-fork': 'git-fork',
+  'git-merge': 'git-merge',
+  'git-pull-request': 'git-pull-request',
+  globe: 'globe',
+  hand: 'hand',
+  kanban: 'kanban',
+  languages: 'text-aa',
+  layers: 'stack',
+  link: 'link',
+  'list-tree': 'list',
+  'message-square': 'chat-text',
+  mic: 'microphone',
+  monitor: 'desktop',
+  'package-search': 'magnifying-glass',
+  palette: 'palette',
+  pin: 'push-pin',
+  plug: 'plug',
+  repeat: 'repeat',
+  'rotate-ccw': 'arrow-counter-clockwise',
+  search: 'magnifying-glass',
+  server: 'hard-drives',
+  'shield-check': 'shield-check',
+  'shield-off': 'prohibit',
+  sparkles: 'sparkle',
+  table: 'table',
+  terminal: 'terminal',
+  upload: 'upload',
+  'user-plus': 'user-plus',
+  users: 'users',
+  video: 'video-camera',
+  'volume-2': 'speaker-high',
+};
+
+/** Icon names of `panel` and `objectAction` rows; `rail` limits to rail panels. */
+function iconNames(manifest: Record<string, unknown>, rail: boolean): string[] {
+  const contributions = Array.isArray(manifest.contributions) ? manifest.contributions : [];
+  const names: string[] = [];
+  for (const raw of contributions) {
+    const c = raw as Record<string, unknown>;
+    if (typeof c.icon !== 'string') continue;
+    if (rail ? c.kind === 'panel' && c.placement === 'rail' : c.kind === 'panel' || c.kind === 'objectAction') {
+      names.push(c.icon);
+    }
+  }
+  return names;
+}
 
 export type Release = {
   id: string;
@@ -85,6 +159,11 @@ function readRelease(
   }
   if (!tree.exists(join(dir, 'index.ts')) && !tree.exists(join(dir, 'index.tsx'))) {
     throw new Error(`${dir}: index.ts or index.tsx is missing`);
+  }
+  for (const icon of iconNames(manifest, false)) {
+    if (!(icon in PANEL_ICON_FILES)) {
+      throw new Error(`${manifestPath}: unknown icon "${icon}"`);
+    }
   }
   const hostManifest: Record<string, unknown> = {};
   for (const field of HOST_FIELDS) {
@@ -158,6 +237,31 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = ${data} satisfies re
 `;
 }
 
+export function renderRailIcons(releases: readonly Release[]): string {
+  const names = [...new Set(releases.flatMap((r) => iconNames(r.hostManifest, true)))].sort();
+  const ident = (name: string) =>
+    `${name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())}Icon`;
+  // Imports in path order and bare keys where valid, as the formatter writes them.
+  const imports = names
+    .map((name) => ({ name, path: `@icon/system/regular/${PANEL_ICON_FILES[name]}.svg` }))
+    .sort((a, b) => (a.path === b.path ? 0 : a.path < b.path ? -1 : 1))
+    .map(({ name, path }) => `import ${ident(name)} from '${path}';`)
+    .join('\n');
+  const key = (name: string) => (/^[a-z][a-z0-9]*$/.test(name) ? name : `'${name}'`);
+  const rows = names.map((name) => `  ${key(name)}: ${ident(name)},`).join('\n');
+  const body = rows.length > 0 ? `{\n${rows}\n}` : '{}';
+  return `${HEADER}//
+// The icon of every rail panel a bundled release declares, by manifest icon name.
+// Only rail icons: the rail is on the first screen, other panels are not.
+
+${imports}${imports.length > 0 ? '\n' : ''}import type { Component, JSX } from 'solid-js';
+
+export const RAIL_PANEL_ICONS: Readonly<
+  Record<string, Component<JSX.SvgSVGAttributes<SVGSVGElement>>>
+> = ${body};
+`;
+}
+
 function main() {
   const root = new URL('..', import.meta.url).pathname;
   const extensionsDir = join(root, 'src/extensions');
@@ -166,6 +270,7 @@ function main() {
   const outputs: [string, string][] = [
     [join(hostDir, 'entries.generated.ts'), renderEntries(releases)],
     [join(hostDir, 'manifests.generated.ts'), renderManifests(releases)],
+    [join(hostDir, 'rail-icons.generated.ts'), renderRailIcons(releases)],
   ];
   const check = process.argv.includes('--check');
   let stale = false;

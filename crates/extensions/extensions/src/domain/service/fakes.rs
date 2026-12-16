@@ -415,6 +415,8 @@ pub struct CatalogState {
     pub sequence: u64,
     pub releases: BTreeMap<(PackageId, Version), ReleaseFacts>,
     pub current: BTreeMap<PackageId, Version>,
+    /// Rail panels per release; a release not listed declares none.
+    pub rail_panels: BTreeMap<PackageId, u32>,
 }
 
 /// In-memory [`Catalog`].
@@ -450,6 +452,15 @@ impl FakeCatalog {
     pub fn bump_sequence(&self) {
         self.state.lock().unwrap().sequence += 1;
     }
+
+    /// Every release of the package declares `count` rail panels.
+    pub fn set_rail_panels(&self, package_id: &PackageId, count: u32) {
+        self.state
+            .lock()
+            .unwrap()
+            .rail_panels
+            .insert(package_id.clone(), count);
+    }
 }
 
 impl Catalog for FakeCatalog {
@@ -478,6 +489,17 @@ impl Catalog for FakeCatalog {
             .releases
             .get(&(package_id.clone(), version.clone()))
             .cloned())
+    }
+
+    async fn rail_panels(&self, package_id: &PackageId, _: &Version) -> Result<u32, PortError> {
+        Ok(self
+            .state
+            .lock()
+            .unwrap()
+            .rail_panels
+            .get(package_id)
+            .copied()
+            .unwrap_or(0))
     }
 }
 

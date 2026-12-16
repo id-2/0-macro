@@ -13,7 +13,7 @@ import {
 } from '@rox-one/extension-sdk';
 import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { createRoot, type JSX } from 'solid-js';
+import { createRoot, createSignal, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtensionHostContextProvider } from '../context/extension-host-context';
 import {
@@ -43,6 +43,7 @@ import { ExtensionChatCard } from '../views/extension-chat-card';
 import { RenderedContribution } from '../views/rendered-contribution';
 import type { BrokerRequest, BrokerResponse, BrokerTransport } from './broker';
 import { createExtensionHost, type ExtensionHost } from './host';
+import type { StyleTargetSurface } from './style-slots';
 
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
 vi.mock('@app/lib/i18n', () => ({ t: (key: string) => key }));
@@ -101,7 +102,11 @@ const harnesses: Harness[] = [];
 
 function createHarness(
   initial = profileSet('profile-a', [CONTROL_ENABLED]),
-  extra?: { manifests?: HostManifest[] }
+  extra?: {
+    manifests?: HostManifest[];
+    surfacesEnabled?: () => boolean;
+    styleSurface?: StyleTargetSurface;
+  }
 ): Harness {
   const spies = createControlSpies();
   const { entries, loadControl } = controlEntries(spies);
@@ -142,6 +147,8 @@ function createHarness(
       openBeside,
       protectedSurface: () => protectedSurface,
       reportError: errors,
+      surfacesEnabled: extra?.surfacesEnabled,
+      styleSurface: extra?.styleSurface,
     });
     const harness: Harness = {
       host,
@@ -192,7 +199,7 @@ afterEach(async () => {
   }
 });
 
-describe('test.control registers in all nine kinds', () => {
+describe('test.control registers in every contribution kind', () => {
   it('shows manifest rows while the chunk stays cold', async () => {
     const { host, loadControl } = createHarness();
     await settled(host, CONTROL_ID, 'enabled');
@@ -887,5 +894,104 @@ describe('PackageBroker, settings, openBeside, session.updated, and chat cards',
     expect(both.registrations()).toMatchObject({ command: 1, agentTool: 1 });
     expect(await both.callAgentTool('ping', {})).toEqual({ text: 'pong' });
     await both.deactivate();
+  });
+});
+
+describe('styleSlot and sidebarGroup surfaces', () => {
+  function fakeSurface(initial: Record<string, string> = {}) {
+    const props = new Map(Object.entries(initial));
+    const surface: StyleTargetSurface = {
+      getPropertyValue: (name) => props.get(name) ?? '',
+      setProperty: (name, value) => {
+        props.set(name, value);
+      },
+      removeProperty: (name) => {
+        props.delete(name);
+      },
+    };
+    return { props, surface };
+  }
+
+  const items = [
+    { type: 'agent-session' as const, id: 's1', title: 'S1' },
+    { type: 'agent-session' as const, id: 's2', title: 'S2' },
+  ];
+
+  it('registers both kinds with the flag off but changes nothing on screen', async () => {
+    const { props, surface } = fakeSurface();
+    const { host, loadControl } = createHarness(undefined, {
+      surfacesEnabled: () => false,
+      styleSurface: surface,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(registrationsOf(host, CONTROL_ID)).toMatchObject({
+      styleSlot: 1,
+      sidebarGroup: 1,
+    });
+    expect(props.size).toBe(0);
+    expect(host.appliedStyleSlots()).toEqual([]);
+    expect(await host.sidebarGroupsFor('conversations', items)).toEqual({
+      groups: [],
+      bulkActions: [],
+    });
+    expect(loadControl).not.toHaveBeenCalled();
+  });
+
+  it('writes static tokens with the flag on and restores the prior value on disable', async () => {
+    const { props, surface } = fakeSurface({ '--rox-chat-bg': '#ffffff' });
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+      styleSurface: surface,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(props.get('--rox-chat-bg')).toBe('transparent');
+    expect(host.appliedStyleSlots()).toEqual(['test.control/control-style']);
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(props.get('--rox-chat-bg')).toBe('#ffffff');
+    expect(host.appliedStyleSlots()).toEqual([]);
+    expect(host.stats().liveRegistrations).toBe(0);
+  });
+
+  it('removes a token that did not exist before, and follows the flag', async () => {
+    const { props, surface } = fakeSurface();
+    const [enabled, setEnabled] = createSignal(true);
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: enabled,
+      styleSurface: surface,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(props.get('--rox-chat-bg')).toBe('transparent');
+
+    setEnabled(false);
+    expect(props.has('--rox-chat-bg')).toBe(false);
+    setEnabled(true);
+    expect(props.get('--rox-chat-bg')).toBe('transparent');
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(props.has('--rox-chat-bg')).toBe(false);
+  });
+
+  it('projects sidebar groups through the package and drops them on disable', async () => {
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    const projected = await host.sidebarGroupsFor('conversations', items);
+    expect(projected.groups).toEqual([
+      { id: 'control-group', label: 'Control', itemIds: ['s1', 's2'] },
+    ]);
+    expect((await host.sidebarGroupsFor('tasks', items)).groups).toHaveLength(
+      0
+    );
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(
+      (await host.sidebarGroupsFor('conversations', items)).groups
+    ).toEqual([]);
+    expect(registrationsOf(host, CONTROL_ID)?.sidebarGroup).toBe(0);
   });
 });

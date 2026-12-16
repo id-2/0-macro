@@ -202,7 +202,18 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       controlCard: () => <p data-testid="control-card">card</p>,
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
-      controlSidebarGroup: () => [],
+      controlSidebarGroup: (
+        _host: unknown,
+        context: { items: readonly { id: string }[] }
+      ) => ({
+        groups: [
+          {
+            id: 'control-group',
+            label: 'Control',
+            itemIds: context.items.map((item) => item.id),
+          },
+        ],
+      }),
     },
   };
 }

@@ -1,10 +1,13 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HOST_MANIFEST_FIELDS } from '../src/lib/extension-host/core/types';
 import {
   collectReleases,
   HOST_FIELDS,
+  PANEL_ICON_FILES,
   renderEntries,
   renderManifests,
+  renderRailIcons,
   type SourceTree,
 } from './generate-extension-entries';
 
@@ -91,5 +94,62 @@ describe('generate-extension-entries', () => {
 
   it('an empty tree gives empty tables', () => {
     expect(renderEntries([])).toContain('EXTENSION_ENTRIES: readonly ExtensionEntry[] = [];');
+    expect(renderRailIcons([])).toContain('> = {};');
+  });
+
+  const withPanels = (contributions: unknown[]) => ({ ...CURRENT, contributions });
+
+  it('maps rail panel icons only, each to its own icon file', () => {
+    const releases = collectReleases(
+      tree(
+        {
+          '/e/rox.demo/rox-extension.json': withPanels([
+            { kind: 'panel', id: 'a', placement: 'rail', icon: 'terminal' },
+            { kind: 'panel', id: 'b', placement: 'split', icon: 'brain' },
+            { kind: 'objectAction', id: 'c', icon: 'folder-tree' },
+          ]),
+          '/e/rox.demo/index.ts': true,
+        },
+        { '/e': ['rox.demo'] }
+      ),
+      '/e'
+    );
+    const icons = renderRailIcons(releases);
+    expect(icons).toContain("import terminalIcon from '@icon/system/regular/terminal.svg';");
+    expect(icons).toContain('  terminal: terminalIcon,');
+    expect(icons).not.toContain('brain');
+    expect(icons).not.toContain('tree-structure');
+  });
+
+  it('rejects an icon name the map does not know', () => {
+    expect(() =>
+      collectReleases(
+        tree(
+          {
+            '/e/rox.demo/rox-extension.json': withPanels([
+              { kind: 'panel', id: 'a', placement: 'split', icon: 'no-such-icon' },
+            ]),
+            '/e/rox.demo/index.ts': true,
+          },
+          { '/e': ['rox.demo'] }
+        ),
+        '/e'
+      )
+    ).toThrow(/unknown icon "no-such-icon"/);
+  });
+
+  it('knows exactly the icon names the manifest validator accepts, each with a file', () => {
+    const validate = readFileSync(
+      new URL('../../../crates/extensions/extension_manifest/src/validate.rs', import.meta.url),
+      'utf8'
+    );
+    const block = validate.split('// icon-names:start')[1]?.split('// icon-names:end')[0] ?? '';
+    const rustNames = [...block.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
+    expect(rustNames.length).toBeGreaterThan(0);
+    expect(Object.keys(PANEL_ICON_FILES).sort()).toEqual(rustNames);
+    for (const file of Object.values(PANEL_ICON_FILES)) {
+      const path = new URL(`../src/components/icon/system/regular/${file}.svg`, import.meta.url);
+      expect(existsSync(path), file).toBe(true);
+    }
   });
 });

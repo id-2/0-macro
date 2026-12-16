@@ -271,6 +271,17 @@ pub trait Catalog: Send + Sync + 'static {
         package_id: &PackageId,
         version: &Version,
     ) -> impl Future<Output = Result<Option<ReleaseFacts>, PortError>> + Send;
+
+    /// How many `panel` contributions with `placement: rail` a release declares.
+    /// A catalog that does not know answers 0, and the rail limit does not
+    /// count that release.
+    fn rail_panels(
+        &self,
+        _package_id: &PackageId,
+        _version: &Version,
+    ) -> impl Future<Output = Result<u32, PortError>> + Send {
+        std::future::ready(Ok(0))
+    }
 }
 
 /// One activation request of a release's server module.

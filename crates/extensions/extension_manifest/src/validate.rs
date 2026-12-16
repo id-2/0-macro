@@ -4,13 +4,78 @@
 //! message names and the manifests of the profile.
 
 use crate::capability::CapabilityStatus;
-use crate::contribution::{Contribution, RunsOn, model_tool_name};
+use crate::contribution::{Contribution, PanelPlacement, RunsOn, model_tool_name};
 use crate::decode::decode_manifest;
 use crate::ids::PackageId;
 use crate::manifest::{ExtensionManifest, Platform};
 use crate::problem::{Problem, ProblemCode};
 use crate::version::{RoxVersion, SemVer, SemVerRange};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// Most extension rail panels the enabled packages of one profile hold. The
+/// web host lays them out in a zone of its own, ordered by package id.
+pub const RAIL_PANEL_LIMIT: usize = 4;
+
+/// The icon names a `panel` or `objectAction` may use. The web build maps
+/// each to an icon (`apps/web/scripts/generate-extension-entries.ts`, which
+/// checks it knows exactly these names).
+// icon-names:start
+pub const ICON_NAMES: &[&str] = &[
+    "activity",
+    "archive",
+    "arrow-right-left",
+    "bookmark",
+    "brain",
+    "bug",
+    "calendar",
+    "check",
+    "check-square",
+    "code",
+    "coins",
+    "columns-2",
+    "eye",
+    "eye-off",
+    "file-code",
+    "file-text",
+    "flask-conical",
+    "folder",
+    "folder-tree",
+    "gauge",
+    "git-branch",
+    "git-diff",
+    "git-fork",
+    "git-merge",
+    "git-pull-request",
+    "globe",
+    "hand",
+    "kanban",
+    "languages",
+    "layers",
+    "link",
+    "list-tree",
+    "message-square",
+    "mic",
+    "monitor",
+    "package-search",
+    "palette",
+    "pin",
+    "plug",
+    "repeat",
+    "rotate-ccw",
+    "search",
+    "server",
+    "shield-check",
+    "shield-off",
+    "sparkles",
+    "table",
+    "terminal",
+    "upload",
+    "user-plus",
+    "users",
+    "video",
+    "volume-2",
+];
+// icon-names:end
 
 /// What the running build is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,7 +221,8 @@ pub fn check_entries(manifest: &ExtensionManifest, exports: &ModuleExports) -> V
 }
 
 /// Step 4: `registration_duplicate_id`, `registration_unknown_part`,
-/// `chat_card_unknown_tool`.
+/// `chat_card_unknown_tool`, and `schema_invalid` for an icon outside
+/// [`ICON_NAMES`].
 pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();
@@ -187,6 +253,22 @@ pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
                 ProblemCode::RegistrationUnknownPart,
                 format!("contributions[{index}].part"),
                 format!("names no part of this package: {part}"),
+            ));
+        }
+    }
+    for (index, contribution) in manifest.contributions.iter().enumerate() {
+        if let Contribution::Panel {
+            icon: Some(icon), ..
+        }
+        | Contribution::ObjectAction {
+            icon: Some(icon), ..
+        } = contribution
+            && !ICON_NAMES.contains(&icon.as_str())
+        {
+            problems.push(Problem::new(
+                ProblemCode::SchemaInvalid,
+                format!("contributions[{index}].icon"),
+                format!("{icon} is not an icon of the shared Rox icon set"),
             ));
         }
     }
@@ -292,7 +374,8 @@ pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
 
 /// Step 7, over the profile plus the candidate: `dependency_missing`,
 /// `dependency_version_out_of_range`, `dependency_cycle`, `conflict_declared`,
-/// `registration_slot_taken`, `tool_name_collision`.
+/// `registration_slot_taken` (an executor scheme, or a rail panel past
+/// [`RAIL_PANEL_LIMIT`]), `tool_name_collision`.
 pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -> Vec<Problem> {
     let others: Vec<&ExtensionManifest> = profile
         .iter()
@@ -372,6 +455,21 @@ pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -
         }
     }
 
+    // A candidate already in the profile keeps its rail place (update,
+    // rollback); only new rail panels count against the limit.
+    let adding = rail_panels(candidate);
+    let replaces = profile.iter().any(|other| other.id == candidate.id);
+    let held: usize = others.iter().map(|other| rail_panels(other)).sum();
+    if adding > 0 && !replaces && held + adding > RAIL_PANEL_LIMIT {
+        problems.push(Problem::new(
+            ProblemCode::RegistrationSlotTaken,
+            "contributions",
+            format!(
+                "the rail holds at most {RAIL_PANEL_LIMIT} extension panels and {held} are taken"
+            ),
+        ));
+    }
+
     let mut names: BTreeMap<String, &PackageId> = BTreeMap::new();
     for other in &others {
         for tool in other.agent_tools() {
@@ -391,6 +489,23 @@ pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -
         }
     }
     problems
+}
+
+/// How many `panel` contributions with `placement: rail` a manifest declares.
+pub fn rail_panels(manifest: &ExtensionManifest) -> usize {
+    manifest
+        .contributions
+        .iter()
+        .filter(|contribution| {
+            matches!(
+                contribution,
+                Contribution::Panel {
+                    placement: PanelPlacement::Rail,
+                    ..
+                }
+            )
+        })
+        .count()
 }
 
 fn schemes(manifest: &ExtensionManifest) -> impl Iterator<Item = &str> {

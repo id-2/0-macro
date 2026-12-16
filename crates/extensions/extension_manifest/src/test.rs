@@ -207,6 +207,21 @@ fn every_bundled_manifest_fits_the_host_sdk() {
             "{}",
             path.display()
         );
+        for contribution in &manifest.contributions {
+            if let Contribution::Panel {
+                icon: Some(icon), ..
+            }
+            | Contribution::ObjectAction {
+                icon: Some(icon), ..
+            } = contribution
+            {
+                assert!(
+                    ICON_NAMES.contains(&icon.as_str()),
+                    "{}: unknown icon {icon}",
+                    path.display()
+                );
+            }
+        }
     }
 }
 
@@ -249,6 +264,71 @@ fn registration_rules() {
     fails_with(ProblemCode::ChatCardUnknownTool, |value| {
         *at(value, "/contributions/3/tool") = json!("missing")
     });
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        let panel = value["contributions"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|c| c["kind"] == "panel")
+            .unwrap();
+        panel["icon"] = json!("not-an-icon");
+    });
+    let mut known = fixture(TEAM_TASKS);
+    for contribution in known["contributions"].as_array_mut().unwrap() {
+        if contribution["kind"] == "panel" {
+            contribution["icon"] = json!("terminal");
+        }
+    }
+    assert_eq!(codes_with(&known, &[]), vec![]);
+}
+
+#[test]
+fn the_icon_names_are_sorted_and_unique() {
+    let mut sorted = ICON_NAMES.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted, ICON_NAMES);
+}
+
+fn rail_panel(id: &str) -> Value {
+    json!({ "kind": "panel", "id": id, "titleKey": "card_name", "placement": "rail", "handler": "taskRunsPanel" })
+}
+
+#[test]
+fn the_rail_holds_four_extension_panels() {
+    let holders: Vec<ExtensionManifest> = ["rox.rail-a", "rox.rail-b", "rox.rail-c", "rox.rail-d"]
+        .into_iter()
+        .map(|id| {
+            other(id, |value| {
+                value["contributions"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(rail_panel("rail"))
+            })
+        })
+        .collect();
+    let add_rail = |value: &mut Value| {
+        value["contributions"]
+            .as_array_mut()
+            .unwrap()
+            .push(rail_panel("rail"))
+    };
+    fails_beside(ProblemCode::RegistrationSlotTaken, &holders, add_rail);
+
+    // Three taken: the fourth fits.
+    let mut fits = fixture(TEAM_TASKS);
+    add_rail(&mut fits);
+    assert_eq!(codes_with(&fits, &holders[..3]), vec![]);
+
+    // A package without a rail panel is never refused for the rail.
+    assert_eq!(codes_with(&fixture(TEAM_TASKS), &holders), vec![]);
+
+    // An update of a package already on the rail keeps its place.
+    let mut previous = fixture(TEAM_TASKS);
+    add_rail(&mut previous);
+    let mut profile = holders.clone();
+    profile.push(decode_manifest(&previous).unwrap());
+    assert_eq!(codes_with(&fits, &profile), vec![]);
 }
 
 #[test]

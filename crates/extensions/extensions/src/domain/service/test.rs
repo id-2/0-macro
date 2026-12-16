@@ -708,6 +708,108 @@ async fn enable_of_unknown_part_is_refused() {
     assert!(!h.install_of(TASKS).enabled);
 }
 
+const RAIL: [&str; 6] = [
+    "rox.rail-a",
+    "rox.rail-b",
+    "rox.rail-c",
+    "rox.rail-d",
+    "rox.rail-e",
+    "rox.rail-f",
+];
+
+/// Installs every rail package; each declares one rail panel.
+async fn rail_harness(alice: &Actor) -> Harness {
+    let h = Harness::new();
+    for id in RAIL {
+        h.catalog.publish(release(id, "1.0.0", 1));
+        h.catalog.set_rail_panels(&package(id), 1);
+        applied(&h.run(alice, ChangeKind::Install, id).await);
+    }
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    applied(&h.run(alice, ChangeKind::Install, TASKS).await);
+    h
+}
+
+#[tokio::test]
+async fn enable_past_the_rail_limit_is_refused_and_changes_nothing() {
+    let alice = person(ALICE);
+    let h = rail_harness(&alice).await;
+    for id in &RAIL[..4] {
+        applied(&h.run(&alice, ChangeKind::Enable, id).await);
+    }
+
+    let plan = h.plan_one(&alice, ChangeKind::Enable, RAIL[4]).await;
+    assert_eq!(
+        plan.effect.blocked_by[0].code,
+        ErrorCode::RegistrationSlotTaken
+    );
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::RegistrationSlotTaken)
+    );
+    assert!(!h.install_of(RAIL[4]).enabled);
+    for id in &RAIL[..4] {
+        assert!(h.install_of(id).enabled, "{id} stays on");
+    }
+
+    // A package without rail panels still enables, and so does a re-enable.
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
+    let again = h.run(&alice, ChangeKind::Enable, RAIL[0]).await;
+    assert_eq!(again.application, Application::Applied);
+
+    // Disabling one frees its place.
+    applied(&h.run(&alice, ChangeKind::Disable, RAIL[0]).await);
+    applied(&h.run(&alice, ChangeKind::Enable, RAIL[4]).await);
+}
+
+#[tokio::test]
+async fn one_plan_counts_its_own_enables_against_the_rail_limit() {
+    let alice = person(ALICE);
+    let h = rail_harness(&alice).await;
+    for id in &RAIL[..3] {
+        applied(&h.run(&alice, ChangeKind::Enable, id).await);
+    }
+    let plan = h
+        .service
+        .plan(
+            &alice,
+            None,
+            vec![
+                change(ChangeKind::Enable, RAIL[3]),
+                change(ChangeKind::Enable, RAIL[4]),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(plan.effect.blocked_by.len(), 1);
+    assert_eq!(plan.effect.blocked_by[0].package_id, package(RAIL[4]));
+    assert_eq!(
+        plan.effect.blocked_by[0].code,
+        ErrorCode::RegistrationSlotTaken
+    );
+}
+
+#[tokio::test]
+async fn a_profile_over_the_rail_limit_keeps_every_package_and_refuses_new_ones() {
+    let alice = person(ALICE);
+    let h = rail_harness(&alice).await;
+    // Enabled before the releases declared rail panels.
+    for id in RAIL {
+        h.catalog.set_rail_panels(&package(id), 0);
+        applied(&h.run(&alice, ChangeKind::Enable, id).await);
+        h.catalog.set_rail_panels(&package(id), 1);
+    }
+    for id in RAIL {
+        assert!(h.install_of(id).enabled, "{id} stays on");
+    }
+    applied(&h.run(&alice, ChangeKind::Disable, RAIL[5]).await);
+    let plan = h.plan_one(&alice, ChangeKind::Enable, RAIL[5]).await;
+    assert_eq!(
+        plan.effect.blocked_by[0].code,
+        ErrorCode::RegistrationSlotTaken
+    );
+}
+
 #[tokio::test]
 async fn enable_of_a_release_that_needs_a_reload_reports_restart_pending() {
     let h = Harness::new();

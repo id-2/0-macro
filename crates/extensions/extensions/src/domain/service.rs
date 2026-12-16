@@ -33,6 +33,7 @@ mod fakes;
 mod test;
 
 pub mod data;
+mod rail;
 
 /// Name stored for a default profile; the client shows a localized name.
 pub const DEFAULT_PROFILE_NAME: &str = "default";
@@ -224,6 +225,7 @@ where
             .resolve_profile(&mut tx, actor, profile_id, ProfileAccess::Manage)
             .await?;
         let catalog_sequence = self.catalog.sequence().await?;
+        let mut rail = self.rail_budget(&mut tx, profile.id).await?;
 
         let mut steps = Vec::with_capacity(changes.len());
         let mut permission_diff = Vec::with_capacity(changes.len());
@@ -235,7 +237,10 @@ where
                 .live_install(&mut tx, profile.id, &change.package_id)
                 .await?;
             let (from, to) = self.release_facts(change, install.as_ref()).await?;
-            match lifecycle::plan_step(change, install.as_ref(), from.as_ref(), to.as_ref()) {
+            let adding = self.rail_adding(change, install.as_ref()).await?;
+            match lifecycle::plan_step(change, install.as_ref(), from.as_ref(), to.as_ref())
+                .and_then(|step| rail.admit(change, install.as_ref(), adding).map(|()| step))
+            {
                 Ok(step) => steps.push(step),
                 Err(code) => {
                     blocked_by.push(Blocked {
@@ -435,6 +440,7 @@ where
         progress: &mut Progress,
     ) -> Result<(), Stop> {
         let mut targets = Vec::with_capacity(operation.plan.changes.len());
+        let mut rail = self.rail_budget(tx, profile.id).await?;
         for change in &operation.plan.changes {
             let install = self
                 .store
@@ -442,6 +448,8 @@ where
                 .await?;
             let (from, to) = self.release_facts(change, install.as_ref()).await?;
             let step = lifecycle::plan_step(change, install.as_ref(), from.as_ref(), to.as_ref())?;
+            let adding = self.rail_adding(change, install.as_ref()).await?;
+            rail.admit(change, install.as_ref(), adding)?;
             let verdict = self
                 .broker
                 .review_change(
