@@ -1,20 +1,23 @@
+import { useParams } from '@app/lib/split-router';
+import { fireAndForget } from '@core/util/fireAndForget';
 import {
+  type Accessor,
   createContext,
   createEffect,
   createMemo,
   createSignal,
   For,
+  type JSX,
   Match,
   onCleanup,
+  type ParentProps,
   Show,
   Switch,
   untrack,
   useContext,
-  type Accessor,
-  type JSX,
-  type ParentProps,
 } from 'solid-js';
-import { useParams } from '@app/lib/split-router';
+import { Audit } from './Audit';
+import { Capacity } from './Capacity';
 import {
   createHttpOwnerAdminClient,
   describeOwnerError,
@@ -26,8 +29,6 @@ import {
   type OwnerReceipt,
   type OwnerRequestContext,
 } from './client';
-import { Audit } from './Audit';
-import { Capacity } from './Capacity';
 import { Directory } from './Directory';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
@@ -69,7 +70,9 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   audit: 'Журнал',
 };
 
-export function isOwnerSection(value: string | undefined): value is OwnerSection {
+export function isOwnerSection(
+  value: string | undefined
+): value is OwnerSection {
   return (OWNER_SECTIONS as readonly string[]).includes(value ?? '');
 }
 
@@ -120,7 +123,9 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
   const [client] = createSignal<OwnerAdminClient>(
     props.client ?? createHttpOwnerAdminClient()
   );
-  const [admission, setAdmission] = createSignal<OwnerAdmission>({ state: 'loading' });
+  const [admission, setAdmission] = createSignal<OwnerAdmission>({
+    state: 'loading',
+  });
   const [csrf, setCsrf] = createSignal<string | undefined>(undefined);
   const [epoch, setEpoch] = createSignal(1);
   const [section, setSectionState] = createSignal<OwnerSection>(
@@ -180,12 +185,19 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
       .then((session) => {
         if (request.context.signal.aborted || epoch() !== request.epoch) return;
         setCsrf(session.csrf_token);
-        setAdmission({ state: 'admitted', ownerAccountId: session.owner_account_id });
+        setAdmission({
+          state: 'admitted',
+          ownerAccountId: session.owner_account_id,
+        });
       })
       .catch((error: unknown) => {
         if (request.context.signal.aborted || epoch() !== request.epoch) return;
         const described = describeOwnerError(error);
-        setAdmission({ state: 'denied', message: described.message, code: described.code });
+        setAdmission({
+          state: 'denied',
+          message: described.message,
+          code: described.code,
+        });
       })
       .finally(() => request.finish());
   });
@@ -232,7 +244,8 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
 
 export function useOwnerAdmin(): OwnerAdminContextValue {
   const ctx = useContext(OwnerAdminContext);
-  if (!ctx) throw new Error('useOwnerAdmin must be used within OwnerAdminProvider');
+  if (!ctx)
+    throw new Error('useOwnerAdmin must be used within OwnerAdminProvider');
   return ctx;
 }
 
@@ -244,7 +257,9 @@ export function useOwnerAdmin(): OwnerAdminContextValue {
 export type OwnerQueryResult<T> = {
   data: Accessor<T | undefined>;
   loading: Accessor<boolean>;
-  error: Accessor<{ message: string; code: string; retryable: boolean } | undefined>;
+  error: Accessor<
+    { message: string; code: string; retryable: boolean } | undefined
+  >;
   refetch: () => void;
 };
 
@@ -303,14 +318,22 @@ export function useOwnerQuery<T>(
     onCleanup(() => request.abort());
     loader(request.context)
       .then((result) => {
-        if (request.context.signal.aborted || owner.epoch() !== epochAtStart || myRun !== lastRun) {
+        if (
+          request.context.signal.aborted ||
+          owner.epoch() !== epochAtStart ||
+          myRun !== lastRun
+        ) {
           return;
         }
         setData(() => result);
         setError(undefined);
       })
       .catch((failure: unknown) => {
-        if (request.context.signal.aborted || owner.epoch() !== epochAtStart || myRun !== lastRun) {
+        if (
+          request.context.signal.aborted ||
+          owner.epoch() !== epochAtStart ||
+          myRun !== lastRun
+        ) {
           return;
         }
         setData(undefined);
@@ -318,7 +341,8 @@ export function useOwnerQuery<T>(
       })
       .finally(() => {
         request.finish();
-        if (owner.epoch() === epochAtStart && myRun === lastRun) setLoading(false);
+        if (owner.epoch() === epochAtStart && myRun === lastRun)
+          setLoading(false);
       });
   });
 
@@ -350,7 +374,11 @@ export function OwnerErrorView(props: {
     <div role="alert" class="owner-status owner-status-error">
       <div>{props.error.message}</div>
       <Show when={props.onRetry && props.error.retryable}>
-        <button type="button" class="owner-btn" onClick={() => props.onRetry?.()}>
+        <button
+          type="button"
+          class="owner-btn"
+          onClick={() => props.onRetry?.()}
+        >
           Повторить безопасно
         </button>
       </Show>
@@ -376,7 +404,8 @@ export function OwnerUnknown(props: { note?: string; label?: string }) {
 
 export function formatUnknown(value: unknown): JSX.Element {
   if (value === null || value === undefined) return <OwnerUnknown />;
-  if (typeof value === 'number' && !Number.isFinite(value)) return <OwnerUnknown />;
+  if (typeof value === 'number' && !Number.isFinite(value))
+    return <OwnerUnknown />;
   return <>{String(value)}</>;
 }
 
@@ -397,13 +426,19 @@ export type ObjectSplitProps<T> = {
 
 export function ObjectSplit<T>(props: ObjectSplitProps<T>) {
   const indexOf = (key: string | undefined) =>
-    key === undefined ? -1 : props.items.findIndex((item) => props.getKey(item) === key);
+    key === undefined
+      ? -1
+      : props.items.findIndex((item) => props.getKey(item) === key);
 
   const move = (delta: 1 | -1) => {
     if (props.items.length === 0) return;
     const current = indexOf(props.selectedKey);
-    const next = current < 0 ? (delta === 1 ? 0 : props.items.length - 1)
-      : (current + delta + props.items.length) % props.items.length;
+    const next =
+      current < 0
+        ? delta === 1
+          ? 0
+          : props.items.length - 1
+        : (current + delta + props.items.length) % props.items.length;
     props.onSelect(props.getKey(props.items[next]));
   };
 
@@ -415,7 +450,9 @@ export function ObjectSplit<T>(props: ObjectSplitProps<T>) {
       event.preventDefault();
       move(-1);
     } else if (event.key === 'Enter') {
-      const focused = (event.target as HTMLElement | null)?.closest?.('[data-row-key]');
+      const focused = (event.target as HTMLElement | null)?.closest?.(
+        '[data-row-key]'
+      );
       const key = focused?.getAttribute('data-row-key') ?? undefined;
       if (key) {
         event.preventDefault();
@@ -471,7 +508,11 @@ export function ObjectSplit<T>(props: ObjectSplitProps<T>) {
       </div>
       <Show when={selected()}>
         {(item) => (
-          <div role="complementary" aria-label="Карточка объекта" class="owner-card">
+          <div
+            role="complementary"
+            aria-label="Карточка объекта"
+            class="owner-card"
+          >
             <button
               type="button"
               class="owner-btn owner-back"
@@ -499,20 +540,25 @@ export type CommandDraft = {
   unsupportedReason?: string;
 };
 
-export type SignAssertion = (preview: OwnerPreview) => Promise<OwnerAssertion | undefined>;
+export type SignAssertion = (
+  preview: OwnerPreview
+) => Promise<OwnerAssertion | undefined>;
 
-async function webauthnSign(preview: OwnerPreview): Promise<OwnerAssertion | undefined> {
+async function webauthnSign(
+  preview: OwnerPreview
+): Promise<OwnerAssertion | undefined> {
   const credentials = navigator?.credentials;
   if (!credentials || typeof credentials.get !== 'function') return undefined;
-  const challenge = Uint8Array.from(atob(preview.challenge), (c) => c.charCodeAt(0));
-  const allowCredentials: PublicKeyCredentialDescriptor[] = preview.allow_credentials.map(
-    (id) => ({
+  const challenge = Uint8Array.from(atob(preview.challenge), (c) =>
+    c.charCodeAt(0)
+  );
+  const allowCredentials: PublicKeyCredentialDescriptor[] =
+    preview.allow_credentials.map((id) => ({
       type: 'public-key',
       id: Uint8Array.from(atob(id.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
         c.charCodeAt(0)
       ),
-    })
-  );
+    }));
   const result = (await credentials.get({
     publicKey: {
       challenge,
@@ -544,10 +590,20 @@ export function CommandRunner(props: {
 }) {
   const owner = useOwnerAdmin();
   const [phase, setPhase] = createSignal<
-    'idle' | 'previewing' | 'preview' | 'executing' | 'done' | 'failed' | 'unsupported'
+    | 'idle'
+    | 'previewing'
+    | 'preview'
+    | 'executing'
+    | 'done'
+    | 'failed'
+    | 'unsupported'
   >('idle');
-  const [preview, setPreview] = createSignal<OwnerPreview | undefined>(undefined);
-  const [receipt, setReceipt] = createSignal<OwnerReceipt | undefined>(undefined);
+  const [preview, setPreview] = createSignal<OwnerPreview | undefined>(
+    undefined
+  );
+  const [receipt, setReceipt] = createSignal<OwnerReceipt | undefined>(
+    undefined
+  );
   const [failure, setFailure] = createSignal<
     { message: string; code: string; retryable: boolean } | undefined
   >(undefined);
@@ -605,16 +661,19 @@ export function CommandRunner(props: {
     const token = owner.csrf();
     if (!token) {
       setPhase('failed');
-      setFailure({ message: 'Нет допуска владельца', code: 'forbidden', retryable: false });
+      setFailure({
+        message: 'Нет допуска владельца',
+        code: 'forbidden',
+        retryable: false,
+      });
       return;
     }
     owner
       .client()
-      .previewCommand(
-        request.context,
-        token,
-        { ...current.command, command_id: id }
-      )
+      .previewCommand(request.context, token, {
+        ...current.command,
+        command_id: id,
+      })
       .then((result) => {
         if (request.context.signal.aborted) return;
         setPreview(result);
@@ -656,13 +715,20 @@ export function CommandRunner(props: {
     const token = owner.csrf();
     if (!token) {
       setPhase('failed');
-      setFailure({ message: 'Нет допуска владельца', code: 'forbidden', retryable: false });
+      setFailure({
+        message: 'Нет допуска владельца',
+        code: 'forbidden',
+        retryable: false,
+      });
       return;
     }
     owner
       .client()
       .executeCommand(request.context, token, {
-        command: { ...current.command, command_id: commandId() ?? shown.command.command_id },
+        command: {
+          ...current.command,
+          command_id: commandId() ?? shown.command.command_id,
+        },
         preview_id: shown.preview_id,
         version: shown.version,
         assertion,
@@ -685,7 +751,7 @@ export function CommandRunner(props: {
     // Retry replays the SAME command_id (already confirmed by the owner):
     // the server answers with the original receipt instead of applying twice.
     if (preview() && confirmed()) {
-      void execute();
+      fireAndForget(execute(), 'owner-admin');
       return;
     }
     startPreview();
@@ -694,7 +760,9 @@ export function CommandRunner(props: {
   const draft = createMemo(() => props.draft());
 
   return (
-    <div class={`owner-command ${props.compact ? 'owner-command-compact' : ''}`}>
+    <div
+      class={`owner-command ${props.compact ? 'owner-command-compact' : ''}`}
+    >
       <Show when={phase() === 'idle'}>
         <button
           type="button"
@@ -711,14 +779,16 @@ export function CommandRunner(props: {
       </Show>
       <Show when={phase() === 'unsupported'}>
         <div role="alert" class="owner-status owner-status-error">
-          Действие не поддерживается: {draft().unsupportedReason ?? 'нет исполнителя'}.
-          Ничего не выполнено.
+          Действие не поддерживается:{' '}
+          {draft().unsupportedReason ?? 'нет исполнителя'}. Ничего не выполнено.
         </div>
       </Show>
       <Show when={phase() === 'previewing'}>
         <OwnerLoading label="Считаю предварительный эффект…" />
       </Show>
-      <Show when={(phase() === 'preview' || phase() === 'executing') && preview()}>
+      <Show
+        when={(phase() === 'preview' || phase() === 'executing') && preview()}
+      >
         {(shown) => (
           <div class="owner-preview">
             <div class="owner-preview-title">Предварительный эффект</div>
@@ -761,7 +831,7 @@ export function CommandRunner(props: {
                 type="button"
                 class="owner-btn owner-btn-primary"
                 disabled={!confirmed() || phase() === 'executing'}
-                onClick={() => void execute()}
+                onClick={() => fireAndForget(execute(), 'owner-admin')}
               >
                 {phase() === 'executing' ? 'Применяю…' : 'Применить с ключом'}
               </button>
@@ -787,11 +857,12 @@ export function CommandRunner(props: {
       <Show when={phase() === 'done' && receipt()}>
         {(confirmedReceipt) => (
           <div role="status" class="owner-status owner-status-ok">
-            Применено: команда <code>{confirmedReceipt().command_id}</code>, поколение{' '}
-            {confirmedReceipt().generation}
+            Применено: команда <code>{confirmedReceipt().command_id}</code>,
+            поколение {confirmedReceipt().generation}
             <Show when={confirmedReceipt().result !== undefined}>
               {' '}
-              · результат <code>{JSON.stringify(confirmedReceipt().result)}</code>
+              · результат{' '}
+              <code>{JSON.stringify(confirmedReceipt().result)}</code>
             </Show>
           </div>
         )}
@@ -805,7 +876,11 @@ export function CommandRunner(props: {
                 Повторить безопасно (тот же идентификатор команды)
               </button>
             </Show>
-            <button type="button" class="owner-btn" onClick={resetAfterObjectSwitch}>
+            <button
+              type="button"
+              class="owner-btn"
+              onClick={resetAfterObjectSwitch}
+            >
               Начать заново
             </button>
           </div>
@@ -860,7 +935,11 @@ function TopBar(props: { onSearch: (query: string) => void }) {
       <span class="owner-freshness" aria-live="polite" title="Свежесть данных">
         {owner.freshness() ?? 'свежесть неизвестна'}
       </span>
-      <button type="button" class="owner-btn" onClick={() => owner.closeSession()}>
+      <button
+        type="button"
+        class="owner-btn"
+        onClick={() => owner.closeSession()}
+      >
         Закрыть сессию
       </button>
     </header>
@@ -886,12 +965,16 @@ export function OwnerAdminRoot() {
                 class={`owner-nav-item ${owner.section() === name ? 'owner-nav-active' : ''}`}
                 onClick={() => owner.setSection(name)}
                 onKeyDown={(event) => {
-                  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+                    return;
                   event.preventDefault();
                   const index = OWNER_SECTIONS.indexOf(name);
                   const next =
                     OWNER_SECTIONS[
-                      (index + (event.key === 'ArrowDown' ? 1 : OWNER_SECTIONS.length - 1)) %
+                      (index +
+                        (event.key === 'ArrowDown'
+                          ? 1
+                          : OWNER_SECTIONS.length - 1)) %
                         OWNER_SECTIONS.length
                     ];
                   owner.setSection(next);
@@ -930,11 +1013,29 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'overview'}>
                 <OwnerOverview />
               </Match>
-              <Match when={owner.section() === 'people' || owner.section() === 'companies'}>
-                <Directory search={search()} initialTab={owner.section() === 'companies' ? 'companies' : 'people'} />
+              <Match
+                when={
+                  owner.section() === 'people' ||
+                  owner.section() === 'companies'
+                }
+              >
+                <Directory
+                  search={search()}
+                  initialTab={
+                    owner.section() === 'companies' ? 'companies' : 'people'
+                  }
+                />
               </Match>
-              <Match when={owner.section() === 'teams' || owner.section() === 'spaces'}>
-                <Directory search={search()} initialTab="teams" spaces={owner.section() === 'spaces'} />
+              <Match
+                when={
+                  owner.section() === 'teams' || owner.section() === 'spaces'
+                }
+              >
+                <Directory
+                  search={search()}
+                  initialTab="teams"
+                  spaces={owner.section() === 'spaces'}
+                />
               </Match>
               <Match when={owner.section() === 'keys'}>
                 <Keys search={search()} />
@@ -971,7 +1072,9 @@ function OwnerOverview() {
       <dl class="owner-kv">
         <div>
           <dt>Допуск</dt>
-          <dd>{admission.state === 'admitted' ? 'подтверждён сервером' : '—'}</dd>
+          <dd>
+            {admission.state === 'admitted' ? 'подтверждён сервером' : '—'}
+          </dd>
         </div>
         <div>
           <dt>Учётная запись владельца</dt>
