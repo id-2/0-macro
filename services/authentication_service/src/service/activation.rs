@@ -13,6 +13,10 @@ use rox_user_id::handle::MailboxHandle;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
+use crate::service::account_state::{
+    AccountKind, AccountStateError, TransitionAction, TransitionInput,
+    ensure_contract_in_tx, record_transition_in_tx,
+};
 use crate::service::provisioning::{
     ACCOUNT_PROVISIONING_SLOTS, OwnerKind, ProvisioningError, ProvisioningOperation,
     TEAM_PROVISIONING_SLOTS, enqueue_operation_in_tx,
@@ -104,6 +108,8 @@ pub enum ActivationError {
     Provisioning(#[from] ProvisioningError),
     #[error("database error: {0}")]
     Database(#[from] sqlx::Error),
+    #[error(transparent)]
+    AccountState(#[from] AccountStateError),
     #[error("serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
 }
@@ -116,9 +122,10 @@ impl ActivationError {
             Self::AccountSuspended => "account_suspended",
             Self::AccountClosed => "account_closed",
             Self::Handle(err) => err.code(),
-            Self::Provisioning(_) | Self::Database(_) | Self::Serialization(_) => {
-                "activation_failed"
-            }
+            Self::Provisioning(_)
+            | Self::Database(_)
+            | Self::AccountState(_)
+            | Self::Serialization(_) => "activation_failed",
         }
     }
 }
@@ -354,6 +361,28 @@ pub async fn complete_registration_in_tx(
 
         event_id
     };
+
+    // 5b. Record the contract transition exactly once per activation outbox event.
+    ensure_contract_in_tx(&mut *conn, input.account_id, AccountKind::Human).await?;
+    let transition = record_transition_in_tx(
+        &mut *conn,
+        &TransitionInput {
+            account_id: input.account_id,
+            operation_id: outbox_event_id,
+            action: TransitionAction::Activate,
+            actor_account_id: None,
+            detail: Some("activation gate completed".to_owned()),
+            target_stage: None,
+        },
+    )
+    .await?;
+    if !transition.applied {
+        return Err(AccountStateError::Invalid(format!(
+            "activation transition rejected: {}",
+            transition.detail.unwrap_or_default()
+        ))
+        .into());
+    }
 
     // 6. Seed idempotent provisioning operations preserving immutable `operation_id`.
     let mut operations = Vec::with_capacity(ACCOUNT_PROVISIONING_SLOTS.len());
