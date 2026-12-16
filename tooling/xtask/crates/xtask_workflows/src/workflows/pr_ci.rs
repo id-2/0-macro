@@ -259,7 +259,7 @@ const CALLS: &[Call] = &[
         gating: true,
     },
     Call {
-        id: "macro-box-vm",
+        id: "rox-box-vm",
         name: "Macro box VM tests",
         workflow: || CallTestMacroBoxVm::new().job(),
         paths: Some(test_macro_box_vm::PATHS),

@@ -60,6 +60,25 @@ what each `CI gate` state means, re-runs, and fork PRs. The workflows are
 generated from Rust; see the
 [workflows rule](../../.agents/rules/infra/github-workflows.md).
 
+## Without GitHub Actions
+
+When GitHub runs no jobs, run the same checks on Google Cloud Build:
+
+```bash
+gcloud builds submit --no-source --config tooling/cloudbuild/pr-ci.yaml --substitutions=_PR_NUMBER=<number> --project <project>
+```
+
+`tooling/cloudbuild/pr_ci.py` clones the pull request's merge commit from GitHub
+and runs `PR CI` in [`act`](https://github.com/nektos/act), with the same path
+filters. Push first: it never sees local files. The build runs pull request code,
+so its service account, `pr-checks`, may only write logs; start builds only for
+code you trust. It uses a 32-core machine for up to three hours, which costs money.
+
+A failed check fails the build, but the build sets no `CI gate` status, so it
+does not unblock a merge. It starts by listing the jobs it leaves out: those on
+macOS and Windows, and those in `NOT_HERE`, which need KVM, a GitHub token or
+Doppler.
+
 ## Main tests
 
 `Main Tests` (`main_tests.yml`) runs the suites that used to run on every pull

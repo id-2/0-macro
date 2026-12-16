@@ -19,6 +19,16 @@ import yaml
 REPOSITORY = "id-2/0-macro"
 # Hosted runner label -> image. A job on any other label (macOS, Windows) is skipped.
 PLATFORMS = {"ubuntu-latest": "catthehacker/ubuntu:act-latest"}
+# Call in `PR CI` -> its jobs that cannot pass here, and why.
+NOT_HERE = {
+    "cloud-storage": {"doppler-config": "needs a Doppler token"},
+    "web-app": {
+        "android-native-check": "needs a GitHub token",
+        "ios-native-check": "needs a GitHub token",
+    },
+    "observability-image": {"build-image": "needs KVM"},
+    "rox-box-vm": {"vm-tests": "needs KVM"},
+}
 
 
 class Loader(yaml.SafeLoader):
@@ -46,17 +56,31 @@ def without_github(workflow: dict) -> dict:
     return workflow
 
 
-def unsupported_jobs(workflow: dict, root: Path) -> list[str]:
-    """Jobs `act` skips because no image stands in for their runner."""
-    skipped = []
-    for call in workflow["jobs"].values():
+def split_calls(workflow: dict, root: Path) -> tuple[dict[str, dict], list[str]]:
+    """Take the jobs that cannot run here out of `PR CI`.
+
+    Returns the called workflows that lose only some of their jobs, as workflows
+    of their own, and a line for every job left out.
+    """
+    cut, skipped = {}, []
+    for call_id, call in list(workflow["jobs"].items()):
         if "uses" not in call:
             continue
         called = yaml.load((root / call["uses"]).read_text(), Loader)
-        for name, job in called["jobs"].items():
+        reasons = dict(NOT_HERE.get(call_id, {}))
+        for job_id, reason in reasons.items():
+            job = called["jobs"].pop(job_id)
+            skipped.append(f"{call['name']} / {job.get('name', job_id)}: {reason}")
+        for job_id, job in called["jobs"].items():
             if str(job.get("runs-on")) not in PLATFORMS:
-                skipped.append(f"{call['name']} / {job.get('name', name)} ({job.get('runs-on')})")
-    return skipped
+                skipped.append(f"{call['name']} / {job.get('name', job_id)}: {job['runs-on']}")
+        if reasons:
+            # `act` reads a called workflow from the repository, so a changed copy
+            # cannot stay a call.
+            del workflow["jobs"][call_id]
+            if called["jobs"]:
+                cut[call_id] = called | {"name": call["name"], "on": workflow["on"]}
+    return cut, skipped
 
 
 def git(*args: str) -> str:
@@ -79,7 +103,8 @@ def main() -> int:
     pull["base"]["sha"] = git("rev-parse", "HEAD^1")
 
     workflow = yaml.load((root / ".github/workflows/pr-ci.yml").read_text(), Loader)
-    for job in unsupported_jobs(workflow, root):
+    cut, skipped = split_calls(workflow, root)
+    for job in skipped:
         print(f"Not run here if the pull request needs it: {job}", flush=True)
 
     event = {
@@ -90,9 +115,12 @@ def main() -> int:
         "repository": pull["base"]["repo"],
     }
     (work / "event.json").write_text(json.dumps(event))
-    (work / "pr-ci.yml").write_text(yaml.safe_dump(without_github(workflow), sort_keys=False))
+    workflows = work / "workflows"
+    workflows.mkdir(exist_ok=True)
+    for name, content in {"pr-ci": without_github(workflow), **cut}.items():
+        (workflows / f"{name}.yml").write_text(yaml.safe_dump(content, sort_keys=False))
     command = ["act", "pull_request", "--rm"]
-    command += ["--workflows", str(work / "pr-ci.yml"), "--eventpath", str(work / "event.json")]
+    command += ["--workflows", str(workflows), "--eventpath", str(work / "event.json")]
     command += ["--concurrent-jobs", os.environ.get("CI_JOBS", "6")]
     for label, image in PLATFORMS.items():
         command += ["--platform", f"{label}={image}"]
