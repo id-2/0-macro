@@ -29,7 +29,7 @@ permissions:
 jobs:
   deploy:
     name: Deploy to LiveKit Cloud
-    runs-on: namespace-profile-linux-small;job.priority=${{ (inputs.environment || 'dev') == 'prod' && '10' || '50' }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: services/transcription_service

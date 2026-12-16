@@ -242,6 +242,10 @@ fn generated_code_checks_every_rust_generated_artifact_in_one_job() {
 /// this job's build, so the tag and the mount belong to this job alone.
 #[test]
 fn generated_code_alone_keeps_a_cargo_target() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let yaml = web_app_check_main().to_string().expect("workflow yaml");
     let generated = job(&yaml, "generated-code", "biome-check");
     let position = |needle: &str| {

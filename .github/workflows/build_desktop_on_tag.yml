@@ -122,7 +122,7 @@ jobs:
     needs:
       - resolve-ref
     name: Build AppImage
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=desktop-linux;job.priority=10
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -254,7 +254,7 @@ jobs:
       - resolve-ref
     name: Build macOS DMG
     runs-on:
-      - nscloud-macos-sequoia-arm64-12x28-with-cache
+      - macos-latest-with-cache
       - nscloud-cache-tag-macro-desktop-macos
       - nscloud-cache-size-100gb
     env:
@@ -987,7 +987,7 @@ jobs:
     if: needs.resolve-ref.outputs.intel == 'true'
     name: Build macOS DMG (Intel)
     runs-on:
-      - nscloud-macos-sequoia-arm64-12x28-with-cache
+      - macos-latest-with-cache
       - nscloud-cache-tag-macro-desktop-macos-x86_64
       - nscloud-cache-size-100gb
     env:
@@ -1719,7 +1719,7 @@ jobs:
     needs:
       - resolve-ref
     name: Build Windows frontend
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=desktop-windows-frontend;job.priority=10
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout Repo
@@ -1821,7 +1821,7 @@ jobs:
       - resolve-ref
       - build-windows-frontend
     name: Build Windows installer
-    runs-on: nscloud-windows-2022-amd64-8x16
+    runs-on: windows-latest
     permissions:
       contents: read
       id-token: write
@@ -3018,7 +3018,7 @@ jobs:
       - build-dmg
     name: QA macOS release app
     runs-on:
-      - nscloud-macos-sequoia-arm64-12x28-with-cache
+      - macos-latest-with-cache
       - nscloud-cache-tag-macro-desktop-macos
       - nscloud-cache-size-100gb
     env:

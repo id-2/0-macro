@@ -118,7 +118,19 @@ const CALLS: &[Call] = &[
     Call {
         id: "web-app",
         name: "Web App",
-        workflow: || CallWebAppCheckMain::new().job().inherit_secrets(),
+        // The called native checks read PR statuses and comment on the PR; a
+        // caller without these grants fails the whole run at startup.
+        workflow: || {
+            CallWebAppCheckMain::new()
+                .job()
+                .inherit_secrets()
+                .permissions(Permissions {
+                    contents: Some(Level::Read),
+                    pull_requests: Some(Level::Write),
+                    statuses: Some(Level::Read),
+                    ..Default::default()
+                })
+        },
         paths: None,
         gating: true,
     },

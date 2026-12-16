@@ -8,7 +8,7 @@ permissions:
 jobs:
   build-windows-frontend:
     name: Build Windows frontend
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=desktop-windows-frontend
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout Repo
@@ -108,7 +108,7 @@ jobs:
     needs:
       - build-windows-frontend
     name: Build Windows installer
-    runs-on: nscloud-windows-2022-amd64-8x16
+    runs-on: windows-latest
     outputs:
       signed: ${{ steps.signing.outputs.signed }}
       publish: ${{ steps.signing.outputs.publish }}

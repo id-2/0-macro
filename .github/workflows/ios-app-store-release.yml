@@ -9,7 +9,7 @@ jobs:
   release:
     if: github.event.label.name == 'ios-update' && github.event.pull_request.head.repo.full_name == github.repository
     name: iOS App Store Release
-    runs-on: nscloud-macos-tahoe-slim-arm64-6x14
+    runs-on: macos-latest
     permissions:
       actions: read
       contents: read

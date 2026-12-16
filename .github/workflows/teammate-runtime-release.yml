@@ -38,7 +38,7 @@ permissions:
 jobs:
   release:
     name: Publish the teammate runtime release
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=firecracker-image
+    runs-on: ubuntu-latest
     env:
       ARTIFACT_DIR: target/teammate-runtime-release
       CLI_DIR: target/teammate-runtime-release-cli

@@ -8,7 +8,7 @@ permissions:
 jobs:
   ast-grep:
     name: ast-grep Conventions
-    runs-on: namespace-profile-linux-small;overrides.cache-tag=web-ci
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout

@@ -24,7 +24,7 @@ permissions:
 jobs:
   validate:
     name: Validate the inputs
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -76,7 +76,7 @@ jobs:
     needs:
       - validate
     name: Build and publish the runtime
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=firecracker-image
+    runs-on: ubuntu-latest
     outputs:
       cli_sha256: ${{ steps.build-cli.outputs.sha256 }}
     env:
@@ -337,7 +337,7 @@ jobs:
     needs:
       - build
     name: Activate on the selected teammate
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     env:
       ARTIFACT_DIR: target/agent-runtime
       CLI_DIR: target/agent-runtime-cli

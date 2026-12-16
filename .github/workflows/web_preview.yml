@@ -13,7 +13,7 @@ jobs:
   build:
     if: contains(github.event.pull_request.labels.*.name, 'web-preview') && !(github.event.action == 'labeled' && github.event.label.name != 'web-preview') && github.event.pull_request.head.repo.full_name == github.repository
     name: Web Preview
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=web-ci
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write

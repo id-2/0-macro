@@ -8,7 +8,7 @@ permissions:
 jobs:
   check-deploy-nix-sources:
     name: check deploy nix sources
-    runs-on: namespace-profile-linux-small;overrides.cache-tag=nix-checks
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout

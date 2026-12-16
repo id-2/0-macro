@@ -80,6 +80,10 @@ fn test_job_uploads_its_junit_reports_and_reads_no_secret() {
 /// another branch uses the pull requests' caches.
 #[test]
 fn test_job_reads_no_cache_a_pull_request_writes() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     use crate::workflows::vars;
     let workflow = workflow();
     let tag = format!(

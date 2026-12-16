@@ -11,7 +11,7 @@ jobs:
   start:
     if: github.event.label.name == 'run-ci'
     name: Start
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
@@ -699,6 +699,10 @@ jobs:
       - start
     if: needs.start.outputs.run == 'true'
     name: Web App
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: read
     uses: ./.github/workflows/web-app-check-main.yml
     secrets: inherit
   analytics-proxy:
@@ -854,7 +858,7 @@ jobs:
       - macrod-update
     if: '!cancelled() && needs.start.result != ''skipped'' && (needs.start.result != ''success'' || needs.start.outputs.run == ''true'')'
     name: CI gate
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       statuses: write
     timeout-minutes: 5

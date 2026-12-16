@@ -8,7 +8,7 @@ permissions:
 jobs:
   check-manifests:
     name: Check rendered manifests
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout

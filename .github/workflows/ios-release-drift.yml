@@ -8,7 +8,7 @@ jobs:
   drift:
     if: contains(github.event.pull_request.labels.*.name, 'ios-update') && github.event.pull_request.head.repo.full_name == github.repository
     name: iOS Release Drift
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       actions: write
       contents: read

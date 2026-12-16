@@ -5,7 +5,7 @@ on:
   workflow_call: {}
 jobs:
   cargo-deny:
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] cargo deny fetches git dependencies

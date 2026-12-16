@@ -8,7 +8,7 @@ permissions:
 jobs:
   test-linux:
     name: Test on Linux
-    runs-on: namespace-profile-linux-rust-ci;overrides.cache-tag=desktop-ci
+    runs-on: ubuntu-latest
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_TERM_COLOR: always

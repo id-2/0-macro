@@ -15,7 +15,7 @@ jobs:
   detect-changes:
     if: github.event.label.name == 'pulumi-preview' && github.event.pull_request.head.repo.full_name == github.repository
     name: Detect Changed Services
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
@@ -190,7 +190,7 @@ jobs:
       - preview-services
     if: always() && (github.event.label.name == 'pulumi-preview' && github.event.pull_request.head.repo.full_name == github.repository)
     name: Preview Status
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Summary

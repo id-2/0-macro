@@ -8,7 +8,7 @@ permissions:
 jobs:
   check-tauri-lockfiles:
     name: check Tauri lockfiles
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     outputs:
       vendoring_inputs: ${{ steps.filter.outputs.vendoring_inputs }}
     timeout-minutes: 10
@@ -47,7 +47,7 @@ jobs:
       - check-tauri-lockfiles
     if: needs.check-tauri-lockfiles.outputs.vendoring_inputs == 'true'
     name: check Tauri vendoring
-    runs-on: namespace-profile-linux-small;overrides.cache-tag=nix-checks
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout

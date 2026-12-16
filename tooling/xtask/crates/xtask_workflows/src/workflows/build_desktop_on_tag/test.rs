@@ -191,6 +191,10 @@ fn rendered_yaml() -> String {
 
 #[test]
 fn desktop_release_uses_larger_isolated_runners() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let yaml = rendered_yaml();
     assert!(
         yaml.contains("namespace-profile-linux-mid;overrides.cache-tag=desktop-linux"),
@@ -450,6 +454,10 @@ fn failed_release_qa_alerts() {
 
 #[test]
 fn intel_dmg_cross_compiles_beside_apple_silicon_on_its_own_cache() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let yaml = rendered_yaml();
     let intel = job_yaml(&yaml, "build-dmg-x86_64");
     assert!(

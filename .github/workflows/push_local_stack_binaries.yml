@@ -9,7 +9,7 @@ permissions:
 jobs:
   push:
     name: Build and push local-stack-binaries
-    runs-on: namespace-profile-linux-mid
+    runs-on: ubuntu-latest
     timeout-minutes: 110
     steps:
       - name: Checkout Repo

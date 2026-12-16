@@ -94,7 +94,7 @@ jobs:
       - deploy-cloud-storage
       - deploy-sync-service
     name: Deploy Web App
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=web-ci;job.priority=10
+    runs-on: ubuntu-latest
     env:
       CI: 'true'
     steps:
@@ -155,7 +155,7 @@ jobs:
       - build
       - deploy
     name: Upload Release Artifacts
-    runs-on: namespace-profile-linux-tiny-no-cache;job.priority=10
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] release scripts run from the checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10

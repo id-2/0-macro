@@ -73,9 +73,38 @@ pub enum Runner {
     Windows,
 }
 
-impl fmt::Display for Runner {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+/// Where the jobs run. This repository has no Namespace workspace, so a job
+/// queued on a Namespace label never starts. [`RunnerHost::GitHub`] maps every
+/// runner to a GitHub-hosted image instead. Switch [`RUNNER_HOST`] back to
+/// [`RunnerHost::Namespace`] once a Namespace workspace is connected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunnerHost {
+    Namespace,
+    GitHub,
+}
+
+/// The host every rendered `runs-on` label targets.
+pub const RUNNER_HOST: RunnerHost = RunnerHost::GitHub;
+
+impl Runner {
+    /// The `runs-on` label for this runner on `host`.
+    pub const fn label(self, host: RunnerHost) -> &'static str {
+        match host {
+            RunnerHost::Namespace => self.namespace_label(),
+            RunnerHost::GitHub => match self {
+                Runner::MacOsArm | Runner::MacOsArmLarge | Runner::MacOsTahoeArm => "macos-latest",
+                Runner::Windows => "windows-latest",
+                Runner::TinyNoCache
+                | Runner::Small
+                | Runner::Mid
+                | Runner::RustCi
+                | Runner::Large => GITHUB_LINUX,
+            },
+        }
+    }
+
+    const fn namespace_label(self) -> &'static str {
+        match self {
             Runner::TinyNoCache => "namespace-profile-linux-tiny-no-cache",
             Runner::Small => "namespace-profile-linux-small",
             Runner::Mid => "namespace-profile-linux-mid",
@@ -85,7 +114,13 @@ impl fmt::Display for Runner {
             Runner::MacOsArmLarge => "nscloud-macos-sequoia-arm64-12x28",
             Runner::MacOsTahoeArm => "nscloud-macos-tahoe-slim-arm64-6x14",
             Runner::Windows => "nscloud-windows-2022-amd64-8x16",
-        })
+        }
+    }
+}
+
+impl fmt::Display for Runner {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.label(RUNNER_HOST))
     }
 }
 
@@ -212,16 +247,26 @@ impl RunnerLabel {
     }
 }
 
+impl RunnerLabel {
+    /// The label on `host`. GitHub-hosted labels take no `;key=value`
+    /// settings, so the cache tag and priority apply on Namespace only.
+    pub fn render(&self, host: RunnerHost) -> String {
+        let mut label = self.runner.label(host).to_owned();
+        if host == RunnerHost::Namespace {
+            if let Some(tag) = &self.cache_tag {
+                label.push_str(&format!(";overrides.cache-tag={tag}"));
+            }
+            if let Some(priority) = &self.priority {
+                label.push_str(&format!(";job.priority={priority}"));
+            }
+        }
+        label
+    }
+}
+
 impl fmt::Display for RunnerLabel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.runner)?;
-        if let Some(tag) = &self.cache_tag {
-            write!(f, ";overrides.cache-tag={tag}")?;
-        }
-        if let Some(priority) = &self.priority {
-            write!(f, ";job.priority={priority}")?;
-        }
-        Ok(())
+        f.write_str(&self.render(RUNNER_HOST))
     }
 }
 
