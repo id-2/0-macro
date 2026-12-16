@@ -26,7 +26,10 @@ import { OwnerTimeZoneUnavailable } from '../../../context/owner-time-zone.ts';
 import { emptyRuntime, piSessions } from '../../../context/pi.ts';
 import { sessionFiles } from '../../../context/sessions.ts';
 import { startToolHost } from '../../../context/tool-host/index.ts';
-import { wakeHeader } from '../../../context/wake-header.ts';
+import {
+  SPONSORSHIP_BINDING_HEADER,
+  wakeHeader,
+} from '../../../context/wake-header.ts';
 import { outOfCredits } from '../../billing.ts';
 import { showImage } from '../../content.ts';
 import type { Guard } from '../../guard.ts';
@@ -38,7 +41,7 @@ import {
   wakeStops,
 } from '../../wake.ts';
 import { currentWake } from '../../wakes.ts';
-import { agentPi, wakeEntry } from '../index.ts';
+import { agentPi, type SponsoredWakeContext, wakeEntry } from '../index.ts';
 
 const wakeId = '0190e3b0-0000-7000-8000-0000000000c1';
 const systemPrompt = 'You are a teammate. This is the whole system prompt.';
@@ -777,6 +780,39 @@ test('every model request of a wake names the wake, so the harness bills it to t
     wakeId,
     wakeId,
   ]);
+});
+
+test("a sponsored scheduled run's wake binds every model request to its run, and no other wake's, keeping the binding off its records", async () => {
+  const binding = 'sponsorship-binding-token-0123456789';
+  const { agent, faux, sentHeaders, recorded, spans, told, lifecycle, file } =
+    await rig();
+  faux.setResponses([
+    fauxAssistantMessage(fauxToolCall('bash', { command: 'true' }), {
+      stopReason: 'toolUse',
+    }),
+    fauxAssistantMessage('done'),
+  ]);
+  const sponsored: SponsoredWakeContext = {
+    ...wake(),
+    sponsorshipBinding: binding,
+  };
+  expect(await agent.wake(sponsored)).toEqual({ kind: 'done', reply: 'done' });
+  expect(
+    sentHeaders.map((headers) => headers[SPONSORSHIP_BINDING_HEADER])
+  ).toEqual([binding, binding]);
+
+  faux.setResponses([fauxAssistantMessage('done')]);
+  await agent.wake(wake());
+  const ordinary = sentHeaders.slice(2);
+  expect(ordinary).toHaveLength(1);
+  expect(ordinary.map((headers) => headers[wakeHeader])).toEqual([wakeId]);
+  expect(
+    ordinary.some((headers) => SPONSORSHIP_BINDING_HEADER in headers)
+  ).toBe(false);
+
+  const kept = JSON.stringify({ recorded, spans, told, lifecycle });
+  expect(kept).not.toContain(binding);
+  expect(readFileSync(file, 'utf8')).not.toContain(binding);
 });
 
 test('every wake tells the harness it finished, once, however it ended', async () => {

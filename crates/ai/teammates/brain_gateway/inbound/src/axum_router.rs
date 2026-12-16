@@ -211,6 +211,7 @@ where
             main_loop: main_loop(&parts.headers),
             invocation,
             wake,
+            sponsorship_binding: sponsorship_binding(&parts.headers),
             body,
         };
         gateway.call(request, &span).await
@@ -231,6 +232,15 @@ where
             refusal(provider, rejection)
         }
     }
+}
+
+/// The call's sponsorship binding, read before the caller is checked. A
+/// header that is not text still counts as a binding, so it is refused
+/// rather than ignored. Never recorded on the span.
+fn sponsorship_binding(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(agent_wake::SPONSORSHIP_BINDING_HEADER)
+        .map(|value| value.to_str().unwrap_or_default().to_owned())
 }
 
 fn main_loop(headers: &HeaderMap) -> bool {

@@ -4,8 +4,41 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
+use futures::future::BoxFuture;
+use scheduled_action_core::sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tower::ServiceExt;
+
+/// No run is ever open: shutdown never reaches the sponsored runs.
+struct NoSponsoredRuns;
+
+impl SponsoredRuns for NoSponsoredRuns {
+    fn open<'a>(&'a self, _: &'a SponsoredRun) -> BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn close(&self, _: rox_uuid::Uuid) -> BoxFuture<'_, anyhow::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn open_for_bot(
+        &self,
+        _: bot_id::BotId,
+    ) -> BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+        Box::pin(async { Ok(None) })
+    }
+    fn get(&self, _: rox_uuid::Uuid) -> BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+        Box::pin(async { Ok(None) })
+    }
+}
+
+fn runtime(lifecycle: ServiceLifecycle) -> SchedulingRuntime {
+    SchedulingRuntime {
+        router: Router::new(),
+        sponsorship: Arc::new(scheduled_action_core::sponsorship::DisabledSponsorshipGate),
+        binding_signer: BindingSigner::new("test binding key"),
+        sponsored_runs: Arc::new(NoSponsoredRuns),
+        lifecycle,
+    }
+}
 
 #[tokio::test]
 async fn startup_tracks_and_stops_both_background_tasks() {
@@ -82,13 +115,7 @@ async fn shutdown_drains_executions() {
         completed.fetch_add(1, Ordering::SeqCst);
     });
     let executions = lifecycle.executions.clone();
-    SchedulingRuntime {
-        router: Router::new(),
-        sponsorship: Arc::new(scheduled_action_core::sponsorship::DisabledSponsorshipGate),
-        lifecycle,
-    }
-    .shutdown()
-    .await;
+    runtime(lifecycle).shutdown().await;
     assert_eq!(finished.load(Ordering::SeqCst), 1);
     assert!(executions.is_empty());
 }
@@ -101,13 +128,7 @@ async fn one_deadline_bounds_stalled_background_work() {
     let workers = lifecycle.stop_workers.clone();
     let executions = lifecycle.stop_executions.clone();
     let started = tokio::time::Instant::now();
-    SchedulingRuntime {
-        router: Router::new(),
-        sponsorship: Arc::new(scheduled_action_core::sponsorship::DisabledSponsorshipGate),
-        lifecycle,
-    }
-    .shutdown()
-    .await;
+    runtime(lifecycle).shutdown().await;
     assert_eq!(started.elapsed(), SHUTDOWN_TIMEOUT);
     assert!(consumers.is_cancelled());
     assert!(workers.is_cancelled());

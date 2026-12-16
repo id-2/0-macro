@@ -2,6 +2,7 @@
 //! command at a time, and routing to the replica that holds the session.
 
 use agent_fold_core::model::{StopReason, TurnId, TurnSignal};
+use agent_runtime_protocol_core::action::SponsoredQueueRefused;
 use agent_session_core::error::AgentSessionError;
 use agent_session_core::events::{
     AgentSessionLifecycleEvent, InputReceivedMetadata, SessionDeletedMetadata,
@@ -318,6 +319,9 @@ where
                 if self.runtimes.is_connected(harness) {
                     return self.execute(session_id, command).await;
                 }
+                if command.carries_sponsorship_binding() {
+                    return Err(sponsored_queue_refused());
+                }
                 span.record("agent.command.forwarded", true);
                 return self
                     .forwarder
@@ -335,6 +339,11 @@ where
             }
             SessionManagement::Peer(manager) => manager,
         };
+        // A forwarded command is serialized, and a binding never is: refuse
+        // rather than run the sponsored step unbound on the peer.
+        if command.carries_sponsorship_binding() {
+            return Err(sponsored_queue_refused());
+        }
         span.record("agent.session.management", "peer");
         span.record(
             "agent.session.manager_replica",
@@ -1125,6 +1134,16 @@ where
             .as_ref()
             .is_some_and(|origin| origin.reply_placement == crate::model::ReplyPlacement::Thread)
             && self.busy.turn(session_id).is_some();
+        // A sponsored prompt's binding lives only in this process's memory;
+        // the durable queue row drops it. One that would wait behind another
+        // turn or entry is refused before it is queued at all.
+        if command.action.sponsorship_binding().is_some()
+            && (steers
+                || self.busy.is_pending(session_id)
+                || !self.queues.list(session_id).is_empty())
+        {
+            return Err(sponsored_queue_refused());
+        }
         let dm_record = if announce
             .as_ref()
             .is_some_and(|origin| origin.reply_placement == crate::model::ReplyPlacement::Timeline)
@@ -1880,6 +1899,12 @@ where
             };
         }
     }
+}
+
+/// The refusal of a sponsored prompt that would wait or move, as the session
+/// port reports it, so the routine path can tell it from an uncertain send.
+fn sponsored_queue_refused() -> HarnessError {
+    AgentSessionError::Unknown(SponsoredQueueRefused.into()).into()
 }
 
 /// The stop reason as downstream reads it: the ACP wire word for the reasons
