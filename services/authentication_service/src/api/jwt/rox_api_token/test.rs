@@ -1,19 +1,17 @@
 use super::*;
 use crate::api::context::{RoxApiTokenIssuer, RoxApiTokenPrivateSecretKey};
 use axum::{Router, body::Body, extract::FromRef, http::Request, routing::get};
-use rox_auth::{
-    rox_api_token::encode_macro_api_token, middleware::decode_jwt::JwtValidationArgs,
-};
 use remote_env_var::LocalOrRemoteSecret;
+use rox_auth::{middleware::decode_jwt::JwtValidationArgs, rox_api_token::encode_macro_api_token};
 use std::sync::Arc;
 use tower::ServiceExt;
 use uuid::Uuid;
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 
 const PRIVATE: &str = include_str!(

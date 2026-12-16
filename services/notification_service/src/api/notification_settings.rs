@@ -17,16 +17,15 @@ use std::collections::BTreeSet;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
-};
-use {
     notification_core::channel_settings::ChannelKindsChange,
     notification_core::channel_settings::ChannelNotificationKind,
     notification_core::channel_settings::ChannelNotificationSettings,
     notification_core::channel_settings::ChannelNotificationSettingsChange,
     notification_core::channel_settings::ChannelNotificationSettingsError,
     notification_core::channel_settings::ChannelSettingsWriteError,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use crate::api::context::{ApiContext, AuthorizationService};

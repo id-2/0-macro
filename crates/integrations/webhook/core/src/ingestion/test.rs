@@ -28,7 +28,6 @@ use entity_access_core::models::{
     AccessLevel, BotAccessScope, BotId, CallChannelInfo, EntityAccessReceipt, EntityPermission,
     RequiredPermission, TeamRole, UserTeamInfo,
 };
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use messages_core::events::{
     MessageAttachmentCreatedMetadata, MessageAttachmentRemovedMetadata, MessageDeletedMetadata,
     MessageMentionedMetadata, MessagePatchedMetadata, MessagePostedMetadata,
@@ -36,6 +35,7 @@ use messages_core::events::{
 };
 use messages_core::models::{MessageParent, SimpleMention};
 use model_owner::Owner;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use serde_json::Value;
 use std::{
     collections::BTreeMap,

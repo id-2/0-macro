@@ -7,8 +7,8 @@ use entity_kind::EntityType;
 use futures::Stream;
 use graphql_common::{extract_part, require_authorized_user};
 use graphql_email::EmailThreadMutationOutput;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::TypeEraseCursor;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_realtime_core::{models::Patch, ports::SoupRealtimeSubscriptionService};
 use {
     email_core::ports::EmailService, email_inbound::axum::axum_impls::MultiEmailLinkExtractor,

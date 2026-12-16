@@ -5,10 +5,10 @@
 
 use crm_core::model::TeamStage;
 use entity_access_outbound::PgAccessRepository;
+use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use sqlx::PgPool;
 use std::sync::Arc;
 use uuid::Uuid;

@@ -45,11 +45,7 @@ pub fn rox_funding() -> agent_api_keys_core::TurnFunding {
 }
 
 impl AiAdmissionService for TestAdmission {
-    fn admit<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         self.calls.lock().unwrap().push((user.to_string(), feature));
         let result = *self.result.lock().unwrap();
         Box::pin(async move { result })

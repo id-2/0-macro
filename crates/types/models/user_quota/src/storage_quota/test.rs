@@ -691,7 +691,9 @@ fn ae15_lowering_contribution_blocks_team_growth_without_deleting_data() {
     assert_eq!(engine.team_summary(team_id).unwrap().deficit_bytes, 0);
 
     // Lowering Alice's cap below the covered usage enters deficit mode.
-    engine.update_contribution(alice, team_id, 100 * GB).unwrap();
+    engine
+        .update_contribution(alice, team_id, 100 * GB)
+        .unwrap();
     let deficit = engine.team_summary(team_id).unwrap();
     assert_eq!(deficit.ceiling_bytes, 110 * GB);
     assert_eq!(deficit.deficit_bytes, 400 * GB);
@@ -710,7 +712,10 @@ fn ae15_lowering_contribution_blocks_team_growth_without_deleting_data() {
         .expect_err("writes must be blocked while team is in deficit");
     assert!(matches!(
         write_err,
-        StorageQuotaError::TeamInDeficit { deficit_bytes: 400_000_000_000, .. }
+        StorageQuotaError::TeamInDeficit {
+            deficit_bytes: 400_000_000_000,
+            ..
+        }
     ));
 
     // No bytes were deleted by the transition.
@@ -736,7 +741,10 @@ fn ae15_lowering_contribution_blocks_team_growth_without_deleting_data() {
     engine
         .delete_object(StorageOwner::team(team_id), 100 * GB)
         .expect("paydown must work while team is in deficit");
-    assert_eq!(engine.team_summary(team_id).unwrap().deficit_bytes, 300 * GB);
+    assert_eq!(
+        engine.team_summary(team_id).unwrap().deficit_bytes,
+        300 * GB
+    );
 
     // Recovery: restoring the cap clears the deficit and reopens team writes.
     engine

@@ -453,10 +453,7 @@ impl WorkspaceWriter for FakeWriter {
         Ok(results)
     }
 
-    async fn team_members(
-        &self,
-        _user: &RoxUserIdStr<'static>,
-    ) -> anyhow::Result<Vec<TeamMember>> {
+    async fn team_members(&self, _user: &RoxUserIdStr<'static>) -> anyhow::Result<Vec<TeamMember>> {
         Ok(Vec::new())
     }
 }

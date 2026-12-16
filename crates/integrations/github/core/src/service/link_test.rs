@@ -943,9 +943,7 @@ impl ForeignEntityService for StubForeignEntityService {
 }
 
 fn test_user_id() -> RoxUserId<Lowercase<'static>> {
-    RoxUserIdStr::try_from_email("user@example.com")
-        .unwrap()
-        .0
+    RoxUserIdStr::try_from_email("user@example.com").unwrap().0
 }
 
 fn test_link(user_id: &RoxUserId<Lowercase<'static>>) -> GithubLink {
@@ -961,9 +959,7 @@ fn test_link(user_id: &RoxUserId<Lowercase<'static>>) -> GithubLink {
 }
 
 fn owner_link(fusionauth_user_id: uuid::Uuid) -> GithubLink {
-    let owner_user_id = RoxUserIdStr::try_from_email("owner@example.com")
-        .unwrap()
-        .0;
+    let owner_user_id = RoxUserIdStr::try_from_email("owner@example.com").unwrap().0;
     GithubLink {
         id: uuid::Uuid::from_u128(0xFFFF),
         rox_id: RoxUserIdStr(owner_user_id),

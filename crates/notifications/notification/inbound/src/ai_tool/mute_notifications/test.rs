@@ -2,9 +2,9 @@ use super::*;
 use ai_toolset::schema::generate_validated_input_schema;
 use chrono::Duration;
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::item_preferences::ItemNotificationPreference;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{Arc, Mutex};
 
 const USER: &str = "macro|muter@example.com";

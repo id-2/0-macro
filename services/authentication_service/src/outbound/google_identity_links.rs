@@ -129,17 +129,15 @@ impl IdentityLinkAttempts for PgIdentityLinkAttempts {
 
     async fn due(&self, limit: i64) -> Result<Vec<DueAttempt>, Self::Err> {
         Ok(
-            rox_db_client::in_progress_user_link::identity_link_attempts_to_release(
-                &self.0, limit,
-            )
-            .await?
-            .into_iter()
-            .map(|attempt| DueAttempt {
-                id: attempt.id,
-                fusionauth_user_id: attempt.fusionauth_user_id,
-                email: attempt.linked_email,
-            })
-            .collect(),
+            rox_db_client::in_progress_user_link::identity_link_attempts_to_release(&self.0, limit)
+                .await?
+                .into_iter()
+                .map(|attempt| DueAttempt {
+                    id: attempt.id,
+                    fusionauth_user_id: attempt.fusionauth_user_id,
+                    email: attempt.linked_email,
+                })
+                .collect(),
         )
     }
 
@@ -168,7 +166,6 @@ impl IdentityLinkAttempts for PgIdentityLinkAttempts {
     }
 
     async fn finish(&self, attempt: Uuid) -> Result<(), Self::Err> {
-        rox_db_client::in_progress_user_link::delete_in_progress_user_link(&self.0, &attempt)
-            .await
+        rox_db_client::in_progress_user_link::delete_in_progress_user_link(&self.0, &attempt).await
     }
 }

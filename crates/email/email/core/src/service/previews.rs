@@ -16,9 +16,9 @@ use frecency_core::{
     ports::FrecencyQueryService,
 };
 use item_filters::ast::email::EmailLiteral;
+use pagination_types::{CollectBy, PaginateOn, PaginatedCursor, Query, SimpleSortMethod};
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use pagination_types::{CollectBy, PaginateOn, PaginatedCursor, Query, SimpleSortMethod};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;

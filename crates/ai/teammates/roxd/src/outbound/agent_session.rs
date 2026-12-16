@@ -3,8 +3,8 @@
 //! for the user whose mention they forward.
 
 use agent_session_core::model::AgentSessionId;
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::StatusCode;
+use rox_user_id::user_id::RoxUserIdStr;
 use trigger_context::TriggerContext;
 use {
     agent_runtime_protocol_core::action::AgentAction,

@@ -1,10 +1,10 @@
 use askama::Template;
 use chrono::{DateTime, Utc};
 use hmac::Hmac;
-use rox_env::Environment;
-use rox_user_id::cowlike::CowLike;
 use model_notifications::NotifEvent;
 use rootcause::{Report, report};
+use rox_env::Environment;
+use rox_user_id::cowlike::CowLike;
 use serde::{Deserialize, Serialize};
 use service_urls::NotificationServiceUrl;
 use sha2::Sha256;

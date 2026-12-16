@@ -211,10 +211,7 @@ impl<A: EntityAccessService> HistoricalSink for ChannelImportSink<A> {
 }
 
 impl<A: EntityAccessService> ImportTargets for ChannelImportSink<A> {
-    async fn find_dm(
-        &self,
-        pair: &[RoxUserIdStr<'static>; 2],
-    ) -> PortResult<Option<TargetFacts>> {
+    async fn find_dm(&self, pair: &[RoxUserIdStr<'static>; 2]) -> PortResult<Option<TargetFacts>> {
         let pair =
             DmPair::new(pair[0].clone(), pair[1].clone()).map_err(|_| ImportError::InvalidInput)?;
         let mut tx = self.pool.begin().await.map_err(retry)?;

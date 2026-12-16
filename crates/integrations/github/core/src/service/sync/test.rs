@@ -8,7 +8,7 @@ use crate::{
         GithubAppInstallationSource, GithubAuthenticatedUser, GithubError,
         GithubInstallationAccessToken, GithubKey, GithubPullRequestCheckRun,
         GithubPullRequestComment, GithubPullRequestDetails, GithubPullRequestStatus,
-        GithubSetupAccessToken, GithubUserInstallation, RoxTaskId, ResolvedTeamTaskReference,
+        GithubSetupAccessToken, GithubUserInstallation, ResolvedTeamTaskReference, RoxTaskId,
         TeamTaskReference, ValidatedGithubWebhookEvent,
     },
     ports::{GithubSyncClient, GithubSyncRepo, GithubSyncService},
@@ -40,7 +40,6 @@ use github_pull_requests_core::{
     ports::GithubPullRequestRepository,
     service::GithubPullRequestServiceImpl,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::CreationPrincipal;
 use notification_core::{
     models::{Notification, NotificationResult, SendNotificationRequest},
@@ -48,6 +47,7 @@ use notification_core::{
 };
 use permissions_types::share_permission::access_level::AccessLevel;
 use properties_types::service::property_change_source::{GithubAccount, PropertyChangeSource};
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::document::{DocumentBasic, DocumentMetadata};
 
 use super::*;

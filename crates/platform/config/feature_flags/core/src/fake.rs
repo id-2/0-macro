@@ -4,8 +4,8 @@ use crate::FeatureFlags;
 use crate::FlagSnapshot;
 use crate::ServiceContext;
 use crate::ServiceFeatureFlags;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
 
 #[cfg(test)]

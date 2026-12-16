@@ -35,11 +35,7 @@ impl Admission {
 }
 
 impl AiAdmissionService for Admission {
-    fn admit<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         Box::pin(async move {
             assert_eq!(user, &owner());
             assert_eq!(feature, AiFeature::DynamicCompletionsApi);

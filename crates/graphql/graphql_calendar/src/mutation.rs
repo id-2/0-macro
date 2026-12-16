@@ -3,8 +3,8 @@ use graphql_common::require_authenticated_user;
 use uuid::Uuid;
 use {
     calendar_events_core::changes::CalendarEventChange,
-    calendar_events_core::meeting_links::RoxCallEventError,
     calendar_events_core::meeting_links::MeetingLinkError,
+    calendar_events_core::meeting_links::RoxCallEventError,
     calendar_events_core::ports::CalendarMutationError,
 };
 

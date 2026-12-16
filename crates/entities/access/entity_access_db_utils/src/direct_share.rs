@@ -1,11 +1,11 @@
 //! Transactional facts and direct user grants for the shared access workflow.
 use crate::sql_types::{AccessLevel, SharingTeamRole};
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use permissions_types::{
     share_permission::access_level::AccessLevel as DomainAccessLevel, sharing::SharingFacts,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Postgres, Transaction};
 
 #[cfg(test)]

@@ -1,9 +1,9 @@
 use axum::extract::FromRef;
 use calendar_events_core::ports::CalendarEventLabelReader;
 use channels_core::channel_names::ChannelNames;
-use rox_authorization_inbound::RoxAuthorizationState;
 use opensearch_client::OpensearchClient;
 use readonly_pool::ReadOnlyPool;
+use rox_authorization_inbound::RoxAuthorizationState;
 use search_service_core::adapters::SearchAdapters;
 use std::sync::Arc;
 

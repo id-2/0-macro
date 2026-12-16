@@ -3,9 +3,9 @@ use super::coding_agents_client::CodingAgentsClient;
 use agent_session_core::tool_actions::{
     SessionAction, SessionActionError, SessionActionResult, SessionActions, SessionControlStatus,
 };
+use reqwest::{Method, StatusCode};
 use rox_auth::constant::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
 use rox_user_id::user_id::RoxUserIdStr;
-use reqwest::{Method, StatusCode};
 use serde::Deserialize;
 use serde_json::json;
 use std::{pin::Pin, time::Duration};

@@ -361,8 +361,8 @@ mod recovery_integration {
     use std::sync::Mutex;
 
     use fusionauth::FusionAuthClient;
-    use rox_user_id::user_id::RoxUserIdStr;
     use rootcause::Report;
+    use rox_user_id::user_id::RoxUserIdStr;
     use serde_json::json;
     use sqlx::PgPool;
     use uuid::Uuid;
@@ -405,16 +405,10 @@ mod recovery_integration {
         ) -> Result<(), Report> {
             Ok(())
         }
-        async fn delete_agent_sessions(
-            &self,
-            _user: &RoxUserIdStr<'static>,
-        ) -> Result<(), Report> {
+        async fn delete_agent_sessions(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
             Ok(())
         }
-        async fn delete_agent_mailbox(
-            &self,
-            _user: &RoxUserIdStr<'static>,
-        ) -> Result<(), Report> {
+        async fn delete_agent_mailbox(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
             Ok(())
         }
         async fn leave_teams(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
@@ -583,14 +577,13 @@ mod recovery_integration {
             "cannot login through secondary account link"
         );
 
-        let still_old =
-            rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
-                &pool,
-                &old_id.to_string(),
-                email,
-            )
-            .await
-            .unwrap();
+        let still_old = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+            &pool,
+            &old_id.to_string(),
+            email,
+        )
+        .await
+        .unwrap();
         assert!(still_old.is_some());
     }
 
@@ -643,14 +636,13 @@ mod recovery_integration {
         let response =
             super::user_create_webhook_error_response(super::UserCreateWebhookError::from(err));
         assert_eq!(response.status(), super::StatusCode::SERVICE_UNAVAILABLE);
-        let still_old =
-            rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
-                &pool,
-                &old_id.to_string(),
-                email,
-            )
-            .await
-            .unwrap();
+        let still_old = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+            &pool,
+            &old_id.to_string(),
+            email,
+        )
+        .await
+        .unwrap();
         assert!(still_old.is_some());
     }
 
@@ -944,14 +936,13 @@ mod recovery_integration {
             "expected AccountDeletionLockError::AlreadyInProgress, got: {err:?}"
         );
 
-        let still_old =
-            rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
-                &pool,
-                &old_id.to_string(),
-                email,
-            )
-            .await
-            .unwrap();
+        let still_old = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+            &pool,
+            &old_id.to_string(),
+            email,
+        )
+        .await
+        .unwrap();
         assert!(
             still_old.is_some(),
             "old account must remain untouched while deletion guard is held"

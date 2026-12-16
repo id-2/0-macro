@@ -66,11 +66,7 @@ impl HarnessSelfApi {
     pub fn new(config: &Config, credentials: &HarnessCredentials, http: reqwest::Client) -> Self {
         Self {
             http,
-            base: config
-                .rox_api
-                .storage_url
-                .trim_end_matches('/')
-                .to_owned(),
+            base: config.rox_api.storage_url.trim_end_matches('/').to_owned(),
             token: credentials.token.clone(),
         }
     }

@@ -8,8 +8,7 @@ use axum::{
 use shared_types::response::ErrorResponse;
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 const EML_CONTENT_TYPE: &str = "message/rfc822";

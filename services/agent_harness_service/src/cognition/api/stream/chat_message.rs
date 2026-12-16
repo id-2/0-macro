@@ -29,21 +29,20 @@ use axum::response::IntoResponse;
 use chat_id::ChatId;
 use entity_kind::{Entity, EntityType};
 use futures::StreamExt;
+use memory_core::MemoryService;
+use permissions_types::share_permission::SharePermissionV2;
+use permissions_types::share_permission::access_level::AccessLevel;
 use rox_auth::headers::AccessTokenExtractor;
 use rox_db_client::dcs::create_chat;
 use rox_event_broker_core::RoxEventBroker;
 use rox_user_id::user_id::RoxUserIdStr;
-use memory_core::MemoryService;
-use permissions_types::share_permission::SharePermissionV2;
-use permissions_types::share_permission::access_level::AccessLevel;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::sync::Arc;
 use utoipa::ToSchema;
 use {ai_chat_core::events::ChatCreatedMetadata, ai_chat_core::events::ChatMacroEvent};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 use {stream_core::StreamId, stream_core::StreamRepoExt};
 

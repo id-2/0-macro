@@ -115,7 +115,8 @@ async fn application_approval_refuses_uncoordinated_billing_and_archived_teams(
         .execute(&pool)
         .await?;
     assert!(matches!(
-        repo.approve_team_join_application(team, &reviewer, app).await,
+        repo.approve_team_join_application(team, &reviewer, app)
+            .await,
         Err(TeamJoinApplicationError::TeamNotFound)
     ));
     let status: String =
@@ -3010,7 +3011,9 @@ async fn the_join_outbox_survives_revocation_and_leases_each_admission_once(
     .await?;
     assert!(repo.claim(true).await?.is_empty());
     sqlx::query("UPDATE team_join_notification_outbox SET available_at=now() WHERE id=$1")
-        .bind(rejoined_id).execute(&pool).await?;
+        .bind(rejoined_id)
+        .execute(&pool)
+        .await?;
     let staged_for_different_admission = repo.claim(true).await?.pop().unwrap();
     assert!(!repo.can_resume(&staged_for_different_admission).await?);
     repo.confirm_member_join(rejoined_id).await?;

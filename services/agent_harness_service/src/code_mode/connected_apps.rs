@@ -32,8 +32,8 @@ use {agent_session_core::model::AgentSessionId, agent_session_core::model::TurnP
 
 use async_trait::async_trait;
 use connectors_core::service::McpConnectionsService;
-use rox_user_id::user_id::RoxUserIdStr;
 use rmcp::model::CallToolResult;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use {

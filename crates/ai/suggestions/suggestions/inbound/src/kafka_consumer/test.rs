@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rdkafka::message::{OwnedMessage as KafkaOwnedMessage, Timestamp};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 
 use super::*;

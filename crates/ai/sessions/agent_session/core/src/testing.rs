@@ -793,10 +793,7 @@ impl AgentSessionRepo for InMemoryAgentSessionRepo {
         Ok(())
     }
 
-    async fn user_agent_defaults(
-        &self,
-        user_id: &RoxUserIdStr<'static>,
-    ) -> Result<AgentDefaults> {
+    async fn user_agent_defaults(&self, user_id: &RoxUserIdStr<'static>) -> Result<AgentDefaults> {
         Ok(self
             .user_agent_defaults
             .lock()

@@ -1,8 +1,8 @@
 //! GitHub pull request notification payloads.
 
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::{Notification, NotificationTitle};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;

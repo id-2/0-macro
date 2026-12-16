@@ -32,10 +32,7 @@ pub trait Teammates: Send + Sync + 'static {
 pub trait OwnConnectedApps: Send + Sync + 'static {
     /// Every app and server `user` connected and can use, without contacting
     /// any of them.
-    async fn apps(
-        &self,
-        user: &RoxUserIdStr<'static>,
-    ) -> Result<Vec<ConnectedApp>, CodeModeError>;
+    async fn apps(&self, user: &RoxUserIdStr<'static>) -> Result<Vec<ConnectedApp>, CodeModeError>;
     /// The tools `app` serves.
     async fn tools(
         &self,

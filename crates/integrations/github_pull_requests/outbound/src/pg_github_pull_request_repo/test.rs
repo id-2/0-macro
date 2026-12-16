@@ -490,9 +490,7 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
     let source = SourceId::team(team_id);
     let ids = vec!["42".to_string(), "43".to_string(), "999".to_string()];
     assert_eq!(
-        repo.linked_rox_users(&ids, &source, &viewer)
-            .await
-            .unwrap(),
+        repo.linked_rox_users(&ids, &source, &viewer).await.unwrap(),
         BTreeMap::from([("42".to_string(), viewer.to_string())])
     );
     assert!(
@@ -579,9 +577,7 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
         .await
         .unwrap();
     assert_eq!(
-        repo.linked_rox_users(&ids, &source, &viewer)
-            .await
-            .unwrap(),
+        repo.linked_rox_users(&ids, &source, &viewer).await.unwrap(),
         BTreeMap::from([("42".to_string(), "macro|a@example.com".to_string())])
     );
     sqlx::query!(

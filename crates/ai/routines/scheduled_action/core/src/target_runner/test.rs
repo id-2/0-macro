@@ -5,9 +5,9 @@ use agent_session_core::routines::{
     ValidatedRoutineSession,
 };
 use chrono::Utc;
+use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::generate_uuid_v7;
-use model_owner::Owner;
 use serde_json::json;
 use std::{collections::VecDeque, sync::Mutex};
 use tokio::time::Instant;
@@ -28,8 +28,8 @@ use crate::{
 };
 use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
 use entity_kind::EntityType;
-use rox_uuid::Uuid;
 use routine_program::RoutineProgram;
+use rox_uuid::Uuid;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 const USER: &str = "macro|routine@rox.one";

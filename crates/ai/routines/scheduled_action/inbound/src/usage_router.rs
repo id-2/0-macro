@@ -10,9 +10,7 @@ use entity_access_core::models::OwnerAccessLevel;
 use entity_access_core::ports::EntityAccessService;
 use entity_access_inbound::axum_extractors::ScheduledActionAccessExtractor;
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_authorization_inbound::{
-    RoxAuthorizationExtractor, RoxAuthorizationState, UserOrInternal,
-};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOrInternal};
 use rox_uuid::Uuid;
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
@@ -45,9 +43,7 @@ impl<U, Svc, Auth> FromRef<RoutineUsageRouterState<U, Svc, Auth>> for Arc<Svc> {
     }
 }
 
-impl<U, Svc, Auth> FromRef<RoutineUsageRouterState<U, Svc, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<U, Svc, Auth> FromRef<RoutineUsageRouterState<U, Svc, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &RoutineUsageRouterState<U, Svc, Auth>) -> Self {
         state.authorization_state.clone()
     }

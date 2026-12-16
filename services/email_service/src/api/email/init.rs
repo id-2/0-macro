@@ -18,8 +18,7 @@ use {
     email_core::mailbox::connection::ConnectionRequest,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[cfg(test)]

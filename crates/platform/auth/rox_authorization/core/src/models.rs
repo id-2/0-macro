@@ -5,8 +5,8 @@ use std::{collections::HashSet, fmt};
 
 use bot_id::BotId;
 use harness_id::HarnessId;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
+use rox_user_id::user_id::RoxUserIdStr;
 use thiserror::Error;
 use uuid::Uuid;
 

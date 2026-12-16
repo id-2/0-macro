@@ -10,11 +10,11 @@ use async_graphql::Value;
 use broadcast::ExitReason;
 use chrono::Utc;
 use futures::StreamExt;
-use rox_user_id::cowlike::CowLike;
 use password_events::vault::{
     AgentAccessChangedMetadata, ItemsChangedMetadata, PasswordVaultTopicEvent,
 };
 use passwords_core::models::{ItemKind, ItemMetadata, ItemView};
+use rox_user_id::cowlike::CowLike;
 
 use super::*;
 

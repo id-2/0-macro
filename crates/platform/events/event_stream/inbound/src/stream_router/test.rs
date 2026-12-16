@@ -160,6 +160,8 @@ mod principals {
     use axum::body::{Body, to_bytes};
     use axum::http::Request;
     use futures::stream::BoxStream;
+    use model_user::UserContext;
+    use rootcause::Report;
     use rox_authorization_core::models::AccountManagerCredential;
     use rox_authorization_core::models::AuthorizedUserApiKey;
     use rox_authorization_core::models::BotActingUserClaims;
@@ -178,8 +180,6 @@ mod principals {
     use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
     use rox_authorization_inbound::INTERNAL_MACRO_USER_ID_HEADER;
     use rox_user_id::cowlike::CowLike as _;
-    use model_user::UserContext;
-    use rootcause::Report;
     use std::sync::Mutex;
     use tower::ServiceExt as _;
 
@@ -218,10 +218,7 @@ mod principals {
     struct Auth;
 
     impl RoxAuthorizationService for Auth {
-        async fn authorize(
-            &self,
-            jwt: &str,
-        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
             if jwt == "session" {
                 Ok(context())
             } else {

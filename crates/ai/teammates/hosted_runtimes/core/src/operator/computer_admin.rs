@@ -127,10 +127,7 @@ where
         Ok(ComputerOperator::retry(self, computer).await?.status)
     }
 
-    async fn wake_agent(
-        &self,
-        agent: &RoxUserIdStr<'static>,
-    ) -> Result<WakeFound, ComputerError> {
+    async fn wake_agent(&self, agent: &RoxUserIdStr<'static>) -> Result<WakeFound, ComputerError> {
         Ok(match ComputerOperator::wake_agent(self, agent).await? {
             AgentWake::NotAComputer => WakeFound::NotAComputer,
             AgentWake::Awake => WakeFound::Awake,

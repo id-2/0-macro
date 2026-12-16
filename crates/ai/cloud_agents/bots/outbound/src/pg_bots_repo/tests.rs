@@ -20,8 +20,8 @@ use {
     entity_access_core::models::MemberParticipantRole, entity_access_core::models::ParticipantRole,
 };
 use {
-    rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEvent,
-    rox_event_broker_core::RoxEventBroker, rox_event_broker_core::NoopMacroEventBroker,
+    rox_event_broker_core::EventBrokerError, rox_event_broker_core::NoopMacroEventBroker,
+    rox_event_broker_core::RoxEvent, rox_event_broker_core::RoxEventBroker,
 };
 
 mod agent_dm;

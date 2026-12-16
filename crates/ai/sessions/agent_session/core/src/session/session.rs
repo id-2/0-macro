@@ -25,9 +25,7 @@ use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::PROTOCOL_VERSION;
 use crate::error::AgentSessionError;
-use crate::model::{
-    AgentSessionId, ROX_AGENT_SESSION_META_KEY, ROX_PERMISSION_POLICY_META_KEY,
-};
+use crate::model::{AgentSessionId, ROX_AGENT_SESSION_META_KEY, ROX_PERMISSION_POLICY_META_KEY};
 
 use super::types::{
     CloseReason, Effect, Input, OutstandingPermission, PendingAction, PendingElicitation,

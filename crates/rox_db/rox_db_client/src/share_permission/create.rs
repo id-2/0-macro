@@ -1,6 +1,6 @@
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::access_level::AccessLevel;
 use permissions_types::share_permission::{LinkShare, SharePermissionV2};
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::thread::EmailThreadPermission;
 
 use super::channel_permission::create::create_channel_share_permissions;

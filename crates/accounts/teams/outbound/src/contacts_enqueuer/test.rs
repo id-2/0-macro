@@ -7,8 +7,8 @@ use contacts_core::{
     models::{list::InboxSource, messages::ContactConnection},
     ports::{ContactListIngress, ContactsIngress},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::*;
 
@@ -18,10 +18,7 @@ struct FakeContactsIngress {
 }
 
 impl ContactsIngress for FakeContactsIngress {
-    async fn enqueue_contacts(
-        &self,
-        _users: HashSet<RoxUserIdStr<'static>>,
-    ) -> Result<(), Report> {
+    async fn enqueue_contacts(&self, _users: HashSet<RoxUserIdStr<'static>>) -> Result<(), Report> {
         panic!("unexpected complete-graph contacts enqueue")
     }
 

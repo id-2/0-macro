@@ -36,9 +36,7 @@ async fn table_present(pool: &PgPool, table: &str) -> anyhow::Result<bool> {
 #[tokio::test]
 async fn owner_service_controls_ae15() -> anyhow::Result<()> {
     let Some(url) = database_url() else {
-        eprintln!(
-            "skipping owner_service_controls: set LOCAL_E2E_DATABASE_URL or DATABASE_URL"
-        );
+        eprintln!("skipping owner_service_controls: set LOCAL_E2E_DATABASE_URL or DATABASE_URL");
         return Ok(());
     };
     let pool = PgPool::connect(&url)
@@ -65,8 +63,14 @@ async fn owner_service_controls_ae15() -> anyhow::Result<()> {
         .execute(&pool)
         .await
         .context("seeding account")?;
-    store.ensure_account(member_id).await.context("seeding personal quota")?;
-    store.ensure_team(team_id).await.context("seeding team quota")?;
+    store
+        .ensure_account(member_id)
+        .await
+        .context("seeding personal quota")?;
+    store
+        .ensure_team(team_id)
+        .await
+        .context("seeding team quota")?;
     sqlx::query(
         "INSERT INTO physical_pool_state
          (pool_id, limit_bytes, usage_bytes, safety_margin_bytes, reserved_bytes, observed_at)
@@ -84,10 +88,19 @@ async fn owner_service_controls_ae15() -> anyhow::Result<()> {
     let used = TEAM_BASE_QUOTA_BYTES + 50_000;
     let upload = Uuid::now_v7();
     store
-        .reserve_upload(StorageOwner::team(team_id), upload, used, 0, Duration::seconds(60))
+        .reserve_upload(
+            StorageOwner::team(team_id),
+            upload,
+            used,
+            0,
+            Duration::seconds(60),
+        )
         .await
         .context("reserving team usage")?;
-    store.commit_upload(upload, used).await.context("committing team usage")?;
+    store
+        .commit_upload(upload, used)
+        .await
+        .context("committing team usage")?;
 
     // Lower below the covered usage: deficit, writes blocked, bytes kept.
     let outcome = store
@@ -95,8 +108,14 @@ async fn owner_service_controls_ae15() -> anyhow::Result<()> {
         .await
         .context("lowering contribution")?;
     assert!(outcome.consented_cap_bytes == 1_000);
-    let summary = store.team_summary(team_id).await.context("reading deficit")?;
-    assert!(summary.deficit_bytes > 0, "expected deficit, got {summary:?}");
+    let summary = store
+        .team_summary(team_id)
+        .await
+        .context("reading deficit")?;
+    assert!(
+        summary.deficit_bytes > 0,
+        "expected deficit, got {summary:?}"
+    );
     assert_eq!(summary.used_bytes, used, "deficit must not delete bytes");
     let rejected = store
         .reserve_upload(

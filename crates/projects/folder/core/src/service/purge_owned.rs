@@ -6,10 +6,10 @@ mod test;
 
 use entity_access_core::models::{EntityAccessReceipt, EntityType, OwnerAccessLevel};
 use entity_access_management_core::ports::EntityAccessManagementService;
-use rox_event_broker_core::RoxEventBroker;
 use model_owner::Owner;
 use project_id::ProjectId;
 use rootcause::{Report, prelude::*};
+use rox_event_broker_core::RoxEventBroker;
 use shared_entity_registry::{OwnedPurgeOutcome, PurgeOwnedEntity};
 
 use super::ProjectServiceImpl;

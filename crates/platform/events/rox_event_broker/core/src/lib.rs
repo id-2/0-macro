@@ -17,14 +17,13 @@ pub use agent_attribution::AgentVerb;
 /// ([`EventAccess`](event_access::EventAccess)) and its vocabulary,
 /// re-exported so producers need no extra dependency.
 pub use event_access as access;
-pub use rox_event_topics::{
-    RoxChannelsTopic, RoxDocumentsTopic, RoxEmailTopic, RoxExampleTopic,
-    RoxProjectsTopic, Topic,
-};
-pub use models::{Event, EventBrokerError, RoxEvent, MessageWrapper, TopicEvent};
+pub use models::{Event, EventBrokerError, MessageWrapper, RoxEvent, TopicEvent};
 pub use ports::{
-    EventConsumer, EventPublisher, RoxEventBroker, RoxEventCollection, MessageParts, Spawner,
+    EventConsumer, EventPublisher, MessageParts, RoxEventBroker, RoxEventCollection, Spawner,
 };
-pub use service::{RoxEventBrokerService, RoxEventConsumerService, NoopMacroEventBroker};
+pub use rox_event_topics::{
+    RoxChannelsTopic, RoxDocumentsTopic, RoxEmailTopic, RoxExampleTopic, RoxProjectsTopic, Topic,
+};
+pub use service::{NoopMacroEventBroker, RoxEventBrokerService, RoxEventConsumerService};
 #[doc(hidden)]
 pub use uuid::Uuid as EventUuid;

@@ -21,8 +21,8 @@ use std::collections::HashMap;
 use std::future::Future;
 
 use feature_flags_core::FeatureFlags;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::AGENT_TEAMMATES_FLAG;
 

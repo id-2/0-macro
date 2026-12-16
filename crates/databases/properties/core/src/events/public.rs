@@ -4,10 +4,10 @@
 
 use activity_core::Actor;
 use chrono::{DateTime, Utc};
-use rox_event_broker_core::access::EntityType as RoxEntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::EntityType;
 use properties_types::service::property_value::PropertyValue;
+use rox_event_broker_core::access::EntityType as RoxEntityType;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use uuid::Uuid;
 

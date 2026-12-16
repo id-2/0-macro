@@ -1,9 +1,9 @@
 //! Transactional storage for composed memory. Legacy rows are never shared.
 use super::pg_memory_repo::{DbResult, PgMemoryRepo};
 use chrono::NaiveDate;
+use memory_core::{models::*, ports::*};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use memory_core::{models::*, ports::*};
 
 /// The `memory_refresh_piece.piece` of a staged profile; activity pieces use their granularity.
 const PROFILE_PIECE: &str = "profile";
@@ -184,11 +184,7 @@ impl ComposedMemoryRepo for PgMemoryRepo {
     }
 
     #[tracing::instrument(skip_all, err)]
-    async fn snapshot(
-        &self,
-        user: &RoxUserIdStr<'_>,
-        since: NaiveDate,
-    ) -> Result<MemorySnapshot> {
+    async fn snapshot(&self, user: &RoxUserIdStr<'_>, since: NaiveDate) -> Result<MemorySnapshot> {
         let mut tx = self.inner.begin().await.db()?;
         sqlx::query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             .execute(&mut *tx)

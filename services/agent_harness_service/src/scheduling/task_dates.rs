@@ -9,11 +9,11 @@ use chrono_tz::Tz;
 use document_sub_type::DocumentSubType;
 use documents_core::ports::DocumentRepo as _;
 use documents_outbound::pg_document_repo::PgDocumentRepo;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::PropertiesRepo as _;
 use properties_types::EntityType;
 use properties_types::service::property_value::PropertyValue;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use system_properties_core::model::SystemPropertyKey;
 use uuid::Uuid;
 use {

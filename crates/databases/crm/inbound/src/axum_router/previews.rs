@@ -46,12 +46,7 @@ pub struct CrmPreviewsRequest {
     ),
 )]
 #[tracing::instrument(skip_all, err)]
-pub async fn handler<
-    C: CrmService,
-    St,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn handler<C: CrmService, St, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     State(state): State<CrmRouterState<C, St, Eas, Auth>>,
     Json(request): Json<CrmPreviewsRequest>,

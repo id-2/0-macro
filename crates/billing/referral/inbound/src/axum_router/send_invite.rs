@@ -6,18 +6,17 @@ use axum::http::StatusCode;
 use axum::{Json, extract::State};
 use axum_extra::extract::Cached;
 use ip_extractor::ClientIp;
-use rox_user_id::email::EmailStr;
 use rate_limit_inbound::RateLimitExtractable;
+use rox_user_id::email::EmailStr;
 use serde::Deserialize;
 use std::time::Duration;
+use {rate_limit_core::RateLimitConfig, rate_limit_core::RateLimitKey};
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
-use {rate_limit_core::RateLimitConfig, rate_limit_core::RateLimitKey};
 
 use super::{ReferralApiError, ReferralRouterState};
 use referral_core::ports::ReferralService;
@@ -45,11 +44,7 @@ pub struct SendInviteBody {
     )
 )]
 #[tracing::instrument(skip(state, authorization), err)]
-pub async fn post_referral_invite_handler<
-    T: ReferralService,
-    R,
-    Auth: RoxAuthorizationService,
->(
+pub async fn post_referral_invite_handler<T: ReferralService, R, Auth: RoxAuthorizationService>(
     State(state): State<ReferralRouterState<T, R, Auth>>,
     Cached(authorization): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>>,
     Json(SendInviteBody { recipient }): Json<SendInviteBody>,

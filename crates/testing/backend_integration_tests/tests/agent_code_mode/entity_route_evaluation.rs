@@ -13,8 +13,8 @@ use async_trait::async_trait;
 use cognition_core::{
     Cognition, DecisionRequest, DecisionResponse, GenerateObjectRequest, GenerateObjectResponse,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use {

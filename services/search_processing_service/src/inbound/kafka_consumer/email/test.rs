@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use rox_user_id::user_id::RoxUserIdStr;
 use opensearch_client::OpensearchClient;
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use {
     ::email_core::events::ThreadReadMetadata, ::email_core::events::ThreadsReindexReason,

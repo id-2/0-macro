@@ -101,8 +101,7 @@ pub fn host_router<Operations: HostOperations>(state: HostRouterState<Operations
             post(power::<Operations>),
         )
         .layer(
-            rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_secs(5))
-                .into_inner(),
+            rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_secs(5)).into_inner(),
         )
         .with_state(state)
 }

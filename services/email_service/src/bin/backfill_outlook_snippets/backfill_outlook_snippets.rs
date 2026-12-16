@@ -21,8 +21,8 @@
 mod config;
 mod process;
 
-use rox_entrypoint::RoxEntrypoint;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_entrypoint::RoxEntrypoint;
 use sqlx::postgres::PgPoolOptions;
 
 #[tokio::main]

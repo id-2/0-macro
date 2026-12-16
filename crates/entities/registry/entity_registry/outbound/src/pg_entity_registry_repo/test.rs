@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use model_owner::{Owner, OwnerType};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use shared_entity_registry::{EntityRegistryError, NewEntityRecord, RegisteredEntityType};
 use sqlx::PgPool;
 use uuid::Uuid;

@@ -17,9 +17,9 @@ use crate::overview::ActivityOverview;
 use crate::overview::ActivityWindow;
 use crate::ports::{ActivityFeedPage, ActivityRange, ActivityReads, EntityActivityMap};
 use chrono::{DateTime, Utc};
+use model_owner::Owner;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_owner::Owner;
 use std::{collections::HashSet, num::NonZeroU32, sync::Arc};
 use uuid::Uuid;
 

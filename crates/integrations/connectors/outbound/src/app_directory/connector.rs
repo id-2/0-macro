@@ -10,8 +10,8 @@ use super::native::{NativeApp, ShippedMetadata, page};
 use connectors_core::discovery::{AppDirectory, AppTool, CatalogApp, CatalogPage};
 use connectors_core::models::ConnectorId;
 use connectors_core::ports::ConnectV2FlagReader;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
 use std::sync::Arc;
 

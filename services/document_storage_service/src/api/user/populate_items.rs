@@ -2,8 +2,7 @@ use crate::api::context::AuthorizationService;
 use axum::{http::StatusCode, response::IntoResponse};
 use shared_types::response::{GenericErrorResponse, GenericResponse, GenericSuccessResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Populates the users items

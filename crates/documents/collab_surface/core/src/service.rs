@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use entity_access_core::models::{AnyEntityPermission, EntityAccessReceipt};
 use entity_kind::{Entity, EntityType};
+use permissions_types::share_permission::access_level::AccessLevel;
 use rox_sync_service_jwt::DocumentPermissionToken;
 use rox_user_id::user_id::RoxUserIdStr;
-use permissions_types::share_permission::access_level::AccessLevel;
 use uuid::Uuid;
 
 use crate::models::{

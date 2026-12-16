@@ -1,10 +1,10 @@
 use connectors_outbound::composition::Connectors;
-use rox_user_id::user_id::RoxUserIdStr;
 use onboarding_core::{
     models::{ConnectedServer, OnboardingRow, OnboardingStatus, PromptId},
     ports::{OnboardingRepo, Result},
     service::{OnboardingService, OnboardingServiceImpl},
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use std::sync::Mutex;
 use {connectors_outbound::fake::FakeConnection, connectors_outbound::fake::FakeConnectors};
@@ -75,11 +75,7 @@ impl OnboardingRepo for MockRepo {
         Ok(self.dismissed.lock().unwrap().clone())
     }
 
-    async fn dismiss_prompt(
-        &self,
-        _user: &RoxUserIdStr<'static>,
-        prompt: &PromptId,
-    ) -> Result<()> {
+    async fn dismiss_prompt(&self, _user: &RoxUserIdStr<'static>, prompt: &PromptId) -> Result<()> {
         let mut dismissed = self.dismissed.lock().unwrap();
         if !dismissed.iter().any(|id| id == prompt.as_ref()) {
             dismissed.push(prompt.as_ref().to_owned());

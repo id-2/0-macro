@@ -278,8 +278,15 @@ pub async fn restore_account_in_tx(
     }
     let now = Utc::now();
     if now >= closure.restore_deadline {
-        audit_in(conn, account_id, access_generation, "restore_denied", actor_account_id, Some("window_expired"))
-            .await?;
+        audit_in(
+            conn,
+            account_id,
+            access_generation,
+            "restore_denied",
+            actor_account_id,
+            Some("window_expired"),
+        )
+        .await?;
         return Err(LifecycleError::RestoreWindowExpired);
     }
 
@@ -382,12 +389,10 @@ pub async fn account_access(
     db: &PgPool,
     account_id: Uuid,
 ) -> Result<Option<AccountAccess>, LifecycleError> {
-    let row = sqlx::query(
-        "SELECT id, status, access_generation FROM accounts WHERE id = $1",
-    )
-    .bind(account_id)
-    .fetch_optional(db)
-    .await?;
+    let row = sqlx::query("SELECT id, status, access_generation FROM accounts WHERE id = $1")
+        .bind(account_id)
+        .fetch_optional(db)
+        .await?;
     Ok(row.map(|row| AccountAccess {
         account_id: row.get("id"),
         status: row.get("status"),
@@ -555,7 +560,15 @@ pub async fn block_erasure(
     if result.rows_affected() == 0 {
         return Err(LifecycleError::StaleGeneration);
     }
-    audit_in(conn, account_id, generation, "erasure_blocked", None, Some(reason)).await?;
+    audit_in(
+        conn,
+        account_id,
+        generation,
+        "erasure_blocked",
+        None,
+        Some(reason),
+    )
+    .await?;
     Ok(())
 }
 

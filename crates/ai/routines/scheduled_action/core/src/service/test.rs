@@ -48,9 +48,9 @@ use entity_access_core::{
     },
     ports::ScheduledActionGrants,
 };
+use model_owner::{CreationPrincipal, Owner};
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rox_uuid::generate_uuid_v7;
-use model_owner::{CreationPrincipal, Owner};
 use serde_json::json;
 use std::sync::Mutex;
 
@@ -2411,7 +2411,6 @@ async fn task_date_triggers_need_their_own_rollout() {
         .unwrap();
 }
 
-
 #[derive(Default)]
 pub struct TestSponsorshipState {
     records: Vec<crate::sponsorship::SponsorshipRecord>,
@@ -2501,11 +2500,14 @@ impl crate::sponsorship::SponsorshipRepository for TestSponsorshipRepo {
         let mut state = self.state.lock().unwrap();
         let version = state.next_version.max(1);
         state.next_version = version + 1;
-        for rec in state
-            .records
-            .iter_mut()
-            .filter(|r| r.action_id == consent.action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
-        {
+        for rec in state.records.iter_mut().filter(|r| {
+            r.action_id == consent.action_id
+                && matches!(
+                    r.status,
+                    crate::sponsorship::SponsorshipStatus::Confirmed
+                        | crate::sponsorship::SponsorshipStatus::Paused
+                )
+        }) {
             rec.status = crate::sponsorship::SponsorshipStatus::Superseded;
         }
         let record = crate::sponsorship::SponsorshipRecord {
@@ -2554,7 +2556,14 @@ impl crate::sponsorship::SponsorshipRepository for TestSponsorshipRepo {
             .records
             .iter_mut()
             .rev()
-            .find(|r| r.action_id == action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
+            .find(|r| {
+                r.action_id == action_id
+                    && matches!(
+                        r.status,
+                        crate::sponsorship::SponsorshipStatus::Confirmed
+                            | crate::sponsorship::SponsorshipStatus::Paused
+                    )
+            })
         {
             rec.status = crate::sponsorship::SponsorshipStatus::Paused;
             rec.pause_reason = Some(reason);

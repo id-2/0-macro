@@ -5,11 +5,11 @@ mod test;
 
 use std::collections::HashSet;
 
+use rootcause::Report;
+use rootcause::prelude::ResultExt as _;
 use rox_event_broker_core::RoxEventBroker;
 use rox_user_id::cowlike::CowLike as _;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
-use rootcause::prelude::ResultExt as _;
 use serde::Serialize;
 
 use notification_core::models::UserNotificationRow;

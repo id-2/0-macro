@@ -5,9 +5,9 @@ use axum::{
 };
 use bytes::Bytes;
 use dictation_core::{DictationError, Transcript};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rate_limit_core::models::RateLimitOk;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
@@ -124,10 +124,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

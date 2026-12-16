@@ -13,8 +13,8 @@ use std::{
 use broadcast::{BroadcastManager, GlobalSpawner};
 use entity_kind::Entity;
 use futures::{StreamExt as _, stream};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio::{sync::oneshot, task::JoinHandle};
 use tokio_retry::{Retry, strategy::ExponentialBackoff};
 use tracing::Instrument as _;

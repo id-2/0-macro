@@ -1,7 +1,7 @@
 use super::CrmHttpError;
 use axum::{Json, extract::State, http::StatusCode};
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;

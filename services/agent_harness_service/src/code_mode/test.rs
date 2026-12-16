@@ -851,9 +851,7 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
     .execute(&pool)
     .await
     .unwrap();
-    let session = test_agent_session(AgentSessionId::new_from_uuid(rox_uuid::Uuid::from_u128(
-        1,
-    )));
+    let session = test_agent_session(AgentSessionId::new_from_uuid(rox_uuid::Uuid::from_u128(1)));
     let owner = session.owner_user().unwrap().clone();
     // The agent the fixture's session runs, which a correlation must name.
     let agent = bot_id::BotId::new_from_uuid(rox_uuid::Uuid::from_u128(0xa9e7));

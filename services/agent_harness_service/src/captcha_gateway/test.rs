@@ -46,9 +46,7 @@ impl BrainAuthenticator for TwoAgents {
             Ok(Some(BrainCaller {
                 user_id: RoxUserIdStr::parse_from_str(agent).unwrap().into_owned(),
                 team_id: TEAM,
-                payer: RoxUserIdStr::parse_from_str(CREATOR)
-                    .unwrap()
-                    .into_owned(),
+                payer: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
             }))
         })
     }
@@ -56,9 +54,7 @@ impl BrainAuthenticator for TwoAgents {
 
 /// Agent teammates on or off for [`CREATOR`], who invited both agents.
 fn rollout(on: bool) -> BrainRollout {
-    let creator = RoxUserIdStr::parse_from_str(CREATOR)
-        .unwrap()
-        .into_owned();
+    let creator = RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned();
     let mut creators = agent_credentials::FakeAgentCreators::default();
     for agent in [AGENT, OTHER_AGENT] {
         creators.set(

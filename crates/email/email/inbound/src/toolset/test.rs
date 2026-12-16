@@ -172,8 +172,8 @@ fn resolve_inbox_selector_matches_address_case_insensitively() {
         make_link("macro|gab@rox.one", "gab@rox.one", true),
         make_link("macro|gabtest2@rox.one", "gabtest2@rox.one", true),
     ];
-    let link = resolve_inbox_selector(&inboxes, "macro|gab@rox.one", Some("GabTest2@rox.one"))
-        .unwrap();
+    let link =
+        resolve_inbox_selector(&inboxes, "macro|gab@rox.one", Some("GabTest2@rox.one")).unwrap();
     assert_eq!(link.email_address.0.as_ref(), "gabtest2@rox.one");
 }
 

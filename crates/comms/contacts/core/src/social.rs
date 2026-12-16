@@ -3978,5 +3978,4 @@ mod tests {
             Err(SocialError::DmNotAllowed(DmDenyReason::Nobody))
         );
     }
-
 }

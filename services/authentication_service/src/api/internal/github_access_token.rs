@@ -9,8 +9,7 @@ use shared_types::authentication::github_token::GithubAccessToken;
 use shared_types::response::ErrorResponse;
 use {github_core::models::GithubError, github_core::ports::GithubLinkService};
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use crate::api::context::{ApiContext, AuthorizationService};

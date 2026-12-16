@@ -512,9 +512,9 @@ impl WorkspaceWriter for Writer {
         let _ = user;
         Ok(NewDatabase {
             database_id: id,
-            table: databases_types::TableId::from_uuid(
-                import_notion_core::rox_cells::derived_id(id, "table"),
-            ),
+            table: databases_types::TableId::from_uuid(import_notion_core::rox_cells::derived_id(
+                id, "table",
+            )),
             title_column: databases_types::ColumnId::from_uuid(
                 import_notion_core::rox_cells::derived_id(id, "title"),
             ),

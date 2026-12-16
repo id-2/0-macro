@@ -1,9 +1,9 @@
 #[allow(unused_imports)]
 use super::*;
 use crate::user::get_user_name::{get_user_names, get_user_names_with_email};
+use non_empty::NonEmpty;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserId;
-use non_empty::NonEmpty;
 use sqlx::{Pool, Postgres};
 
 const NAMES_WITH_EMAIL_SQL: &str = include_str!("names_with_email.sql");

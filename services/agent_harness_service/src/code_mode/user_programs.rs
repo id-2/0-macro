@@ -2,8 +2,8 @@
 //! call can revise one.
 use agent_code_mode_core::{CodeModeError, ExecutionId, UserPrograms};
 use async_trait::async_trait;
-use rox_user_id::user_id::RoxUserIdStr;
 use redis::AsyncCommands as _;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 
 /// How long a module stays revisable; the tool description says "a day".

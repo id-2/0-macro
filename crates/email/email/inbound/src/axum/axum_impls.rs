@@ -20,8 +20,7 @@ use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Request header that selects which inbox a single-inbox (mutating) request
@@ -173,11 +172,10 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let header_link_id = parse_link_id_header(parts)?;
-        let Cached(authorization): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>> =
-            parts
-                .extract_with_state(state)
-                .await
-                .map_err(EmailLinkErr::Authorization)?;
+        let Cached(authorization): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>> = parts
+            .extract_with_state(state)
+            .await
+            .map_err(EmailLinkErr::Authorization)?;
         let rox_user_id = authorization.authorization.user.rox_user_id.clone();
         let caller = rox_user_id.clone();
         let links = <EmailRouterState<U>>::from_ref(state)
@@ -213,11 +211,10 @@ where
     type Rejection = EmailLinkErr;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let Cached(authorization): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>> =
-            parts
-                .extract_with_state(state)
-                .await
-                .map_err(EmailLinkErr::Authorization)?;
+        let Cached(authorization): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>> = parts
+            .extract_with_state(state)
+            .await
+            .map_err(EmailLinkErr::Authorization)?;
         let rox_user_id = authorization.authorization.user.rox_user_id.clone();
         let links = <EmailRouterState<U>>::from_ref(state)
             .inner

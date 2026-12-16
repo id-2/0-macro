@@ -1,8 +1,8 @@
 use super::*;
 use crate::guarded_http::{AddressPolicy, McpHttp};
 use crate::native::models::RoxUserIdStr;
-use rox_user_id::cowlike::CowLike;
 use rmcp::transport::auth::OAuthTokenResponse;
+use rox_user_id::cowlike::CowLike;
 
 /// A store nothing here should ever reach: every case below is answered
 /// from the record alone.

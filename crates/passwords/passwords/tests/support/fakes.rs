@@ -113,10 +113,7 @@ impl Repository for FakeRepository {
         std::num::NonZeroUsize::new(self.import_capacity.load(Ordering::SeqCst))
             .expect("nonzero fixture capacity")
     }
-    async fn is_human(
-        &self,
-        user: &rox_user_id::user_id::RoxUserIdStr<'_>,
-    ) -> Result<bool, Error> {
+    async fn is_human(&self, user: &rox_user_id::user_id::RoxUserIdStr<'_>) -> Result<bool, Error> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         Ok(!self.agents.lock().unwrap().contains(user.as_ref()))
     }

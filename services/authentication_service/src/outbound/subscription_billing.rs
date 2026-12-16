@@ -12,11 +12,11 @@ use crate::service::{
 use ai_billing_core::SubscriptionScope;
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
-use teams_outbound::sdk::SeatPrices;
 use teams_core::{
     model::{TeamError, TeamMember, TeamRole},
     team_repo::TeamRepository,
 };
+use teams_outbound::sdk::SeatPrices;
 
 #[derive(Clone)]
 pub struct StripeBillingReader<Teams> {

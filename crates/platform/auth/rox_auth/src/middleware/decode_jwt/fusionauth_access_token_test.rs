@@ -12,9 +12,9 @@ fn args() -> JwtValidationArgs {
         issuer: Issuer::new_testing("auth.macro.test"),
         jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing(FUSIONAUTH_SECRET)),
         rox_api_token_issuer: RoxApiTokenIssuer::new_testing("macro-api.test"),
-        rox_api_token_public_key: LocalOrRemoteSecret::Local(
-            RoxApiTokenPublicKey::new_testing(tests::PUBLIC_KEY),
-        ),
+        rox_api_token_public_key: LocalOrRemoteSecret::Local(RoxApiTokenPublicKey::new_testing(
+            tests::PUBLIC_KEY,
+        )),
     }
 }
 

@@ -4,9 +4,9 @@ use std::collections::HashSet;
 
 use connection_gateway_client::{ConnectionGatewayClient, models::UniqueMessage};
 use entity_kind::{Entity, EntityType};
+use rootcause::Report;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use serde::Serialize;
 
 use notification_core::models::{

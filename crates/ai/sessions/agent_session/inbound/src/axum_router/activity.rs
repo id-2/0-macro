@@ -63,9 +63,7 @@ impl<R, Access, Auth> FromRef<AgentActivityState<R, Access, Auth>> for Arc<Acces
     }
 }
 
-impl<R, Access, Auth> FromRef<AgentActivityState<R, Access, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<R, Access, Auth> FromRef<AgentActivityState<R, Access, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &AgentActivityState<R, Access, Auth>) -> Self {
         state.authorization.clone()
     }
@@ -89,11 +87,7 @@ pub struct AgentActivityQuery {
 
 /// Nest under `/agent-sessions` with the other session routers; paths here are
 /// relative to that prefix, as the OpenAPI path below states in full.
-pub fn router<
-    R: AgentActivityReads,
-    Access: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub fn router<R: AgentActivityReads, Access: EntityAccessService, Auth: RoxAuthorizationService>(
     state: AgentActivityState<R, Access, Auth>,
 ) -> Router {
     Router::new()

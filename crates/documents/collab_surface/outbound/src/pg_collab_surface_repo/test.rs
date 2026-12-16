@@ -117,10 +117,5 @@ async fn is_deleted_reads_soft_deleted_rows_only(pool: PgPool) {
 
     assert!(repo.is_deleted(deleted.id).await.unwrap());
     assert!(!repo.is_deleted(live.id).await.unwrap());
-    assert!(
-        !repo
-            .is_deleted(rox_uuid::generate_uuid_v7())
-            .await
-            .unwrap()
-    );
+    assert!(!repo.is_deleted(rox_uuid::generate_uuid_v7()).await.unwrap());
 }

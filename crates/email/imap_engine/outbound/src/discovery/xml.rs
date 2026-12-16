@@ -3,11 +3,11 @@ use imap_engine_core::{
     discovery::{manual, valid_host},
     models::{Discovery, Endpoint, TlsMode},
 };
+use quick_xml::{Reader, events::Event};
 use rox_user_id::{
     cowlike::ArcCowStr,
     email::{Email, ReadEmailParts},
 };
-use quick_xml::{Reader, events::Event};
 use std::collections::BTreeMap;
 
 #[derive(Default)]

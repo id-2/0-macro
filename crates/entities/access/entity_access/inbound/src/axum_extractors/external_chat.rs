@@ -15,8 +15,8 @@ use {
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
 };
 
 #[cfg(test)]
@@ -73,8 +73,7 @@ where
             .await
             .map_err(|_| ExtractorError::BadRequest("missing chat_id path parameter"))?;
 
-        if let Some(RoxAuthorization::Bot(authentication)) = authorization.authorization.as_ref()
-        {
+        if let Some(RoxAuthorization::Bot(authentication)) = authorization.authorization.as_ref() {
             let entity_access_receipt = generate_bot_entity_access_receipt::<T>(
                 service.as_ref(),
                 authentication,
@@ -118,12 +117,7 @@ where
         };
 
         let permission = service
-            .get_entity_permission(
-                Some(&rox_user_id),
-                &chat_id,
-                EntityType::ExternalChat,
-                None,
-            )
+            .get_entity_permission(Some(&rox_user_id), &chat_id, EntityType::ExternalChat, None)
             .await
             .map_err(ExtractorError::from)?;
 

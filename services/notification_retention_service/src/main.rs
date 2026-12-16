@@ -6,10 +6,10 @@ mod handler;
 use std::{str::FromStr, sync::Arc, time::Duration};
 
 use lambda_runtime::{Error, run, service_fn};
-use rox_entrypoint::RoxEntrypoint;
-use rox_env_var::env_vars;
 use notification_core::retention::NotificationRetentionService;
 use notification_outbound::retention::PgNotificationRetentionRepository;
+use rox_entrypoint::RoxEntrypoint;
+use rox_env_var::env_vars;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 env_vars! {

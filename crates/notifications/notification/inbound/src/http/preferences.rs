@@ -6,8 +6,8 @@ use axum::{
     http::{HeaderMap, StatusCode, header, uri::PathAndQuery},
     response::Html,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use service_urls::NotificationServiceUrl;
 use utoipa::ToSchema;

@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::PropertyOwner;
 use properties_types::api::CreatePropertyScope;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::error::PropertiesErr;

@@ -11,8 +11,7 @@ use {
     documents_core::events::DocumentSyncContentUpdatedMetadata,
 };
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[cfg(test)]

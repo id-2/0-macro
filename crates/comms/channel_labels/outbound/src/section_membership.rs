@@ -1,8 +1,8 @@
 //! Which Chat sections hold a channel, for notification ingress.
 
 use cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;

@@ -6,12 +6,12 @@ use item_filters::ast::{
     LiteralTree,
     channel::{ChannelLiteral, ChannelThreadLiteral},
 };
-#[cfg(feature = "list")]
-use rox_user_id::email::ReadEmailParts;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{CreatedAt, CursorVal, Identify, SortOn};
 #[cfg(feature = "list")]
 use pagination_types::{Query, SimpleSortMethod};
+#[cfg(feature = "list")]
+use rox_user_id::email::ReadEmailParts;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;

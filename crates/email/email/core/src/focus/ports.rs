@@ -3,8 +3,8 @@
 use std::{collections::HashMap, future::Future};
 
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::Value;
 use uuid::Uuid;
 

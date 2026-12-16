@@ -28,10 +28,9 @@ impl PgHarnessAuthorizationRepo {
 }
 
 /// Harness authorizer backed by PostgreSQL.
-pub type PgHarnessAuthorizer =
-    rox_authorization_core::harness_authorizer::HarnessAuthorizerService<
-        PgHarnessAuthorizationRepo,
-    >;
+pub type PgHarnessAuthorizer = rox_authorization_core::harness_authorizer::HarnessAuthorizerService<
+    PgHarnessAuthorizationRepo,
+>;
 
 /// PostgreSQL harness authorization repository error.
 #[derive(Debug, Error)]

@@ -7,8 +7,7 @@ use axum::{
 };
 use shared_types::response::ErrorResponse;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
@@ -84,13 +83,12 @@ pub async fn handler(
         return Ok(GetUserOrganizationResponse::NoOrganization);
     };
 
-    let organization_name =
-        rox_db_client::organization::get::organization::get_organization_name(
-            &ctx.db,
-            organization_id,
-        )
-        .await
-        .map_err(UserOrganizationError::InternalError)?;
+    let organization_name = rox_db_client::organization::get::organization::get_organization_name(
+        &ctx.db,
+        organization_id,
+    )
+    .await
+    .map_err(UserOrganizationError::InternalError)?;
 
     Ok(GetUserOrganizationResponse::Organization(
         UserOrganizationResponse {

@@ -3,8 +3,6 @@
 //!
 //! Outbound authorization adapters.
 
-/// JWT validation backed by the shared `rox_auth` implementation.
-pub mod rox_auth;
 /// JWT validation adapter for internal-only services.
 pub mod noop;
 /// PostgreSQL facts for bot authorization.
@@ -16,9 +14,9 @@ pub mod pg_harness_authorization;
 /// PostgreSQL facts for user API key authorization.
 #[cfg(feature = "postgres")]
 pub mod pg_user_api_key_authorization;
+/// JWT validation backed by the shared `rox_auth` implementation.
+pub mod rox_auth;
 
-/// JWT validator backed by the shared `rox_auth` implementation.
-pub use rox_auth::RoxAuthJwtValidator;
 /// JWT validator for services that only support internal authorization.
 pub use noop::NoopMacroAuthJwtValidator;
 /// PostgreSQL bot authorization repository and concrete authorizer.
@@ -30,3 +28,5 @@ pub use pg_harness_authorization::{PgHarnessAuthorizationRepo, PgHarnessAuthoriz
 /// PostgreSQL user API key authorization repository and concrete authorizer.
 #[cfg(feature = "postgres")]
 pub use pg_user_api_key_authorization::{PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer};
+/// JWT validator backed by the shared `rox_auth` implementation.
+pub use rox_auth::RoxAuthJwtValidator;

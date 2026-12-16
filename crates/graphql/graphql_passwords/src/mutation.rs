@@ -6,11 +6,11 @@ use std::sync::Arc;
 
 use async_graphql::{Context, ID, Object};
 use graphql_common::GraphqlCacheDeletion;
-use rox_user_id::user_id::RoxUserIdStr;
 use passwords_core::{
     agent::{ResolveRequest, RevokeBody, RevokeScope},
     models::{Actor, Grant, GranteeKind, ItemId, TeamId},
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::{

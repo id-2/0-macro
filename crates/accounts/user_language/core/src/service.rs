@@ -3,8 +3,8 @@
 #[cfg(test)]
 mod test;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::Language;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::models::UserLanguageError;
 use crate::ports::{UserLanguageRepo, UserLanguageService};

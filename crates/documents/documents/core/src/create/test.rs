@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bot_id::{BotId, NonSystemBotId};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::CreationPrincipal;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::document::FileType;
 
 use super::{

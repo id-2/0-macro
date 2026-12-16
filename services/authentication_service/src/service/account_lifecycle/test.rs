@@ -12,14 +12,12 @@ async fn test_pool() -> Option<PgPool> {
 
 async fn seed_account(db: &PgPool, status: &str) -> Uuid {
     let id = Uuid::now_v7();
-    sqlx::query(
-        "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, $2, 'rox_pilot')",
-    )
-    .bind(id)
-    .bind(status)
-    .execute(db)
-    .await
-    .unwrap();
+    sqlx::query("INSERT INTO accounts (id, status, plan_tier) VALUES ($1, $2, 'rox_pilot')")
+        .bind(id)
+        .bind(status)
+        .execute(db)
+        .await
+        .unwrap();
     id
 }
 
@@ -57,7 +55,11 @@ async fn close_restore_cycle_advances_generation_and_refuses_after_window() {
     assert_eq!(restored.state, ClosureState::Restored);
     assert_eq!(restored.generation, 2);
     assert_eq!(
-        account_access(&db, id).await.unwrap().unwrap().access_generation,
+        account_access(&db, id)
+            .await
+            .unwrap()
+            .unwrap()
+            .access_generation,
         2
     );
 

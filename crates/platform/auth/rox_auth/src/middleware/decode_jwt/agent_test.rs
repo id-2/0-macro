@@ -26,9 +26,9 @@ fn signed_execution_token_preserves_owner_agent_and_lifetime() {
         issuer: Issuer::new_testing(""),
         jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("")),
         rox_api_token_issuer: RoxApiTokenIssuer::new_testing("execution-test"),
-        rox_api_token_public_key: LocalOrRemoteSecret::Local(
-            RoxApiTokenPublicKey::new_testing(tests::PUBLIC_KEY),
-        ),
+        rox_api_token_public_key: LocalOrRemoteSecret::Local(RoxApiTokenPublicKey::new_testing(
+            tests::PUBLIC_KEY,
+        )),
     };
     let JwtToken::RoxApiToken(claims) = handler(&args, &token).unwrap() else {
         panic!("expected Macro API token");
@@ -102,9 +102,9 @@ fn signed_routine_token_carries_its_routine_and_rejects_a_forged_one() {
         issuer: Issuer::new_testing(""),
         jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("")),
         rox_api_token_issuer: RoxApiTokenIssuer::new_testing("routine-test"),
-        rox_api_token_public_key: LocalOrRemoteSecret::Local(
-            RoxApiTokenPublicKey::new_testing(tests::PUBLIC_KEY),
-        ),
+        rox_api_token_public_key: LocalOrRemoteSecret::Local(RoxApiTokenPublicKey::new_testing(
+            tests::PUBLIC_KEY,
+        )),
     };
     let JwtToken::RoxApiToken(claims) = handler(&args, &token).unwrap() else {
         panic!("expected Macro API token");
@@ -176,9 +176,9 @@ fn a_signed_scope_survives_decoding_and_cannot_be_dropped() {
         issuer: Issuer::new_testing(""),
         jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("")),
         rox_api_token_issuer: RoxApiTokenIssuer::new_testing("scope-test"),
-        rox_api_token_public_key: LocalOrRemoteSecret::Local(
-            RoxApiTokenPublicKey::new_testing(tests::PUBLIC_KEY),
-        ),
+        rox_api_token_public_key: LocalOrRemoteSecret::Local(RoxApiTokenPublicKey::new_testing(
+            tests::PUBLIC_KEY,
+        )),
     };
     let scoped = mint(Some("generation"));
     let JwtToken::RoxApiToken(claims) = handler(&args, &scoped).unwrap() else {

@@ -11,8 +11,7 @@ use chrono::Utc;
 use shared_types::document::FileType;
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[utoipa::path(

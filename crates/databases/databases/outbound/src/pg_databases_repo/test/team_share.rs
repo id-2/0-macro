@@ -10,11 +10,11 @@ use databases_types::{
 use entity_access_core::ports::EntityAccessService;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
+use permissions_types::share_permission::UpdateSharePermissionRequestV2;
+use permissions_types::share_permission::access_level::AccessLevel as ShareAccessLevel;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use permissions_types::share_permission::UpdateSharePermissionRequestV2;
-use permissions_types::share_permission::access_level::AccessLevel as ShareAccessLevel;
 use sqlx::PgPool;
 use uuid::Uuid;
 use {
@@ -51,9 +51,7 @@ async fn insert_user(pool: &PgPool, user_id: &str) -> Viewer {
     .await
     .unwrap();
     Viewer {
-        user_id: RoxUserIdStr::parse_from_str(user_id)
-            .unwrap()
-            .into_owned(),
+        user_id: RoxUserIdStr::parse_from_str(user_id).unwrap().into_owned(),
         acting_bot: None,
     }
 }

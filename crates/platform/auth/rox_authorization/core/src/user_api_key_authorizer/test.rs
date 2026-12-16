@@ -154,8 +154,5 @@ async fn repository_error_is_unavailable() {
         .await
         .unwrap_err();
 
-    assert_eq!(
-        error.current_context(),
-        &RoxAuthorizationError::Unavailable
-    );
+    assert_eq!(error.current_context(), &RoxAuthorizationError::Unavailable);
 }

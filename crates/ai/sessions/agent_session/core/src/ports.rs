@@ -12,9 +12,9 @@ use agent_runtime_protocol_core::action::{AgentAction, AgentActionId, PromptAtta
 use agent_runtime_protocol_core::ports::Transport;
 use agent_runtime_protocol_core::schema::v0::{ToRuntimeMessage, ToServerMessage};
 use bots_core::models::BotId;
+use model_owner::{Owner, OwnerType};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use model_owner::{Owner, OwnerType};
 use shared_entity_registry::OwnedPurgeOutcome;
 use std::num::NonZeroUsize;
 

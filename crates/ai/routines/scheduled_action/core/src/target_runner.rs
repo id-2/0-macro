@@ -13,8 +13,8 @@ use agent_session_core::{
 use anyhow::{Context, Result};
 use bot_id::BotId;
 use bots_core::models::AgentMcpServer;
-use rox_user_id::user_id::RoxUserIdStr;
 use routine_program::AgentStep;
+use rox_user_id::user_id::RoxUserIdStr;
 use trigger_context::{TriggerContext, TriggerOrigin};
 
 use super::{
@@ -151,11 +151,7 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         self.await_completion(identity).await
     }
 
-    async fn cancel(
-        &self,
-        owner: &RoxUserIdStr<'static>,
-        handle: &ExecutionHandle,
-    ) -> Result<()> {
+    async fn cancel(&self, owner: &RoxUserIdStr<'static>, handle: &ExecutionHandle) -> Result<()> {
         // Also stop partially prepared sessions; resource may still be None.
         let Some(bot_id) = handle.agent else {
             return Ok(());

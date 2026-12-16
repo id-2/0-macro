@@ -26,9 +26,7 @@ pub trait AuthorizationPolicy: sealed::Sealed + Send + Sync + 'static {
     type ActingEntity<'a>: Copy + fmt::Debug + fmt::Display;
 
     /// Validate an authenticated principal against the policy and narrow it.
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection>;
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection>;
 
     /// Derive the authenticated entity from the narrowed authorization.
     fn acting_entity(output: &Self::Output) -> Self::ActingEntity<'_>;
@@ -254,9 +252,7 @@ impl AuthorizationPolicy for UserOrInternal {
     type Output = UserOrInternalAuthorization;
     type ActingEntity<'a> = UserOrInternalEntity<'a>;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::User(user) => Ok(UserOrInternalAuthorization {
                 user,
@@ -285,9 +281,7 @@ impl AuthorizationPolicy for AccountHolderOrInternal {
     type Output = UserOrInternalAuthorization;
     type ActingEntity<'a> = UserOrInternalEntity<'a>;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         if let RoxAuthorization::User(user) = &authorization
             && matches!(
                 user.origin,
@@ -309,9 +303,7 @@ impl AuthorizationPolicy for UserOrInternalService {
     type Output = UserOrInternalServiceAuthorization;
     type ActingEntity<'a> = UserOrInternalEntity<'a>;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::User(user) => Ok(UserOrInternalServiceAuthorization::User(user)),
             RoxAuthorization::Internal(user) => {
@@ -335,9 +327,7 @@ impl AuthorizationPolicy for ActingUser {
     type Output = ActingUserAuthorization;
     type ActingEntity<'a> = ActingEntity<'a>;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         let user = authorization
             .acting_user()
             .cloned()
@@ -358,9 +348,7 @@ impl AuthorizationPolicy for UserOnly {
     type Output = RoxUserAuthentication;
     type ActingEntity<'a> = &'a str;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::User(user) => Ok(user),
             RoxAuthorization::Bot(_)
@@ -378,9 +366,7 @@ impl AuthorizationPolicy for UserOrBot {
     type Output = UserOrBotAuthorization;
     type ActingEntity<'a> = UserOrBotEntity<'a>;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::User(user) => Ok(UserOrBotAuthorization::User(user)),
             RoxAuthorization::Bot(bot) => Ok(UserOrBotAuthorization::Bot(bot)),
@@ -390,9 +376,7 @@ impl AuthorizationPolicy for UserOrBot {
 
     fn acting_entity(output: &Self::Output) -> Self::ActingEntity<'_> {
         match output {
-            UserOrBotAuthorization::User(user) => {
-                UserOrBotEntity::User(user.rox_user_id.as_ref())
-            }
+            UserOrBotAuthorization::User(user) => UserOrBotEntity::User(user.rox_user_id.as_ref()),
             UserOrBotAuthorization::Bot(bot) => UserOrBotEntity::Bot(bot.bot_id),
         }
     }
@@ -402,9 +386,7 @@ impl AuthorizationPolicy for BotOnly {
     type Output = BotAuthentication;
     type ActingEntity<'a> = BotId;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::Bot(bot) => Ok(bot),
             RoxAuthorization::User(_)
@@ -422,9 +404,7 @@ impl AuthorizationPolicy for HarnessOnly {
     type Output = HarnessAuthentication;
     type ActingEntity<'a> = HarnessId;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::Harness(harness) => Ok(harness),
             RoxAuthorization::User(_)
@@ -442,9 +422,7 @@ impl AuthorizationPolicy for UserBotOrHarness {
     type Output = UserBotOrHarnessAuthorization;
     type ActingEntity<'a> = UserBotOrHarnessEntity<'a>;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::User(user) => Ok(UserBotOrHarnessAuthorization::User(user)),
             RoxAuthorization::Bot(bot) => Ok(UserBotOrHarnessAuthorization::Bot(bot)),
@@ -472,14 +450,12 @@ impl AuthorizationPolicy for InternalOnly {
     type Output = InternalAuthorization;
     type ActingEntity<'a> = InternalEntity;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         match authorization {
             RoxAuthorization::Internal(acting_user) => Ok(InternalAuthorization { acting_user }),
-            RoxAuthorization::User(_)
-            | RoxAuthorization::Bot(_)
-            | RoxAuthorization::Harness(_) => Err(forbidden()),
+            RoxAuthorization::User(_) | RoxAuthorization::Bot(_) | RoxAuthorization::Harness(_) => {
+                Err(forbidden())
+            }
         }
     }
 
@@ -492,9 +468,7 @@ impl AuthorizationPolicy for AnyPrincipal {
     type Output = RoxAuthorization;
     type ActingEntity<'a> = ActingEntity<'a>;
 
-    fn narrow(
-        authorization: RoxAuthorization,
-    ) -> Result<Self::Output, RoxAuthorizationRejection> {
+    fn narrow(authorization: RoxAuthorization) -> Result<Self::Output, RoxAuthorizationRejection> {
         Ok(authorization)
     }
 

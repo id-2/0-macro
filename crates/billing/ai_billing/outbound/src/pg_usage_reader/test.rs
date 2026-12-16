@@ -957,8 +957,7 @@ async fn an_agents_calls_are_its_creators_usage(pool: PgPool) {
 async fn an_agents_daily_cost_counts_its_billed_calls_and_its_own_older_ones(pool: PgPool) {
     let creator = RoxUserIdStr::try_from("macro|creator@example.com".to_string()).unwrap();
     let agent = RoxUserIdStr::try_from("macro|agent@agents.macro.invalid".to_string()).unwrap();
-    let sibling =
-        RoxUserIdStr::try_from("macro|sibling@agents.macro.invalid".to_string()).unwrap();
+    let sibling = RoxUserIdStr::try_from("macro|sibling@agents.macro.invalid".to_string()).unwrap();
     let repo = PgUsageRepo::new(pool.clone());
     // (billed to, made by, total, counted)
     for (user, by, total, counted) in [

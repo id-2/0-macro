@@ -17,7 +17,8 @@ async fn a_trashed_root_is_recreated_once_by_the_host_writer(pool: PgPool) {
     .unwrap();
     sqlx::query!(
         r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'root-trash@example.com', $2)"#,
-        owner.as_ref(), rox_user,
+        owner.as_ref(),
+        rox_user,
     )
     .execute(&pool)
     .await
@@ -77,7 +78,8 @@ async fn a_purged_root_is_recreated_once_by_the_host_writer(pool: PgPool) {
     .unwrap();
     sqlx::query!(
         r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'root-purge@example.com', $2)"#,
-        owner.as_ref(), rox_user,
+        owner.as_ref(),
+        rox_user,
     )
     .execute(&pool)
     .await

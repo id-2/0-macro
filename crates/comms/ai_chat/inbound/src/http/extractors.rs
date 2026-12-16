@@ -13,8 +13,7 @@ use axum::response::IntoResponse;
 use roles_and_permissions_core::model::PermissionId;
 use roles_and_permissions_core::port::UserRolesAndPermissionsService;
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::ActingUser,
+    rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
     rox_authorization_inbound::RoxAuthorizationState,
@@ -106,10 +105,9 @@ where
     type Rejection = ChatModelAccessRejection;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let user =
-            RoxAuthorizationExtractor::<Auth, ActingUser>::from_request_parts(parts, state)
-                .await
-                .map_err(ChatModelAccessRejection::Unauthorized)?;
+        let user = RoxAuthorizationExtractor::<Auth, ActingUser>::from_request_parts(parts, state)
+            .await
+            .map_err(ChatModelAccessRejection::Unauthorized)?;
         let user = &user.authorization.user;
         let UserPermissionsState(permissions_service) = UserPermissionsState::<P>::from_ref(state);
         let permissions = permissions_service

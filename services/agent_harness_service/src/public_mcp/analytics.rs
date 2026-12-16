@@ -19,9 +19,9 @@ use analytics_client::{AnalyticsClient, BackgroundSender, ProductEventProperties
 use entity_access_core::ports::AccessRepository;
 use entity_access_outbound::PgAccessRepository;
 use lru::LruCache;
+use mcp_auth_proxy::inbound::middleware::McpAuthMethod;
 use rox_env::Environment;
 use rox_user_id::user_id::RoxUserIdStr;
-use mcp_auth_proxy::inbound::middleware::McpAuthMethod;
 use serde::Serialize;
 
 /// Name the server advertises in `initialize`, recorded on every event.

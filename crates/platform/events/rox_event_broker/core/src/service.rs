@@ -15,9 +15,7 @@ use tracing::Instrument as _;
 
 use crate::models::MessageWrapper;
 use crate::models::{EventBrokerError, RoxEvent, TopicEvent};
-use crate::ports::{
-    EventConsumer, EventPublisher, RoxEventBroker, RoxEventCollection, Spawner,
-};
+use crate::ports::{EventConsumer, EventPublisher, RoxEventBroker, RoxEventCollection, Spawner};
 
 const PUBLISH_TIMEOUT: Duration = Duration::from_secs(6);
 /// Meter every [`RoxEventBrokerService`] records its publishes on.

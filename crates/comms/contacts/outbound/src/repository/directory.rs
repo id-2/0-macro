@@ -11,8 +11,8 @@ use contacts_core::models::page::{ContactCursor, ContactIdEntry, ContactIdPage, 
 use contacts_core::models::people::{NamedPeopleQuery, PeopleSearchLimit, PersonMatch};
 use contacts_core::models::query::ContactLookup;
 use contacts_core::ports::ContactListReader;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 #[cfg(test)]
 mod test;

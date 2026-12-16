@@ -8,7 +8,6 @@ use std::pin::Pin;
 
 use document_sub_type::DocumentSubType;
 use entity_access_core::models::EntityType as AccessEntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::document_metadata::DocumentMetadata;
 use properties_types::service::entity_property::EntityProperty;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
@@ -19,6 +18,7 @@ use properties_types::service::property_option::{PropertyOption, PropertyOptionV
 use properties_types::service::property_value::PropertyValue;
 use properties_types::service::thread_metadata::ThreadMetadata;
 use properties_types::{DataType, EntityPropertyReference, EntityReference, EntityType};
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::model::{

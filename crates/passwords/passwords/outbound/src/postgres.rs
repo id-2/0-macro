@@ -310,10 +310,7 @@ impl Repository for PgRepository {
     fn import_capacity(&self) -> std::num::NonZeroUsize {
         self.import_capacity
     }
-    async fn is_human(
-        &self,
-        user: &rox_user_id::user_id::RoxUserIdStr<'_>,
-    ) -> Result<bool, Error> {
+    async fn is_human(&self, user: &rox_user_id::user_id::RoxUserIdStr<'_>) -> Result<bool, Error> {
         sqlx::query_scalar!(
             r#"SELECT EXISTS(SELECT 1 FROM "User" WHERE id=$1 AND NOT "isAgent") AS "human!""#,
             user.as_ref()

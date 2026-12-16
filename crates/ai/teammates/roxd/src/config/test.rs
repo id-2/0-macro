@@ -18,10 +18,7 @@ fn rox_defaults_to_production() {
         config.rox_api.api_url,
         "https://gateway.rox.one/agent-harness"
     );
-    assert_eq!(
-        config.rox_api.storage_url,
-        "https://gateway.rox.one/dss"
-    );
+    assert_eq!(config.rox_api.storage_url, "https://gateway.rox.one/dss");
     assert_eq!(config.rox_api.web_url, "https://rox.one/app");
     assert!(config.harness.args.contains(&"acp".to_owned()));
 }

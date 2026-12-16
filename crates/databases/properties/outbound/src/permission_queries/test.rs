@@ -1,7 +1,7 @@
 use super::*;
 use crate::{entity_properties_get_query, entity_property_queries};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_types::service::property_value::PropertyValue;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 const OWNER: &str = "macro|user1@test.com";
 const DESCRIPTION_DEFINITION: Uuid = Uuid::from_u128(0x8888_8888_8888_8888_8888_8888_8888_8888);

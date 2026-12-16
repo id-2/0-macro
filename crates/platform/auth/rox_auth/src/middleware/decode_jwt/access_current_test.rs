@@ -32,9 +32,7 @@ fn args() -> JwtValidationArgs {
         audience: Audience::new_testing("test-aud"),
         issuer: Issuer::new_testing("test-iss"),
         jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("test-jwt-secret")),
-        rox_api_token_public_key: LocalOrRemoteSecret::Local(
-            RoxApiTokenPublicKey::new_testing(""),
-        ),
+        rox_api_token_public_key: LocalOrRemoteSecret::Local(RoxApiTokenPublicKey::new_testing("")),
         rox_api_token_issuer: RoxApiTokenIssuer::new_testing(""),
     }
 }

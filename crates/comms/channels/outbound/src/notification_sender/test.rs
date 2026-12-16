@@ -1,8 +1,8 @@
 use super::*;
 use entity_kind::Entity;
-use rox_user_id::cowlike::CowLike;
 use pagination_types::{CreatedAt, Paginated, Query};
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Mutex};
@@ -58,8 +58,7 @@ async fn invite_delivery_preserves_dm_context_for_email_and_push() {
         let channel_id = Uuid::from_u128(1);
         let sender = RoxUserIdStr::try_from_email("sender@example.com").unwrap();
         let registered = RoxUserIdStr::try_from_email("registered@example.com").unwrap();
-        let unregistered =
-            RoxUserIdStr::try_from_email("julia+scribbington@example.com").unwrap();
+        let unregistered = RoxUserIdStr::try_from_email("julia+scribbington@example.com").unwrap();
 
         NotificationChannelSender::new(ingress.clone())
             .send(ChannelNotificationEffect::Invite {

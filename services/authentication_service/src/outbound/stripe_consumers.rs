@@ -9,10 +9,10 @@ use std::sync::Arc;
 use ai_billing_core::BillingService;
 use analytics_client::{AnalyticsClient, MetaActionSource, MetaUserData};
 use gtm_invite_core::ports::GtmInviteService;
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use roles_and_permissions_core::model::SubscriptionStatus as RoleStatus;
 use roles_and_permissions_core::port::UserRolesAndPermissionsService;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use stripe::{CustomerId, EventId};
 use stripe_inbox_outbound::sdk::customers::StripeCustomers;
@@ -207,10 +207,7 @@ where
     }
 
     /// The account a personal event applies to; none fails for good.
-    async fn subscriber(
-        &self,
-        customer: &CustomerId,
-    ) -> Result<RoxUserIdStr<'static>, ApplyError> {
+    async fn subscriber(&self, customer: &CustomerId) -> Result<RoxUserIdStr<'static>, ApplyError> {
         self.customer_user(customer).await?.ok_or_else(|| {
             ApplyError::Reject(
                 rootcause::report!("stripe customer {customer} belongs to no account")

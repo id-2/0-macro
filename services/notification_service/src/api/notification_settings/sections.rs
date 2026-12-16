@@ -12,16 +12,15 @@ use shared_types::response::ErrorResponse;
 use std::collections::BTreeSet;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
-};
-use {
     notification_core::section_settings::ChannelSection,
     notification_core::section_settings::SectionMute,
     notification_core::section_settings::SectionNotificationSettings,
     notification_core::section_settings::SectionNotificationSettingsChange,
     notification_core::section_settings::SectionNotificationSettingsError,
     notification_core::section_settings::SectionSettingsWriteError,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use super::internal_error;

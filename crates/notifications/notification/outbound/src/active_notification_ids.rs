@@ -1,9 +1,9 @@
 //! Postgres reads of a user's active notification ids by event type.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::active_notification_ids::{
     ActiveNotificationIdRepository, ActiveNotificationIdStorageError,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 

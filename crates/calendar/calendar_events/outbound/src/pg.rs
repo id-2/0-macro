@@ -282,9 +282,8 @@ impl PgCalendarRepository {
         .fetch_one(&mut *tx)
         .await
         .map_err(report)?;
-        let id =
-            upsert_google_account_tx(&mut tx, email_link_id, &row.rox_id, &row.email_address)
-                .await?;
+        let id = upsert_google_account_tx(&mut tx, email_link_id, &row.rox_id, &row.email_address)
+            .await?;
         tx.commit().await.map_err(report)?;
         Ok(id)
     }
@@ -348,9 +347,7 @@ fn visible_calendar(row: VisibleCalendarRow) -> Result<VisibleCalendar, Report> 
         ),
         "rox" => (CalendarProvider::Rox, CalendarCapabilities::rox(), false),
         other => {
-            return Err(rootcause::report!(
-                "unsupported calendar provider: {other}"
-            ));
+            return Err(rootcause::report!("unsupported calendar provider: {other}"));
         }
     };
     Ok(VisibleCalendar {

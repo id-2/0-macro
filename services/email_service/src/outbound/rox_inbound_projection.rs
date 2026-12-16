@@ -64,12 +64,9 @@ pub async fn project_inbound_delivery(
     draft: &InboundMessageDraft,
     received_at: DateTime<Utc>,
 ) -> anyhow::Result<Option<ProjectedInbound>> {
-    let Some((link_id, owner_rox_id)) = ensure_recipient_rox_link(
-        pool,
-        draft.recipient_account_id,
-        &draft.recipient_address,
-    )
-    .await?
+    let Some((link_id, owner_rox_id)) =
+        ensure_recipient_rox_link(pool, draft.recipient_account_id, &draft.recipient_address)
+            .await?
     else {
         return Ok(None);
     };
@@ -95,7 +92,8 @@ pub async fn project_inbound_delivery(
         }));
     }
 
-    let (parsed_from, parsed_to, parsed_cc, mime_attachments) = parse_addresses_and_attachments(draft);
+    let (parsed_from, parsed_to, parsed_cc, mime_attachments) =
+        parse_addresses_and_attachments(draft);
     let from_email = parsed_from
         .as_ref()
         .map(|addr| addr.email_address.clone())
@@ -147,7 +145,13 @@ pub async fn project_inbound_delivery(
     let (thread_db_id, provider_thread_id, replying_to_id, is_new_thread) =
         resolve_or_create_thread(&mut tx, link_id, draft, received_at).await?;
 
-    let headers_jsonb = build_headers_jsonb(draft, &from_email, from_name.as_deref(), &to_emails, received_at);
+    let headers_jsonb = build_headers_jsonb(
+        draft,
+        &from_email,
+        from_name.as_deref(),
+        &to_emails,
+        received_at,
+    );
     let snippet = draft
         .text_body
         .as_deref()
@@ -375,9 +379,7 @@ async fn ensure_recipient_rox_link(
         if !linked_identities.is_empty()
             && !linked_identities.iter().any(|id| id == &existing.rox_id)
         {
-            anyhow::bail!(
-                "Rox email_link ownership mismatch for account {account_id}"
-            );
+            anyhow::bail!("Rox email_link ownership mismatch for account {account_id}");
         }
         let mut tx = pool.begin().await?;
         let local = recipient_address
@@ -514,7 +516,11 @@ async fn resolve_or_create_thread(
 ) -> anyhow::Result<(Uuid, String, Option<Uuid>, bool)> {
     let mut candidate_global_ids = Vec::new();
     let mut seen = HashSet::new();
-    for raw in draft.in_reply_to.iter().chain(draft.references.iter().rev()) {
+    for raw in draft
+        .in_reply_to
+        .iter()
+        .chain(draft.references.iter().rev())
+    {
         let trimmed = raw.trim();
         let bare = trimmed.trim_matches(['<', '>']);
         let bracketed = format!("<{bare}>");
@@ -564,7 +570,11 @@ async fn resolve_or_create_thread(
         let replying_to_id = match draft.in_reply_to.as_deref() {
             Some(reply_id) => {
                 let bare = reply_id.trim().trim_matches(['<', '>']);
-                let reply_candidates = vec![reply_id.trim().to_owned(), format!("<{bare}>"), bare.to_owned()];
+                let reply_candidates = vec![
+                    reply_id.trim().to_owned(),
+                    format!("<{bare}>"),
+                    bare.to_owned(),
+                ];
                 sqlx::query_scalar!(
                     r#"
                     SELECT id
@@ -697,7 +707,12 @@ fn parse_address_list(raw: &str) -> Vec<EmailAddress> {
             MailAddr::Single(single) => vec![single],
             MailAddr::Group(group) => group.addrs.iter().collect(),
         })
-        .map(|single| new_email_address(single.addr.to_ascii_lowercase(), single.display_name.clone()))
+        .map(|single| {
+            new_email_address(
+                single.addr.to_ascii_lowercase(),
+                single.display_name.clone(),
+            )
+        })
         .collect()
 }
 
@@ -734,7 +749,8 @@ fn build_headers_jsonb(
         headers.push(serde_json::json!({ "name": "In-Reply-To", "value": in_reply_to }));
     }
     if !draft.references.is_empty() {
-        headers.push(serde_json::json!({ "name": "References", "value": draft.references.join(" ") }));
+        headers
+            .push(serde_json::json!({ "name": "References", "value": draft.references.join(" ") }));
     }
     serde_json::Value::Array(headers)
 }

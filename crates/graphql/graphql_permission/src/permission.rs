@@ -5,8 +5,8 @@ use async_graphql::{
     dataloader::{DataLoader, HashMapCache},
 };
 use entity_kind::{Entity, OwnedEntity};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::markers::{Cloneable, Dynamic};
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument;
 use {
     entity_access_core::models::AccessError, entity_access_core::models::AccessLevel,

@@ -24,9 +24,7 @@ use axum::{
 };
 use base64::Engine as _;
 use rox_authorization_core::{models::CredentialAttribution, ports::RoxAuthorizationService};
-use rox_authorization_inbound::{
-    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly,
-};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -236,13 +234,13 @@ mod test {
     use super::*;
     use axum::body::{Body, to_bytes};
     use axum::http::{Method, Request, header::CONTENT_TYPE};
+    use model_user::UserContext;
+    use rootcause::Report;
     use rox_authorization_core::models::{
         AuthorizedUserApiKey, CredentialOrigin, InternalIdentityClaims, RoxAuthorizationError,
         ValidatedCredential,
     };
     use rox_authorization_inbound::RoxAuthorizationState;
-    use model_user::UserContext;
-    use rootcause::Report;
     use tower::ServiceExt;
 
     #[derive(Clone)]
@@ -273,8 +271,7 @@ mod test {
         async fn authorize_user_api_key(
             &self,
             _: &str,
-        ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>>
-        {
+        ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
             Ok(AuthorizedUserApiKey {
                 user_context: self.authorize("human").await?,
                 account_manager: None,

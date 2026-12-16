@@ -5,8 +5,8 @@ use item_filters::ast::{
     calendar_event::CalendarEventLiteral,
     properties::{PropertiesLiteral, PropertyEntityType, properties_filter_can_apply_to},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{Query, SimpleSortMethod};
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_types::{
     calendar_event::{SoupCalendarEvent, SoupCalendarEventTime},
     item::SoupItem,

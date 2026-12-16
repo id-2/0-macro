@@ -4,11 +4,11 @@ use agent_egress_core::{
     model::{McpCaller, UpstreamCall, UpstreamCredential},
     ports::ActorMcpTransport,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rmcp::transport::streamable_http_client::{
     StreamableHttpClientTransportConfig, StreamableHttpError,
 };
 use rmcp::{ServiceExt, model::ClientConfig, transport::StreamableHttpClientTransport};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{

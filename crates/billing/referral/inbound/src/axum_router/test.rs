@@ -11,17 +11,17 @@ use model_user::UserContext;
 use rootcause::Report;
 use tower::ServiceExt;
 use {
+    rate_limit_core::RateLimitCheckResult, rate_limit_core::RateLimitConfig,
+    rate_limit_core::RateLimitExceeded, rate_limit_core::RateLimitKey,
+    rate_limit_core::RateLimitServiceImpl,
+};
+use {
     rox_authorization_core::models::InternalIdentityClaims,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
     rox_authorization_inbound::INTERNAL_MACRO_USER_ID_HEADER,
     rox_authorization_inbound::RoxAuthorizationState,
-};
-use {
-    rate_limit_core::RateLimitCheckResult, rate_limit_core::RateLimitConfig,
-    rate_limit_core::RateLimitExceeded, rate_limit_core::RateLimitKey,
-    rate_limit_core::RateLimitServiceImpl,
 };
 
 use crate::axum_router::{ReferralRouterState, referral_router};
@@ -47,10 +47,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)
@@ -86,9 +84,7 @@ impl ReferralService for MockReferralService {
 
     async fn track_referral<'a>(
         &self,
-        _referred_user_id: &rox_user_id::user_id::RoxUserId<
-            rox_user_id::lowercased::Lowercase<'a>,
-        >,
+        _referred_user_id: &rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'a>>,
         _referral_code: &ReferralCode,
     ) -> Result<(), ReferralError> {
         Ok(())

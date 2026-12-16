@@ -72,13 +72,12 @@ where
             *request.headers_mut() = headers;
             let (mut parts, ()) = request.into_parts();
 
-            let extractor =
-                RoxAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(
-                    &mut parts,
-                    &self.authorization_state,
-                )
-                .await
-                .map_err(|_| SocialError::Unauthorized)?;
+            let extractor = RoxAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(
+                &mut parts,
+                &self.authorization_state,
+            )
+            .await
+            .map_err(|_| SocialError::Unauthorized)?;
 
             let user_profile_id: &str = extractor.authorization.user.rox_user_id.as_ref();
             let account_id: Option<Uuid> = sqlx::query_scalar(

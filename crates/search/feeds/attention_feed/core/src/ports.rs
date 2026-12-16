@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::models::{

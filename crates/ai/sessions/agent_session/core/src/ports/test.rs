@@ -1,8 +1,8 @@
 use super::{BotDirectory, BotFacts, ManagedPersonaError, SelectedPersona, persona_for_owner};
 use bots_core::models::BotId;
+use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use model_owner::Owner;
 
 const OWNER: &str = "macro|owner@example.com";
 const TEAMMATE: &str = "macro|teammate@example.com";

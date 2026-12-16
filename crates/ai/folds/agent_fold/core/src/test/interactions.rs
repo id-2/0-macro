@@ -212,10 +212,7 @@ fn a_held_tool_call_blocks_the_turn_until_it_is_resolved() {
     };
     assert_eq!(pending.approval_id, "a1");
     assert_eq!(pending.tool_name, "ListEmails");
-    assert_eq!(
-        pending.requested_by.as_deref(),
-        Some("macro|julia@rox.one")
-    );
+    assert_eq!(pending.requested_by.as_deref(), Some("macro|julia@rox.one"));
 
     assert!(push(
         &mut machine,

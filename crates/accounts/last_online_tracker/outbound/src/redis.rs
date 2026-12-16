@@ -2,10 +2,10 @@
 
 use chrono::{DateTime, Utc};
 use last_online_tracker_core::ports::LastOnlineRepo;
-use rox_user_id::user_id::RoxUserIdStr;
 use redis::AsyncCommands;
 use redis::aio::MultiplexedConnection;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// TTL for last_online keys: 30 days
 const TTL_SECONDS: u64 = 30 * 24 * 60 * 60;

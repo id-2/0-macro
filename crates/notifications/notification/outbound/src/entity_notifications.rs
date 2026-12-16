@@ -10,8 +10,8 @@
 use std::{collections::HashMap, str::FromStr};
 
 use entity_kind::{Entity, EntityType};
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use rootcause::Report;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 
 use notification_core::models::{

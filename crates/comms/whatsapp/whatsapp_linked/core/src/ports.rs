@@ -22,8 +22,7 @@ use uuid::Uuid;
 #[async_trait]
 pub trait AccountRepository: Send + Sync {
     /// The person's account, if they ever started pairing.
-    async fn owned_account(&self, user: &RoxUserIdStr<'_>)
-    -> ExternalChatResult<Option<Account>>;
+    async fn owned_account(&self, user: &RoxUserIdStr<'_>) -> ExternalChatResult<Option<Account>>;
     /// Return the live transaction, or start one: create the account if absent,
     /// otherwise move it to `pairing` and bump its generation. Fails with
     /// `Conflict` when the account is connected and `replace` is false. With

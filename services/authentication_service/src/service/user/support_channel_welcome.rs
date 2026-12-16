@@ -1,9 +1,9 @@
 use std::future::Future;
 
 use channels_core::models::Sender;
-use rox_user_id::user_id::RoxUserIdStr;
 use mention_utils::serialize::user_mention;
 use rootcause::{Report, prelude::ResultExt};
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 use {entity_access_core::models::EntityType, entity_access_core::ports::EntityAccessService};
 use {

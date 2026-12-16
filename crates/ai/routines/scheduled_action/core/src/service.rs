@@ -14,10 +14,10 @@ use entity_access_core::{
 };
 use entity_kind::EntityAppearance;
 use github_core::{models::GithubError, ports::GithubInstallationClaims};
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use model_owner::{CreationPrincipal, Owner};
 use routine_program::{CodeIdentity, RoutineProgram};
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use shared_entity_registry::OwnedPurgeOutcome;
 use tokio::sync::mpsc::Sender;
 
@@ -728,11 +728,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
     }
 
     /// An inbox filter names only inboxes its owner receives mail in now.
-    async fn check_inboxes(
-        &self,
-        trigger: &ActionTrigger,
-        owner: &RoxUserIdStr<'_>,
-    ) -> Result<()> {
+    async fn check_inboxes(&self, trigger: &ActionTrigger, owner: &RoxUserIdStr<'_>) -> Result<()> {
         let picked: BTreeSet<Uuid> = trigger
             .event_filters()
             .into_iter()

@@ -6,10 +6,10 @@ mod test;
 
 use crate::models::DocumentError;
 use entity_access_core::models::{EntityAccessAuth, EntityAccessReceipt, RequiredPermission};
-use rox_sync_service_jwt::{DocumentPermissionToken, ISSUER, TOKEN_TTL_SECS};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::CreationPrincipal;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_sync_service_jwt::{DocumentPermissionToken, ISSUER, TOKEN_TTL_SECS};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Claims minted for the sync service. `actor` is not on the public

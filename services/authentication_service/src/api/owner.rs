@@ -34,7 +34,8 @@ use uuid::Uuid;
 use super::context::ApiContext;
 use crate::service::webauthn::{self, AssertionInput, WebAuthnConfig, WebAuthnError};
 use crate::service::{
-    owner_capacity, owner_change::{Change, ChangeError},
+    owner_capacity,
+    owner_change::{Change, ChangeError},
     owner_directory, owner_membership, owner_policy, owner_services,
 };
 
@@ -897,9 +898,12 @@ async fn transact(
         // Waiting inside REPEATABLE READ would freeze a pre-lock snapshot.
         // Never return a session lock to the pool, even on cancellation.
         conn.close_on_drop();
-        sqlx::query!("SELECT 1 AS locked FROM pg_advisory_lock($1)", AUDIT_JOURNAL_LOCK)
-            .fetch_one(&mut *conn)
-            .await?;
+        sqlx::query!(
+            "SELECT 1 AS locked FROM pg_advisory_lock($1)",
+            AUDIT_JOURNAL_LOCK
+        )
+        .fetch_one(&mut *conn)
+        .await?;
     }
     let mut tx = conn.begin().await?;
     if policy {

@@ -5,8 +5,8 @@ use connection_gateway_client::ConnectionGatewayClient;
 use contacts_core::models::invalidation::ContactsInvalidation;
 use contacts_core::ports::ContactsNotifier;
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 
 /// The `contacts_invalidation` body. `changed` is omitted when the change is

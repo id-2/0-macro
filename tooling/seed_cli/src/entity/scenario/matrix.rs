@@ -15,8 +15,8 @@ use entity_access_core::ports::EntityAccessService;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::{LinkShare, access_level::AccessLevel};
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::apply;
 use super::spec::{ScenarioSpec, ShareLevel};

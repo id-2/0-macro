@@ -2,8 +2,8 @@
 
 use crate::public_mcp::markdown_images::{MarkdownImageResolver, tool_result_with_images};
 use futures::future::join_all;
-use rox_user_id::user_id::RoxUserIdStr;
 use rmcp::model::{CallToolResult, ContentBlock, Resource};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::time::Duration;

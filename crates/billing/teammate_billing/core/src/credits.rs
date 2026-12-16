@@ -22,8 +22,8 @@ use std::{collections::HashMap, time::Duration};
 
 use chrono::{DateTime, Utc};
 use futures::future::join_all;
-use rox_user_id::user_id::RoxUserIdStr;
 use opentelemetry::{KeyValue, global, metrics::Counter};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use tracing::{Level, field::Empty};
 use uuid::Uuid;

@@ -368,11 +368,7 @@ where
         // reindexes the thread too.
         publish_email_event(
             &ctx.effects,
-            &EmailMacroEvent::thread_reindex_requested(
-                link.id,
-                link.rox_id.clone(),
-                thread_db_id,
-            ),
+            &EmailMacroEvent::thread_reindex_requested(link.id, link.rox_id.clone(), thread_db_id),
         );
     }
 

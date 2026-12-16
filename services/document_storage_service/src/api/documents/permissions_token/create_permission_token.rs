@@ -16,8 +16,7 @@ use serde::Deserialize;
 use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use {
-    rox_authorization_core::models::RoxAuthorization,
-    rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_core::models::RoxAuthorization, rox_authorization_inbound::AnyPrincipal,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
 };
 
@@ -46,10 +45,9 @@ fn token_identity(
                 .map(|user| user.rox_user_id.to_string()),
             Some(bot.bot_id.into_storage_id().to_string()),
         )),
-        Some(RoxAuthorization::Internal(user)) => Ok((
-            user.as_ref().map(|user| user.rox_user_id.to_string()),
-            None,
-        )),
+        Some(RoxAuthorization::Internal(user)) => {
+            Ok((user.as_ref().map(|user| user.rox_user_id.to_string()), None))
+        }
         Some(RoxAuthorization::Harness(_)) => Err(()),
     }
 }

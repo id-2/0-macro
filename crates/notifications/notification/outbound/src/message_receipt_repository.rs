@@ -6,10 +6,10 @@
 #[cfg(test)]
 mod test;
 
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::email_notification_digest::ports::{MessageId, MessageReceiptRepo};
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 

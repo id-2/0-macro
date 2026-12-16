@@ -8,9 +8,9 @@ use axum::{
     body::Body,
     http::{Request, header},
 };
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use team_agents_core::own_costs::{TeamAgentOwnCostReads, TeamAgentOwnCosts};
 use team_agents_core::owner_time_zone::{OwnerTimeZone, TeamAgentOwnerTimeZoneReads};
@@ -187,13 +187,10 @@ impl RoxAuthorizationService for FakeAuthorization {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         let context = self.authorize(jwt).await?;
-        let mut credential =
-            rox_authorization_core::models::ValidatedCredential::session(context);
+        let mut credential = rox_authorization_core::models::ValidatedCredential::session(context);
         match jwt {
             "agent" => {
                 credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;

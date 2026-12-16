@@ -33,8 +33,8 @@ use axum::{
 use chrono::Utc;
 use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
 use rox_user_id::handle::{MailboxHandle, ROX_MAIL_DOMAIN};
-use shared_types::response::ErrorResponse;
 use sha2::{Digest, Sha256};
+use shared_types::response::ErrorResponse;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -350,9 +350,7 @@ impl InMemoryInboundStore {
             .account_by_profile
             .insert(user_profile_id.into(), account_id);
         if let Some(rox_user_id) = rox_user_id {
-            guard
-                .account_by_rox_user
-                .insert(rox_user_id, account_id);
+            guard.account_by_rox_user.insert(rox_user_id, account_id);
         }
     }
 

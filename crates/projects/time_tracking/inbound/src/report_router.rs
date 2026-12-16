@@ -69,9 +69,7 @@ impl<Rp, Eas, Auth> TimeReportRouterState<Rp, Eas, Auth> {
     }
 }
 
-impl<Rp, Eas, Auth> FromRef<TimeReportRouterState<Rp, Eas, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<Rp, Eas, Auth> FromRef<TimeReportRouterState<Rp, Eas, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &TimeReportRouterState<Rp, Eas, Auth>) -> Self {
         state.authorization_state.clone()
     }

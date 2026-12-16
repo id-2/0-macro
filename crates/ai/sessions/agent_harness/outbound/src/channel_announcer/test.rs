@@ -3,9 +3,9 @@ use rox_uuid::Uuid;
 
 use super::*;
 use bot_id::BotId;
+use messages_core::models::Message;
 use rox_user_id::lowercased::Lowercase;
 use rox_user_id::user_id::RoxUserId;
-use messages_core::models::Message;
 use {
     entity_access_core::models::AccessError, entity_access_core::models::AccessLevel,
     entity_access_core::models::CallChannelInfo, entity_access_core::models::Entity,

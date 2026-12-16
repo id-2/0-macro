@@ -701,9 +701,7 @@ mod brain_route {
                 Ok((key == "mak_agent").then(|| BrainCaller {
                     user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
                     team_id: TEAM,
-                    payer: RoxUserIdStr::parse_from_str(CREATOR)
-                        .unwrap()
-                        .into_owned(),
+                    payer: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
                 }))
             })
         }
@@ -810,9 +808,7 @@ mod brain_route {
     /// the other way round for the agent's own account.
     fn rollout_for_creator(on: bool) -> BrainRollout {
         let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
-        let creator = RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned();
+        let creator = RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned();
         let mut creators = agent_credentials::FakeAgentCreators::default();
         creators.set(agent.clone(), creator.clone());
         let mut flags = FakeFeatureFlags::default();
@@ -924,13 +920,14 @@ mod brain_route {
             fn execution_identity<'a>(
                 &'a self,
                 _caller: &'a BrainCaller,
-            ) -> std::pin::Pin<
-                Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>,
-            > {
+            ) -> std::pin::Pin<Box<dyn Future<Output = Option<BrainExecutionIdentity>> + Send + 'a>>
+            {
                 Box::pin(async {
                     Some(BrainExecutionIdentity {
                         initiator: Some(
-                            RoxUserIdStr::parse_from_str(INITIATOR).unwrap().into_owned(),
+                            RoxUserIdStr::parse_from_str(INITIATOR)
+                                .unwrap()
+                                .into_owned(),
                         ),
                         terms_version: Some(11),
                         membership_generation: Some(5),
@@ -1109,9 +1106,7 @@ mod brain_route {
     #[tokio::test]
     async fn without_a_flag_provider_an_invited_agents_brain_is_served() {
         let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
-        let creator = RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned();
+        let creator = RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned();
         let mut creators = agent_credentials::FakeAgentCreators::default();
         creators.set(agent, creator);
         let (upstream_url, seen) = fake_anthropic().await;
@@ -1210,9 +1205,7 @@ mod brain_route {
             harness_id: harness_id::HarnessId::TEST_A,
             computer_id: COMPUTER,
             agent_user_id: Some(RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned()),
-            user_id: RoxUserIdStr::parse_from_str(CREATOR)
-                .unwrap()
-                .into_owned(),
+            user_id: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
             transport: Transport::Vnc,
             surface: Surface::Desktop,
             mode: Mode::Drive,
@@ -1438,13 +1431,12 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
 
     use scheduled_action_core::models::ScheduledAction;
     use scheduled_action_core::sponsorship::{
-        ConfirmSponsorshipRequest, RevokeSponsorshipRequest, SponsorshipDenied,
-        SponsorshipGrant, SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState,
-        SponsorshipPauseReason, SponsorshipTerm, SponsorshipView,
+        ConfirmSponsorshipRequest, RevokeSponsorshipRequest, SponsorshipDenied, SponsorshipGrant,
+        SponsorshipHold, SponsorshipHoldRequest, SponsorshipHoldState, SponsorshipPauseReason,
+        SponsorshipTerm, SponsorshipView,
     };
 
-    const HOLD_ID: uuid::Uuid =
-        uuid::Uuid::from_u128(0x0198_f1a4_0000_7000_8000_0000_0000_0f0f);
+    const HOLD_ID: uuid::Uuid = uuid::Uuid::from_u128(0x0198_f1a4_0000_7000_8000_0000_0000_0f0f);
     const SPONSORED_RATES: TokenRates = TokenRates {
         input: 1_000_000,
         output: 5_000_000,
@@ -1460,9 +1452,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             scope_digest: "scope".to_owned(),
             terms_digest: "terms".to_owned(),
             configuration_revision: 3,
-            payer_user_id: RoxUserIdStr::parse_from_str(CREATOR)
-                .unwrap()
-                .into_owned(),
+            payer_user_id: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
             payer_account_id: None,
             membership_generation: 5,
             team_id: Some(TEAM),
@@ -1483,9 +1473,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 Ok((key == "mak_agent").then(|| BrainCaller {
                     user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
                     team_id: TEAM,
-                    payer: RoxUserIdStr::parse_from_str(CREATOR)
-                        .unwrap()
-                        .into_owned(),
+                    payer: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
                 }))
             })
         }

@@ -6,8 +6,8 @@
 //! before changing canonical state or grants. These types are internal, not wire models.
 
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::access_level::AccessLevel;

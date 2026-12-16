@@ -4,8 +4,8 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use uuid::Uuid;
 use {entity_access_core::models::ViewAccessLevel, entity_access_core::ports::EntityAccessService};
 
@@ -34,12 +34,7 @@ use crate::company_logo::SetCompanyLogoRequest;
     ),
 )]
 #[tracing::instrument(skip_all, err, fields(company_id = %company_id))]
-pub async fn handler<
-    C: CrmService,
-    St,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn handler<C: CrmService, St, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     access: CrmCompanyAccessLevelExtractor<ViewAccessLevel, Eas, Auth>,
     State(state): State<CrmRouterState<C, St, Eas, Auth>>,
     Path(company_id): Path<Uuid>,

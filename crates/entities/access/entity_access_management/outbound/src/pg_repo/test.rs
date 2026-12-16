@@ -1,6 +1,6 @@
 use entity_kind::EntityType;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 

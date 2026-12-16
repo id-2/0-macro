@@ -2,7 +2,6 @@
 //! document: the CommentOnText tool and `POST /documents/{id}/comments/text`.
 
 use entity_access_core::models::{EntityAccessAuth, EntityAccessReceipt, EntityType};
-use rox_sync_service_jwt::DocumentPermissionToken;
 use messages_core::{
     api::MessageCommands,
     models::{
@@ -13,6 +12,7 @@ use messages_core::{
     service::MessageWrite,
 };
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_sync_service_jwt::DocumentPermissionToken;
 use shared_types::document::{DocumentBasic, FileType};
 use uuid::Uuid;
 

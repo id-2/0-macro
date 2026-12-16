@@ -14,9 +14,7 @@ use axum::{
     routing::{get, post},
 };
 use rox_authorization_core::{models::CredentialAttribution, ports::RoxAuthorizationService};
-use rox_authorization_inbound::{
-    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly,
-};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly};
 use std::sync::Arc;
 use uuid::Uuid;
 

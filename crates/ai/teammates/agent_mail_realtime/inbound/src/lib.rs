@@ -14,11 +14,11 @@ use std::time::Duration;
 
 use agent_mail_events::AgentMailMacroEvent;
 use kafka_util::{InitialOffset, KafkaEventConsumer, Ungrouped};
-use rox_event_broker_core::{RoxEvent as _, RoxEventCollection, RoxEventConsumerService};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use opentelemetry::trace::TraceContextExt as _;
 use rdkafka::message::Message as _;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 
 use agent_mail_realtime_core::{MailHint, MailHintConsumer};
 

@@ -139,7 +139,9 @@ impl<T, Eas, Auth> Clone for TeamRouterState<T, Eas, Auth> {
 /// Build the teams router with all endpoints.
 pub fn teams_router<T, Eas, Auth, S>(state: TeamRouterState<T, Eas, Auth>) -> Router<S>
 where
-    T: TeamService<stripe_sdk_types::StripeSdk> + TeamInviteLinkService + TeamJoinApplicationService,
+    T: TeamService<stripe_sdk_types::StripeSdk>
+        + TeamInviteLinkService
+        + TeamJoinApplicationService,
     Eas: EntityAccessService,
     Auth: RoxAuthorizationService,
     S: Send + Sync + 'static,

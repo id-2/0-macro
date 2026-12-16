@@ -108,9 +108,9 @@ mod property_history {
     use activity_core::{Actor, PropertyChange};
     use chrono::{DateTime, Utc};
     use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
-    use rox_user_id::user_id::RoxUserIdStr;
     use model_owner::Owner;
     use project_core::history::{InitiativeActivityCursor, InitiativeHistory};
+    use rox_user_id::user_id::RoxUserIdStr;
     use std::{num::NonZeroU32, sync::Arc};
     use uuid::Uuid;
 

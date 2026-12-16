@@ -13,8 +13,7 @@ use axum::{
 use entity_kind::Entity;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 pub fn router<S>(state: AppState) -> Router<S>

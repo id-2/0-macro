@@ -58,8 +58,7 @@ async fn member_sees_matching_channels_but_non_member_does_not(
 
     assert_eq!(ids(&member_results), [ROX_PLANNING, MACRO]);
     assert!(member_results.items.iter().all(|hit| {
-        hit.entity_type == SearchEntityType::Channels
-            && hit.name.contains("<rox_em>Macro</rox_em>")
+        hit.entity_type == SearchEntityType::Channels && hit.name.contains("<rox_em>Macro</rox_em>")
     }));
 
     let non_member_results = search_channel_names(

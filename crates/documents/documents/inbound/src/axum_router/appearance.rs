@@ -4,8 +4,8 @@ use crate::axum_router::DocumentRejection;
 use axum::{Json, extract::State};
 use documents_core::adapters::DocumentAdapters;
 use entity_kind::EntityAppearance;
-use rox_authorization_core::ports::RoxAuthorizationService;
 use permissions_types::share_permission::access_level::EditAccessLevel;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use {
     entity_access_core::ports::EntityAccessService,
     entity_access_inbound::axum_extractors::DocumentAccessExtractor,

@@ -9,8 +9,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use entity_access_core::ports::EntityAccessService;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
+use rox_user_id::user_id::RoxUserIdStr;
 use teams_core::model::TeamError;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
@@ -93,8 +93,7 @@ where
             RoxAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(parts, state)
                 .await?;
         let user = &authorization.authorization.user;
-        let Some(subscription_id) = state.service.is_user_premium(&user.rox_user_id).await?
-        else {
+        let Some(subscription_id) = state.service.is_user_premium(&user.rox_user_id).await? else {
             return Err(PremiumUserRejection::NotPremium);
         };
 

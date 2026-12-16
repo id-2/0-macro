@@ -1,6 +1,6 @@
 use axum::http::StatusCode;
-use rox_user_id::user_id::RoxUserIdStr;
 use rate_limit_core::models::RateLimitExceeded;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 
 use super::{picture_changed_metadata, throttle_result};

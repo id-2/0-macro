@@ -694,12 +694,9 @@ mod tests {
         );
         assert!(result.contains("https://static-file-service.rox.one/f125/medium.jpg 800w"));
         assert!(result.contains("https://static-file-service.rox.one/f126/large.jpg 1200w\""));
+        assert!(result.contains("src=\"https://static-file-service.rox.one/f127/picsum600.jpg\""));
         assert!(
-            result.contains("src=\"https://static-file-service.rox.one/f127/picsum600.jpg\"")
-        );
-        assert!(
-            result
-                .contains("srcset=\"https://static-file-service.rox.one/f128/picsum320.jpg 320w")
+            result.contains("srcset=\"https://static-file-service.rox.one/f128/picsum320.jpg 320w")
         );
         assert!(result.contains("https://static-file-service.rox.one/f129/picsum480.jpg 480w"));
         assert!(result.contains("https://static-file-service.rox.one/f127/picsum600.jpg 600w\""));
@@ -761,8 +758,7 @@ mod tests {
 
         // Check unusual formatting is normalized but descriptors preserved
         assert!(
-            result
-                .contains("srcset=\"https://static-file-service.rox.one/a1b2c3/img-1x.jpg 1x, ")
+            result.contains("srcset=\"https://static-file-service.rox.one/a1b2c3/img-1x.jpg 1x, ")
         );
         assert!(result.contains("https://static-file-service.rox.one/d4e5f6/img-2x.jpg 2x, "));
         assert!(result.contains("https://static-file-service.rox.one/j0k1l2/img-4x.jpg 4x\""));
@@ -818,8 +814,7 @@ mod tests {
             result.contains("src=\"https://static-file-service.rox.one/files/banner-12345.jpg\"")
         );
         assert!(
-            result
-                .contains("src=\"https://static-file-service.rox.one/files/profile-abcde.jpg\"")
+            result.contains("src=\"https://static-file-service.rox.one/files/profile-abcde.jpg\"")
         );
 
         // Check HTML structure is preserved
@@ -902,8 +897,7 @@ mod tests {
 
         // Check URL is rewritten with rox.one URL
         assert!(
-            result
-                .contains("src=\"https://static-file-service.rox.one/cache/image-uuid123.jpg\"")
+            result.contains("src=\"https://static-file-service.rox.one/cache/image-uuid123.jpg\"")
         );
 
         // Check other attributes are preserved
@@ -936,9 +930,8 @@ mod tests {
 
         // Check URL is rewritten despite whitespace with rox.one URL
         assert!(
-            result.contains(
-                "src=\"https://static-file-service.rox.one/whitespace-test/image.jpg\""
-            )
+            result
+                .contains("src=\"https://static-file-service.rox.one/whitespace-test/image.jpg\"")
         );
     }
 
@@ -961,9 +954,8 @@ mod tests {
 
         // Check URL is still rewritten with rox.one URL
         assert!(
-            result.contains(
-                "src=\"https://static-file-service.rox.one/malformed/image-abc123.jpg\""
-            )
+            result
+                .contains("src=\"https://static-file-service.rox.one/malformed/image-abc123.jpg\"")
         );
     }
 
@@ -1113,19 +1105,22 @@ mod tests {
         let result = rewrite_html_image_links(original_html, &url_map).unwrap();
 
         // Check all URLs are replaced with rox.one URLs
-        assert!(result.contains(
-            "src=\"https://static-file-service.rox.one/email/header-logo-e7d9f2.png\""
-        ));
-        assert!(result.contains(
-            "src=\"https://static-file-service.rox.one/email/hero-medium-d4e5f6.jpg\""
-        ));
+        assert!(
+            result.contains(
+                "src=\"https://static-file-service.rox.one/email/header-logo-e7d9f2.png\""
+            )
+        );
+        assert!(
+            result.contains(
+                "src=\"https://static-file-service.rox.one/email/hero-medium-d4e5f6.jpg\""
+            )
+        );
         assert!(result.contains(
             "srcset=\"https://static-file-service.rox.one/email/hero-small-a1b2c3.jpg 320w,"
         ));
         assert!(
-            result.contains(
-                "https://static-file-service.rox.one/email/hero-medium-d4e5f6.jpg 600w,"
-            )
+            result
+                .contains("https://static-file-service.rox.one/email/hero-medium-d4e5f6.jpg 600w,")
         );
         assert!(
             result.contains(
@@ -1133,12 +1128,13 @@ mod tests {
             )
         );
         assert!(
+            result
+                .contains("src=\"https://static-file-service.rox.one/email/product-1-j0k1l2.jpg\"")
+        );
+        assert!(
             result.contains(
-                "src=\"https://static-file-service.rox.one/email/product-1-j0k1l2.jpg\""
+                "src=\"https://static-file-service.rox.one/email/footer-logo-m3n4p5.png\""
             )
         );
-        assert!(result.contains(
-            "src=\"https://static-file-service.rox.one/email/footer-logo-m3n4p5.png\""
-        ));
     }
 }

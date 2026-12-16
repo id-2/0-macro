@@ -11,8 +11,8 @@ use std::{
 use chrono::{DateTime, Duration, Utc};
 use chrono_tz::Tz;
 use futures::{StreamExt as _, stream};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::{Instrument as _, field::Empty};
 use uuid::Uuid;
 

@@ -23,8 +23,7 @@ use {
     ::project_templates_core::application::ApplyResponse,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 pub fn router() -> Router<ApiContext> {

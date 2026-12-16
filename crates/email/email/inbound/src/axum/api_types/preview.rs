@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 use doppleganger::{Doppleganger, Mirror};
 use frecency_core::models::AggregateFrecency;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::PaginatedOpaqueCursor;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;

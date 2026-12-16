@@ -101,10 +101,7 @@ fn pairing(row: PairingRow) -> ExternalChatResult<Pairing> {
 
 #[async_trait]
 impl AccountRepository for PgWhatsAppRepository {
-    async fn owned_account(
-        &self,
-        user: &RoxUserIdStr<'_>,
-    ) -> ExternalChatResult<Option<Account>> {
+    async fn owned_account(&self, user: &RoxUserIdStr<'_>) -> ExternalChatResult<Option<Account>> {
         let user = user.as_ref();
         account_by_user_in(&self.pool, user).await
     }
@@ -205,11 +202,7 @@ impl AccountRepository for PgWhatsAppRepository {
         pairing(row)
     }
 
-    async fn pair_state(
-        &self,
-        user: &RoxUserIdStr<'_>,
-        id: Uuid,
-    ) -> ExternalChatResult<PairState> {
+    async fn pair_state(&self, user: &RoxUserIdStr<'_>, id: Uuid) -> ExternalChatResult<PairState> {
         let user = user.as_ref();
         let mut tx = self.pool.begin().await.map_err(failure)?;
         expire_pairings_in(&mut tx, Some(user), Some(id), None).await?;

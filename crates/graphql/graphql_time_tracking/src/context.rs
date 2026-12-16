@@ -82,8 +82,7 @@ pub(crate) trait TimeTrackingApi: Send + Sync {
         entry_id: Uuid,
         changes: TimeEntryChanges,
     ) -> ApiFuture<'_, LoggedTime>;
-    fn delete(&self, user: RoxUserIdStr<'static>, entry_id: Uuid)
-    -> ApiFuture<'_, TaskTimeTotal>;
+    fn delete(&self, user: RoxUserIdStr<'static>, entry_id: Uuid) -> ApiFuture<'_, TaskTimeTotal>;
     fn timer(&self, user: RoxUserIdStr<'static>) -> ApiFuture<'_, TimerState>;
     fn start(
         &self,
@@ -267,11 +266,7 @@ impl<S: TimeTrackingService + PlannedSessionService, A: TimeTrackingAuthorizer> 
         Box::pin(async move { Ok(self.service.update_entry(&user, entry_id, changes).await?) })
     }
 
-    fn delete(
-        &self,
-        user: RoxUserIdStr<'static>,
-        entry_id: Uuid,
-    ) -> ApiFuture<'_, TaskTimeTotal> {
+    fn delete(&self, user: RoxUserIdStr<'static>, entry_id: Uuid) -> ApiFuture<'_, TaskTimeTotal> {
         Box::pin(async move { Ok(self.service.delete_entry(&user, entry_id).await?) })
     }
 

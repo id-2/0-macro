@@ -2,11 +2,11 @@
 //! content index the search reaches, with email hits checked against the
 //! thread states the request asked for.
 
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use opensearch_types::OpenSearchEntityType;
 use opensearch_types::search::model::SearchHit;
 use opensearch_types::search::unified::UnifiedSearchArgs;
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_cursor_types::SearchCursorOption;
 
 use crate::email_search::{EmailSearchService, EmailSearchSource, ThreadStates};

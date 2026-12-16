@@ -19,9 +19,7 @@ fn session(starts_at: DateTime<Utc>, ends_at: DateTime<Utc>) -> PlannedSession {
     PlannedSession {
         id: Uuid::from_u128(7),
         task_id: "task".to_string(),
-        user_id: RoxUserIdStr::parse_from_str(PLANNER)
-            .unwrap()
-            .into_owned(),
+        user_id: RoxUserIdStr::parse_from_str(PLANNER).unwrap().into_owned(),
         starts_at,
         ends_at,
         minutes: u16::try_from((ends_at - starts_at).num_minutes()).unwrap(),

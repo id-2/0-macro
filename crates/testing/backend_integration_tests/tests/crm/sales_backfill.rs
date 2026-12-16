@@ -2,10 +2,10 @@
 
 use databases_types::{DatabaseId, TableId};
 use entity_access_outbound::PgAccessRepository;
+use properties_types::{EntityReference, EntityType, service::property_value::PropertyValue};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use properties_types::{EntityReference, EntityType, service::property_value::PropertyValue};
 use serde_json::json;
 use sqlx::PgPool;
 use std::sync::Arc;

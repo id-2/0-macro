@@ -103,8 +103,7 @@ impl<
         );
 
         if !truly_new.is_empty() {
-            let new_task_id_set: std::collections::HashSet<&RoxTaskId> =
-                truly_new.iter().collect();
+            let new_task_id_set: std::collections::HashSet<&RoxTaskId> = truly_new.iter().collect();
             let new_task_links: Vec<_> = resolved
                 .validated_task_ids
                 .iter()

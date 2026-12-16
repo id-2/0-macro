@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 
 use async_graphql::{EmptyMutation, EmptySubscription, Schema};
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::{
     DataType, PropertyOwner,
     service::{
@@ -12,6 +11,7 @@ use properties_types::{
         property_option::{PropertyOption, PropertyOptionValue},
     },
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::*;

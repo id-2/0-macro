@@ -10,8 +10,7 @@ use {
     entity_access_inbound::axum_extractors::AgentSessionAccessLevelExtractor,
 };
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::ActingUser,
+    rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 

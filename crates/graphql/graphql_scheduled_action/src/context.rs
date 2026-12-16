@@ -1,7 +1,7 @@
 use std::{future::Future, pin::Pin, sync::Arc};
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     scheduled_action_core::models::ScheduledAction,
     scheduled_action_core::ports::ScheduledActionReadService,

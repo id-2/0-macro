@@ -7,9 +7,9 @@ use chrono::{DateTime, Utc};
 use entity_access_core::models::{EntityAccessReceipt, MemberTeamRole};
 use entity_kind::{Entity, EntityType};
 use item_filters::ast::EntityFilterAst;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::NotifEvent;
 use notification_core::models::{NotificationState, UserNotificationRow};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

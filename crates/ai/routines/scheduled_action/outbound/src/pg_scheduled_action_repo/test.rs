@@ -5,10 +5,10 @@ mod user_cleanup;
 
 use chrono::{SubsecRound, Utc};
 use entity_registry_db_utils::OwnedEntityRegistrar;
+use model_owner::Owner;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use model_owner::Owner;
 use serde_json::json;
 use sqlx::PgPool;
 use {

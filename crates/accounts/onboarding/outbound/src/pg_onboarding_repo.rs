@@ -1,9 +1,9 @@
 //! Postgres implementation of [`OnboardingRepo`].
 
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use onboarding_core::models::{OnboardingRow, OnboardingStatus, PromptId};
 use onboarding_core::ports::{OnboardingRepo, Result};
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use std::str::FromStr;
 
@@ -83,11 +83,7 @@ impl OnboardingRepo for PgOnboardingRepo {
     }
 
     #[tracing::instrument(skip(self), err)]
-    async fn complete(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        skipped: bool,
-    ) -> Result<OnboardingRow> {
+    async fn complete(&self, user: &RoxUserIdStr<'static>, skipped: bool) -> Result<OnboardingRow> {
         let row = sqlx::query_as!(
             OnboardingDbRow,
             r#"
@@ -157,11 +153,7 @@ impl OnboardingRepo for PgOnboardingRepo {
     }
 
     #[tracing::instrument(skip(self), err)]
-    async fn dismiss_prompt(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        prompt: &PromptId,
-    ) -> Result<()> {
+    async fn dismiss_prompt(&self, user: &RoxUserIdStr<'static>, prompt: &PromptId) -> Result<()> {
         sqlx::query!(
             r#"
             INSERT INTO user_dismissed_prompt (user_id, prompt_id)

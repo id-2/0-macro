@@ -1,8 +1,7 @@
 use bot_id::BotId;
 use uuid::Uuid;
 use {
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
     rox_authorization_core::models::RoxAuthorization,
 };
 

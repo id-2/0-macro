@@ -185,8 +185,7 @@ impl DocxLiveCopy for ApiContext {
 
     #[tracing::instrument(skip_all, fields(document_id = %document_id, enabled))]
     async fn enabled(&self, document_id: &str) -> bool {
-        let enabled = match rox_db_client::document::get_basic_document(&self.db, document_id)
-            .await
+        let enabled = match rox_db_client::document::get_basic_document(&self.db, document_id).await
         {
             Ok(document) => self.docx_live.flag.enabled(&document.owner).await,
             Err(error) => {

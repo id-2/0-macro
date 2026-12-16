@@ -155,9 +155,7 @@ fn set_package_version(fixture: &Fixture, version: &str) {
 fn set_teammate_package(fixture: &Fixture, version: &str, muppet_api: &str) {
     std::fs::write(
         fixture.root.join("packages/teammate/package.json"),
-        format!(
-            r#"{{"name":"@rox-one/teammate","version":"{version}","muppetApi":{muppet_api}}}"#
-        ),
+        format!(r#"{{"name":"@rox-one/teammate","version":"{version}","muppetApi":{muppet_api}}}"#),
     )
     .expect("teammate package");
 }
@@ -322,10 +320,7 @@ fn the_contract_is_the_template_dependencies_and_muppet_api() {
     // The package version is not part of it.
     set_package_version(&fixture, "0.3.0");
     assert_eq!(planned_contract(&fixture), first);
-    set_template_dependencies(
-        &fixture,
-        r#"{"@rox-one/teammate":"workspace:*","zod":"4"}"#,
-    );
+    set_template_dependencies(&fixture, r#"{"@rox-one/teammate":"workspace:*","zod":"4"}"#);
     let dependencies = planned_contract(&fixture);
     assert_ne!(dependencies, first);
     set_teammate_package(&fixture, "0.3.0", "6");

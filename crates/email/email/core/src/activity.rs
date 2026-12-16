@@ -54,25 +54,24 @@ impl ActivitySource for EmailTopicEvent {
     fn ingest(&self, event_id: Uuid) -> Ingest {
         let now = || event_time(event_id);
         // A thread mutation counts only when a user did it directly.
-        let user_edit = |actor: &Option<RoxUserIdStr<'static>>,
-                         origin: &EmailEventOrigin,
-                         thread_id: Uuid| {
-            match (actor, origin) {
-                (Some(actor), EmailEventOrigin::UserAction) => {
-                    Ingest::Insert(vec![Activity::common(
-                        event_id,
-                        0,
-                        Actor::new_from_user(actor.clone()),
-                        None,
-                        EntityType::EmailThread,
-                        thread_id.to_string(),
-                        CommonAction::Edited,
-                        now(),
-                    )])
+        let user_edit =
+            |actor: &Option<RoxUserIdStr<'static>>, origin: &EmailEventOrigin, thread_id: Uuid| {
+                match (actor, origin) {
+                    (Some(actor), EmailEventOrigin::UserAction) => {
+                        Ingest::Insert(vec![Activity::common(
+                            event_id,
+                            0,
+                            Actor::new_from_user(actor.clone()),
+                            None,
+                            EntityType::EmailThread,
+                            thread_id.to_string(),
+                            CommonAction::Edited,
+                            now(),
+                        )])
+                    }
+                    _ => Ingest::Ignore,
                 }
-                _ => Ingest::Ignore,
-            }
-        };
+            };
 
         match self {
             // Sent counts only when the user sent from Macro; a send synced

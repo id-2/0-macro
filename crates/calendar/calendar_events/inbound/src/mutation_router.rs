@@ -22,9 +22,8 @@ use {
     rox_authorization_core::models::CredentialAttribution,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal, rox_authorization_inbound::is_agent_run,
-    rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::is_agent_run, rox_authorization_inbound::is_program_run,
 };
 
 use calendar_events_core::{
@@ -32,7 +31,7 @@ use calendar_events_core::{
     copies::{CopyChange, CopyRefusal},
     join_requests::CalendarJoinRequest,
     meeting_links::{
-        RoxCallEventError, MeetingLinkError, create_event_with_macro_call,
+        MeetingLinkError, RoxCallEventError, create_event_with_macro_call,
         update_event_with_macro_call,
     },
     models::{
@@ -80,9 +79,7 @@ impl<S, L, Auth> CalendarMutationRouterState<S, L, Auth> {
     }
 }
 
-impl<S, L, Auth> FromRef<CalendarMutationRouterState<S, L, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<S, L, Auth> FromRef<CalendarMutationRouterState<S, L, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &CalendarMutationRouterState<S, L, Auth>) -> Self {
         state.authorization_state.clone()
     }

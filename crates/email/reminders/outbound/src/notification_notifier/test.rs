@@ -1,10 +1,10 @@
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, TimeZone, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::request::NotificationResult;
 use notification_core::service::SendNotificationError;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use uuid::Uuid;
 use {notification_core::models::Notification, notification_core::models::SendNotificationRequest};

@@ -12,9 +12,9 @@
 mod test;
 
 use ai_usage_core::UsageChange;
-use rox_user_id::user_id::RoxUserIdStr;
 use opentelemetry::propagation::{Extractor, Injector};
 use opentelemetry::trace::TraceContextExt as _;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use std::collections::HashMap;

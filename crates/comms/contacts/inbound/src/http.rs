@@ -9,27 +9,26 @@ use contacts_core::models::list::ContactList;
 use contacts_core::models::page::{ContactCursor, ContactPageSize};
 use contacts_core::models::people::{PeopleSearchLimit, PeopleSearchQuery, PersonMatch};
 use contacts_core::ports::{ContactListMembersService, ContactsService, PeopleSearchService};
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::Base64Str;
 use rate_limit_core::models::RateLimitOk;
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
 use tracing::instrument;
 use utoipa::{OpenApi, ToSchema};
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
-};
-use {
     rate_limit_core::RateLimitConfig, rate_limit_core::RateLimitKey,
     rate_limit_core::RateLimitResult, rate_limit_core::RateLimitService,
 };
 use {rate_limit_inbound::RateLimitExtractable, rate_limit_inbound::rate_limit_middleware};
+use {
+    rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
+};
 
 /// Response body for GET /contacts.
 #[derive(Deserialize, Serialize, Debug, ToSchema)]

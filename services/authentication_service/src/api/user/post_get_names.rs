@@ -6,8 +6,7 @@ use axum::{
 };
 use rox_db_client::user::get_user_name::get_user_names;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::UserOrInternal,
 };
 

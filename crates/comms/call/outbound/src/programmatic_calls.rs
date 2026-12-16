@@ -25,6 +25,3 @@ impl<F: FeatureFlags + Send + Sync + 'static> ProgrammaticCallGate for FlaggedPr
         }
     }
 }
-
-#[cfg(test)]
-mod test;

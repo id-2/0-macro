@@ -150,7 +150,9 @@ impl<'a> Rollout<'a> {
             .fetch_all(conn)
             .await?;
             if rows.len() > MAX_IMPACT_EDITIONS as usize
-                || rows.first().is_some_and(|(version, at, _)| *version > 1 && *at >= cutoff)
+                || rows
+                    .first()
+                    .is_some_and(|(version, at, _)| *version > 1 && *at >= cutoff)
             {
                 return Err(ChangeError::Invalid);
             }
@@ -179,7 +181,10 @@ impl<'a> Rollout<'a> {
             .map(|edition| {
                 PIN_PERIODS.map(|period| {
                     let (old, _) = windows::selected(&history, edition.at, period, now);
-                    Cutover { old, at: end(old, period) }
+                    Cutover {
+                        old,
+                        at: end(old, period),
+                    }
                 })
             })
             .collect();
@@ -229,7 +234,10 @@ impl<'a> Rollout<'a> {
         {
             return None;
         }
-        let legacy = self.legacy.as_ref().filter(|_| created_at < self.history[0].at);
+        let legacy = self
+            .legacy
+            .as_ref()
+            .filter(|_| created_at < self.history[0].at);
         let initial = windows::edition_at(&self.history, created_at);
         let [day, minute, week, month] = self.cutovers[initial];
         if at < legacy.map_or(day.at, |legacy| legacy.first_day) {
@@ -486,22 +494,22 @@ impl Impact {
                             // Limits compete only within a field, so named
                             // bindings need no Cartesian product of contexts.
                             let failure = conflict(&who, model, ctx, at, None).or_else(|| {
-                                    bindings.iter().find_map(|&(scope, id)| {
-                                        let mut selected = ctx;
-                                        match scope {
-                                            Scope::Key => selected.key_id = Some(id),
-                                            Scope::Profile if internal => who.user_id = Some(id),
-                                            Scope::Team | Scope::Workspace if internal => {
-                                                selected.team_id = Some(id);
-                                                selected.workspace_id = Some(id);
-                                            }
-                                            _ => return None,
+                                bindings.iter().find_map(|&(scope, id)| {
+                                    let mut selected = ctx;
+                                    match scope {
+                                        Scope::Key => selected.key_id = Some(id),
+                                        Scope::Profile if internal => who.user_id = Some(id),
+                                        Scope::Team | Scope::Workspace if internal => {
+                                            selected.team_id = Some(id);
+                                            selected.workspace_id = Some(id);
                                         }
-                                        let result = conflict(&who, model, selected, at, Some(scope));
-                                        who.user_id = Some(generic);
-                                        result
-                                    })
-                                });
+                                        _ => return None,
+                                    }
+                                    let result = conflict(&who, model, selected, at, Some(scope));
+                                    who.user_id = Some(generic);
+                                    result
+                                })
+                            });
                             if let Some((version, conflict)) = failure {
                                 let mut example = json!({
                                     "account_id": null, "plan_tier": tier, "channel": channel,

@@ -1,14 +1,14 @@
 //! Integration tests for PropertiesPgRepo using sqlx and real migrations.
 
 use super::properties_pg_repo::PropertiesPgRepo;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::model::{EditReceipt, EntityPropertyMutationSnapshot, canonical_entity_type};
 use properties_core::ports::{MockNotificationService, MockPermissionService, PropertiesRepo};
 use properties_core::service::PropertiesService;
 use properties_core::service_impl::PropertiesServiceImpl;
 use properties_types::EntityType;
 use properties_types::service::property_value::PropertyValue;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Pool, Postgres};
 use std::sync::Arc;
 use system_properties_core::model::SystemPropertyKey;

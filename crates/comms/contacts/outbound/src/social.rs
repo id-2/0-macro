@@ -579,8 +579,7 @@ impl SocialStore for PgSocialStore {
 
             match row {
                 Some(row) => {
-                    let owner_kind_str: String =
-                        row.try_get("owner_kind").map_err(map_sqlx_err)?;
+                    let owner_kind_str: String = row.try_get("owner_kind").map_err(map_sqlx_err)?;
                     let policy_str: String =
                         row.try_get("subscription_policy").map_err(map_sqlx_err)?;
                     Ok(Some(PublishedChannelInfo {
@@ -689,10 +688,7 @@ impl SocialStore for PgSocialStore {
         })
     }
 
-    fn upsert_dm_thread<'a>(
-        &'a self,
-        thread: DmThreadRecord,
-    ) -> SocialFuture<'a, DmThreadRecord> {
+    fn upsert_dm_thread<'a>(&'a self, thread: DmThreadRecord) -> SocialFuture<'a, DmThreadRecord> {
         Box::pin(async move {
             let mut guard = self
                 .dm_cache
@@ -723,10 +719,7 @@ impl SocialStore for PgSocialStore {
         })
     }
 
-    fn list_dm_messages<'a>(
-        &'a self,
-        thread_id: Uuid,
-    ) -> SocialFuture<'a, Vec<DmMessageRecord>> {
+    fn list_dm_messages<'a>(&'a self, thread_id: Uuid) -> SocialFuture<'a, Vec<DmMessageRecord>> {
         Box::pin(async move {
             let guard = self
                 .dm_cache

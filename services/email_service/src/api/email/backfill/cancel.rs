@@ -13,8 +13,7 @@ use {
     email_core::backfill_jobs::BackfillCancelError, email_core::backfill_jobs::BackfillJobAccess,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, ToSchema)]

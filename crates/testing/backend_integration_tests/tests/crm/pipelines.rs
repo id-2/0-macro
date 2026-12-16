@@ -16,10 +16,10 @@ use crm_outbound::pipelines::PgPipelineRepo;
 use databases_core::models::DatabaseError;
 use databases_types::*;
 use entity_access_outbound::PgAccessRepository;
+use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use serde_json::json;
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -865,17 +865,15 @@ async fn http_creation_listing_schema_and_records_use_pipeline_access(pool: PgPo
         router(PipelineRouterState {
             service: Arc::new(service),
             access,
-            authorization: RoxAuthorizationState::new(Arc::new(
-                RoxAuthorizationServiceImpl::new(
-                    Token,
-                    InternalAuthConfig {
-                        api_key: "test-only".into(),
-                        default_user_id: None,
-                    },
-                    NoBotAuthorizer,
-                    NoUserApiKeyAuthorizer,
-                ),
-            )),
+            authorization: RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+                Token,
+                InternalAuthConfig {
+                    api_key: "test-only".into(),
+                    default_user_id: None,
+                },
+                NoBotAuthorizer,
+                NoUserApiKeyAuthorizer,
+            ))),
         }),
     );
     let created = app

@@ -63,12 +63,10 @@ async fn cleanup_reporting(db: &PgPool, accounts: &[Uuid]) {
     // Scope to the test accounts (including ended intervals): the previous
     // global delete of current rows could touch other tests' seats.
     for account in accounts {
-        let _ = sqlx::query(
-            "DELETE FROM owner_team_membership_history WHERE account_id = $1",
-        )
-        .bind(*account)
-        .execute(db)
-        .await;
+        let _ = sqlx::query("DELETE FROM owner_team_membership_history WHERE account_id = $1")
+            .bind(*account)
+            .execute(db)
+            .await;
     }
     for account in accounts {
         let _ = sqlx::query("DELETE FROM account_closure WHERE account_id = $1")
@@ -139,20 +137,23 @@ async fn funnel_stage_repeat_does_not_create_new_registration() {
     .unwrap();
     assert_eq!(redelivered.event_count, 2);
 
-    let rows: i64 = sqlx::query(
-        "SELECT COUNT(*) AS n FROM owner_reporting_events WHERE account_id = $1",
-    )
-    .bind(account)
-    .fetch_one(&db)
-    .await
-    .unwrap()
-    .try_get("n")
-    .unwrap();
+    let rows: i64 =
+        sqlx::query("SELECT COUNT(*) AS n FROM owner_reporting_events WHERE account_id = $1")
+            .bind(account)
+            .fetch_one(&db)
+            .await
+            .unwrap()
+            .try_get("n")
+            .unwrap();
     assert_eq!(rows, 2);
 
-    let summary = funnel_summary(&db, now - chrono::Duration::days(1), now + chrono::Duration::days(1))
-        .await
-        .unwrap();
+    let summary = funnel_summary(
+        &db,
+        now - chrono::Duration::days(1),
+        now + chrono::Duration::days(1),
+    )
+    .await
+    .unwrap();
     let confirmed = summary
         .iter()
         .find(|s| s.stage == STAGE_EMAIL_CONFIRMED)
@@ -181,7 +182,13 @@ async fn late_delivery_moves_periods_without_double_counting() {
     };
     assert!(record_signin_event(&db, &input).await.unwrap());
 
-    let in_day_one = || signin_stats(&db, day_one - chrono::Duration::hours(12), day_one + chrono::Duration::hours(12));
+    let in_day_one = || {
+        signin_stats(
+            &db,
+            day_one - chrono::Duration::hours(12),
+            day_one + chrono::Duration::hours(12),
+        )
+    };
     assert_eq!(in_day_one().await.unwrap().successes, 1);
 
     // Same delivery arrives late with the corrected event time: the fact
@@ -241,7 +248,12 @@ async fn session_refresh_is_never_a_login() {
         .unwrap();
     }
     // Refresh / service-call / re-auth kinds are not part of the vocabulary.
-    for bogus in ["signin.refresh", "session.refresh", "service.call", "reauth"] {
+    for bogus in [
+        "signin.refresh",
+        "session.refresh",
+        "service.call",
+        "reauth",
+    ] {
         assert!(
             record_signin_event(
                 &db,
@@ -322,7 +334,9 @@ async fn dau_wau_mau_dedup_profiles_devices_and_calendar_days() {
 
     let dec9 = active_counts(&db, before).await.unwrap();
     assert_eq!(dec9.dau, 1);
-    let dec10 = active_counts(&db, after + chrono::Duration::hours(1)).await.unwrap();
+    let dec10 = active_counts(&db, after + chrono::Duration::hours(1))
+        .await
+        .unwrap();
     assert_eq!(dec10.dau, 2);
     assert_eq!(dec10.wau, 2);
     assert_eq!(dec10.mau, 2);
@@ -589,7 +603,10 @@ async fn export_neutralizes_formulas_masks_ids_and_drops_secrets() {
     ]);
     let clean = sanitize_properties(FUNNEL_PROPERTY_KEYS, &dirty);
     assert_eq!(clean.get("channel").map(String::as_str), Some("built_in"));
-    assert_eq!(clean.get("plan_tier").map(String::as_str), Some("rox_pilot"));
+    assert_eq!(
+        clean.get("plan_tier").map(String::as_str),
+        Some("rox_pilot")
+    );
     for key in clean.keys() {
         assert!(
             !key.contains("token") && !key.contains("prompt") && !key.contains("email"),
@@ -642,15 +659,14 @@ async fn export_neutralizes_formulas_masks_ids_and_drops_secrets() {
     )
     .await
     .unwrap();
-    let audit_rows: i64 = sqlx::query(
-        "SELECT COUNT(*) AS n FROM owner_reporting_export_audit WHERE id = $1",
-    )
-    .bind(audit_id)
-    .fetch_one(&db)
-    .await
-    .unwrap()
-    .try_get("n")
-    .unwrap();
+    let audit_rows: i64 =
+        sqlx::query("SELECT COUNT(*) AS n FROM owner_reporting_export_audit WHERE id = $1")
+            .bind(audit_id)
+            .fetch_one(&db)
+            .await
+            .unwrap()
+            .try_get("n")
+            .unwrap();
     assert_eq!(audit_rows, 1);
 
     cleanup_reporting(&db, &[account]).await;
@@ -785,15 +801,14 @@ async fn erasure_boundary_drops_personal_link_but_keeps_anonymized_cost_once() {
     assert_eq!(summary.unique_people, 0);
 
     // The funnel row keeps no personal progress after erasure.
-    let people: i64 = sqlx::query(
-        "SELECT COUNT(*) AS n FROM owner_reporting_events WHERE account_id = $1",
-    )
-    .bind(account)
-    .fetch_one(&db)
-    .await
-    .unwrap()
-    .try_get("n")
-    .unwrap();
+    let people: i64 =
+        sqlx::query("SELECT COUNT(*) AS n FROM owner_reporting_events WHERE account_id = $1")
+            .bind(account)
+            .fetch_one(&db)
+            .await
+            .unwrap()
+            .try_get("n")
+            .unwrap();
     assert_eq!(people, 0);
 
     cleanup_reporting(&db, &[account]).await;

@@ -169,11 +169,7 @@ pub fn transform_aws_url_for_internal_fetch(url: &str) -> String {
         .or_else(|| LocalAwsUrl::new().map(|url| url.as_ref().to_owned()));
     if let Some(endpoint) = endpoint {
         let public_url = LocalAwsPublicUrl::new();
-        return transform_internal_url(
-            url,
-            &endpoint,
-            public_url.as_ref().map(|url| url.as_ref()),
-        );
+        return transform_internal_url(url, &endpoint, public_url.as_ref().map(|url| url.as_ref()));
     }
     url.to_string()
 }

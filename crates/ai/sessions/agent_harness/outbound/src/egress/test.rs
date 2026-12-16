@@ -364,10 +364,7 @@ fn the_egress_environment_does_not_print_its_secrets() {
         .collect();
     assert_eq!(
         environment,
-        [
-            "ROX_EGRESS_URL".to_owned(),
-            "ROX_SESSION_TOKEN".to_owned()
-        ]
+        ["ROX_EGRESS_URL".to_owned(), "ROX_SESSION_TOKEN".to_owned()]
     );
 }
 

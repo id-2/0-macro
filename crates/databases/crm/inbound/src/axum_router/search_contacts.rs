@@ -1,7 +1,7 @@
 use super::CrmHttpError;
 use axum::{Json, extract::Query, extract::State};
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 use {
@@ -49,12 +49,7 @@ pub struct SearchContactsResponse {
     ),
 )]
 #[tracing::instrument(skip_all, err)]
-pub async fn handler<
-    C: CrmService,
-    St,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn handler<C: CrmService, St, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     access: RoxUserTeamExtractorV2<MemberTeamRole, Eas, Auth>,
     State(state): State<CrmRouterState<C, St, Eas, Auth>>,
     Query(params): Query<SearchContactsParams>,

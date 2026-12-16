@@ -12,8 +12,7 @@ use serde::Deserialize;
 use shared_types::response::{EmptyResponse, ErrorResponse};
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use crate::api::context::{ApiContext, AuthorizationService};

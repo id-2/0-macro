@@ -28,8 +28,8 @@ use crate::{
     outbound::email_code_signup::EmailCodeSignupEffects,
     service::{
         owner_reporting::{
-            self, FunnelStageInput, SigninInput, STAGE_EMAIL_CONFIRMED, STAGE_SIGNUP_STARTED,
-            SIGNIN_ATTEMPT, SIGNIN_REFUSED, SIGNIN_SUCCESS,
+            self, FunnelStageInput, SIGNIN_ATTEMPT, SIGNIN_REFUSED, SIGNIN_SUCCESS,
+            STAGE_EMAIL_CONFIRMED, STAGE_SIGNUP_STARTED, SigninInput,
         },
         user::email_code_signup::{
             EmailCodeLogin, created_by_email_code, finish_email_code_signup,
@@ -256,7 +256,10 @@ pub async fn handler(
             return Err((StatusCode::UNAUTHORIZED, "no passwordless login found").into_response());
         }
         Ok(PasswordlessCodeCheck::Wrong) => {
-            owner_reporting::capture_signin(&ctx.db, attempt_event(Some("invalid_code".to_owned())));
+            owner_reporting::capture_signin(
+                &ctx.db,
+                attempt_event(Some("invalid_code".to_owned())),
+            );
             return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
         }
         Err(e) => {
@@ -504,12 +507,8 @@ pub async fn handler(
     let mut redirect_uri = passwordless_response.state.redirect_uri.clone();
     match url::Url::parse(&redirect_uri) {
         Ok(mut url) => {
-            append_signed_up_param_if_new_user(
-                &ctx.rox_cache_client,
-                &normalized_email,
-                &mut url,
-            )
-            .await;
+            append_signed_up_param_if_new_user(&ctx.rox_cache_client, &normalized_email, &mut url)
+                .await;
             redirect_uri = url.to_string();
         }
         Err(e) => {
@@ -524,8 +523,8 @@ pub async fn handler(
 mod tests {
     use super::*;
     use rox_auth::constant::{
-        ROX_ACCESS_TOKEN_COOKIE, ROX_REFRESH_TOKEN_COOKIE, ROX_HOST_ACCESS_TOKEN_COOKIE,
-        ROX_HOST_REFRESH_TOKEN_COOKIE, ROX_REGISTRATION_SESSION_COOKIE,
+        ROX_ACCESS_TOKEN_COOKIE, ROX_HOST_ACCESS_TOKEN_COOKIE, ROX_HOST_REFRESH_TOKEN_COOKIE,
+        ROX_REFRESH_TOKEN_COOKIE, ROX_REGISTRATION_SESSION_COOKIE,
     };
 
     #[test]
@@ -576,9 +575,10 @@ mod tests {
             "working host-only access/refresh cookies must NOT be issued before passkey"
         );
         // Any legacy domain cookie entries are strictly Max-Age=0 clearing cookies with empty value.
-        for c in cookies.iter().filter(|c| {
-            c.name() == ROX_ACCESS_TOKEN_COOKIE || c.name() == ROX_REFRESH_TOKEN_COOKIE
-        }) {
+        for c in cookies
+            .iter()
+            .filter(|c| c.name() == ROX_ACCESS_TOKEN_COOKIE || c.name() == ROX_REFRESH_TOKEN_COOKIE)
+        {
             assert_eq!(c.value(), "");
             assert_eq!(c.max_age(), Some(time::Duration::ZERO));
         }

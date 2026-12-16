@@ -70,10 +70,7 @@ pub type EmailSvc = EmailServiceImpl<
     entity_access_management_core::service::EntityAccessManagementServiceImpl<
         entity_access_management_outbound::PgRepository,
     >,
-    RoxEventBrokerService<
-        KafkaEventPublisher,
-        rox_event_broker_outbound::spawner::TrackedSpawner,
-    >,
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::TrackedSpawner>,
 >;
 
 pub struct Queues {

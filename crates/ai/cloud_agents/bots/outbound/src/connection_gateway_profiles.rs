@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use connection_gateway_client::ConnectionGatewayClient;
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::{Report, compat::IntoRootcause};
+use rox_user_id::user_id::RoxUserIdStr;
 
 use bots_core::{models::BotOwnerProfile, ports::BotProfilePublisher};
 

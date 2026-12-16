@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::ResultExt;
+use rox_user_id::user_id::RoxUserIdStr;
 use service_urls::AppServiceUrl;
 use uuid::Uuid;
 use {

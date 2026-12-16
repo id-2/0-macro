@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 
 use entity_kind::EntityType;
-use rox_event_broker_core::RoxEventBroker;
 use model_notifications::TeamMemberJoinedMetadata;
 use notification_core::{
     models::SendNotificationRequestBuilder, service::NotificationIngress, trace_context,
 };
 use roles_and_permissions_core::port::UserRolesAndPermissionsService;
 use rootcause::{Report, prelude::ResultExt as _};
+use rox_event_broker_core::RoxEventBroker;
 use tracing::Instrument as _;
 
 use crate::{
@@ -105,7 +105,9 @@ where
                 }
             } else if chrono::Utc::now() - claimed.created_at > chrono::Duration::days(1) {
                 self.team_repository.park_unconfirmed(&claimed).await?;
-                tracing::warn!("parked an unconfirmed team join notification without a recovery handoff");
+                tracing::warn!(
+                    "parked an unconfirmed team join notification without a recovery handoff"
+                );
             }
             return Ok(());
         }

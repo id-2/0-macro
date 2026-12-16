@@ -41,10 +41,10 @@ fn a_retired_default_model_opens_on_its_replacement() {
     assert_eq!(FREE_MODEL, "google/gemini-4-hydrogen");
 }
 
-use rox_user_id::user_id::RoxUserIdStr;
 use roles_and_permissions_core::model::{
     ProductTier, RoleId, SubscriptionStatus, UserRolesAndPermissionsError,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashSet;
 
 #[derive(Clone)]

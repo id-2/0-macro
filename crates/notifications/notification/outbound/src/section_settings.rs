@@ -3,12 +3,12 @@
 use crate::channel_settings::{event_types, parse_kinds};
 use chrono::{DateTime, Utc};
 use cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::section_settings::{
     ChannelSection, SectionMute, SectionNotificationSettings, SectionNotificationSettingsChange,
     SectionNotificationSettingsRepository, SectionSettingsWriteError,
 };
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;

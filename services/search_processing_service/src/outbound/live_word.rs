@@ -3,8 +3,8 @@
 
 use anyhow::Context;
 use documents_core::word_blocks::LiveWordBlocks;
-use rox_auth::credential::INTERNAL_API_KEY_HEADER;
 use reqwest::StatusCode;
+use rox_auth::credential::INTERNAL_API_KEY_HEADER;
 
 /// Identifies the reads in DSS logs.
 const USER_AGENT: &str = "search_processing_service";

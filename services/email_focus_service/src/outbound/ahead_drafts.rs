@@ -6,10 +6,10 @@
 
 use feature_flags_core::FeatureFlags;
 use feature_flags_outbound::posthog_local::PostHogLocalFeatureFlags;
-use rox_authorization_inbound::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::{Client, Url, header::HeaderValue};
 use rootcause::Report;
+use rox_authorization_inbound::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};

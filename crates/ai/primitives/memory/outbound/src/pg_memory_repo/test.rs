@@ -1,7 +1,7 @@
 use super::PgMemoryRepo;
+use memory_core::{MemoryError, MemoryRepo};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use memory_core::{MemoryError, MemoryRepo};
 use sqlx::{Pool, Postgres};
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

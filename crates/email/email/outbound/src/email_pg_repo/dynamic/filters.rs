@@ -1138,9 +1138,7 @@ fn viewer_links_within(links: &[Uuid]) -> SqlFragment {
         "ANY(ARRAY(SELECT x FROM (SELECT el.id FROM email_links el WHERE el.rox_id = ",
     );
     f.extend(SqlFragment::bind_viewer());
-    f.push_raw(
-        " UNION ALL SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = ",
-    );
+    f.push_raw(" UNION ALL SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = ");
     f.extend(SqlFragment::bind_viewer());
     f.push_raw(") AS own(x) WHERE x = ANY(");
     f.extend(SqlFragment::bind_uuid_array(links.to_vec()));
@@ -1153,9 +1151,7 @@ fn viewer_links_within(links: &[Uuid]) -> SqlFragment {
 fn viewer_links() -> SqlFragment {
     let mut f = SqlFragment::raw("ANY(ARRAY(SELECT el.id FROM email_links el WHERE el.rox_id = ");
     f.extend(SqlFragment::bind_viewer());
-    f.push_raw(
-        " UNION ALL SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = ",
-    );
+    f.push_raw(" UNION ALL SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = ");
     f.extend(SqlFragment::bind_viewer());
     f.push_raw("))");
     f

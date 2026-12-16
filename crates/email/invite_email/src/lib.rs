@@ -17,12 +17,12 @@ pub use colleague_joined::ColleagueJoinedMacro;
 
 use askama::Template;
 use entity_kind::Entity;
+use mention_utils::parse::{ParsedXmlText, PlainTextFormatter, XmlFormatter};
 use rox_env::Environment;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::email::EmailStr;
 use rox_user_id::email::ReadEmailParts;
 use rox_user_id::user_id::RoxUserIdStr;
-use mention_utils::parse::{ParsedXmlText, PlainTextFormatter, XmlFormatter};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use url::Url;

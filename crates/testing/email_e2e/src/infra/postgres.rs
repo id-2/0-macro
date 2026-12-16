@@ -7,8 +7,8 @@
 
 use std::time::Duration;
 
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rootcause::prelude::*;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sha2::{Digest, Sha256};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};

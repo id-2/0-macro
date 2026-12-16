@@ -1,10 +1,10 @@
 use std::{collections::VecDeque, sync::Mutex as StdMutex, time::Duration};
 
 use chrono::{DateTime, TimeZone, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use pagination_types::{Base64Str, Cursor, CursorWithValAndFilter, Paginated, PaginatedCursor};
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_types::document::SoupDocument;
 use uuid::Uuid;
 use {email_core::models::PreviewView, email_core::models::PreviewViewStandardLabel};

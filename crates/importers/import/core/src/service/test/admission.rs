@@ -201,11 +201,7 @@ impl ImportRepo for Repo {
         run.error = error.map(str::to_string);
         Ok(true)
     }
-    async fn get(
-        &self,
-        caller: &RoxUserIdStr<'static>,
-        id: Uuid,
-    ) -> Result<Option<ImportEntity>> {
+    async fn get(&self, caller: &RoxUserIdStr<'static>, id: Uuid) -> Result<Option<ImportEntity>> {
         Ok(self
             .0
             .lock()
@@ -381,10 +377,7 @@ impl McpConnectionsService for NoConnector {
     type Server = ();
     type Tools = Tools;
 
-    async fn connections(
-        &self,
-        _: &RoxUserIdStr<'static>,
-    ) -> ConnectorResult<McpConnections<()>> {
+    async fn connections(&self, _: &RoxUserIdStr<'static>) -> ConnectorResult<McpConnections<()>> {
         panic!("unexpected connection lookup")
     }
 

@@ -1534,7 +1534,9 @@ async fn archived_team_revokes_computer_and_shared_harness_access(pool: PgPool) 
             .is_empty()
     );
     assert_eq!(
-        repo.harness_access(shared, user(TEAMMATE_ID)).await.unwrap(),
+        repo.harness_access(shared, user(TEAMMATE_ID))
+            .await
+            .unwrap(),
         HarnessAccess::Owner
     );
 

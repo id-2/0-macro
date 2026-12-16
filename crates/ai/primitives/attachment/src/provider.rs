@@ -2,8 +2,8 @@
 //! [`AttachmentService`] by [`EntityType`].
 
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use non_empty::NonEmpty;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::{AttachmentContent, AttachmentService, Attachments, ResolutionError};
 

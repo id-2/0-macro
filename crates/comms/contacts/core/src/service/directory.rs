@@ -7,8 +7,8 @@ use crate::{
     },
     ports::{ContactDirectory, ContactListReader, ContactNameReader, ContactsPageService},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashMap, sync::Arc};
 
 /// Enriches authorized directory reads with the viewer's names and lists.

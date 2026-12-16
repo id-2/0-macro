@@ -1,7 +1,6 @@
 //! Agent access persistence. Grant, approval, request, audit and outbox changes
 //! commit in one transaction; values never cross this adapter.
 use super::*;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use passwords_core::agent::{
     AgentAccessRow, AgentAction, Attribution, StoredRequest, StoredRequestStatus,
     ports::{
@@ -10,6 +9,7 @@ use passwords_core::agent::{
         PendingRequest, RequestOutcome,
     },
 };
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgConnection;
 
 const UNDELIVERED_BATCH: i64 = 100;

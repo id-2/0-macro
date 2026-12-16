@@ -1,6 +1,6 @@
 use bot_id::BotId;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::{

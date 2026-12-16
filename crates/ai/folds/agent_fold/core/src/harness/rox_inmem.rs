@@ -15,7 +15,7 @@ use agent_client_protocol::schema::v1::Meta;
 use lazy_regex::regex_is_match;
 use serde::Deserialize;
 
-use super::{HarnessReader, ToolFrame, generic, has_namespace, rox_tools, namespaced, raw};
+use super::{HarnessReader, ToolFrame, generic, has_namespace, namespaced, raw, rox_tools};
 use crate::model::ToolName;
 
 /// The `_meta` namespace `agent_inmem` writes under.

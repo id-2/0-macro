@@ -26,8 +26,8 @@ use crate::{
 use anyhow::Context;
 use config::{Config, Environment};
 use lexical_client::LexicalClient;
-use rox_entrypoint::RoxEntrypoint;
 use opensearch_client::OpensearchClient;
+use rox_entrypoint::RoxEntrypoint;
 #[cfg(all(feature = "pdf", not(feature = "no_pdf")))]
 use rust_embed::RustEmbed;
 use sqlx::PgPool;

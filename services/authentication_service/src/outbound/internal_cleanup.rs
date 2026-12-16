@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
+use rootcause::{Report, prelude::ResultExt};
 use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::{Report, prelude::ResultExt};
 
 /// Asks one service to make or delete what it holds for a user.
 #[derive(Clone)]

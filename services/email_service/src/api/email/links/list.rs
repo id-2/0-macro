@@ -7,8 +7,7 @@ use email_types::api;
 use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use strum_macros::AsRefStr;

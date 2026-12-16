@@ -14,12 +14,12 @@ use favorites_core::models::FavoriteFilter;
 use favorites_core::ports::FavoritesRepo;
 use favorites_outbound::pg_favorites_repo::PgFavoritesRepo;
 use item_filters::ast::email::AttachmentKind;
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use properties_outbound::property_definition_queries::get_caller_tag_definitions_with_options;
 use properties_types::service::tag_sets::CallerTagSets;
 use readonly_pool::ReadOnlyPool;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use uuid::Uuid;
 
 use search_service_core::email_search::{
@@ -196,10 +196,7 @@ impl EmailSearchSource for EmailSearchPgSource {
             .collect())
     }
 
-    async fn tag_options(
-        &self,
-        user: &RoxUserId<Lowercase<'_>>,
-    ) -> Result<Vec<TagOption>, Report> {
+    async fn tag_options(&self, user: &RoxUserId<Lowercase<'_>>) -> Result<Vec<TagOption>, Report> {
         caller_tag_options(&self.db, user).await
     }
 

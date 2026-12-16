@@ -13,8 +13,8 @@ use std::{future::Future, num::NonZeroUsize, time::Duration};
 
 use agent_mail_events::AgentMailTopicEvent;
 use broadcast::{BroadcastManager, BroadcastSubscription, GlobalSpawner};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio_retry::{Retry, strategy::ExponentialBackoff};
 
 /// Hints retained per agent channel for subscribers that fall behind.

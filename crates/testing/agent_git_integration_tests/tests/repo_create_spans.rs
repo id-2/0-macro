@@ -7,9 +7,9 @@ use agent_git_core::ports::RepoStore as _;
 use agent_git_core::template::RenderedFile;
 use agent_git_outbound::bare_repo_store::BareRepoStore;
 use agent_git_outbound::repo_directories::RepoDirectories;
-use rox_user_id::user_id::RoxUserIdStr;
 use opentelemetry::trace::TracerProvider as _;
 use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::instrument::WithSubscriber as _;
 use tracing_subscriber::prelude::*;
 

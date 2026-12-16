@@ -61,10 +61,7 @@ async fn flag_mailboxes(
     rox_ids: &str,
     concurrency: usize,
 ) -> anyhow::Result<()> {
-    let rox_ids: Vec<String> = rox_ids
-        .split(',')
-        .map(|id| id.trim().to_string())
-        .collect();
+    let rox_ids: Vec<String> = rox_ids.split(',').map(|id| id.trim().to_string()).collect();
     let total_users = rox_ids.len();
     println!("Processing {total_users} macro IDs with concurrency {concurrency}");
 

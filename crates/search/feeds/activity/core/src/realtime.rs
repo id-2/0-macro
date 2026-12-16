@@ -12,9 +12,9 @@ mod test;
 use std::{collections::HashMap, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use broadcast::{BroadcastManager, GlobalSpawner};
+use rootcause::prelude::{Report, ResultExt as _};
 use rox_user_id::cowlike::CowLike as _;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::prelude::{Report, ResultExt as _};
 use tokio_retry::{Retry, strategy::ExponentialBackoff};
 
 use super::events::{ActivityTopicEvent, ActivityWireRow, PurgeRecipient};
@@ -190,8 +190,7 @@ pub trait ActivityTopicEventConsumer: Send + Sync + 'static {
 /// Service distributing received activity rows to user-scoped subscribers.
 pub struct ActivityRealtimeConsumerService<C> {
     consumer: C,
-    broadcasts:
-        BroadcastManager<GlobalSpawner, RoxUserIdStr<'static>, ActivitySubscriptionUpdate>,
+    broadcasts: BroadcastManager<GlobalSpawner, RoxUserIdStr<'static>, ActivitySubscriptionUpdate>,
     session_updates: tokio::sync::broadcast::Sender<Arc<ActivityRecord>>,
     purges: tokio::sync::broadcast::Sender<Arc<PurgeNotice>>,
 }

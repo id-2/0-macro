@@ -12,8 +12,8 @@ use {
     rox_authorization_core::models::CredentialAttribution,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal, rox_authorization_inbound::is_agent_run,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::is_agent_run,
 };
 
 use email_core::{models::EmailErr, ports::EmailService};

@@ -3,8 +3,8 @@ use std::sync::Mutex;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::suggestions::model::GenerationStatus;
 use tower::ServiceExt;
 use {
@@ -12,8 +12,7 @@ use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::models::ValidatedCredential,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::ports::NoBotAuthorizer,
     rox_authorization_core::ports::NoUserApiKeyAuthorizer,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,

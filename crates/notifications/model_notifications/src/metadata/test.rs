@@ -255,9 +255,7 @@ fn channel_access_request_round_trips_and_names_the_channel() {
     };
     assert_eq!(request.request_id, Uuid::from_u128(1));
     assert_eq!(
-        event
-            .format_title(Some(uid("macro|teo@rox.one")))
-            .unwrap(),
+        event.format_title(Some(uid("macro|teo@rox.one"))).unwrap(),
         "teo@rox.one asked to join #design"
     );
     assert_eq!(event.format_body(None).unwrap(), "#design");
@@ -872,8 +870,7 @@ fn document_mention_title_says_task_for_task_sub_type() {
         "sender@rox.one sent a task"
     );
     assert_eq!(
-        doc.format_title(Some(uid("macro|sender@rox.one")))
-            .unwrap(),
+        doc.format_title(Some(uid("macro|sender@rox.one"))).unwrap(),
         "sender@rox.one sent a document"
     );
 }

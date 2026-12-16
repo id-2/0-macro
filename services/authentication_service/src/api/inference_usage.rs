@@ -424,8 +424,7 @@ fn audit_usage_export(
             masked_fields: vec!["key_name".to_owned()],
             detail: None,
         };
-        if let Err(error) =
-            crate::service::owner_reporting::record_export_audit(&db, &input).await
+        if let Err(error) = crate::service::owner_reporting::record_export_audit(&db, &input).await
         {
             tracing::warn!(%error, "usage export audit failed");
         }
@@ -668,13 +667,13 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
+    use rootcause::Report;
     use rox_authorization_core::models::{
         AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
-    use shared_types::user::UserContext;
-    use rootcause::Report;
     use serde_json::json;
+    use shared_types::user::UserContext;
     use tower::ServiceExt;
     use uuid::Uuid;
     use wiremock::MockServer;
@@ -713,10 +712,7 @@ mod tests {
     }
 
     impl RoxAuthorizationService for TestAuthService {
-        async fn authorize(
-            &self,
-            jwt: &str,
-        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,

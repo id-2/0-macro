@@ -23,9 +23,9 @@ use utoipa_swagger_ui::SwaggerUi;
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 
 static MAX_REQUEST_SIZE: usize = 4096;

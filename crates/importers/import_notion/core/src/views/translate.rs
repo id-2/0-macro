@@ -6,8 +6,8 @@ use databases_types::{ColumnId, ColumnKind};
 
 use super::model::*;
 use super::{filter, layout};
-use crate::rox_cells::{ColumnPlan, capped_name};
 use crate::model::{NotionDataSource, NotionPropertyKind};
+use crate::rox_cells::{ColumnPlan, capped_name};
 
 /// Bind stable ids and original names using the columns/cells the importer
 /// actually writes. The title column is created separately by Macro.

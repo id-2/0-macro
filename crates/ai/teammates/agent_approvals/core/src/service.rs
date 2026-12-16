@@ -293,10 +293,7 @@ impl AgentApprovalService {
     }
 
     /// The admitted agent teammate behind the caller's API key.
-    async fn admit(
-        &self,
-        caller: &RoxUserIdStr<'static>,
-    ) -> Result<ApprovalAgent, ApprovalError> {
+    async fn admit(&self, caller: &RoxUserIdStr<'static>) -> Result<ApprovalAgent, ApprovalError> {
         self.agents
             .resolve(caller)
             .await?

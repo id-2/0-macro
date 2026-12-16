@@ -29,8 +29,8 @@ use base64::{
 };
 use chrono::{DateTime, Duration, Utc};
 use hmac::{Hmac, Mac};
-use rox_user_id::handle::MailboxHandle;
 use rand::RngCore;
+use rox_user_id::handle::MailboxHandle;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
@@ -574,8 +574,7 @@ impl InviteFormat {
 }
 
 /// Request body for `POST /public/invites/exchange` (matches `rox-one-web/src/backend.ts`).
-#[derive(Clone, serde::Deserialize, serde::Serialize)]
-#[derive(utoipa::ToSchema)]
+#[derive(Clone, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
 pub struct ExchangeInviteRequest {
     /// `"v2"` or `"legacy"`.
     pub format: String,
@@ -597,8 +596,7 @@ impl fmt::Debug for ExchangeInviteRequest {
 }
 
 /// Response body for `POST /public/invites/exchange` (matches `rox-one-web/src/backend.ts`).
-#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[derive(utoipa::ToSchema)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExchangeInviteResponse {
     /// Single-use opaque intent token passed through auth without leaking the invite code.

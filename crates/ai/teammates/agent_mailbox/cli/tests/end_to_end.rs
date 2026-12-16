@@ -12,9 +12,9 @@ use agent_mailbox_outbound::broker::NoMailChanges;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -64,10 +64,8 @@ impl RoxAuthorizationService for BearerIsTheAgent {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         let mut credential = rox_authorization_core::models::ValidatedCredential::session(
             self.authorize(jwt).await?,
         );

@@ -9,8 +9,7 @@ use shared_types::document_storage_service_internal::{
 };
 use shared_types::response::GenericResponse;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[tracing::instrument(skip(ctx, _auth), fields(document_count = ?request.document_ids.len()))]

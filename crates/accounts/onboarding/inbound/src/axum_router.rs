@@ -16,8 +16,7 @@ use utoipa::ToSchema;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Body for completing onboarding.
@@ -101,10 +100,7 @@ pub async fn get_state_handler<T: OnboardingService, Auth: RoxAuthorizationServi
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Response {
-    match service
-        .get_state(user.authorization.user.rox_user_id)
-        .await
-    {
+    match service.get_state(user.authorization.user.rox_user_id).await {
         Ok(state) => Json(state).into_response(),
         Err(e) => error_response(e),
     }

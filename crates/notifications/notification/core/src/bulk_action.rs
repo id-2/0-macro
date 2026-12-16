@@ -16,8 +16,8 @@
 use std::future::Future;
 
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// Where a bulk action is in its life.

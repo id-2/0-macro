@@ -6,8 +6,8 @@ use std::{
     time::Duration,
 };
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::Value;
 use sqlx::{Pool, Postgres};
 use tokio::sync::watch;
@@ -135,9 +135,9 @@ pub struct Enrolled(pub HashSet<RoxUserIdStr<'static>>);
 
 impl Enrolled {
     pub fn owner(email: &str) -> Self {
-        Self(HashSet::from([
-            RoxUserIdStr::try_from_email(email).unwrap()
-        ]))
+        Self(HashSet::from(
+            [RoxUserIdStr::try_from_email(email).unwrap()],
+        ))
     }
 }
 

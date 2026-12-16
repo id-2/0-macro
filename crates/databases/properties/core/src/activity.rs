@@ -12,9 +12,9 @@ use ::activity_core::{
     Action, Activity, ActivitySource, Actor, Attribution, CommonAction, DomainActivity, EntityType,
     Ingest, InitiativeTaskChange, PropertyChange, event_time,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::EntityType as PropertyEntityType;
 use properties_types::service::property_value::PropertyValue;
+use rox_user_id::user_id::RoxUserIdStr;
 use system_properties_core::model::SystemPropertyKey;
 use uuid::Uuid;
 

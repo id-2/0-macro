@@ -508,11 +508,7 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
         })
     }
 
-    fn release_hold(
-        &self,
-        hold_id: Uuid,
-        invocation_id: Uuid,
-    ) -> BoxFuture<'_, Result<()>> {
+    fn release_hold(&self, hold_id: Uuid, invocation_id: Uuid) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
             let mut tx = self
                 .db
@@ -671,10 +667,7 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
                 .await
                 .context("could not mark sponsorship hold forfeited")?;
                 if updated.rows_affected() != 1 {
-                    anyhow::bail!(
-                        "sponsorship hold {} changed during forfeiture",
-                        hold.id
-                    );
+                    anyhow::bail!("sponsorship hold {} changed during forfeiture", hold.id);
                 }
                 forfeited += 1;
             }

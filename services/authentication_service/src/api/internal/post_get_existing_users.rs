@@ -10,8 +10,7 @@ use rox_user_id::{cowlike::CowLike, lowercased::Lowercase, user_id::RoxUserId};
 use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[derive(serde::Deserialize, Debug, ToSchema)]

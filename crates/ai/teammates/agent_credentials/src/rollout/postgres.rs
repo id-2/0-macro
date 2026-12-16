@@ -1,8 +1,8 @@
 //! Agents' creators from RoxDB's `team_agents` rows.
 
+use rootcause::Report;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use sqlx::PgPool;
 use uuid::Uuid;
 

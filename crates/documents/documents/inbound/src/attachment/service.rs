@@ -11,9 +11,9 @@ use attachment::{
 use entity_kind::{Entity, EntityType};
 use futures::future::join_all;
 use lexical_client::LexicalClient;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_file_type::{FileAssociation, FileType};
 use non_empty::NonEmpty;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::document::DocumentBasic;
 use {
     entity_access_core::models::EntityAccessReceipt, entity_access_core::models::ViewAccessLevel,

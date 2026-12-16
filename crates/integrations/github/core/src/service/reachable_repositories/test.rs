@@ -1,6 +1,6 @@
 use super::*;
 use crate::models::{
-    AppJwt, GithubAppInstallationSource, GithubKey, RoxTaskId, ResolvedTeamTaskReference,
+    AppJwt, GithubAppInstallationSource, GithubKey, ResolvedTeamTaskReference, RoxTaskId,
     TeamTaskReference,
 };
 use std::collections::HashMap;

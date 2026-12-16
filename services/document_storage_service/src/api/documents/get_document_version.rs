@@ -6,16 +6,15 @@ use axum::{
 };
 use entity_access_core::models::EntityPermission;
 use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use permissions_types::share_permission::access_level::{AccessLevel, ViewAccessLevel};
 use rox_db_client::document::get_document_version;
 use rox_db_client::user_document_view_location::get::get_user_document_view_location;
-use permissions_types::share_permission::access_level::{AccessLevel, ViewAccessLevel};
 use serde::Deserialize;
 use shared_types::document::response::{GetDocumentResponse, GetDocumentResponseData};
 use shared_types::response::{GenericErrorResponse, GenericResponse};
 use sqlx::PgPool;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Deserialize)]

@@ -3,12 +3,12 @@ use axum::{
     body::{Body, to_bytes},
     http::Request,
 };
+use model_user::UserContext;
+use rootcause::Report;
 use rox_user_id::{
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use model_user::UserContext;
-use rootcause::Report;
 use serde_json::{Value, json};
 use slack_integration_core::models::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -51,10 +51,8 @@ impl RoxAuthorizationService for Auth {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

@@ -13,18 +13,17 @@ use std::sync::{
 };
 use tower::ServiceExt;
 use {
-    rox_authorization_core::models::InternalAuthConfig,
-    rox_authorization_core::models::RoxAuthorizationError,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
-    rox_authorization_core::service::RoxAuthorizationServiceImpl,
-    rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
-    rox_authorization_inbound::INTERNAL_MACRO_USER_ID_HEADER,
-};
-use {
     rate_limit_core::RateLimitCheckResult, rate_limit_core::RateLimitConfig,
     rate_limit_core::RateLimitExceeded, rate_limit_core::RateLimitKey,
     rate_limit_core::RateLimitServiceImpl,
+};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_core::models::RoxAuthorizationError,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
+    rox_authorization_inbound::INTERNAL_MACRO_USER_ID_HEADER,
 };
 
 const FOUND_USER_ID: &str = "macro|found@test.com";
@@ -152,10 +151,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.validation_count.fetch_add(1, Ordering::SeqCst);
 
         let user_id = match jwt {

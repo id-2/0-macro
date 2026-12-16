@@ -19,15 +19,15 @@ use rootcause::Report;
 use serde::{Deserialize, Serialize};
 use std::{sync::Arc, time::Duration};
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
-};
-use {
     rate_limit_core::RateLimitConfig, rate_limit_core::RateLimitKey,
     rate_limit_core::RateLimitResult, rate_limit_core::RateLimitService,
     rate_limit_core::models::RateLimitOk, rate_limit_inbound::RateLimitExtractable,
     rate_limit_inbound::RateLimitExtractor,
+};
+use {
+    rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
 };
 
 /// Authenticated attempts per hour, including provider failures and retries.
@@ -143,10 +143,8 @@ where
             .await
             .map_err(IntoResponse::into_response)?;
         // This runs before the body is buffered and before rate-limit rejection.
-        tracing::Span::current().record(
-            "user_id",
-            authorization.authorization.rox_user_id.as_ref(),
-        );
+        tracing::Span::current()
+            .record("user_id", authorization.authorization.rox_user_id.as_ref());
         Ok(Self(authorization))
     }
 }

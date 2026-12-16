@@ -5,10 +5,7 @@ use service_urls::McpServiceUrl;
 fn rox_mcp_endpoint_preserves_the_gateway_prefix() {
     for (base, expected) in [
         (McpServiceUrl::local(), "http://localhost:8101/mcp"),
-        (
-            McpServiceUrl::dev(),
-            "https://dev-gateway.rox.one/mcp/mcp",
-        ),
+        (McpServiceUrl::dev(), "https://dev-gateway.rox.one/mcp/mcp"),
         (McpServiceUrl::prod(), "https://gateway.rox.one/mcp/mcp"),
     ] {
         assert_eq!(rox_mcp_endpoint(&base).unwrap().as_str(), expected);

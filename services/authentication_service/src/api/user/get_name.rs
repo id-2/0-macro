@@ -11,8 +11,7 @@ use crate::api::context::{ApiContext, AuthorizationService};
 use shared_types::response::ErrorResponse;
 use shared_types::user::UserName;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Retrieves the name of a particular user.

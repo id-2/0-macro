@@ -18,8 +18,8 @@ use bots_core::{
     },
     ports::{BotError, BotService},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{marker::PhantomData, sync::Arc};
 use uuid::Uuid;
 use {
@@ -29,20 +29,21 @@ use {
     entity_access_inbound::axum_extractors::ChannelAccessLevelExtractor,
 };
 use {
+    messages_core::api::MessageCommands, messages_core::models::MessageAttribution,
+    messages_core::models::PostMessage, messages_core::ports::MessageError,
+    messages_core::service::MessageWrite,
+};
+use {
     rox_authorization_core::models::BotAuthentication,
     rox_authorization_core::models::CredentialAttribution,
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::BOT_TOKEN_HEADER,
-    rox_authorization_inbound::BotOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::BotOnly,
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
-};
-use {
-    messages_core::api::MessageCommands, messages_core::models::MessageAttribution,
-    messages_core::models::PostMessage, messages_core::ports::MessageError,
-    messages_core::service::MessageWrite,
 };
 
 /// Header used to authenticate channel bot webhook requests.

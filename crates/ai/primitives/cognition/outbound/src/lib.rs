@@ -8,10 +8,10 @@ use cognition_core::{
     Cognition, CognitionError, DecisionRequest, DecisionResponse, GenerateObjectRequest,
     GenerateObjectResponse, ModelId,
 };
-use rox_auth::constant::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::{Client, Url, header::HeaderValue};
 use rootcause::Report;
+use rox_auth::constant::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::time::Duration;

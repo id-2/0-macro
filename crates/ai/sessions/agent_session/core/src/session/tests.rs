@@ -1696,9 +1696,7 @@ mod elicitation {
 
     fn answer(id: ElicitationRequestId, answer: ElicitationAnswer, token: u32) -> Input<u32> {
         Input::Command {
-            from: Some(
-                RoxUserIdStr::try_from_email("owner@example.com").expect("a valid user id"),
-            ),
+            from: Some(RoxUserIdStr::try_from_email("owner@example.com").expect("a valid user id")),
             action: AgentAction::respond_elicitation(id, answer),
             action_id: AgentActionId::mint(),
             token,

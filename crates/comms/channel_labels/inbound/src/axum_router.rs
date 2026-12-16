@@ -75,9 +75,7 @@ impl<S, Eas, Auth> FromRef<ChannelLabelsRouterState<S, Eas, Auth>> for Arc<Eas> 
     }
 }
 
-impl<S, Eas, Auth> FromRef<ChannelLabelsRouterState<S, Eas, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<S, Eas, Auth> FromRef<ChannelLabelsRouterState<S, Eas, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &ChannelLabelsRouterState<S, Eas, Auth>) -> Self {
         state.authorization_state.clone()
     }

@@ -2,8 +2,8 @@
 use crate::api::context::{ApiContext, AuthorizationService};
 use anyhow::Context;
 use config::{Config, Environment};
-use rox_entrypoint::{RoxEntrypoint, shutdown_signal};
 use process::runner::run_worker;
+use rox_entrypoint::{RoxEntrypoint, shutdown_signal};
 use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};

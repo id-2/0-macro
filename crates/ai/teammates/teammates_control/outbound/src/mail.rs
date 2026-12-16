@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use rox_auth::constant::INTERNAL_API_KEY_HEADER;
 use reqwest::header::{HeaderMap, HeaderValue};
+use rox_auth::constant::INTERNAL_API_KEY_HEADER;
 
 use teammates_control_core::areas::mail::{
     MAIL_ADMIN_PATH, MailAdminRefusal, MailCommand, MailOutcome,

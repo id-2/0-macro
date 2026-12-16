@@ -1,6 +1,6 @@
 //! An in-memory [`McpServerStore`] for the sources' tests.
 
-use crate::native::models::{RoxUserIdStr, McpServerRecord};
+use crate::native::models::{McpServerRecord, RoxUserIdStr};
 use crate::native::ports::McpServerStore;
 use std::sync::Mutex;
 

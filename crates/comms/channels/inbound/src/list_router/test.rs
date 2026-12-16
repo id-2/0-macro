@@ -10,16 +10,15 @@ use axum::{
 };
 use chrono::{TimeZone, Utc};
 use http_body_util::BodyExt;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::Base64Str;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tower::ServiceExt;
 use uuid::Uuid;
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
     rox_authorization_inbound::INTERNAL_MACRO_USER_ID_HEADER,
@@ -104,10 +103,7 @@ impl ChannelListService for FakeChannelListService {
         Ok(Vec::new())
     }
 
-    async fn get_names(
-        &self,
-        _names: HashSet<RoxUserIdStr<'_>>,
-    ) -> Result<Vec<UserName>, Report> {
+    async fn get_names(&self, _names: HashSet<RoxUserIdStr<'_>>) -> Result<Vec<UserName>, Report> {
         Ok(Vec::new())
     }
 }
@@ -119,10 +115,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         match jwt {
             VALID_BEARER_TOKEN => Ok(rox_authorization_core::models::ValidatedCredential {
                 origin: rox_authorization_core::models::CredentialOrigin::Session,

@@ -1247,7 +1247,12 @@ struct TransitionWorld {
     old_postpaid: u64,
 }
 
-fn member_request(rate: &RateSnapshot, member: &RoxUserIdStr<'static>, at: DateTime<Utc>, maximum: u64) -> BeginInvocation {
+fn member_request(
+    rate: &RateSnapshot,
+    member: &RoxUserIdStr<'static>,
+    at: DateTime<Utc>,
+    maximum: u64,
+) -> BeginInvocation {
     BeginInvocation {
         run_id: RunId::new(),
         invocation_id: InvocationId::new(),

@@ -818,8 +818,7 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
         &self,
         op: &ProvisioningOperation,
     ) -> Result<Option<i64>, ProvisioningError> {
-        if op.resource_kind != ResourceKind::InferenceKey || op.owner_kind != OwnerKind::Account
-        {
+        if op.resource_kind != ResourceKind::InferenceKey || op.owner_kind != OwnerKind::Account {
             return Ok(None);
         }
         Ok(self
@@ -845,8 +844,7 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
         pinned_generation: Option<i64>,
         now: DateTime<Utc>,
     ) -> Result<Option<WorkerStepOutcome>, ProvisioningError> {
-        if op.resource_kind != ResourceKind::InferenceKey || op.owner_kind != OwnerKind::Account
-        {
+        if op.resource_kind != ResourceKind::InferenceKey || op.owner_kind != OwnerKind::Account {
             return Ok(None);
         }
         let live = self
@@ -2104,9 +2102,9 @@ pub fn classify_account_key_discrepancies(
 
     for op in &live_ops {
         if op.state == ProvisioningState::Ready
-            && !keys.iter().any(|key| {
-                core_key_is_active(key) && key.slot.as_deref() == Some(op.slot.as_str())
-            })
+            && !keys
+                .iter()
+                .any(|key| core_key_is_active(key) && key.slot.as_deref() == Some(op.slot.as_str()))
         {
             out.push(KeyDiscrepancy {
                 account_id,
@@ -2197,12 +2195,11 @@ where
     S: ProvisioningStore,
     B: InferenceKeyBackend,
 {
-    let account_ids: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM accounts WHERE status = 'active' ORDER BY id",
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|err| ProvisioningError::Storage(err.to_string()))?;
+    let account_ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM accounts WHERE status = 'active' ORDER BY id")
+            .fetch_all(db)
+            .await
+            .map_err(|err| ProvisioningError::Storage(err.to_string()))?;
 
     let mut report = Vec::with_capacity(account_ids.len());
     for account_id in account_ids {
@@ -3466,12 +3463,16 @@ impl ProvisioningStore for InMemoryProvisioningStore {
             return Ok(None);
         }
         if guard.closed_owners.contains(&(owner_kind, owner_id)) {
-            return Ok(Some(guard.access.get(&(owner_kind, owner_id)).copied().unwrap_or(
-                OwnerAccessSnapshot {
-                    active: false,
-                    access_generation: 0,
-                },
-            )));
+            return Ok(Some(
+                guard
+                    .access
+                    .get(&(owner_kind, owner_id))
+                    .copied()
+                    .unwrap_or(OwnerAccessSnapshot {
+                        active: false,
+                        access_generation: 0,
+                    }),
+            ));
         }
         Ok(Some(
             guard
@@ -4685,7 +4686,10 @@ mod tests {
         .fetch_one(&pool)
         .await
         .expect("Personal calendar provisioned");
-        assert_eq!(calendar_row, ("Personal".to_owned(), "owner".to_owned(), true, true));
+        assert_eq!(
+            calendar_row,
+            ("Personal".to_owned(), "owner".to_owned(), true, true)
+        );
 
         // 4. Subsequent tick is strictly idempotent (zero duplicate work for this account).
         // Re-run at the same instant: the retryable inference slot is still backed off.
@@ -4704,7 +4708,9 @@ mod tests {
         let stop = CancellationToken::new();
         let handle_join = spawn_provisioning_worker(pool.clone(), stop.clone());
         stop.cancel();
-        handle_join.await.expect("provisioning worker exits cleanly");
+        handle_join
+            .await
+            .expect("provisioning worker exits cleanly");
 
         // Cleanup test fixtures.
         let _ = sqlx::query("DELETE FROM email_links WHERE id = $1")
@@ -4752,7 +4758,8 @@ mod tests {
 
     use crate::service::inference_keys::{
         CoreAccountResponse, CoreClaimResponse, CoreManagedUser, CreateInferenceKeyRequest,
-        RotateInferenceKeyRequest, RoxAccountPolicy, RoxKeyOperationStatus, UpdateInferenceKeyRequest,
+        RotateInferenceKeyRequest, RoxAccountPolicy, RoxKeyOperationStatus,
+        UpdateInferenceKeyRequest,
     };
 
     #[derive(Default)]
@@ -4905,8 +4912,7 @@ mod tests {
                 return Ok(self.status_response(account_id, forced, key_id));
             }
             let revoked_default = state.keys.entry(account_id).or_default().iter().any(|key| {
-                key.slot.as_deref() == Some(INFERENCE_KEY_DEFAULT_SLOT)
-                    && key.revoked_at.is_some()
+                key.slot.as_deref() == Some(INFERENCE_KEY_DEFAULT_SLOT) && key.revoked_at.is_some()
             });
             if revoked_default {
                 // Mirrors Core: a revoked default key stays revoked, never re-minted.
@@ -4938,18 +4944,19 @@ mod tests {
             &self,
             _account_id: Uuid,
             _req: &CreateInferenceKeyRequest,
-        ) -> Result<RoxKeyOperationStatus, InferenceKeyError>
-        {
+        ) -> Result<RoxKeyOperationStatus, InferenceKeyError> {
             Err(InferenceKeyError::InvalidInput(
                 "unused in provisioning tests".to_owned(),
             ))
         }
 
-        async fn list_keys(
-            &self,
-            account_id: Uuid,
-        ) -> Result<Vec<CoreKeyView>, InferenceKeyError> {
-            Ok(self.lock().keys.get(&account_id).cloned().unwrap_or_default())
+        async fn list_keys(&self, account_id: Uuid) -> Result<Vec<CoreKeyView>, InferenceKeyError> {
+            Ok(self
+                .lock()
+                .keys
+                .get(&account_id)
+                .cloned()
+                .unwrap_or_default())
         }
 
         async fn claim_key(
@@ -4978,8 +4985,7 @@ mod tests {
             _account_id: Uuid,
             _key_id: &str,
             _req: &RotateInferenceKeyRequest,
-        ) -> Result<RoxKeyOperationStatus, InferenceKeyError>
-        {
+        ) -> Result<RoxKeyOperationStatus, InferenceKeyError> {
             Err(InferenceKeyError::InvalidInput(
                 "unused in provisioning tests".to_owned(),
             ))
@@ -5031,8 +5037,7 @@ mod tests {
     }
 
     fn discrepancy_kinds(out: &[KeyDiscrepancy]) -> Vec<KeyDiscrepancyKind> {
-        let mut kinds: Vec<KeyDiscrepancyKind> =
-            out.iter().map(|finding| finding.kind).collect();
+        let mut kinds: Vec<KeyDiscrepancyKind> = out.iter().map(|finding| finding.kind).collect();
         kinds.sort_by_key(|kind| kind.as_str());
         kinds
     }
@@ -5291,13 +5296,8 @@ mod tests {
         let account_id = Uuid::now_v7();
 
         // 1. Missing binding.
-        let out = classify_account_key_discrepancies(
-            account_id,
-            &[],
-            CoreKeyBinding::Missing,
-            &[],
-            None,
-        );
+        let out =
+            classify_account_key_discrepancies(account_id, &[], CoreKeyBinding::Missing, &[], None);
         assert_eq!(
             discrepancy_kinds(&out),
             [KeyDiscrepancyKind::MissingBinding]
@@ -5332,10 +5332,7 @@ mod tests {
             &keys,
             None,
         );
-        assert_eq!(
-            discrepancy_kinds(&out),
-            [KeyDiscrepancyKind::DuplicateKeys]
-        );
+        assert_eq!(discrepancy_kinds(&out), [KeyDiscrepancyKind::DuplicateKeys]);
 
         // 4. Orphan key: active key without any local operation.
         let keys = vec![active_key_view(account_id, "key-solo")];
@@ -5361,10 +5358,7 @@ mod tests {
             &[],
             Some(200),
         );
-        assert_eq!(
-            discrepancy_kinds(&out),
-            [KeyDiscrepancyKind::QuotaMismatch]
-        );
+        assert_eq!(discrepancy_kinds(&out), [KeyDiscrepancyKind::QuotaMismatch]);
         let out = classify_account_key_discrepancies(
             account_id,
             &[],
@@ -5496,15 +5490,10 @@ mod tests {
         let t0 = base_time();
 
         // No local row at all: repair seeds it, issues once, persists ready.
-        let outcomes = repair_missed_key_issuance(
-            store.clone(),
-            provisioner.clone(),
-            &[account_id],
-            true,
-            t0,
-        )
-        .await
-        .unwrap();
+        let outcomes =
+            repair_missed_key_issuance(store.clone(), provisioner.clone(), &[account_id], true, t0)
+                .await
+                .unwrap();
         assert_eq!(outcomes.len(), 1);
         let external_id = match &outcomes[0].decision {
             RepairedIssuance::Issued { external_id } => external_id.clone(),

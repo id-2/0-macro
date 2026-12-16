@@ -134,12 +134,9 @@ async fn serve(
     computer: Option<Arc<Computer>>,
 ) {
     let mut backoff = reconnect_strategy();
-    let executor = Arc::new(Mutex::new(
-        roxd::executor::ExecutorEngine::with_defaults(format!(
-            "roxd-{}",
-            std::process::id()
-        )),
-    ));
+    let executor = Arc::new(Mutex::new(roxd::executor::ExecutorEngine::with_defaults(
+        format!("roxd-{}", std::process::id()),
+    )));
     let mut dial_seq: u64 = 0;
     loop {
         let mut lasted = None;

@@ -3,9 +3,9 @@
 use std::{collections::HashMap, sync::Arc};
 
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::NotifEvent;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 use {
     notification_core::models::entity_query::EntityNotificationQuery,

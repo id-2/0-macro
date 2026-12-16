@@ -1,11 +1,11 @@
 use crate::api::search::simple::SearchError;
 use calendar_events_core::ics::content_without_macro_call;
 use indexmap::IndexMap;
+use properties_types::{EntityReference, EntityType};
 use rox_db_client::calendar_event::get_events_for_search::{
     CalendarEventSearchInfo, get_calendar_events_for_search,
 };
 use rox_user_id::user_id::RoxUserIdStr;
-use properties_types::{EntityReference, EntityType};
 use search_service_core::adapters::SearchAdapters;
 use search_types::calendar_event::{
     CalendarEventMetadata, CalendarEventOrganizer, CalendarEventSearchOccurrence,

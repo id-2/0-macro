@@ -9,16 +9,14 @@ use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
 use {
     rox_authorization_core::models::BotActingUserClaims,
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
     rox_authorization_core::models::HarnessAuthentication,
     rox_authorization_core::models::HarnessAuthorizationOwner,
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::models::RoxUserAuthentication,
     rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::BotAuthorizer,
-    rox_authorization_core::ports::HarnessAuthorizer,
+    rox_authorization_core::ports::BotAuthorizer, rox_authorization_core::ports::HarnessAuthorizer,
     rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::ports::NoUserApiKeyAuthorizer,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
@@ -115,10 +113,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         Ok(rox_authorization_core::models::ValidatedCredential {
             origin: rox_authorization_core::models::CredentialOrigin::Session,
             identity: ValidatedIdentity {

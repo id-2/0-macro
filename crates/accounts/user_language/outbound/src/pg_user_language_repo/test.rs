@@ -1,6 +1,6 @@
+use model_user::Language;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_user::Language;
 use sqlx::{Pool, Postgres};
 
 use crate::pg_user_language_repo::PgUserLanguageRepo;

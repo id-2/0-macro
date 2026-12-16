@@ -1,7 +1,7 @@
 use axum::{Json, extract::State, http::StatusCode};
+use model_error_response::ErrorResponse;
 use rox_authorization_core::ports::RoxAuthorizationService;
 use rox_user_id::{email::Email, lowercased::Lowercase};
-use model_error_response::ErrorResponse;
 use {
     entity_access_core::models::MemberTeamRole, entity_access_core::ports::EntityAccessService,
     entity_access_inbound::axum_extractors::RoxUserTeamExtractorV2,

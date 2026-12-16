@@ -23,7 +23,7 @@ use rmcp::transport::streamable_http_client::{
 };
 use tracing::Instrument as _;
 
-use agent_inmem_core::mcp::{ROX_INTERNAL_MCP_NAME, McpToolConnector};
+use agent_inmem_core::mcp::{McpToolConnector, ROX_INTERNAL_MCP_NAME};
 
 #[cfg(test)]
 mod test;

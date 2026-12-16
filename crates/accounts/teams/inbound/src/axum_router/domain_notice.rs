@@ -46,9 +46,7 @@ impl<D, Eas, Auth> FromRef<DomainNoticeRouterState<D, Eas, Auth>> for Arc<Eas> {
     }
 }
 
-impl<D, Eas, Auth> FromRef<DomainNoticeRouterState<D, Eas, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<D, Eas, Auth> FromRef<DomainNoticeRouterState<D, Eas, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &DomainNoticeRouterState<D, Eas, Auth>) -> Self {
         state.authorization_state.clone()
     }

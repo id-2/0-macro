@@ -11,8 +11,8 @@ use bots_core::models::{
 };
 use channels_core::models::Sender;
 use entity_access_core::models::TeamRole;
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
@@ -30,8 +30,7 @@ use {
 };
 use {
     rox_authorization_core::models::BotActingUserClaims as AuthorizationBotActingUserClaims,
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::models::RoxUserAuthentication,
@@ -751,10 +750,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         Ok(rox_authorization_core::models::ValidatedCredential {
             origin: rox_authorization_core::models::CredentialOrigin::Session,
             identity: ValidatedIdentity {

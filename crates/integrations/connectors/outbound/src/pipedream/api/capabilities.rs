@@ -1,6 +1,6 @@
 use super::PipedreamClient;
 use crate::app_directory::ConnectorCapabilities;
-use crate::pipedream::models::{RoxUserIdStr, PipedreamConnection};
+use crate::pipedream::models::{PipedreamConnection, RoxUserIdStr};
 use connectors_core::discovery::AppTool;
 use std::time::Duration;
 

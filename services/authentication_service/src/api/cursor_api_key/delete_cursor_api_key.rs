@@ -1,7 +1,5 @@
 use axum::{Json, extract::State};
-use {
-    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
-};
+use {rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly};
 
 use super::{CursorApiKeyError, CursorApiKeyStatus};
 use crate::api::context::{ApiContext, AuthorizationService};

@@ -72,8 +72,6 @@ use folder_core::events::ProjectMacroEvent;
 use kafka_util::{
     GroupName, InitialOffset, KafkaEventConsumer, Prefetch, consumer_span, record_span_error,
 };
-use rox_event_broker_core::{RoxEvent as _, RoxEventCollection, RoxEventConsumerService};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use messages_core::events::MessageMacroEvent;
 use properties_core::events::PropertyMacroEvent;
 use rdkafka::{
@@ -82,6 +80,8 @@ use rdkafka::{
     message::{BorrowedMessage, Message as _},
 };
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use tokio::{
     sync::{mpsc, watch},
     task::JoinHandle,

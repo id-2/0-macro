@@ -69,8 +69,7 @@ fn row_to_published_channel(row: &PgRow) -> Result<PublishedChannelRecord, Publi
     let slug: String = row.try_get("slug").map_err(map_sqlx_err)?;
     let title: String = row.try_get("title").map_err(map_sqlx_err)?;
     let description: Option<String> = row.try_get("description").map_err(map_sqlx_err)?;
-    let published_at: Option<DateTime<Utc>> =
-        row.try_get("published_at").map_err(map_sqlx_err)?;
+    let published_at: Option<DateTime<Utc>> = row.try_get("published_at").map_err(map_sqlx_err)?;
     let unpublished_at: Option<DateTime<Utc>> =
         row.try_get("unpublished_at").map_err(map_sqlx_err)?;
     let policy_str: String = row.try_get("subscription_policy").map_err(map_sqlx_err)?;

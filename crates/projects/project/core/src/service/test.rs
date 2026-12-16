@@ -9,8 +9,6 @@ use entity_access_core::models::{
     AccessLevel, EditAccessLevel, Entity, EntityAccessReceipt, EntityPermission, EntityType,
     OwnerAccessLevel, ViewAccessLevel,
 };
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use mockall::Sequence;
 use permissions_types::share_permission::access_level::AccessLevel as ShareAccessLevel;
 use permissions_types::share_permission::team_share::{TeamShareCreation, TeamShareFacts};
@@ -18,6 +16,8 @@ use permissions_types::share_permission::{
     LinkShare, LinkShareState, SharePermissionV2, TeamLinkShareDefault,
     UpdateSharePermissionRequestV2,
 };
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::InitiativeServiceImpl;
 use crate::models::{

@@ -3,8 +3,8 @@
 use crate::model::{Author, Control, ControlOutcome, FoldedMessage, MessagePart, TurnId};
 use agent_client_protocol::schema::v1::RequestId;
 use agent_runtime_protocol_core::action::AgentActionId;
-use rox_user_id::user_id::RoxUserIdStr;
 use non_empty::NonEmpty;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::state::{Changed, FoldState};
 

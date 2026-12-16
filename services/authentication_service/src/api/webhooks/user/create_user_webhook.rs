@@ -13,8 +13,7 @@ use axum::{
 };
 use rand::Rng;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use crate::outbound::signup_recovery::{AgentInviteLookup, SignupRecoveryAdapter};

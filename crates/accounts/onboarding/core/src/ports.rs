@@ -44,8 +44,7 @@ pub trait OnboardingRepo: Send + Sync + 'static {
     /// Remove the user's onboarding row and dismissed prompts, for account
     /// deletion. Idempotent: a user who never entered the flow (or whose
     /// data is already gone from an earlier attempt) is not an error.
-    fn delete_row(&self, user: &RoxUserIdStr<'static>)
-    -> impl Future<Output = Result<()>> + Send;
+    fn delete_row(&self, user: &RoxUserIdStr<'static>) -> impl Future<Output = Result<()>> + Send;
 
     /// The prompt ids the user dismissed, oldest first.
     fn dismissed_prompts(

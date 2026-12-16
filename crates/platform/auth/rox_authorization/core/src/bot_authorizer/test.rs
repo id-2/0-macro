@@ -223,10 +223,7 @@ async fn authorizes_current_team_member_and_rejects_non_member() {
     let team_id = Uuid::from_u128(3);
     for (has_team, expected) in [
         (true, None),
-        (
-            false,
-            Some(RoxAuthorizationError::ActingUserNotAuthorized),
-        ),
+        (false, Some(RoxAuthorizationError::ActingUserNotAuthorized)),
     ] {
         let mut repo = FakeRepo::owned_by_user();
         repo.token.as_mut().unwrap().owner = BotAuthorizationOwner::Team { team_id };

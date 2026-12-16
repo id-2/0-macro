@@ -8,8 +8,7 @@ use email_core::mailbox::lifecycle::InboxActor;
 use email_types::email::service::link::Link;
 use shared_types::response::{EmptyResponse, ErrorResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Disables inbox syncing for the selected inbox.

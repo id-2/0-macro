@@ -64,16 +64,16 @@ pub mod cursor;
 pub mod generic;
 /// Nous Research's Hermes agent.
 pub mod hermes;
-/// Macro's own in-process agent (`agent_inmem`).
-pub mod rox_inmem;
-/// Macro's tools: their names and what they return.
-pub mod rox_tools;
 /// MCP's result envelope.
 pub mod mcp;
 /// OpenClaw's ACP gateway.
 pub mod openclaw;
 /// OpenCode's built-in ACP server.
 pub mod opencode;
+/// Macro's own in-process agent (`agent_inmem`).
+pub mod rox_inmem;
+/// Macro's tools: their names and what they return.
+pub mod rox_tools;
 
 use crate::model::{
     Harness, MessagePart, SubagentResult, ToolName, ToolStatus, ToolUseId, UserToolOutcome,

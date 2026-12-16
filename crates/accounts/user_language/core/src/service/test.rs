@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::Language;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::UserLanguageServiceImpl;
 use crate::models::UserLanguageError;

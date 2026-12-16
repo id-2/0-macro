@@ -6,10 +6,10 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOrInternal};
 use notification_core::agent_session_settings::{
     AgentSessionNotificationKind, AgentSessionNotificationSettings, AgentSessionSettingsWriteError,
 };
+use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOrInternal};
 use serde::{Deserialize, Serialize};
 use shared_types::response::ErrorResponse;
 use std::collections::BTreeSet;

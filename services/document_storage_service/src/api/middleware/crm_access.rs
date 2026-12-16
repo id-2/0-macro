@@ -15,8 +15,7 @@ use lru::LruCache;
 use tokio::{sync::Mutex, time::Instant};
 use {crm_core::model::CrmError, crm_core::service::CrmService};
 use {
-    rox_authorization_core::models::RoxAuthorization,
-    rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_core::models::RoxAuthorization, rox_authorization_inbound::AnyPrincipal,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
 };
 

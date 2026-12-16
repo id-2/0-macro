@@ -1,8 +1,8 @@
 use activity_core::ports::EntityActivityReads;
+use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use sqlx::PgPool;
 
 use super::*;

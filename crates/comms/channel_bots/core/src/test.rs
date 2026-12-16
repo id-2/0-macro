@@ -5,13 +5,13 @@ use entity_access_core::models::{
     AccessLevel, BotReceiptScope, EntityAccessReceipt, EntityPermission, EntityType,
     ParticipantRole,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::{
     api::MockMessageServiceApi,
     events::MessagePostedMetadata,
     models::{Message, MessageParent, MessageThread, ThreadAnchor, ThreadState},
     service::MessageWrite,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},

@@ -1092,10 +1092,7 @@ async fn messages_stamped_around_adoption_follow_the_second_granular_boundary(po
 
 #[async_trait]
 impl SendRateLimiter for Allow {
-    async fn check(
-        &self,
-        _: &rox_user_id::user_id::RoxUserIdStr<'_>,
-    ) -> ExternalChatResult<()> {
+    async fn check(&self, _: &rox_user_id::user_id::RoxUserIdStr<'_>) -> ExternalChatResult<()> {
         Ok(())
     }
 }

@@ -51,11 +51,7 @@ struct Billing {
 }
 
 impl AiAdmissionService for Billing {
-    fn admit<'a>(
-        &'a self,
-        _user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, _user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         self.calls.lock().unwrap().push(feature);
         let verdict = self.verdict;
         Box::pin(async move { verdict.map_or(Ok(()), Err) })

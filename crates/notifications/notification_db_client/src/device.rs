@@ -1,5 +1,5 @@
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use model_notifications::DeviceType;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::collections::HashMap;
 
 /// Gets the device endpoint for a given device token

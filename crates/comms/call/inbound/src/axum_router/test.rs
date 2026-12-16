@@ -295,10 +295,7 @@ mod authenticated_join_routes {
     struct Auth;
 
     impl RoxAuthorizationService for Auth {
-        async fn authorize(
-            &self,
-            jwt: &str,
-        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
             let user_id = match jwt {
                 "member" | "program" | "api-jwt" | "agent-session" | "agent-jwt" | "routine" => {
                     "macro|member@example.com"
@@ -681,12 +678,12 @@ mod scoped_edits {
         http::{Request, StatusCode},
     };
     use entity_access_core::ports::EntityAccessService;
+    use model_user::UserContext;
+    use rootcause::Report;
     use rox_user_id::{
         lowercased::Lowercase,
         user_id::{RoxUserId, RoxUserIdStr},
     };
-    use model_user::UserContext;
-    use rootcause::Report;
     use tower::ServiceExt;
     use uuid::Uuid;
     use {agent_attribution::context::Attribution, agent_attribution::context::scope_attribution};

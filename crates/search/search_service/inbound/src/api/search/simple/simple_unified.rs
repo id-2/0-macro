@@ -29,8 +29,8 @@ use axum::{
 };
 use crm_core::auth::CrmTeamReceipt;
 use entity_access_core::models::MemberTeamRole;
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use opensearch_client::search::model::SearchHit;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_cursor_types::SearchCursor;
 use search_service_core::operator_names::NamedIds;
 use search_types::unified::SearchEntityFilters;

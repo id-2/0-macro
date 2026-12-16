@@ -5,8 +5,8 @@
 //! that on. A draft that already exists is never replaced or edited.
 
 use chrono::{DateTime, NaiveDate, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::future::Future;
 use tracing::field::Empty;
 use upstream_error::UpstreamError;

@@ -23,10 +23,7 @@ struct FakeAccounts {
 impl AgentAccounts for FakeAccounts {
     type Err = Down;
 
-    async fn account_facts(
-        &self,
-        _: &RoxUserIdStr<'_>,
-    ) -> Result<Option<AgentAccountFacts>, Down> {
+    async fn account_facts(&self, _: &RoxUserIdStr<'_>) -> Result<Option<AgentAccountFacts>, Down> {
         if self.down {
             return Err(Down);
         }

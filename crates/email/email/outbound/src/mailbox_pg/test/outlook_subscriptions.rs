@@ -12,8 +12,8 @@ use email_core::mailbox::progress::MailboxProgressRepository;
 use email_core::mailbox::watches::{MailboxWatchGateway, MailboxWatchService};
 use email_core::mailbox::{MailboxError, MailboxKey};
 use email_core::telemetry_capture::Telemetry;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use outlook_emulator::{Fault, FaultError, OutlookEmulator, Route, Seed};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 
 /// What email-service's watch gateway does: the Graph service's

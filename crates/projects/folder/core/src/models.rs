@@ -1,10 +1,10 @@
 //! Domain-owned project models.
 
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use permissions_types::share_permission::team_share::AuthorizedTeamShareCommand;
 use permissions_types::share_permission::{SharePermissionV2, UpdateSharePermissionRequestV2};
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::folder::FileSystemNode;
 use shared_types::project::Project;
 

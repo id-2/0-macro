@@ -9,9 +9,7 @@ use axum::{
 };
 use email_reply_writer_core::{ReplyModel, ReplyWriterService, WriteReplyError, WriteReplyRequest};
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_authorization_inbound::{
-    InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState,
-};
+use rox_authorization_inbound::{InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState};
 use serde::Serialize;
 use std::sync::Arc;
 

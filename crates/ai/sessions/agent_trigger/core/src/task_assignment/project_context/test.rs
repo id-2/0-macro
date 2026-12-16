@@ -8,9 +8,9 @@ use entity_access_core::models::{
     AccessError, AccessLevel, BotReceiptScope, Entity, EntityPermission, EntityType,
     RequiredPermission,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use project_core::models::{InitiativeBasic, InitiativeError, InitiativeId};
 use properties_core::model::{EditReceipt, ViewReceipt};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashMap, pin::Pin};
 use trigger_context::ProjectRef;
 

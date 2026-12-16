@@ -582,12 +582,11 @@ async fn outlook_deleting_a_delegate_removes_their_access() -> Result<(), Report
         "the deleted user's access to be removed",
         email_e2e::DEFAULT_TIMEOUT,
         async || {
-            let edges: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM rox_user_links WHERE primary_rox_id = $1",
-            )
-            .bind(zed.rox_id())
-            .fetch_one(stack.db())
-            .await?;
+            let edges: i64 =
+                sqlx::query_scalar("SELECT count(*) FROM rox_user_links WHERE primary_rox_id = $1")
+                    .bind(zed.rox_id())
+                    .fetch_one(stack.db())
+                    .await?;
             Ok((edges == 0).then_some(()))
         },
     )

@@ -213,10 +213,7 @@ impl TeamAgentRepository for PgTeamAgentsRepo {
     }
 
     #[tracing::instrument(skip_all, err)]
-    async fn get(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-    ) -> Result<Option<TeamAgentRecord>, Self::Err> {
+    async fn get(&self, user_id: &RoxUserIdStr<'_>) -> Result<Option<TeamAgentRecord>, Self::Err> {
         let row = sqlx::query_as!(
             AgentRow,
             r#"

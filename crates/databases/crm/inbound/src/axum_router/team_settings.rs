@@ -2,8 +2,8 @@ use super::CrmHttpError;
 use std::collections::BTreeMap;
 
 use axum::{Json, extract::State};
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;

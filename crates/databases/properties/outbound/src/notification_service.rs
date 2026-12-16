@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use futures::future::join_all;
-use rox_user_id::cowlike::CowLike;
 use notification_core::models::SendNotificationRequestBuilder;
 use notification_core::service::NotificationIngress;
+use rox_user_id::cowlike::CowLike;
 use sqlx::{Pool, Postgres};
 
 use super::entity_info_queries;

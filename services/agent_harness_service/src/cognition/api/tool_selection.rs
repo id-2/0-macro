@@ -1,8 +1,8 @@
 use crate::cognition::model::stream::ToolSet;
 use agent_tools::{AiToolSet, ToolServiceContext};
 use connectors_outbound::composition::McpHandle;
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::McpServer;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{Arc, LazyLock};
 use {
     connectors_core::service::McpConnectionsService, connectors_outbound::mcp_runtime::UserMcpTools,

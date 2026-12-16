@@ -11,8 +11,7 @@ use entity_access_core::ports::EntityAccessService;
 use serde::Deserialize;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use super::{DocumentRouterState, Params};

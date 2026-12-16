@@ -9,9 +9,9 @@ use agent_session_core::model::{
     AgentSessionId, AgentSessionLog, LogAppended, Message, StoredAgentSessionLog,
 };
 use agent_session_core::ports::{AgentSessionRealtime as _, NoOpRealtime};
-use rox_uuid::Uuid;
 use redis::AsyncCommands as _;
 use redis::streams::StreamInfoGroupsReply;
+use rox_uuid::Uuid;
 use {
     agent_runtime_protocol_core::schema::v0::AcpMessage,
     agent_runtime_protocol_core::schema::v0::SystemEvent,

@@ -3,12 +3,12 @@ use crm_core::model::{CrmCompanyForSoup, CrmError};
 use crm_core::search_repo::{CrmCompanyNameMatch, CrmCompanySearchCursor};
 use crm_core::search_service::CrmSearchService;
 use entity_access_core::models::MemberTeamRole;
+use rootcause::Report;
 use rox_authorization_core::models::{
     InternalAuthConfig, RoxAuthorizationError, ValidatedCredential,
 };
 use rox_authorization_core::ports::{JwtValidator, NoBotAuthorizer, NoUserApiKeyAuthorizer};
 use rox_authorization_core::service::RoxAuthorizationServiceImpl;
-use rootcause::Report;
 use uuid::Uuid;
 
 /// Rejects JWTs in fixtures that authenticate through an internal API key.

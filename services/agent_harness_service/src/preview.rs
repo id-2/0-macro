@@ -23,11 +23,11 @@ use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgBotAuthorizationRepo,
     rox_authorization_outbound::PgBotAuthorizer,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 
 pub async fn build(
@@ -171,8 +171,7 @@ pub async fn build(
         }
     });
     Ok(app.layer(
-        rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_millis(200))
-            .into_inner(),
+        rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner(),
     ))
 }
 

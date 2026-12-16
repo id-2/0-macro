@@ -36,13 +36,13 @@
 
 use item_filters::ast::document::resolve_file_types;
 use item_filters::{CallFilters, CallStatus};
-use rox_user_id::user_id::RoxUserId;
 use nom::{
     IResult, Parser, bytes::complete::take_while1, character::complete::char,
     combinator::all_consuming,
 };
 use opensearch_client::search::calendar_events::OrganizerCalendars;
 use opensearch_client::search::documents::PropertyFilterArg;
+use rox_user_id::user_id::RoxUserId;
 use search_types::MatchType;
 use search_types::unified::SearchEntityFilters;
 use search_types::unified::is_searchable_file_type;

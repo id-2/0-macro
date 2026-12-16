@@ -12,8 +12,8 @@ pub mod service;
 #[cfg(test)]
 mod test;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::property_value::PropertyValue;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;

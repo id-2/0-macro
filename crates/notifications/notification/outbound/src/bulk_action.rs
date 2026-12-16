@@ -4,8 +4,8 @@
 use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use rootcause::Report;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use uuid::Uuid;
 

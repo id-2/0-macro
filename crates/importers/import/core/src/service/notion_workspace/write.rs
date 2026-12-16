@@ -12,9 +12,9 @@ use std::sync::Mutex;
 
 use futures::{FutureExt, StreamExt, stream};
 use import_notion_core::inventory::all_rows;
-use import_notion_core::rox_cells::{PeopleMap, capped_name, derived_id};
 use import_notion_core::model::NotionId;
 use import_notion_core::ports::NotionApi;
+use import_notion_core::rox_cells::{PeopleMap, capped_name, derived_id};
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 

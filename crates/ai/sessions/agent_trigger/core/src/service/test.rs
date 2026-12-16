@@ -12,10 +12,10 @@ use agent_session_core::ports::MockAgentSessionRepo;
 use bots_core::models::{Agent, AgentChannelScope, AgentMcpServers, Bot, BotKind, BotOwner};
 use channel_sender::ChannelSender;
 use chrono::Utc;
+use messages_core::models::SimpleMention;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use messages_core::models::SimpleMention;
 
 use crate::broker_events::TriggerDecision;
 

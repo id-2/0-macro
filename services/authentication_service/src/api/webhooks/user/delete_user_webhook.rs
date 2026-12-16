@@ -7,15 +7,14 @@ use comms_db_client::{
     channels::get_channels::get_org_channels,
     participants::remove_participant::{RemoveParticipantOptions, remove_participant},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::ports::NotificationRepository;
 use notification_outbound::repository::DbNotificationRepository;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::{authentication::webhooks::FusionAuthUserWebhook, user::UserInfo};
 use sqlx::{Pool, Postgres};
 use tracing::Instrument;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use crate::{
@@ -517,9 +516,7 @@ async fn delete_user(
                     tracing::info!("FusionAuth user already gone at erasure time");
                 }
                 Err(error) => {
-                    return Err(anyhow::anyhow!(
-                        "unable to delete FusionAuth user: {error}"
-                    ));
+                    return Err(anyhow::anyhow!("unable to delete FusionAuth user: {error}"));
                 }
             }
         }
@@ -605,7 +602,12 @@ async fn close_account_first(
         })
         .collect();
     for user in &users {
-        if let Err(error) = ctx.user_deletion.as_ref().delete_scheduled_actions(user).await {
+        if let Err(error) = ctx
+            .user_deletion
+            .as_ref()
+            .delete_scheduled_actions(user)
+            .await
+        {
             tracing::warn!(error=?error, %user, "unable to stop scheduled actions at closure");
         }
         if let Err(error) = ctx.user_deletion.as_ref().delete_agent_sessions(user).await {

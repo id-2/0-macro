@@ -4,8 +4,7 @@ use axum::Json;
 use shared_types::response::GenericErrorResponse;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// The deterministic starter document ids for the current user.

@@ -1,12 +1,12 @@
 use async_graphql::{Context, ErrorExtensions, ID, Object};
 use entity_access_core::ports::EntityAccessService;
 use graphql_common::{GraphqlCacheDeletion, GraphqlPropertyEntityType, parse_id};
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::PropertiesErr;
 use properties_core::model::EntityPropertyOptionUpdate;
 use properties_types::api::requests::SetPropertyValue;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use properties_types::shared::{DateRange, EntityReference};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{marker::PhantomData, sync::Arc};
 use system_properties_core::model::SystemPropertyKey;
 use uuid::Uuid;

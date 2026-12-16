@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_egress_core::model::SessionToken;
+use agent_loop::{ProviderSupport, WireProtocol};
 use axum::{
     Json, Router,
     body::{Body, Bytes, to_bytes},
@@ -27,6 +28,9 @@ use axum_extra::headers::{Authorization, HeaderMapExt, authorization::Bearer};
 use bot_id::BotId;
 use computer_id::ComputerId;
 use futures::StreamExt;
+use scheduled_action_core::sponsorship::{
+    ScheduledSponsorshipGate, SponsorshipDenied, SponsorshipGrant, SponsorshipPauseReason,
+};
 use tracing::{Instrument, Span, field::Empty};
 use {
     agent_session_core::credentials::authenticate_session, agent_session_core::model::AgentSession,
@@ -34,17 +38,15 @@ use {
 };
 use {ai_billing_core::AiAdmissionError, ai_billing_core::AiAdmissionService};
 use {
-    ai_usage_core::AiFeature, ai_usage_core::UsageContext, ai_usage_core::UsageRecorder,
+    ai_usage_core::AiFeature,
+    ai_usage_core::UsageContext,
+    ai_usage_core::UsageRecorder,
     ai_usage_core::financial::{
         InvocationId, ProviderModel, RateSnapshot, RateVersion, TokenRates,
     },
     ai_usage_core::{ModelPricing, UsageRepo},
 };
 use {brain_gateway_core::rejection::REFUSAL_HEADER, brain_gateway_core::rejection::RefusalCode};
-use agent_loop::{ProviderSupport, WireProtocol};
-use scheduled_action_core::sponsorship::{
-    ScheduledSponsorshipGate, SponsorshipDenied, SponsorshipGrant, SponsorshipPauseReason,
-};
 
 use usage::{SseUsage, TokenUsage};
 
@@ -188,10 +190,10 @@ impl GatewayPricing for ai_usage_outbound::pg_usage_repo::PgUsageRepo {
             };
             // The conservative token budget always includes both cache
             // dimensions, so an unpublished cache rate cannot be priced.
-            let cache_read = cache_read
-                .ok_or_else(|| "model pricing has no cache-read rate".to_owned())?;
-            let cache_write = cache_write
-                .ok_or_else(|| "model pricing has no cache-write rate".to_owned())?;
+            let cache_read =
+                cache_read.ok_or_else(|| "model pricing has no cache-read rate".to_owned())?;
+            let cache_write =
+                cache_write.ok_or_else(|| "model pricing has no cache-write rate".to_owned())?;
             let output = picodollars_per_token(output)?;
             Ok(Some(TokenRates {
                 input: picodollars_per_token(input)?,
@@ -529,7 +531,10 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
             .as_ref()
             .map(|identity| identity.executive_payer(&brain.payer).clone())
             .unwrap_or_else(|| brain.payer.clone());
-        if let Some(terms) = identity.as_ref().and_then(|identity| identity.terms_version) {
+        if let Some(terms) = identity
+            .as_ref()
+            .and_then(|identity| identity.terms_version)
+        {
             span.record("sponsorship.terms_version", terms);
         }
         if let Some(generation) = identity
@@ -706,8 +711,8 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         };
         // Serialize before reserving so no fallible step remains between a
         // reserved hold and the send or its proven-unsent release.
-        let rewritten = serde_json::to_vec(&value)
-            .map_err(|_| Rejection::SPONSORSHIP_UNPRICEABLE)?;
+        let rewritten =
+            serde_json::to_vec(&value).map_err(|_| Rejection::SPONSORSHIP_UNPRICEABLE)?;
         let hold = gate
             .reserve_paid_send(grant, request)
             .await

@@ -1,6 +1,6 @@
 use entity_access_core::ports::EntityAccessService;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::api::CreatePropertyScope;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use properties_core::error::PropertiesErr;

@@ -4,11 +4,11 @@ use axum::{
     response::{IntoResponse, Json, Response},
 };
 use futures::StreamExt;
-use rox_event_broker_core::RoxEventBroker;
-use rox_user_id::cowlike::CowLike;
 use model_owner::Owner;
 use permissions_types::share_permission::SharePermissionV2;
 use reqwest::StatusCode;
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::cowlike::CowLike;
 use s3_key::build_cloud_storage_bucket_document_key;
 use shared_types::{
     document::BasicDocument,
@@ -16,8 +16,7 @@ use shared_types::{
 };
 use {folder_core::events::ProjectCreatedMetadata, folder_core::events::ProjectMacroEvent};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 const ONBOARDING_FOLDER_NAME: &str = "ONBOARDING_DOCUMENTS";

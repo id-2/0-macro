@@ -2,11 +2,11 @@
 
 use std::collections::HashMap;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::property_definition::PropertyDefinition;
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
 use properties_types::service::property_option::{PropertyOption, PropertyOptionValue};
 use properties_types::{DataType, EntityType, db};
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgExecutor, Pool, Postgres};
 use uuid::Uuid;
 

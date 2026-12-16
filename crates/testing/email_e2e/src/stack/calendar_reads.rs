@@ -15,8 +15,8 @@ use calendar_events_core::service::CalendarService;
 use calendar_events_core::team::CalendarTeamServiceImpl;
 use calendar_events_outbound::pg::PgCalendarRepository;
 use calendar_events_outbound::pg_team::PgCalendarTeamRepository;
-use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use rootcause::prelude::*;
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -149,16 +149,15 @@ impl CalendarReads {
         internal_api_key: &str,
         team_sharing: bool,
     ) -> Result<Self, Report> {
-        let authorization =
-            RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
-                RoxAuthJwtValidator::new(JwtValidationArgs::new_testing()),
-                InternalAuthConfig {
-                    api_key: internal_api_key.to_owned(),
-                    default_user_id: None,
-                },
-                NoBotAuthorizer,
-                NoUserApiKeyAuthorizer,
-            )));
+        let authorization = RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+            RoxAuthJwtValidator::new(JwtValidationArgs::new_testing()),
+            InternalAuthConfig {
+                api_key: internal_api_key.to_owned(),
+                default_user_id: None,
+            },
+            NoBotAuthorizer,
+            NoUserApiKeyAuthorizer,
+        )));
         let recorder = Recorder::default();
 
         let app: Router = Router::new()

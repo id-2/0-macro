@@ -11,8 +11,8 @@ use email_core::mailbox::watches::{
     WatchNotification,
 };
 use email_core::mailbox::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use outlook_emulator::{NewMessage, OutlookEmulator, Seed};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;

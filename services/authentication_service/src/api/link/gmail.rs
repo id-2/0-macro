@@ -6,8 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use calendar_events_core::models::google_calendar_scope_parameter;
-use rox_middleware::tracking::ClientIp;
 use roles_and_permissions_core::model::PermissionId;
+use rox_middleware::tracking::ClientIp;
 use serde_utils::urlencode::UrlEncoded;
 use shared_types::response::ErrorResponse;
 use tracing::Level;

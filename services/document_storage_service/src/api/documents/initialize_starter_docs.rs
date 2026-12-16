@@ -4,11 +4,11 @@ use axum::{
     response::{IntoResponse, Json, Response},
 };
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::CreationPrincipal;
 use properties_types::api::{AddPropertyOptionRequest, AddStringOptionRequest, SetPropertyValue};
 use properties_types::service::property_option::PropertyOptionValue;
 use reqwest::StatusCode;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::document_storage_service_internal::{
     InitializeStarterDocsResponse, StarterDocHowToGuide,
 };
@@ -24,11 +24,10 @@ use {
     entity_access_core::ports::EntityAccessService,
 };
 use {favorites_core::ports::FavoriteView, favorites_core::ports::FavoritesService};
-use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
-};
 use {properties_core::PropertiesService as _, properties_core::model::TagScope};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 use {
     system_properties_core::model::PriorityOption, system_properties_core::model::StatusOption,
     system_properties_core::model::SystemPropertyKey,
@@ -418,8 +417,7 @@ pub async fn handler(
     let _ = state
         .conn_gateway_client
         .send_message(
-            EntityType::User
-                .with_entity_str(user_context.authorization.user.rox_user_id.as_ref()),
+            EntityType::User.with_entity_str(user_context.authorization.user.rox_user_id.as_ref()),
             STARTER_DOCS_INITIALIZED_MESSAGE_TYPE.to_string(),
             serde_json::json!({}),
         )

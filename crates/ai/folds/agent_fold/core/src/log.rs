@@ -33,10 +33,8 @@ const SESSION_OPENING_METHODS: [&str; 3] = ["session/new", "session/load", "sess
 const SESSION_OPENING_PARAMS: [&str; 3] = ["sessionId", "cwd", "additionalDirectories"];
 
 /// What a stored session-opening request keeps of its `_meta`.
-const SESSION_OPENING_META_KEYS: [&str; 2] = [
-    ROX_AGENT_SESSION_META_KEY,
-    ROX_PERMISSION_POLICY_META_KEY,
-];
+const SESSION_OPENING_META_KEYS: [&str; 2] =
+    [ROX_AGENT_SESSION_META_KEY, ROX_PERMISSION_POLICY_META_KEY];
 
 /// Methods the server sends a runtime whose params hold no credential, so
 /// the log keeps them whole. Any other method is stored without its params:

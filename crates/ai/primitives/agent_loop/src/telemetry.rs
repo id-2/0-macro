@@ -207,10 +207,7 @@ impl GenAiContext {
         let sizes = HistorySizes::of(request.chat_history.iter());
         span.set_u64(attr::ROX_PROMPT_MESSAGES, sizes.messages);
         span.set_u64(attr::ROX_PROMPT_HISTORY_BYTES, sizes.history_bytes);
-        span.set_u64(
-            attr::ROX_PROMPT_TOOL_RESULTS_BYTES,
-            sizes.tool_result_bytes,
-        );
+        span.set_u64(attr::ROX_PROMPT_TOOL_RESULTS_BYTES, sizes.tool_result_bytes);
         span.set_u64(attr::ROX_PROMPT_TOOL_RESULTS, sizes.tool_results);
     }
 

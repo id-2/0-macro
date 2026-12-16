@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use anyhow::Context;
 use async_trait::async_trait;
-use rox_env_var::maybe_env_var;
 use reqwest::StatusCode;
+use rox_env_var::maybe_env_var;
 use serde::{Deserialize, Serialize};
 
 use web_search_core::models::{

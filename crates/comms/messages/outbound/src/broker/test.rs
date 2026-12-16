@@ -349,8 +349,7 @@ fn only_finalized_bot_replies_reach_agent_triggers_with_or_without_a_mention() {
         let parent = MessageParent::Channel(Uuid::from_u128(20));
         let mut message = reply(parent.clone(), vec![]);
         if bot {
-            message.sender_id =
-                channel_sender::ChannelSender::new_from_bot(bot_id::ROX_NEW_BOT_ID);
+            message.sender_id = channel_sender::ChannelSender::new_from_bot(bot_id::ROX_NEW_BOT_ID);
             message.triggered_by = Some(SENDER.into());
         }
         let mentions = if has_mention {

@@ -7,12 +7,12 @@ use entity_access_core::models::{
     EditAccessLevel, EntityAccessAuth, EntityAccessReceipt, EntityType as AccessEntityType,
     RequiredPermission, ViewAccessLevel,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::entity_property::EntityProperty;
 use properties_types::service::property_definition::PropertyDefinition;
 use properties_types::service::property_option::{PropertyOption, PropertyOptionValue};
 use properties_types::service::property_value::PropertyValue;
 use properties_types::{DataType, EntityReference, EntityType, PropertyOwner};
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// Maximum authored dependency references and incoming references per assignment.

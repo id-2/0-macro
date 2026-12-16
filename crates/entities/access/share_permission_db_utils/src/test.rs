@@ -1,5 +1,5 @@
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use permissions_types::share_permission::LinkShare;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 
 use super::*;
