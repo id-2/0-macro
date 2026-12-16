@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.plan, o.plan_digest, o.expires_at, p.team_id\n               FROM extension_operations o\n               JOIN extension_profiles p ON p.id = o.profile_id\n               WHERE o.operation_id = $1 AND o.phase = 'planned' AND p.deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "plan",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 1,
+        "name": "plan_digest",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "9d7465b0e5f2cc1c2cf65dd6a34fc53baa539ad565d5e3b9b7bd07b98649a3f7"
+}

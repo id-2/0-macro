@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1 FROM team_user\n                   WHERE user_id = $1 AND team_id = $2 AND team_role::text IN ('admin', 'owner')\n               ) AS \"admin!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "admin!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fddce9063e3830cc5704884a2be91435810fe9b1d2b5b64fa801706a056f5f43"
+}

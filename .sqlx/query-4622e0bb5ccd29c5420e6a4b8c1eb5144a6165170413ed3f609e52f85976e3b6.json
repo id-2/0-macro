@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT draft_id, source_catalog_id, source_url, source_sequence,\n                              index_sha256, package_id, version, content_hash, permissions,\n                              state, installable, proposed_by, proposed_at, dismiss_reason\n                       FROM extension_curator_draft_queue\n                       WHERE source_catalog_id = $1\n                         AND package_id = $2\n                         AND version = $3\n                         AND content_hash = $4\n                         AND state = 'draft'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "draft_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_catalog_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "source_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "source_sequence",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "index_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "content_hash",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "permissions",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "installable",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "proposed_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "proposed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "dismiss_reason",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4622e0bb5ccd29c5420e6a4b8c1eb5144a6165170413ed3f609e52f85976e3b6"
+}

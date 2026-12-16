@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_shared_data (profile_id, package_id, key, value)\n               VALUES ($1, $2, 'k1', '\"v1\"')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e541f295ac044add133eb1616b850182a92f0df52521664bd2ef810e784a553e"
+}

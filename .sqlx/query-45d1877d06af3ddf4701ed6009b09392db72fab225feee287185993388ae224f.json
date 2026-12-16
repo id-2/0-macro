@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM extension_shared_data WHERE profile_id = $1 AND package_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "45d1877d06af3ddf4701ed6009b09392db72fab225feee287185993388ae224f"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1\n                   FROM comms_channel_participants cp\n                   WHERE cp.channel_id = $1\n                     AND cp.user_id = $2\n                     AND cp.left_at IS NULL\n               ) AS \"allowed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "83abe9d94d55a0fff77faed58bc6b8882fc769c5fb1bbe8e6bbfef3b8f973033"
+}

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT response_text, response_bytes\n               FROM extension_model_call_dedup\n               WHERE install_id = $1 AND idempotency_key = $2 AND expires_at > $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "response_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "response_bytes",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "07a8ee91f620fec5ae268a0ad6a1c467aaf409beb9f7f9d2bd6de7805195a982"
+}
