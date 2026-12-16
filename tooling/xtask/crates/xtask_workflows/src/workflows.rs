@@ -85,6 +85,7 @@ mod ensure_daytona_snapshot;
 mod export_ci_telemetry;
 mod export_datadog_observability;
 mod firecracker_image_rollout;
+mod github_hosted;
 mod ios_app_store_publish;
 mod ios_app_store_release;
 mod ios_preview;
@@ -148,22 +149,32 @@ fn render_gh_workflow(build: fn() -> Workflow) -> impl Fn() -> Result<String> {
     move || build().to_string().map_err(|e| anyhow::anyhow!("{e:?}"))
 }
 
+/// [`render_gh_workflow`] for a pull request check, which runs on GitHub-hosted
+/// runners; see [`github_hosted`].
+fn render_on_github(build: fn() -> Workflow) -> impl Fn() -> Result<String> {
+    move || {
+        github_hosted::github_hosted(build())
+            .to_string()
+            .map_err(|e| anyhow::anyhow!("{e:?}"))
+    }
+}
+
 /// Every workflow we generate. Add new workflows here.
 pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "observability_aws",
         file_name: "observability_aws.yml",
-        render_yaml: || render_gh_workflow(observability_aws::observability_aws)(),
+        render_yaml: || render_on_github(observability_aws::observability_aws)(),
     },
     WorkflowFile {
         slug: "observability_cluster",
         file_name: "observability_cluster.yml",
-        render_yaml: || render_gh_workflow(observability_cluster::observability_cluster)(),
+        render_yaml: || render_on_github(observability_cluster::observability_cluster)(),
     },
     WorkflowFile {
         slug: "observability_image",
         file_name: "observability_image.yml",
-        render_yaml: || render_gh_workflow(observability_image::observability_image)(),
+        render_yaml: || render_on_github(observability_image::observability_image)(),
     },
     WorkflowFile {
         slug: "deploy_observability",
@@ -213,12 +224,12 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "test_macro_box_vm",
         file_name: "test_macro_box_vm.yml",
-        render_yaml: || render_gh_workflow(test_macro_box_vm::test_macro_box_vm)(),
+        render_yaml: || render_on_github(test_macro_box_vm::test_macro_box_vm)(),
     },
     WorkflowFile {
         slug: "test_macrod_update",
         file_name: "test_macrod_update.yml",
-        render_yaml: || render_gh_workflow(test_macrod_update::test_macrod_update)(),
+        render_yaml: || render_on_github(test_macrod_update::test_macrod_update)(),
     },
     WorkflowFile {
         slug: "build_appimage_on_tag",
@@ -273,19 +284,17 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "code_check_analytics_proxy",
         file_name: "code_check_analytics_proxy.yml",
-        render_yaml: || {
-            render_gh_workflow(code_check_analytics_proxy::code_check_analytics_proxy)()
-        },
+        render_yaml: || render_on_github(code_check_analytics_proxy::code_check_analytics_proxy)(),
     },
     WorkflowFile {
         slug: "code_check_transcription",
         file_name: "code_check_transcription.yml",
-        render_yaml: || render_gh_workflow(code_check_transcription::code_check_transcription)(),
+        render_yaml: || render_on_github(code_check_transcription::code_check_transcription)(),
     },
     WorkflowFile {
         slug: "code_check_infra",
         file_name: "code_check_infra.yml",
-        render_yaml: || render_gh_workflow(code_check_infra::code_check_infra)(),
+        render_yaml: || render_on_github(code_check_infra::code_check_infra)(),
     },
     WorkflowFile {
         slug: "build_web_app",
@@ -304,7 +313,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "cargo_deny",
         file_name: "cargo_deny.yml",
-        render_yaml: || render_gh_workflow(cargo_deny::cargo_deny)(),
+        render_yaml: || render_on_github(cargo_deny::cargo_deny)(),
     },
     WorkflowFile {
         slug: "cargo_deny_advisories",
@@ -315,7 +324,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         slug: "cargo_workspace_dependency_check",
         file_name: "cargo_workspace_dependency_check.yml",
         render_yaml: || {
-            render_gh_workflow(cargo_workspace_dependency_check::cargo_workspace_dependency_check)()
+            render_on_github(cargo_workspace_dependency_check::cargo_workspace_dependency_check)()
         },
     },
     WorkflowFile {
@@ -331,7 +340,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "code_check_cloud_storage",
         file_name: "code_check_cloud_storage.yml",
-        render_yaml: || render_gh_workflow(code_check_cloud_storage::code_check_cloud_storage)(),
+        render_yaml: || render_on_github(code_check_cloud_storage::code_check_cloud_storage)(),
     },
     WorkflowFile {
         slug: "cloud_storage_tests",
@@ -341,12 +350,12 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "code_check_conventions",
         file_name: "code_check_conventions.yml",
-        render_yaml: || render_gh_workflow(code_check_conventions::code_check_conventions)(),
+        render_yaml: || render_on_github(code_check_conventions::code_check_conventions)(),
     },
     WorkflowFile {
         slug: "code_check_repository",
         file_name: "code_check_repository.yml",
-        render_yaml: || render_gh_workflow(code_check_repository::code_check_repository)(),
+        render_yaml: || render_on_github(code_check_repository::code_check_repository)(),
     },
     WorkflowFile {
         slug: "deploy_ai_editing_worker",
@@ -438,7 +447,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "pr_ci",
         file_name: "pr-ci.yml",
-        render_yaml: || render_gh_workflow(pr_ci::pr_ci)(),
+        render_yaml: || render_on_github(pr_ci::pr_ci)(),
     },
     WorkflowFile {
         slug: "ci_gate_reminder",
@@ -458,7 +467,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "pr_privacy_check",
         file_name: "pr-privacy-check.yml",
-        render_yaml: || render_gh_workflow(pr_privacy_check::pr_privacy_check)(),
+        render_yaml: || render_on_github(pr_privacy_check::pr_privacy_check)(),
     },
     WorkflowFile {
         slug: "push_local_stack_binaries",
@@ -548,27 +557,27 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "check_node_modules_nix",
         file_name: "check_node_modules_nix.yml",
-        render_yaml: || render_gh_workflow(check_node_modules_nix::check_node_modules_nix)(),
+        render_yaml: || render_on_github(check_node_modules_nix::check_node_modules_nix)(),
     },
     WorkflowFile {
         slug: "check_deploy_nix_sources",
         file_name: "check_deploy_nix_sources.yml",
-        render_yaml: || render_gh_workflow(check_deploy_nix_sources::check_deploy_nix_sources)(),
+        render_yaml: || render_on_github(check_deploy_nix_sources::check_deploy_nix_sources)(),
     },
     WorkflowFile {
         slug: "check_tauri_lockfiles",
         file_name: "check_tauri_lockfiles.yml",
-        render_yaml: || render_gh_workflow(check_tauri_lockfiles::check_tauri_lockfiles)(),
+        render_yaml: || render_on_github(check_tauri_lockfiles::check_tauri_lockfiles)(),
     },
     WorkflowFile {
         slug: "desktop_check",
         file_name: "desktop_check.yml",
-        render_yaml: || render_gh_workflow(desktop_check::desktop_check)(),
+        render_yaml: || render_on_github(desktop_check::desktop_check)(),
     },
     WorkflowFile {
         slug: "check_generated",
         file_name: "check_generated.yml",
-        render_yaml: || render_gh_workflow(check_generated::check_generated_workflows)(),
+        render_yaml: || render_on_github(check_generated::check_generated_workflows)(),
     },
     WorkflowFile {
         slug: "main_tests",
@@ -578,7 +587,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "web_app_check_main",
         file_name: "web-app-check-main.yml",
-        render_yaml: || render_gh_workflow(web_app_check_main::web_app_check_main)(),
+        render_yaml: || render_on_github(web_app_check_main::web_app_check_main)(),
     },
     WorkflowFile {
         slug: "web_app_tests",
@@ -593,7 +602,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "sdk_check",
         file_name: "sdk-check.yml",
-        render_yaml: || render_gh_workflow(sdk_check::sdk_check)(),
+        render_yaml: || render_on_github(sdk_check::sdk_check)(),
     },
     WorkflowFile {
         slug: "alert_native_build_failures",
@@ -635,7 +644,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         slug: "check_teammate_runtime_version",
         file_name: "check_teammate_runtime_version.yml",
         render_yaml: || {
-            render_gh_workflow(check_teammate_runtime_version::check_teammate_runtime_version)()
+            render_on_github(check_teammate_runtime_version::check_teammate_runtime_version)()
         },
     },
     WorkflowFile {
@@ -660,10 +669,54 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     },
 ];
 
+/// Workflows written by hand in `.github/workflows`. The generator leaves them
+/// alone but still counts their checks and runner labels. Write new workflows
+/// as modules in [`WORKFLOWS`].
+const HAND_WRITTEN: &[&str] = &["linear-release.yml"];
+
+/// Generated upstream, then edited in `.github/workflows` to start by hand only:
+/// this repository does not deploy on its own (`docs/rox-branching.md`). The
+/// generator must not write them, or their push, schedule and release triggers
+/// come back.
+const MANUAL_ONLY: &[&str] = &[
+    "android-release-drift.yml",
+    "android-release-watch.yml",
+    "cancel_stuck_cloud_storage_deploys.yml",
+    "cargo_deny_advisories.yml",
+    "deploy-analytics-proxy-dev.yml",
+    "deploy-observability.yml",
+    "deploy-pulumi-stack.yml",
+    "deploy-service-generic.yml",
+    "deploy_ai_editing_worker.yml",
+    "deploy_cla_worker.yml",
+    "deploy_fusionauth_instance.yml",
+    "deploy_on_push.yml",
+    "deploy_sdk_docs.yml",
+    "deploy_transcription_agent.yml",
+    "deploy_website.yml",
+    "email_e2e.yml",
+    "email_e2e_browser.yml",
+    "email_e2e_full_stack.yml",
+    "ensure_daytona_snapshot.yml",
+    "export-ci-telemetry.yml",
+    "ios-release-drift.yml",
+    "ios-release-watch.yml",
+    "push_local_stack_binaries.yml",
+    "release-production.yml",
+];
+
+/// Whether the committed file, not its module, is the source.
+fn kept_as_committed(file_name: &str) -> bool {
+    HAND_WRITTEN.contains(&file_name) || MANUAL_ONLY.contains(&file_name)
+}
+
 /// Write every workflow to disk.
 pub fn generate() -> Result<()> {
     let dir = workflows_dir()?;
     for workflow in WORKFLOWS {
+        if kept_as_committed(workflow.file_name) {
+            continue;
+        }
         let path = dir.join(workflow.file_name);
         fs::write(&path, render(workflow)?)
             .with_context(|| format!("writing {}", path.display()))?;
@@ -701,6 +754,9 @@ pub fn check() -> Result<()> {
     let dir = workflows_dir()?;
     let mut stale = Vec::new();
     for workflow in WORKFLOWS {
+        if kept_as_committed(workflow.file_name) {
+            continue;
+        }
         let path = dir.join(workflow.file_name);
         let on_disk =
             fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
@@ -784,11 +840,14 @@ fn render_actionlint_config() -> Result<String> {
 }
 
 /// Every workflow GitHub runs, keyed by file name, as rendered now. A workflow
-/// file this generator doesn't write is an error: every workflow is generated.
+/// file this generator doesn't write is an error unless it is
+/// [`kept_as_committed`].
 fn all_workflows() -> Result<BTreeMap<String, String>> {
     let mut workflows = BTreeMap::new();
     for workflow in WORKFLOWS {
-        workflows.insert(workflow.file_name.to_string(), render(workflow)?);
+        if !kept_as_committed(workflow.file_name) {
+            workflows.insert(workflow.file_name.to_string(), render(workflow)?);
+        }
     }
 
     for entry in fs::read_dir(workflows_dir()?)? {
@@ -796,6 +855,12 @@ fn all_workflows() -> Result<BTreeMap<String, String>> {
         let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
+        if kept_as_committed(file_name) {
+            let text =
+                fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+            workflows.insert(file_name.to_string(), text);
+            continue;
+        }
         if (file_name.ends_with(".yml") || file_name.ends_with(".yaml"))
             && !workflows.contains_key(file_name)
         {

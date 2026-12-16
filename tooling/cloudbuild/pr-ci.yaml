@@ -1,0 +1,36 @@
+# `PR CI` on Google Cloud Build; see docs/development/ci.md.
+substitutions:
+  _PR_NUMBER: ''
+steps:
+  - id: checkout
+    name: python:3.13-bookworm
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        git clone --quiet https://github.com/id-2/0-macro /workspace/repo
+        cd /workspace/repo
+        git fetch --quiet origin "refs/pull/${_PR_NUMBER}/merge"
+        git checkout --quiet --detach FETCH_HEAD
+        git log -1 --format='%H %s'
+  - id: checks
+    name: python:3.13-bookworm
+    entrypoint: bash
+    dir: /workspace/repo
+    args:
+      - -ceu
+      - |
+        curl -fsSL --retry 5 -o /tmp/act.tar.gz \
+          https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_x86_64.tar.gz
+        echo "244abf6b011257ae959be907d618a8243863991020190c9107e151b545e32cdd  /tmp/act.tar.gz" | sha256sum --check --quiet
+        tar -xzf /tmp/act.tar.gz -C /usr/local/bin act
+        pip install --quiet --root-user-action=ignore pyyaml==6.0.2
+        mkdir -p /workspace/act
+        python3 tooling/cloudbuild/pr_ci.py "${_PR_NUMBER}" /workspace/act
+timeout: 10800s
+# Pull request code runs here, so this account may only write logs.
+serviceAccount: projects/${PROJECT_ID}/serviceAccounts/pr-checks@${PROJECT_ID}.iam.gserviceaccount.com
+options:
+  machineType: E2_HIGHCPU_32
+  diskSizeGb: 500
+  logging: CLOUD_LOGGING_ONLY

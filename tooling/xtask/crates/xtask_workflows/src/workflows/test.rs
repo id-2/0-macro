@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_yaml::Value;
 
 use super::{
-    WORKFLOWS,
+    MANUAL_ONLY, WORKFLOWS,
     runners::{DB_MIGRATOR, JobPriority},
 };
 
@@ -360,4 +360,21 @@ fn matrix_width_counts_the_vitest_shards() {
         serde_yaml::from_str(&(workflow.render_yaml)().expect("renders")).expect("parses");
     let width = matrix_width(&root["jobs"]["test"]);
     assert!(width > PULL_REQUEST_FAN_OUT, "{width}");
+}
+
+/// This repository does not deploy on its own, so no kept workflow may start
+/// on a push, a schedule or a release.
+#[test]
+fn manual_workflows_start_by_hand_or_by_call() {
+    let dir = super::workflows_dir().expect("workflows directory");
+    for file in MANUAL_ONLY {
+        let text = std::fs::read_to_string(dir.join(file)).expect("committed workflow");
+        let root: Value = serde_yaml::from_str(&text).expect("workflow parses");
+        for (event, _) in root["on"].as_mapping().expect("triggers") {
+            assert!(
+                matches!(event.as_str(), Some("workflow_dispatch" | "workflow_call")),
+                "{file} starts on {event:?}"
+            );
+        }
+    }
 }

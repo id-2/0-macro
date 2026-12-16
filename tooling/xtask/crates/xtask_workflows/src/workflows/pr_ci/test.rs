@@ -55,6 +55,48 @@ fn every_called_workflow_can_be_called() {
     }
 }
 
+/// How much access a permission level gives; a missing one gives none.
+fn rank(level: Option<&serde_yaml::Value>) -> u8 {
+    match level.and_then(serde_yaml::Value::as_str) {
+        Some("write") => 2,
+        Some("read") => 1,
+        _ => 0,
+    }
+}
+
+/// GitHub refuses to start the run when a called job asks for a permission its
+/// caller doesn't have. Without a `permissions` block the caller has this
+/// repository's default token, which reads contents and packages only.
+#[test]
+fn every_call_grants_what_its_jobs_ask_for() {
+    let default: serde_yaml::Value =
+        serde_yaml::from_str("{contents: read, packages: read}").expect("default token");
+    let workflow = rendered();
+
+    for call in CALLS {
+        let granted = workflow["jobs"][call.id]
+            .get("permissions")
+            .unwrap_or(&default);
+        let called = called(call);
+        let jobs = called["jobs"].as_mapping().expect("jobs").iter();
+        for (id, job) in jobs {
+            let asked = job.get("permissions").or_else(|| called.get("permissions"));
+            for (scope, level) in asked
+                .and_then(serde_yaml::Value::as_mapping)
+                .into_iter()
+                .flatten()
+            {
+                assert!(
+                    rank(granted.get(scope)) >= rank(Some(level)),
+                    "{} doesn't grant {} job {id:?} its {scope:?}: {level:?}",
+                    call.id,
+                    uses(call)
+                );
+            }
+        }
+    }
+}
+
 /// Without a limit GitHub lets a stalled job run for six hours, holding the gate.
 /// A job limit at or just above a step limit inside it would cut that step short.
 #[test]
