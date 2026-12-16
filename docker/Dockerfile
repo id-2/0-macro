@@ -39,6 +39,9 @@ RUN : \
 
 COPY --chmod=755 --from=builder /app/svc /app/svc
 
+# The signed extensions catalog; see Dockerfile.prebuilt.
+COPY --from=builder /app/extensions /app/extensions
+
 # agent_harness_service spawns `git http-backend` for agent git remotes.
 RUN if [ "$SERVICE_NAME" = "agent_harness_service" ]; then \
     apt-get update \

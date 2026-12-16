@@ -84,6 +84,7 @@ mod email_e2e_full_stack;
 mod ensure_daytona_snapshot;
 mod export_ci_telemetry;
 mod export_datadog_observability;
+mod extensions_catalog_renewal;
 mod firecracker_image_rollout;
 mod ios_app_store_publish;
 mod ios_app_store_release;
@@ -322,6 +323,13 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         file_name: "cargo_workspace_dependency_check.yml",
         render_yaml: || {
             render_gh_workflow(cargo_workspace_dependency_check::cargo_workspace_dependency_check)()
+        },
+    },
+    WorkflowFile {
+        slug: "extensions_catalog_renewal",
+        file_name: "extensions_catalog_renewal.yml",
+        render_yaml: || {
+            render_gh_workflow(extensions_catalog_renewal::extensions_catalog_renewal)()
         },
     },
     WorkflowFile {
