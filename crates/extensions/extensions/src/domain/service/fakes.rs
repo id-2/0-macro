@@ -488,7 +488,7 @@ pub struct BrokerConfig {
     pub team_access: BTreeMap<(TeamId, UserId), ProfileAccess>,
     /// Packages team policy denies.
     pub denied: BTreeSet<PackageId>,
-    /// Capabilities a package needs before enable.
+    /// Capabilities a package's release requests; install, update, rollback and enable ask for the missing ones.
     pub required: BTreeMap<PackageId, Vec<String>>,
 }
 
@@ -550,10 +550,14 @@ impl PermissionBroker<FakeTx> for FakeBroker {
             .unwrap()
             .denied
             .contains(&review.change.package_id);
+        // As the Postgres broker: a change that loads the package asks for the grants it lacks.
         let consent_required = match review.change.kind {
             ChangeKind::Grant => true,
-            ChangeKind::Enable => self.missing_grants(tx, review.change, review.install),
-            _ => false,
+            ChangeKind::Install
+            | ChangeKind::Update
+            | ChangeKind::Rollback
+            | ChangeKind::Enable => self.missing_grants(tx, review.change, review.install),
+            ChangeKind::Disable | ChangeKind::Remove | ChangeKind::Configure => false,
         };
         Ok(ChangeVerdict {
             denied: denied.then_some(ErrorCode::PolicyDenied),
@@ -584,11 +588,14 @@ impl PermissionBroker<FakeTx> for FakeBroker {
         for (change, install_id, _) in redemption.targets {
             let capabilities = match change.kind {
                 ChangeKind::Grant => change.capabilities.clone().unwrap_or_default(),
-                ChangeKind::Enable => required
+                ChangeKind::Install
+                | ChangeKind::Update
+                | ChangeKind::Rollback
+                | ChangeKind::Enable => required
                     .get(&change.package_id)
                     .cloned()
                     .unwrap_or_default(),
-                _ => Vec::new(),
+                ChangeKind::Disable | ChangeKind::Remove | ChangeKind::Configure => Vec::new(),
             };
             let grants = tx.state.grants.entry(*install_id).or_default();
             for capability in capabilities {

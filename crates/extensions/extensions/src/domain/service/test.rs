@@ -71,6 +71,15 @@ impl Harness {
             .expect("live install")
     }
 
+    /// Revoke every live grant of an install, as `RevokeExtensionPermissions` does outside the lifecycle.
+    fn revoke_grants(&self, package_id: &str) {
+        let install = self.install_of(package_id);
+        let mut state = self.store.state.lock().unwrap();
+        for grant in state.grants.entry(install.id).or_default() {
+            grant.revoked = true;
+        }
+    }
+
     async fn profile_id(&self, actor: &Actor) -> ProfileId {
         self.service.ensure_default_profile(actor).await.unwrap().id
     }
@@ -537,7 +546,62 @@ async fn enable_twice_is_unchanged_and_loads_nothing() {
 }
 
 #[tokio::test]
-async fn enable_needing_grants_waits_for_a_persons_consent() {
+async fn install_asking_for_grants_waits_for_consent_and_writes_them() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    assert_eq!(plan.consent, crate::domain::models::ConsentNeed::Required);
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::ConsentMissing)
+    );
+
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
+    let install = h.install_of(TASKS);
+    assert!(
+        h.store
+            .snapshot()
+            .active_grants(install.id)
+            .contains("tasks.read")
+    );
+}
+
+#[tokio::test]
+async fn enable_with_live_grants_needs_no_consent() {
+    let h = Harness::new();
+    let agent = program(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+    applied(
+        &h.run_with_consent(&person(ALICE), ChangeKind::Install, TASKS)
+            .await,
+    );
+
+    let plan = h.plan_one(&agent, ChangeKind::Enable, TASKS).await;
+    assert_eq!(
+        plan.consent,
+        crate::domain::models::ConsentNeed::NotRequired
+    );
+    applied(&h.apply_plan(&agent, &plan).await);
+    assert!(h.install_of(TASKS).enabled);
+}
+
+#[tokio::test]
+async fn enable_after_revoked_grants_waits_for_a_persons_consent() {
     let h = Harness::new();
     let alice = person(ALICE);
     let agent = program(ALICE);
@@ -548,7 +612,8 @@ async fn enable_needing_grants_waits_for_a_persons_consent() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
+    h.revoke_grants(TASKS);
 
     // A program gets confirmation_required with the review id; nothing changes.
     let plan = h.plan_one(&agent, ChangeKind::Enable, TASKS).await;
@@ -671,8 +736,8 @@ async fn disable_keeps_data_settings_and_grants_and_stops_listening() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
-    applied(&h.run_with_consent(&alice, ChangeKind::Enable, TASKS).await);
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
     let install = h.install_of(TASKS);
     let profile_id = install.profile_id;
     h.store.put_data(
@@ -859,11 +924,10 @@ async fn rollback_restores_the_snapshot() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
     let mut enable = change(ChangeKind::Enable, TASKS);
     enable.parts = Some([part("board")].into_iter().collect());
     let plan = h.service.plan(&alice, None, vec![enable]).await.unwrap();
-    h.consent(plan.plan_id, &plan.digest);
     applied(&h.apply_plan(&alice, &plan).await);
     let install = h.install_of(TASKS);
     let original_rows = vec![shared("task:1", serde_json::json!({ "title": "A" }))];
@@ -989,8 +1053,8 @@ async fn remove_tombstones_revokes_grants_and_keeps_data() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
-    h.run_with_consent(&alice, ChangeKind::Enable, TASKS).await;
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
     let install = h.install_of(TASKS);
     let rows = vec![shared("task:1", serde_json::json!({ "title": "A" }))];
     h.store
@@ -1018,11 +1082,13 @@ async fn remove_tombstones_revokes_grants_and_keeps_data() {
             .is_empty()
     );
 
-    // Reinstall: a new install id, no grant revives, the data is still there.
-    applied(&h.run(&alice, ChangeKind::Install, TASKS).await);
+    // Reinstall: a new install id, no grant revives so the plan asks again, the data is still there.
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    assert_eq!(plan.consent, crate::domain::models::ConsentNeed::Required);
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
     let again = h.install_of(TASKS);
     assert_ne!(again.id, install.id);
-    assert!(h.store.snapshot().active_grants(again.id).is_empty());
     assert_eq!(
         h.store.snapshot().data[&(install.profile_id, package(TASKS))],
         rows

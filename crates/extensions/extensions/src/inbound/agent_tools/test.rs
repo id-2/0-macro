@@ -434,7 +434,12 @@ fn every_management_tool_declares_its_contract_class() {
             .iter()
             .filter(|kind| **kind == ToolKind::ReadOnly)
             .count(),
-        5
+        4
+    );
+    // A plan writes an operation row, so it is never read-only.
+    assert_eq!(
+        <PlanExtensionChange as ToolAnnotated>::ANNOTATIONS.kind,
+        ToolKind::Additive
     );
     assert_eq!(
         expected

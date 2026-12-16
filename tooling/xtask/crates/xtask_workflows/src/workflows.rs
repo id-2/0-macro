@@ -108,6 +108,7 @@ mod release_production;
 mod release_sdk;
 mod reusable_deploy_service;
 mod reusable_preview_service;
+mod rox_ext_e2e;
 mod runners;
 mod sdk_check;
 pub mod semantic_diff;
@@ -209,6 +210,11 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         slug: "channels_e2e",
         file_name: "channels_e2e.yml",
         render_yaml: || render_gh_workflow(channels_e2e::channels_e2e)(),
+    },
+    WorkflowFile {
+        slug: "rox_ext_e2e",
+        file_name: "rox_ext_e2e.yml",
+        render_yaml: || render_gh_workflow(rox_ext_e2e::rox_ext_e2e)(),
     },
     WorkflowFile {
         slug: "test_macro_box_vm",

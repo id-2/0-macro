@@ -359,8 +359,9 @@ pub struct PlanExtensionChange {
 }
 
 impl ToolAnnotated for PlanExtensionChange {
-    // A plan writes an operation row and no profile row: read class (section 9.1).
-    const ANNOTATIONS: ToolAnnotations = ToolAnnotations::read_only("Plan extension change");
+    // A plan adds an operation row and overwrites no profile row: additive class (section 9.1).
+    // Each call stores a new plan, so it is not idempotent.
+    const ANNOTATIONS: ToolAnnotations = ToolAnnotations::additive("Plan extension change");
 }
 
 #[async_trait]
