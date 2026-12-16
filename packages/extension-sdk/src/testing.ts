@@ -187,6 +187,9 @@ export function isWebContribution(contribution: Contribution): boolean {
     case 'backgroundTask':
     case 'executorAdapter':
     case 'beforeToolCallAdvisor':
+    case 'agentSkill':
+    case 'agentInstructions':
+    case 'mcpServer':
       return false;
   }
 }

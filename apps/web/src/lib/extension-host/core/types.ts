@@ -37,7 +37,7 @@ export type Platform = SdkPlatform;
 /** Closed list from contract 4.2. */
 export type ObjectType = SdkObjectType;
 
-/** The fourteen contribution kinds (9 v0.1 + 5 v0.2). The host keeps one registry per kind. */
+/** Every contribution kind the manifest declares. The host keeps one registry per kind. */
 export const CONTRIBUTION_KINDS = [
   'panel',
   'objectAction',
@@ -54,6 +54,9 @@ export const CONTRIBUTION_KINDS = [
   'slot',
   'contentTransform',
   'composerSource',
+  'agentSkill',
+  'agentInstructions',
+  'mcpServer',
 ] as const satisfies readonly SdkContributionKind[];
 
 export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];

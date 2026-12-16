@@ -275,6 +275,11 @@ export function createRegistration(deps: RegistrationDeps): Registration {
         .with({ kind: 'composerSource' }, (c) =>
           register(record, 'composerSource', c)
         )
+        .with({ kind: 'agentSkill' }, (c) => register(record, 'agentSkill', c))
+        .with({ kind: 'agentInstructions' }, (c) =>
+          register(record, 'agentInstructions', c)
+        )
+        .with({ kind: 'mcpServer' }, (c) => register(record, 'mcpServer', c))
         .exhaustive();
     }
   };

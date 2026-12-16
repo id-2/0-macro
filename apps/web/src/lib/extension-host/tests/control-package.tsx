@@ -1,9 +1,13 @@
 /**
- * Test packages. `test.control` declares one contribution of each of the
- * fourteen kinds (9 v0.1 + 5 v0.2); `test.throwing` fails in `activate`. Neither
+ * Test packages. `test.control` declares one contribution of each kind in
+ * `CONTRIBUTION_KINDS`; `test.throwing` fails in `activate`. Neither
  * is one of the shipped packages, and no host file names them.
  */
 import { createSignal } from 'solid-js';
+import type {
+  ComposerSourceRequest,
+  ComposerSourceRow,
+} from '@rox-one/extension-sdk';
 import { vi } from 'vitest';
 import type {
   CommandRow,
@@ -184,6 +188,27 @@ export const CONTROL_MANIFEST: HostManifest = {
       role: 'plus',
       handler: 'controlPlus',
     },
+    {
+      kind: 'agentSkill',
+      id: 'control-skill',
+      titleKey: 'skillTitle',
+      name: 'Control',
+      description: 'Report the control value.',
+      markdown: '# Control',
+    },
+    {
+      kind: 'agentInstructions',
+      id: 'control-instructions',
+      titleKey: 'instructionsTitle',
+      text: 'Answer in short sentences.',
+    },
+    {
+      kind: 'mcpServer',
+      id: 'control-mcp',
+      titleKey: 'mcpTitle',
+      url: 'https://mcp.example.com/sse',
+      connection: 'control-mcp',
+    },
   ],
 };
 
@@ -232,15 +257,17 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
       controlTaskCard: () => <p data-testid="control-task-card">card</p>,
-      controlPlus: (_host: unknown, request: { query: string }) => [
-        { id: 'note', label: `Note ${request.query}`.trim() },
-        { id: 'bad' },
-        {
-          id: 'spec',
-          label: 'Spec',
-          insert: { kind: 'link', href: 'https://example.com/spec' },
-        },
-      ],
+      // `bad` lacks a label on purpose: the host must drop it.
+      controlPlus: (_host: unknown, request: ComposerSourceRequest) =>
+        [
+          { id: 'note', label: `Note ${request.query}`.trim() },
+          { id: 'bad' },
+          {
+            id: 'spec',
+            label: 'Spec',
+            insert: { kind: 'link', href: 'https://example.com/spec' },
+          },
+        ] as unknown as ComposerSourceRow[],
       controlSidebarGroup: (
         _host: unknown,
         context: { items: readonly { id: string }[] }

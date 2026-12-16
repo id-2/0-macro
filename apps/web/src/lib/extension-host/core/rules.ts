@@ -64,7 +64,10 @@ export function webHandlerName(contribution: Contribution): string | undefined {
           'backgroundTask',
           'executorAdapter',
           'beforeToolCallAdvisor',
-          'contentTransform'
+          'contentTransform',
+          'agentSkill',
+          'agentInstructions',
+          'mcpServer'
         ),
       },
       () => undefined
