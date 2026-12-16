@@ -352,7 +352,9 @@ pub(crate) async fn handler(
         .await?;
 
     if query.link_id.is_none() {
+        // ast-grep-ignore: email-inbound-no-concrete-io -- No service owns mailbox creation yet.
         let link = crate::outbound::mailbox_init::ensure_rox_mailbox(
+            // ast-grep-ignore: email-inbound-no-raw-state-access -- Same call.
             &ctx.inbox_connection.links.db,
             &authorization.authorization.user.user_context.fusion_user_id,
             authorization.authorization.user.rox_user_id.clone(),

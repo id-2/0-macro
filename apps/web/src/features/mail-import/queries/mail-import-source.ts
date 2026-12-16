@@ -112,7 +112,7 @@ function mailImportMutationOptions(
                   client.uploadMailImportItem(id, key, file, signal)
                 )
             )
-            .exhaustive();
+            .exhaustive(() => err('request-failed' as const));
           return result.mapErr((code) => [
             { code, message: 'Mail import request failed' },
           ]);

@@ -36,12 +36,12 @@ export function PasskeyForm(props: {
         props.onSubmit();
       }}
     >
-      <div class="rounded-2xl border border-edge/80 bg-white/75 px-5 py-6 text-center shadow-[0_8px_24px_-16px_rgba(35,43,53,0.18)] backdrop-blur-sm">
+      <div class="rounded-2xl border border-edge/80 px-5 py-6 text-center shadow-[0_8px_24px_-16px_rgba(35,43,53,0.18)] backdrop-blur-sm">
         <div
           aria-hidden="true"
           class={
             props.busy
-              ? 'mx-auto mb-3.5 flex size-12 items-center justify-center rounded-2xl border border-emerald-500/35 bg-[#e8eef6] text-ink ring-4 ring-emerald-500/15 transition-all animate-pulse'
+              ? 'mx-auto mb-3.5 flex size-12 items-center justify-center rounded-2xl border border-success/35 bg-[#e8eef6] text-ink ring-4 ring-success/15 transition-all animate-pulse'
               : 'mx-auto mb-3.5 flex size-12 items-center justify-center rounded-2xl border border-ink/10 bg-[#e8eef6] text-ink transition-all'
           }
         >

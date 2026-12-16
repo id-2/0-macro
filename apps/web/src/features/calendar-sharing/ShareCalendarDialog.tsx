@@ -2,6 +2,7 @@ import { useCalendarView } from '@app/features/calendar/components/CalendarViewC
 import { DEFAULT_CALENDAR_SOURCE } from '@app/features/calendar/types';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
@@ -223,6 +224,8 @@ export function ShareCalendarDialog(props: {
       toast.failure(t('calendar.shareCopyFailed'));
     }
   };
+  const copyLink = (url: string) =>
+    fireAndForget(handleCopy(url), 'calendar-sharing');
 
   return (
     <Dialog
@@ -412,9 +415,7 @@ export function ShareCalendarDialog(props: {
                             content: t('calendar.shareCopyInviteLink'),
                           }}
                           onClick={() =>
-                            void handleCopy(
-                              buildShareInviteUrl(share.inviteToken)
-                            )
+                            copyLink(buildShareInviteUrl(share.inviteToken))
                           }
                         >
                           <LinkIcon class="size-3.5" />
@@ -472,7 +473,7 @@ export function ShareCalendarDialog(props: {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => void handleCopy(publicUrl())}
+                      onClick={() => copyLink(publicUrl())}
                     >
                       <CopyIcon class="size-3.5 mr-1.5" />
                       {t('calendar.shareCopyButton')}
@@ -559,7 +560,7 @@ export function ShareCalendarDialog(props: {
                           variant="secondary"
                           size="sm"
                           onClick={() =>
-                            void handleCopy(buildBookingProfileUrl(profileId()))
+                            copyLink(buildBookingProfileUrl(profileId()))
                           }
                         >
                           <CopyIcon class="size-3.5 mr-1.5" />

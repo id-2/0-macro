@@ -62,6 +62,7 @@
 | `macro-dev` | `infra/openbao/*`, `infra/stacks/*` | имена путей и профилей разработки в OpenBao и в стеке |
 | `macro-alert`, `macro-alerts`, `macro_alerts`, `macro-cache`, `macro-channel`, `macro-ci`, `macro-observability`, `macro-postgres`, `macro-run`, `macro-web`, `macro-2731` | `infra/stacks/*` | имена стеков, контейнеров, дашбордов и правил тревог стендов наблюдения |
 | `macro-boxes` | `nix/hosts/*` | имена правил сетевого экрана для машин MicroVM |
+| `macro_invocation` | `rules/ast-grep/*` | узел грамматики Rust в tree-sitter: вызов макроса языка, к продукту не относится |
 | `macro-chromium`, `macro-display`, `macro-openbox` | `nix/macro-box/*` | имена служб и файлов графической среды MicroVM |
 | `macro-swagger2openapi` | `nix/swagger2openapi/*` | имя пакета в файле блокировки зависимостей |
 | `macro-my` | `packages/sdk-mcp/*` | имя инструмента `macro-my_principal_id` в снимке описания инструментов |
