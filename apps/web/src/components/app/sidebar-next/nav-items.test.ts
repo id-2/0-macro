@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   customizableNavItems,
   defaultNavItem,
@@ -10,6 +11,13 @@ import {
 } from './nav-items';
 import { railNavFitCount } from './rail-fit';
 import { DEFAULT_HIDDEN_IDS, type SidebarPrefs } from './use-sidebar-prefs';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const defaultPrefs = (overrides: Partial<SidebarPrefs> = {}): SidebarPrefs => ({
   hidden: new Set(DEFAULT_HIDDEN_IDS),
@@ -205,17 +213,16 @@ it('lists For you only when suggestions are on', () => {
 });
 
 describe('Passwords on the rail', () => {
-  it('sits between Calendar and Agents in a new profile', () => {
+  it('sits between Calendar and Extensions in a new profile', () => {
     const ids = visibleNavItems(defaultGates()).map((item) => item.id);
     expect(
       ids.slice(ids.indexOf('calendar'), ids.indexOf('calendar') + 3)
-    ).toEqual(['calendar', 'passwords', 'agents']);
+    ).toEqual(['calendar', 'passwords', 'extensions']);
   });
 
   it('stays on the rail when every feature gate is off', () => {
     const ids = visibleNavItems(
       defaultGates({
-        showNotifications: false,
         showForYou: false,
         showCalls: false,
         showReviews: false,

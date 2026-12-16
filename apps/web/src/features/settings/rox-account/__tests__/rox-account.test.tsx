@@ -862,6 +862,7 @@ describe('T22: account & Personal <-> Team scope isolation (desktop & mobile)', 
 
     const groups: SettingsTabGroup[] = [
       {
+        id: 'personal',
         label: 'Личные',
         items: [
           {
