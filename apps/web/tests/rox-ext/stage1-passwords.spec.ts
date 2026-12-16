@@ -629,6 +629,10 @@ test.describe
             { waitUntil: 'domcontentloaded' }
           );
         } else {
+          // Drop ada's bearer header so the login link alone decides who is in.
+          await ada.context.setExtraHTTPHeaders({
+            'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
+          });
           const gilLoginLink =
             env.seedLinks.gil ?? defaultPersonaLoginUrl(env.proxyOrigin, 'gil');
           await ada.page.goto(gilLoginLink, {
