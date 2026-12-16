@@ -272,6 +272,9 @@ export function createRegistration(deps: RegistrationDeps): Registration {
         .with({ kind: 'contentTransform' }, (c) =>
           register(record, 'contentTransform', c)
         )
+        .with({ kind: 'composerSource' }, (c) =>
+          register(record, 'composerSource', c)
+        )
         .exhaustive();
     }
   };

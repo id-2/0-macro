@@ -53,6 +53,7 @@ export const CONTRIBUTION_KINDS = [
   'sidebarGroup',
   'slot',
   'contentTransform',
+  'composerSource',
 ] as const satisfies readonly SdkContributionKind[];
 
 export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];

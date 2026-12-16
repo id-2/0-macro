@@ -24,6 +24,7 @@ pub mod domain {
     pub mod lifecycle;
     pub mod models;
     pub mod ports;
+    pub mod safe_mode;
     pub mod secrets;
     pub mod service;
     pub mod slot_holders;

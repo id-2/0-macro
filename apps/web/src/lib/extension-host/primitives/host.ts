@@ -8,6 +8,9 @@
  */
 import { fireAndForget } from '@core/util/fireAndForget';
 import type {
+  ComposerRole,
+  ComposerSourceRequest,
+  ComposerSourceRow,
   ObjectRef,
   SidebarGroupProjection,
   SidebarTarget,
@@ -48,6 +51,7 @@ import type {
   PackageId,
 } from '../core/types';
 import { type CardAnswerRequest, createCardAnswers } from './card-answers';
+import { parseComposerRows } from './composer-sources';
 import { createHostEventBus, type HostEventBus } from './event-bus';
 import { createHostHealth } from './health';
 import { createPackageHost } from './package-host';
@@ -79,6 +83,7 @@ export type ActivationEvent =
   | `onSettingsPage:${string}`
   | `onChatCard:${string}`
   | `onSidebarGroup:${string}`
+  | `onComposerSource:${string}`
   | `onEvent:${HostEventTopic}`
   | 'onEnabled';
 
@@ -135,6 +140,18 @@ export type ExtensionHost = {
   ): Promise<SidebarGroupResult>;
   /** `slot` places and `contentTransform` lists; empty while the surfaces flag is off. */
   slots: SlotRuntime;
+  /** Live `composerSource` rows of one menu, in key order; empty while the surfaces flag is off. */
+  composerSourcesFor(
+    role: ComposerRole
+  ): readonly RegistryRow<'composerSource'>[];
+  /**
+   * Asks one source for rows. Never throws: a throw, a timeout or a bad
+   * answer is charged to that contribution and returns `ok: false`.
+   */
+  queryComposerSource(
+    key: string,
+    request: ComposerSourceRequest
+  ): Promise<{ ok: true; rows: readonly ComposerSourceRow[] } | { ok: false }>;
   /** Keys of `styleSlot` contributions whose tokens are on the screen now. */
   appliedStyleSlots(): readonly string[];
   translate(key: string, messageKey: string): string;
@@ -621,6 +638,14 @@ export function createExtensionHost(
 
   const sortedRows = <K extends ContributionKind>(kind: K) =>
     registries.rows(kind);
+  const slotRuntime = createSlotRuntime({
+    services,
+    registries,
+    health,
+    records,
+    surfacesEnabled,
+    now,
+  });
 
   return {
     health: (id) => healthState[id],
@@ -712,18 +737,42 @@ export function createExtensionHost(
         (row) =>
           agentToolName(row.packageId, row.contribution.tool) === toolName
       ),
+    composerSourcesFor: (role) => {
+      if (!surfacesEnabled()) return [];
+      return sortedRows('composerSource')
+        .filter(
+          (row) =>
+            row.contribution.role === role &&
+            ['enabled', 'loading', 'active'].includes(
+              healthState[row.packageId]?.state ?? ''
+            ) &&
+            !slotRuntime.isOff(row.key)
+        )
+        .slice()
+        .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    },
+    queryComposerSource: async (key, request) => {
+      if (!untrack(surfacesEnabled)) return { ok: false };
+      const { packageId, contributionId } = splitKey(key);
+      const result = await runHandler(
+        key,
+        `onComposerSource:${contributionId}`,
+        (host) => [host, request]
+      );
+      // A throw or timeout is already charged to the contribution there.
+      if (!result.ok) return { ok: false };
+      const rows = parseComposerRows(result.value);
+      if (rows) return { ok: true, rows };
+      if (records.has(packageId)) {
+        slotRuntime.reportSlotError(key, undefined, 'CONTRACT_VIOLATION');
+      }
+      return { ok: false };
+    },
     sidebarGroupsFor: async (target, items) => {
       if (!untrack(surfacesEnabled)) return { groups: [], bulkActions: [] };
       return sidebarGroups.resolveFor(target, items);
     },
-    slots: createSlotRuntime({
-      services,
-      registries,
-      health,
-      records,
-      surfacesEnabled,
-      now,
-    }),
+    slots: slotRuntime,
     appliedStyleSlots: () => styleSlots?.activeKeys() ?? [],
     translate: (key, messageKey) => {
       const { packageId } = splitKey(key);

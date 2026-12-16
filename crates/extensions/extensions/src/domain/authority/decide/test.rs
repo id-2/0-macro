@@ -421,6 +421,57 @@ async fn a_disabled_install_answers_deactivated_and_a_tombstone_answers_not_inst
 }
 
 #[tokio::test]
+async fn safe_mode_refuses_calls_background_tasks_and_proofs_already_issued() {
+    let world = base_world();
+    let clock = Arc::new(FakeClock::new());
+    world.with(|state| {
+        state.grants.push(standing_grant(
+            Capability::TasksWrite,
+            Scope::Entities {
+                object: ObjectKind::Task,
+                ids: BTreeSet::from(["t1".to_owned()]),
+            },
+        ));
+    });
+    let broker = broker(&world, &clock);
+    let Decision::Allow(proof) = broker
+        .decide(
+            &ann_person(),
+            &package(),
+            Capability::TasksWrite,
+            &task_t1(),
+        )
+        .await
+        .unwrap()
+    else {
+        panic!("expected allow before safe mode");
+    };
+    assert!(broker.is_current(&proof).await.unwrap());
+
+    world.with(|state| state.safe_mode.push(ann()));
+    assert!(!broker.is_current(&proof).await.unwrap());
+    let call = broker
+        .decide(
+            &ann_person(),
+            &package(),
+            Capability::TasksWrite,
+            &task_t1(),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(call, Decision::Deny(_)));
+    let task = broker
+        .decide_background_task(I1, Capability::TasksWrite, &task_t1())
+        .await
+        .unwrap();
+    assert!(matches!(task, Decision::Deny(_)));
+
+    // Leaving restores the same install and grant.
+    world.with(|state| state.safe_mode.clear());
+    assert!(broker.is_current(&proof).await.unwrap());
+}
+
+#[tokio::test]
 async fn a_package_never_exceeds_the_callers_own_rights_on_the_object() {
     let world = base_world();
     let clock = Arc::new(FakeClock::new());

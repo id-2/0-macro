@@ -1,4 +1,4 @@
-//! The eight profile management tools (contract section 9.1).
+//! The nine profile management tools (contract section 9.1, plus safe mode).
 //!
 //! Each tool is an adapter of one operation of [`ExtensionManagement`]. It
 //! holds no policy and no repository handle. It builds a program [`Caller`]
@@ -21,7 +21,7 @@ use super::ports::{
     ApplyOutcome, ApplyRequest, Caller, Change, DeleteDataOutcome, DeleteDataRequest,
     ExtensionManagement, HealthQuery, HealthReport, InstallFilter, ListQuery, ManagementError,
     PackageDetails, Plan, PlanRequest, ProfileInstalls, ReadQuery, ReadSection, RevokeOutcome,
-    RevokeRequest, SearchQuery, SearchResult,
+    RevokeRequest, SafeModeOutcome, SearchQuery, SearchResult,
 };
 
 /// What the management tools need: the service port and the session the
@@ -541,7 +541,47 @@ impl AsyncTool<ExtensionAgentToolContext> for DeleteExtensionData {
     }
 }
 
-/// The eight management tools, registered once in `ai_tools`.
+/// Turn safe mode on or off.
+///
+/// On is a narrowing change: no extension runs for the user, so an agent may turn it on without approval.
+/// Off widens rights again: an agent gets `confirmation_required` and the person leaves it from the banner.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(
+    title = "SetExtensionSafeMode",
+    description = "Turn extension safe mode on or off for the user. On stops every extension for the user at once, in the app and on the server, and keeps each extension's own settings; use it when an extension breaks the app. Off cannot be done by an agent: the result is confirmation_required and the user turns it off from the banner in the app. Do not retry."
+)]
+pub struct SetExtensionSafeMode {
+    /// On or off.
+    #[schemars(description = "true to turn safe mode on, false to ask for it to be turned off")]
+    pub on: bool,
+}
+
+impl ToolAnnotated for SetExtensionSafeMode {
+    const ANNOTATIONS: ToolAnnotations =
+        ToolAnnotations::destructive("Set extension safe mode").with_idempotent();
+}
+
+#[async_trait]
+impl AsyncTool<ExtensionAgentToolContext> for SetExtensionSafeMode {
+    type Output = SafeModeOutcome;
+
+    #[tracing::instrument(skip_all, err, fields(on = self.on))]
+    async fn call(
+        &self,
+        context: ServiceContext<ExtensionAgentToolContext>,
+        request: RequestContext,
+    ) -> ToolResult<Self::Output> {
+        let caller = context.caller(&request);
+        context
+            .management
+            .set_safe_mode(&caller, self.on)
+            .await
+            .map_err(tool_error)
+    }
+}
+
+/// The nine management tools, registered once in `ai_tools`.
 pub fn management_toolset() -> AsyncToolCollection<ExtensionAgentToolContext> {
     AsyncToolCollection::new()
         .add_tool::<SearchExtensions, ExtensionAgentToolContext>()
@@ -552,8 +592,9 @@ pub fn management_toolset() -> AsyncToolCollection<ExtensionAgentToolContext> {
         .add_tool::<ApplyExtensionChange, ExtensionAgentToolContext>()
         .add_tool::<RevokeExtensionPermissions, ExtensionAgentToolContext>()
         .add_tool::<DeleteExtensionData, ExtensionAgentToolContext>()
+        .add_tool::<SetExtensionSafeMode, ExtensionAgentToolContext>()
 }
 
-/// Machine names of the eight tools with their effect class, for the
+/// Machine names of the nine tools with their effect class, for the
 /// SDK-tag snapshot test and for hosts that list them.
 pub use crate::domain::models::MANAGEMENT_TOOLS;

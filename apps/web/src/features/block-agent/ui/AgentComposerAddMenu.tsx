@@ -1,8 +1,11 @@
+import { createComposerSourceGroups } from '@app/lib/extension-host/views/composer-sources';
+import { t } from '@app/lib/i18n';
 import {
   ComposerAddDrawer,
   ComposerAddMenu,
   type ComposerAddMenuGroup,
 } from '@channel/Input/ComposerAddMenu';
+import type { ExtensionMentionItem } from '@core/component/LexicalMarkdown/utils/mentionsUtils';
 import { ConnectedAppIcon } from '@core/connectors/ConnectedAppIcon';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
@@ -66,6 +69,8 @@ export function AgentComposerAddMenu(props: {
   disabled?: boolean;
   onOpenChange?: (open: boolean) => void;
   onFocusScopeChange?: (active: boolean) => void;
+  /** Inserts a package's "+" row into the composer; without it none are listed. */
+  insertPackageRow?: (item: ExtensionMentionItem) => void;
 }) {
   const setFocusScope = createControlFocusScopes<'menu' | 'drawer' | 'target'>(
     (active) => props.onFocusScopeChange?.(active)
@@ -74,6 +79,58 @@ export function AgentComposerAddMenu(props: {
   const settings = useSettingsState();
   const isTabAvailable = useSettingsTabAvailable();
   const [drawerOpen, updateDrawerOpen] = createSignal(false);
+  const [menuOpen, setMenuOpen] = createSignal(false);
+  // Packages are asked only while the + is open.
+  const packageSources = createComposerSourceGroups({
+    role: 'plus',
+    query: () => '',
+    open: () => !!props.insertPackageRow && (menuOpen() || drawerOpen()),
+  });
+  const packageGroups = (): ComposerAddMenuGroup[] =>
+    packageSources.groups().flatMap((group): ComposerAddMenuGroup[] => {
+      const insert = props.insertPackageRow;
+      if (!insert || group.status === 'loading') return [];
+      if (group.status === 'failed') {
+        return [
+          {
+            label: group.title,
+            items: [
+              {
+                id: `${group.key}#retry`,
+                label: t('extensionHost.composerSourceFailed', {
+                  name: group.title,
+                }),
+                icon: <PlugsIcon />,
+                onSelect: () => packageSources.retry(group.key),
+              },
+            ],
+          },
+        ];
+      }
+      return [
+        {
+          label: group.title,
+          items: group.rows.map((row) => ({
+            id: `${group.key}#${row.id}`,
+            label: row.label,
+            description: row.detail,
+            icon: <PlugsIcon />,
+            focusesEditor: true,
+            onSelect: () =>
+              insert({
+                kind: 'extension',
+                id: `${group.key}#${row.id}`,
+                data: {
+                  sourceKey: group.key,
+                  label: row.label,
+                  detail: row.detail,
+                  insert: row.insert,
+                },
+              }),
+          })),
+        },
+      ];
+    });
   const [target, updateTarget] = createSignal<Target>();
   const setDrawerOpen = (open: boolean) => {
     if (open) setFocusScope('drawer', true);
@@ -199,6 +256,7 @@ export function AgentComposerAddMenu(props: {
         },
       ],
     },
+    ...packageGroups(),
   ];
   return (
     <>
@@ -206,7 +264,10 @@ export function AgentComposerAddMenu(props: {
         groups={groups()}
         disabled={props.disabled}
         onOpenDrawer={() => setDrawerOpen(true)}
-        onFocusScopeChange={(active) => setFocusScope('menu', active)}
+        onFocusScopeChange={(active) => {
+          setMenuOpen(active);
+          setFocusScope('menu', active);
+        }}
         placement="bottom-start"
         contentClass="w-[min(42rem,calc(100vw-2rem))] max-h-[min(32rem,var(--kb-popper-content-available-height))] overflow-y-auto"
       />

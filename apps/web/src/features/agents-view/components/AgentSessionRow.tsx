@@ -1,4 +1,5 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage } from '@app/lib/i18n';
 import { cn, pressHandlers } from '@ui';
 import { children, type JSX, Show } from 'solid-js';
@@ -87,6 +88,10 @@ export function AgentSessionRow(props: {
             {props.timestamp}
           </span>
           {props.trailing}
+          <AdditiveSlot
+            slot="session-row-status"
+            props={{ sessionId: props.id, state: props.state }}
+          />
         </span>
         {metadata()}
       </span>
@@ -95,6 +100,12 @@ export function AgentSessionRow(props: {
           {hoverAction()}
         </span>
       </Show>
+      <span class="relative hidden shrink-0 empty:hidden group-hover/agent-session:flex">
+        <AdditiveSlot
+          slot="session-row-action"
+          props={{ sessionId: props.id, state: props.state }}
+        />
+      </span>
     </ViewSidebar.Item>
   );
 }

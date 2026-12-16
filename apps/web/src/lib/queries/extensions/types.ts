@@ -324,7 +324,31 @@ export type EffectiveSetDto = {
   packages: EffectivePackageDto[];
   /** `<slot>[:<qualifier>]` to `<package id>/<contribution id>`; absent on older servers. */
   slotHolders?: Record<string, string>;
+  /** The caller's safe mode record; when set, `packages` is empty. */
+  safeMode?: SafeModeDto;
 };
+
+/** Why safe mode is on. */
+export type SafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agent';
+
+/** An active safe mode record. */
+export type SafeModeDto = {
+  reason: SafeModeReason;
+  deviceId?: string;
+  /** Package ids whose load was cut. */
+  suspects: string[];
+  enteredAt: string;
+};
+
+/** Body of `POST /safe-mode`; `agent` is for program callers only. */
+export type SafeModeEnterDto = {
+  reason: Exclude<SafeModeReason, 'agent'>;
+  deviceId?: string;
+  suspects?: string[];
+};
+
+/** Answer of the safe mode routes. */
+export type SafeModeStateDto = { safeMode?: SafeModeDto };
 
 /** The six apply routes, one per change kind that has one. */
 export const APPLY_ROUTES = [

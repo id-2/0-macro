@@ -542,6 +542,9 @@ fn the_schema_rejects_unknown_members_and_names_the_kinds() {
         "sidebarGroup",
         "slot",
         "contentTransform",
+        "agentSkill",
+        "agentInstructions",
+        "mcpServer",
     ] {
         assert!(
             text.contains(&format!("\"const\":\"{kind}\"")),
@@ -894,7 +897,10 @@ fn every_slot_place_has_a_wire_name_and_a_mode() {
             exclusive,
             matches!(
                 slot,
-                SlotId::ChatCodeBlock | SlotId::DocumentPreview | SlotId::TaskCard
+                SlotId::ChatCodeBlock
+                    | SlotId::DocumentPreview
+                    | SlotId::TaskCard
+                    | SlotId::ToolResultView
             )
         );
     }
@@ -942,6 +948,151 @@ fn a_content_transform_names_only_fields_of_its_target() {
     empty["ops"] = json!([]);
     assert_eq!(
         surface_codes(empty, &["tasks.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+}
+
+fn agent_codes(contribution: Value) -> Vec<ProblemCode> {
+    let mut manifest = surface_manifest(json!([contribution]), &[]);
+    manifest["remoteMcp"] = json!([{ "connection": "docs", "readTools": ["search"] }]);
+    codes_with(&manifest, &[])
+}
+
+#[test]
+fn agent_context_is_static_text_within_limits() {
+    let skill = json!({
+        "kind": "agentSkill", "id": "work-cost", "titleKey": "skill_title",
+        "name": "Work cost", "description": "Estimate the cost of a task.",
+        "markdown": "# Work cost\nRead the task, then call the tool.",
+        "when": { "providers": ["anthropic"] }
+    });
+    assert_eq!(agent_codes(skill.clone()), vec![]);
+
+    let mut oversized = skill.clone();
+    oversized["markdown"] = json!("x".repeat(MAX_AGENT_SKILL_BYTES + 1));
+    assert_eq!(agent_codes(oversized), vec![ProblemCode::SchemaInvalid]);
+
+    let mut empty = skill.clone();
+    empty["name"] = json!(" ");
+    assert_eq!(agent_codes(empty), vec![ProblemCode::SchemaInvalid]);
+
+    // Text computed by package code is not a manifest shape.
+    let mut computed = skill;
+    computed["handler"] = json!("skillText");
+    assert_eq!(agent_codes(computed), vec![ProblemCode::SchemaInvalid]);
+
+    let instructions = json!({
+        "kind": "agentInstructions", "id": "house-style", "titleKey": "instr_title",
+        "text": "Answer in short sentences."
+    });
+    assert_eq!(agent_codes(instructions.clone()), vec![]);
+    let mut long = instructions;
+    long["text"] = json!("x".repeat(MAX_AGENT_INSTRUCTIONS_BYTES + 1));
+    assert_eq!(agent_codes(long), vec![ProblemCode::SchemaInvalid]);
+}
+
+#[test]
+fn an_mcp_server_is_https_and_names_its_remote_mcp_entry() {
+    let server = json!({
+        "kind": "mcpServer", "id": "docs-mcp", "titleKey": "mcp_title",
+        "url": "https://mcp.example.com/sse", "connection": "docs"
+    });
+    assert_eq!(agent_codes(server.clone()), vec![]);
+    for url in [
+        "http://mcp.example.com/sse",
+        "https://",
+        "https://user@mcp.example.com",
+        "ftp://mcp.example.com",
+        "https://mcp.example.com/a b",
+    ] {
+        let mut plain = server.clone();
+        plain["url"] = json!(url);
+        assert_eq!(agent_codes(plain), vec![ProblemCode::SchemaInvalid], "{url}");
+    }
+    let mut unknown = server;
+    unknown["connection"] = json!("other");
+    assert_eq!(agent_codes(unknown), vec![ProblemCode::SchemaInvalid]);
+}
+
+#[test]
+fn chat_and_app_places_fix_their_mode_and_capabilities() {
+    let place = |slot: &str, mode: &str| {
+        json!({
+            "kind": "slot", "id": "place", "titleKey": "slot_title",
+            "slot": slot, "mode": mode, "handler": "place"
+        })
+    };
+    // Message places read messages; a package without messages.read is refused.
+    for slot in ["chat-message-action", "chat-message-meta"] {
+        assert_eq!(surface_codes(place(slot, "additive"), &["messages.read"]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &[]),
+            vec![ProblemCode::ToolRequiresUndeclared]
+        );
+    }
+    // Session places read sessions.
+    for slot in ["approval-detail", "session-row-status", "session-row-action"] {
+        assert_eq!(surface_codes(place(slot, "additive"), &["sessions.read"]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &[]),
+            vec![ProblemCode::ToolRequiresUndeclared]
+        );
+    }
+    // Home and settings sections read no host data.
+    for slot in ["home-section", "settings-section"] {
+        assert_eq!(surface_codes(place(slot, "additive"), &[]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "exclusive"), &[]),
+            vec![ProblemCode::SchemaInvalid]
+        );
+    }
+    // A tool's result view is exclusive, keyed by tool name.
+    let mut view = place("tool-result-view", "exclusive");
+    view["qualifiers"] = json!(["read-document"]);
+    assert_eq!(surface_codes(view.clone(), &["messages.read"]), vec![]);
+    assert_eq!(
+        surface_codes(place("tool-result-view", "additive"), &["messages.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+    assert_eq!(
+        holder_key(SlotId::ToolResultView, Some("read-document")),
+        "tool-result-view:read-document"
+    );
+    // Message action places take no qualifiers.
+    let mut qualified = place("chat-message-action", "additive");
+    qualified["qualifiers"] = json!(["x1"]);
+    assert_eq!(
+        surface_codes(qualified, &["messages.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+}
+
+#[test]
+fn a_composer_source_names_its_role_and_reads_typed_text_only_when_it_must() {
+    let source = |role: &str| {
+        json!({
+            "kind": "composerSource", "id": "source", "titleKey": "slot_title",
+            "role": role, "handler": "source"
+        })
+    };
+    for role in ["mention", "slash"] {
+        assert_eq!(surface_codes(source(role), &["messages.read"]), vec![]);
+        assert_eq!(
+            surface_codes(source(role), &[]),
+            vec![ProblemCode::ToolRequiresUndeclared]
+        );
+    }
+    for role in ["plus", "banner"] {
+        assert_eq!(surface_codes(source(role), &[]), vec![]);
+    }
+    assert_eq!(
+        surface_codes(source("toolbar"), &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+    let mut without_handler = source("plus");
+    without_handler.as_object_mut().unwrap().remove("handler");
+    assert_eq!(
+        surface_codes(without_handler, &[]),
         vec![ProblemCode::SchemaInvalid]
     );
 }

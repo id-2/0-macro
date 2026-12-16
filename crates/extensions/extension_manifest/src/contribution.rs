@@ -1,4 +1,4 @@
-//! Extension point kinds (9 v0.1 + 5 v0.2 = 14). A contribution is data;
+//! Extension point kinds (9 v0.1 + 5 v0.2 + 3 agent context = 17). A contribution is data;
 //! its code loads on activation, and the host registers it from this
 //! declaration alone.
 //!
@@ -323,7 +323,156 @@ pub enum Contribution {
         target: TransformTarget,
         ops: Vec<TransformOp>,
     },
+    /// Rows in a host menu of the composer: mentions, slash commands, the
+    /// "+" menu, or a banner above the input. The handler returns data; the
+    /// host owns the menu, search, keyboard and insertion.
+    #[serde(rename_all = "camelCase")]
+    ComposerSource {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        title_key: MessageKey,
+        role: ComposerRole,
+        handler: HandlerName,
+    },
+    // Agent context: static text and addresses a person reads before consent.
+    /// Markdown the agent lists with `ListSkills` and reads with `ReadSkill`.
+    #[serde(rename_all = "camelCase")]
+    AgentSkill {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        title_key: MessageKey,
+        /// The skill name the agent sees, at most 64 bytes.
+        name: String,
+        /// When to use the skill, English, at most 1 KiB.
+        description: String,
+        /// The instructions, at most 64 KiB.
+        markdown: String,
+        #[serde(default, skip_serializing_if = "AgentWhen::is_always")]
+        #[specta(optional)]
+        when: AgentWhen,
+    },
+    /// Static text added after the host instructions of a new session.
+    #[serde(rename_all = "camelCase")]
+    AgentInstructions {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        title_key: MessageKey,
+        /// At most 2 KiB.
+        text: String,
+        #[serde(default, skip_serializing_if = "AgentWhen::is_always")]
+        #[specta(optional)]
+        when: AgentWhen,
+    },
+    /// A remote MCP server, reached through the host connector of `connection`.
+    #[serde(rename_all = "camelCase")]
+    McpServer {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        title_key: MessageKey,
+        /// An `https` address.
+        url: String,
+        /// The `remoteMcp` entry whose allow list applies.
+        connection: LocalId,
+        #[serde(default, skip_serializing_if = "AgentWhen::is_always")]
+        #[specta(optional)]
+        when: AgentWhen,
+    },
 }
+
+/// Where an agent contribution applies. An empty list does not narrow.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AgentWhen {
+    /// Project ids.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub projects: Vec<String>,
+    /// Agent providers, for example `anthropic`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub providers: Vec<LocalId>,
+}
+
+impl AgentWhen {
+    /// Whether it applies everywhere.
+    pub fn is_always(&self) -> bool {
+        self.projects.is_empty() && self.providers.is_empty()
+    }
+}
+
+/// The longest `agentSkill` markdown, in bytes.
+pub const MAX_AGENT_SKILL_BYTES: usize = 64 * 1024;
+/// The longest `agentSkill` name, in bytes.
+pub const MAX_AGENT_SKILL_NAME_BYTES: usize = 64;
+/// The longest `agentSkill` description, in bytes.
+pub const MAX_AGENT_SKILL_DESCRIPTION_BYTES: usize = 1024;
+/// The longest `agentInstructions` text, in bytes.
+pub const MAX_AGENT_INSTRUCTIONS_BYTES: usize = 2 * 1024;
+/// The most instruction text one profile adds to a session, in bytes.
+pub const MAX_PROFILE_INSTRUCTIONS_BYTES: usize = 8 * 1024;
+
+/// The host menu a `composerSource` adds rows to.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    Type,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum ComposerRole {
+    /// A group in the mentions menu.
+    Mention,
+    /// Commands in the slash menu, after the host's own.
+    Slash,
+    /// Items in the composer's "+" menu.
+    Plus,
+    /// A banner above the composer's input.
+    Banner,
+}
+
+impl ComposerRole {
+    /// The capabilities the handler's input needs. Mention and slash
+    /// sources read what the user types.
+    pub fn required_capabilities(self) -> &'static [Capability] {
+        match self {
+            Self::Mention | Self::Slash => &[Capability::MessagesRead],
+            Self::Plus | Self::Banner => &[],
+        }
+    }
+}
+
+/// Most rows one `composerSource` shows per answer.
+pub const MAX_COMPOSER_SOURCE_ROWS: usize = 20;
+/// How long the menu waits for one source before it shows the others, in ms.
+pub const COMPOSER_SOURCE_DEADLINE_MS: u32 = 300;
 
 /// The kind of a contribution, without its fields.
 #[derive(
@@ -356,6 +505,10 @@ pub enum ContributionKind {
     SidebarGroup,
     Slot,
     ContentTransform,
+    ComposerSource,
+    AgentSkill,
+    AgentInstructions,
+    McpServer,
 }
 
 /// Target surface for a reversible `styleSlot` contribution.
@@ -538,7 +691,11 @@ impl Contribution {
             | Self::StyleSlot { id, .. }
             | Self::SidebarGroup { id, .. }
             | Self::Slot { id, .. }
-            | Self::ContentTransform { id, .. } => id,
+            | Self::ContentTransform { id, .. }
+            | Self::ComposerSource { id, .. }
+            | Self::AgentSkill { id, .. }
+            | Self::AgentInstructions { id, .. }
+            | Self::McpServer { id, .. } => id,
         }
     }
 
@@ -558,7 +715,11 @@ impl Contribution {
             | Self::StyleSlot { part, .. }
             | Self::SidebarGroup { part, .. }
             | Self::Slot { part, .. }
-            | Self::ContentTransform { part, .. } => part.as_ref(),
+            | Self::ContentTransform { part, .. }
+            | Self::ComposerSource { part, .. }
+            | Self::AgentSkill { part, .. }
+            | Self::AgentInstructions { part, .. }
+            | Self::McpServer { part, .. } => part.as_ref(),
         }
     }
 
@@ -578,7 +739,11 @@ impl Contribution {
             | Self::StyleSlot { platforms, .. }
             | Self::SidebarGroup { platforms, .. }
             | Self::Slot { platforms, .. }
-            | Self::ContentTransform { platforms, .. } => platforms,
+            | Self::ContentTransform { platforms, .. }
+            | Self::ComposerSource { platforms, .. }
+            | Self::AgentSkill { platforms, .. }
+            | Self::AgentInstructions { platforms, .. }
+            | Self::McpServer { platforms, .. } => platforms,
         }
     }
 
@@ -599,6 +764,10 @@ impl Contribution {
             Self::SidebarGroup { .. } => ContributionKind::SidebarGroup,
             Self::Slot { .. } => ContributionKind::Slot,
             Self::ContentTransform { .. } => ContributionKind::ContentTransform,
+            Self::ComposerSource { .. } => ContributionKind::ComposerSource,
+            Self::AgentSkill { .. } => ContributionKind::AgentSkill,
+            Self::AgentInstructions { .. } => ContributionKind::AgentInstructions,
+            Self::McpServer { .. } => ContributionKind::McpServer,
         }
     }
 
@@ -609,7 +778,10 @@ impl Contribution {
             | Self::ChatCard { handler, .. }
             | Self::StyleSlot { handler, .. }
             | Self::Slot { handler, .. } => handler.as_ref(),
-            Self::ContentTransform { .. } => None,
+            Self::ContentTransform { .. }
+            | Self::AgentSkill { .. }
+            | Self::AgentInstructions { .. }
+            | Self::McpServer { .. } => None,
             Self::ObjectAction { handler, .. }
             | Self::Command { handler, .. }
             | Self::SettingsPage { handler, .. }
@@ -618,7 +790,8 @@ impl Contribution {
             | Self::BackgroundTask { handler, .. }
             | Self::ExecutorAdapter { handler, .. }
             | Self::BeforeToolCallAdvisor { handler, .. }
-            | Self::SidebarGroup { handler, .. } => Some(handler),
+            | Self::SidebarGroup { handler, .. }
+            | Self::ComposerSource { handler, .. } => Some(handler),
         }
     }
 
@@ -658,6 +831,7 @@ impl Contribution {
                 .chain(object_types.iter().map(|object| read_capability(*object)))
                 .collect(),
             Self::ContentTransform { target, .. } => target.required_capabilities().to_vec(),
+            Self::ComposerSource { role, .. } => role.required_capabilities().to_vec(),
             _ => Vec::new(),
         };
         needs.sort_unstable();
@@ -708,7 +882,11 @@ impl Contribution {
             | Self::BeforeToolCallAdvisor { title_key, .. }
             | Self::StyleSlot { title_key, .. }
             | Self::SidebarGroup { title_key, .. }
-            | Self::Slot { title_key, .. } => vec![title_key],
+            | Self::Slot { title_key, .. }
+            | Self::ComposerSource { title_key, .. }
+            | Self::AgentSkill { title_key, .. }
+            | Self::AgentInstructions { title_key, .. }
+            | Self::McpServer { title_key, .. } => vec![title_key],
             Self::ContentTransform { title_key, ops, .. } => std::iter::once(title_key)
                 .chain(ops.iter().filter_map(TransformOp::label_key))
                 .collect(),

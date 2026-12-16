@@ -14,4 +14,24 @@ export default {
   transformShow: 'Show',
   // Side panel section that holds the inspector sections of extensions.
   inspectorSection: 'Extensions',
+  // A package's group in a composer menu did not answer in time or failed;
+  // the other groups stay. Followed by a Retry button.
+  composerSourceFailed: '{{name}} did not answer',
+  // Banner while safe mode is on: no extension runs for the user. One line
+  // per reason; `safeModeSuspect` follows when packages were cut while loading.
+  safeModeManual: 'Safe mode: extensions are off',
+  safeModeLaunch: 'Safe mode: the app started with extensions off',
+  safeModeCrashLoop:
+    'Safe mode: the app failed to load 3 times while an extension loaded',
+  safeModeAgent: 'Safe mode: an agent turned extensions off',
+  // Safe mode in this tab only (`?safe=1`); other tabs and devices still run extensions.
+  safeModeTab: 'Safe mode in this tab: extensions are off',
+  safeModeSuspect: 'Suspected: {{names}}',
+  // Opens the confirmation; extensions come back as they were.
+  safeModeExit: 'Exit safe mode',
+  safeModeExitTitle: 'Turn extensions back on?',
+  safeModeExitBody:
+    'Every extension that was on before safe mode starts again, with the same permissions.',
+  safeModeExitConfirm: 'Turn on',
+  safeModeExitFailed: 'Could not exit safe mode',
 };

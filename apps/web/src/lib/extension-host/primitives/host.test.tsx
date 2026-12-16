@@ -1002,6 +1002,52 @@ describe('styleSlot and sidebarGroup surfaces', () => {
   });
 });
 
+describe('composer sources', () => {
+  it('lists a source by role and returns its checked rows', async () => {
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    const key = `${CONTROL_ID}/control-plus`;
+    expect(host.composerSourcesFor('plus').map((row) => row.key)).toEqual([
+      key,
+    ]);
+    expect(host.composerSourcesFor('mention')).toEqual([]);
+    await expect(
+      host.queryComposerSource(key, { role: 'plus', query: '' })
+    ).resolves.toEqual({
+      ok: true,
+      rows: [
+        { id: 'note', label: 'Note' },
+        {
+          id: 'spec',
+          label: 'Spec',
+          insert: { kind: 'link', href: 'https://example.com/spec' },
+        },
+      ],
+    });
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(host.composerSourcesFor('plus')).toEqual([]);
+    expect(registrationsOf(host, CONTROL_ID)?.composerSource).toBe(0);
+  });
+
+  it('lists nothing while the surfaces flag is off', async () => {
+    const { host } = createHarness(undefined, {
+      surfacesEnabled: () => false,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.composerSourcesFor('plus')).toEqual([]);
+    await expect(
+      host.queryComposerSource(`${CONTROL_ID}/control-plus`, {
+        role: 'plus',
+        query: '',
+      })
+    ).resolves.toEqual({ ok: false });
+  });
+});
+
 describe('slot places and content transforms', () => {
   const TASK_CARD_KEY = `${CONTROL_ID}/control-task-card`;
   const withHolder = (holders: Record<string, string>) => {

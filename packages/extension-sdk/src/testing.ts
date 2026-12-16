@@ -153,6 +153,7 @@ const KINDS: ContributionKind[] = [
   'sidebarGroup',
   'slot',
   'contentTransform',
+  'composerSource',
 ];
 
 let nextId = 0;
@@ -178,6 +179,7 @@ export function isWebContribution(contribution: Contribution): boolean {
     case 'sidebarGroup':
     case 'slot':
     case 'contentTransform':
+    case 'composerSource':
       return true;
     case 'eventHandler':
       return contribution.runsOn === 'web';

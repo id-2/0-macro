@@ -50,7 +50,8 @@ export function webHandlerName(contribution: Contribution): string | undefined {
           'objectAction',
           'command',
           'settingsPage',
-          'sidebarGroup'
+          'sidebarGroup',
+          'composerSource'
         ),
       },
       (c) => c.handler

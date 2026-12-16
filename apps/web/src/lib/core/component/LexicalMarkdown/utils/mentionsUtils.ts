@@ -432,7 +432,24 @@ export type RoutineMentionItem = {
   data: { id: string; name: string };
 };
 
+/**
+ * A row an enabled package's `composerSource` returned. The host inserts it
+ * as plain text or a Markdown link, so it stays readable once the package
+ * is gone.
+ */
+export type ExtensionMentionItem = {
+  kind: 'extension';
+  id: string;
+  data: {
+    sourceKey: string;
+    label: string;
+    detail?: string;
+    insert?: { kind: 'link'; href: string } | { kind: 'text'; text: string };
+  };
+};
+
 export type MentionItem =
+  | ExtensionMentionItem
   | QuickAccessItem
   | DateMentionItem
   | GroupMentionItem

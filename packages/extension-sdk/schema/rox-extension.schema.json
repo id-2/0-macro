@@ -92,6 +92,27 @@
       ],
       "type": "string"
     },
+    "AgentWhen": {
+      "additionalProperties": false,
+      "description": "Where an agent contribution applies. An empty list does not narrow.",
+      "properties": {
+        "projects": {
+          "description": "Project ids.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "providers": {
+          "description": "Agent providers, for example `anthropic`.",
+          "items": {
+            "$ref": "#/$defs/LocalId"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "Align": {
       "description": "How a container aligns its children across its axis.",
       "enum": [
@@ -327,6 +348,31 @@
         "sdk"
       ],
       "type": "object"
+    },
+    "ComposerRole": {
+      "description": "The host menu a `composerSource` adds rows to.",
+      "oneOf": [
+        {
+          "const": "mention",
+          "description": "A group in the mentions menu.",
+          "type": "string"
+        },
+        {
+          "const": "slash",
+          "description": "Commands in the slash menu, after the host's own.",
+          "type": "string"
+        },
+        {
+          "const": "plus",
+          "description": "Items in the composer's \"+\" menu.",
+          "type": "string"
+        },
+        {
+          "const": "banner",
+          "description": "A banner above the composer's input.",
+          "type": "string"
+        }
+      ]
     },
     "Conflict": {
       "additionalProperties": false,
@@ -1189,6 +1235,205 @@
             "titleKey",
             "target",
             "ops"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rows in a host menu of the composer: mentions, slash commands, the\n\"+\" menu, or a banner above the input. The handler returns data; the\nhost owns the menu, search, keyboard and insertion.",
+          "properties": {
+            "handler": {
+              "$ref": "#/$defs/HandlerName"
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "composerSource",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "role": {
+              "$ref": "#/$defs/ComposerRole"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "role",
+            "handler"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Markdown the agent lists with `ListSkills` and reads with `ReadSkill`.",
+          "properties": {
+            "description": {
+              "description": "When to use the skill, English, at most 1 KiB.",
+              "type": "string"
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "agentSkill",
+              "type": "string"
+            },
+            "markdown": {
+              "description": "The instructions, at most 64 KiB.",
+              "type": "string"
+            },
+            "name": {
+              "description": "The skill name the agent sees, at most 64 bytes.",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "when": {
+              "$ref": "#/$defs/AgentWhen"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "name",
+            "description",
+            "markdown"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Static text added after the host instructions of a new session.",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "agentInstructions",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "text": {
+              "description": "At most 2 KiB.",
+              "type": "string"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "when": {
+              "$ref": "#/$defs/AgentWhen"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A remote MCP server, reached through the host connector of `connection`.",
+          "properties": {
+            "connection": {
+              "$ref": "#/$defs/LocalId",
+              "description": "The `remoteMcp` entry whose allow list applies."
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "mcpServer",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "url": {
+              "description": "An `https` address.",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/AgentWhen"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "url",
+            "connection"
           ],
           "type": "object"
         }
@@ -3309,6 +3554,46 @@
         {
           "const": "task-card",
           "description": "The card of a task.",
+          "type": "string"
+        },
+        {
+          "const": "chat-message-action",
+          "description": "A button in the actions of a message, in a channel and in agent chat.",
+          "type": "string"
+        },
+        {
+          "const": "chat-message-meta",
+          "description": "A line of metadata under a message.",
+          "type": "string"
+        },
+        {
+          "const": "tool-result-view",
+          "description": "The view of a tool's result in agent chat, per tool name.",
+          "type": "string"
+        },
+        {
+          "const": "approval-detail",
+          "description": "Details under a pending approval. The host keeps the decision buttons.",
+          "type": "string"
+        },
+        {
+          "const": "home-section",
+          "description": "A section of the home screen.",
+          "type": "string"
+        },
+        {
+          "const": "settings-section",
+          "description": "A section of the general settings.",
+          "type": "string"
+        },
+        {
+          "const": "session-row-status",
+          "description": "A status mark in a session row of the sidebar.",
+          "type": "string"
+        },
+        {
+          "const": "session-row-action",
+          "description": "A button in a session row of the sidebar.",
           "type": "string"
         }
       ]

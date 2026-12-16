@@ -177,6 +177,13 @@ export const CONTROL_MANIFEST: HostManifest = {
         },
       ],
     },
+    {
+      kind: 'composerSource',
+      id: 'control-plus',
+      titleKey: 'plusTitle',
+      role: 'plus',
+      handler: 'controlPlus',
+    },
   ],
 };
 
@@ -225,6 +232,15 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
       controlTaskCard: () => <p data-testid="control-task-card">card</p>,
+      controlPlus: (_host: unknown, request: { query: string }) => [
+        { id: 'note', label: `Note ${request.query}`.trim() },
+        { id: 'bad' },
+        {
+          id: 'spec',
+          label: 'Spec',
+          insert: { kind: 'link', href: 'https://example.com/spec' },
+        },
+      ],
       controlSidebarGroup: (
         _host: unknown,
         context: { items: readonly { id: string }[] }

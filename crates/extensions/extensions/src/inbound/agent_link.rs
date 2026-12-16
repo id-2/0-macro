@@ -59,6 +59,8 @@ pub mod paths {
     pub const RUN_PACKAGE_TOOL: &str = "/run-package-tool";
     /// `HostToolDecision::decide`.
     pub const DECIDE: &str = "/decide";
+    /// `ExtensionManagement::package_agent_context`.
+    pub const PACKAGE_AGENT_CONTEXT: &str = "/package-agent-context";
 }
 
 /// One request: the acting user and session from the agent's turn, and the method's input.
@@ -216,6 +218,17 @@ async fn package_tools(
     }
 }
 
+async fn package_agent_context(
+    State(state): State<LinkState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    match state.admit::<()>(&headers, &body) {
+        Ok((caller, ())) => reply(state.management.package_agent_context(&caller).await),
+        Err(refused) => refused,
+    }
+}
+
 async fn validate_tool_input(
     State(state): State<LinkState>,
     headers: HeaderMap,
@@ -307,6 +320,7 @@ pub fn agent_link_router(
         .route(paths::REVOKE, post(revoke))
         .route(paths::DELETE_DATA, post(delete_data))
         .route(paths::PACKAGE_TOOLS, post(package_tools))
+        .route(paths::PACKAGE_AGENT_CONTEXT, post(package_agent_context))
         .route(paths::VALIDATE_TOOL_INPUT, post(validate_tool_input))
         .route(paths::RUN_PACKAGE_TOOL, post(run_package_tool))
         .route(paths::DECIDE, post(decide))

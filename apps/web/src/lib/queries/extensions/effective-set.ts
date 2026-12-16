@@ -27,6 +27,7 @@ import type {
   InstallHealthDto,
   PermissionDto,
   ProfileDto,
+  SafeModeDto,
 } from './types';
 
 /** Install rows that route: installed, enabled, with an active release. */
@@ -49,6 +50,9 @@ export type TemporaryEnable = { expiresAt: Date; byAgent: boolean };
 
 /** Temporary enables of each set the service returned, by package id. */
 const temporaries = new WeakMap<EffectiveSet, Map<string, TemporaryEnable>>();
+
+/** Safe mode record of each set the service returned. */
+const safeModes = new WeakMap<EffectiveSet, SafeModeDto>();
 
 /** The temporary enables of `set`, by package id; empty for a joined set. */
 export function temporaryEnablesOf(
@@ -104,7 +108,15 @@ export function mapEffectiveSetDto(
     });
   }
   if (temporary.size > 0) temporaries.set(set, temporary);
+  if (dto.safeMode) safeModes.set(set, dto.safeMode);
   return set;
+}
+
+/** The caller's safe mode record carried by `set`, if any. */
+export function safeModeOf(
+  set: EffectiveSet | undefined
+): SafeModeDto | undefined {
+  return set && safeModes.get(set);
 }
 
 /** True when `/effective` is absent on the server so the client should fall back. */

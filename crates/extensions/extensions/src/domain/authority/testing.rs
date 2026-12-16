@@ -111,6 +111,8 @@ pub struct State {
     pub calls: Vec<Call>,
     pub listeners: Vec<Listener>,
     pub audit_down: bool,
+    /// Users in safe mode.
+    pub safe_mode: Vec<RoxUserIdStr<'static>>,
 }
 
 /// One object that implements every storage and lifecycle port over [`State`].
@@ -157,6 +159,13 @@ impl EffectiveInstalls for World {
     ) -> Result<Option<InstallView>, AuthorityError> {
         // A profile is reachable by its managers. Team installs win over personal ones.
         let found = self.with(|state| {
+            if state
+                .safe_mode
+                .iter()
+                .any(|held| held.as_ref() == user.as_ref())
+            {
+                return None;
+            }
             let reachable: Vec<InstallView> = state
                 .installs
                 .iter()
@@ -188,6 +197,15 @@ impl EffectiveInstalls for World {
                 .iter()
                 .find(|install| install.id == id)
                 .cloned()
+        }))
+    }
+
+    async fn in_safe_mode(&self, user: &RoxUserIdStr<'_>) -> Result<bool, AuthorityError> {
+        Ok(self.with(|state| {
+            state
+                .safe_mode
+                .iter()
+                .any(|held| held.as_ref() == user.as_ref())
         }))
     }
 }

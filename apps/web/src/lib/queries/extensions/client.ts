@@ -18,6 +18,8 @@ import type {
   PlanDto,
   ProfileDto,
   RevokeOutcomeDto,
+  SafeModeEnterDto,
+  SafeModeStateDto,
 } from './types';
 
 /**
@@ -264,6 +266,18 @@ export function createExtensionsClient(send: ExtensionTransport) {
             typeof value.identity.teamId === 'string') &&
           typeof value.identity.profileId === 'string' &&
           Array.isArray(value.packages)
+      ),
+    /** 17. `POST /safe-mode`: enter safe mode. Narrows rights, needs no consent. */
+    enterSafeMode: (body: SafeModeEnterDto) =>
+      call<SafeModeStateDto>(
+        { method: 'POST', path: '/safe-mode', body },
+        isObject
+      ),
+    /** 18. `POST /safe-mode/exit`: leave safe mode. A person only, after the confirmation. */
+    exitSafeMode: () =>
+      call<SafeModeStateDto>(
+        { method: 'POST', path: '/safe-mode/exit', body: {} },
+        isObject
       ),
   };
 }

@@ -9,6 +9,7 @@ use uuid::Uuid;
 use chrono::Utc;
 
 use super::Platform;
+use super::agent_context::profile_agent_context;
 use super::dispatch::{HandlerCall, ToolDispatcher};
 use super::http::{
     actor, authority_actor, consequences, lease_counts, package_id, plan_additions, revoke_install,
@@ -20,16 +21,17 @@ use crate::domain::authority::model::{AuditAction, AuditEntry};
 use crate::domain::authority::ports::AuthorityAudit;
 use crate::domain::models::{
     self, ActorKind, Application as DomainApplication, ConsentNeed, ErrorCode, InstallState,
-    LifecycleError, OperationId, PartId, PlanDigest, ProfileId, Version,
+    LifecycleError, OperationId, PartId, PlanDigest, ProfileId, UserId, Version,
 };
+use crate::domain::safe_mode::{self, EnterSafeMode, ExitRefusal, SafeModeReason, SafeModeStore};
 use crate::inbound::agent_tools::ports::{
     ApplyOutcome, ApplyRequest, Caller, CallerKind, Change, ChangeKind, ConsentNeed as WireConsent,
     DeleteDataOutcome, DeleteDataRequest, DeletedClass, ExtensionManagement, HealthQuery,
     HealthRecord, HealthReport, InstallFilter, InstallView, ListQuery, ManagementError,
-    PackageDetails, PackageToolCall, PackageToolRegistration, PackageToolResult, PartView,
-    PermissionView, Plan, PlanEffect, PlanRequest, ProfileInstalls, ReadQuery, ReadSection,
-    RegistrationCounts, RevokeOutcome, RevokeRequest, SearchItem, SearchQuery, SearchResult,
-    SettingValue, StoppedLease,
+    PackageAgentContext, PackageDetails, PackageToolCall, PackageToolRegistration,
+    PackageToolResult, PartView, PermissionView, Plan, PlanEffect, PlanRequest, ProfileInstalls,
+    ReadQuery, ReadSection, RegistrationCounts, RevokeOutcome, RevokeRequest, SafeModeOutcome,
+    SearchItem, SearchQuery, SearchResult, SettingValue, StoppedLease,
 };
 
 fn kind_of(caller: &Caller) -> ActorKind {
@@ -561,6 +563,17 @@ impl ExtensionManagement for AgentManagement {
         &self,
         caller: &Caller,
     ) -> Result<Vec<PackageToolRegistration>, ManagementError> {
+        // Safe mode: the turn gets no package tool.
+        if self
+            .platform
+            .store()
+            .active(&UserId::new(caller.user_id.as_ref()))
+            .await
+            .map_err(safe_mode_failure)?
+            .is_some()
+        {
+            return Ok(Vec::new());
+        }
         let view = self.profile_view(caller, None).await?;
         Ok(view
             .installs
@@ -578,6 +591,22 @@ impl ExtensionManagement for AgentManagement {
         input: &serde_json::Value,
     ) -> Result<(), ManagementError> {
         self.tools.validate(registration, input)
+    }
+
+    async fn package_agent_context(
+        &self,
+        caller: &Caller,
+    ) -> Result<PackageAgentContext, ManagementError> {
+        let view = self.profile_view(caller, None).await?;
+        let catalog = self.platform.catalog();
+        Ok(profile_agent_context(view.installs.iter().filter_map(
+            |installed| {
+                let install = &installed.install;
+                catalog
+                    .agent_context_of(&install.package_id, &install.active_version)
+                    .map(|decl| (install, decl))
+            },
+        )))
     }
 
     async fn run_package_tool(
@@ -618,4 +647,42 @@ impl ExtensionManagement for AgentManagement {
         }
         result
     }
+
+    async fn set_safe_mode(
+        &self,
+        caller: &Caller,
+        on: bool,
+    ) -> Result<SafeModeOutcome, ManagementError> {
+        let user = UserId::new(caller.user_id.as_ref());
+        let kind = kind_of(caller);
+        if on {
+            let record = safe_mode::enter(
+                self.platform.store(),
+                &user,
+                kind,
+                EnterSafeMode {
+                    reason: SafeModeReason::Agent,
+                    device_id: None,
+                    suspects: Vec::new(),
+                },
+                Utc::now(),
+            )
+            .await
+            .map_err(safe_mode_failure)?;
+            return Ok(SafeModeOutcome::On {
+                reason: record.reason.as_str().to_owned(),
+                suspects: record.suspects,
+            });
+        }
+        match safe_mode::exit(self.platform.store(), &user, kind).await {
+            Ok(_) => Ok(SafeModeOutcome::Off),
+            Err(Ok(ExitRefusal::ConfirmationRequired)) => Ok(SafeModeOutcome::ConfirmationRequired),
+            Err(Err(error)) => Err(safe_mode_failure(error)),
+        }
+    }
+}
+
+fn safe_mode_failure(error: models::PortError) -> ManagementError {
+    tracing::warn!(error = %error, "extension safe mode storage failed");
+    refuse(ErrorCode::HostUnavailable)
 }

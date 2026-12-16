@@ -14,7 +14,7 @@ use super::events::{EVENT_NAMES, EventEnvelope, PackageEvent, is_subscribable, i
 use super::management::{
     ApplyExtensionChange, DeleteExtensionData, ExtensionAgentToolContext, ListProfileExtensions,
     MANAGEMENT_TOOLS, PlanExtensionChange, ReadExtension, ReadExtensionHealth,
-    RevokeExtensionPermissions, SearchExtensions, management_toolset,
+    RevokeExtensionPermissions, SearchExtensions, SetExtensionSafeMode, management_toolset,
 };
 use super::package_tools::{
     ExtensionToolSet, MAX_RESULT_TEXT_BYTES, PackageToolSource, cut, package_tool_name,
@@ -59,6 +59,7 @@ struct State {
     profile_writes: u32,
     next_text: String,
     next_data: Option<serde_json::Value>,
+    safe_mode: bool,
 }
 
 /// Fake service and decision function over one shared state, with the
@@ -290,7 +291,9 @@ impl ExtensionManagement for Fake {
         Ok(state
             .installs
             .iter()
-            .filter(|install| install.user_id == caller.user_id && install.enabled)
+            .filter(|install| {
+                install.user_id == caller.user_id && install.enabled && !state.safe_mode
+            })
             .map(|install| PackageToolRegistration {
                 user_id: install.user_id.clone(),
                 profile_id: install.profile_id,
@@ -345,6 +348,27 @@ impl ExtensionManagement for Fake {
             text: state.next_text.clone(),
             data: state.next_data.clone(),
         })
+    }
+
+    async fn set_safe_mode(
+        &self,
+        caller: &Caller,
+        on: bool,
+    ) -> Result<SafeModeOutcome, ManagementError> {
+        let mut state = self.0.lock().unwrap();
+        state.callers.push(caller.clone());
+        if on {
+            state.safe_mode = true;
+            return Ok(SafeModeOutcome::On {
+                reason: "agent".to_owned(),
+                suspects: Vec::new(),
+            });
+        }
+        if caller.kind == CallerKind::Program {
+            return Ok(SafeModeOutcome::ConfirmationRequired);
+        }
+        state.safe_mode = false;
+        Ok(SafeModeOutcome::Off)
     }
 }
 
@@ -426,6 +450,7 @@ fn every_management_tool_declares_its_contract_class() {
         <ApplyExtensionChange as ToolAnnotated>::ANNOTATIONS.kind,
         <RevokeExtensionPermissions as ToolAnnotated>::ANNOTATIONS.kind,
         <DeleteExtensionData as ToolAnnotated>::ANNOTATIONS.kind,
+        <SetExtensionSafeMode as ToolAnnotated>::ANNOTATIONS.kind,
     ];
     let expected: Vec<ToolKind> = MANAGEMENT_TOOLS.iter().map(|(_, kind)| *kind).collect();
     assert_eq!(declared.to_vec(), expected);
@@ -446,13 +471,56 @@ fn every_management_tool_declares_its_contract_class() {
             .iter()
             .filter(|kind| **kind == ToolKind::Destructive)
             .count(),
-        3
+        4
     );
     let toolset = management_toolset();
     for (name, _) in MANAGEMENT_TOOLS {
         assert!(toolset.tools.contains_key(name), "{name} is not registered");
     }
-    assert_eq!(toolset.tools.len(), 8);
+    assert_eq!(toolset.tools.len(), 9);
+}
+
+#[tokio::test]
+async fn an_agent_enters_safe_mode_and_cannot_leave_it() {
+    let (fake, _) = Fake::with_install(owner());
+    assert_eq!(listing(&fake, owner()).await.names().count(), 1);
+    let toolset = management_toolset();
+
+    let on = toolset
+        .try_tool_call(
+            fake.tool_context(),
+            RequestContext::new(owner()),
+            "SetExtensionSafeMode",
+            &json!({ "on": true }),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(on["status"], "on");
+    assert_eq!(on["reason"], "agent");
+    // The next turn sees no package tool.
+    assert!(listing(&fake, owner()).await.is_empty());
+
+    let off = toolset
+        .try_tool_call(
+            fake.tool_context(),
+            RequestContext::new(owner()),
+            "SetExtensionSafeMode",
+            &json!({ "on": false }),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(off["status"], "confirmation_required");
+    assert!(listing(&fake, owner()).await.is_empty());
+    assert!(
+        fake.0
+            .lock()
+            .unwrap()
+            .callers
+            .iter()
+            .all(|caller| caller.kind == CallerKind::Program)
+    );
 }
 
 #[tokio::test]

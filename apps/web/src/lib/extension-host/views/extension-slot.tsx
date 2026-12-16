@@ -114,6 +114,23 @@ export function ExclusiveSlot<S extends SlotId>(
   );
 }
 
+/**
+ * The `tool-result-view` qualifier of a tool name: lower case, every other
+ * character `-`, as a manifest `LocalId` spells it (`read_document` and
+ * `ReadDocument` both read `read-document`).
+ */
+export function toolResultQualifier(toolName: string): string | undefined {
+  const spelled = toolName
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/^[^a-z]+/, '')
+    .slice(0, 32)
+    .replace(/-+$/, '');
+  return spelled.length >= 2 ? spelled : undefined;
+}
+
 /** An additive place: every live contribution, in key order. */
 export function AdditiveSlot<S extends SlotId>(
   props: SlotMountProps<S> & { objectType?: ObjectType }

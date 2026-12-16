@@ -16,7 +16,8 @@ use crate::inbound::agent_link::{
 };
 use crate::inbound::agent_tools::ports::{
     ApplyOutcome, ApplyRequest, Caller, DeleteDataOutcome, DeleteDataRequest, ExtensionManagement,
-    HealthQuery, HealthReport, HostToolDecision, ListQuery, ManagementError, PackageDetails,
+    HealthQuery, HealthReport, HostToolDecision, ListQuery, ManagementError, PackageAgentContext,
+    PackageDetails,
     PackageToolCall, PackageToolFacts, PackageToolRegistration, PackageToolResult, Plan,
     PlanRequest, ProfileInstalls, ReadQuery, RevokeOutcome, RevokeRequest, SearchQuery,
     SearchResult, ToolDecision,
@@ -162,6 +163,14 @@ impl ExtensionManagement for AgentLinkClient {
         caller: &Caller,
     ) -> Result<Vec<PackageToolRegistration>, ManagementError> {
         self.call(paths::PACKAGE_TOOLS, caller, (), LISTING_TIMEOUT)
+            .await
+    }
+
+    async fn package_agent_context(
+        &self,
+        caller: &Caller,
+    ) -> Result<PackageAgentContext, ManagementError> {
+        self.call(paths::PACKAGE_AGENT_CONTEXT, caller, (), LISTING_TIMEOUT)
             .await
     }
 

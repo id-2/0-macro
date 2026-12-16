@@ -52,6 +52,25 @@ export type AgentUpdateKind =
   | 'tool_approval'
   | 'stalled';
 
+/**  Where an agent contribution applies. An empty list does not narrow. */
+export type AgentWhen = AgentWhen_Serialize | AgentWhen_Deserialize;
+
+/**  Where an agent contribution applies. An empty list does not narrow. */
+export type AgentWhen_Deserialize = {
+  /**  Project ids. */
+  projects?: string[];
+  /**  Agent providers, for example `anthropic`. */
+  providers?: LocalId[];
+};
+
+/**  Where an agent contribution applies. An empty list does not narrow. */
+export type AgentWhen_Serialize = {
+  /**  Project ids. */
+  projects?: string[];
+  /**  Agent providers, for example `anthropic`. */
+  providers?: LocalId[];
+};
+
 /**  How a container aligns its children across its axis. */
 export type Align = 'start' | 'center' | 'end' | 'stretch';
 
@@ -187,6 +206,17 @@ export type Compatibility = {
   sdk: SemVerRange;
 };
 
+/**  The host menu a `composerSource` adds rows to. */
+export type ComposerRole =
+  /**  A group in the mentions menu. */
+  | 'mention'
+  /**  Commands in the slash menu, after the host's own. */
+  | 'slash'
+  /**  Items in the composer's "+" menu. */
+  | 'plus'
+  /**  A banner above the composer's input. */
+  | 'banner';
+
 /**  A package that cannot be enabled beside this one. */
 export type Conflict = {
   id: PackageId;
@@ -215,7 +245,11 @@ export type ContributionKind =
   | 'styleSlot'
   | 'sidebarGroup'
   | 'slot'
-  | 'contentTransform';
+  | 'contentTransform'
+  | 'composerSource'
+  | 'agentSkill'
+  | 'agentInstructions'
+  | 'mcpServer';
 
 /**
  *  One declared extension point entry, addressed as `<package id>/<id>`.
@@ -244,6 +278,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -253,23 +288,29 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       openWorld?: never;
       ops?: never;
       outputSchema?: never;
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
+      when?: never;
     })
   /**  A row in the object menu of the given object types. */
   | ({
@@ -287,6 +328,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       events?: never;
       everySeconds?: never;
@@ -295,7 +337,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       openWorld?: never;
       ops?: never;
       outputSchema?: never;
@@ -303,16 +347,20 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A command palette entry. */
   | ({
@@ -327,6 +375,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -336,7 +385,9 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -345,17 +396,21 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A section of the package detail page. */
   | ({
@@ -369,6 +424,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -379,7 +435,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -388,17 +446,21 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  The renderer of one of this package's agent tools in a conversation. */
   | ({
@@ -416,6 +478,7 @@ export type Contribution_Deserialize =
     } & {
       allowedTokens?: never;
       alwaysListed?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -426,7 +489,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -434,17 +499,21 @@ export type Contribution_Deserialize =
       placement?: never;
       qualifiers?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       titleKey?: never;
       tokens?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A handler of host events, delivered at least once by `eventId`. */
   | ({
@@ -459,6 +528,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       everySeconds?: never;
@@ -468,7 +538,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -477,17 +549,21 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       titleKey?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A tool the model calls as `ext__<package>__<tool>`. */
   | ({
@@ -513,28 +589,35 @@ export type Contribution_Deserialize =
     } & {
       allowedTokens?: never;
       answerSchema?: never;
+      connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
       icon?: never;
       keywordKeys?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       ops?: never;
       placement?: never;
       qualifiers?: never;
       render?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
   | ({
@@ -549,6 +632,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -558,7 +642,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -566,18 +652,22 @@ export type Contribution_Deserialize =
       placement?: never;
       qualifiers?: never;
       render?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       titleKey?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  The holder of the shared slot `scheme`: one per profile. */
   | ({
@@ -592,6 +682,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -602,7 +693,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -611,16 +704,20 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**
    *  Strictly advisory pre-tool-call hook (v0.2, D11). May narrow or recommend
@@ -641,6 +738,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -651,7 +749,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -660,15 +760,19 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       tokens?: never;
       tool?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**
    *  Reversible CSS custom-property slot for chat and theme surfaces (v0.2, B07/B20).
@@ -690,6 +794,7 @@ export type Contribution_Deserialize =
     } & {
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -700,7 +805,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -709,15 +816,19 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  Sidebar grouping and bulk-action hook (v0.2, B08/B16). */
   | ({
@@ -733,6 +844,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -743,7 +855,9 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -752,15 +866,19 @@ export type Contribution_Deserialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**
    *  A component (`handler`) or a view (`view`) in a closed place of the
@@ -789,6 +907,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -799,21 +918,27 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
+      name?: never;
       openWorld?: never;
       ops?: never;
       outputSchema?: never;
       placement?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
+      when?: never;
     })
   /**
    *  Declarative operations over a host list. The host interprets them; no
@@ -831,7 +956,116 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+      when?: never;
+    })
+  /**
+   *  Rows in a host menu of the composer: mentions, slash commands, the
+   *  "+" menu, or a banner above the input. The handler returns data; the
+   *  host owns the menu, search, keyboard and insertion.
+   */
+  | ({
+      kind: 'composerSource';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      role: ComposerRole;
+      handler: HandlerName;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+      when?: never;
+    })
+  /**  Markdown the agent lists with `ListSkills` and reads with `ReadSkill`. */
+  | ({
+      kind: 'agentSkill';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  The skill name the agent sees, at most 64 bytes. */
+      name: string;
+      /**  When to use the skill, English, at most 1 KiB. */
+      description: string;
+      /**  The instructions, at most 64 KiB. */
+      markdown: string;
+      when?: AgentWhen_Deserialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
@@ -845,16 +1079,124 @@ export type Contribution_Deserialize =
       mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+    })
+  /**  Static text added after the host instructions of a new session. */
+  | ({
+      kind: 'agentInstructions';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  At most 2 KiB. */
+      text: string;
+      when?: AgentWhen_Deserialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+    })
+  /**  A remote MCP server, reached through the host connector of `connection`. */
+  | ({
+      kind: 'mcpServer';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  An `https` address. */
+      url: string;
+      /**  The `remoteMcp` entry whose allow list applies. */
+      connection: LocalId;
+      when?: AgentWhen_Deserialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
@@ -889,6 +1231,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -898,23 +1241,29 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       openWorld?: never;
       ops?: never;
       outputSchema?: never;
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
+      when?: never;
     })
   /**  A row in the object menu of the given object types. */
   | ({
@@ -932,6 +1281,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       events?: never;
       everySeconds?: never;
@@ -940,7 +1290,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       openWorld?: never;
       ops?: never;
       outputSchema?: never;
@@ -948,16 +1300,20 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A command palette entry. */
   | ({
@@ -972,6 +1328,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -981,7 +1338,9 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -990,17 +1349,21 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A section of the package detail page. */
   | ({
@@ -1014,6 +1377,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1024,7 +1388,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1033,17 +1399,21 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  The renderer of one of this package's agent tools in a conversation. */
   | ({
@@ -1061,6 +1431,7 @@ export type Contribution_Serialize =
     } & {
       allowedTokens?: never;
       alwaysListed?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1071,7 +1442,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1079,17 +1452,21 @@ export type Contribution_Serialize =
       placement?: never;
       qualifiers?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       titleKey?: never;
       tokens?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A handler of host events, delivered at least once by `eventId`. */
   | ({
@@ -1104,6 +1481,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       everySeconds?: never;
@@ -1113,7 +1491,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1122,17 +1502,21 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       titleKey?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A tool the model calls as `ext__<package>__<tool>`. */
   | ({
@@ -1158,28 +1542,35 @@ export type Contribution_Serialize =
     } & {
       allowedTokens?: never;
       answerSchema?: never;
+      connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
       icon?: never;
       keywordKeys?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       ops?: never;
       placement?: never;
       qualifiers?: never;
       render?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  A server task the scheduler runs every `everySeconds` (60 to 86400). */
   | ({
@@ -1194,6 +1585,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1203,7 +1595,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1211,18 +1605,22 @@ export type Contribution_Serialize =
       placement?: never;
       qualifiers?: never;
       render?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       titleKey?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  The holder of the shared slot `scheme`: one per profile. */
   | ({
@@ -1237,6 +1635,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1247,7 +1646,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1256,16 +1657,20 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**
    *  Strictly advisory pre-tool-call hook (v0.2, D11). May narrow or recommend
@@ -1286,6 +1691,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1296,7 +1702,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1305,15 +1713,19 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       tokens?: never;
       tool?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**
    *  Reversible CSS custom-property slot for chat and theme surfaces (v0.2, B07/B20).
@@ -1335,6 +1747,7 @@ export type Contribution_Serialize =
     } & {
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1345,7 +1758,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1354,15 +1769,19 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**  Sidebar grouping and bulk-action hook (v0.2, B08/B16). */
   | ({
@@ -1378,6 +1797,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1388,7 +1808,9 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
       mode?: never;
+      name?: never;
       objectTypes?: never;
       openWorld?: never;
       ops?: never;
@@ -1397,15 +1819,19 @@ export type Contribution_Serialize =
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     })
   /**
    *  A component (`handler`) or a view (`view`) in a closed place of the
@@ -1434,6 +1860,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1444,21 +1871,27 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      markdown?: never;
+      name?: never;
       openWorld?: never;
       ops?: never;
       outputSchema?: never;
       placement?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       supportsBulkActions?: never;
       target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
+      when?: never;
     })
   /**
    *  Declarative operations over a host list. The host interprets them; no
@@ -1476,7 +1909,116 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      connection?: never;
       description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+      when?: never;
+    })
+  /**
+   *  Rows in a host menu of the composer: mentions, slash commands, the
+   *  "+" menu, or a banner above the input. The handler returns data; the
+   *  host owns the menu, search, keyboard and insertion.
+   */
+  | ({
+      kind: 'composerSource';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      role: ComposerRole;
+      handler: HandlerName;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+      when?: never;
+    })
+  /**  Markdown the agent lists with `ListSkills` and reads with `ReadSkill`. */
+  | ({
+      kind: 'agentSkill';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  The skill name the agent sees, at most 64 bytes. */
+      name: string;
+      /**  When to use the skill, English, at most 1 KiB. */
+      description: string;
+      /**  The instructions, at most 64 KiB. */
+      markdown: string;
+      when?: AgentWhen_Serialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
@@ -1490,16 +2032,124 @@ export type Contribution_Serialize =
       mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
       qualifiers?: never;
       render?: never;
       requires?: never;
+      role?: never;
       runsOn?: never;
       scheme?: never;
       selection?: never;
       slot?: never;
       supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+    })
+  /**  Static text added after the host instructions of a new session. */
+  | ({
+      kind: 'agentInstructions';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  At most 2 KiB. */
+      text: string;
+      when?: AgentWhen_Serialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      url?: never;
+      view?: never;
+    })
+  /**  A remote MCP server, reached through the host connector of `connection`. */
+  | ({
+      kind: 'mcpServer';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      /**  An `https` address. */
+      url: string;
+      /**  The `remoteMcp` entry whose allow list applies. */
+      connection: LocalId;
+      when?: AgentWhen_Serialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
@@ -2672,7 +3322,23 @@ export type SlotId =
   /**  The preview of a document, per document type. */
   | 'document-preview'
   /**  The card of a task. */
-  | 'task-card';
+  | 'task-card'
+  /**  A button in the actions of a message, in a channel and in agent chat. */
+  | 'chat-message-action'
+  /**  A line of metadata under a message. */
+  | 'chat-message-meta'
+  /**  The view of a tool's result in agent chat, per tool name. */
+  | 'tool-result-view'
+  /**  Details under a pending approval. The host keeps the decision buttons. */
+  | 'approval-detail'
+  /**  A section of the home screen. */
+  | 'home-section'
+  /**  A section of the general settings. */
+  | 'settings-section'
+  /**  A status mark in a session row of the sidebar. */
+  | 'session-row-status'
+  /**  A button in a session row of the sidebar. */
+  | 'session-row-action';
 
 /**  Whether many packages fill a place side by side or one holds it. */
 export type SlotMode =

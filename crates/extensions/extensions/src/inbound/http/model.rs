@@ -147,6 +147,62 @@ pub struct EffectiveSet {
     /// The service picks it; a place without an entry shows its built-in view.
     #[serde(default)]
     pub slot_holders: std::collections::BTreeMap<String, String>,
+    /// The caller's safe mode record. When set, `packages` and `slot_holders` are empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safe_mode: Option<SafeModeView>,
+}
+
+/// An active safe mode record.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionSafeMode)]
+pub struct SafeModeView {
+    /// Why it is on.
+    pub reason: crate::domain::safe_mode::SafeModeReason,
+    /// Device that reported a launch flag or a crash loop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_id: Option<String>,
+    /// Package ids whose load was cut.
+    #[serde(default)]
+    pub suspects: Vec<String>,
+    /// When it started.
+    pub entered_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// Body of `POST /safe-mode`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionSafeModeEnter)]
+pub struct SafeModeEnter {
+    /// Why. `agent` is reserved for program callers and answers `invalid_input` here.
+    pub reason: crate::domain::safe_mode::SafeModeReason,
+    /// Reporting device.
+    #[serde(default)]
+    pub device_id: Option<String>,
+    /// Package ids whose load was cut, for `crash_loop`.
+    #[serde(default)]
+    pub suspects: Vec<String>,
+}
+
+/// Answer of the safe mode endpoints.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionSafeModeState)]
+pub struct SafeModeState {
+    /// The active record, `None` when off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safe_mode: Option<SafeModeView>,
+}
+
+impl From<crate::domain::safe_mode::SafeModeRecord> for SafeModeView {
+    fn from(record: crate::domain::safe_mode::SafeModeRecord) -> Self {
+        Self {
+            reason: record.reason,
+            device_id: record.device_id,
+            suspects: record.suspects,
+            entered_at: record.entered_at,
+        }
+    }
 }
 
 /// One catalog row.

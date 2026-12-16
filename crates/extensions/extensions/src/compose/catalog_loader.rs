@@ -32,6 +32,7 @@ use extension_manifest::{Compatibility, ProblemCode, SemVer, SemVerRange, check_
 use serde::Deserialize;
 use uuid::Uuid;
 
+use super::agent_context::AgentContextDecl;
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
 use crate::domain::slot_holders::{SlotClaim, slot_claims};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
@@ -362,12 +363,15 @@ fn manifest_slot_claims(manifest: &serde_json::Value) -> Vec<SlotClaim> {
         .unwrap_or_default()
 }
 
-/// Rail panels and exclusive slot claims of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
+/// What [`load_manifest_facts`] reads from one manifest.
+type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl);
+
+/// Rail panels, exclusive slot claims and agent context of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
 /// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
 fn load_manifest_facts(
     dir: &Path,
     package_id: &str,
-) -> BTreeMap<String, (u32, Vec<SlotClaim>)> {
+) -> BTreeMap<String, ManifestFacts> {
     let package_dir = dir.join(package_id);
     let mut paths = vec![package_dir.join("rox-extension.json")];
     if let Ok(entries) = std::fs::read_dir(package_dir.join("previous")) {
@@ -391,7 +395,11 @@ fn load_manifest_facts(
         if let Some(version) = manifest.get("version").and_then(serde_json::Value::as_str) {
             counts.insert(
                 version.to_owned(),
-                (count_rail_panels(&manifest), manifest_slot_claims(&manifest)),
+                (
+                    count_rail_panels(&manifest),
+                    manifest_slot_claims(&manifest),
+                    AgentContextDecl::of_manifest_value(&manifest),
+                ),
             );
         }
     }
@@ -518,6 +526,7 @@ fn catalog_from_verified(
         let manifest_rail_panels = load_manifest_facts(dir, &package.id);
         let mut rail_panels = BTreeMap::new();
         let mut slot_claims = BTreeMap::new();
+        let mut agent_context = BTreeMap::new();
 
         for (idx, entry) in package.releases.iter().enumerate() {
             let version = Version::parse(&entry.version)
@@ -549,9 +558,10 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
-            if let Some((count, claims)) = manifest_rail_panels.get(&entry.version) {
+            if let Some((count, claims, agent)) = manifest_rail_panels.get(&entry.version) {
                 rail_panels.insert(version.clone(), *count);
                 slot_claims.insert(version.clone(), claims.clone());
+                agent_context.insert(version.clone(), agent.clone());
             }
             dependencies.insert(
                 version.clone(),
@@ -591,6 +601,7 @@ fn catalog_from_verified(
                 dependencies,
                 rail_panels,
                 slot_claims,
+                agent_context,
             },
         );
     }
@@ -690,9 +701,11 @@ fn load_control_package(
     let content_hash = format!("sha256:{}", Sha256Hex::digest(&bytes));
     let mut rail_panels = BTreeMap::new();
     let mut slot_claims = BTreeMap::new();
+    let mut agent_context = BTreeMap::new();
     if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
         rail_panels.insert(version.clone(), count_rail_panels(&value));
         slot_claims.insert(version.clone(), manifest_slot_claims(&value));
+        agent_context.insert(version.clone(), AgentContextDecl::of_manifest_value(&value));
     }
 
     let release = BundledRelease {
@@ -721,6 +734,7 @@ fn load_control_package(
         dependencies,
         rail_panels,
         slot_claims,
+        agent_context,
     };
 
     Ok((release, package_id, meta))

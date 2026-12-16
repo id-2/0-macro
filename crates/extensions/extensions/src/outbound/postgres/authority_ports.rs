@@ -81,6 +81,7 @@ impl EffectiveInstalls for PgLifecycleStore {
                FROM extension_installs i
                JOIN extension_profiles p ON p.id = i.profile_id
                WHERE i.package_id = $2 AND i.removed_at IS NULL AND p.deleted_at IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM extension_safe_mode s WHERE s.user_id = $1)
                  AND (p.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1)
                       OR p.id = COALESCE(
                           (SELECT profile_id FROM extension_profile_selections WHERE user_id = $1),
@@ -114,6 +115,17 @@ impl EffectiveInstalls for PgLifecycleStore {
         .await
         .map_err(unavailable)?;
         row.map(InstallView::try_from).transpose()
+    }
+
+    async fn in_safe_mode(&self, user: &RoxUserIdStr<'_>) -> Result<bool, AuthorityError> {
+        let user_text: &str = user.as_ref();
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM extension_safe_mode WHERE user_id = $1) AS "held!""#,
+            user_text
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(unavailable)
     }
 }
 

@@ -379,6 +379,10 @@ impl LeaseService {
         if install.removed || !proof.is_current(install.authority_epoch, now) {
             return Err(AuthorityError::PermissionDenied);
         }
+        // No lease for a user in safe mode, whatever proof they hold.
+        if self.installs.in_safe_mode(proof.user()).await? {
+            return Err(AuthorityError::PermissionDenied);
+        }
         // A temporary enable bounds the lease: none after it ran out, none that outlives it.
         if install.expires_at.is_some_and(|at| at <= now) {
             return Err(AuthorityError::PermissionDenied);

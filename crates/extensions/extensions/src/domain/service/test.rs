@@ -1417,3 +1417,116 @@ async fn keep_enabled_closes_the_row_for_a_person_and_asks_for_an_agent() {
     assert_eq!(h.service.expire_due().await.unwrap(), 0);
     assert!(h.install_of(TASKS).enabled);
 }
+
+mod safe_mode_rules {
+    use std::sync::Mutex;
+
+    use chrono::Utc;
+
+    use crate::domain::models::{ActorKind, PortError, UserId};
+    use crate::domain::safe_mode::{
+        self, EnterSafeMode, ExitRefusal, MAX_SUSPECTS, SafeModeReason, SafeModeRecord,
+        SafeModeStore,
+    };
+
+    #[derive(Default)]
+    struct Store(Mutex<Option<SafeModeRecord>>);
+
+    impl SafeModeStore for Store {
+        async fn active(&self, _: &UserId) -> Result<Option<SafeModeRecord>, PortError> {
+            Ok(self.0.lock().unwrap().clone())
+        }
+        async fn put(&self, record: &SafeModeRecord) -> Result<(), PortError> {
+            *self.0.lock().unwrap() = Some(record.clone());
+            Ok(())
+        }
+        async fn clear(&self, _: &UserId) -> Result<bool, PortError> {
+            Ok(self.0.lock().unwrap().take().is_some())
+        }
+    }
+
+    fn request(reason: SafeModeReason, suspects: &[&str]) -> EnterSafeMode {
+        EnterSafeMode {
+            reason,
+            device_id: Some("device-1".to_owned()),
+            suspects: suspects.iter().map(|id| (*id).to_owned()).collect(),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_enters_as_agent_and_only_a_person_leaves() {
+        let store = Store::default();
+        let user = UserId::new(super::ALICE);
+        let record = safe_mode::enter(
+            &store,
+            &user,
+            ActorKind::Program,
+            request(SafeModeReason::Manual, &[]),
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(record.reason, SafeModeReason::Agent);
+
+        let refused = safe_mode::exit(&store, &user, ActorKind::Program).await;
+        assert!(matches!(
+            refused,
+            Err(Ok(ExitRefusal::ConfirmationRequired))
+        ));
+        assert!(store.0.lock().unwrap().is_some());
+
+        assert!(matches!(
+            safe_mode::exit(&store, &user, ActorKind::Person).await,
+            Ok(true)
+        ));
+        assert!(matches!(
+            safe_mode::exit(&store, &user, ActorKind::Person).await,
+            Ok(false)
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_repeat_keeps_the_first_reason_and_merges_valid_suspects() {
+        let store = Store::default();
+        let user = UserId::new(super::ALICE);
+        let first = safe_mode::enter(
+            &store,
+            &user,
+            ActorKind::Person,
+            request(SafeModeReason::CrashLoop, &["p.a", "not a package id"]),
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(first.suspects, vec!["p.a".to_owned()]);
+
+        let second = safe_mode::enter(
+            &store,
+            &user,
+            ActorKind::Person,
+            request(SafeModeReason::Launch, &["p.b", "p.a"]),
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(second.reason, SafeModeReason::CrashLoop);
+        assert_eq!(second.entered_at, first.entered_at);
+        assert_eq!(second.suspects, vec!["p.a".to_owned(), "p.b".to_owned()]);
+
+        let many: Vec<String> = (0..20).map(|n| format!("p.x{n}")).collect();
+        let capped = safe_mode::entered(
+            &user,
+            ActorKind::Person,
+            EnterSafeMode {
+                reason: SafeModeReason::CrashLoop,
+                device_id: Some("d".repeat(500)),
+                suspects: many,
+            },
+            None,
+            Utc::now(),
+        )
+        .unwrap();
+        assert_eq!(capped.suspects.len(), MAX_SUSPECTS);
+        assert_eq!(capped.device_id, None);
+    }
+}

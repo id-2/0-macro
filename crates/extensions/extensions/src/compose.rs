@@ -43,6 +43,7 @@ use crate::outbound::authority_pg::PgAuthority;
 use crate::outbound::postgres::PgLifecycleStore;
 
 pub mod agent;
+pub mod agent_context;
 pub mod catalog_loader;
 pub mod dispatch;
 pub mod http;
@@ -101,6 +102,8 @@ pub struct PackageCatalogMeta {
     pub rail_panels: BTreeMap<Version, u32>,
     /// Exclusive places each release version claims, from its manifest.
     pub slot_claims: BTreeMap<Version, Vec<SlotClaim>>,
+    /// Skills, instructions and MCP servers each release version gives the agent, from its manifest.
+    pub agent_context: BTreeMap<Version, agent_context::AgentContextDecl>,
 }
 
 /// The releases this build carries, with the verified index sequence they came from.
@@ -210,6 +213,18 @@ impl BuiltinCatalog {
             .get(package_id)
             .and_then(|meta| meta.slot_claims.get(version))
             .map_or(&[], Vec::as_slice)
+    }
+
+    /// The agent context `(package_id, version)` declares in its manifest, if known.
+    #[must_use]
+    pub fn agent_context_of(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Option<&agent_context::AgentContextDecl> {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.agent_context.get(version))
     }
 
     /// Every bundled release.

@@ -20,6 +20,7 @@ use crate::domain::models::{
 use crate::domain::ports::{LifecycleStore, TemporaryEnable};
 
 mod authority_ports;
+mod safe_mode;
 mod temporary;
 #[cfg(test)]
 mod test;

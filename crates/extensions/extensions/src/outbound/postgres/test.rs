@@ -734,3 +734,39 @@ async fn a_temporary_enable_row_is_armed_claimed_and_read_as_off_once_due(pool: 
     );
     store.commit(tx).await.unwrap();
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn safe_mode_record_survives_a_new_store_and_gates_the_authority_reads(pool: PgPool) {
+    use crate::domain::authority::ports::EffectiveInstalls;
+    use crate::domain::safe_mode::{SafeModeReason, SafeModeRecord, SafeModeStore};
+
+    let store = PgLifecycleStore::new(pool.clone());
+    let alice_id = rox_user_id::user_id::RoxUserIdStr::try_from(ALICE.to_owned()).unwrap();
+    assert!(!store.in_safe_mode(&alice_id).await.unwrap());
+    let record = SafeModeRecord {
+        user_id: alice(),
+        reason: SafeModeReason::CrashLoop,
+        device_id: Some("device-1".to_owned()),
+        suspects: vec!["rox.team-tasks".to_owned()],
+        entered_by: ActorKind::Person,
+        entered_at: chrono::DateTime::from_timestamp(1_800_000_000, 0).unwrap(),
+    };
+    store.put(&record).await.unwrap();
+
+    // A restart builds a new store on the same database.
+    let restarted = PgLifecycleStore::new(pool.clone());
+    assert_eq!(restarted.active(&alice()).await.unwrap(), Some(record));
+    assert!(restarted.in_safe_mode(&alice_id).await.unwrap());
+    let package = crate::domain::authority::ids::PackageId::parse("rox.team-tasks").unwrap();
+    assert!(
+        restarted
+            .effective_install(&alice_id, &package)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    assert!(restarted.clear(&alice()).await.unwrap());
+    assert!(!restarted.clear(&alice()).await.unwrap());
+    assert!(!restarted.in_safe_mode(&alice_id).await.unwrap());
+}

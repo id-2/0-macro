@@ -48,6 +48,22 @@ pub enum SlotId {
     DocumentPreview,
     /// The card of a task.
     TaskCard,
+    /// A button in the actions of a message, in a channel and in agent chat.
+    ChatMessageAction,
+    /// A line of metadata under a message.
+    ChatMessageMeta,
+    /// The view of a tool's result in agent chat, per tool name.
+    ToolResultView,
+    /// Details under a pending approval. The host keeps the decision buttons.
+    ApprovalDetail,
+    /// A section of the home screen.
+    HomeSection,
+    /// A section of the general settings.
+    SettingsSection,
+    /// A status mark in a session row of the sidebar.
+    SessionRowStatus,
+    /// A button in a session row of the sidebar.
+    SessionRowAction,
 }
 
 /// Whether many packages fill a place side by side or one holds it.
@@ -61,7 +77,7 @@ pub enum SlotMode {
 }
 
 impl SlotId {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 19] = [
         Self::ObjectHeaderBadge,
         Self::EntityRowBadge,
         Self::PaneHeaderAction,
@@ -73,6 +89,14 @@ impl SlotId {
         Self::ChatCodeBlock,
         Self::DocumentPreview,
         Self::TaskCard,
+        Self::ChatMessageAction,
+        Self::ChatMessageMeta,
+        Self::ToolResultView,
+        Self::ApprovalDetail,
+        Self::HomeSection,
+        Self::SettingsSection,
+        Self::SessionRowStatus,
+        Self::SessionRowAction,
     ];
 
     /// The wire name.
@@ -89,13 +113,24 @@ impl SlotId {
             Self::ChatCodeBlock => "chat-code-block",
             Self::DocumentPreview => "document-preview",
             Self::TaskCard => "task-card",
+            Self::ChatMessageAction => "chat-message-action",
+            Self::ChatMessageMeta => "chat-message-meta",
+            Self::ToolResultView => "tool-result-view",
+            Self::ApprovalDetail => "approval-detail",
+            Self::HomeSection => "home-section",
+            Self::SettingsSection => "settings-section",
+            Self::SessionRowStatus => "session-row-status",
+            Self::SessionRowAction => "session-row-action",
         }
     }
 
     /// The mode the place fixes; a manifest repeats it.
     pub fn mode(self) -> SlotMode {
         match self {
-            Self::ChatCodeBlock | Self::DocumentPreview | Self::TaskCard => SlotMode::Exclusive,
+            Self::ChatCodeBlock
+            | Self::DocumentPreview
+            | Self::TaskCard
+            | Self::ToolResultView => SlotMode::Exclusive,
             _ => SlotMode::Additive,
         }
     }
@@ -104,8 +139,14 @@ impl SlotId {
     /// of each declared object type ([`SlotId::takes_object_types`]).
     pub fn required_capabilities(self) -> &'static [Capability] {
         match self {
-            Self::ChatMessageFooter | Self::ChatCodeBlock | Self::ComposerAccessory => {
-                &[Capability::MessagesRead]
+            Self::ChatMessageFooter
+            | Self::ChatCodeBlock
+            | Self::ComposerAccessory
+            | Self::ChatMessageAction
+            | Self::ChatMessageMeta
+            | Self::ToolResultView => &[Capability::MessagesRead],
+            Self::ApprovalDetail | Self::SessionRowStatus | Self::SessionRowAction => {
+                &[Capability::SessionsRead]
             }
             Self::DocumentPreview => &[Capability::DocumentsRead],
             Self::TaskCard => &[Capability::TasksRead],
@@ -114,7 +155,9 @@ impl SlotId {
             | Self::PaneHeaderAction
             | Self::PaneInspectorSection
             | Self::StatusBarItem
-            | Self::AppOverlay => &[],
+            | Self::AppOverlay
+            | Self::HomeSection
+            | Self::SettingsSection => &[],
         }
     }
 
@@ -130,9 +173,12 @@ impl SlotId {
     }
 
     /// True when a contribution may narrow the place by qualifier: the
-    /// language of a code block, the type of a document.
+    /// language of a code block, the type of a document, the name of a tool.
     pub fn takes_qualifiers(self) -> bool {
-        matches!(self, Self::ChatCodeBlock | Self::DocumentPreview)
+        matches!(
+            self,
+            Self::ChatCodeBlock | Self::DocumentPreview | Self::ToolResultView
+        )
     }
 }
 

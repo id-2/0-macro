@@ -351,7 +351,7 @@ impl Broker {
             return Ok(false);
         };
         let now = self.clock.now();
-        if !install.runs_at(now) {
+        if !install.runs_at(now) || self.installs.in_safe_mode(&proof.user).await? {
             return Ok(false);
         }
         Ok(proof.is_current(install.authority_epoch, now))
@@ -390,7 +390,8 @@ impl Broker {
         if install.removed {
             return Ok(Evaluated::deny(DenyCode::NotInstalled, ids));
         }
-        if !install.runs_at(now) {
+        // Safe mode of the acting user (the profile owner for a background task) switches every package off.
+        if !install.runs_at(now) || self.installs.in_safe_mode(&actor.user).await? {
             return Ok(Evaluated::deny(DenyCode::Deactivated, ids));
         }
 
