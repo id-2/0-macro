@@ -41,6 +41,18 @@ export interface StackEnv {
   readonly userApiKeys: Partial<Record<Stage1Persona, string>>;
 }
 
+/**
+ * Reads a per-persona map from an env var holding inline JSON or a file path.
+ * A set but unreadable value throws, so dependent checks are never skipped.
+ */
+function readPersonaMap(name: string): Partial<Record<Stage1Persona, string>> {
+  const raw = process.env[name];
+  if (!raw) return {};
+  return JSON.parse(
+    raw.trimStart().startsWith('{') ? raw : fs.readFileSync(raw, 'utf8')
+  );
+}
+
 export function loadStackEnv(): StackEnv {
   const rawBase =
     process.env.LOCAL_E2E_BASE_URL ??
@@ -55,57 +67,10 @@ export function loadStackEnv(): StackEnv {
     process.env.ROX_EVIDENCE_DIR ??
     path.resolve(process.cwd(), 'test-results/rox-ext-evidence');
 
-  let seedLinks: Partial<Record<Stage1Persona, string>> = {};
-  if (process.env.ROX_SEED_LINKS_JSON) {
-    try {
-      seedLinks = JSON.parse(process.env.ROX_SEED_LINKS_JSON);
-    } catch {
-      if (fs.existsSync(process.env.ROX_SEED_LINKS_JSON)) {
-        seedLinks = JSON.parse(
-          fs.readFileSync(process.env.ROX_SEED_LINKS_JSON, 'utf8')
-        );
-      }
-    }
-  }
-
-  let storageStates: Partial<Record<Stage1Persona, string>> = {};
-  if (process.env.ROX_STORAGE_STATES_JSON) {
-    try {
-      storageStates = JSON.parse(process.env.ROX_STORAGE_STATES_JSON);
-    } catch {
-      if (fs.existsSync(process.env.ROX_STORAGE_STATES_JSON)) {
-        storageStates = JSON.parse(
-          fs.readFileSync(process.env.ROX_STORAGE_STATES_JSON, 'utf8')
-        );
-      }
-    }
-  }
-
-  let sessionTokens: Partial<Record<Stage1Persona, string>> = {};
-  if (process.env.ROX_SESSION_TOKENS_JSON) {
-    try {
-      sessionTokens = JSON.parse(process.env.ROX_SESSION_TOKENS_JSON);
-    } catch {
-      if (fs.existsSync(process.env.ROX_SESSION_TOKENS_JSON)) {
-        sessionTokens = JSON.parse(
-          fs.readFileSync(process.env.ROX_SESSION_TOKENS_JSON, 'utf8')
-        );
-      }
-    }
-  }
-
-  let userApiKeys: Partial<Record<Stage1Persona, string>> = {};
-  if (process.env.ROX_USER_API_KEYS_JSON) {
-    try {
-      userApiKeys = JSON.parse(process.env.ROX_USER_API_KEYS_JSON);
-    } catch {
-      if (fs.existsSync(process.env.ROX_USER_API_KEYS_JSON)) {
-        userApiKeys = JSON.parse(
-          fs.readFileSync(process.env.ROX_USER_API_KEYS_JSON, 'utf8')
-        );
-      }
-    }
-  }
+  const seedLinks = readPersonaMap('ROX_SEED_LINKS_JSON');
+  const storageStates = readPersonaMap('ROX_STORAGE_STATES_JSON');
+  const sessionTokens = readPersonaMap('ROX_SESSION_TOKENS_JSON');
+  const userApiKeys = readPersonaMap('ROX_USER_API_KEYS_JSON');
 
   return {
     localE2E: process.env.LOCAL_E2E === 'true',

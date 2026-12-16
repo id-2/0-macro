@@ -83,7 +83,8 @@ async function measureColdInitialLoad(page: Page, cdp: CDPSession) {
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
 
   await page.goto('/app/', { waitUntil: 'load' });
-  await page.waitForTimeout(1000);
+  // A live stack never reaches network idle; give late dynamic imports time.
+  await page.waitForTimeout(5000);
 
   return page.evaluate(() => {
     const entries = performance.getEntriesByType(

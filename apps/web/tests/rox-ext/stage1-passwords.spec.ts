@@ -367,6 +367,7 @@ test.describe
             entries: Array<{
               request: {
                 url: string;
+                method: string;
                 headers: unknown;
                 postData?: { text?: string };
               };
@@ -381,12 +382,22 @@ test.describe
           const isVaultCreate =
             entry.request.url.includes('/passwords/teams/') &&
             entry.request.url.endsWith('/items');
-          const isVaultItemGet =
+          if (isVaultReveal || isVaultCreate) continue;
+          // An item update carries the secret in its request body only; the
+          // rest of that entry, and every other item request, is still scanned.
+          const isItemUpdate =
+            entry.request.method === 'PUT' &&
             /\/passwords\/teams\/[^/]+\/items\/[^/?#]+$/.test(
               entry.request.url
             );
-          if (isVaultReveal || isVaultCreate || isVaultItemGet) continue;
-          const blob = JSON.stringify(entry);
+          const blob = JSON.stringify(
+            isItemUpdate
+              ? {
+                  ...entry,
+                  request: { ...entry.request, postData: undefined },
+                }
+              : entry
+          );
           expect(
             blob.includes(SECRET_MARKER),
             `SECRET_MARKER leaked in non-vault network entry: ${entry.request.url}`
@@ -541,24 +552,22 @@ test.describe
         await unauthPage.goto('/app/passwords', {
           waitUntil: 'domcontentloaded',
         });
-        const redirectedToAuth = /\/(login|welcome|signup|auth)/.test(
-          unauthPage.url()
-        );
-        if (!redirectedToAuth) {
-          await expect(
-            unauthPage
-              .getByRole('button', {
-                name: /log\s?in|sign\s?up|войти|зарегистрироваться/i,
-              })
-              .or(
-                unauthPage.getByText(
-                  /create an account|log\s?in|sign\s?up|войти/i
-                )
-              )
-              .first()
-          ).toBeVisible({ timeout: 20_000 });
-        }
+        // Either a redirect to an auth route or a sign-in control in place.
+        const signInName = /log\s?in|sign\s?up|войти|зарегистрироваться/i;
+        const signInControl = unauthPage
+          .getByRole('button', { name: signInName })
+          .or(unauthPage.getByRole('link', { name: signInName }))
+          .first();
+        await expect
+          .poll(
+            async () =>
+              /\/(login|welcome|signup|auth)/.test(unauthPage.url()) ||
+              (await signInControl.isVisible()),
+            { timeout: 20_000 }
+          )
+          .toBe(true);
         await expect(unauthPage.getByText('S1 team login')).toHaveCount(0);
+        await expect(unauthPage.getByText('S1 private login')).toHaveCount(0);
         await expect(unauthPage.getByText('S1 globex login')).toHaveCount(0);
 
         const unauthApi = new PasswordsApiClient(
@@ -607,10 +616,10 @@ test.describe
 
         // B-13: Switch account in the same browser context -> vault remounts, 0 Acme rows remain.
         const gilToken = env.sessionTokens.gil;
-        if (!env.seedLinks.gil && (gilToken || env.storageStates.gil)) {
+        if (!env.seedLinks.gil && gilToken) {
           await ada.context.setExtraHTTPHeaders({
             'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
-            ...(gilToken ? { Authorization: `Bearer ${gilToken}` } : {}),
+            Authorization: `Bearer ${gilToken}`,
           });
           await ada.page.evaluate(() => {
             window.sessionStorage.clear();
