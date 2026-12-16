@@ -664,8 +664,9 @@ describe('reviewed SDK reads', () => {
       assessPolicy(operation('Database.rowHistory')).effects
     );
     expect(assessPolicy(operation('Document.shortId'))).toMatchObject({
-      decision: 'deny',
-      reason: 'unmapped',
+      decision: 'allow',
+      reason: 'mapped',
+      effects: ['document.read'],
     });
   });
 

@@ -211,8 +211,7 @@ for (const entity of [
 // Only the named SDK graphs were reviewed against their handlers. Sharing
 // reads can still require edit (chat) or ownership (calls and databases).
 // The document lookup validates the actual response before minting a handle.
-// Leave Document.shortId unreviewed until its string schema and object
-// response agree. HTTP method alone cannot establish read-only behavior.
+// HTTP method alone cannot establish read-only behavior.
 const reviewedReads: [
   name: string,
   kind: Effect['kind'],
@@ -272,6 +271,11 @@ const reviewedReads: [
     'documents.byTeamSlug',
     'document.lookupByTeamSlug',
     '72d329ebaae25642acab87e8d7c5ec3094cfe4cd0fa950f890eaf80ba1a63d23',
+  ],
+  [
+    'Document.shortId',
+    'document.read',
+    'b64e80ccac70b5ff0fc7db52d84c34a295d5c4ff374c33c5f8af69799a6d063f',
   ],
   [
     'Document.contentWithRevision',

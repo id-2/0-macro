@@ -41392,6 +41392,12 @@ export const getDocumentShortIdParams = zod.object({
   document_id: zod.string().describe('Document ID'),
 });
 
+export const getDocumentShortIdResponse = zod
+  .object({
+    shortId: zod.string().describe('The short id of the document.'),
+  })
+  .describe('Short ID response.');
+
 /**
  * @summary For any file that isn't PDF or DOCX, use this endpoint for saving.
 This endpoint will allow you to save the document by providing the file content as part of a multipart request. Use key 'file' along with the file bytes.
