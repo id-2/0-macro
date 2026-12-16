@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "b16ca2d4daf022e03d8fd0d00aa8d5523c0c062b5502841e23bd76c581fe83bc",
+    "size": 3137,
+    "unpackedSize": 8155
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:1a4a7bab55d07a1747a96c41c6e114756d599b34f2f935ec4d68a7422bfde57b",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extReadAloud.ts",
+      "sha256": "9e372c7b00cec4938cabb4e369aa5b44a5ce299c28fea051d0ea0c63ea46d66a",
+      "size": 1595
+    },
+    {
+      "path": "locale/ru/ext-read-aloud.json",
+      "sha256": "e34ab7dd7ca90f292994061c366743a7f76a1d69c44d47ea0238f5873cb51299",
+      "size": 2574
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "381aa2e476636744f26b268254c1ebbf8c940ad445a782302ded6bc5b123674a",
+      "size": 512
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "f9ec9c28f394de1a8815d7b33879a02b3573800febba181a893f6189f7d8be20",
+      "size": 3474
+    }
+  ],
+  "id": "rox.read-aloud",
+  "permissions": [
+    "connections.use",
+    "messages.read"
+  ],
+  "permissionsSha256": "f567826f79cc9bdbfedb1590cba5aabe48e79b3cfaceef23d2b1677a0f435c6d",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

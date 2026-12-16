@@ -14,7 +14,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -38,8 +38,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -237,7 +237,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -261,8 +261,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -454,7 +454,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -478,8 +478,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -802,7 +802,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -826,8 +826,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -1150,7 +1150,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -1186,8 +1186,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -1347,7 +1347,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -1383,8 +1383,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -1536,7 +1536,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -1572,8 +1572,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -1724,7 +1724,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -1760,8 +1760,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -1909,7 +1909,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -1933,8 +1933,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -2262,7 +2262,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -2280,8 +2280,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -2609,7 +2609,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -2645,8 +2645,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -2839,7 +2839,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -2875,8 +2875,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -3056,7 +3056,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3092,8 +3092,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -3254,7 +3254,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3271,8 +3271,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -3433,7 +3433,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3457,8 +3457,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -3646,7 +3646,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3670,8 +3670,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -3850,7 +3850,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -3886,8 +3886,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -4083,7 +4083,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4100,8 +4100,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -4293,7 +4293,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4317,8 +4317,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -4456,7 +4456,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4480,8 +4480,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -4613,7 +4613,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4637,8 +4637,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -4860,7 +4860,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -4884,8 +4884,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -5076,7 +5076,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -5100,8 +5100,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -5285,7 +5285,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -5309,8 +5309,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -5494,7 +5494,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -5512,8 +5512,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -5669,7 +5669,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -5687,8 +5687,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -5818,7 +5818,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -5836,8 +5836,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -6005,7 +6005,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6023,8 +6023,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -6163,7 +6163,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6187,8 +6187,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -6369,7 +6369,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6393,8 +6393,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -6575,7 +6575,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6593,8 +6593,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -6773,7 +6773,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6791,8 +6791,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -6941,7 +6941,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -6959,8 +6959,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -7117,7 +7117,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -7135,8 +7135,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -7296,8 +7296,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -7372,7 +7372,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -7396,8 +7396,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -7559,7 +7559,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -7583,8 +7583,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -7740,7 +7740,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -7764,8 +7764,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -7934,7 +7934,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -7958,8 +7958,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -8128,7 +8128,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -8152,8 +8152,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -8344,7 +8344,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -8368,8 +8368,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -8551,7 +8551,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -8575,8 +8575,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -8728,7 +8728,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -8752,8 +8752,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -8905,7 +8905,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -8929,8 +8929,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -9065,7 +9065,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -9089,8 +9089,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -9225,7 +9225,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -9249,8 +9249,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -9404,7 +9404,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -9428,8 +9428,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -9583,7 +9583,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -9607,8 +9607,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -9882,7 +9882,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -9906,8 +9906,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -10173,7 +10173,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -10191,8 +10191,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -10361,7 +10361,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -10379,8 +10379,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -10549,7 +10549,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -10573,8 +10573,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -10863,7 +10863,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -10887,8 +10887,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -11168,7 +11168,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11192,8 +11192,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -11366,7 +11366,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11384,8 +11384,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -11558,7 +11558,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11582,8 +11582,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -11770,7 +11770,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11794,8 +11794,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -11961,7 +11961,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11978,8 +11978,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -12127,7 +12127,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -12144,8 +12144,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -12293,7 +12293,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -12317,8 +12317,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -12477,7 +12477,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -12495,8 +12495,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -12655,7 +12655,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -12679,8 +12679,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -12844,7 +12844,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -12868,8 +12868,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -13033,7 +13033,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -13057,8 +13057,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -13371,7 +13371,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -13395,8 +13395,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -13700,7 +13700,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -13724,8 +13724,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -13857,7 +13857,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -13881,8 +13881,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -14014,7 +14014,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14050,8 +14050,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -14304,7 +14304,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14321,8 +14321,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -14571,7 +14571,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14595,8 +14595,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -14744,7 +14744,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14768,8 +14768,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -14917,7 +14917,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -14941,8 +14941,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -15079,7 +15079,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -15103,8 +15103,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -15233,7 +15233,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -15257,8 +15257,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -15405,7 +15405,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -15429,8 +15429,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -15577,7 +15577,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -15601,8 +15601,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -15849,7 +15849,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -15873,8 +15873,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -16115,7 +16115,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -16139,8 +16139,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -16370,7 +16370,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -16394,8 +16394,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -16616,7 +16616,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -16640,8 +16640,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -16927,7 +16927,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -16951,8 +16951,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -17230,7 +17230,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -17254,8 +17254,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -17446,7 +17446,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -17470,8 +17470,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -17646,7 +17646,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -17670,8 +17670,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -17877,7 +17877,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -17901,8 +17901,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -18100,7 +18100,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18136,8 +18136,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -18318,7 +18318,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18335,8 +18335,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -18513,7 +18513,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18549,8 +18549,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -18723,7 +18723,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18740,8 +18740,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -18910,7 +18910,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -18934,8 +18934,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -19089,7 +19089,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19113,8 +19113,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -19268,7 +19268,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19292,8 +19292,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -19388,7 +19388,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19412,8 +19412,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -19502,7 +19502,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19526,8 +19526,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -19679,7 +19679,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19703,8 +19703,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -19856,7 +19856,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19880,8 +19880,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -20096,7 +20096,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -20120,8 +20120,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -20330,7 +20330,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -20354,8 +20354,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -20654,7 +20654,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -20678,8 +20678,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -20978,7 +20978,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.1",
+    "version": "0.1.3",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -21002,8 +21002,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [
@@ -21185,7 +21185,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.0",
+    "version": "0.1.2",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -21203,8 +21203,8 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "below": "2027.1.0.0"
       },
       "sdk": {
-        "min": "0.1.0",
-        "below": "0.2.0"
+        "min": "0.2.0",
+        "below": "0.3.0"
       }
     },
     "platforms": [

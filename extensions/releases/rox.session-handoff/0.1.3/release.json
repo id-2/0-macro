@@ -1,0 +1,73 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "89032919af092e0e22004e720ddb75dea563cacea51f45c9130cfbc87e5ad459",
+    "size": 6611,
+    "unpackedSize": 20803
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:420e7d5950a45b41b6d4164942ef18d0f6068d16c5c112676f5382d7c3ca7197",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSessionHandoff.ts",
+      "sha256": "b17771a705f155fa294d8ad102eb0e07c2f8b33ab827791a50abedb5b02ff6ee",
+      "size": 2320
+    },
+    {
+      "path": "locale/ru/ext-session-handoff.json",
+      "sha256": "765e0ccddb491a8fe5074dd762f3fdc6df4d90299b23819da91002471f6aabde",
+      "size": 3450
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "9f643589055f4233682212fe11e67b88cd285a94b07b6b06caa3356fa77b2f9a",
+      "size": 1310
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "c30dd7a06868055c7ba52b36d506e182aa7c19f67fa8e37a8472cd335ef1289d",
+      "size": 1422
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "769dcbd3468d9dcf6377514636144b6e8b88572d675a7f8770ecba8df0cace42",
+      "size": 5642
+    },
+    {
+      "path": "web/session-handoff.test.tsx",
+      "sha256": "f11757f643b860f54339cb66cfd6620131e67d5320519da9b5fa7342171b4f8c",
+      "size": 4630
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "2be3a6dae0d7857d3f858f23ab0cc1bde7f14d86f25df06634533d4786d770f1",
+      "size": 2029
+    }
+  ],
+  "id": "rox.session-handoff",
+  "permissions": [
+    "files.read",
+    "sessions.read",
+    "sessions.start"
+  ],
+  "permissionsSha256": "69475f7d0cc0dc9e5d39590e1dbc9c944542b255388a573a91be029f74b19bc2",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

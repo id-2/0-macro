@@ -10,6 +10,8 @@
 //! - In local development (`allow_test_domain = true`), `trust/test-trust-root.json` and
 //!   [`TrustDomain::Test`] are accepted, and `include_control` may optionally add
 //!   `rox.control-package` without leaking it into the default 50-package catalog.
+//! - Every release, from the index or the local control package, is `Incompatible` with
+//!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -24,13 +26,16 @@ use extension_catalog::model::{
 };
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
+use extension_manifest::{Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit};
 use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
 use crate::domain::authority::ids::TeamId;
-use crate::domain::models::{Admission, PackageId, ReleaseFacts, RequestedPermission, Version};
+use crate::domain::models::{
+    Admission, ErrorCode, PackageId, ReleaseFacts, RequestedPermission, Version,
+};
 
 /// Options controlling how [`BuiltinCatalog::from_repo_extensions_dir`] verifies and loads releases.
 #[derive(Debug, Clone, Default)]
@@ -149,6 +154,32 @@ fn revocation_reason_str(reason: RevocationReason) -> &'static str {
         RevocationReason::PublisherRequest => "publisher_request",
         RevocationReason::Policy => "policy",
     }
+}
+
+/// `Allowed`, or `Incompatible` with `sdk_too_old` or `sdk_too_new` when `range` leaves out the
+/// SDK of this build. Every source (the signed index and the local control package) goes
+/// through here, so no client loads a release built for another SDK.
+fn sdk_admission(range: &SemVerRange) -> Admission {
+    match check_sdk_fit(range, &SemVer::sdk()) {
+        None => Admission::Allowed,
+        Some(problem) => Admission::Incompatible(match problem.code {
+            ProblemCode::SdkTooOld => ErrorCode::SdkTooOld,
+            // `check_sdk_fit` reports only the two SDK codes.
+            _ => ErrorCode::SdkTooNew,
+        }),
+    }
+}
+
+fn sdk_range(
+    range: &extension_catalog::model::VersionRange,
+) -> Result<SemVerRange, CatalogLoadError> {
+    let parse = |raw: &str| {
+        SemVer::parse(raw).map_err(|_| CatalogLoadError::InvalidVersion(raw.to_owned()))
+    };
+    Ok(SemVerRange {
+        min: parse(&range.min)?,
+        below: parse(&range.below)?,
+    })
 }
 
 fn semver_key(version: &str) -> (u64, u64, u64, &str) {
@@ -410,7 +441,7 @@ fn catalog_from_verified(
             } else if entry.content_hash.is_placeholder() {
                 Admission::NotBundled
             } else {
-                Admission::Allowed
+                sdk_admission(&sdk_range(&entry.compatibility.sdk)?)
             };
 
             let release_permissions = if entry.permissions.is_empty() {
@@ -475,6 +506,7 @@ struct ControlManifest {
     id: String,
     version: String,
     publisher: ControlPublisher,
+    compatibility: Compatibility,
     #[serde(default)]
     display: Option<ControlDisplay>,
     #[serde(default)]
@@ -559,7 +591,7 @@ fn load_control_package(
         facts: ReleaseFacts {
             package_id: package_id.clone(),
             version,
-            admission: Admission::Allowed,
+            admission: sdk_admission(&manifest.compatibility.sdk),
             data_version: 1,
             settings_schema_version: 1,
             default_settings: serde_json::Value::Object(default_settings),
@@ -672,11 +704,170 @@ mod test {
     use chrono::TimeZone;
 
     fn repo_extensions_dir() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../extensions")
     }
 
     fn valid_now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 12, 0, 0, 0).unwrap()
+        Utc.with_ymd_and_hms(2026, 12, 17, 0, 0, 0).unwrap()
+    }
+
+    fn test_options(include_control: bool) -> CatalogLoadOptions {
+        CatalogLoadOptions {
+            allow_test_domain: true,
+            include_control,
+            trust_roots_file: None,
+        }
+    }
+
+    /// A copy of the repository catalog with `change` applied to the index and the control
+    /// manifest replaced by `control`, both signed again with a fresh test key.
+    fn resigned_catalog(change: impl FnOnce(&mut Index), control: &serde_json::Value) -> PathBuf {
+        use extension_catalog::canonical::to_canonical_json;
+        use extension_catalog::model::SignatureContext;
+        use extension_catalog::signature::CatalogSigningKey;
+
+        let source = repo_extensions_dir();
+        let dir = std::env::temp_dir().join(format!("rox-catalog-loader-{}", Uuid::now_v7()));
+        for sub in ["index", "trust", "rox.control-package"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        let key = CatalogSigningKey::generate_test();
+        let mut index: Index = from_json(
+            &std::fs::read(source.join("index/index.json")).unwrap(),
+            "index",
+        )
+        .unwrap();
+        change(&mut index);
+        let index_bytes = to_canonical_json(&index).unwrap();
+        let list_bytes = std::fs::read(source.join("index/revocations.json")).unwrap();
+        let list: RevocationList = from_json(&list_bytes, "revocations").unwrap();
+        for (name, bytes, envelope) in [
+            (
+                "index/index.json",
+                &index_bytes,
+                key.sign(
+                    SignatureContext::Index,
+                    &index.catalog_id,
+                    index.sequence,
+                    &index_bytes,
+                ),
+            ),
+            (
+                "index/revocations.json",
+                &list_bytes,
+                key.sign(
+                    SignatureContext::Revocations,
+                    &list.catalog_id,
+                    list.sequence,
+                    &list_bytes,
+                ),
+            ),
+        ] {
+            std::fs::write(dir.join(name), bytes).unwrap();
+            std::fs::write(
+                dir.join(format!("{name}.sig")),
+                to_canonical_json(&envelope).unwrap(),
+            )
+            .unwrap();
+        }
+        let root = key.trust_root(&index.catalog_id, valid_now() - chrono::TimeDelta::days(1));
+        std::fs::write(
+            dir.join("trust/test-trust-root.json"),
+            to_canonical_json(&root).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("rox.control-package/rox-extension.json"),
+            serde_json::to_vec(control).unwrap(),
+        )
+        .unwrap();
+        dir
+    }
+
+    fn control_manifest() -> serde_json::Value {
+        serde_json::from_slice(
+            &std::fs::read(repo_extensions_dir().join("rox.control-package/rox-extension.json"))
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn set_sdk(index: &mut Index, package: &str, version: &str, min: &str, below: &str) {
+        let release = index
+            .packages
+            .iter_mut()
+            .find(|entry| entry.id == package)
+            .and_then(|entry| entry.releases.iter_mut().find(|rel| rel.version == version))
+            .unwrap_or_else(|| panic!("{package}@{version} is in the index"));
+        release.compatibility.sdk.min = min.to_owned();
+        release.compatibility.sdk.below = below.to_owned();
+    }
+
+    fn admission_of(catalog: &BuiltinCatalog, package: &str, version: &str) -> Admission {
+        catalog
+            .releases_of(&PackageId::parse(package).unwrap())
+            .into_iter()
+            .find(|facts| facts.version.as_str() == version)
+            .unwrap_or_else(|| panic!("{package}@{version} is loaded"))
+            .admission
+    }
+
+    #[test]
+    fn a_release_outside_the_host_sdk_is_incompatible_from_every_source() {
+        let mut control = control_manifest();
+        control["compatibility"]["sdk"] = serde_json::json!({ "min": "0.3.0", "below": "0.4.0" });
+        let dir = resigned_catalog(
+            |index| {
+                set_sdk(index, "rox.team-tasks", "0.1.3", "0.2.1", "0.3.0");
+                set_sdk(index, "rox.side-chat", "0.1.3", "0.1.0", "0.2.0");
+            },
+            &control,
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(true), valid_now());
+        let _ = std::fs::remove_dir_all(&dir);
+        let catalog = catalog.expect("re-signed catalog verifies");
+
+        assert_eq!(
+            admission_of(&catalog, "rox.team-tasks", "0.1.3"),
+            Admission::Incompatible(ErrorCode::SdkTooOld)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.side-chat", "0.1.3"),
+            Admission::Incompatible(ErrorCode::SdkTooNew)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.control-package", "0.1.0"),
+            Admission::Incompatible(ErrorCode::SdkTooOld)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.team-tasks", "0.1.2"),
+            Admission::Allowed
+        );
+    }
+
+    #[test]
+    fn releases_built_for_sdk_0_1_are_incompatible_and_the_new_pair_is_allowed() {
+        let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
+            &repo_extensions_dir(),
+            test_options(true),
+            valid_now(),
+        )
+        .expect("signed catalog verifies");
+
+        for release in catalog.releases() {
+            let facts = &release.facts;
+            let expected = match facts.version.as_str() {
+                "0.1.0" if facts.package_id.as_str() == "rox.control-package" => Admission::Allowed,
+                "0.1.0" | "0.1.1" => Admission::Incompatible(ErrorCode::SdkTooNew),
+                _ => Admission::Allowed,
+            };
+            assert_eq!(
+                facts.admission, expected,
+                "{}@{}",
+                facts.package_id, facts.version
+            );
+        }
     }
 
     #[test]
@@ -696,8 +887,8 @@ mod test {
         assert_eq!(current_count, 50, "expected exactly 50 published packages");
         assert_eq!(
             catalog.releases().len(),
-            100,
-            "expected 0.1.0 and 0.1.1 for all 50 packages"
+            200,
+            "expected 0.1.0 to 0.1.3 for all 50 packages"
         );
 
         let control = PackageId::parse("rox.control-package").unwrap();
@@ -710,9 +901,12 @@ mod test {
         let current = catalog
             .current_of(&board)
             .expect("rox.activity-board present");
-        assert_eq!(current.version.as_str(), "0.1.1");
+        assert_eq!(current.version.as_str(), "0.1.3");
         assert_eq!(current.admission, Admission::Allowed);
-        assert_eq!(catalog.versions_of(&board), vec!["0.1.1", "0.1.0"]);
+        assert_eq!(
+            catalog.versions_of(&board),
+            vec!["0.1.3", "0.1.2", "0.1.1", "0.1.0"]
+        );
         assert!(
             catalog
                 .categories_of(&board)

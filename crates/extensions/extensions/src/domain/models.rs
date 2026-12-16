@@ -1325,7 +1325,7 @@ pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 8] = [
     ("ReadExtension", ai_toolset::ToolKind::ReadOnly),
     ("ListProfileExtensions", ai_toolset::ToolKind::ReadOnly),
     ("ReadExtensionHealth", ai_toolset::ToolKind::ReadOnly),
-    ("PlanExtensionChange", ai_toolset::ToolKind::ReadOnly),
+    ("PlanExtensionChange", ai_toolset::ToolKind::Additive),
     ("ApplyExtensionChange", ai_toolset::ToolKind::Destructive),
     (
         "RevokeExtensionPermissions",

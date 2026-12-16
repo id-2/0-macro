@@ -203,7 +203,7 @@ describe('rox.provider-limits web', () => {
     ]);
     expect(await deleteProviderLimitsData(fake)).toBe(1);
     expect(fake.store.size).toBe(0);
-    expect((previousRawManifest as { version: string }).version).toBe('0.1.0');
+    expect((previousRawManifest as { version: string }).version).toBe('0.1.2');
     expect(previousModule.handlers).toBeDefined();
   });
 });

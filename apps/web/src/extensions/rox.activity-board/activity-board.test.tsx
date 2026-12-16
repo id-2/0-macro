@@ -218,7 +218,7 @@ describe('rox.activity-board web (B14)', () => {
       module: modulePrev,
     });
     await prevHost.activate();
-    expect(prevManifest.version).toBe('0.1.0');
+    expect(prevManifest.version).toBe('0.1.2');
     await prevHost.deactivate();
   });
 

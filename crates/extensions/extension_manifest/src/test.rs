@@ -13,14 +13,6 @@ fn fixture(text: &str) -> Value {
 fn host() -> HostFacts {
     HostFacts {
         rox: RoxVersion::parse("2026.4.28.0").unwrap(),
-        sdk: SemVer::parse("0.1.0").unwrap(),
-        platform: Platform::Web,
-    }
-}
-
-fn host_v02() -> HostFacts {
-    HostFacts {
-        rox: RoxVersion::parse("2026.4.28.0").unwrap(),
         sdk: SemVer::sdk(),
         platform: Platform::Web,
     }
@@ -169,10 +161,14 @@ fn an_empty_range_is_compat_range_empty() {
 #[test]
 fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::SdkTooOld, |value| {
-        *at(value, "/compatibility/sdk/min") = json!("0.1.1")
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.1", "below": "0.3.0" });
     });
     fails_with(ProblemCode::SdkTooNew, |value| {
         *at(value, "/compatibility/sdk") = json!({ "min": "0.0.1", "below": "0.1.0" });
+    });
+    // The range every package shipped before SDK 0.2.0.
+    fails_with(ProblemCode::SdkTooNew, |value| {
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.1.0", "below": "0.2.0" });
     });
     fails_with(ProblemCode::RoxTooOld, |value| {
         *at(value, "/compatibility/rox/min") = json!("2026.5.0.0")
@@ -183,6 +179,35 @@ fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::PlatformUnsupported, |value| {
         *at(value, "/platforms") = json!(["ios"])
     });
+}
+
+#[test]
+fn every_bundled_manifest_fits_the_host_sdk() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let mut paths = vec![root.join("extensions/rox.control-package/rox-extension.json")];
+    for package in std::fs::read_dir(root.join("apps/web/src/extensions")).unwrap() {
+        let dir = package.unwrap().path();
+        for path in [
+            dir.join("rox-extension.json"),
+            dir.join("previous/rox-extension.json"),
+        ] {
+            if path.is_file() {
+                paths.push(path);
+            }
+        }
+    }
+    assert!(paths.len() > 100, "found {} manifests", paths.len());
+    for path in paths {
+        let value: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let manifest = decode_manifest(&value)
+            .unwrap_or_else(|problems| panic!("{}: {problems:?}", path.display()));
+        assert_eq!(
+            check_sdk_fit(&manifest.compatibility.sdk, &SemVer::sdk()),
+            None,
+            "{}",
+            path.display()
+        );
+    }
 }
 
 #[test]
@@ -541,7 +566,7 @@ fn v02_contributions_and_capabilities_validate() {
     let (exports, messages) = module_for(&manifest);
     let result = validate(ValidationInput {
         manifest: &v02_manifest,
-        host: &host_v02(),
+        host: &host(),
         exports: &exports,
         messages: &messages,
         profile: &[],

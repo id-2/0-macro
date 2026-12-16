@@ -29,7 +29,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .join("\n");
     let schema = serde_json::to_string_pretty(&manifest_schema())?;
 
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // The crate lives at `crates/extensions/extension_manifest`; the outputs are relative to the repository root.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     for (output, content) in [
         (
             "packages/extension-sdk/src/generated/manifest.ts",

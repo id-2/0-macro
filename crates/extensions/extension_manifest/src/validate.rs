@@ -9,7 +9,7 @@ use crate::decode::decode_manifest;
 use crate::ids::PackageId;
 use crate::manifest::{ExtensionManifest, Platform};
 use crate::problem::{Problem, ProblemCode};
-use crate::version::{RoxVersion, SemVer};
+use crate::version::{RoxVersion, SemVer, SemVerRange};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What the running build is.
@@ -69,23 +69,7 @@ pub fn validate(input: ValidationInput<'_>) -> Result<ExtensionManifest, Vec<Pro
 /// `platform_unsupported`. "Too old" means the host is below `min`.
 pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Problem> {
     let mut problems = Vec::new();
-    let sdk = &manifest.compatibility.sdk;
-    if host.sdk < sdk.min {
-        problems.push(Problem::new(
-            ProblemCode::SdkTooOld,
-            "compatibility.sdk.min",
-            format!("needs SDK {} or later; the host has {}", sdk.min, host.sdk),
-        ));
-    } else if host.sdk >= sdk.below {
-        problems.push(Problem::new(
-            ProblemCode::SdkTooNew,
-            "compatibility.sdk.below",
-            format!(
-                "needs an SDK below {}; the host has {}",
-                sdk.below, host.sdk
-            ),
-        ));
-    }
+    problems.extend(check_sdk_fit(&manifest.compatibility.sdk, &host.sdk));
     let rox = &manifest.compatibility.rox;
     if host.rox < rox.min {
         problems.push(Problem::new(
@@ -108,6 +92,28 @@ pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Pro
         ));
     }
     problems
+}
+
+/// The SDK part of step 2: `sdk_too_old` when `host` is below `range.min`,
+/// `sdk_too_new` when it is at or above `range.below`. The service admits
+/// catalog releases with it, because the server knows its SDK but serves
+/// clients of every platform.
+pub fn check_sdk_fit(range: &SemVerRange, host: &SemVer) -> Option<Problem> {
+    if host < &range.min {
+        Some(Problem::new(
+            ProblemCode::SdkTooOld,
+            "compatibility.sdk.min",
+            format!("needs SDK {} or later; the host has {host}", range.min),
+        ))
+    } else if host >= &range.below {
+        Some(Problem::new(
+            ProblemCode::SdkTooNew,
+            "compatibility.sdk.below",
+            format!("needs an SDK below {}; the host has {host}", range.below),
+        ))
+    } else {
+        None
+    }
 }
 
 /// Step 3: `entry_missing` when a module with handlers has no entry row,

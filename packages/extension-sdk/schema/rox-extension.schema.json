@@ -240,6 +240,33 @@
       "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
       "type": "string"
     },
+    "ChartKind": {
+      "enum": [
+        "bar",
+        "line"
+      ],
+      "type": "string"
+    },
+    "ChartSeries": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "values": {
+          "description": "One number per label, in the labels' order, rounded to the digits a\nreader needs.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ],
+      "type": "object"
+    },
     "ChatCardRender": {
       "description": "How a chat card renders its tool's result.",
       "oneOf": [
@@ -254,6 +281,30 @@
           "type": "string"
         }
       ]
+    },
+    "ChoiceOption": {
+      "description": "One option of a choice.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "What the user reads, as plain text.",
+          "type": "string"
+        },
+        "value": {
+          "description": "What the answer carries: letters, digits, \"_\" and \"-\", at most 64,\nunique in the choice.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "type": "object"
     },
     "CommitId": {
       "description": "a 40-character lower-case hex commit id",
@@ -1361,6 +1412,13 @@
     "EntityRef": {
       "description": "A reference to a workspace item.",
       "properties": {
+        "channelId": {
+          "description": "The channel a channel_message or channel_thread is in; required for those.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -1376,36 +1434,52 @@
     },
     "EntityType": {
       "description": "The kinds of workspace item a view can show.",
-      "enum": [
-        "user",
-        "chat",
-        "channel",
-        "channel_message",
-        "document",
-        "project",
-        "email_thread",
-        "calendar_event",
-        "team",
-        "call",
-        "foreign_entity",
-        "static_file",
-        "crm_company",
-        "crm_contact",
-        "crm_pipeline",
-        "reminder",
-        "skill",
-        "agent_session",
-        "scheduled_action",
-        "initiative",
-        "database",
-        "database_row",
-        "form",
-        "external_chat",
-        "email",
-        "routine",
-        "channel_thread"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "user",
+            "chat",
+            "document",
+            "project",
+            "email_thread",
+            "calendar_event",
+            "team",
+            "call",
+            "foreign_entity",
+            "static_file",
+            "crm_company",
+            "crm_contact",
+            "crm_pipeline",
+            "reminder",
+            "skill",
+            "agent_session",
+            "scheduled_action",
+            "initiative",
+            "database",
+            "database_row",
+            "form",
+            "external_chat",
+            "email",
+            "routine"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "channel",
+          "description": "A channel, by its channel id; never a message id.",
+          "type": "string"
+        },
+        {
+          "const": "channel_message",
+          "description": "A message in a channel: `id` is the message id and `channelId` its\nchannel.",
+          "type": "string"
+        },
+        {
+          "const": "channel_thread",
+          "description": "A thread in a channel: `id` is its root message id and `channelId` its\nchannel.",
+          "type": "string"
+        }
+      ]
     },
     "EnumOption": {
       "additionalProperties": false,
@@ -2368,7 +2442,7 @@
       "type": "string"
     },
     "PackageId": {
-      "description": "a package id <publisher>.<name> in lower case, such as rox.team-tasks",
+      "description": "a package id <publisher>.<name> or <publisher>.<group>.<name> in lower case, such as rox.team-tasks or rox.ext.linear",
       "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9](\\.[a-z][a-z0-9-]{0,30}[a-z0-9]){1,2}$",
       "type": "string"
     },
@@ -3493,6 +3567,87 @@
           "required": [
             "type",
             "botId"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A bar or line chart of numbers you worked out, such as a count per day\nor a total per person, drawn in the conversation: each series gives\none value per label. Chart a Macro database's rows with a saved query\ninstead, which stays live.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/ChartKind",
+              "description": "\"bar\" compares amounts, a few dozen at most; \"line\" shows a trend\nover time and suits a longer series."
+            },
+            "labels": {
+              "description": "The points along the axis in order, one per value: calendar days as\nISO dates (\"2026-11-20\") read as dates in calendar order, on a time\naxis for a line; any other text is one category each.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 300,
+              "minItems": 1,
+              "type": "array"
+            },
+            "series": {
+              "description": "Each series is one set of bars or one line; several get a legend.",
+              "items": {
+                "$ref": "#/$defs/ChartSeries"
+              },
+              "maxItems": 5,
+              "minItems": 1,
+              "type": "array"
+            },
+            "title": {
+              "type": "string"
+            },
+            "type": {
+              "const": "chart",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind",
+            "title",
+            "labels",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One question the user answers by picking options. The answer comes\nback once, as the next input of the session. At most one per view.",
+          "properties": {
+            "choiceId": {
+              "description": "Names the question in the answer: lower-case letters, digits and\n\"-\", at most 64.",
+              "type": "string"
+            },
+            "multiple": {
+              "description": "true lets the user pick several options.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "options": {
+              "items": {
+                "$ref": "#/$defs/ChoiceOption"
+              },
+              "maxItems": 12,
+              "minItems": 2,
+              "type": "array"
+            },
+            "prompt": {
+              "description": "The question, as plain text.",
+              "type": "string"
+            },
+            "type": {
+              "const": "choice",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "choiceId",
+            "prompt",
+            "options"
           ],
           "type": "object"
         },

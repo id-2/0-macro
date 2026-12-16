@@ -65,7 +65,14 @@ export type CatalogItemDto = {
   latestVersion: string;
   categories: string[];
   installedVersion: string | null;
+  /** Verdict of the service on the latest release for this build. */
+  compatibility: CompatibilityVerdictDto;
+  /** Whether the signed index revoked the latest release. */
+  revoked: boolean;
 };
+
+/** `ExtensionCompatibilityVerdict`. `code` is set when `ok` is false, such as `sdk_too_new`. */
+export type CompatibilityVerdictDto = { ok: boolean; code: string | null };
 
 /** `ExtensionCatalogPage`. */
 export type CatalogPageDto = {
