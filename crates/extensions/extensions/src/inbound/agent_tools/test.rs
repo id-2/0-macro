@@ -833,3 +833,191 @@ fn an_envelope_carries_ids_only_and_round_trips() {
     assert_eq!(back.event.needs(), &["tasks.read", "sessions.read"]);
     assert_eq!(back.event.session_id(), session);
 }
+
+// ---------------------------------------------------------------------------
+// Internal link between the agent's service and the platform
+// ---------------------------------------------------------------------------
+
+const LINK_KEY: &str = "link-test-key";
+
+async fn serve_link(fake: &Fake) -> (String, tokio::task::JoinHandle<()>) {
+    use crate::inbound::agent_link::{AGENT_LINK_PREFIX, agent_link_router};
+    let router = axum::Router::new().nest(
+        AGENT_LINK_PREFIX,
+        agent_link_router(fake.management(), fake.decision(), LINK_KEY),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, router).await.unwrap();
+    });
+    (format!("http://{address}"), server)
+}
+
+fn link_client(url: &str, key: &str) -> Arc<crate::outbound::agent_link::AgentLinkClient> {
+    Arc::new(crate::outbound::agent_link::AgentLinkClient::new(url, key))
+}
+
+#[tokio::test]
+async fn the_link_lists_and_runs_a_package_tool_and_decides_again_on_the_server() {
+    let (fake, install_id) = Fake::with_install(owner());
+    let (url, server) = serve_link(&fake).await;
+    let client = link_client(&url, LINK_KEY);
+    let source = PackageToolSource::new(client.clone(), client);
+    let tools = source.for_turn(owner(), None).await.unwrap();
+    assert_eq!(tools.names().collect::<Vec<_>>(), vec![TOOL_NAME]);
+
+    let result = call_package(&tools, owner(), json!({ "sessionId": "s-1" }))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(result["text"], "3 of 5 tasks done");
+    assert_eq!(fake.handler_runs(), 1);
+    // The client's decision and the server's own decision before the handler.
+    assert_eq!(fake.decisions(), 2);
+    assert!(
+        fake.0
+            .lock()
+            .unwrap()
+            .decisions
+            .iter()
+            .all(|facts| facts.install_id == install_id && facts.user_id == owner())
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn the_link_turns_every_caller_into_a_program_that_cannot_consent() {
+    let (fake, _) = Fake::with_install(owner());
+    let (url, server) = serve_link(&fake).await;
+    let client = link_client(&url, LINK_KEY);
+    let person = Caller {
+        user_id: owner(),
+        kind: CallerKind::Person,
+        session_id: None,
+    };
+    let outcome = client
+        .apply(
+            &person,
+            ApplyRequest {
+                plan_id: Uuid::now_v7(),
+                digest: "sha256:plan".to_owned(),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(matches!(outcome, ApplyOutcome::ConfirmationRequired { .. }));
+    let state = fake.0.lock().unwrap();
+    assert_eq!(state.profile_writes, 0);
+    assert_eq!(state.callers.len(), 1);
+    assert_eq!(state.callers[0].kind, CallerKind::Program);
+    assert_eq!(state.callers[0].user_id, owner());
+    drop(state);
+    server.abort();
+}
+
+#[tokio::test]
+async fn the_link_refuses_a_wrong_key_and_a_foreign_registration() {
+    let (fake, _) = Fake::with_install(owner());
+    let (url, server) = serve_link(&fake).await;
+
+    // A wrong key reaches nothing; the turn gets no package tools and does not fail.
+    let wrong = link_client(&url, "another-key");
+    let error = wrong
+        .search(&Caller::program(owner(), None), SearchQuery::default())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, codes::HOST_UNAVAILABLE);
+    assert!(
+        PackageToolSource::new(wrong.clone(), wrong)
+            .for_turn(owner(), None)
+            .await
+            .is_none()
+    );
+    assert!(fake.0.lock().unwrap().callers.is_empty());
+
+    // Another account cannot run or decide on a registration listed for the owner.
+    let client = link_client(&url, LINK_KEY);
+    let registration = client
+        .package_tools(&Caller::program(owner(), None))
+        .await
+        .unwrap()
+        .remove(0);
+    let input = json!({ "sessionId": "s-1" });
+    let error = client
+        .run_package_tool(
+            &Caller::program(member(), None),
+            PackageToolCall {
+                registration: &registration,
+                call_id: Uuid::now_v7(),
+                input: &input,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, codes::FORBIDDEN);
+    assert_eq!(fake.handler_runs(), 0);
+    assert_eq!(fake.decisions(), 0);
+    server.abort();
+}
+
+#[tokio::test]
+async fn the_server_refusal_stops_a_run_the_client_was_told_to_run() {
+    let (fake, install_id) = Fake::with_install(owner());
+    let (url, server) = serve_link(&fake).await;
+    let client = link_client(&url, LINK_KEY);
+    let registration = client
+        .package_tools(&Caller::program(owner(), None))
+        .await
+        .unwrap()
+        .remove(0);
+    // The package is turned off after the client decided.
+    fake.disable(install_id);
+    let input = json!({ "sessionId": "s-1" });
+    let error = client
+        .run_package_tool(
+            &Caller::program(owner(), None),
+            PackageToolCall {
+                registration: &registration,
+                call_id: Uuid::now_v7(),
+                input: &input,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, codes::DEACTIVATED);
+    assert_eq!(fake.handler_runs(), 0);
+    server.abort();
+}
+
+#[tokio::test]
+async fn an_unreachable_platform_leaves_the_turn_without_package_tools() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    drop(listener);
+    let client = link_client(&url, LINK_KEY);
+    assert!(
+        PackageToolSource::new(client.clone(), client.clone())
+            .for_turn(owner(), None)
+            .await
+            .is_none()
+    );
+    let facts = PackageToolFacts {
+        session_id: None,
+        user_id: owner(),
+        profile_id: Uuid::now_v7(),
+        install_id: Uuid::now_v7(),
+        contribution_id: TOOL.to_owned(),
+        generation: 1,
+        authority_epoch: 1,
+        requires: Vec::new(),
+        class: ToolClass::ReadOnly,
+        tool_call_id: Uuid::now_v7(),
+    };
+    assert_eq!(
+        client.decide(&facts).await,
+        ToolDecision::Refuse {
+            code: codes::HOST_UNAVAILABLE
+        }
+    );
+}

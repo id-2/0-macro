@@ -5,6 +5,9 @@
 //! authority epoch, and every capability the tool requires has an adapter, passes team policy and has a live
 //! grant. The handler's own host effects still go through `Broker::decide` per target. Every deny is journaled;
 //! the first allow per install and capability per hour is journaled. Any storage failure refuses.
+//!
+//! An allowed call of a `destructive` tool is held for the person's approval. Registered `beforeToolCallAdvisor`
+//! contributions then run through `decide_tool_call` and can only narrow the decision.
 
 use std::pin::Pin;
 use std::sync::Arc;
@@ -16,22 +19,42 @@ use crate::domain::authority::capability::{Capability, CapabilityStatus};
 use crate::domain::authority::ids::{InstallId, PackageId, ProfileId};
 use crate::domain::authority::model::{AuditAction, AuditEntry};
 use crate::domain::authority::ports::{AuthorityAudit, AuthorityStore, EffectiveInstalls};
+use crate::domain::authority::tool_call::{
+    AdvisoryRiskLevel, BeforeToolCallAdvisor, HoldReason, HostToolPolicyEvaluator, RuntimeKind,
+    ToolCallContext, ToolCallDecision, ToolRef, decide_tool_call,
+};
 use crate::domain::models::ErrorCode;
-use crate::inbound::agent_tools::ports::{HostToolDecision, PackageToolFacts, ToolDecision};
+use crate::inbound::agent_tools::ports::{
+    HostToolDecision, PackageToolFacts, ToolClass, ToolDecision,
+};
+
+/// Hold code of a `destructive` package tool call.
+pub const DESTRUCTIVE_HOLD: &str = "destructive_tool";
 
 /// `HostToolDecision` over the platform.
 pub struct ToolGate {
     platform: Arc<Platform>,
+    advisors: Vec<Arc<dyn BeforeToolCallAdvisor>>,
 }
 
 impl ToolGate {
-    /// Over `platform`.
+    /// Over `platform`, with no advisor.
     #[must_use]
     pub fn new(platform: Arc<Platform>) -> Self {
-        Self { platform }
+        Self {
+            platform,
+            advisors: Vec::new(),
+        }
     }
 
-    async fn evaluate(&self, facts: &PackageToolFacts) -> Result<Vec<Capability>, Refusal> {
+    /// Run `advisors` after the host allows a call.
+    #[must_use]
+    pub fn with_advisors(mut self, advisors: Vec<Arc<dyn BeforeToolCallAdvisor>>) -> Self {
+        self.advisors = advisors;
+        self
+    }
+
+    async fn evaluate(&self, facts: &PackageToolFacts) -> Result<Allowed, Refusal> {
         let row = sqlx::query!(
             r#"SELECT package_id, profile_id, enabled, generation, authority_epoch,
                       (removed_at IS NOT NULL) AS "removed!"
@@ -125,15 +148,13 @@ impl ToolGate {
                 return Err(refusal);
             }
         }
-        refusal.code = ErrorCode::HostUnavailable;
-        Ok(capabilities)
+        Ok(Allowed {
+            capabilities,
+            package,
+        })
     }
 
-    async fn journal(
-        &self,
-        facts: &PackageToolFacts,
-        outcome: &Result<Vec<Capability>, Refusal>,
-    ) -> bool {
+    async fn journal(&self, facts: &PackageToolFacts, outcome: &Result<Allowed, Refusal>) -> bool {
         let now = Utc::now();
         let base = |capability: Option<Capability>| {
             let mut entry = AuditEntry::new(now, AuditAction::Call);
@@ -151,7 +172,7 @@ impl ToolGate {
                 entry.result_code = Some(refusal.code.as_str());
                 self.platform.authority().record(entry).await.is_ok()
             }
-            Ok(capabilities) => {
+            Ok(Allowed { capabilities, .. }) => {
                 let Ok(hour) = chrono::DurationRound::duration_trunc(now, TimeDelta::hours(1))
                 else {
                     return false;
@@ -173,6 +194,12 @@ impl ToolGate {
             }
         }
     }
+}
+
+/// A call the grants allow.
+struct Allowed {
+    capabilities: Vec<Capability>,
+    package: PackageId,
 }
 
 /// A refused tool call and what the deny row records.
@@ -214,9 +241,72 @@ impl HostToolDecision for ToolGate {
                 };
             }
             match outcome {
-                Ok(_) => ToolDecision::Run,
+                Ok(allowed) => narrow(facts, allowed.package, &self.advisors).await,
                 Err(refusal) => ToolDecision::Refuse { code: refusal.code },
             }
         })
+    }
+}
+
+/// The host decision of a call the grants allow: `destructive` holds, anything else runs.
+#[must_use]
+pub fn host_decision(class: ToolClass) -> ToolCallDecision {
+    match class {
+        ToolClass::Destructive => ToolCallDecision::Hold {
+            reason: HoldReason {
+                code: DESTRUCTIVE_HOLD.to_owned(),
+                summary: "This extension tool overwrites or removes data.".to_owned(),
+                risk_level: AdvisoryRiskLevel::High,
+            },
+            advisories: Vec::new(),
+        },
+        ToolClass::ReadOnly | ToolClass::Additive => ToolCallDecision::Allow {
+            advisories: Vec::new(),
+        },
+    }
+}
+
+/// The fixed host decision `decide_tool_call` starts from.
+struct Decided(ToolCallDecision);
+
+#[async_trait::async_trait]
+impl HostToolPolicyEvaluator for Decided {
+    async fn evaluate_host_policy(&self, _: &ToolCallContext, _: &ToolRef) -> ToolCallDecision {
+        self.0.clone()
+    }
+}
+
+/// Apply the destructive hold and the advisors to a call the grants allow. Advisors only narrow; they never
+/// see arguments.
+pub async fn narrow(
+    facts: &PackageToolFacts,
+    package_id: PackageId,
+    advisors: &[Arc<dyn BeforeToolCallAdvisor>],
+) -> ToolDecision {
+    let host = host_decision(facts.class);
+    let decision = if advisors.is_empty() {
+        host
+    } else {
+        let context = ToolCallContext {
+            session_id: facts.session_id.unwrap_or_default(),
+            acting_user: facts.user_id.clone(),
+            turn_started_by_owner: true,
+            runtime: RuntimeKind::InMemory,
+            harness_id: None,
+            profile_id: ProfileId(facts.profile_id),
+            restricted: false,
+        };
+        let tool = ToolRef::Package {
+            package_id,
+            contribution_id: facts.contribution_id.clone(),
+        };
+        decide_tool_call(&Decided(host), advisors, &context, &tool, None).await
+    };
+    match decision {
+        ToolCallDecision::Allow { .. } => ToolDecision::Run,
+        ToolCallDecision::Hold { reason, .. } => ToolDecision::Hold {
+            reason: reason.code,
+        },
+        ToolCallDecision::Deny { code } => ToolDecision::Refuse { code },
     }
 }

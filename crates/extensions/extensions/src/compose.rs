@@ -43,6 +43,7 @@ use crate::outbound::postgres::PgLifecycleStore;
 
 pub mod agent;
 pub mod catalog_loader;
+pub mod dispatch;
 pub mod http;
 pub mod tool_gate;
 
@@ -490,6 +491,15 @@ impl Platform {
     #[must_use]
     pub fn management(self: &Arc<Self>) -> Arc<dyn ExtensionManagement> {
         Arc::new(agent::AgentManagement::new(self.clone()))
+    }
+
+    /// [`Self::management`] whose package tools come from `tools`.
+    #[must_use]
+    pub fn management_with_tools(
+        self: &Arc<Self>,
+        tools: Arc<dispatch::ToolDispatcher>,
+    ) -> Arc<dyn ExtensionManagement> {
+        Arc::new(agent::AgentManagement::new(self.clone()).with_tools(tools))
     }
 
     /// The host decision function of package tool calls.

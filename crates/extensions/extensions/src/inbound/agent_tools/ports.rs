@@ -95,7 +95,7 @@ pub mod codes {
 }
 
 /// A refusal or failure from the service, ready for a model to read.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
 #[error("{code:?}")]
 pub struct ManagementError {
     /// The closed code.
@@ -124,7 +124,7 @@ impl ManagementError {
 // ---------------------------------------------------------------------------
 
 /// Search input.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchQuery {
     /// Free text over name, summary and categories.
     pub query: Option<String>,
@@ -183,7 +183,7 @@ pub enum ReadSection {
 }
 
 /// Read input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadQuery {
     /// Package to read.
     pub package_id: String,
@@ -274,7 +274,7 @@ pub enum InstallFilter {
 }
 
 /// List input.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListQuery {
     /// Profile; `None` is the caller's selected profile.
     pub profile_id: Option<Uuid>,
@@ -311,7 +311,7 @@ pub struct ProfileInstalls {
 }
 
 /// Health input.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HealthQuery {
     /// Profile; `None` is the caller's selected profile.
     pub profile_id: Option<Uuid>,
@@ -419,7 +419,7 @@ pub struct Change {
 }
 
 /// Plan input.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlanRequest {
     /// Profile; `None` is the caller's selected profile.
     pub profile_id: Option<Uuid>,
@@ -472,7 +472,7 @@ pub struct Plan {
 }
 
 /// Apply input: only the plan id and its digest.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApplyRequest {
     /// Plan to apply.
     pub plan_id: Uuid,
@@ -532,7 +532,7 @@ pub enum ApplyOutcome {
 }
 
 /// Revoke input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RevokeRequest {
     /// Caller operation id; the adapter derives it, the model never sends it.
     pub operation_id: Uuid,
@@ -565,7 +565,7 @@ pub struct RevokeOutcome {
 }
 
 /// Delete-data input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeleteDataRequest {
     /// Caller operation id; the adapter derives it.
     pub operation_id: Uuid,
@@ -613,7 +613,7 @@ pub enum ToolHint {
 
 /// One package tool listed for one caller, derived from the install's pinned
 /// release at its current generation. Never stored (section 7, rule 5).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PackageToolRegistration {
     /// User whose effective profile produced this registration.
     pub user_id: RoxUserIdStr<'static>,
@@ -750,7 +750,7 @@ pub trait ExtensionManagement: Send + Sync + 'static {
 // ---------------------------------------------------------------------------
 
 /// Class of a tool for the decision.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ToolClass {
     /// Reads only.
     ReadOnly,
@@ -771,7 +771,7 @@ impl From<ToolHint> for ToolClass {
 }
 
 /// Facts of one package tool call. No arguments: they never reach the decision.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageToolFacts {
     /// Session the call runs in, when known.
     pub session_id: Option<Uuid>,
@@ -796,7 +796,7 @@ pub struct PackageToolFacts {
 }
 
 /// `ToolDecision` of section 19.2.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ToolDecision {
     /// Run the handler.
     Run,

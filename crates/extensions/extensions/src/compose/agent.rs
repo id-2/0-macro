@@ -6,10 +6,18 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
+use chrono::Utc;
+
 use super::Platform;
+use super::dispatch::{HandlerCall, ToolDispatcher};
 use super::http::{
     actor, authority_actor, consequences, lease_counts, package_id, plan_additions, revoke_install,
 };
+use crate::domain::authority::ids::{
+    InstallId, PackageId as AuthorityPackageId, ProfileId as AuthorityProfileId,
+};
+use crate::domain::authority::model::{AuditAction, AuditEntry};
+use crate::domain::authority::ports::AuthorityAudit;
 use crate::domain::models::{
     self, ActorKind, Application as DomainApplication, ConsentNeed, ErrorCode, InstallState,
     LifecycleError, OperationId, PartId, PlanDigest, ProfileId, Version,
@@ -135,13 +143,24 @@ fn part_views(install: &models::Install, facts: Option<&models::ReleaseFacts>) -
 /// `inbound::agent_tools::ports::ExtensionManagement` over the platform.
 pub struct AgentManagement {
     platform: Arc<Platform>,
+    tools: Arc<ToolDispatcher>,
 }
 
 impl AgentManagement {
-    /// Over `platform`.
+    /// Over `platform`, with no package tool.
     #[must_use]
     pub fn new(platform: Arc<Platform>) -> Self {
-        Self { platform }
+        Self {
+            platform,
+            tools: Arc::new(ToolDispatcher::default()),
+        }
+    }
+
+    /// Package tools come from `tools`.
+    #[must_use]
+    pub fn with_tools(mut self, tools: Arc<ToolDispatcher>) -> Self {
+        self.tools = tools;
+        self
     }
 
     async fn profile_view(
@@ -353,6 +372,7 @@ impl ExtensionManagement for AgentManagement {
             lease_counts(&self.platform, install.id.0)
                 .await
                 .map_err(|_| refuse(ErrorCode::HostUnavailable))?;
+            let tools = self.tools.counts(install.package_id.as_str());
             items.push(HealthRecord {
                 install_id: install.id.0,
                 package_id: install.package_id.as_str().to_owned(),
@@ -363,8 +383,12 @@ impl ExtensionManagement for AgentManagement {
                 } else {
                     "ok".to_owned()
                 },
-                last_error_code: None,
-                registrations: RegistrationCounts::default(),
+                // A declared tool without a live handler is reported, never offered to the agent.
+                last_error_code: (tools.missing > 0).then_some(ErrorCode::HandlerMissing),
+                registrations: RegistrationCounts {
+                    agent_tools: tools.live,
+                    ..RegistrationCounts::default()
+                },
             });
         }
         Ok(HealthReport { items })
@@ -533,29 +557,63 @@ impl ExtensionManagement for AgentManagement {
 
     async fn package_tools(
         &self,
-        _caller: &Caller,
+        caller: &Caller,
     ) -> Result<Vec<PackageToolRegistration>, ManagementError> {
-        // Release facts carry no `agentTool` contributions and no package ships a server handler in v0.1.
-        Ok(Vec::new())
+        let view = self.profile_view(caller, None).await?;
+        Ok(view
+            .installs
+            .iter()
+            .flat_map(|installed| {
+                self.tools
+                    .registrations(&caller.user_id, &installed.install)
+            })
+            .collect())
     }
 
     async fn validate_tool_input(
         &self,
-        _registration: &PackageToolRegistration,
-        _input: &serde_json::Value,
+        registration: &PackageToolRegistration,
+        input: &serde_json::Value,
     ) -> Result<(), ManagementError> {
-        // Unreachable while `package_tools` lists nothing; refuse rather than pass unvalidated input.
-        Err(refuse(ErrorCode::InvalidInput))
+        self.tools.validate(registration, input)
     }
 
     async fn run_package_tool(
         &self,
-        _caller: &Caller,
-        _call: PackageToolCall<'_>,
+        caller: &Caller,
+        call: PackageToolCall<'_>,
     ) -> Result<PackageToolResult, ManagementError> {
-        Err(ManagementError::new(
-            ErrorCode::HandlerMissing,
-            "This extension has no server handler in this build.",
-        ))
+        let registration = call.registration;
+        if registration.user_id != caller.user_id {
+            return Err(refuse(ErrorCode::Forbidden));
+        }
+        let result = self
+            .tools
+            .run(
+                registration,
+                HandlerCall {
+                    user_id: &caller.user_id,
+                    profile_id: registration.profile_id,
+                    install_id: registration.install_id,
+                    session_id: caller.session_id,
+                    call_id: call.call_id,
+                    input: call.input,
+                },
+            )
+            .await;
+        // The `call` row carries the outcome code and never the arguments or the result.
+        let mut entry = AuditEntry::new(Utc::now(), AuditAction::Call);
+        entry.actor = Some(caller.user_id.clone());
+        entry.install = Some(InstallId(registration.install_id));
+        entry.profile = Some(AuthorityProfileId(registration.profile_id));
+        entry.package = AuthorityPackageId::parse(&registration.package_id).ok();
+        entry.result_code = Some(match &result {
+            Ok(_) => "ok",
+            Err(error) => error.code.as_str(),
+        });
+        if self.platform.authority().record(entry).await.is_err() {
+            tracing::warn!("extension tool call audit row was not written");
+        }
+        result
     }
 }

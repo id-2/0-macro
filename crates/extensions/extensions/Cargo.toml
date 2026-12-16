@@ -15,11 +15,13 @@ extension_manifest = { workspace = true }
 harness_id = { workspace = true }
 hex = { workspace = true }
 hmac = { workspace = true }
+jsonschema = { workspace = true }
 rox_authorization_core = { workspace = true }
 rox_authorization_inbound = { workspace = true }
 rox_user_id = { workspace = true }
 model_user = { workspace = true }
 rand = { workspace = true }
+reqwest = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
