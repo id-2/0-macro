@@ -25,7 +25,7 @@ use axum::{
     Json,
     body::Bytes,
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
@@ -45,6 +45,8 @@ pub use crate::inbound_mail::{
     BoxFuture, DeliveryRecord, InboundAttachmentMetadata, InboundEmailError, InboundMailboxLookup,
     InboundMailboxRecord, InboundMessageDraft, InboundMessageStore, StoredInboundMessage,
 };
+#[cfg(test)]
+use axum::http::StatusCode;
 
 #[cfg(test)]
 mod test;
