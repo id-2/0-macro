@@ -489,7 +489,7 @@ mod test {
         .unwrap();
     }
 
-    #[sqlx::test(migrations = "../rox_db_client/migrations")]
+    #[sqlx::test(migrations = "../../rox_db/rox_db_client/migrations")]
     async fn enforces_direct_team_secret_harness_and_fails_closed_on_foreign_entities(
         pool: PgPool,
     ) {
