@@ -326,7 +326,7 @@ describe('effect registry', () => {
     const select = (input: unknown) =>
       profileCandidate(catalog.operations, report.host, input);
     for (const name of [
-      'Document.shortId',
+      'Document.comments',
       'Contact.readPhones',
       'Document.delete',
       'unknown',
@@ -753,23 +753,24 @@ describe('effect proposals CLI', () => {
     });
   });
 
-  test('holds a scalar response with a different Rust JSON type for review', () => {
-    expect(
-      report.operations.find((op) => op.name === 'Document.shortId')
-    ).toMatchObject({
-      status: 'review',
-      effects: [],
-      reasons: expect.arrayContaining(['response-shape']),
+  test('maps a scalar response once its Rust body matches its JSON type', () => {
+    const shortId = report.operations.find(
+      (op) => op.name === 'Document.shortId'
+    );
+    expect(shortId).toMatchObject({
+      status: 'mapped',
+      effects: ['document.read'],
+      reasons: [],
       routes: [
         {
           operationId: 'get_document_short_id',
           rust: {
             access: ['ViewAccessLevel'],
-            responseShape: { declared: 'String', jsonType: 'ShortIdResponse' },
           },
         },
       ],
     });
+    expect(shortId?.routes[0]?.rust?.responseShape).toBeUndefined();
   });
 
   test('groups only proposals and keeps route analogues advisory', () => {

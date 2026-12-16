@@ -1193,7 +1193,7 @@ export class Document
       await this.client.storage.getDocumentShortId({
         path: { document_id: this.id },
       }),
-    );
+    ).shortId;
   }
 
   /**

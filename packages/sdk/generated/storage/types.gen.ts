@@ -40864,7 +40864,7 @@ export type GetDocumentShortIdErrors = {
 export type GetDocumentShortIdError = GetDocumentShortIdErrors[keyof GetDocumentShortIdErrors];
 
 export type GetDocumentShortIdResponses = {
-    200: string;
+    200: ShortIdResponse;
 };
 
 export type GetDocumentShortIdResponse = GetDocumentShortIdResponses[keyof GetDocumentShortIdResponses];
