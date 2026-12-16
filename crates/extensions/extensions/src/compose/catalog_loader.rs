@@ -9,15 +9,17 @@
 //!   is never loaded.
 //! - In local development (`allow_test_domain = true`), `trust/test-trust-root.json` and
 //!   [`TrustDomain::Test`] are accepted, and `include_control` may optionally add
-//!   `rox.control-package` without leaking it into the default 50-package catalog.
+//!   `rox.control-package` without leaking it into the default 50-package catalog. An expired
+//!   [`TrustDomain::Test`] document still loads, with a warning.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use extension_catalog::CatalogError;
 use extension_catalog::canonical::from_json;
 use extension_catalog::digest::Sha256Hex;
+use extension_catalog::error::TrustFailure;
 use extension_catalog::model::{
     Index, ReleaseEntry, ReleaseState, RevocationList, RevocationReason, SignatureEnvelope, Source,
     TrustDomain, TrustRoot, TrustRoots,
@@ -138,6 +140,32 @@ fn load_trust_anchors(
     }
 
     Ok(anchors)
+}
+
+/// Runs `verify` at `now`. When `allow_expired` is set and the only failure is the expiry date, logs
+/// a warning and verifies again just before that date, so every other check still applies.
+fn verify_document<T>(
+    document: &str,
+    allow_expired: bool,
+    now: DateTime<Utc>,
+    verify: impl Fn(DateTime<Utc>) -> Result<T, CatalogError>,
+) -> Result<T, CatalogError> {
+    let result = verify(now);
+    let Err(CatalogError::TrustFailed(TrustFailure::Expired(at))) = &result else {
+        return result;
+    };
+    let Ok(expires_at) = DateTime::parse_from_rfc3339(at) else {
+        return result;
+    };
+    if !allow_expired {
+        return result;
+    }
+    tracing::warn!(
+        document,
+        %expires_at,
+        "test-signed extensions catalog document expired; loading it because this is a local environment"
+    );
+    verify(expires_at.with_timezone(&Utc) - TimeDelta::seconds(1))
 }
 
 fn revocation_reason_str(reason: RevocationReason) -> &'static str {
@@ -621,14 +649,21 @@ impl BuiltinCatalog {
         let index_sig_bytes = read_bytes(&index_dir.join("index.json.sig"))?;
         let index_sig: SignatureEnvelope = from_json(&index_sig_bytes, "index.json.sig")?;
 
-        let ctx = VerifyContext {
+        let context_at = |now| VerifyContext {
             anchors: &anchors,
             accepted_domains,
             now,
             min_sequence: 1,
             previous: None,
         };
-        let verified_index = verify_signed_index(&index_bytes, &index_sig, &ctx)?;
+        // Nobody re-signs the test catalog on a schedule, so its age must not stop local startup.
+        let allow_expired = |envelope: &SignatureEnvelope| {
+            options.allow_test_domain && envelope.trust_domain == TrustDomain::Test
+        };
+        let verified_index =
+            verify_document("index.json", allow_expired(&index_sig), now, |now| {
+                verify_signed_index(&index_bytes, &index_sig, &context_at(now))
+            })?;
 
         let rev_path = index_dir.join("revocations.json");
         let rev_sig_path = index_dir.join("revocations.json.sig");
@@ -636,12 +671,19 @@ impl BuiltinCatalog {
             let rev_bytes = read_bytes(&rev_path)?;
             let rev_sig_bytes = read_bytes(&rev_sig_path)?;
             let rev_sig: SignatureEnvelope = from_json(&rev_sig_bytes, "revocations.json.sig")?;
-            Some(verify_signed_revocations(
-                &rev_bytes,
-                &rev_sig,
-                &verified_index,
-                &ctx,
-                1,
+            Some(verify_document(
+                "revocations.json",
+                allow_expired(&rev_sig),
+                now,
+                |now| {
+                    verify_signed_revocations(
+                        &rev_bytes,
+                        &rev_sig,
+                        &verified_index,
+                        &context_at(now),
+                        1,
+                    )
+                },
             )?)
         } else {
             None
@@ -672,7 +714,7 @@ mod test {
     use chrono::TimeZone;
 
     fn repo_extensions_dir() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../extensions")
     }
 
     fn valid_now() -> DateTime<Utc> {
@@ -858,6 +900,51 @@ mod test {
         );
     }
 
+    /// After both `expiresAt` dates of the committed index and revocation list.
+    fn expired_now() -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap()
+    }
+
+    #[test]
+    fn expired_test_catalog_still_loads_locally() {
+        let load = |now| {
+            BuiltinCatalog::from_repo_extensions_dir_at(
+                &repo_extensions_dir(),
+                CatalogLoadOptions {
+                    allow_test_domain: true,
+                    include_control: false,
+                    trust_roots_file: None,
+                },
+                now,
+            )
+            .expect("test-signed catalog loads")
+        };
+        let current = load(valid_now());
+        let expired = load(expired_now());
+        assert!(!expired.releases().is_empty());
+        assert_eq!(expired.releases().len(), current.releases().len());
+        assert_eq!(expired.package_count(), current.package_count());
+    }
+
+    #[test]
+    fn expiry_is_enforced_unless_allowed() {
+        let expires_at = valid_now();
+        let verify = |now: DateTime<Utc>| {
+            if now < expires_at {
+                Ok(())
+            } else {
+                Err(CatalogError::TrustFailed(TrustFailure::Expired(
+                    expires_at.to_rfc3339(),
+                )))
+            }
+        };
+        assert!(matches!(
+            verify_document("index.json", false, expired_now(), verify),
+            Err(CatalogError::TrustFailed(TrustFailure::Expired(_)))
+        ));
+        assert!(verify_document("index.json", true, expired_now(), verify).is_ok());
+    }
+
     #[test]
     fn production_mode_refuses_test_signed_index() {
         let result = BuiltinCatalog::from_repo_extensions_dir_at(
@@ -904,16 +991,20 @@ mod test {
         )
         .unwrap();
 
-        let res = BuiltinCatalog::from_repo_extensions_dir_at(
-            &tmp,
-            CatalogLoadOptions {
-                allow_test_domain: true,
-                include_control: false,
-                trust_roots_file: None,
-            },
-            valid_now(),
-        );
+        let results = [valid_now(), expired_now()].map(|now| {
+            BuiltinCatalog::from_repo_extensions_dir_at(
+                &tmp,
+                CatalogLoadOptions {
+                    allow_test_domain: true,
+                    include_control: false,
+                    trust_roots_file: None,
+                },
+                now,
+            )
+        });
         let _ = std::fs::remove_dir_all(&tmp);
-        assert!(matches!(res, Err(CatalogLoadError::Catalog(_))));
+        for res in results {
+            assert!(matches!(res, Err(CatalogLoadError::Catalog(_))));
+        }
     }
 }

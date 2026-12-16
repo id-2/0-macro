@@ -262,7 +262,7 @@ mod test {
         }
     }
 
-    #[sqlx::test(migrations = "../rox_db_client/migrations")]
+    #[sqlx::test(migrations = "../../rox_db/rox_db_client/migrations")]
     async fn persists_deduplicates_lists_dismisses_and_enforces_non_installable_check(
         pool: PgPool,
     ) {
