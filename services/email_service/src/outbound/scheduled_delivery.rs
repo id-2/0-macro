@@ -1,5 +1,5 @@
 //! PostgreSQL and provider adapters for scheduled email delivery.
-use crate::api::email::inbound::{
+use crate::inbound_mail::{
     InboundEmailError, InboundMailboxLookup as _, InboundMessageDraft, InboundMessageStore as _,
     parse_rox_recipient_handle,
 };
@@ -552,17 +552,13 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
         )
         .await?;
         let rox_sent = if claim.link.provider == UserProvider::Rox {
-            let bare_id = claim
-                .delivery
-                .message_id_header
-                .clone()
-                .unwrap_or_else(|| {
-                    format!(
-                        "rox-{}@{}",
-                        claim.delivery.schedule.message_id,
-                        rox_user_id::handle::ROX_MAIL_DOMAIN
-                    )
-                });
+            let bare_id = claim.delivery.message_id_header.clone().unwrap_or_else(|| {
+                format!(
+                    "rox-{}@{}",
+                    claim.delivery.schedule.message_id,
+                    rox_user_id::handle::ROX_MAIL_DOMAIN
+                )
+            });
             let (parent_message_id, references) =
                 generate_email_threading_headers(&self.db, message.replying_to_id).await;
             let global_id = bracket_message_id(&bare_id);
@@ -836,30 +832,27 @@ impl ScheduledDeliveryAdapter {
         ] {
             for contact in contacts {
                 let formatted = format_contact(contact);
-                let active_internal =
-                    if let Ok(handle) = parse_rox_recipient_handle(&contact.email) {
-                        match self
-                            .rox_inbound_store
-                            .lookup_by_handle(handle.as_str())
-                            .await
-                        {
-                            Ok(Some(record)) if !record.blocked && record.inbound_ready => {
-                                Some(record)
-                            }
-                            Ok(_) => None,
-                            Err(_) => {
-                                return Err(SubmissionError::Rejected(
-                                    EmailApiError::Transient {
-                                        message: "failed to look up internal Rox recipient"
-                                            .to_owned(),
-                                    }
-                                    .into(),
-                                ));
-                            }
+                let active_internal = if let Ok(handle) = parse_rox_recipient_handle(&contact.email)
+                {
+                    match self
+                        .rox_inbound_store
+                        .lookup_by_handle(handle.as_str())
+                        .await
+                    {
+                        Ok(Some(record)) if !record.blocked && record.inbound_ready => Some(record),
+                        Ok(_) => None,
+                        Err(_) => {
+                            return Err(SubmissionError::Rejected(
+                                EmailApiError::Transient {
+                                    message: "failed to look up internal Rox recipient".to_owned(),
+                                }
+                                .into(),
+                            ));
                         }
-                    } else {
-                        None
-                    };
+                    }
+                } else {
+                    None
+                };
                 if let Some(record) = active_internal {
                     if seen_internal.insert(record.handle.clone()) {
                         internal_recipients.push(record);
@@ -964,7 +957,8 @@ impl ScheduledDeliveryAdapter {
                         .map_err(|err| {
                             if resend_id.is_some() {
                                 match err {
-                                    SubmissionError::Rejected(e) | SubmissionError::Uncertain(e) => {
+                                    SubmissionError::Rejected(e)
+                                    | SubmissionError::Uncertain(e) => {
                                         SubmissionError::Uncertain(e)
                                     }
                                 }
@@ -1308,7 +1302,9 @@ fn build_rox_headers_jsonb(
         headers.push(serde_json::json!({ "name": "Cc", "value": cc_val }));
     }
     if let Some(parent) = parent_message_id {
-        headers.push(serde_json::json!({ "name": "In-Reply-To", "value": bracket_message_id(parent) }));
+        headers.push(
+            serde_json::json!({ "name": "In-Reply-To", "value": bracket_message_id(parent) }),
+        );
     }
     if let Some(refs) = references
         && !refs.is_empty()

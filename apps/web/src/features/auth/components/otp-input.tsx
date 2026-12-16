@@ -133,15 +133,15 @@ export function OtpInput(props: {
                   data-active={String(isActive())}
                   data-filled={String(isFilled())}
                   class={cn(
-                    'relative flex h-14 items-center justify-center rounded-2xl border bg-white/90 text-[22px] font-medium tabular-nums text-ink shadow-[0_1px_2px_rgba(35,43,53,0.06)] transition-all duration-200',
+                    'relative flex h-14 items-center justify-center rounded-2xl border bg-surface/90 text-[22px] font-medium tabular-nums text-ink shadow-[0_1px_2px_rgba(35,43,53,0.06)] transition-all duration-200',
                     props.error
                       ? 'border-failure/60 ring-2 ring-failure/10'
                       : props.verifying
-                        ? 'border-emerald-500/45 ring-2 ring-emerald-500/15'
+                        ? 'border-success/45 ring-2 ring-success/15'
                         : isActive()
-                          ? 'scale-[1.03] border-ink/60 bg-white ring-4 ring-ink/10 shadow-[0_6px_20px_-8px_rgba(35,43,53,0.28)]'
+                          ? 'scale-[1.03] border-ink/60 bg-surface ring-4 ring-ink/10 shadow-[0_6px_20px_-8px_rgba(35,43,53,0.28)]'
                           : isFilled()
-                            ? 'border-ink/25 bg-white'
+                            ? 'border-ink/25 bg-surface'
                             : 'border-edge'
                   )}
                 >
@@ -167,7 +167,7 @@ export function OtpInput(props: {
           aria-live="polite"
           class={cn(
             'mt-3 text-center font-mono text-[10.5px] font-normal uppercase tracking-[0.16em]',
-            props.verifying ? 'text-emerald-700' : 'text-ink-extra-muted'
+            props.verifying ? 'text-success-ink' : 'text-ink-extra-muted'
           )}
         >
           {statusText()}

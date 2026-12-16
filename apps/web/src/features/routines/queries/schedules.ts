@@ -544,23 +544,23 @@ export function useStopRoutineRunMutation(
   }));
 }
 
+function sponsorshipQueryOptions(scheduleId: string, enabled: boolean) {
+  return {
+    queryKey: scheduledActionKeys.sponsorship({ scheduleId }).queryKey,
+    queryFn: async () =>
+      throwOnErr(
+        async () => await scheduledActionClient.getSponsorship({ scheduleId })
+      ),
+    enabled: Boolean(scheduleId) && enabled,
+    ...QUERY_REFETCH_BEHAVIOR,
+  };
+}
+
 export function useSponsorshipQuery(
   scheduleId: Accessor<string>,
   enabled: Accessor<boolean> = () => true
 ) {
-  return useQuery(() => ({
-    queryKey: scheduledActionKeys.sponsorship({ scheduleId: scheduleId() })
-      .queryKey,
-    queryFn: async () =>
-      throwOnErr(
-        async () =>
-          await scheduledActionClient.getSponsorship({
-            scheduleId: scheduleId(),
-          })
-      ),
-    enabled: Boolean(scheduleId()) && enabled(),
-    ...QUERY_REFETCH_BEHAVIOR,
-  }));
+  return useQuery(() => sponsorshipQueryOptions(scheduleId(), enabled()));
 }
 
 export function useConfirmSponsorshipMutation(

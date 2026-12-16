@@ -101,7 +101,7 @@ export function AddressForm(props: {
         <span
           ref={waveRef}
           aria-hidden="true"
-          class="pointer-events-none absolute inset-0 origin-left scale-x-0 bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-400"
+          class="pointer-events-none absolute inset-0 origin-left scale-x-0 bg-gradient-to-r from-success via-success to-success/70"
         />
         <Show
           when={confirmed()}

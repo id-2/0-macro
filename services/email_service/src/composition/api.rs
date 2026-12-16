@@ -596,6 +596,7 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
             access: entity_access_service.as_ref().clone(),
         }),
         mailbox_initializer,
+        rox_mailbox_links: crate::outbound::mailbox_init::RoxMailboxLinks(db.clone()),
         read_receipts,
         draft_replies,
         invitations: Arc::new(email_core::invitations::InvitationService::new(

@@ -39,11 +39,11 @@ snapshots:
         }
       style: primary
       start: 0
-      end: 222
+      end: 220
     - source: rox_event_broker::access::EventAccess
       style: secondary
       start: 5
-      end: 44
+      end: 42
   ? |
     impl<'a, T: Clone> EventAccess for Envelope<'a, T> {
         type PublicPayload = Unexposed;

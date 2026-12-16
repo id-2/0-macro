@@ -141,6 +141,22 @@ pub(crate) async fn ensure_rox_mailbox_state(
     Ok(())
 }
 
+/// First-party mailbox links, for callers that must not hold the pool.
+#[derive(Clone)]
+pub struct RoxMailboxLinks(pub PgPool);
+
+impl RoxMailboxLinks {
+    /// See [`ensure_rox_mailbox`].
+    pub async fn ensure(
+        &self,
+        fusionauth_user_id: &str,
+        rox_id: RoxUserIdStr<'static>,
+        writers_enabled: bool,
+    ) -> anyhow::Result<Option<email_types::email::service::link::Link>> {
+        ensure_rox_mailbox(&self.0, fusionauth_user_id, rox_id, writers_enabled).await
+    }
+}
+
 /// Returns the existing first-party link or creates it from the claimed handle.
 /// No provider client is involved: Rox provisioning is a separate capability,
 /// and this link does not start a Gmail backfill or provider synchronization.
@@ -160,14 +176,19 @@ pub async fn ensure_rox_mailbox(
     if let Some(link) =
         email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox).await?
     {
-        if link.rox_id.as_ref() != rox_id.as_ref()
-            || link.fusionauth_user_id != fusionauth_user_id
+        if link.rox_id.as_ref() != rox_id.as_ref() || link.fusionauth_user_id != fusionauth_user_id
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
         }
         let mut tx = db.begin().await?;
-        ensure_rox_mailbox_state(tx.as_mut(), link.id, &handle, rox_id.as_ref(), fusionauth_user_id)
-            .await?;
+        ensure_rox_mailbox_state(
+            tx.as_mut(),
+            link.id,
+            &handle,
+            rox_id.as_ref(),
+            fusionauth_user_id,
+        )
+        .await?;
         tx.commit().await?;
         return Ok(Some(link));
     }
@@ -196,14 +217,19 @@ pub async fn ensure_rox_mailbox(
             email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox)
                 .await?
                 .context("ROX link disappeared during initialization")?;
-        if link.rox_id.as_ref() != rox_id.as_ref()
-            || link.fusionauth_user_id != fusionauth_user_id
+        if link.rox_id.as_ref() != rox_id.as_ref() || link.fusionauth_user_id != fusionauth_user_id
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
         }
         let mut tx = db.begin().await?;
-        ensure_rox_mailbox_state(tx.as_mut(), link.id, &handle, rox_id.as_ref(), fusionauth_user_id)
-            .await?;
+        ensure_rox_mailbox_state(
+            tx.as_mut(),
+            link.id,
+            &handle,
+            rox_id.as_ref(),
+            fusionauth_user_id,
+        )
+        .await?;
         tx.commit().await?;
         return Ok(Some(link));
     }
@@ -243,8 +269,14 @@ pub async fn ensure_rox_mailbox(
         updated_at: Default::default(),
     };
     let link = email_db_client::links::insert::upsert_link(tx.as_mut(), link).await?;
-    ensure_rox_mailbox_state(tx.as_mut(), link.id, &handle, rox_id.as_ref(), fusionauth_user_id)
-        .await?;
+    ensure_rox_mailbox_state(
+        tx.as_mut(),
+        link.id,
+        &handle,
+        rox_id.as_ref(),
+        fusionauth_user_id,
+    )
+    .await?;
     sqlx::query!(
         "INSERT INTO enterprise_audit (id, actor_id, action, resource_id, result) VALUES ($1, $2, $3, $4, 'local_link_created')",
         rox_uuid::generate_uuid_v7(),

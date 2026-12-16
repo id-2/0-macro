@@ -163,6 +163,10 @@ PRESERVED_IDENTIFIERS: frozenset[str] = frozenset({
     "macrod_misses",
     "restart_macrod",
     "test_macro_box_vm",
+    # tree-sitter-rust node kinds named by the ast-grep rules
+    "macro_definition",
+    "macro_invocation",
+    "macro_rule",
 })
 
 # Workspace crate base-names whose package name and directory rename from macro_* -> rox_*

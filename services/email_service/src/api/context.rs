@@ -269,6 +269,7 @@ pub(crate) struct ApiContext {
         >,
     >,
     pub mailbox_initializer: Arc<MailboxInitializer>,
+    pub rox_mailbox_links: crate::outbound::mailbox_init::RoxMailboxLinks,
     /// Rejects new mailbox initialization after a team-admin disable.
     pub member_access:
         Arc<enterprise::domain::MemberAccessService<enterprise::outbound::PgEnterpriseRepository>>,
