@@ -160,6 +160,7 @@ check	ios-release-drift.yml	drift	iOS Release Drift
 check	ios-release-watch.yml	watch	Re-run the iOS Native Check once Apple approves the App Store release
 check	ios_preview.yml	preview	Build iOS simulator app and publish to Appetize
 check	ios_preview.yml	cleanup	Delete the PR's Appetize app
+check	linear-release.yml	linear-release	Sync Linear Release
 check	main_tests.yml	base	Find the last pass
 check	main_tests.yml	web-app/path-check	Web App / path-check
 check	main_tests.yml	web-app/test	Web App / Test (${{ matrix.shard }}/3)
@@ -216,7 +217,7 @@ check	pr-ci.yml	gate	CI gate
 check	pr-privacy-check.yml	check	PR text has no personal or support-channel details
 check	publish-android-play.yml	publish	Upload to internal testing
 check	publish-android-play.yml	promote	Promote tested version to production
-check	publish-sdk.yml	publish	Publish @macro-inc/sdk
+check	publish-sdk.yml	publish	Publish @rox-one/sdk
 check	pulumi_preview_pr.yml	detect-changes	Detect Changed Services
 check	pulumi_preview_pr.yml	preview-services/preview	Preview ${{ matrix.service }} / preview
 check	pulumi_preview_pr.yml	preview-status	Preview Status
@@ -240,7 +241,7 @@ check	release-production.yml	publish-ios/publish	Publish iOS App Store Version /
 check	release-production.yml	build/build	Build Web App / Build
 check	release-production.yml	deploy	Deploy Web App
 check	release-production.yml	upload	Upload Release Artifacts
-check	release-sdk.yml	release	Release @macro-inc/sdk
+check	release-sdk.yml	release	Release @rox-one/sdk
 check	reusable_deploy_service.yml	setup	Check ${{ inputs.service-name }} artifacts
 check	reusable_deploy_service.yml	build-service-binaries	Build ${{ inputs.service-name }} binaries
 check	reusable_deploy_service.yml	build-lambda-artifacts	Build ${{ inputs.service-name }} Lambda artifacts

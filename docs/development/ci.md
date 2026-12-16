@@ -6,6 +6,12 @@ reports the result as the `CI gate` commit status on that commit. Each push
 leaves the new commit at `Not run on this commit`, so a PR can merge only after
 a passing run on its latest commit.
 
+This repository has no Namespace runners, so `PR CI`, the workflows it calls and
+`PR Privacy Check` run on GitHub-hosted ones: `render_on_github` in
+`xtask_workflows` changes their labels and drops the Namespace cache steps. They
+start cold on smaller machines, so they take longer. Everything else, including
+`Main Tests`, still asks for Namespace and waits in the queue.
+
 Run CI deliberately: at a checkpoint, a coherent locally tested chunk you want
 real CI on before building further, or when you think the PR is done. Never
 after every push, and never instead of local checks.

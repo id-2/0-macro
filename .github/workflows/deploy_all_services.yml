@@ -31,7 +31,6 @@ on:
           - dev
           - prod
         default: dev
-
 jobs:
   setup:
     name: Setup Deployment Matrix
