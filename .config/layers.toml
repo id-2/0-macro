@@ -84,6 +84,7 @@ paths = [
   "crates/passwords/**",
   "crates/notifications/**",
   "crates/integrations/**",
+  "crates/extensions/**",
   "crates/importers/**",
   "crates/ai/teammates/roxd",
   # These platform packages have domain-facing roles.

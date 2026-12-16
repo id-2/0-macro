@@ -12418,6 +12418,7 @@ dependencies = [
  "tar",
  "tempfile",
  "thiserror 2.0.18",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -12434,6 +12435,7 @@ dependencies = [
  "specta",
  "specta-serde",
  "specta-typescript",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -12451,6 +12453,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -12570,6 +12573,7 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -32126,6 +32130,8 @@ dependencies = [
  "displaydoc",
  "doppleganger",
  "doppleganger-core",
+ "ed25519 2.2.3",
+ "ed25519-dalek 2.2.0",
  "either",
  "elliptic-curve 0.13.8",
  "email_address",
@@ -32236,6 +32242,7 @@ dependencies = [
  "sha1 0.10.6",
  "sha2 0.10.9",
  "signal-hook-mio",
+ "signature 2.2.0",
  "simd-adler32",
  "slab",
  "smallvec",

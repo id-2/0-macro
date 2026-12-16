@@ -1230,10 +1230,6 @@ email_validator = { path = "crates/email/email_validator" }
 embedding = { path = "crates/ai/primitives/embedding" }
 ensure_exists = { path = "crates/platform/db/ensure_exists" }
 enterprise = { path = "crates/accounts/enterprise", default-features = false }
-extension_catalog = { path = "crates/extensions/extension_catalog", default-features = false }
-extension_manifest = { path = "crates/extensions/extension_manifest", default-features = false }
-extension_packages = { path = "crates/extensions/extension_packages" }
-extensions = { path = "crates/extensions/extensions" }
 entity_access_core = { path = "crates/entities/access/entity_access/core", default-features = false }
 entity_access_db_utils = { path = "crates/entities/access/entity_access_db_utils" }
 entity_access_inbound = { path = "crates/entities/access/entity_access/inbound", default-features = false }
@@ -1253,6 +1249,10 @@ event_access = { path = "crates/platform/events/event_access" }
 event_stream_core = { path = "crates/platform/events/event_stream/core" }
 event_stream_inbound = { path = "crates/platform/events/event_stream/inbound" }
 event_stream_outbound = { path = "crates/platform/events/event_stream/outbound" }
+extension_catalog = { path = "crates/extensions/extension_catalog", default-features = false }
+extension_manifest = { path = "crates/extensions/extension_manifest", default-features = false }
+extension_packages = { path = "crates/extensions/extension_packages" }
+extensions = { path = "crates/extensions/extensions" }
 external_chat_core = { path = "crates/comms/external_chat/core", default-features = false }
 external_chat_inbound = { path = "crates/comms/external_chat/inbound", default-features = false }
 external_chat_outbound = { path = "crates/comms/external_chat/outbound", default-features = false }
@@ -1364,10 +1364,10 @@ item-filter-index = { path = "crates/local_cache/item_filter_index" }
 item_filters = { path = "crates/search/item_filters", default-features = false }
 jev_classifier_core = { path = "crates/ai/primitives/jev_classifier/core", default-features = false }
 jev_classifier_outbound = { path = "crates/ai/primitives/jev_classifier/outbound", default-features = false }
+kafka_util = { path = "crates/platform/events/kafka_util" }
 kb_core = { path = "crates/documents/kb/core", default-features = false }
 kb_inbound = { path = "crates/documents/kb/inbound", default-features = false }
 kb_outbound = { path = "crates/documents/kb/outbound", default-features = false }
-kafka_util = { path = "crates/platform/events/kafka_util" }
 lambda_client = { path = "crates/aws/lambda_client" }
 last_online_tracker_core = { path = "crates/accounts/last_online_tracker/core", default-features = false }
 last_online_tracker_inbound = { path = "crates/accounts/last_online_tracker/inbound", default-features = false }
@@ -1376,35 +1376,6 @@ lexical_client = { path = "crates/clients/services/lexical_client" }
 lexical_mention_extractor = { path = "crates/documents/lexical_mention_extractor" }
 local_e2e_test_support = { path = "crates/testing/local_e2e_test_support" }
 loops_client = { path = "crates/clients/vendors/loops_client" }
-rox_auth = { path = "crates/platform/auth/rox_auth" }
-rox_authorization_core = { path = "crates/platform/auth/rox_authorization/core", default-features = false }
-rox_authorization_inbound = { path = "crates/platform/auth/rox_authorization/inbound", default-features = false }
-rox_authorization_outbound = { path = "crates/platform/auth/rox_authorization/outbound", default-features = false }
-rox_aws_config = { path = "crates/aws/rox_aws_config" }
-rox_axum_utils = { path = "crates/platform/http/rox_axum_utils" }
-rox_cache_client = { path = "crates/clients/services/rox_cache_client", default-features = false }
-rox_config = { path = "crates/platform/config/rox_config" }
-roxd = { path = "crates/ai/teammates/roxd" }
-rox_config_derive = { path = "crates/platform/config/rox_config_derive" }
-rox_cors = { path = "crates/platform/http/rox_cors" }
-rox_db_client = { path = "crates/rox_db/rox_db_client", default-features = false }
-rox_db_migrator = { path = "crates/rox_db/rox_db_migrator" }
-rox_entrypoint = { path = "crates/platform/rox_entrypoint" }
-rox_env = { path = "crates/platform/config/rox_env" }
-rox_env_var = { path = "crates/platform/config/rox_env_var" }
-rox_event_broker_core = { path = "crates/platform/events/rox_event_broker/core", default-features = false }
-rox_event_broker_inbound = { path = "crates/platform/events/rox_event_broker/inbound" }
-rox_event_broker_outbound = { path = "crates/platform/events/rox_event_broker/outbound", default-features = false }
-rox_event_topics = { path = "crates/platform/events/rox_event_topics" }
-rox_kms = { path = "crates/platform/auth/rox_kms" }
-rox_middleware = { path = "crates/platform/http/rox_middleware", default-features = false }
-rox_queues = { path = "crates/platform/events/rox_queues" }
-rox_redis = { path = "crates/clients/vendors/rox_redis" }
-rox_sha_count_client = { path = "crates/clients/services/rox_sha_count_client" }
-rox_sync_service_jwt = { path = "crates/types/models/rox_sync_service_jwt" }
-rox_tower_layers = { path = "crates/platform/http/rox_tower_layers" }
-rox_user_id = { path = "crates/types/ids/rox_user_id" }
-rox_uuid = { path = "crates/types/ids/rox_uuid" }
 maybe_send = { path = "crates/types/primitives/maybe_send" }
 mcp_auth_proxy = { path = "services/mcp_auth_proxy_service" }
 mcp_toolset = { path = "crates/ai/primitives/mcp_toolset" }
@@ -1487,6 +1458,35 @@ routine_program = { path = "crates/ai/routines/routine_program" }
 routines_core = { path = "crates/ai/routines/routines/core", default-features = false }
 routines_inbound = { path = "crates/ai/routines/routines/inbound", default-features = false }
 routines_outbound = { path = "crates/ai/routines/routines/outbound", default-features = false }
+rox_auth = { path = "crates/platform/auth/rox_auth" }
+rox_authorization_core = { path = "crates/platform/auth/rox_authorization/core", default-features = false }
+rox_authorization_inbound = { path = "crates/platform/auth/rox_authorization/inbound", default-features = false }
+rox_authorization_outbound = { path = "crates/platform/auth/rox_authorization/outbound", default-features = false }
+rox_aws_config = { path = "crates/aws/rox_aws_config" }
+rox_axum_utils = { path = "crates/platform/http/rox_axum_utils" }
+rox_cache_client = { path = "crates/clients/services/rox_cache_client", default-features = false }
+rox_config = { path = "crates/platform/config/rox_config" }
+rox_config_derive = { path = "crates/platform/config/rox_config_derive" }
+rox_cors = { path = "crates/platform/http/rox_cors" }
+rox_db_client = { path = "crates/rox_db/rox_db_client", default-features = false }
+rox_db_migrator = { path = "crates/rox_db/rox_db_migrator" }
+rox_entrypoint = { path = "crates/platform/rox_entrypoint" }
+rox_env = { path = "crates/platform/config/rox_env" }
+rox_env_var = { path = "crates/platform/config/rox_env_var" }
+rox_event_broker_core = { path = "crates/platform/events/rox_event_broker/core", default-features = false }
+rox_event_broker_inbound = { path = "crates/platform/events/rox_event_broker/inbound" }
+rox_event_broker_outbound = { path = "crates/platform/events/rox_event_broker/outbound", default-features = false }
+rox_event_topics = { path = "crates/platform/events/rox_event_topics" }
+rox_kms = { path = "crates/platform/auth/rox_kms" }
+rox_middleware = { path = "crates/platform/http/rox_middleware", default-features = false }
+rox_queues = { path = "crates/platform/events/rox_queues" }
+rox_redis = { path = "crates/clients/vendors/rox_redis" }
+rox_sha_count_client = { path = "crates/clients/services/rox_sha_count_client" }
+rox_sync_service_jwt = { path = "crates/types/models/rox_sync_service_jwt" }
+rox_tower_layers = { path = "crates/platform/http/rox_tower_layers" }
+rox_user_id = { path = "crates/types/ids/rox_user_id" }
+rox_uuid = { path = "crates/types/ids/rox_uuid" }
+roxd = { path = "crates/ai/teammates/roxd" }
 s3_client = { path = "crates/aws/s3_client" }
 s3_key = { path = "crates/types/primitives/s3_key" }
 saved_views_core = { path = "crates/databases/saved_views/core", default-features = false }

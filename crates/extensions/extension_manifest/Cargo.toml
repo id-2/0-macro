@@ -25,3 +25,4 @@ specta = { workspace = true }
 specta-serde = { workspace = true, optional = true }
 # `specta_typescript::Unknown` types the JSON Schema fields; agent_fold does the same.
 specta-typescript = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace_hack" }
