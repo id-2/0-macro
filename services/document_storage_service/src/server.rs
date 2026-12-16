@@ -1432,6 +1432,10 @@ async fn run_server() -> anyhow::Result<()> {
         config.kafka_brokers.as_ref().to_string(),
         consumer_cancellation_token.clone(),
     ));
+    consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
+        extensions_platform.clone(),
+        consumer_cancellation_token.clone().cancelled_owned(),
+    ));
     consumer_tracker.spawn(crate::passwords_cleanup::run(
         passwords_state.service.clone(),
         passwords_agent_state.service.clone(),

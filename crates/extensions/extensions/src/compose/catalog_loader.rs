@@ -9,17 +9,19 @@
 //!   is never loaded.
 //! - In local development (`allow_test_domain = true`), `trust/test-trust-root.json` and
 //!   [`TrustDomain::Test`] are accepted, and `include_control` may optionally add
-//!   `rox.control-package` without leaking it into the default 50-package catalog.
+//!   `rox.control-package` without leaking it into the default 50-package catalog. An expired
+//!   [`TrustDomain::Test`] document still loads, with a warning.
 //! - Every release, from the index or the local control package, is `Incompatible` with
 //!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use extension_catalog::CatalogError;
 use extension_catalog::canonical::from_json;
 use extension_catalog::digest::Sha256Hex;
+use extension_catalog::error::TrustFailure;
 use extension_catalog::model::{
     Index, ReleaseEntry, ReleaseState, RevocationList, RevocationReason, SignatureEnvelope, Source,
     TrustDomain, TrustRoot, TrustRoots,
@@ -31,6 +33,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
+use crate::domain::slot_holders::{SlotClaim, slot_claims};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
 use crate::domain::authority::ids::TeamId;
 use crate::domain::models::{
@@ -143,6 +146,32 @@ fn load_trust_anchors(
     }
 
     Ok(anchors)
+}
+
+/// Runs `verify` at `now`. When `allow_expired` is set and the only failure is the expiry date, logs
+/// a warning and verifies again just before that date, so every other check still applies.
+fn verify_document<T>(
+    document: &str,
+    allow_expired: bool,
+    now: DateTime<Utc>,
+    verify: impl Fn(DateTime<Utc>) -> Result<T, CatalogError>,
+) -> Result<T, CatalogError> {
+    let result = verify(now);
+    let Err(CatalogError::TrustFailed(TrustFailure::Expired(at))) = &result else {
+        return result;
+    };
+    let Ok(expires_at) = DateTime::parse_from_rfc3339(at) else {
+        return result;
+    };
+    if !allow_expired {
+        return result;
+    }
+    tracing::warn!(
+        document,
+        %expires_at,
+        "test-signed extensions catalog document expired; loading it because this is a local environment"
+    );
+    verify(expires_at.with_timezone(&Utc) - TimeDelta::seconds(1))
 }
 
 fn revocation_reason_str(reason: RevocationReason) -> &'static str {
@@ -305,6 +334,70 @@ fn load_release_json_permissions(dir: &Path, package_id: &str, version: &str) ->
         .unwrap_or_default()
 }
 
+/// `panel` contributions with `placement: rail` in a manifest JSON value.
+fn count_rail_panels(manifest: &serde_json::Value) -> u32 {
+    let count = manifest
+        .get("contributions")
+        .and_then(serde_json::Value::as_array)
+        .map_or(0, |contributions| {
+            contributions
+                .iter()
+                .filter(|contribution| {
+                    contribution.get("kind").and_then(serde_json::Value::as_str) == Some("panel")
+                        && contribution
+                            .get("placement")
+                            .and_then(serde_json::Value::as_str)
+                            == Some("rail")
+                })
+                .count()
+        });
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+/// Exclusive places a manifest JSON value claims. A manifest that does not
+/// decode claims none: the catalog admits it on its own checks.
+fn manifest_slot_claims(manifest: &serde_json::Value) -> Vec<SlotClaim> {
+    extension_manifest::decode_manifest(manifest)
+        .map(|decoded| slot_claims(&decoded))
+        .unwrap_or_default()
+}
+
+/// Rail panels and exclusive slot claims of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
+/// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
+fn load_manifest_facts(
+    dir: &Path,
+    package_id: &str,
+) -> BTreeMap<String, (u32, Vec<SlotClaim>)> {
+    let package_dir = dir.join(package_id);
+    let mut paths = vec![package_dir.join("rox-extension.json")];
+    if let Ok(entries) = std::fs::read_dir(package_dir.join("previous")) {
+        paths.extend(
+            entries
+                .flatten()
+                .map(|entry| entry.path().join("rox-extension.json")),
+        );
+    }
+    let mut counts = BTreeMap::new();
+    for path in paths {
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        if manifest.get("id").and_then(serde_json::Value::as_str) != Some(package_id) {
+            continue;
+        }
+        if let Some(version) = manifest.get("version").and_then(serde_json::Value::as_str) {
+            counts.insert(
+                version.to_owned(),
+                (count_rail_panels(&manifest), manifest_slot_claims(&manifest)),
+            );
+        }
+    }
+    counts
+}
+
 /// Convert declared capability strings into valid `RequestedPermission` entries for install plans.
 fn build_requested_permissions(
     package_id: &str,
@@ -422,6 +515,9 @@ fn catalog_from_verified(
 
         let mut declared_permissions = BTreeMap::new();
         let mut dependencies = BTreeMap::new();
+        let manifest_rail_panels = load_manifest_facts(dir, &package.id);
+        let mut rail_panels = BTreeMap::new();
+        let mut slot_claims = BTreeMap::new();
 
         for (idx, entry) in package.releases.iter().enumerate() {
             let version = Version::parse(&entry.version)
@@ -453,6 +549,10 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
+            if let Some((count, claims)) = manifest_rail_panels.get(&entry.version) {
+                rail_panels.insert(version.clone(), *count);
+                slot_claims.insert(version.clone(), claims.clone());
+            }
             dependencies.insert(
                 version.clone(),
                 entry
@@ -489,6 +589,8 @@ fn catalog_from_verified(
                 search_text: search_parts.join("\n"),
                 declared_permissions,
                 dependencies,
+                rail_panels,
+                slot_claims,
             },
         );
     }
@@ -586,6 +688,12 @@ fn load_control_package(
         .map(|display| display.categories)
         .unwrap_or_default();
     let content_hash = format!("sha256:{}", Sha256Hex::digest(&bytes));
+    let mut rail_panels = BTreeMap::new();
+    let mut slot_claims = BTreeMap::new();
+    if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+        rail_panels.insert(version.clone(), count_rail_panels(&value));
+        slot_claims.insert(version.clone(), manifest_slot_claims(&value));
+    }
 
     let release = BundledRelease {
         facts: ReleaseFacts {
@@ -611,6 +719,8 @@ fn load_control_package(
         search_text: manifest.id.to_ascii_lowercase(),
         declared_permissions,
         dependencies,
+        rail_panels,
+        slot_claims,
     };
 
     Ok((release, package_id, meta))
@@ -653,14 +763,21 @@ impl BuiltinCatalog {
         let index_sig_bytes = read_bytes(&index_dir.join("index.json.sig"))?;
         let index_sig: SignatureEnvelope = from_json(&index_sig_bytes, "index.json.sig")?;
 
-        let ctx = VerifyContext {
+        let context_at = |now| VerifyContext {
             anchors: &anchors,
             accepted_domains,
             now,
             min_sequence: 1,
             previous: None,
         };
-        let verified_index = verify_signed_index(&index_bytes, &index_sig, &ctx)?;
+        // Nobody re-signs the test catalog on a schedule, so its age must not stop local startup.
+        let allow_expired = |envelope: &SignatureEnvelope| {
+            options.allow_test_domain && envelope.trust_domain == TrustDomain::Test
+        };
+        let verified_index =
+            verify_document("index.json", allow_expired(&index_sig), now, |now| {
+                verify_signed_index(&index_bytes, &index_sig, &context_at(now))
+            })?;
 
         let rev_path = index_dir.join("revocations.json");
         let rev_sig_path = index_dir.join("revocations.json.sig");
@@ -668,12 +785,19 @@ impl BuiltinCatalog {
             let rev_bytes = read_bytes(&rev_path)?;
             let rev_sig_bytes = read_bytes(&rev_sig_path)?;
             let rev_sig: SignatureEnvelope = from_json(&rev_sig_bytes, "revocations.json.sig")?;
-            Some(verify_signed_revocations(
-                &rev_bytes,
-                &rev_sig,
-                &verified_index,
-                &ctx,
-                1,
+            Some(verify_document(
+                "revocations.json",
+                allow_expired(&rev_sig),
+                now,
+                |now| {
+                    verify_signed_revocations(
+                        &rev_bytes,
+                        &rev_sig,
+                        &verified_index,
+                        &context_at(now),
+                        1,
+                    )
+                },
             )?)
         } else {
             None
@@ -722,6 +846,15 @@ mod test {
     /// A copy of the repository catalog with `change` applied to the index and the control
     /// manifest replaced by `control`, both signed again with a fresh test key.
     fn resigned_catalog(change: impl FnOnce(&mut Index), control: &serde_json::Value) -> PathBuf {
+        resigned_catalog_with(change, |_| {}, control)
+    }
+
+    /// [`resigned_catalog`] that also applies `revoke` to the revocation list.
+    fn resigned_catalog_with(
+        change: impl FnOnce(&mut Index),
+        revoke: impl FnOnce(&mut RevocationList),
+        control: &serde_json::Value,
+    ) -> PathBuf {
         use extension_catalog::canonical::to_canonical_json;
         use extension_catalog::model::SignatureContext;
         use extension_catalog::signature::CatalogSigningKey;
@@ -739,8 +872,13 @@ mod test {
         .unwrap();
         change(&mut index);
         let index_bytes = to_canonical_json(&index).unwrap();
-        let list_bytes = std::fs::read(source.join("index/revocations.json")).unwrap();
-        let list: RevocationList = from_json(&list_bytes, "revocations").unwrap();
+        let mut list: RevocationList = from_json(
+            &std::fs::read(source.join("index/revocations.json")).unwrap(),
+            "revocations",
+        )
+        .unwrap();
+        revoke(&mut list);
+        let list_bytes = to_canonical_json(&list).unwrap();
         for (name, bytes, envelope) in [
             (
                 "index/index.json",
@@ -1052,6 +1190,200 @@ mod test {
         );
     }
 
+    /// After both `expiresAt` dates of the committed index and revocation list.
+    fn expired_now() -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap()
+    }
+
+    #[test]
+    fn expired_test_catalog_still_loads_locally() {
+        let load = |now| {
+            BuiltinCatalog::from_repo_extensions_dir_at(
+                &repo_extensions_dir(),
+                CatalogLoadOptions {
+                    allow_test_domain: true,
+                    include_control: false,
+                    trust_roots_file: None,
+                },
+                now,
+            )
+            .expect("test-signed catalog loads")
+        };
+        let current = load(valid_now());
+        let expired = load(expired_now());
+        assert!(!expired.releases().is_empty());
+        assert_eq!(expired.releases().len(), current.releases().len());
+        assert_eq!(expired.package_count(), current.package_count());
+    }
+
+    #[test]
+    fn expiry_is_enforced_unless_allowed() {
+        let expires_at = valid_now();
+        let verify = |now: DateTime<Utc>| {
+            if now < expires_at {
+                Ok(())
+            } else {
+                Err(CatalogError::TrustFailed(TrustFailure::Expired(
+                    expires_at.to_rfc3339(),
+                )))
+            }
+        };
+        assert!(matches!(
+            verify_document("index.json", false, expired_now(), verify),
+            Err(CatalogError::TrustFailed(TrustFailure::Expired(_)))
+        ));
+        assert!(verify_document("index.json", true, expired_now(), verify).is_ok());
+    }
+
+    #[test]
+    fn a_revoked_release_stays_revoked_after_the_revocation_list_expires() {
+        use extension_catalog::model::{Advisory, Revocation, RevocationAction, RevocationEntry};
+
+        let revocation = Revocation {
+            reason: RevocationReason::Security,
+            action: RevocationAction::BlockInstall,
+            revoked_at: valid_now() - TimeDelta::days(1),
+            fixed_in: Some("0.1.3".to_owned()),
+            advisory: Advisory {
+                en: "Revoked".to_owned(),
+                ru: "Отозван".to_owned(),
+            },
+        };
+        let content_hash = std::cell::RefCell::new(None);
+        let dir = resigned_catalog_with(
+            |index| {
+                let release = index
+                    .packages
+                    .iter_mut()
+                    .find(|entry| entry.id == "rox.team-tasks")
+                    .and_then(|entry| entry.releases.iter_mut().find(|rel| rel.version == "0.1.2"))
+                    .expect("rox.team-tasks@0.1.2 is in the index");
+                release.state = ReleaseState::Revoked;
+                release.revocation = Some(revocation.clone());
+                *content_hash.borrow_mut() = Some(release.content_hash.clone());
+            },
+            |list| {
+                list.entries.push(RevocationEntry {
+                    id: "rox.team-tasks".to_owned(),
+                    version: "0.1.2".to_owned(),
+                    content_hash: content_hash.borrow().clone().expect("index changed first"),
+                    revocation: revocation.clone(),
+                });
+            },
+            &control_manifest(),
+        );
+        // The list expires 2026-12-23 and the index 2027-01-15: one moment past only the
+        // list, one past both.
+        let list_expired = Utc.with_ymd_and_hms(2026, 12, 30, 0, 0, 0).unwrap();
+        let loads = [valid_now(), list_expired, expired_now()].map(|now| {
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(false), now)
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+
+        for (moment, catalog) in ["valid", "list expired", "both expired"].iter().zip(loads) {
+            let catalog = catalog.unwrap_or_else(|err| panic!("{moment}: {err}"));
+            let facts = catalog
+                .releases_of(&PackageId::parse("rox.team-tasks").unwrap())
+                .into_iter()
+                .find(|facts| facts.version.as_str() == "0.1.2")
+                .cloned()
+                .expect("rox.team-tasks@0.1.2 is loaded");
+            assert_eq!(facts.admission, Admission::Revoked, "{moment}");
+            assert_eq!(
+                facts.revocation_reason.as_deref(),
+                Some("security"),
+                "{moment}"
+            );
+        }
+    }
+
+    fn panel(id: &str, placement: &str) -> serde_json::Value {
+        serde_json::json!({
+            "kind": "panel",
+            "id": id,
+            "titleKey": "title",
+            "placement": placement,
+            "handler": "render",
+        })
+    }
+
+    fn write_manifest(path: &Path, package: &str, version: &str, panels: &[serde_json::Value]) {
+        std::fs::create_dir_all(path).unwrap();
+        std::fs::write(
+            path.join("rox-extension.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "id": package,
+                "version": version,
+                "contributions": panels,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn rail_panels_come_from_each_release_manifest_and_fill_the_rail() {
+        use crate::domain::lifecycle::check_rail_room;
+        use crate::domain::ports::Catalog;
+
+        let dir = resigned_catalog(|_| {}, &control_manifest());
+        write_manifest(
+            &dir.join("rox.team-tasks"),
+            "rox.team-tasks",
+            "0.1.3",
+            &[
+                panel("a", "rail"),
+                panel("b", "rail"),
+                panel("c", "rail"),
+                panel("d", "side-panel"),
+            ],
+        );
+        write_manifest(
+            &dir.join("rox.team-tasks/previous/0.1.2"),
+            "rox.team-tasks",
+            "0.1.2",
+            &[panel("a", "rail")],
+        );
+        write_manifest(
+            &dir.join("rox.side-chat"),
+            "rox.side-chat",
+            "0.1.3",
+            &[panel("a", "rail"), panel("b", "rail"), panel("c", "split")],
+        );
+        // A manifest that names another package does not count.
+        write_manifest(
+            &dir.join("rox.activity-board"),
+            "rox.side-chat",
+            "0.1.3",
+            &[panel("a", "rail")],
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(false), valid_now());
+        let _ = std::fs::remove_dir_all(&dir);
+        let catalog = catalog.expect("re-signed catalog verifies");
+
+        let count = |package: &str, version: &str| {
+            let catalog = catalog.clone();
+            let package = PackageId::parse(package).unwrap();
+            let version = Version::parse(version).unwrap();
+            async move { catalog.rail_panels(&package, &version).await.unwrap() }
+        };
+        let tasks = count("rox.team-tasks", "0.1.3").await;
+        let side_chat = count("rox.side-chat", "0.1.3").await;
+        assert_eq!(tasks, 3);
+        assert_eq!(count("rox.team-tasks", "0.1.2").await, 1);
+        assert_eq!(count("rox.team-tasks", "0.1.1").await, 0);
+        assert_eq!(side_chat, 2);
+        assert_eq!(count("rox.activity-board", "0.1.3").await, 0);
+
+        // Three held plus two more is past the four-panel rail.
+        assert_eq!(
+            check_rail_room(tasks, side_chat),
+            Err(ErrorCode::RegistrationSlotTaken)
+        );
+        assert_eq!(check_rail_room(tasks, 1), Ok(()));
+    }
+
     #[test]
     fn production_mode_refuses_test_signed_index() {
         let result = BuiltinCatalog::from_repo_extensions_dir_at(
@@ -1098,16 +1430,20 @@ mod test {
         )
         .unwrap();
 
-        let res = BuiltinCatalog::from_repo_extensions_dir_at(
-            &tmp,
-            CatalogLoadOptions {
-                allow_test_domain: true,
-                include_control: false,
-                trust_roots_file: None,
-            },
-            valid_now(),
-        );
+        let results = [valid_now(), expired_now()].map(|now| {
+            BuiltinCatalog::from_repo_extensions_dir_at(
+                &tmp,
+                CatalogLoadOptions {
+                    allow_test_domain: true,
+                    include_control: false,
+                    trust_roots_file: None,
+                },
+                now,
+            )
+        });
         let _ = std::fs::remove_dir_all(&tmp);
-        assert!(matches!(res, Err(CatalogLoadError::Catalog(_))));
+        for res in results {
+            assert!(matches!(res, Err(CatalogLoadError::Catalog(_))));
+        }
     }
 }

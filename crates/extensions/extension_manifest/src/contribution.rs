@@ -1,4 +1,4 @@
-//! Extension point kinds (9 v0.1 + 3 v0.2 = 12). A contribution is data;
+//! Extension point kinds (9 v0.1 + 5 v0.2 = 14). A contribution is data;
 //! its code loads on activation, and the host registers it from this
 //! declaration alone.
 //!
@@ -9,6 +9,7 @@
 use crate::capability::Capability;
 use crate::ids::{CssTokenName, EventName, HandlerName, IconName, LocalId, MessageKey, PackageId};
 use crate::manifest::Platform;
+use crate::surface::{SlotId, SlotMode, TransformOp, TransformTarget, read_capability};
 use dynamic_ui::View;
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -271,6 +272,57 @@ pub enum Contribution {
         supports_bulk_actions: bool,
         handler: HandlerName,
     },
+    /// A component (`handler`) or a view (`view`) in a closed place of the
+    /// host UI. An exclusive place has one holder the service picks; the
+    /// built-in view shows when it fails.
+    #[serde(rename_all = "camelCase")]
+    Slot {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        title_key: MessageKey,
+        slot: SlotId,
+        /// Repeats the mode the place fixes.
+        mode: SlotMode,
+        /// Required for object places: the objects it shows for.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        object_types: Vec<ObjectType>,
+        /// Narrows `chat-code-block` to languages and `document-preview` to
+        /// document types. Empty holds every one.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        qualifiers: Vec<LocalId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = HandlerName)]
+        handler: Option<HandlerName>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "optional_view"
+        )]
+        #[specta(optional, type = View)]
+        view: Option<View>,
+    },
+    /// Declarative operations over a host list. The host interprets them; no
+    /// package code runs.
+    #[serde(rename_all = "camelCase")]
+    ContentTransform {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        title_key: MessageKey,
+        target: TransformTarget,
+        ops: Vec<TransformOp>,
+    },
 }
 
 /// The kind of a contribution, without its fields.
@@ -302,6 +354,8 @@ pub enum ContributionKind {
     BeforeToolCallAdvisor,
     StyleSlot,
     SidebarGroup,
+    Slot,
+    ContentTransform,
 }
 
 /// Target surface for a reversible `styleSlot` contribution.
@@ -482,7 +536,9 @@ impl Contribution {
             | Self::ExecutorAdapter { id, .. }
             | Self::BeforeToolCallAdvisor { id, .. }
             | Self::StyleSlot { id, .. }
-            | Self::SidebarGroup { id, .. } => id,
+            | Self::SidebarGroup { id, .. }
+            | Self::Slot { id, .. }
+            | Self::ContentTransform { id, .. } => id,
         }
     }
 
@@ -500,7 +556,9 @@ impl Contribution {
             | Self::ExecutorAdapter { part, .. }
             | Self::BeforeToolCallAdvisor { part, .. }
             | Self::StyleSlot { part, .. }
-            | Self::SidebarGroup { part, .. } => part.as_ref(),
+            | Self::SidebarGroup { part, .. }
+            | Self::Slot { part, .. }
+            | Self::ContentTransform { part, .. } => part.as_ref(),
         }
     }
 
@@ -518,7 +576,9 @@ impl Contribution {
             | Self::ExecutorAdapter { platforms, .. }
             | Self::BeforeToolCallAdvisor { platforms, .. }
             | Self::StyleSlot { platforms, .. }
-            | Self::SidebarGroup { platforms, .. } => platforms,
+            | Self::SidebarGroup { platforms, .. }
+            | Self::Slot { platforms, .. }
+            | Self::ContentTransform { platforms, .. } => platforms,
         }
     }
 
@@ -537,6 +597,8 @@ impl Contribution {
             Self::BeforeToolCallAdvisor { .. } => ContributionKind::BeforeToolCallAdvisor,
             Self::StyleSlot { .. } => ContributionKind::StyleSlot,
             Self::SidebarGroup { .. } => ContributionKind::SidebarGroup,
+            Self::Slot { .. } => ContributionKind::Slot,
+            Self::ContentTransform { .. } => ContributionKind::ContentTransform,
         }
     }
 
@@ -545,7 +607,9 @@ impl Contribution {
         match self {
             Self::Panel { handler, .. }
             | Self::ChatCard { handler, .. }
-            | Self::StyleSlot { handler, .. } => handler.as_ref(),
+            | Self::StyleSlot { handler, .. }
+            | Self::Slot { handler, .. } => handler.as_ref(),
+            Self::ContentTransform { .. } => None,
             Self::ObjectAction { handler, .. }
             | Self::Command { handler, .. }
             | Self::SettingsPage { handler, .. }
@@ -579,6 +643,26 @@ impl Contribution {
             Self::AgentTool { requires, .. } | Self::BackgroundTask { requires, .. } => requires,
             _ => &[],
         }
+    }
+
+    /// The capabilities the host data of a place or list needs: what a
+    /// `slot` or `contentTransform` reads. The package must declare each.
+    pub fn surface_requirements(&self) -> Vec<Capability> {
+        let mut needs: Vec<Capability> = match self {
+            Self::Slot {
+                slot, object_types, ..
+            } => slot
+                .required_capabilities()
+                .iter()
+                .copied()
+                .chain(object_types.iter().map(|object| read_capability(*object)))
+                .collect(),
+            Self::ContentTransform { target, .. } => target.required_capabilities().to_vec(),
+            _ => Vec::new(),
+        };
+        needs.sort_unstable();
+        needs.dedup();
+        needs
     }
 
     /// The agent tool fields, when this is an agent tool.
@@ -623,7 +707,11 @@ impl Contribution {
             | Self::ExecutorAdapter { title_key, .. }
             | Self::BeforeToolCallAdvisor { title_key, .. }
             | Self::StyleSlot { title_key, .. }
-            | Self::SidebarGroup { title_key, .. } => vec![title_key],
+            | Self::SidebarGroup { title_key, .. }
+            | Self::Slot { title_key, .. } => vec![title_key],
+            Self::ContentTransform { title_key, ops, .. } => std::iter::once(title_key)
+                .chain(ops.iter().filter_map(TransformOp::label_key))
+                .collect(),
             Self::ChatCard { .. } | Self::EventHandler { .. } | Self::BackgroundTask { .. } => {
                 vec![]
             }

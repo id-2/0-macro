@@ -34,6 +34,7 @@ mod test;
 
 pub mod data;
 mod rail;
+pub mod temporary;
 
 /// Name stored for a default profile; the client shows a localized name.
 pub const DEFAULT_PROFILE_NAME: &str = "default";
@@ -88,6 +89,8 @@ struct Progress {
     /// Generations replaced by the transaction; deactivated after commit.
     superseded: Vec<(InstallId, u64)>,
     audit: Vec<AuditEntry>,
+    /// `enable` changes with the install before them, for `settle_temporary`.
+    enables: Vec<(Change, Install)>,
 }
 
 impl<Store, Cat, Broker, Audit, Host, Clk> ExtensionLifecycle<Store, Cat, Broker, Audit, Host, Clk>
@@ -270,7 +273,11 @@ where
                     package_id: change.package_id.clone(),
                 });
             }
-            if verdict.consent_required {
+            if verdict.consent_required
+                || self
+                    .temporary_consent(&mut tx, actor, change, install.as_ref())
+                    .await?
+            {
                 consent = ConsentNeed::Required;
             }
             permission_diff.push(verdict.permission_diff);
@@ -467,6 +474,9 @@ where
             if let Some(code) = verdict.denied {
                 return Err(Stop::Refused(code));
             }
+            if let (ChangeKind::Enable, Some(before)) = (change.kind, &install) {
+                progress.enables.push((change.clone(), before.clone()));
+            }
             if !step.changes_state {
                 if let Some(install) = &install {
                     targets.push((change.clone(), install.id, install.active_version.clone()));
@@ -550,6 +560,8 @@ where
                 ConsentState::Rejected { code } => return Err(Stop::Refused(code)),
             }
         }
+        self.settle_temporary(tx, actor, operation.id, operation.plan.consent, progress)
+            .await?;
 
         // Activation and health check last: grants exist, registrations of the
         // new generation are not routed until the commit below.

@@ -20,7 +20,7 @@ use crate::domain::models::{
 };
 use crate::domain::ports::{
     Activation, AuditSink, Catalog, ChangeReview, ChangeVerdict, Clock, ConsentRedemption,
-    ConsentState, LifecycleStore, PermissionBroker, ReleaseHost,
+    ConsentState, LifecycleStore, PermissionBroker, ReleaseHost, TemporaryEnable,
 };
 use crate::domain::service::ExtensionLifecycle;
 
@@ -49,6 +49,7 @@ pub struct FakeState {
     /// Consent rows: (plan id, digest) -> used.
     pub consents: BTreeMap<(OperationId, String), bool>,
     pub audit: Vec<AuditEntry>,
+    pub temporaries: Vec<TemporaryEnable>,
 }
 
 impl FakeState {
@@ -406,6 +407,75 @@ impl LifecycleStore for FakeStore {
             .take(limit as usize)
             .cloned()
             .collect())
+    }
+
+    async fn open_temporary(
+        &self,
+        tx: &mut FakeTx,
+        install_id: InstallId,
+    ) -> Result<Option<TemporaryEnable>, PortError> {
+        Ok(tx
+            .state
+            .temporaries
+            .iter()
+            .find(|row| row.install_id == install_id && row.closed_at.is_none())
+            .cloned())
+    }
+
+    async fn arm_temporary(&self, tx: &mut FakeTx, row: &TemporaryEnable) -> Result<(), PortError> {
+        for open in &mut tx.state.temporaries {
+            if open.install_id == row.install_id && open.closed_at.is_none() {
+                open.closed_at = Some(row.created_at);
+            }
+        }
+        tx.state.temporaries.push(row.clone());
+        Ok(())
+    }
+
+    async fn close_temporary(
+        &self,
+        tx: &mut FakeTx,
+        id: Uuid,
+        at: DateTime<Utc>,
+    ) -> Result<(), PortError> {
+        for row in &mut tx.state.temporaries {
+            if row.id == id && row.closed_at.is_none() {
+                row.closed_at = Some(at);
+            }
+        }
+        Ok(())
+    }
+
+    async fn due_temporary(
+        &self,
+        tx: &mut FakeTx,
+        now: DateTime<Utc>,
+        limit: u32,
+    ) -> Result<Vec<TemporaryEnable>, PortError> {
+        let mut due: Vec<TemporaryEnable> = tx
+            .state
+            .temporaries
+            .iter()
+            .filter(|row| row.closed_at.is_none() && row.expires_at <= now)
+            .cloned()
+            .collect();
+        due.sort_by_key(|row| row.expires_at);
+        due.truncate(limit as usize);
+        Ok(due)
+    }
+
+    async fn claim_temporary(
+        &self,
+        tx: &mut FakeTx,
+        id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<Option<TemporaryEnable>, PortError> {
+        Ok(tx
+            .state
+            .temporaries
+            .iter()
+            .find(|row| row.id == id && row.closed_at.is_none() && row.expires_at <= now)
+            .cloned())
     }
 }
 
@@ -946,5 +1016,6 @@ pub fn change(kind: ChangeKind, package_id: &str) -> Change {
         parts: None,
         capabilities: None,
         settings: None,
+        ttl: None,
     }
 }

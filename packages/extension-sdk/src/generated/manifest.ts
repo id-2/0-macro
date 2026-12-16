@@ -213,7 +213,9 @@ export type ContributionKind =
   | 'executorAdapter'
   | 'beforeToolCallAdvisor'
   | 'styleSlot'
-  | 'sidebarGroup';
+  | 'sidebarGroup'
+  | 'slot'
+  | 'contentTransform';
 
 /**
  *  One declared extension point entry, addressed as `<package id>/<id>`.
@@ -251,8 +253,11 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -290,9 +295,12 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -328,10 +336,13 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -368,10 +379,13 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -412,10 +426,13 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       requires?: never;
       runsOn?: never;
       scheme?: never;
@@ -451,10 +468,13 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       scheme?: never;
@@ -498,8 +518,11 @@ export type Contribution_Deserialize =
       everySeconds?: never;
       icon?: never;
       keywordKeys?: never;
+      mode?: never;
       objectTypes?: never;
+      ops?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       runsOn?: never;
       scheme?: never;
@@ -535,10 +558,13 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       runsOn?: never;
       scheme?: never;
@@ -576,10 +602,13 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -622,10 +651,13 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -668,10 +700,13 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -708,8 +743,64 @@ export type Contribution_Deserialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      view?: never;
+    })
+  /**
+   *  A component (`handler`) or a view (`view`) in a closed place of the
+   *  host UI. An exclusive place has one holder the service picks; the
+   *  built-in view shows when it fails.
+   */
+  | ({
+      kind: 'slot';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      slot: SlotId;
+      /**  Repeats the mode the place fixes. */
+      mode: SlotMode;
+      /**  Required for object places: the objects it shows for. */
+      objectTypes?: ObjectType[];
+      /**
+       *  Narrows `chat-code-block` to languages and `document-preview` to
+       *  document types. Empty holds every one.
+       */
+      qualifiers?: LocalId[];
+      handler?: HandlerName;
+      view?: View_Deserialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
       render?: never;
@@ -717,7 +808,53 @@ export type Contribution_Deserialize =
       runsOn?: never;
       scheme?: never;
       selection?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+    })
+  /**
+   *  Declarative operations over a host list. The host interprets them; no
+   *  package code runs.
+   */
+  | ({
+      kind: 'contentTransform';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      target: TransformTarget;
+      ops: TransformOp_Deserialize[];
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      mode?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
       slot?: never;
+      supportsBulkActions?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
@@ -761,8 +898,11 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -800,9 +940,12 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -838,10 +981,13 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -878,10 +1024,13 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -922,10 +1071,13 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       requires?: never;
       runsOn?: never;
       scheme?: never;
@@ -961,10 +1113,13 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       scheme?: never;
@@ -1008,8 +1163,11 @@ export type Contribution_Serialize =
       everySeconds?: never;
       icon?: never;
       keywordKeys?: never;
+      mode?: never;
       objectTypes?: never;
+      ops?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       runsOn?: never;
       scheme?: never;
@@ -1045,10 +1203,13 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       runsOn?: never;
       scheme?: never;
@@ -1086,10 +1247,13 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -1132,10 +1296,13 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -1178,10 +1345,13 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
+      qualifiers?: never;
       render?: never;
       requires?: never;
       runsOn?: never;
@@ -1218,8 +1388,64 @@ export type Contribution_Serialize =
       inputSchema?: never;
       keywordKeys?: never;
       limits?: never;
+      mode?: never;
       objectTypes?: never;
       openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      view?: never;
+    })
+  /**
+   *  A component (`handler`) or a view (`view`) in a closed place of the
+   *  host UI. An exclusive place has one holder the service picks; the
+   *  built-in view shows when it fails.
+   */
+  | ({
+      kind: 'slot';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      slot: SlotId;
+      /**  Repeats the mode the place fixes. */
+      mode: SlotMode;
+      /**  Required for object places: the objects it shows for. */
+      objectTypes?: ObjectType[];
+      /**
+       *  Narrows `chat-code-block` to languages and `document-preview` to
+       *  document types. Empty holds every one.
+       */
+      qualifiers?: LocalId[];
+      handler?: HandlerName;
+      view?: View_Serialize;
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      openWorld?: never;
+      ops?: never;
       outputSchema?: never;
       placement?: never;
       render?: never;
@@ -1227,7 +1453,53 @@ export type Contribution_Serialize =
       runsOn?: never;
       scheme?: never;
       selection?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+    })
+  /**
+   *  Declarative operations over a host list. The host interprets them; no
+   *  package code runs.
+   */
+  | ({
+      kind: 'contentTransform';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      titleKey: MessageKey;
+      target: TransformTarget;
+      ops: TransformOp_Serialize[];
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      limits?: never;
+      mode?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
       slot?: never;
+      supportsBulkActions?: never;
       timeoutMs?: never;
       tokens?: never;
       tool?: never;
@@ -1743,6 +2015,12 @@ export type FieldFilters_Serialize = {
   folderUpdatedAt?: DateRangeFilter_Serialize;
   emailUpdatedAt?: DateRangeFilter_Serialize;
 } & DocumentFieldFilters_Serialize;
+
+/**  Items whose field holds one of the values. Values compare as strings. */
+export type FieldMatch = {
+  field: string;
+  values: string[];
+};
 
 /**  The first thing to try: exactly one of a command or a panel of this package. */
 export type FirstRun = FirstRun_Serialize | FirstRun_Deserialize;
@@ -2371,6 +2649,38 @@ export type Setting_Serialize =
 /**  Target list for a `sidebarGroup` contribution. */
 export type SidebarTarget = 'conversations' | 'agents' | 'tasks';
 
+/**  A place in the host UI a `slot` contribution fills. */
+export type SlotId =
+  /**  A badge beside an object's title in its header. */
+  | 'object-header-badge'
+  /**  A badge at the end of an object's row in a list. */
+  | 'entity-row-badge'
+  /**  A button in the header of a split pane. */
+  | 'pane-header-action'
+  /**  A section in the inspector of a split pane. */
+  | 'pane-inspector-section'
+  /**  A row under an agent message. */
+  | 'chat-message-footer'
+  /**  A control beside the composer's input. */
+  | 'composer-accessory'
+  /**  An item in the status bar. */
+  | 'status-bar-item'
+  /**  A floating panel above the window. No shipped package turns it on by default. */
+  | 'app-overlay'
+  /**  The renderer of a fenced code block in a message, per language. */
+  | 'chat-code-block'
+  /**  The preview of a document, per document type. */
+  | 'document-preview'
+  /**  The card of a task. */
+  | 'task-card';
+
+/**  Whether many packages fill a place side by side or one holds it. */
+export type SlotMode =
+  /**  Every enabled contribution shows, in key order. */
+  | 'additive'
+  /**  One holder replaces the built-in view; the built-in view stays the fallback. */
+  | 'exclusive';
+
 /**  Where the code comes from. */
 export type Source = Source_Serialize | Source_Deserialize;
 
@@ -2517,6 +2827,87 @@ export type ToolLimits_Serialize = {
   timeoutMs?: number;
   maxResultBytes?: number;
 };
+
+/**
+ *  One declarative operation of a `contentTransform`. The host interprets it;
+ *  no package code runs.
+ */
+export type TransformOp = TransformOp_Serialize | TransformOp_Deserialize;
+
+/**
+ *  One declarative operation of a `contentTransform`. The host interprets it;
+ *  no package code runs.
+ */
+export type TransformOp_Deserialize =
+  /**  Hide matching items. The list shows how many and offers to show them. */
+  | ({ op: 'hideWhere'; when: FieldMatch } & {
+      descending?: never;
+      field?: never;
+      labelKey?: never;
+    })
+  /**  Add a badge to matching items. */
+  | ({ op: 'badgeWhere'; when: FieldMatch; labelKey: MessageKey } & {
+      descending?: never;
+      field?: never;
+    })
+  /**  Show another label on matching items. */
+  | ({ op: 'relabel'; when: FieldMatch; labelKey: MessageKey } & {
+      descending?: never;
+      field?: never;
+    })
+  /**  Order the items by a field. */
+  | ({ op: 'sortBy'; field: string; descending?: boolean } & {
+      labelKey?: never;
+      when?: never;
+    })
+  /**  Group the items by a field. */
+  | ({ op: 'groupBy'; field: string } & {
+      descending?: never;
+      labelKey?: never;
+      when?: never;
+    });
+
+/**
+ *  One declarative operation of a `contentTransform`. The host interprets it;
+ *  no package code runs.
+ */
+export type TransformOp_Serialize =
+  /**  Hide matching items. The list shows how many and offers to show them. */
+  | ({ op: 'hideWhere'; when: FieldMatch } & {
+      descending?: never;
+      field?: never;
+      labelKey?: never;
+    })
+  /**  Add a badge to matching items. */
+  | ({ op: 'badgeWhere'; when: FieldMatch; labelKey: MessageKey } & {
+      descending?: never;
+      field?: never;
+    })
+  /**  Show another label on matching items. */
+  | ({ op: 'relabel'; when: FieldMatch; labelKey: MessageKey } & {
+      descending?: never;
+      field?: never;
+    })
+  /**  Order the items by a field. */
+  | ({ op: 'sortBy'; field: string; descending?: boolean } & {
+      labelKey?: never;
+      when?: never;
+    })
+  /**  Group the items by a field. */
+  | ({ op: 'groupBy'; field: string } & {
+      descending?: never;
+      labelKey?: never;
+      when?: never;
+    });
+
+/**  A list whose display a `contentTransform` changes. */
+export type TransformTarget =
+  /**  Task lists. */
+  | 'task-list'
+  /**  The conversation list of the sidebar. */
+  | 'conversation-list'
+  /**  The messages of a conversation. */
+  | 'message-list';
 
 /**  The upstream an adaptation comes from. */
 export type Upstream = Upstream_Serialize | Upstream_Deserialize;

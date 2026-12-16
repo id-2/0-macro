@@ -1,7 +1,9 @@
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel/SidePanel';
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { useOptionalExtensionHost } from '../context/extension-host-context';
 import type { ComponentProps, ObjectType } from '../core/types';
+import { AdditiveSlot } from './extension-slot';
 import { RenderedContribution } from './rendered-contribution';
 
 /** The object a side panel shows; the host fills the SDK `ObjectRef` from it. */
@@ -24,26 +26,46 @@ export function ExtensionSidePanelSections(props: { object: SidePanelObject }) {
     id: props.object.id,
     title: props.object.title ?? '',
   });
+  const inspectorRows = () =>
+    host?.slots.rowsFor('pane-inspector-section', props.object.type) ?? [];
   return (
-    <For each={rows()}>
-      {(row, index) => (
+    <>
+      <Show when={inspectorRows().length > 0}>
         <SidePanel.Section
-          id={`ext:${row.key}`}
-          title={host?.translate(row.key, row.contribution.titleKey) ?? ''}
-          order={EXTENSION_SECTION_ORDER + index()}
+          id="ext:pane-inspector-section"
+          title={t('extensionHost.inspectorSection')}
+          order={EXTENSION_SECTION_ORDER - 1}
           render={(renderSection) =>
-            host
-              ? renderSection(() => (
-                  <RenderedContribution<ComponentProps>
-                    host={host}
-                    contributionKey={row.key}
-                    props={{ target: target() }}
-                  />
-                ))
-              : null
+            renderSection(() => (
+              <AdditiveSlot
+                slot="pane-inspector-section"
+                objectType={props.object.type}
+                props={{ target: target() }}
+              />
+            ))
           }
         />
-      )}
-    </For>
+      </Show>
+      <For each={rows()}>
+        {(row, index) => (
+          <SidePanel.Section
+            id={`ext:${row.key}`}
+            title={host?.translate(row.key, row.contribution.titleKey) ?? ''}
+            order={EXTENSION_SECTION_ORDER + index()}
+            render={(renderSection) =>
+              host
+                ? renderSection(() => (
+                    <RenderedContribution<ComponentProps>
+                      host={host}
+                      contributionKey={row.key}
+                      props={{ target: target() }}
+                    />
+                  ))
+                : null
+            }
+          />
+        )}
+      </For>
+    </>
   );
 }

@@ -244,6 +244,7 @@ async fn plan_consent_apply_install_and_enable(
                 parts: None,
                 capabilities: None,
                 settings: None,
+                ttl: None,
             }],
         )
         .await
@@ -275,6 +276,7 @@ async fn plan_consent_apply_install_and_enable(
                 parts: None,
                 capabilities: None,
                 settings: None,
+                ttl: None,
             }],
         )
         .await
@@ -381,6 +383,7 @@ async fn setup_grant_plan_with_consent(
                 parts: None,
                 capabilities: Some(vec!["tasks.read".to_owned()]),
                 settings: None,
+                ttl: None,
             }],
         )
         .await

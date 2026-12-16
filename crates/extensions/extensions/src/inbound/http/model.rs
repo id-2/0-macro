@@ -125,6 +125,12 @@ pub struct EffectivePackage {
     pub profile_id: Uuid,
     /// Live granted capabilities admitted by team policy.
     pub granted_capabilities: Vec<String>,
+    /// End of a temporary enable; absent when the package stays on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<DateTime<Utc>>,
+    /// Whether an agent turned it on for a time.
+    #[serde(default)]
+    pub enabled_by_agent: bool,
 }
 
 /// The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,
@@ -137,6 +143,10 @@ pub struct EffectiveSet {
     pub identity: EffectiveIdentity,
     /// Enabled, policy-admitted packages sorted by package id.
     pub packages: Vec<EffectivePackage>,
+    /// Holder of each exclusive slot: `<slot>[:<qualifier>]` to `<package id>/<contribution id>`.
+    /// The service picks it; a place without an entry shows its built-in view.
+    #[serde(default)]
+    pub slot_holders: std::collections::BTreeMap<String, String>,
 }
 
 /// One catalog row.
@@ -311,6 +321,9 @@ pub struct Change {
     #[serde(default)]
     #[schema(value_type = Option<Object>)]
     pub settings: Option<serde_json::Value>,
+    /// Seconds an `enable` lasts before it turns back, at most 3600.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<u32>,
 }
 
 /// Request body of the plan route.

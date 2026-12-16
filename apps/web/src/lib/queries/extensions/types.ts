@@ -137,6 +137,8 @@ export type ChangeDto = {
   parts?: string[] | null;
   capabilities?: string[] | null;
   settings?: Record<string, unknown> | null;
+  /** Seconds an `enable` lasts before it turns back (1 to 3600). */
+  ttl?: number | null;
 };
 
 /** `ExtensionPlanRequest`: 1 to 16 changes. */
@@ -310,12 +312,18 @@ export type EffectivePackageDto = {
   installId: string;
   profileId: string;
   grantedCapabilities: string[];
+  /** End of a temporary enable; absent when the package stays on. */
+  expiresAt?: string | null;
+  /** Whether an agent turned it on for a time. */
+  enabledByAgent?: boolean;
 };
 
 /** `ExtensionEffectiveSet`: `GET /extensions/effective` (contract 6.2 & 6.5). */
 export type EffectiveSetDto = {
   identity: EffectiveIdentityDto;
   packages: EffectivePackageDto[];
+  /** `<slot>[:<qualifier>]` to `<package id>/<contribution id>`; absent on older servers. */
+  slotHolders?: Record<string, string>;
 };
 
 /** The six apply routes, one per change kind that has one. */

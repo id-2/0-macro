@@ -56,9 +56,12 @@ impl ToolGate {
 
     async fn evaluate(&self, facts: &PackageToolFacts) -> Result<Allowed, Refusal> {
         let row = sqlx::query!(
-            r#"SELECT package_id, profile_id, enabled, generation, authority_epoch,
-                      (removed_at IS NOT NULL) AS "removed!"
-               FROM extension_installs WHERE id = $1"#,
+            r#"SELECT i.package_id, i.profile_id, i.enabled, i.generation, i.authority_epoch,
+                      (i.removed_at IS NOT NULL) AS "removed!",
+                      (SELECT t.expires_at FROM extension_temporary_enables t
+                       WHERE t.install_id = i.id AND t.closed_at IS NULL
+                         AND t.armed_generation = i.generation) AS expires_at
+               FROM extension_installs i WHERE i.id = $1"#,
             facts.install_id
         )
         .fetch_optional(self.platform.pool())
@@ -84,7 +87,9 @@ impl ToolGate {
         if effective.as_ref().map(|view| view.id.0) != Some(facts.install_id) {
             return Err(refusal);
         }
-        if !row.enabled || row.generation != facts.generation {
+        // A temporary enable that ran out reads as off before the expiry job turns it back.
+        let expired = row.expires_at.is_some_and(|at| at <= Utc::now());
+        if !row.enabled || expired || row.generation != facts.generation {
             refusal.code = ErrorCode::Deactivated;
             return Err(refusal);
         }

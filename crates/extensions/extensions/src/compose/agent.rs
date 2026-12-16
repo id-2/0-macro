@@ -106,6 +106,7 @@ fn domain_change(change: Change) -> Result<models::Change, ManagementError> {
             .map_err(refuse)?,
         capabilities: change.capabilities,
         settings,
+        ttl: change.ttl,
     })
 }
 
@@ -121,6 +122,7 @@ fn wire_change(change: &models::Change) -> Change {
             .map(|parts| parts.iter().map(|part| part.as_str().to_owned()).collect()),
         capabilities: change.capabilities.clone(),
         settings: None,
+        ttl: change.ttl,
     }
 }
 

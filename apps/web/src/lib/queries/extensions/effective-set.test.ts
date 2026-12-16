@@ -4,7 +4,10 @@ import { createExtensionsClient, type ExtensionRequest } from './client';
 import {
   fetchEffectiveSet,
   joinEffectiveSet,
+  mapEffectiveSetDto,
+  refetchAtExpiry,
   selectedPersonalProfile,
+  temporaryEnablesOf,
 } from './effective-set';
 import type { InstallHealthDto, PermissionDto, ProfileDto } from './types';
 
@@ -176,10 +179,12 @@ describe('fetchEffectiveSet', () => {
             grantedCapabilities: ['tasks.read', 'tasks.write'],
           },
         ],
+        slotHolders: { 'task-card': 'rox.team-tasks/card' },
       });
     });
     const set = await fetchEffectiveSet(client, 'u1');
     expect(sent.map((r) => r.path)).toEqual(['/effective']);
+    expect(set.slotHolders).toEqual({ 'task-card': 'rox.team-tasks/card' });
     expect(set.identity).toEqual({
       userId: 'u1',
       teamId: 'team-1',
@@ -236,5 +241,51 @@ describe('fetchEffectiveSet', () => {
       status: 503,
     });
     expect(sent.map((r) => r.path)).toEqual(['/effective']);
+  });
+});
+
+describe('temporary enables in the effective set', () => {
+  const dto = {
+    identity: { userId: 'u1', teamId: null, profileId: 'p1' },
+    packages: [
+      {
+        id: 'rox.a',
+        version: '1.0.0',
+        installId: 'i-a',
+        profileId: 'p1',
+        grantedCapabilities: [],
+        expiresAt: '2026-12-16T10:15:00Z',
+        enabledByAgent: true,
+      },
+      {
+        id: 'rox.b',
+        version: '1.0.0',
+        installId: 'i-b',
+        profileId: 'p1',
+        grantedCapabilities: [],
+      },
+    ],
+  };
+
+  it('keeps the end of each temporary enable next to the set', () => {
+    const set = mapEffectiveSetDto('u1', dto);
+    const temporary = temporaryEnablesOf(set);
+    expect(temporary.get('rox.a')).toEqual({
+      expiresAt: new Date('2026-12-16T10:15:00Z'),
+      byAgent: true,
+    });
+    expect(temporary.has('rox.b')).toBe(false);
+  });
+
+  it('reads the set again one second after the first enable runs out', () => {
+    const set = mapEffectiveSetDto('u1', dto);
+    const now = new Date('2026-12-16T10:00:00Z').getTime();
+    expect(refetchAtExpiry(set, now)).toBe(15 * 60 * 1000 + 1000);
+    expect(refetchAtExpiry(set, now + 60 * 60 * 1000)).toBe(1000);
+    const plain = mapEffectiveSetDto('u1', {
+      ...dto,
+      packages: [dto.packages[1]],
+    });
+    expect(refetchAtExpiry(plain, now)).toBe(false);
   });
 });

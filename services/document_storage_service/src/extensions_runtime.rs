@@ -253,7 +253,7 @@ async fn verify_live_install(
     verify_profile_access(pool, profile_id, user_id).await?;
 
     let row = sqlx::query(
-        "SELECT state, enabled FROM extension_installs WHERE id = $1 AND profile_id = $2 AND package_id = $3 AND removed_at IS NULL",
+        "SELECT i.state, i.enabled AND NOT EXISTS (SELECT 1 FROM extension_temporary_enables t WHERE t.install_id = i.id AND t.closed_at IS NULL AND t.armed_generation = i.generation AND t.expires_at <= now()) AS enabled FROM extension_installs i WHERE i.id = $1 AND i.profile_id = $2 AND i.package_id = $3 AND i.removed_at IS NULL",
     )
     .bind(install_id)
     .bind(profile_id)
@@ -1591,7 +1591,7 @@ async fn process_lifecycle_event(
          FROM extension_installs i
          JOIN extension_profiles p ON p.id = i.profile_id
          WHERE p.user_id = $1 AND p.deleted_at IS NULL
-           AND i.removed_at IS NULL AND i.enabled = true
+           AND i.removed_at IS NULL AND i.enabled = true AND NOT EXISTS (SELECT 1 FROM extension_temporary_enables t WHERE t.install_id = i.id AND t.closed_at IS NULL AND t.armed_generation = i.generation AND t.expires_at <= now())
            AND i.package_id = ANY($2)",
     )
     .bind(owner_id)

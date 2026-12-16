@@ -66,6 +66,7 @@ import {
 } from './registries';
 import { settle } from './settle';
 import { createSidebarGroupRegistry } from './sidebar-groups';
+import { createSlotRuntime, type SlotRuntime } from './slots';
 import { createStyleSlotManager } from './style-slots';
 
 export type { CardAnswerRequest } from './card-answers';
@@ -132,6 +133,8 @@ export type ExtensionHost = {
     target: SidebarTarget,
     items: readonly ObjectRef[]
   ): Promise<SidebarGroupResult>;
+  /** `slot` places and `contentTransform` lists; empty while the surfaces flag is off. */
+  slots: SlotRuntime;
   /** Keys of `styleSlot` contributions whose tokens are on the screen now. */
   appliedStyleSlots(): readonly string[];
   translate(key: string, messageKey: string): string;
@@ -713,6 +716,14 @@ export function createExtensionHost(
       if (!untrack(surfacesEnabled)) return { groups: [], bulkActions: [] };
       return sidebarGroups.resolveFor(target, items);
     },
+    slots: createSlotRuntime({
+      services,
+      registries,
+      health,
+      records,
+      surfacesEnabled,
+      now,
+    }),
     appliedStyleSlots: () => styleSlots?.activeKeys() ?? [],
     translate: (key, messageKey) => {
       const { packageId } = splitKey(key);

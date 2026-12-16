@@ -43,7 +43,13 @@ import { ExtensionChatCard } from '../views/extension-chat-card';
 import { RenderedContribution } from '../views/rendered-contribution';
 import type { BrokerRequest, BrokerResponse, BrokerTransport } from './broker';
 import { createExtensionHost, type ExtensionHost } from './host';
+import { holderKeyFor } from './slots';
 import type { StyleTargetSurface } from './style-slots';
+import {
+  applyTransforms,
+  type TransformOutput,
+  type TransformRow,
+} from './transforms';
 
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
 vi.mock('@app/lib/i18n', () => ({ t: (key: string) => key }));
@@ -993,5 +999,183 @@ describe('styleSlot and sidebarGroup surfaces', () => {
       (await host.sidebarGroupsFor('conversations', items)).groups
     ).toEqual([]);
     expect(registrationsOf(host, CONTROL_ID)?.sidebarGroup).toBe(0);
+  });
+});
+
+describe('slot places and content transforms', () => {
+  const TASK_CARD_KEY = `${CONTROL_ID}/control-task-card`;
+  const withHolder = (holders: Record<string, string>) => {
+    const state = profileSet('profile-a', [CONTROL_ENABLED]);
+    if (state.status !== 'ready') throw new Error('ready');
+    return { ...state, set: { ...state.set, slotHolders: holders } };
+  };
+
+  it('looks up the qualified holder first, then the whole place', () => {
+    const holders = {
+      'chat-code-block:sql': 'p.a/sql',
+      'chat-code-block': 'p.b/any',
+    };
+    expect(holderKeyFor(holders, 'chat-code-block', 'sql')).toBe('p.a/sql');
+    expect(holderKeyFor(holders, 'chat-code-block', 'ts')).toBe('p.b/any');
+    expect(holderKeyFor(undefined, 'chat-code-block')).toBeUndefined();
+  });
+
+  it('mounts the holder the service picked, never one the client picks', async () => {
+    const { host, enablement } = createHarness(
+      withHolder({ 'task-card': TASK_CARD_KEY }),
+      { surfacesEnabled: () => true }
+    );
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.slots.holderFor('task-card')?.key).toBe(TASK_CARD_KEY);
+
+    // A holder key naming a package this tab has not registered shows the built-in view.
+    enablement.setEffectiveSet(withHolder({ 'task-card': 'p.other/card' }));
+    await vi.waitFor(() =>
+      expect(host.slots.holderFor('task-card')).toBeUndefined()
+    );
+    // Without a holder entry the place is the host's own.
+    enablement.setEffectiveSet(withHolder({}));
+    await vi.waitFor(() =>
+      expect(host.slots.holderFor('task-card')).toBeUndefined()
+    );
+  });
+
+  it('shows the built-in view while the surfaces flag is off', async () => {
+    const { host } = createHarness(withHolder({ 'task-card': TASK_CARD_KEY }), {
+      surfacesEnabled: () => false,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(registrationsOf(host, CONTROL_ID)?.slot).toBe(1);
+    expect(host.slots.holderFor('task-card')).toBeUndefined();
+    expect(host.slots.transformRowsFor('task-list')).toEqual([]);
+  });
+
+  it('turns off only the slot after five render errors, until a new generation', async () => {
+    const holders = { 'task-card': TASK_CARD_KEY };
+    const { host, enablement, spies } = createHarness(withHolder(holders), {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    for (let i = 0; i < 5; i++) {
+      host.slots.reportSlotError(TASK_CARD_KEY, new Error('render'));
+    }
+    expect(host.slots.isOff(TASK_CARD_KEY)).toBe(true);
+    expect(host.slots.holderFor('task-card')).toBeUndefined();
+    expect(host.health(CONTROL_ID)?.lastErrorCode).toBe('RENDER_THREW');
+    // The package stays live: its command still runs.
+    expect(host.health(CONTROL_ID)?.state).not.toBe('suspended');
+    await host.runCommand(`${CONTROL_ID}/control-command`);
+    expect(spies.command).toHaveBeenCalledTimes(1);
+    // The service's choice does not move.
+    const current = enablement.source.effectiveSet();
+    expect(current.status === 'ready' && current.set.slotHolders).toEqual(
+      holders
+    );
+
+    // A new generation of the package mounts the holder again.
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    enablement.setEffectiveSet(withHolder(holders));
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.slots.isOff(TASK_CARD_KEY)).toBe(false);
+    expect(host.slots.holderFor('task-card')?.key).toBe(TASK_CARD_KEY);
+  });
+
+  it('lists additive rows in key order and none after disable', async () => {
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.slots.transformRowsFor('task-list').map((r) => r.key)).toEqual([
+      `${CONTROL_ID}/control-transform`,
+    ]);
+    expect(host.slots.rowsFor('status-bar-item')).toEqual([]);
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(host.slots.transformRowsFor('task-list')).toEqual([]);
+    expect(host.stats().liveRegistrations).toBe(0);
+  });
+
+  const tasks = [
+    { id: 't1', status: 'todo', priority: 'high' },
+    { id: 't2', status: 'done', priority: 'low' },
+    { id: 't3', status: 'todo', priority: 'low' },
+  ];
+  const transformRow = (
+    packageId: string,
+    ops: TransformRow['contribution']['ops']
+  ): TransformRow => ({
+    key: `${packageId}/t`,
+    packageId,
+    contribution: {
+      kind: 'contentTransform',
+      id: 't',
+      titleKey: 'title',
+      target: 'task-list',
+      ops,
+    },
+  });
+  type Task = (typeof tasks)[number];
+  const apply = (
+    rows: TransformRow[],
+    extra: Partial<Parameters<typeof applyTransforms<Task>>[0]> = {}
+  ) =>
+    applyTransforms<Task>({
+      rows,
+      items: tasks,
+      idOf: (task) => task.id,
+      read: (task, field) => (task as Record<string, unknown>)[field],
+      translate: (_row, key) => key,
+      showHidden: false,
+      onViolation: () => {},
+      ...extra,
+    });
+
+  it('hides, badges and orders without touching the items', () => {
+    const view = apply([
+      transformRow('p.b', [
+        { op: 'sortBy', field: 'priority', descending: true },
+      ]),
+      transformRow('p.a', [
+        { op: 'hideWhere', when: { field: 'status', values: ['done'] } },
+        {
+          op: 'badgeWhere',
+          when: { field: 'priority', values: ['high'] },
+          labelKey: 'hot',
+        },
+      ]),
+    ]);
+    // p.a runs before p.b: key order, not input order.
+    expect(view.items.map((task) => task.id)).toEqual(['t3', 't1']);
+    expect(view.hidden).toEqual([{ packageId: 'p.a', count: 1 }]);
+    expect(view.decoration('t1')?.badges).toEqual(['hot']);
+    expect(tasks).toHaveLength(3);
+
+    const shown = apply(
+      [
+        transformRow('p.a', [
+          { op: 'hideWhere', when: { field: 'status', values: ['done'] } },
+        ]),
+      ],
+      { showHidden: true }
+    );
+    expect(shown.items.map((task) => task.id)).toEqual(['t1', 't2', 't3']);
+    expect(shown.hidden).toEqual([]);
+  });
+
+  it('drops a result with an id outside the input and charges the contribution', () => {
+    const onViolation = vi.fn();
+    const broken = (): TransformOutput => ({
+      ids: ['t1', 'ghost'],
+      hidden: [],
+      decorations: {},
+    });
+    const view = apply(
+      [transformRow('p.a', [{ op: 'groupBy', field: 'status' }])],
+      { onViolation, run: broken }
+    );
+    expect(view.items.map((task) => task.id)).toEqual(['t1', 't2', 't3']);
+    expect(onViolation).toHaveBeenCalledTimes(1);
+    expect(onViolation).toHaveBeenCalledWith('p.a/t');
   });
 });

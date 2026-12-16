@@ -425,6 +425,7 @@ export function toPlan(deps: SourceDeps, dto: PlanDto): Plan {
               kind: c.kind,
               packageId: c.packageId,
               version: c.version ?? undefined,
+              ttl: c.ttl ?? undefined,
             },
           ]
         : []

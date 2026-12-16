@@ -11,6 +11,7 @@ import type {
   ObjectType,
   PackageId,
   SidebarTarget,
+  SlotId,
   StyleSlotTarget,
 } from './generated/manifest';
 
@@ -565,7 +566,42 @@ export interface SidebarGroupProjection {
   }[];
 }
 
+/**
+ * The props of each `slot` place: a frozen, read-only snapshot. Places
+ * without host data (`status-bar-item`, `app-overlay`) carry none.
+ */
+export interface SlotPropsMap {
+  readonly 'object-header-badge': { readonly target: ObjectRef };
+  readonly 'entity-row-badge': { readonly target: ObjectRef };
+  readonly 'pane-header-action': { readonly target: ObjectRef };
+  readonly 'pane-inspector-section': { readonly target: ObjectRef };
+  readonly 'chat-message-footer': {
+    readonly sessionId: string;
+    readonly messageId: string;
+    readonly role: 'user' | 'assistant';
+  };
+  readonly 'composer-accessory': { readonly sessionId?: string };
+  readonly 'status-bar-item': Record<string, never>;
+  readonly 'app-overlay': Record<string, never>;
+  readonly 'chat-code-block': {
+    readonly language: string;
+    readonly code: string;
+  };
+  readonly 'document-preview': {
+    readonly target: ObjectRef<'document'>;
+    readonly documentType: string;
+  };
+  readonly 'task-card': { readonly target: ObjectRef<'task'> };
+}
+
+/** What a `slot` component receives for its place. */
+export type SlotProps<S extends SlotId = SlotId> = ComponentProps & {
+  readonly slot: S;
+  readonly props: Readonly<SlotPropsMap[S]>;
+};
+
 export type PanelHandler = Component<ComponentProps>;
+export type SlotHandler = Component<SlotProps>;
 export type SettingsPageHandler = Component<ComponentProps>;
 export type ChatCardHandler = Component<ChatCardProps>;
 export type CommandHandler = (host: Host) => void | Promise<void>;
@@ -618,7 +654,8 @@ export type Handler =
   | MigrationHandler
   | BeforeToolCallAdvisorHandler
   | StyleSlotHandler
-  | SidebarGroupHandler;
+  | SidebarGroupHandler
+  | SlotHandler;
 
 /** The handler type a contribution kind takes. */
 export type HandlerFor<C> = C extends { kind: 'panel' }
@@ -643,7 +680,9 @@ export type HandlerFor<C> = C extends { kind: 'panel' }
                     ? StyleSlotHandler
                     : C extends { kind: 'sidebarGroup' }
                       ? SidebarGroupHandler
-                      : Handler;
+                      : C extends { kind: 'slot' }
+                        ? SlotHandler
+                        : Handler;
 
 export type ModuleSide = 'web' | 'server' | 'all';
 
@@ -661,6 +700,7 @@ type WebContributionOf<C> = C extends
   | { kind: 'chatCard'; render: 'component' }
   | { kind: 'styleSlot' }
   | { kind: 'sidebarGroup' }
+  | { kind: 'slot' }
   | { kind: 'eventHandler'; runsOn: 'web' }
   ? C
   : never;

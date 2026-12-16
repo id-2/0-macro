@@ -9,6 +9,7 @@ use crate::contribution::{
 };
 use crate::manifest::{Execution, ExtensionManifest, Limits, Setting, SourceKind, host_limits};
 use crate::problem::{Problem, ProblemCode};
+use crate::surface::MAX_TRANSFORM_OPS;
 use lazy_regex::regex_captures;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -480,6 +481,47 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                     if !is_safe_css_token_value(value) {
                         found.schema(format!("{place}.tokens"), "contains an unsafe CSS value");
                     }
+                }
+            }
+            Contribution::Slot {
+                slot,
+                mode,
+                object_types,
+                qualifiers,
+                handler,
+                view,
+                ..
+            } => {
+                if *mode != slot.mode() {
+                    found.schema(
+                        format!("{place}.mode"),
+                        "should be the mode the slot fixes",
+                    );
+                }
+                if handler.is_some() == view.is_some() {
+                    found.schema(&place, "should have exactly one of handler or view");
+                }
+                if slot.takes_object_types() == object_types.is_empty() {
+                    found.schema(
+                        format!("{place}.objectTypes"),
+                        "is required for an object slot and absent for the others",
+                    );
+                }
+                unique(found, &format!("{place}.objectTypes"), object_types.iter());
+                if !slot.takes_qualifiers() && !qualifiers.is_empty() {
+                    found.schema(
+                        format!("{place}.qualifiers"),
+                        "is allowed only for chat-code-block and document-preview",
+                    );
+                }
+                unique(found, &format!("{place}.qualifiers"), qualifiers.iter());
+            }
+            Contribution::ContentTransform { ops, .. } => {
+                if ops.is_empty() || ops.len() > MAX_TRANSFORM_OPS {
+                    found.schema(
+                        format!("{place}.ops"),
+                        format!("should have 1 to {MAX_TRANSFORM_OPS} entries"),
+                    );
                 }
             }
             Contribution::SidebarGroup { .. }

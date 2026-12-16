@@ -416,6 +416,9 @@ pub struct Change {
     /// Setting values for configure, by key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings: Option<BTreeMap<String, SettingValue>>,
+    /// For enable only: seconds until the package turns back off by itself, 1 to 3600.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<u32>,
 }
 
 /// Plan input.

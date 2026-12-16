@@ -1,6 +1,6 @@
 /**
  * Test packages. `test.control` declares one contribution of each of the
- * twelve kinds (9 v0.1 + 3 v0.2); `test.throwing` fails in `activate`. Neither
+ * fourteen kinds (9 v0.1 + 5 v0.2); `test.throwing` fails in `activate`. Neither
  * is one of the shipped packages, and no host file names them.
  */
 import { createSignal } from 'solid-js';
@@ -155,6 +155,28 @@ export const CONTROL_MANIFEST: HostManifest = {
       target: 'conversations',
       handler: 'controlSidebarGroup',
     },
+    {
+      kind: 'slot',
+      id: 'control-task-card',
+      titleKey: 'taskCardTitle',
+      slot: 'task-card',
+      mode: 'exclusive',
+      handler: 'controlTaskCard',
+    },
+    {
+      kind: 'contentTransform',
+      id: 'control-transform',
+      titleKey: 'transformTitle',
+      target: 'task-list',
+      ops: [
+        { op: 'hideWhere', when: { field: 'status', values: ['done'] } },
+        {
+          op: 'badgeWhere',
+          when: { field: 'priority', values: ['high'] },
+          labelKey: 'hotBadge',
+        },
+      ],
+    },
   ],
 };
 
@@ -202,6 +224,7 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       controlCard: () => <p data-testid="control-card">card</p>,
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
+      controlTaskCard: () => <p data-testid="control-task-card">card</p>,
       controlSidebarGroup: (
         _host: unknown,
         context: { items: readonly { id: string }[] }

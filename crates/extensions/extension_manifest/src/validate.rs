@@ -284,10 +284,25 @@ pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
             ));
         }
     }
+    for (index, contribution) in manifest.contributions.iter().enumerate() {
+        if let Contribution::ContentTransform { target, ops, .. } = contribution {
+            for (op_index, op) in ops.iter().enumerate() {
+                for field in op.fields() {
+                    if !target.fields().contains(&field) {
+                        problems.push(Problem::new(
+                            ProblemCode::SchemaInvalid,
+                            format!("contributions[{index}].ops[{op_index}]"),
+                            format!("names a field {} items do not have", target.as_str()),
+                        ));
+                    }
+                }
+            }
+        }
+    }
     problems
 }
 
-/// Step 5: `settings_duplicate_key`, `migrations_not_contiguous`,
+/// Step 5:`settings_duplicate_key`, `migrations_not_contiguous`,
 /// `locale_missing_message`.
 pub fn check_data_and_text(
     manifest: &ExtensionManifest,
@@ -363,6 +378,26 @@ pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
                     format!("contributions[{index}].requires"),
                     format!(
                         "{} is not a required permission of the package",
+                        capability.as_str()
+                    ),
+                ));
+            }
+        }
+        // A place or list reads host data: its capabilities are required
+        // permissions, so the consent digest names them. A reserved one can
+        // only be optional and counts once declared.
+        for capability in contribution.surface_requirements() {
+            let declared = manifest.permissions.iter().any(|permission| {
+                permission.capability == capability
+                    && (!permission.optional
+                        || capability.status() == CapabilityStatus::Reserved)
+            });
+            if !declared {
+                problems.push(Problem::new(
+                    ProblemCode::ToolRequiresUndeclared,
+                    format!("contributions[{index}]"),
+                    format!(
+                        "reads data that needs the permission {}",
                         capability.as_str()
                     ),
                 ));

@@ -21,6 +21,9 @@ import type {
   ObjectType,
   RegistrationCounts,
   SettingValue,
+  SlotId,
+  SlotProps,
+  SlotPropsMap,
 } from './index';
 
 export type { ExtensionManifest, Host } from './index';
@@ -124,6 +127,11 @@ export interface TestHost {
   grant(capability: Capability): void;
   /** Revokes and, when an enabled contribution requires the capability, deactivates. */
   revoke(capability: Capability): Promise<void>;
+  /**
+   * Calls a `slot` component with the frozen props of its place and returns
+   * what it renders. Throws `not_found` for another kind or an inactive host.
+   */
+  renderSlot<S extends SlotId>(id: string, props: SlotPropsMap[S]): unknown;
   storageSnapshot(): Record<string, unknown>;
   settingsSnapshot(): Record<string, SettingValue>;
   /** Every host call the package made, in order, including refused ones. */
@@ -143,6 +151,8 @@ const KINDS: ContributionKind[] = [
   'beforeToolCallAdvisor',
   'styleSlot',
   'sidebarGroup',
+  'slot',
+  'contentTransform',
 ];
 
 let nextId = 0;
@@ -166,6 +176,8 @@ export function isWebContribution(contribution: Contribution): boolean {
     case 'chatCard':
     case 'styleSlot':
     case 'sidebarGroup':
+    case 'slot':
+    case 'contentTransform':
       return true;
     case 'eventHandler':
       return contribution.runsOn === 'web';
@@ -466,6 +478,16 @@ export function createTestHost(options: TestHostOptions): TestHost {
           c.requires.includes(capability)
       );
       if (needed) await testHost.deactivate();
+    },
+    renderSlot(id, props) {
+      const slot = find('slot', id);
+      if (slot.kind !== 'slot') throw new ExtensionError('not_found');
+      const render = handlerOf(slot) as (p: SlotProps) => unknown;
+      return render({
+        host: host(),
+        slot: slot.slot,
+        props: Object.freeze(structuredClone(props)) as SlotProps['props'],
+      });
     },
     storageSnapshot() {
       return Object.fromEntries(

@@ -37,7 +37,7 @@ export type Platform = SdkPlatform;
 /** Closed list from contract 4.2. */
 export type ObjectType = SdkObjectType;
 
-/** The twelve contribution kinds (9 v0.1 + 3 v0.2). The host keeps one registry per kind. */
+/** The fourteen contribution kinds (9 v0.1 + 5 v0.2). The host keeps one registry per kind. */
 export const CONTRIBUTION_KINDS = [
   'panel',
   'objectAction',
@@ -51,6 +51,8 @@ export const CONTRIBUTION_KINDS = [
   'beforeToolCallAdvisor',
   'styleSlot',
   'sidebarGroup',
+  'slot',
+  'contentTransform',
 ] as const satisfies readonly SdkContributionKind[];
 
 export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
@@ -220,4 +222,10 @@ export type ProfileIdentity = {
 export type EffectiveSet = {
   identity: ProfileIdentity;
   packages: readonly EnabledPackage[];
+  /**
+   * Holder of each exclusive slot the service picked:
+   * `<slot>[:<qualifier>]` to `<package id>/<contribution id>`. A place
+   * without an entry shows its built-in view.
+   */
+  slotHolders?: Readonly<Record<string, string>>;
 };

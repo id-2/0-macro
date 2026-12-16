@@ -47,6 +47,7 @@ import type {
 } from './primitives/broker';
 import { createExtensionHost, type ExtensionHost } from './primitives/host';
 import { HostCallError } from './primitives/host-call-error';
+import { AdditiveSlot } from './views/extension-slot';
 
 /** The management API's effective set as the host's enablement source. Never suspends the app. */
 function useEnablementSource(): ExtensionEnablementSource {
@@ -306,6 +307,12 @@ export function ExtensionHostProvider(
   return (
     <ExtensionHostContextProvider host={host}>
       {props.children}
+      <div
+        class="pointer-events-none fixed inset-0 z-modal-overlay *:pointer-events-auto"
+        data-extension-overlay
+      >
+        <AdditiveSlot slot="app-overlay" props={{}} />
+      </div>
     </ExtensionHostContextProvider>
   );
 }

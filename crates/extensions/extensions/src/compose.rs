@@ -36,6 +36,7 @@ use crate::domain::authority::ports::{
 use crate::domain::models::{ErrorCode, InstallId, PackageId, ReleaseFacts, Settings, Version};
 use crate::domain::ports::{Activation, Catalog, Clock, PortError, ReleaseHost, SystemClock};
 use crate::domain::service::ExtensionLifecycle;
+use crate::domain::slot_holders::SlotClaim;
 use crate::inbound::agent_tools::ports::{ExtensionManagement, HostToolDecision};
 use crate::inbound::http::router::ExtensionRouterState;
 use crate::outbound::authority_pg::PgAuthority;
@@ -45,6 +46,7 @@ pub mod agent;
 pub mod catalog_loader;
 pub mod dispatch;
 pub mod http;
+pub mod maintenance;
 pub mod tool_gate;
 
 pub use catalog_loader::{CatalogLoadError, CatalogLoadOptions};
@@ -94,6 +96,11 @@ pub struct PackageCatalogMeta {
     pub declared_permissions: BTreeMap<Version, Vec<String>>,
     /// Direct dependency package ids per release version.
     pub dependencies: BTreeMap<Version, Vec<String>>,
+    /// `panel` contributions with `placement: rail` per release version, from its manifest.
+    /// A version without an entry counts 0.
+    pub rail_panels: BTreeMap<Version, u32>,
+    /// Exclusive places each release version claims, from its manifest.
+    pub slot_claims: BTreeMap<Version, Vec<SlotClaim>>,
 }
 
 /// The releases this build carries, with the verified index sequence they came from.
@@ -186,6 +193,25 @@ impl BuiltinCatalog {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// Rail panels `(package_id, version)` declares in its manifest, or 0 when unknown.
+    #[must_use]
+    pub fn rail_panels_of(&self, package_id: &PackageId, version: &Version) -> u32 {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.rail_panels.get(version))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Exclusive places `(package_id, version)` claims, or none when unknown.
+    #[must_use]
+    pub fn slot_claims_of(&self, package_id: &PackageId, version: &Version) -> &[SlotClaim] {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.slot_claims.get(version))
+            .map_or(&[], Vec::as_slice)
+    }
+
     /// Every bundled release.
     #[must_use]
     pub fn releases(&self) -> &[BundledRelease] {
@@ -244,6 +270,14 @@ impl Catalog for BuiltinCatalog {
                 release.facts.package_id == *package_id && release.facts.version == *version
             })
             .map(|release| release.facts.clone()))
+    }
+
+    async fn rail_panels(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Result<u32, PortError> {
+        Ok(self.rail_panels_of(package_id, version))
     }
 }
 

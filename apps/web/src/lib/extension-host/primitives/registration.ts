@@ -268,6 +268,10 @@ export function createRegistration(deps: RegistrationDeps): Registration {
         )
         .with({ kind: 'styleSlot' }, (c) => registerStyleSlot(record, c))
         .with({ kind: 'sidebarGroup' }, (c) => registerSidebarGroup(record, c))
+        .with({ kind: 'slot' }, (c) => register(record, 'slot', c))
+        .with({ kind: 'contentTransform' }, (c) =>
+          register(record, 'contentTransform', c)
+        )
         .exhaustive();
     }
   };

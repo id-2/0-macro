@@ -134,6 +134,10 @@ export default {
   },
   planRestartRequired: 'Rox must restart to finish',
   planNoRestart: 'No restart needed',
+  planTemporary: 'Enabled for {{minutes}} min, until {{until}}',
+  temporaryUntil: 'Until {{until}}',
+  temporaryUntilByAgent: 'Until {{until}}, enabled by an agent',
+  keepEnabled: 'Keep enabled',
   planDataKept:
     'Your documents, sessions and layout stay. Extension data is deleted only by a separate action.',
   planBlocked: 'This change cannot be applied: {{reason}}',

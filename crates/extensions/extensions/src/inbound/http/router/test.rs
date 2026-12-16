@@ -165,6 +165,8 @@ impl ExtensionLifecycle for FakeLifecycle {
                 install_id: Uuid::from_u128(99),
                 profile_id: *profile,
                 granted_capabilities: vec![],
+                expires_at: None,
+                enabled_by_agent: false,
             })
             .collect();
         Ok(EffectiveSet {
@@ -174,6 +176,7 @@ impl ExtensionLifecycle for FakeLifecycle {
                 profile_id: personal(),
             },
             packages,
+            slot_holders: std::collections::BTreeMap::new(),
         })
     }
     async fn profile_owner(&self, profile: Uuid) -> Result<Option<ProfileOwner>, PortError> {

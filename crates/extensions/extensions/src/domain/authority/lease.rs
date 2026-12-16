@@ -379,6 +379,13 @@ impl LeaseService {
         if install.removed || !proof.is_current(install.authority_epoch, now) {
             return Err(AuthorityError::PermissionDenied);
         }
+        // A temporary enable bounds the lease: none after it ran out, none that outlives it.
+        if install.expires_at.is_some_and(|at| at <= now) {
+            return Err(AuthorityError::PermissionDenied);
+        }
+        let expires_at = install
+            .expires_at
+            .map_or(now + request.lifetime, |at| at.min(now + request.lifetime));
 
         let mut instance_key = [0_u8; 32];
         rand::rng().fill_bytes(&mut instance_key);
@@ -404,7 +411,7 @@ impl LeaseService {
             state: LeaseState::Intent,
             stop_reason: None,
             cleanup: request.cleanup,
-            expires_at: now + request.lifetime,
+            expires_at,
             created_at: now,
         };
 

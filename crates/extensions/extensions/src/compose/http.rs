@@ -17,6 +17,7 @@ use crate::domain::authority::model::{
     PolicyEffect, TeamPolicy,
 };
 use crate::domain::authority::ports::{AuthorityStore, PlanReader};
+use crate::domain::slot_holders::slot_holders;
 use crate::domain::models::{
     self, Actor, ActorKind, Admission, Application as DomainApplication, ChangeKind as DomainKind,
     ConsentNeed, ErrorCode as DomainCode, InstallState, LifecycleError, OperationId, PackageId,
@@ -129,6 +130,7 @@ fn domain_change(change: Change) -> Result<models::Change, PortError> {
             .map_err(PortError::from)?,
         capabilities: change.capabilities,
         settings: change.settings,
+        ttl: change.ttl,
     })
 }
 
@@ -143,6 +145,7 @@ fn wire_change(change: &models::Change) -> Result<Change, PortError> {
             .map(|parts| parts.iter().map(|part| part.as_str().to_owned()).collect()),
         capabilities: change.capabilities.clone(),
         settings: change.settings.clone(),
+        ttl: change.ttl,
     })
 }
 
@@ -730,10 +733,14 @@ impl ExtensionLifecycle for HttpLifecycle {
 
         // Enabled live installs across the user's teams and selected personal profile, team installs first.
         let rows = sqlx::query!(
-            r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.team_id
+            r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.team_id,
+                      t.expires_at AS "expires_at?", (t.actor_kind = 'program') AS "by_program?"
                FROM extension_installs i
                JOIN extension_profiles p ON p.id = i.profile_id
+               LEFT JOIN extension_temporary_enables t
+                 ON t.install_id = i.id AND t.closed_at IS NULL AND t.armed_generation = i.generation
                WHERE i.removed_at IS NULL AND i.state = 'installed' AND i.enabled AND p.deleted_at IS NULL
+                 AND (t.expires_at IS NULL OR t.expires_at > now())
                  AND (p.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1)
                       OR p.id = $2)
                ORDER BY (p.team_id IS NOT NULL) DESC, i.created_at, i.id"#,
@@ -792,9 +799,17 @@ impl ExtensionLifecycle for HttpLifecycle {
                 install_id: row.id,
                 profile_id: row.profile_id,
                 granted_capabilities,
+                expires_at: row.expires_at,
+                enabled_by_agent: row.by_program.unwrap_or(false),
             });
         }
         packages.sort_by(|left, right| left.id.cmp(&right.id));
+        let catalog = self.platform.catalog();
+        let slot_holders = slot_holders(packages.iter().filter_map(|package| {
+            let id = PackageId::parse(&package.id).ok()?;
+            let version = Version::parse(&package.version).ok()?;
+            Some((package.id.as_str(), catalog.slot_claims_of(&id, &version)))
+        }));
         Ok(EffectiveSet {
             identity: EffectiveIdentity {
                 user_id: user.to_owned(),
@@ -802,6 +817,7 @@ impl ExtensionLifecycle for HttpLifecycle {
                 profile_id: selected_personal,
             },
             packages,
+            slot_holders,
         })
     }
 

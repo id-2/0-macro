@@ -851,6 +851,7 @@ pub fn base_world() -> Arc<World> {
             enabled: true,
             removed: false,
             authority_epoch: 1,
+            expires_at: None,
         });
         state.managers.push((ann(), P1));
         state.available = Capability::ALL

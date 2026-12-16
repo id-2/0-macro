@@ -1,5 +1,6 @@
-import { t } from '@app/lib/i18n';
 import { ListPropertyValue } from '@app/features/next-soup/soup-view/views/tasks/list-property-value';
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import { t } from '@app/lib/i18n';
 import { formatCallDuration } from '@block-call/utils';
 import { channelListName } from '@channel/group-chat-name';
 import { BotIcon } from '@channel/Message/BotIcon';
@@ -1193,10 +1194,20 @@ export function TaskCardLayout(props: InboxCardLayoutProps) {
       }
       title={text().title}
     >
-      <CardMarkdownLine text={text().content} />
-      <PropertyPills
-        entityId={props.item.entity.id}
-        properties={getInboxTaskProperties(props.item.entity)}
+      <ExclusiveSlot
+        slot="task-card"
+        props={{
+          target: { type: 'task', id: props.item.entity.id, title: '' },
+        }}
+        builtin={() => (
+          <>
+            <CardMarkdownLine text={text().content} />
+            <PropertyPills
+              entityId={props.item.entity.id}
+              properties={getInboxTaskProperties(props.item.entity)}
+            />
+          </>
+        )}
       />
     </BaseCard>
   );

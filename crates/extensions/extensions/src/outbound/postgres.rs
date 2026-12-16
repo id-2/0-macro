@@ -17,9 +17,10 @@ use crate::domain::models::{
     InstallState, Operation, OperationId, OperationPhase, PackageId, PartId, Plan, PortError,
     Profile, ProfileId, ProfileOwner, RestartScope, Settings, TeamId, UserId, Version,
 };
-use crate::domain::ports::LifecycleStore;
+use crate::domain::ports::{LifecycleStore, TemporaryEnable};
 
 mod authority_ports;
+mod temporary;
 #[cfg(test)]
 mod test;
 
@@ -1041,5 +1042,44 @@ impl LifecycleStore for PgLifecycleStore {
         .into_iter()
         .map(Operation::try_from)
         .collect()
+    }
+
+    async fn open_temporary(
+        &self,
+        tx: &mut PgTx,
+        install_id: InstallId,
+    ) -> Result<Option<TemporaryEnable>, PortError> {
+        temporary::open(tx, install_id).await
+    }
+
+    async fn arm_temporary(&self, tx: &mut PgTx, row: &TemporaryEnable) -> Result<(), PortError> {
+        temporary::arm(tx, row).await
+    }
+
+    async fn close_temporary(
+        &self,
+        tx: &mut PgTx,
+        id: Uuid,
+        at: DateTime<Utc>,
+    ) -> Result<(), PortError> {
+        temporary::close(tx, id, at).await
+    }
+
+    async fn due_temporary(
+        &self,
+        tx: &mut PgTx,
+        now: DateTime<Utc>,
+        limit: u32,
+    ) -> Result<Vec<TemporaryEnable>, PortError> {
+        temporary::due(tx, now, limit).await
+    }
+
+    async fn claim_temporary(
+        &self,
+        tx: &mut PgTx,
+        id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<Option<TemporaryEnable>, PortError> {
+        temporary::claim(tx, id, now).await
     }
 }

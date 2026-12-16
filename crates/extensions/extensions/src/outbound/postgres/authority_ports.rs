@@ -35,6 +35,7 @@ struct InstallRead {
     enabled: bool,
     removed: bool,
     authority_epoch: i64,
+    expires_at: Option<DateTime<Utc>>,
 }
 
 impl TryFrom<InstallRead> for InstallView {
@@ -56,6 +57,7 @@ impl TryFrom<InstallRead> for InstallView {
             enabled: row.enabled,
             removed: row.removed,
             authority_epoch: row.authority_epoch,
+            expires_at: row.expires_at,
         })
     }
 }
@@ -72,7 +74,10 @@ impl EffectiveInstalls for PgLifecycleStore {
         let row = sqlx::query_as!(
             InstallRead,
             r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.user_id AS owner_user,
-                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch
+                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch,
+                      (SELECT t.expires_at FROM extension_temporary_enables t
+                       WHERE t.install_id = i.id AND t.closed_at IS NULL
+                         AND t.armed_generation = i.generation) AS expires_at
                FROM extension_installs i
                JOIN extension_profiles p ON p.id = i.profile_id
                WHERE i.package_id = $2 AND i.removed_at IS NULL AND p.deleted_at IS NULL
@@ -96,7 +101,10 @@ impl EffectiveInstalls for PgLifecycleStore {
         let row = sqlx::query_as!(
             InstallRead,
             r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.user_id AS owner_user,
-                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch
+                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch,
+                      (SELECT t.expires_at FROM extension_temporary_enables t
+                       WHERE t.install_id = i.id AND t.closed_at IS NULL
+                         AND t.armed_generation = i.generation) AS expires_at
                FROM extension_installs i
                JOIN extension_profiles p ON p.id = i.profile_id
                WHERE i.id = $1"#,

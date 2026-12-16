@@ -540,6 +540,8 @@ fn the_schema_rejects_unknown_members_and_names_the_kinds() {
         "beforeToolCallAdvisor",
         "styleSlot",
         "sidebarGroup",
+        "slot",
+        "contentTransform",
     ] {
         assert!(
             text.contains(&format!("\"const\":\"{kind}\"")),
@@ -794,4 +796,152 @@ fn two_dot_package_ids_validate() {
     }
     assert!(PackageId::parse("rox.a.b.c").is_err());
     assert!(PackageId::parse("rox").is_err());
+}
+
+/// A web package with the given contributions and required permissions.
+fn surface_manifest(contributions: Value, permissions: &[&str]) -> Value {
+    json!({
+        "manifestVersion": "0.2",
+        "id": "rox.surface-sample",
+        "publisher": { "id": "rox", "name": "Rox" },
+        "version": "0.2.0",
+        "display": {
+            "nameKey": "card_name",
+            "summaryKey": "card_summary",
+            "descriptionKey": "card_description"
+        },
+        "compatibility": {
+            "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+            "sdk": { "min": "0.2.0", "below": "0.3.0" }
+        },
+        "platforms": ["web"],
+        "locales": { "namespace": "extSurfaceSample", "supported": ["en", "ru"] },
+        "execution": { "kind": "bundled", "web": true, "server": false },
+        "contributions": contributions,
+        "permissions": permissions
+            .iter()
+            .map(|capability| json!({
+                "capability": capability,
+                "reasonKey": "perm_reason",
+                "optional": *capability == "messages.read"
+            }))
+            .collect::<Vec<_>>(),
+        "license": "MIT",
+        "source": { "kind": "original" }
+    })
+}
+
+fn surface_codes(contribution: Value, permissions: &[&str]) -> Vec<ProblemCode> {
+    codes_with(&surface_manifest(json!([contribution]), permissions), &[])
+}
+
+#[test]
+fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
+    let code_block = json!({
+        "kind": "slot", "id": "sql-block", "titleKey": "slot_title",
+        "slot": "chat-code-block", "mode": "exclusive", "qualifiers": ["sql"],
+        "handler": "sqlBlock"
+    });
+    assert_eq!(surface_codes(code_block.clone(), &["messages.read"]), vec![]);
+
+    // The place fixes the mode.
+    let mut additive = code_block.clone();
+    additive["mode"] = json!("additive");
+    assert_eq!(
+        surface_codes(additive, &["messages.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+
+    // A slot without the capabilities of its props is refused.
+    assert_eq!(
+        surface_codes(code_block, &[]),
+        vec![ProblemCode::ToolRequiresUndeclared]
+    );
+
+    // An object slot reads its object types.
+    let badge = json!({
+        "kind": "slot", "id": "row-badge", "titleKey": "slot_title",
+        "slot": "entity-row-badge", "mode": "additive", "objectTypes": ["task"],
+        "handler": "rowBadge"
+    });
+    assert_eq!(surface_codes(badge.clone(), &["tasks.read"]), vec![]);
+    assert_eq!(
+        surface_codes(badge.clone(), &["documents.read"]),
+        vec![ProblemCode::ToolRequiresUndeclared]
+    );
+    let mut untyped = badge;
+    untyped.as_object_mut().unwrap().remove("objectTypes");
+    assert_eq!(surface_codes(untyped, &[]), vec![ProblemCode::SchemaInvalid]);
+
+    // An overlay reads no host data; it takes no qualifiers.
+    let overlay = json!({
+        "kind": "slot", "id": "overlay", "titleKey": "slot_title",
+        "slot": "app-overlay", "mode": "additive", "handler": "overlay"
+    });
+    assert_eq!(surface_codes(overlay.clone(), &[]), vec![]);
+    let mut qualified = overlay;
+    qualified["qualifiers"] = json!(["sql"]);
+    assert_eq!(surface_codes(qualified, &[]), vec![ProblemCode::SchemaInvalid]);
+}
+
+#[test]
+fn every_slot_place_has_a_wire_name_and_a_mode() {
+    for slot in SlotId::ALL {
+        let wire = serde_json::to_value(slot).unwrap();
+        assert_eq!(wire, json!(slot.as_str()));
+        let exclusive = slot.mode() == SlotMode::Exclusive;
+        assert_eq!(
+            exclusive,
+            matches!(
+                slot,
+                SlotId::ChatCodeBlock | SlotId::DocumentPreview | SlotId::TaskCard
+            )
+        );
+    }
+    for target in TransformTarget::ALL {
+        assert_eq!(serde_json::to_value(target).unwrap(), json!(target.as_str()));
+    }
+    assert_eq!(holder_key(SlotId::ChatCodeBlock, Some("sql")), "chat-code-block:sql");
+    assert_eq!(holder_key(SlotId::TaskCard, None), "task-card");
+}
+
+#[test]
+fn a_content_transform_names_only_fields_of_its_target() {
+    let transform = json!({
+        "kind": "contentTransform", "id": "hide-done", "titleKey": "transform_title",
+        "target": "task-list",
+        "ops": [
+            { "op": "hideWhere", "when": { "field": "status", "values": ["done"] } },
+            { "op": "badgeWhere", "when": { "field": "priority", "values": ["high"] }, "labelKey": "badge_hot" },
+            { "op": "relabel", "when": { "field": "status", "values": ["todo"] }, "labelKey": "label_next" },
+            { "op": "sortBy", "field": "dueDate", "descending": true },
+            { "op": "groupBy", "field": "projectId" }
+        ]
+    });
+    assert_eq!(surface_codes(transform.clone(), &["tasks.read"]), vec![]);
+    assert_eq!(
+        surface_codes(transform.clone(), &[]),
+        vec![ProblemCode::ToolRequiresUndeclared]
+    );
+
+    let mut unknown_field = transform.clone();
+    unknown_field["ops"][0]["when"]["field"] = json!("secretNotes");
+    assert_eq!(
+        surface_codes(unknown_field, &["tasks.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+
+    let mut unknown_op = transform.clone();
+    unknown_op["ops"][0]["op"] = json!("runScript");
+    assert_eq!(
+        surface_codes(unknown_op, &["tasks.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+
+    let mut empty = transform;
+    empty["ops"] = json!([]);
+    assert_eq!(
+        surface_codes(empty, &["tasks.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 }

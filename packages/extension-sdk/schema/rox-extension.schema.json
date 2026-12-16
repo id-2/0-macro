@@ -1061,6 +1061,136 @@
             "handler"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A component (`handler`) or a view (`view`) in a closed place of the\nhost UI. An exclusive place has one holder the service picks; the\nbuilt-in view shows when it fails.",
+          "properties": {
+            "handler": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HandlerName"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "slot",
+              "type": "string"
+            },
+            "mode": {
+              "$ref": "#/$defs/SlotMode",
+              "description": "Repeats the mode the place fixes."
+            },
+            "objectTypes": {
+              "description": "Required for object places: the objects it shows for.",
+              "items": {
+                "$ref": "#/$defs/ObjectType"
+              },
+              "type": "array"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "qualifiers": {
+              "description": "Narrows `chat-code-block` to languages and `document-preview` to\ndocument types. Empty holds every one.",
+              "items": {
+                "$ref": "#/$defs/LocalId"
+              },
+              "type": "array"
+            },
+            "slot": {
+              "$ref": "#/$defs/SlotId"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "view": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/View"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "slot",
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declarative operations over a host list. The host interprets them; no\npackage code runs.",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "contentTransform",
+              "type": "string"
+            },
+            "ops": {
+              "items": {
+                "$ref": "#/$defs/TransformOp"
+              },
+              "type": "array"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "target": {
+              "$ref": "#/$defs/TransformTarget"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "target",
+            "ops"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2132,6 +2262,26 @@
       },
       "type": "object"
     },
+    "FieldMatch": {
+      "additionalProperties": false,
+      "description": "Items whose field holds one of the values. Values compare as strings.",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "field",
+        "values"
+      ],
+      "type": "object"
+    },
     "FirstRun": {
       "additionalProperties": false,
       "description": "The first thing to try: exactly one of a command or a panel of this package.",
@@ -3103,6 +3253,81 @@
       ],
       "type": "string"
     },
+    "SlotId": {
+      "description": "A place in the host UI a `slot` contribution fills.",
+      "oneOf": [
+        {
+          "const": "object-header-badge",
+          "description": "A badge beside an object's title in its header.",
+          "type": "string"
+        },
+        {
+          "const": "entity-row-badge",
+          "description": "A badge at the end of an object's row in a list.",
+          "type": "string"
+        },
+        {
+          "const": "pane-header-action",
+          "description": "A button in the header of a split pane.",
+          "type": "string"
+        },
+        {
+          "const": "pane-inspector-section",
+          "description": "A section in the inspector of a split pane.",
+          "type": "string"
+        },
+        {
+          "const": "chat-message-footer",
+          "description": "A row under an agent message.",
+          "type": "string"
+        },
+        {
+          "const": "composer-accessory",
+          "description": "A control beside the composer's input.",
+          "type": "string"
+        },
+        {
+          "const": "status-bar-item",
+          "description": "An item in the status bar.",
+          "type": "string"
+        },
+        {
+          "const": "app-overlay",
+          "description": "A floating panel above the window. No shipped package turns it on by default.",
+          "type": "string"
+        },
+        {
+          "const": "chat-code-block",
+          "description": "The renderer of a fenced code block in a message, per language.",
+          "type": "string"
+        },
+        {
+          "const": "document-preview",
+          "description": "The preview of a document, per document type.",
+          "type": "string"
+        },
+        {
+          "const": "task-card",
+          "description": "The card of a task.",
+          "type": "string"
+        }
+      ]
+    },
+    "SlotMode": {
+      "description": "Whether many packages fill a place side by side or one holds it.",
+      "oneOf": [
+        {
+          "const": "additive",
+          "description": "Every enabled contribution shows, in key order.",
+          "type": "string"
+        },
+        {
+          "const": "exclusive",
+          "description": "One holder replaces the built-in view; the built-in view stays the fallback.",
+          "type": "string"
+        }
+      ]
+    },
     "Source": {
       "additionalProperties": false,
       "description": "Where the code comes from.",
@@ -3275,6 +3500,132 @@
         }
       },
       "type": "object"
+    },
+    "TransformOp": {
+      "description": "One declarative operation of a `contentTransform`. The host interprets it;\nno package code runs.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Hide matching items. The list shows how many and offers to show them.",
+          "properties": {
+            "op": {
+              "const": "hideWhere",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/FieldMatch"
+            }
+          },
+          "required": [
+            "op",
+            "when"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Add a badge to matching items.",
+          "properties": {
+            "labelKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "op": {
+              "const": "badgeWhere",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/FieldMatch"
+            }
+          },
+          "required": [
+            "op",
+            "when",
+            "labelKey"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Show another label on matching items.",
+          "properties": {
+            "labelKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "op": {
+              "const": "relabel",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/FieldMatch"
+            }
+          },
+          "required": [
+            "op",
+            "when",
+            "labelKey"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Order the items by a field.",
+          "properties": {
+            "descending": {
+              "type": "boolean"
+            },
+            "field": {
+              "type": "string"
+            },
+            "op": {
+              "const": "sortBy",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Group the items by a field.",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "op": {
+              "const": "groupBy",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "field"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TransformTarget": {
+      "description": "A list whose display a `contentTransform` changes.",
+      "oneOf": [
+        {
+          "const": "task-list",
+          "description": "Task lists.",
+          "type": "string"
+        },
+        {
+          "const": "conversation-list",
+          "description": "The conversation list of the sidebar.",
+          "type": "string"
+        },
+        {
+          "const": "message-list",
+          "description": "The messages of a conversation.",
+          "type": "string"
+        }
+      ]
     },
     "Upstream": {
       "additionalProperties": false,

@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::models::{
-    Change, ChangeKind, Consequence, ErrorCode, Install, InstallState, PartId, PlannedStep,
-    ReleaseFacts, Version,
+    Change, ChangeKind, Consequence, ErrorCode, Install, InstallState, MAX_TEMPORARY_ENABLE_SECS,
+    PartId, PlannedStep, ReleaseFacts, Version,
 };
 
 #[cfg(test)]
@@ -59,7 +59,10 @@ pub fn check_fields(change: &Change) -> Result<(), ErrorCode> {
     let version_ok =
         change.version.is_none() || matches!(change.kind, ChangeKind::Install | ChangeKind::Update);
     let parts_nonempty = change.parts.as_ref().is_none_or(|parts| !parts.is_empty());
-    if parts_ok && settings_ok && capabilities_ok && version_ok && parts_nonempty {
+    let ttl_ok = change.ttl.is_none_or(|ttl| {
+        change.kind == ChangeKind::Enable && (1..=MAX_TEMPORARY_ENABLE_SECS).contains(&ttl)
+    });
+    if parts_ok && settings_ok && capabilities_ok && version_ok && parts_nonempty && ttl_ok {
         Ok(())
     } else {
         Err(ErrorCode::InvalidInput)

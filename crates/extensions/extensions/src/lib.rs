@@ -26,6 +26,7 @@ pub mod domain {
     pub mod ports;
     pub mod secrets;
     pub mod service;
+    pub mod slot_holders;
 }
 
 /// Adapters called by other crates: agent tools and the HTTP API.

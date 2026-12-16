@@ -761,7 +761,13 @@ pub struct Change {
     pub capabilities: Option<Vec<String>>,
     /// New settings for `configure`.
     pub settings: Option<serde_json::Value>,
+    /// Seconds an `enable` lasts before it turns back; at most [`MAX_TEMPORARY_ENABLE_SECS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<u32>,
 }
+
+/// Ceiling of [`Change::ttl`]: one hour, the lease ceiling.
+pub const MAX_TEMPORARY_ENABLE_SECS: u32 = 3600;
 
 closed_enum!(
     /// Consequence codes shown in the plan (contract 6.5 `removalConsequences`).
@@ -1175,6 +1181,8 @@ closed_enum!(
         ProfileCreate => "profile_create",
         /// Package data of `(profile_id, package_id)` deleted.
         DeleteData => "delete_data",
+        /// A temporary enable ran out and turned back.
+        Expire => "expire",
     }
 );
 
