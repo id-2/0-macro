@@ -189,6 +189,16 @@ async fn serve() -> anyhow::Result<()> {
     )?;
     let firework_key = FireworkApiKey::new()?;
     let run_limits = solver_runs::RunLimits::default();
+    // The bench's agent refuses on the OpenAI and Gemini routes, as deployed,
+    // while one of its bots has an open sponsored scheduled run.
+    let sponsored = crate::anthropic_gateway::brain::SponsoredBrains {
+        runs: Arc::new(scheduled_action_outbound::PgSponsoredRuns::new(
+            pool.clone(),
+        )),
+        bots: Arc::new(crate::anthropic_gateway::brain::PgAgentBots::new(
+            pool.clone(),
+        )),
+    };
     let runs = Arc::new(solver_runs::pg::PgSolverRuns::new(pool, run_limits));
     let captcha = captcha_gateway::CaptchaGateway::new(
         access.clone(),
@@ -220,7 +230,10 @@ async fn serve() -> anyhow::Result<()> {
                         brain_gateway_outbound::openai::OPENAI_API_URL,
                         key,
                     )?,
-                    crate::brain_gateways::AccessCallers(access.clone()),
+                    crate::brain_gateways::AccessCallers {
+                        access: access.clone(),
+                        sponsored: sponsored.clone(),
+                    },
                     Arc::new(brain_gateway_core::ports::NoScreenNotices),
                     recorder.clone(),
                     Arc::new(brain_gateway_core::ports::NoWakeStamps),
@@ -257,7 +270,10 @@ async fn serve() -> anyhow::Result<()> {
                         key,
                         gemini_4_key.map(|key| (gemini_4_host.as_str(), key)),
                     )?,
-                    crate::brain_gateways::AccessCallers(access.clone()),
+                    crate::brain_gateways::AccessCallers {
+                        access: access.clone(),
+                        sponsored: sponsored.clone(),
+                    },
                     Arc::new(brain_gateway_core::ports::NoScreenNotices),
                     recorder.clone(),
                     Arc::new(brain_gateway_core::ports::NoWakeStamps),

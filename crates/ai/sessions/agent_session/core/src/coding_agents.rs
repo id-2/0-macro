@@ -279,6 +279,7 @@ impl<Directory: CodingAgentDirectory, Sessions: RoutineSessions, Updates: Coding
                     // takes its context from there.
                     context: None,
                     withhold_content: false,
+                    sponsorship_binding: None,
                 })
                 .await
                 .map_err(failed)?;

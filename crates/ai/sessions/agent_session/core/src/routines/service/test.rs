@@ -10,6 +10,7 @@ use crate::ports::{
 use crate::service::AgentSessionServiceImpl;
 use crate::testing::{InMemoryAgentSessionRepo, test_agent_session};
 use agent_fold_core::service::FoldedMessageService;
+use agent_runtime_protocol_core::action::SponsorshipBindingToken;
 use agent_runtime_protocol_core::schema::v0::ToRuntimeMessage;
 use bots_core::models::BotId;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -111,6 +112,11 @@ struct Controls {
     events: Arc<Mutex<Vec<ControlEvent>>>,
     fail: Arc<Mutex<bool>>,
     queued: Arc<Mutex<Vec<QueuedControl>>>,
+    /// Accept every control into the durable queue rather than sending it.
+    queue: Arc<Mutex<bool>>,
+    /// Refuse every control as a sponsored prompt the store would queue.
+    refuse_sponsored: Arc<Mutex<bool>>,
+    removed: Arc<Mutex<Vec<(AgentActionId, Option<RoxUserIdStr<'static>>)>>>,
 }
 
 impl AgentSessionNotificationRecipient for Controls {
@@ -124,9 +130,16 @@ impl AgentSessionNotificationRecipient for Controls {
         if *self.fail.lock().unwrap() {
             return Err(AgentSessionError::RuntimeUnavailable("ambiguous failure"));
         }
+        if *self.refuse_sponsored.lock().unwrap() {
+            return Err(AgentSessionError::Unknown(SponsoredQueueRefused.into()));
+        }
         Ok(AcceptedControl {
             action_id,
-            disposition: ControlDisposition::Sent,
+            disposition: if *self.queue.lock().unwrap() {
+                ControlDisposition::Queued
+            } else {
+                ControlDisposition::Sent
+            },
         })
     }
     async fn queued_controls(&self, _: AgentSessionId) -> SessionResult<Vec<QueuedControl>> {
@@ -158,10 +171,11 @@ impl AgentSessionNotificationRecipient for Controls {
     async fn remove_queued_control(
         &self,
         _: AgentSessionId,
-        _: AgentActionId,
-        _: Option<RoxUserIdStr<'static>>,
+        action_id: AgentActionId,
+        actor: Option<RoxUserIdStr<'static>>,
     ) -> SessionResult<()> {
-        panic!("not a routine capability")
+        self.removed.lock().unwrap().push((action_id, actor));
+        Ok(())
     }
     async fn steer_queued_control(
         &self,
@@ -488,6 +502,7 @@ async fn every_subsequent_operation_checks_owner_and_persona_before_controls_or_
                     prompt: "task".into(),
                     context: None,
                     withhold_content: false,
+                    sponsorship_binding: None,
                 })
                 .await
                 .unwrap_err(),
@@ -509,6 +524,7 @@ async fn prompt_and_cancel_only_emit_attributed_prompt_and_stop_controls() {
             prompt: "routine guidance and task".into(),
             context: None,
             withhold_content: false,
+            sponsorship_binding: None,
         })
         .await
         .unwrap();
@@ -537,6 +553,7 @@ async fn a_prompt_that_withholds_content_sends_an_action_that_says_so() {
             prompt: "draft from the mail".into(),
             context: None,
             withhold_content: true,
+            sponsorship_binding: None,
         })
         .await
         .unwrap();
@@ -546,6 +563,90 @@ async fn a_prompt_that_withholds_content_sends_an_action_that_says_so() {
         AgentAction::Prompt(prompt)
             if prompt.withhold_content && prompt.prompt == "draft from the mail"
     ));
+}
+
+const BINDING: &str = "v1.run.bot.0.signature";
+
+fn sponsored_prompt(action: RoutineSessionAction) -> PromptRoutineSession {
+    PromptRoutineSession {
+        action,
+        prompt: "sponsored step".into(),
+        context: None,
+        withhold_content: false,
+        sponsorship_binding: Some(SponsorshipBindingToken::new(BINDING)),
+    }
+}
+
+/// A sponsored step's binding rides its prompt action to the runtime, in
+/// memory only: the action's serialized form never holds it.
+#[tokio::test]
+async fn a_sponsored_prompt_hands_its_binding_to_the_runtime_action() {
+    let fx = Fixture::new(true);
+    let accepted = fx.service.prompt(sponsored_prompt(fx.action())).await.unwrap();
+    assert!(!accepted.queued);
+    let events = fx.controls.events.lock().unwrap();
+    let AgentAction::Prompt(prompt) = &events[0].action else {
+        panic!("a routine step sends a prompt");
+    };
+    assert_eq!(
+        prompt.sponsorship_binding().map(SponsorshipBindingToken::expose_secret),
+        Some(BINDING)
+    );
+    assert!(!serde_json::to_string(&events[0].action).unwrap().contains(BINDING));
+    assert!(fx.controls.removed.lock().unwrap().is_empty());
+}
+
+/// A sponsored step accepted into the durable queue would dispatch later
+/// without its binding: it is taken back and refused, never reported queued.
+#[tokio::test]
+async fn a_queued_sponsored_prompt_is_withdrawn_and_refused() {
+    let fx = Fixture::new(true);
+    *fx.controls.queue.lock().unwrap() = true;
+    let action = fx.action();
+    assert_eq!(
+        fx.service
+            .prompt(sponsored_prompt(action.clone()))
+            .await
+            .unwrap_err(),
+        RoutineSessionError::SponsoredQueueRefused
+    );
+    assert_eq!(
+        *fx.controls.removed.lock().unwrap(),
+        [(action.action_id, Some(action.owner))]
+    );
+}
+
+/// An ordinary step may still wait in the queue: only sponsored steps are
+/// refused there.
+#[tokio::test]
+async fn an_ordinary_prompt_may_still_be_queued() {
+    let fx = Fixture::new(true);
+    *fx.controls.queue.lock().unwrap() = true;
+    let accepted = fx
+        .service
+        .prompt(PromptRoutineSession {
+            sponsorship_binding: None,
+            ..sponsored_prompt(fx.action())
+        })
+        .await
+        .unwrap();
+    assert!(accepted.queued);
+    assert!(fx.controls.removed.lock().unwrap().is_empty());
+}
+
+/// The control path's own refusal of a sponsored prompt it would have
+/// queued is reported as that refusal, not as an uncertain delivery.
+#[tokio::test]
+async fn a_sponsored_prompt_the_control_path_refuses_to_queue_is_refused() {
+    let fx = Fixture::new(true);
+    *fx.controls.refuse_sponsored.lock().unwrap() = true;
+    assert_eq!(
+        fx.service
+            .prompt(sponsored_prompt(fx.action()))
+            .await
+            .unwrap_err(),
+        RoutineSessionError::SponsoredQueueRefused
+    );
 }
 
 #[tokio::test]
@@ -559,6 +660,7 @@ async fn ambiguous_prompt_failure_is_not_replayed() {
                 prompt: "task".into(),
                 context: None,
                 withhold_content: false,
+                sponsorship_binding: None,
             })
             .await
             .unwrap_err(),
@@ -605,6 +707,7 @@ async fn refuses_known_prompt_replays_even_after_completion() {
                 prompt: "retry".into(),
                 context: None,
                 withhold_content: false,
+                sponsorship_binding: None,
             })
             .await
             .unwrap_err(),
@@ -630,6 +733,7 @@ async fn queued_prompt_prevents_second_submission() {
                 prompt: "retry".into(),
                 context: None,
                 withhold_content: false,
+                sponsorship_binding: None,
             })
             .await
             .unwrap_err(),
@@ -921,6 +1025,7 @@ async fn a_routine_step_prompts_as_a_program() {
             prompt: "approve the review".into(),
             context: None,
             withhold_content: false,
+            sponsorship_binding: None,
         })
         .await
         .unwrap();

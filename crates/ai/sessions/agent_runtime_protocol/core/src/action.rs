@@ -3,7 +3,7 @@
 //! An action can be accepted and queued before there is any way to express it
 //! as ACP, since that needs the [`SessionId`] the handshake produces.
 
-use std::collections::BTreeMap;
+use std::{borrow::Cow, collections::BTreeMap, fmt};
 
 use agent_client_protocol::schema::v1::{
     CancelNotification, ClientRequest, ContentBlock, CreateElicitationResponse,
@@ -11,9 +11,10 @@ use agent_client_protocol::schema::v1::{
     PromptRequest, RequestId, RequestPermissionOutcome, RequestPermissionResponse, ResourceLink,
     SelectedPermissionOutcome, SessionId, SetSessionConfigOptionRequest,
 };
-use agent_client_protocol::{JsonRpcMessage, RawJsonRpcMessage};
+use agent_client_protocol::{JsonRpcMessage, RawJsonRpcMessage, RawJsonRpcParams};
 use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize as _;
 
 use crate::schema::v0::{AcpMessage, ToRuntimeMessage};
 
@@ -37,6 +38,89 @@ pub fn withholds_content(meta: Option<&serde_json::Map<String, serde_json::Value
     meta.and_then(|meta| meta.get(WITHHOLD_CONTENT_META))
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false)
+}
+
+/// The `session/prompt` `_meta` key carrying a sponsored routine step's
+/// [`SponsorshipBindingToken`]. The runtime sends it back as the brain
+/// gateway's sponsorship binding header for that wake only.
+pub const SPONSORSHIP_BINDING_META: &str = "macro/sponsorshipBinding";
+
+/// A short-lived signed binding of one sponsored routine run to its payer.
+///
+/// Ephemeral by construction: no `Serialize`, `Deserialize` or `Display`,
+/// redacted in `Debug`, wiped on drop. It reaches the runtime only inside the
+/// `session/prompt` frame's `_meta` ([`SPONSORSHIP_BINDING_META`]), and that
+/// key is stripped from every recorded copy of the frame
+/// ([`without_sponsorship_binding`]).
+#[derive(Clone, PartialEq, Eq)]
+pub struct SponsorshipBindingToken(String);
+
+impl SponsorshipBindingToken {
+    /// Wrap a minted binding.
+    #[must_use]
+    pub fn new(token: impl Into<String>) -> Self {
+        Self(token.into())
+    }
+
+    /// The binding as minted, for the one frame that carries it.
+    #[must_use]
+    pub fn expose_secret(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Drop for SponsorshipBindingToken {
+    fn drop(&mut self) {
+        self.0.zeroize();
+    }
+}
+
+impl fmt::Debug for SponsorshipBindingToken {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("SponsorshipBindingToken([REDACTED])")
+    }
+}
+
+/// A prompt carrying a [`SponsorshipBindingToken`] would have to wait in a
+/// durable queue or leave this process, where the binding cannot follow it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("a sponsored prompt cannot wait in a queue or move to another replica")]
+pub struct SponsoredQueueRefused;
+
+/// `message` as it may be recorded: a `session/prompt` frame without its
+/// [`SPONSORSHIP_BINDING_META`]. Borrowed unchanged when it carries none.
+#[must_use]
+pub fn without_sponsorship_binding(message: &ToRuntimeMessage) -> Cow<'_, ToRuntimeMessage> {
+    let ToRuntimeMessage::Acp(AcpMessage(RawJsonRpcMessage::Request(request))) = message else {
+        return Cow::Borrowed(message);
+    };
+    let carries = matches!(
+        &request.params,
+        Some(RawJsonRpcParams::Object(params))
+            if params
+                .get("_meta")
+                .and_then(serde_json::Value::as_object)
+                .is_some_and(|meta| meta.contains_key(SPONSORSHIP_BINDING_META))
+    );
+    if !carries {
+        return Cow::Borrowed(message);
+    }
+    let mut request = request.clone();
+    if let Some(RawJsonRpcParams::Object(params)) = &mut request.params {
+        let emptied = params
+            .get_mut("_meta")
+            .and_then(serde_json::Value::as_object_mut)
+            .is_some_and(|meta| {
+                meta.remove(SPONSORSHIP_BINDING_META);
+                meta.is_empty()
+            });
+        if emptied {
+            params.remove("_meta");
+        }
+    }
+    Cow::Owned(ToRuntimeMessage::Acp(AcpMessage(RawJsonRpcMessage::Request(
+        request,
+    ))))
 }
 
 /// Identifies one accepted [`AgentAction`] end to end: returned by the
@@ -210,9 +294,27 @@ pub struct AgentPromptAction {
     /// Raw user text used for a visible session name when `prompt` is enriched.
     #[serde(skip)]
     name_source: Option<String>,
+    /// A sponsored routine step's payer binding. Never serialized: a queued
+    /// or forwarded copy of this prompt carries none, so it reaches the
+    /// runtime only from the process that accepted it.
+    #[cfg_attr(feature = "utoipa", schema(ignore))]
+    #[serde(skip)]
+    sponsorship_binding: Option<SponsorshipBindingToken>,
 }
 
 impl AgentPromptAction {
+    /// Bind this prompt's turn to a sponsored routine run. Set only by the
+    /// routine scheduler's session path.
+    pub fn set_sponsorship_binding(&mut self, binding: Option<SponsorshipBindingToken>) {
+        self.sponsorship_binding = binding;
+    }
+
+    /// The sponsored routine run this prompt's turn is bound to, if any.
+    #[must_use]
+    pub fn sponsorship_binding(&self) -> Option<&SponsorshipBindingToken> {
+        self.sponsorship_binding.as_ref()
+    }
+
     /// Keep the un-enriched user text for visible session naming.
     pub fn set_name_source(&mut self, source: impl Into<String>) {
         self.name_source = Some(source.into());
@@ -492,7 +594,18 @@ impl AgentAction {
             notifications: None,
             withhold_content: false,
             name_source: None,
+            sponsorship_binding: None,
         })
+    }
+
+    /// The sponsored routine run a prompt is bound to; `None` for every
+    /// other action.
+    #[must_use]
+    pub fn sponsorship_binding(&self) -> Option<&SponsorshipBindingToken> {
+        match self {
+            Self::Prompt(prompt) => prompt.sponsorship_binding(),
+            _ => None,
+        }
     }
 
     /// Start a system turn from a leased batch of events.
@@ -629,6 +742,10 @@ impl AgentAction {
                 }
                 if action.withhold_content {
                     params["_meta"][WITHHOLD_CONTENT_META] = serde_json::Value::Bool(true);
+                }
+                if let Some(binding) = &action.sponsorship_binding {
+                    params["_meta"][SPONSORSHIP_BINDING_META] =
+                        serde_json::Value::String(binding.expose_secret().to_owned());
                 }
                 if let Some(turn) = AgentActionId::from_request_id(&request_id) {
                     let context = serde_json::json!({

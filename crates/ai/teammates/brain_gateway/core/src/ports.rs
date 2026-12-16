@@ -34,6 +34,10 @@ pub enum CallerRefusal {
         /// How long the brain should wait.
         retry_after: Duration,
     },
+    /// The call carries a sponsorship binding, or its agent has an open
+    /// sponsored scheduled run: this route cannot bill the schedule's payer,
+    /// and never bills the agent's creator instead.
+    SponsorshipRefused,
 }
 
 /// Checks the agent behind a bearer key: the key, the agent teammates
@@ -41,9 +45,12 @@ pub enum CallerRefusal {
 /// drives its computer.
 pub trait BrainCallers: Send + Sync + 'static {
     /// The agent `key` belongs to, if it may call its brain now.
+    /// `sponsorship_binding` is the call's sponsorship binding header, a
+    /// credential: never logged, traced or forwarded.
     fn authorize(
         &self,
         key: &str,
+        sponsorship_binding: Option<&str>,
     ) -> impl Future<Output = Result<BrainCaller, CallerRefusal>> + Send;
 }
 

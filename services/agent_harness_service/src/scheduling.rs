@@ -65,6 +65,7 @@ use scheduled_action_outbound::pg_payer_resolver::PgPayerResolver;
 use scheduled_action_outbound::pg_routine_template_repo::PgRoutineTemplateRepo;
 use scheduled_action_outbound::pg_routine_usage::PgRoutineUsage;
 use scheduled_action_outbound::pg_scheduled_action_repo::PgScheduledActionRepo;
+use scheduled_action_outbound::pg_sponsored_runs::PgSponsoredRuns;
 use scheduled_action_outbound::pg_sponsorship_repo::PgSponsorshipRepo;
 use scheduled_action_outbound::pg_suggestion_repo::PgSuggestionRepo as PgRoutineSuggestionRepo;
 use scheduled_action_outbound::routine_plans::EntitlementRoutinePlans;
@@ -511,6 +512,7 @@ where
                 prompt: prompt.to_owned(),
                 context: None,
                 withhold_content: false,
+                sponsorship_binding: None,
             })
             .await
         {
@@ -735,6 +737,11 @@ pub struct SchedulingRuntime {
     pub router: Router,
     /// Shared sponsorship gate, also used by the gateway to reserve holds.
     pub sponsorship: Arc<dyn scheduled_action_core::sponsorship::ScheduledSponsorshipGate>,
+    /// Signs and verifies sponsored routine steps' payer bindings; the
+    /// gateway verifies with the same key the runner mints with.
+    pub binding_signer: scheduled_action_core::sponsorship::BindingSigner,
+    /// Open sponsored runs, which the gateway checks every binding against.
+    pub sponsored_runs: Arc<dyn scheduled_action_core::sponsorship::SponsoredRuns>,
     lifecycle: ServiceLifecycle,
 }
 
@@ -912,9 +919,20 @@ where
             }
         });
     }
+    // A sponsored agent step's brain calls are charged to the schedule's
+    // payer only under a binding to a run recorded open here. Domain
+    // separation inside the signer keeps its key distinct from the service
+    // key it derives from.
+    let binding_key: &str = config.authentication_service_secret_key.as_ref();
+    let binding_signer = scheduled_action_core::sponsorship::BindingSigner::new(binding_key);
+    let sponsored_runs: Arc<dyn scheduled_action_core::sponsorship::SponsoredRuns> =
+        Arc::new(PgSponsoredRuns::new(db.clone()));
     let runner = Arc::new(
         ProgramRunner::new(
-            Arc::new(TargetRunner::new(Arc::clone(&sessions))),
+            Arc::new(
+                TargetRunner::new(Arc::clone(&sessions))
+                    .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone()),
+            ),
             Arc::clone(&event_content),
         )
         .with_code(Arc::clone(&code), Arc::clone(&upgrades))
@@ -1511,6 +1529,8 @@ where
         router,
         lifecycle,
         sponsorship,
+        binding_signer,
+        sponsored_runs,
     })
 }
 

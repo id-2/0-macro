@@ -31,6 +31,10 @@ pub struct BrainRequest {
     pub invocation: Option<RunId>,
     /// The teammate's wake the call is part of (`agent_wake::WAKE_HEADER`).
     pub wake: Option<agent_wake::WakeId>,
+    /// The signed binding to a sponsored scheduled run
+    /// (`agent_wake::SPONSORSHIP_BINDING_HEADER`): a credential, checked by
+    /// the callers and never logged, traced or forwarded.
+    pub sponsorship_binding: Option<String>,
     /// The JSON body.
     pub body: Bytes,
 }
@@ -100,10 +104,14 @@ where
             main_loop,
             invocation,
             wake,
+            sponsorship_binding,
             body,
         } = request;
         let key = key.ok_or(Rejection::from(CallerRefusal::Unauthenticated))?;
-        let caller = self.callers.authorize(&key).await?;
+        let caller = self
+            .callers
+            .authorize(&key, sponsorship_binding.as_deref())
+            .await?;
         span.record("agent.user.id", caller.telemetry_id.as_str());
         span.record("agent.team.id", tracing::field::display(caller.team_id));
 

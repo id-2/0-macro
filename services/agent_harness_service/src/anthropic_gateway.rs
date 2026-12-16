@@ -252,6 +252,9 @@ pub(super) struct GatewayState<Sessions, Computers> {
     pricing: Option<Arc<dyn GatewayPricing>>,
     /// Verified provider profiles a sponsored request must match.
     supports: Vec<ProviderSupport>,
+    /// Binds brain calls to the sponsored scheduled runs they belong to;
+    /// `None` refuses every call carrying a binding.
+    bindings: Option<brain::SponsorshipBindings>,
 }
 
 /// What serving agent teammates' brains under `/brain/anthropic` takes, all
@@ -303,7 +306,19 @@ impl<Sessions, Computers> GatewayState<Sessions, Computers> {
             sponsorship: None,
             pricing: None,
             supports: default_supports(),
+            bindings: None,
         })
+    }
+
+    /// Verify brain calls' sponsorship bindings and refuse unbound calls of
+    /// agents with an open sponsored run, before anything reaches the
+    /// provider.
+    pub(super) fn with_sponsorship_bindings(
+        mut self,
+        bindings: brain::SponsorshipBindings,
+    ) -> Self {
+        self.bindings = Some(bindings);
+        self
     }
 
     /// Reserve a hold and price each sponsored paid brain call through `gate`.
@@ -498,8 +513,12 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
     let mut sponsorship_grant: Option<SponsorshipGrant> = None;
     let (owner, entity) = if parts.extensions.get::<BrainRoute>().is_some() {
         let brains = state.brains.as_ref().ok_or(Rejection::NOT_CONFIGURED)?;
-        let (brain, identity) =
-            authenticate_brain(brains.authenticator.as_ref(), &parts.headers).await?;
+        let (brain, identity) = authenticate_brain(
+            brains.authenticator.as_ref(),
+            state.bindings.as_ref(),
+            &parts.headers,
+        )
+        .await?;
         span.record(
             "agent.user.id",
             agent_credentials::telemetry_id(brain.user_id.as_ref()),
@@ -872,8 +891,15 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
 
 async fn authenticate_brain(
     brains: &dyn brain::BrainAuthenticator,
+    bindings: Option<&brain::SponsorshipBindings>,
     headers: &HeaderMap,
 ) -> Result<(brain::BrainCaller, Option<brain::BrainExecutionIdentity>), Rejection> {
+    // Read before any identity is resolved. A credential: never recorded on
+    // the span, logged, or forwarded (`FORWARDED_REQUEST_HEADERS`). A value
+    // that is not text still counts as a binding, so it is refused.
+    let binding = headers
+        .get(agent_wake::SPONSORSHIP_BINDING_HEADER)
+        .map(|value| value.to_str().unwrap_or_default());
     let bearer = headers
         .typed_get::<Authorization<Bearer>>()
         .ok_or(Rejection::BRAIN_UNAUTHENTICATED)?;
@@ -890,7 +916,21 @@ async fn authenticate_brain(
         .ok_or(Rejection::BRAIN_UNAUTHENTICATED)?;
     // A bare key proves the agent, never who sent the turn: only a
     // scheduler-provided binding yields an initiator or sponsorship terms.
-    let identity = brains.execution_identity(&caller).await;
+    // A verified sponsorship binding bills the schedule's payer under its
+    // live grant; while the agent's sponsored run is open, a call without
+    // one is refused rather than billed to its creator.
+    let bound = match bindings {
+        Some(bindings) => bindings
+            .bind(&caller, binding)
+            .await
+            .map_err(Rejection::binding_refused)?,
+        None if binding.is_some() => return Err(Rejection::SPONSORSHIP_UNAVAILABLE),
+        None => None,
+    };
+    let identity = match bound {
+        Some(identity) => Some(identity),
+        None => brains.execution_identity(&caller).await,
+    };
     Ok((caller, identity))
 }
 
@@ -1265,6 +1305,30 @@ impl Rejection {
             retry_after_seconds: None,
             refusal: None,
             message: format!("sponsored call has no verified token bound: {detail}").into(),
+        }
+    }
+
+    /// A brain call refused for a sponsored scheduled run before anything
+    /// reached the provider.
+    fn binding_refused(refusal: brain::BindingRefusal) -> Self {
+        match refusal {
+            brain::BindingRefusal::Refused(message) => Self {
+                status: StatusCode::FORBIDDEN,
+                kind: "permission_error",
+                outcome: "sponsorship_binding_refused",
+                retry_after_seconds: None,
+                refusal: None,
+                message: message.into(),
+            },
+            brain::BindingRefusal::Denied(reason) => Self {
+                status: StatusCode::FORBIDDEN,
+                kind: "permission_error",
+                outcome: "sponsorship_denied",
+                retry_after_seconds: None,
+                refusal: None,
+                message: reason.message().into(),
+            },
+            brain::BindingRefusal::Unavailable => Self::SPONSORSHIP_UNAVAILABLE,
         }
     }
 
