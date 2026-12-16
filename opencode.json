@@ -14,12 +14,6 @@
         "http://127.0.0.1:9222"
       ]
     },
-    "goalert": {
-      "type": "local",
-      "command": [
-        "goalert-mcp-macro"
-      ]
-    },
     "grafana": {
       "type": "local",
       "command": [
