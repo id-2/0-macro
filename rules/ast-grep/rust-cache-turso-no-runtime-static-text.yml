@@ -40,7 +40,7 @@ rule:
     - kind: token_tree
       not:
         inside:
-          kind: rox_invocation
+          kind: macro_invocation
           has:
             field: macro
             regex: "(^|::)thread_local$"
