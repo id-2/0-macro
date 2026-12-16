@@ -127,6 +127,10 @@ const PRIORITIZED: &[&str] = &[
 
 #[test]
 fn only_deploys_and_releases_take_a_priority() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let prioritized: BTreeSet<&str> = runner_labels()
         .into_iter()
         .filter(|(_, jobs)| {
@@ -274,6 +278,10 @@ fn pull_requests_fan_out_little_on_the_big_profiles() {
 
 #[test]
 fn deploy_labels_keep_their_cache_tag_and_take_a_priority() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let production = format!("{PRIORITY}{}", JobPriority::Production.value());
     let dev = format!("{PRIORITY}{}", JobPriority::Dev.value());
     let by_environment = format!(

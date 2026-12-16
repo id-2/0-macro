@@ -8,7 +8,7 @@ permissions:
 jobs:
   checks:
     name: Python checks
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     env:
       PR_NUMBER: ${{ github.event.pull_request.number }}
       PR_TITLE: ${{ github.event.pull_request.title }}

@@ -14,7 +14,7 @@ on:
 jobs:
   email-e2e:
     name: Email end-to-end (${{ matrix.partition }}/3)
-    runs-on: namespace-profile-linux-large-build;overrides.cache-tag=sccache-ci
+    runs-on: ubuntu-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
@@ -934,7 +934,7 @@ jobs:
           NODE_SCRIPT
   email-e2e-search:
     name: Email end-to-end (search)
-    runs-on: namespace-profile-linux-large-build;overrides.cache-tag=sccache-ci
+    runs-on: ubuntu-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
@@ -1930,7 +1930,7 @@ jobs:
   email-e2e-known-bugs:
     if: github.event_name == 'schedule' || inputs.known_bugs == true
     name: Email end-to-end (known bugs)
-    runs-on: namespace-profile-linux-large-build;overrides.cache-tag=sccache-ci
+    runs-on: ubuntu-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
@@ -2816,7 +2816,7 @@ jobs:
       - email-e2e-known-bugs
     if: always()
     name: Email end-to-end (coverage)
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     env:
       EMAIL_E2E_RESULTS: target/email-e2e-results
       EMAIL_E2E_KNOWN_BUGS: target/email-e2e-known-bugs
@@ -2895,7 +2895,7 @@ jobs:
       - email-e2e-coverage
     if: '!cancelled() && github.ref == ''refs/heads/main'' && (github.event_name == ''push'' || github.event_name == ''schedule'')'
     name: Tell Macro Alerts
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read

@@ -6,7 +6,7 @@ on:
 jobs:
   biome-check:
     name: Biome Check
-    runs-on: namespace-profile-linux-small;overrides.cache-tag=web-ci
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] bun and Pulumi tooling run from the checkout
@@ -37,7 +37,7 @@ jobs:
         if: always()
         uses: ./.github/actions/teardown-nix
   check:
-    runs-on: namespace-profile-linux-small;overrides.cache-tag=web-ci
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] bun and Pulumi tooling run from the checkout

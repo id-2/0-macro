@@ -13,7 +13,7 @@ jobs:
   preview:
     if: github.event_name == 'workflow_dispatch' || (github.event.action != 'closed' && contains(github.event.pull_request.labels.*.name, 'ios-preview') && github.event.pull_request.draft == false)
     name: Build iOS simulator app and publish to Appetize
-    runs-on: nscloud-macos-tahoe-slim-arm64-6x14
+    runs-on: macos-latest
     permissions:
       contents: read
       pull-requests: write
@@ -410,7 +410,7 @@ jobs:
   cleanup:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
     name: Delete the PR's Appetize app
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read

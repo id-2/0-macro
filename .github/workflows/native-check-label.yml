@@ -12,7 +12,7 @@ jobs:
   rerun:
     if: (github.event.label.name == 'skip-ios-update' || github.event.label.name == 'skip-android-update') && github.event.pull_request.head.repo.full_name == github.repository
     name: Re-run the native check
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       actions: write
       pull-requests: read

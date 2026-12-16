@@ -14,7 +14,7 @@ jobs:
   cla:
     if: github.event_name == 'pull_request_target' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/macro-cla'))
     name: CLA
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       issues: write
       pull-requests: write

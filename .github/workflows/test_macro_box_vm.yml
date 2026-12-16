@@ -9,7 +9,7 @@ permissions:
 jobs:
   vm-tests:
     name: macro box VM tests
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=nix-checks
+    runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
       - name: Checkout

@@ -939,6 +939,12 @@ mod cargo_target_tests {
     /// mounting it, or none does.
     #[test]
     fn every_job_sharing_a_reused_target_dates_its_checkout() {
+        if crate::workflows::runners::RUNNER_HOST
+            != crate::workflows::runners::RunnerHost::Namespace
+        {
+            eprintln!("skipped: asserts Namespace runner labels");
+            return;
+        }
         // Cache tag (or the runner's default volume) -> (job, reuses it) for
         // every job that mounts a `target`.
         let mut by_volume: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();

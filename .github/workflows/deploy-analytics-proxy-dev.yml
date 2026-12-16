@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   deploy:
-    runs-on: namespace-profile-linux-small;job.priority=50
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: services/analytics_proxy_service

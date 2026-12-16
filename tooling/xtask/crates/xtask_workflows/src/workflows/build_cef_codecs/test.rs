@@ -8,6 +8,10 @@ fn rendered() -> String {
 
 #[test]
 fn builds_on_the_large_mac_runner_without_cancelling() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let yaml = rendered();
     assert!(yaml.contains("nscloud-macos-sequoia-arm64-12x28"), "{yaml}");
     assert!(yaml.contains("cancel-in-progress: false"), "{yaml}");

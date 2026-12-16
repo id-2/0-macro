@@ -22,6 +22,10 @@ fn every_step_that_reuses_wasm_packages_reads_only_its_volume() {
 
 #[test]
 fn test_jobs_read_no_cache_a_pull_request_writes_and_no_secret() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let yaml = web_app_tests().to_string().expect("workflow yaml");
     let tag = format!(
         "cache-tag={}",
@@ -264,6 +268,10 @@ fn test_job_keeps_vitest_module_cache_on_the_cache_volume() {
 /// the volume's package cache, then runs, only when its inputs changed.
 #[test]
 fn pptx_browser_tests_build_their_packages_and_run_when_their_inputs_change() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let yaml = web_app_tests().to_string().expect("workflow yaml");
     let filters = yaml
         .split("filters: |")

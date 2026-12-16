@@ -12,7 +12,7 @@ on:
   workflow_call: {}
 jobs:
   path-check:
-    runs-on: namespace-profile-linux-small;overrides.cache-tag=sccache-ci
+    runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.filter.outputs.should_run == 'true' && 'true' || 'false' }}
       doppler_candidates: ${{ steps.filter.outputs.doppler_candidates }}
@@ -346,7 +346,7 @@ jobs:
     needs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
-    runs-on: namespace-profile-linux-large-build;overrides.cache-tag=sccache-ci
+    runs-on: ubuntu-latest
     env:
       CARGO_TARGET_REBUILD_ALL: ${{ needs.path-check.outputs.query_data == 'true' && 'the pull request changes query data' || '' }}
       RUSTFLAGS: -Dwarnings -Dclippy::disallowed_methods -C link-arg=-fuse-ld=mold
@@ -1165,7 +1165,7 @@ jobs:
     needs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true' && needs.path-check.outputs.doppler_candidates == 'true' && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: namespace-profile-linux-rust-ci;overrides.cache-tag=sccache-ci
+    runs-on: ubuntu-latest
     env:
       CARGO_TARGET_REBUILD_ALL: ${{ needs.path-check.outputs.query_data == 'true' && 'the pull request changes query data' || '' }}
       RUSTFLAGS: -Dwarnings -Dclippy::disallowed_methods -C link-arg=-fuse-ld=mold
@@ -2006,7 +2006,7 @@ jobs:
     needs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true' && needs.path-check.outputs.graphql_schema == 'true'
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout

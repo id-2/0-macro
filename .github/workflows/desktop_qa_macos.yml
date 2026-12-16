@@ -28,7 +28,7 @@ jobs:
   qa-macos:
     name: QA on macOS
     runs-on:
-      - nscloud-macos-sequoia-arm64-12x28-with-cache
+      - macos-latest-with-cache
       - nscloud-cache-tag-macro-desktop-macos
       - nscloud-cache-size-100gb
     env:

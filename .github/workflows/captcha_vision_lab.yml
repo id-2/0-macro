@@ -16,7 +16,7 @@ permissions:
 jobs:
   lab:
     name: CAPTCHA vision lab
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=web-ci
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout

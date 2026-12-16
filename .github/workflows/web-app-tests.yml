@@ -16,7 +16,7 @@ on:
         default: 'false'
 jobs:
   path-check:
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     outputs:
       should_run: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.should_run == 'true') && 'true' || 'false' }}
       i18n_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.i18n_changed == 'true') && 'true' || 'false' }}
@@ -169,7 +169,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
     name: Test (${{ matrix.shard }}/3)
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       matrix:
@@ -286,7 +286,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
     name: Functional Tests
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
@@ -376,7 +376,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
     name: Browser Tests
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
@@ -474,7 +474,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.pptx_changed == 'true'
     name: Presentation Browser Tests
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=${{ inputs.main_caches == 'true' && 'main-tests-web' || 'web-ci' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout

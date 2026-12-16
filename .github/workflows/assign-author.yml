@@ -9,7 +9,7 @@ on:
 jobs:
   assign_author:
     name: Assign author to PR
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       issues: write
       pull-requests: write

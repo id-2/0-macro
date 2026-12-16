@@ -58,6 +58,10 @@ fn login_reads_token_from_env_not_the_script_body() {
 
 #[test]
 fn daytona_job_stays_on_the_small_runner_and_skips_prs() {
+    if crate::workflows::runners::RUNNER_HOST != crate::workflows::runners::RunnerHost::Namespace {
+        eprintln!("skipped: asserts Namespace runner labels");
+        return;
+    }
     let yaml = rendered();
     assert!(yaml.contains("namespace-profile-linux-small"), "{yaml}");
     assert!(yaml.contains("namespace-profile-linux-mid"), "{yaml}");

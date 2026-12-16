@@ -9,7 +9,7 @@ jobs:
   check:
     if: github.event.label.name == 'ios-update' || github.event.label.name == 'android-update'
     name: Announce the release the label started
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     env:

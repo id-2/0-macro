@@ -41,7 +41,7 @@ permissions:
 jobs:
   base:
     name: Find the last pass
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
@@ -130,7 +130,7 @@ jobs:
       - cloud-storage
     if: '!cancelled() && github.ref == ''refs/heads/main'' && (github.event_name == ''push'' || github.event_name == ''schedule'')'
     name: Tell Macro Alerts
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read

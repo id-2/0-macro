@@ -7,7 +7,7 @@ on:
 jobs:
   advisories:
     name: cargo deny check advisories
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     timeout-minutes: 15

@@ -5,7 +5,7 @@ on:
   workflow_call: {}
 jobs:
   path-check:
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.filter.outputs.should_run }}
       codegen_changed: ${{ steps.codegen.outputs.codegen_changed }}
@@ -178,7 +178,7 @@ jobs:
           CODEGEN_INPUTS: ${{ steps.filter.outputs.codegen_inputs }}
   android-native-check:
     name: Android Native Check
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
@@ -387,7 +387,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.static_should_run == 'true'
     name: Typecheck
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=web-ci
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
@@ -477,7 +477,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.codegen_changed == 'true'
     name: Generated Code Check
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=web-codegen
+    runs-on: ubuntu-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       RUSTFLAGS: -C link-arg=-fuse-ld=mold
@@ -1248,7 +1248,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.static_should_run == 'true'
     name: Biome Check
-    runs-on: namespace-profile-linux-small;overrides.cache-tag=web-ci
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
@@ -1296,7 +1296,7 @@ jobs:
       - path-check
     if: needs.path-check.outputs.should_run == 'true'
     name: Test (changed files)
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=web-ci-vitest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout Repo # zizmor: ignore[artipacked] check and preview steps run git and scripts from the checkout
@@ -1351,7 +1351,7 @@ jobs:
         uses: ./.github/actions/teardown-nix
   ios-native-check:
     name: iOS Native Check
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write

@@ -60,7 +60,7 @@ jobs:
       - build
     if: '!cancelled() && (needs.build.result == ''success'' || needs.build.result == ''skipped'')'
     name: Deploy
-    runs-on: namespace-profile-linux-mid;overrides.cache-tag=web-ci;job.priority=${{ inputs.environment == 'prod' && '10' || '50' }}
+    runs-on: ubuntu-latest
     env:
       CI: 'true'
     steps:
