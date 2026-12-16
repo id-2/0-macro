@@ -1,6 +1,6 @@
 //! Transport-independent routine commands and sanitized results.
 
-use agent_runtime_protocol_core::action::AgentActionId;
+use agent_runtime_protocol_core::action::{AgentActionId, SponsorshipBindingToken};
 use bots_core::models::BotId;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
@@ -97,6 +97,12 @@ pub struct PromptRoutineSession {
     /// for a prompt that carries what must not be kept outside the session.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub withhold_content: bool,
+    /// The sponsored run this step's brain calls are charged to, for the
+    /// runtime only. Never serialized, redacted in `Debug`; a prompt that
+    /// would wait in the durable queue with it is refused
+    /// ([`RoutineSessionError::SponsoredQueueRefused`]).
+    #[serde(skip)]
+    pub sponsorship_binding: Option<SponsorshipBindingToken>,
 }
 
 /// Prompt admission is not completion.
@@ -205,6 +211,11 @@ pub enum RoutineSessionError {
     /// Prompt admission failed and may already have taken effect. Never replay it.
     #[error("prompt delivery is uncertain; do not retry")]
     PromptDeliveryUnknown,
+    /// A sponsored step's prompt would have waited in the session's durable
+    /// queue (or moved to another replica), where its payer binding cannot
+    /// follow. Nothing was charged to the payer.
+    #[error("a sponsored routine step could not be delivered immediately")]
+    SponsoredQueueRefused,
     /// A domain port failed; adapters must not expose its underlying details.
     #[error("routine session operation failed")]
     OperationFailed,

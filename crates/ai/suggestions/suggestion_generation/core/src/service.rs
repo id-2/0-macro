@@ -1333,6 +1333,7 @@ where
                 prompt: brief,
                 context: None,
                 withhold_content,
+                sponsorship_binding: None,
             })
             .await?;
         // The session has no completion signal to wait on: read its status,

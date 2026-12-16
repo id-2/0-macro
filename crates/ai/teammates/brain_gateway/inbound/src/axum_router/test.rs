@@ -22,6 +22,8 @@ const TEAM: uuid::Uuid = uuid::Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0
 const KEY: &str = "mak_agent";
 const ROX_KEY: &str = "sk-macro";
 const INVOCATION: &str = "0193a1b2-0000-7000-8000-0000000000bb";
+/// A sponsorship binding as a scheduled run's wake sends it.
+const BINDING: &str = "v1.0193a1b200007000800000000000cccc.0193a1b200007000800000000000dddd.1999999999.feedface";
 
 const UPSTREAM_SSE: &str = "event: response.created\n\
 data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\"}}\n\
@@ -39,18 +41,28 @@ fn agent() -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned()
 }
 
-/// Knows one key; refuses the rest as `refusal` says.
+/// Knows one key; refuses the rest as `refusal` says, and a sponsorship
+/// binding as the harness's callers do: these routes cannot bill a sponsored
+/// run's payer.
 struct Callers {
     refusal: Option<CallerRefusal>,
 }
 
 impl BrainCallers for Callers {
-    async fn authorize(&self, key: &str) -> Result<BrainCaller, CallerRefusal> {
+    async fn authorize(
+        &self,
+        key: &str,
+        sponsorship_binding: Option<&str>,
+    ) -> Result<BrainCaller, CallerRefusal> {
         if let Some(refusal) = self.refusal {
             return Err(refusal);
         }
         if key != KEY {
             return Err(CallerRefusal::Unauthenticated);
+        }
+        if let Some(binding) = sponsorship_binding {
+            assert_eq!(binding, BINDING, "the binding reaches the callers unchanged");
+            return Err(CallerRefusal::SponsorshipRefused);
         }
         Ok(BrainCaller {
             agent: agent(),
@@ -1277,6 +1289,58 @@ async fn an_agent_whose_payer_is_out_of_credits_gets_the_code_on_google() {
         refusal_contract()["outOfAiCredits"]["bodies"]["google"]
     );
     assert!(rig.seen.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_call_bound_to_a_sponsored_run_is_refused_on_openai_before_anything_is_spent() {
+    let mut rig = rig(Answer::Normal, None, vec![7]).await;
+    let response = rig
+        .router
+        .clone()
+        .oneshot(
+            post()
+                .header(MAIN_LOOP_HEADER, "main")
+                .header(agent_wake::SPONSORSHIP_BINDING_HEADER, BINDING)
+                .body(Body::from(streaming_body().to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(response.headers().get("x-macro-refusal").is_none());
+    let (status, body) = error_of(response).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["type"], "permission_error");
+    assert_eq!(body["error"]["code"], "forbidden");
+    assert!(!body.to_string().contains(BINDING));
+    assert!(rig.seen.lock().unwrap().is_empty());
+    assert_eq!(*rig.notices.claimed.lock().unwrap(), 0);
+    assert!(rig.usage.try_recv().is_err());
+    assert!(rig.tracking.begins.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_agent_with_an_open_sponsored_run_is_refused_unbound_on_google() {
+    let mut rig = refusing_gemini_rig(
+        Some("gemini-4-key"),
+        vec![7],
+        Some(CallerRefusal::SponsorshipRefused),
+    )
+    .await;
+    let response = rig
+        .router
+        .clone()
+        .oneshot(gemini_request(
+            "/brain/google/v1beta/models/gemini-4-neon:streamGenerateContent?alt=sse",
+            &gemini_body(),
+        ))
+        .await
+        .unwrap();
+    let (status, body) = error_of(response).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["status"], "PERMISSION_DENIED");
+    assert!(rig.seen.lock().unwrap().is_empty());
+    assert!(rig.usage.try_recv().is_err());
+    assert!(rig.settled.try_recv().is_err());
 }
 
 #[tokio::test]

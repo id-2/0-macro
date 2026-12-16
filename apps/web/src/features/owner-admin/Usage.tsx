@@ -107,6 +107,14 @@ export function Usage(props: { search: string }) {
     }
     return { count: picked.length, cost, unknown };
   });
+  const costText = createMemo(() => {
+    const cost = totals().cost;
+    return cost === null ? undefined : cost.toFixed(4);
+  });
+  const selectionCostText = createMemo(() => {
+    const cost = selection().cost;
+    return cost === null ? undefined : `${cost.toFixed(4)} USD`;
+  });
 
   const toggle = (id: number, checked: boolean) => {
     setSelected((current) => {
@@ -160,7 +168,7 @@ export function Usage(props: { search: string }) {
             <div>
               <dt>Стоимость, USD</dt>
               <dd>
-                {totals().cost === null ? (
+                {costText() ?? (
                   <span>
                     <OwnerUnknown
                       note={`${totals().unknownCost} строк без цены — итог неизвестен, не ноль`}
@@ -169,8 +177,6 @@ export function Usage(props: { search: string }) {
                       (без цены: {totals().unknownCost})
                     </span>
                   </span>
-                ) : (
-                  totals().cost.toFixed(4)
                 )}
               </dd>
             </div>
@@ -178,10 +184,8 @@ export function Usage(props: { search: string }) {
               <dt>Выбрано</dt>
               <dd>
                 {selection().count} ·{' '}
-                {selection().cost === null ? (
+                {selectionCostText() ?? (
                   <OwnerUnknown note="Цена части выбранных строк неизвестна" />
-                ) : (
-                  `${selection().cost.toFixed(4)} USD`
                 )}
               </dd>
             </div>

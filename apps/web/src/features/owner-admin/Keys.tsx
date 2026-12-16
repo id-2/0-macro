@@ -117,6 +117,10 @@ function AccountKeysCard(props: { account: AccountKeys }) {
     }
     return { input, output, cost, rows: rows.length };
   });
+  const costText = createMemo(() => {
+    const cost = totals().cost;
+    return cost === null ? undefined : cost.toFixed(4);
+  });
   return (
     <div>
       <h3>
@@ -220,10 +224,8 @@ function AccountKeysCard(props: { account: AccountKeys }) {
               <div>
                 <dt>Стоимость, USD</dt>
                 <dd>
-                  {totals().cost === null ? (
+                  {costText() ?? (
                     <OwnerUnknown note="Цена известна не для всех строк — сумма неизвестна, не ноль" />
-                  ) : (
-                    totals().cost.toFixed(4)
                   )}
                 </dd>
               </div>

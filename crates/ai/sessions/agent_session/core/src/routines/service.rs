@@ -1,6 +1,6 @@
 use agent_fold_core::lifecycle::LifecycleFold;
 use agent_fold_core::model::Author;
-use agent_runtime_protocol_core::action::{AgentAction, AgentActionId};
+use agent_runtime_protocol_core::action::{AgentAction, AgentActionId, SponsoredQueueRefused};
 use model_owner::Owner;
 
 use super::status::action_status;
@@ -258,9 +258,12 @@ where
         {
             return Err(RoutineSessionError::Conflict);
         }
+        let sponsored = command.sponsorship_binding.is_some();
         let mut prompt = AgentAction::prompt(command.prompt);
         if let AgentAction::Prompt(prompt) = &mut prompt {
             prompt.withhold_content = command.withhold_content;
+            // In memory only: the action's serialized forms skip it.
+            prompt.set_sponsorship_binding(command.sponsorship_binding);
         }
         // A history check is a guard against known replays, not an exactly-once
         // transaction. Never retry this call after a lost or failed response.
@@ -271,7 +274,7 @@ where
                 ControlEvent {
                     action: prompt,
                     action_id: Some(action.action_id),
-                    actor: Some(action.owner),
+                    actor: Some(action.owner.clone()),
                     context: command.context,
                     client: None,
                     // A routine's step has no person behind its words.
@@ -282,6 +285,23 @@ where
             .map_err(prompt_error)?;
         if accepted.action_id != action.action_id {
             return Err(RoutineSessionError::PromptDeliveryUnknown);
+        }
+        // A sponsored step runs now or not at all: a queued copy would
+        // dispatch later without its binding. Take it back; if it already
+        // left, the scheduler's cancellation stops the turn it started.
+        if sponsored && accepted.disposition == ControlDisposition::Queued {
+            if let Err(error) = self
+                .controls
+                .remove_queued_control(action.session_id, action.action_id, Some(action.owner))
+                .await
+            {
+                tracing::warn!(
+                    error = ?error,
+                    session_id = %action.session_id,
+                    "could not withdraw a queued sponsored routine prompt"
+                );
+            }
+            return Err(RoutineSessionError::SponsoredQueueRefused);
         }
         Ok(RoutinePromptAccepted {
             action_id: accepted.action_id,
@@ -404,6 +424,10 @@ fn prompt_error(error: AgentSessionError) -> RoutineSessionError {
     match error {
         #[cfg(feature = "admission")]
         AgentSessionError::Admission(error) => RoutineSessionError::Admission(error),
+        // Refused before it was queued or forwarded: nothing was delivered.
+        AgentSessionError::Unknown(error) if error.is::<SponsoredQueueRefused>() => {
+            RoutineSessionError::SponsoredQueueRefused
+        }
         _ => RoutineSessionError::PromptDeliveryUnknown,
     }
 }

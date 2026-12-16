@@ -15,7 +15,10 @@ import { emptyRuntime, piSessions } from '../../../context/pi.ts';
 import { sessionFiles } from '../../../context/sessions.ts';
 import { startToolHost } from '../../../context/tool-host/index.ts';
 import { transcripts } from '../../../context/transcripts.ts';
-import { wakeHeader } from '../../../context/wake-header.ts';
+import {
+  SPONSORSHIP_BINDING_HEADER,
+  wakeHeader,
+} from '../../../context/wake-header.ts';
 import { piBrain, type ToolStart } from '../brain.ts';
 
 const callWake = '0190e3b0-0000-7000-8000-00000000ca11';
@@ -38,8 +41,11 @@ const rig = async ({
   costPerAnswer = 0,
   budgetUsd,
   backOnVoice = true,
+  sponsorshipBinding,
 }: {
   readonly guards?: readonly Guard[];
+  /** The sponsored scheduled run's binding the call's brain works for. */
+  readonly sponsorshipBinding?: string;
   /** What the call answers when the voice changes: whether it comes straight back with it. */
   readonly backOnVoice?: boolean;
   /** What each of the model's answers costs, in USD. */
@@ -196,6 +202,7 @@ const rig = async ({
       },
       speakerName: () => 'Wolf',
       ...(budgetUsd === undefined ? {} : { budgetUsd }),
+      ...(sponsorshipBinding === undefined ? {} : { sponsorshipBinding }),
     }
   );
   return {
@@ -286,6 +293,46 @@ test("every model request of a call names the call's own wake, so the harness le
     callWake,
     callWake,
   ]);
+});
+
+test("a call's brain working for a sponsored scheduled run binds every model request to it, and keeps the binding off what it emits and its session", async () => {
+  const binding = 'sponsorship-binding-token-0123456789';
+  const { brain, faux, sentHeaders, events, sessions } = await rig({
+    sponsorshipBinding: binding,
+  });
+  faux.setResponses([
+    fauxAssistantMessage('ready'),
+    fauxAssistantMessage('Hello.'),
+  ]);
+  await brain.start();
+  await collect(brain.ask(1, 'Sam [u1] says to you: hello'));
+  await brain.close();
+  expect(
+    sentHeaders.map((headers) => headers[SPONSORSHIP_BINDING_HEADER])
+  ).toEqual([binding, binding]);
+  expect(sentHeaders.map((headers) => headers[wakeHeader])).toEqual([
+    callWake,
+    callWake,
+  ]);
+  expect(JSON.stringify(events)).not.toContain(binding);
+  expect(readFileSync(sessions.file('call', callId), 'utf8')).not.toContain(
+    binding
+  );
+});
+
+test("an ordinary call's model requests carry no sponsorship binding", async () => {
+  const { brain, faux, sentHeaders } = await rig();
+  faux.setResponses([
+    fauxAssistantMessage('ready'),
+    fauxAssistantMessage('Hello.'),
+  ]);
+  await brain.start();
+  await collect(brain.ask(1, 'Sam [u1] says to you: hello'));
+  await brain.close();
+  expect(sentHeaders).toHaveLength(2);
+  expect(
+    sentHeaders.some((headers) => SPONSORSHIP_BINDING_HEADER in headers)
+  ).toBe(false);
 });
 
 test("a tool's start comes out of the turn before its result, and the call's own tools run", async () => {

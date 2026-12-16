@@ -29,8 +29,14 @@ use utoipa::ToSchema;
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
 
+pub mod binding;
 #[cfg(test)]
 mod test;
+
+pub use binding::{
+    BindingClaims, BindingError, BindingSigner, SponsoredRun, SponsoredRuns,
+    SponsorshipBindingToken,
+};
 
 /// Why paid runs for a schedule are currently paused or blocked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

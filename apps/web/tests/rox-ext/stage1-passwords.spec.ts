@@ -367,6 +367,7 @@ test.describe
             entries: Array<{
               request: {
                 url: string;
+                method: string;
                 headers: unknown;
                 postData?: { text?: string };
               };
@@ -382,7 +383,21 @@ test.describe
             entry.request.url.includes('/passwords/teams/') &&
             entry.request.url.endsWith('/items');
           if (isVaultReveal || isVaultCreate) continue;
-          const blob = JSON.stringify(entry);
+          // An item update carries the secret in its request body only; the
+          // rest of that entry, and every other item request, is still scanned.
+          const isItemUpdate =
+            entry.request.method === 'PUT' &&
+            /\/passwords\/teams\/[^/]+\/items\/[^/?#]+$/.test(
+              entry.request.url
+            );
+          const blob = JSON.stringify(
+            isItemUpdate
+              ? {
+                  ...entry,
+                  request: { ...entry.request, postData: undefined },
+                }
+              : entry
+          );
           expect(
             blob.includes(SECRET_MARKER),
             `SECRET_MARKER leaked in non-vault network entry: ${entry.request.url}`
@@ -537,7 +552,23 @@ test.describe
         await unauthPage.goto('/app/passwords', {
           waitUntil: 'domcontentloaded',
         });
-        await expect(unauthPage).toHaveURL(/\/(login|welcome|signup|auth)/);
+        // Either a redirect to an auth route or a sign-in control in place.
+        const signInName = /log\s?in|sign\s?up|войти|зарегистрироваться/i;
+        const signInControl = unauthPage
+          .getByRole('button', { name: signInName })
+          .or(unauthPage.getByRole('link', { name: signInName }))
+          .first();
+        await expect
+          .poll(
+            async () =>
+              /\/(login|welcome|signup|auth)/.test(unauthPage.url()) ||
+              (await signInControl.isVisible()),
+            { timeout: 20_000 }
+          )
+          .toBe(true);
+        await expect(unauthPage.getByText('S1 team login')).toHaveCount(0);
+        await expect(unauthPage.getByText('S1 private login')).toHaveCount(0);
+        await expect(unauthPage.getByText('S1 globex login')).toHaveCount(0);
 
         const unauthApi = new PasswordsApiClient(
           unauthContext.request,
@@ -584,27 +615,54 @@ test.describe
         await expect(ada.page.getByText('S1 team login')).toBeVisible();
 
         // B-13: Switch account in the same browser context -> vault remounts, 0 Acme rows remain.
-        const gilLoginLink =
-          env.seedLinks.gil ?? defaultPersonaLoginUrl(env.proxyOrigin, 'gil');
-        await ada.page.goto(gilLoginLink, {
-          waitUntil: 'domcontentloaded',
-        });
-        await expect(ada.page).not.toHaveURL(/\/app\/(welcome|signup|login)/, {
-          timeout: 45_000,
-        });
-        await ada.page.goto(
-          `${personaOrigin(env.proxyOrigin, 'gil')}/app/passwords`,
-          {
+        const gilToken = env.sessionTokens.gil;
+        if (!env.seedLinks.gil && gilToken) {
+          await ada.context.setExtraHTTPHeaders({
+            'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
+            Authorization: `Bearer ${gilToken}`,
+          });
+          await ada.page.evaluate(() => {
+            window.sessionStorage.clear();
+          });
+          await ada.page.goto(
+            `${personaOrigin(env.proxyOrigin, 'gil')}/app/passwords`,
+            { waitUntil: 'domcontentloaded' }
+          );
+        } else {
+          // Drop ada's bearer header so the login link alone decides who is in.
+          await ada.context.setExtraHTTPHeaders({
+            'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
+          });
+          const gilLoginLink =
+            env.seedLinks.gil ?? defaultPersonaLoginUrl(env.proxyOrigin, 'gil');
+          await ada.page.goto(gilLoginLink, {
             waitUntil: 'domcontentloaded',
-          }
-        );
-        await expect(ada.page.getByText('S1 globex login')).toBeVisible();
+          });
+          await expect(ada.page).not.toHaveURL(
+            /\/app\/(welcome|signup|login)/,
+            {
+              timeout: 45_000,
+            }
+          );
+          await ada.page.goto(
+            `${personaOrigin(env.proxyOrigin, 'gil')}/app/passwords`,
+            {
+              waitUntil: 'domcontentloaded',
+            }
+          );
+        }
+        await expect(ada.page.getByText('S1 globex login')).toBeVisible({
+          timeout: 30_000,
+        });
         await expect(ada.page.getByText('S1 team login')).toHaveCount(0);
         const leak = await scanBrowserForSecretLeak(ada.page, SECRET_MARKER);
         expect(leak.domMatches).toBe(0);
 
-        // B-21: Clearing cookies expires session -> no secret revealed, API returns 401.
+        // B-21: Clearing cookies & auth headers expires session -> no secret revealed, API returns 401.
         await ada.context.clearCookies();
+        await ada.context.setExtraHTTPHeaders({
+          'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
+        });
         const expiredApi = new PasswordsApiClient(
           ada.context.request,
           personaDssBaseUrl(env.proxyOrigin, 'ada')

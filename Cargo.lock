@@ -24561,6 +24561,7 @@ dependencies = [
  "github_core",
  "glob",
  "hex",
+ "hmac 0.12.1",
  "http 1.4.0",
  "jev_classifier_core",
  "messages_core",

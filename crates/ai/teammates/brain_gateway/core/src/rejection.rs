@@ -170,6 +170,10 @@ impl From<CallerRefusal> for Rejection {
                 ),
                 retry_after: Some(retry_after),
             },
+            CallerRefusal::SponsorshipRefused => Self::new(
+                RejectionKind::Forbidden,
+                "a sponsored scheduled run's brain calls are served only on the Anthropic brain route",
+            ),
         }
     }
 }

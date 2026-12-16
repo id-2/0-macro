@@ -35,7 +35,7 @@ pub struct ShortIdResponse {
         ("document_id" = String, Path, description = "Document ID")
     ),
     responses(
-        (status = 200, body = String),
+        (status = 200, body = ShortIdResponse),
         (status = 401, body = model_error_response::ErrorResponse),
         (status = 404, body = model_error_response::ErrorResponse),
         (status = 500, body = model_error_response::ErrorResponse),

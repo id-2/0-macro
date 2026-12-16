@@ -13,6 +13,12 @@ use uuid::Uuid;
 /// The header a teammate's runtime names its wake in.
 pub const WAKE_HEADER: &str = "x-macro-agent-session-id";
 
+/// The header a teammate's runtime sends, on each brain request of a wake a
+/// consented sponsored schedule started, the signed binding to that
+/// schedule's open run in. Unlike [`WAKE_HEADER`] it is a credential: brain
+/// gateways verify it, never forward it upstream, and never log or trace it.
+pub const SPONSORSHIP_BINDING_HEADER: &str = "x-macro-sponsorship-binding";
+
 /// How old a wake id may be, by the server's clock.
 pub const WAKE_PAST: TimeDelta = TimeDelta::hours(24);
 

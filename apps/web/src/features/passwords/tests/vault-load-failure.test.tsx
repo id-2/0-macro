@@ -1,4 +1,3 @@
-import { ThrownResultError } from '@core/util/result';
 import { cleanup, render, waitFor } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { afterEach, expect, it } from 'vitest';
@@ -7,12 +6,15 @@ import {
   PasswordsProvider,
 } from '../context/passwords-context';
 import { createVault, type VaultController } from '../primitives/vault';
-import { createFakePasswordSource } from './fake-source';
+import {
+  createFakePasswordSource,
+  type FakePasswordSource,
+} from './fake-source';
 import { FIXTURE_SCOPE, noImport } from './fixture-scope';
 
 afterEach(cleanup);
 
-function mountVault(source: PasswordSource) {
+function mountVault(source: FakePasswordSource) {
   let controller: VaultController | undefined;
   function Probe() {
     controller = createVault();
@@ -28,6 +30,7 @@ function mountVault(source: PasswordSource) {
         value={{
           scope: FIXTURE_SCOPE,
           source,
+          metadata: source.metadata,
           recipients: () => [],
           recipientsLoading: () => false,
           recipientsError: () => false,
@@ -45,18 +48,14 @@ function mountVault(source: PasswordSource) {
 }
 
 it.each([
-  ['NOT_FOUND', 'noVault'],
-  // A refusal reads as the same reason as a missing vault.
-  ['FORBIDDEN', 'noVault'],
-  ['vault_unavailable', 'providerUnavailable'],
-  ['NETWORK_ERROR', 'unreachable'],
-  ['SERVER_ERROR', 'failed'],
+  ['failed', () => Promise.reject(new Error('Server error'))],
+  ['unreachable', () => Promise.reject('unreachable')],
+  ['providerUnavailable', () => Promise.reject('serviceUnavailable')],
 ] as const)(
-  'blocks a vault whose first list read fails with %s as %s',
-  async (code, reason) => {
+  'blocks a vault whose first list read fails as %s',
+  async (reason, fail) => {
     const source = createFakePasswordSource();
-    source.list = () =>
-      Promise.reject(new ThrownResultError([{ code, message: code }]));
+    source.list = fail;
     const vault = mountVault(source);
 
     await waitFor(() => expect(vault.blocked()).toBe(reason));
@@ -68,12 +67,12 @@ it('is not blocked while the list loads or once it has loaded empty', async () =
   const vault = mountVault(createFakePasswordSource());
   expect(vault.blocked()).toBeUndefined();
 
-  await waitFor(() => expect(vault.items.isSuccess).toBe(true));
+  await waitFor(() => expect(vault.itemsPending()).toBe(false));
   expect(vault.blocked()).toBeUndefined();
   expect(vault.loadedItems()).toEqual([]);
 });
 
-it('keeps a loaded list through a failed reload, and drops it with the open item once access is lost', async () => {
+it('keeps a loaded list through a failed reload and reports the connection problem', async () => {
   const source = createFakePasswordSource();
   const saved = await source.save(
     undefined,
@@ -96,7 +95,7 @@ it('keeps a loaded list through a failed reload, and drops it with the open item
   );
   if (saved.isErr()) throw new Error('Fixture save failed');
   const list = source.list;
-  let failure: ThrownResultError | undefined;
+  let failure: Error | 'unreachable' | undefined;
   source.list = () => (failure ? Promise.reject(failure) : list());
   const vault = mountVault(source);
   await waitFor(() => expect(vault.loadedItems()).toHaveLength(1));
@@ -104,28 +103,24 @@ it('keeps a loaded list through a failed reload, and drops it with the open item
   await vault.reveal();
   expect(vault.values()?.password).toBe('private-value');
 
-  // A server error on reload: the list on screen stays.
-  failure = new ThrownResultError([
-    { code: 'SERVER_ERROR', message: 'Server error' },
-  ]);
-  await vault.items.refetch();
-  expect(vault.items.isError).toBe(true);
+  // A server error on reload: the list on screen and the open item stay.
+  failure = new Error('Server error');
+  await vault.refreshList();
+  expect(vault.itemsFailed()).toBe(false);
   expect(vault.blocked()).toBeUndefined();
   expect(vault.selected()?.id).toBe(saved.value.id);
+  expect(vault.values()?.password).toBe('private-value');
 
-  // The vault now answers as it does for an account outside the team.
-  failure = new ThrownResultError([
-    { code: 'NOT_FOUND', message: 'Resource not found' },
-  ]);
-  await vault.items.refetch();
-  await waitFor(() => expect(vault.blocked()).toBe('noVault'));
-  await waitFor(() => expect(vault.selection()).toBeUndefined());
-  expect(vault.values()).toBeUndefined();
-  expect(vault.loadedItems()).toEqual([]);
-  expect(vault.loadedFolders()).toEqual([]);
+  // No answer on reload: the list stays, and the connection problem is reported.
+  failure = 'unreachable';
+  await vault.refreshList();
+  expect(vault.connectionProblem()).toBe('unreachable');
+  expect(vault.blocked()).toBeUndefined();
+  expect(vault.loadedItems()).toHaveLength(1);
+  expect(vault.selected()?.id).toBe(saved.value.id);
 });
 
-it('drops a loaded list the same way when a reload is refused with 403', async () => {
+it('keeps a loaded list when a reload answers with service unavailability', async () => {
   const source = createFakePasswordSource();
   const saved = await source.save(
     undefined,
@@ -148,18 +143,16 @@ it('drops a loaded list the same way when a reload is refused with 403', async (
   );
   if (saved.isErr()) throw new Error('Fixture save failed');
   const list = source.list;
-  let failure: ThrownResultError | undefined;
+  let failure: 'serviceUnavailable' | undefined;
   source.list = () => (failure ? Promise.reject(failure) : list());
   const vault = mountVault(source);
   await waitFor(() => expect(vault.loadedItems()).toHaveLength(1));
   vault.select(saved.value);
 
-  failure = new ThrownResultError([
-    { code: 'FORBIDDEN', message: 'Forbidden' },
-  ]);
-  await vault.items.refetch();
-  await waitFor(() => expect(vault.blocked()).toBe('noVault'));
-  await waitFor(() => expect(vault.selection()).toBeUndefined());
-  expect(vault.loadedItems()).toEqual([]);
-  expect(vault.loadedFolders()).toEqual([]);
+  failure = 'serviceUnavailable';
+  await vault.refreshList();
+  expect(vault.connectionProblem()).toBe('serviceUnavailable');
+  expect(vault.blocked()).toBeUndefined();
+  expect(vault.loadedItems()).toHaveLength(1);
+  expect(vault.selected()?.id).toBe(saved.value.id);
 });

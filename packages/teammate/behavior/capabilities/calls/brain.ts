@@ -32,7 +32,10 @@ import type { Disk } from '../../context/disk.ts';
 import type { Shell } from '../../context/shell.ts';
 import type { State } from '../../context/state.ts';
 import type { Transcripts } from '../../context/transcripts.ts';
-import { wakeHeader } from '../../context/wake-header.ts';
+import {
+  SPONSORSHIP_BINDING_HEADER,
+  wakeHeader,
+} from '../../context/wake-header.ts';
 import type { Work } from '../../contracts.ts';
 import { fill } from '../../prompt/fill.ts';
 import { type GitTrust, gitCommand } from '../heartbeat/repository.ts';
@@ -540,6 +543,13 @@ export type BrainNeeds = {
   /** The display name of whoever is speaking now. */
   readonly speakerName?: () => string;
   readonly budgetUsd?: number;
+  /**
+   * The sponsorship binding of the sponsored scheduled run this call's brain
+   * works for, when one does: every model request of this call carries it in
+   * `SPONSORSHIP_BINDING_HEADER`. Held in memory only; never emitted, logged
+   * or written to the call's session.
+   */
+  readonly sponsorshipBinding?: string;
 };
 
 const said = (text: string, isError = false): ToolAnswer => ({
@@ -867,6 +877,7 @@ export const piBrain = (
     speakerName,
     onVoiceChanged,
     budgetUsd: budget = budgetUsd,
+    sponsorshipBinding,
   }: BrainNeeds
 ): Brain => {
   let session: AgentSession | undefined;
@@ -921,6 +932,8 @@ export const piBrain = (
         // A live call is work in hand: every model request names it.
         pi.on('before_provider_headers', ({ headers }) => {
           headers[wakeHeader] = callWake;
+          if (sponsorshipBinding !== undefined)
+            headers[SPONSORSHIP_BINDING_HEADER] = sponsorshipBinding;
         });
         // The only check before a tool runs: the guards, as a wake has them.
         pi.on('tool_call', (call) => {

@@ -60,6 +60,9 @@ pub struct ExecutionHandle {
     /// before sends. This proves consent, scope, and membership, not spending
     /// headroom: the provider gateway reserves the actual hold per send.
     pub sponsorship: Option<SponsorshipGrant>,
+    /// When the executor stops the run, once it knows: what a sponsored
+    /// step's payer binding may outlive at most.
+    pub deadline: Option<DateTime<Utc>>,
     // Cancellation during admission must not contact a runner that never started.
     preparation_started: bool,
     // Started was published, so Stopped must follow even without a transcript.
@@ -78,6 +81,7 @@ impl Default for ExecutionHandle {
             run: None,
             firing: None,
             sponsorship: None,
+            deadline: None,
             preparation_started: false,
             announced: false,
         }
@@ -492,6 +496,7 @@ where
             let mut handle = ExecutionHandle {
                 firing: Some(firing.cause()),
                 sponsorship: initial_grant,
+                deadline: Some(deadline),
                 ..ExecutionHandle::for_run(token)
             };
             let execution = async {
@@ -597,8 +602,10 @@ where
         run: &ClaimedEventRun,
         cancellation: impl Future<Output = ()> + Send,
     ) -> EventExecutionResult {
+        let deadline = run.deadline.min(run.started_at + MAX_ACTION_TIME);
         let mut handle = ExecutionHandle {
             firing: Some(RoutineRun::Event(&run.run).cause()),
+            deadline: Some(deadline),
             ..ExecutionHandle::for_run(run.token)
         };
         let shutdown = async {
@@ -607,7 +614,6 @@ where
                 _ = cancellation => {},
             }
         };
-        let deadline = run.deadline.min(run.started_at + MAX_ACTION_TIME);
         let execution = async {
             handle.sponsorship = self.sponsorship.authorize_queue_start(&run.action).await?;
             self.prepare(&run.action, &mut handle).await?;

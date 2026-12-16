@@ -1517,6 +1517,11 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
         reply: GateReply,
         requests: Mutex<Vec<SponsorshipHoldRequest>>,
         releases: Mutex<Vec<(uuid::Uuid, uuid::Uuid)>>,
+        /// What a live re-check of a schedule's consent answers: none, its
+        /// grant, or its pause reason.
+        live: Option<Result<SponsorshipGrant, SponsorshipPauseReason>>,
+        /// Every schedule whose consent was re-checked live.
+        rechecks: Mutex<Vec<uuid::Uuid>>,
     }
 
     impl FakeGate {
@@ -1525,11 +1530,21 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 reply,
                 requests: Mutex::new(Vec::new()),
                 releases: Mutex::new(Vec::new()),
+                live: None,
+                rechecks: Mutex::new(Vec::new()),
             }
         }
 
         fn reserved() -> Self {
             Self::new(GateReply::Reserve)
+        }
+
+        /// Reserves holds; a live re-check answers `live`.
+        fn live(live: Result<SponsorshipGrant, SponsorshipPauseReason>) -> Self {
+            Self {
+                live: Some(live),
+                ..Self::reserved()
+            }
         }
     }
 
@@ -1543,9 +1558,17 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
 
         fn authorize_queued_action_id(
             &self,
-            _action_id: uuid::Uuid,
+            action_id: uuid::Uuid,
         ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsorshipGrant>>> {
-            Box::pin(async { Ok(None) })
+            self.rechecks.lock().unwrap().push(action_id);
+            let live = self.live.clone();
+            Box::pin(async move {
+                match live {
+                    None => Ok(None),
+                    Some(Ok(grant)) => Ok(Some(grant)),
+                    Some(Err(reason)) => Err(SponsorshipDenied::from(reason).into()),
+                }
+            })
         }
 
         fn authorize_paid_send<'a>(
@@ -1863,5 +1886,361 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 .all(|body| !body.contains("macro-runtime-notice"))
         );
         assert_eq!(waiting(&screens, &agent).await, 2);
+    }
+
+    use crate::anthropic_gateway::brain::{
+        AgentBots, BindingRefusal, SponsoredBrains, SponsorshipBindings,
+    };
+    use bot_id::BotId;
+    use scheduled_action_core::sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns};
+
+    /// The schedule's payer, never the agent's creator.
+    const PAYER: &str = "macro|payer@rox.one";
+    /// The bot on [`AGENT`]'s computer.
+    const BOT: BotId = BotId::new_from_uuid(uuid::Uuid::from_u128(0x0b07_0001));
+    /// Another agent's bot.
+    const OTHER_BOT: BotId = BotId::new_from_uuid(uuid::Uuid::from_u128(0x0b07_0002));
+    const SECRET: &str = "binding-test-secret";
+
+    /// Open sponsored runs, in memory.
+    #[derive(Default)]
+    struct FakeRuns(Mutex<Vec<SponsoredRun>>);
+
+    impl SponsoredRuns for FakeRuns {
+        fn open<'a>(
+            &'a self,
+            run: &'a SponsoredRun,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<()>> {
+            self.0.lock().unwrap().push(run.clone());
+            Box::pin(async { Ok(()) })
+        }
+
+        fn close(&self, run_id: uuid::Uuid) -> futures::future::BoxFuture<'_, anyhow::Result<()>> {
+            self.0.lock().unwrap().retain(|run| run.run_id != run_id);
+            Box::pin(async { Ok(()) })
+        }
+
+        fn open_for_bot(
+            &self,
+            bot: BotId,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+            let now = chrono::Utc::now();
+            let run = self
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|run| run.bot_id == bot && run.expires_at > now)
+                .cloned();
+            Box::pin(async move { Ok(run) })
+        }
+
+        fn get(
+            &self,
+            run_id: uuid::Uuid,
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsoredRun>>> {
+            let run = self
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|run| run.run_id == run_id)
+                .cloned();
+            Box::pin(async move { Ok(run) })
+        }
+    }
+
+    /// [`AGENT`]'s computer runs [`BOT`]; no other agent runs any.
+    struct AgentsBots;
+
+    impl AgentBots for AgentsBots {
+        fn bots_of<'a>(
+            &'a self,
+            agent: &'a RoxUserIdStr<'static>,
+        ) -> futures::future::BoxFuture<'a, anyhow::Result<Vec<BotId>>> {
+            let bots = if agent.as_ref() == AGENT {
+                vec![BOT]
+            } else {
+                Vec::new()
+            };
+            Box::pin(async move { Ok(bots) })
+        }
+    }
+
+    fn sponsored_run(
+        job_id: uuid::Uuid,
+        bot: BotId,
+        expires_at: chrono::DateTime<chrono::Utc>,
+    ) -> SponsoredRun {
+        SponsoredRun {
+            run_id: uuid::Uuid::now_v7(),
+            scheduled_action_id: job_id,
+            bot_id: bot,
+            payer: PAYER.to_owned(),
+            terms_version: 7,
+            membership_generation: 5,
+            expires_at,
+        }
+    }
+
+    /// The live grant [`sponsored_run`]'s schedule holds: same terms version
+    /// and membership generation, paid by [`PAYER`].
+    fn payer_grant(job_id: uuid::Uuid) -> SponsorshipGrant {
+        SponsorshipGrant {
+            payer_user_id: RoxUserIdStr::parse_from_str(PAYER).unwrap().into_owned(),
+            ..sponsored_grant(job_id)
+        }
+    }
+
+    fn open_until() -> chrono::DateTime<chrono::Utc> {
+        chrono::Utc::now() + chrono::Duration::minutes(10)
+    }
+
+    fn sponsored_brains(runs: Arc<FakeRuns>) -> SponsoredBrains {
+        SponsoredBrains {
+            runs,
+            bots: Arc::new(AgentsBots),
+        }
+    }
+
+    /// The brain route for [`OneAgent`], whose creator is [`CREATOR`],
+    /// binding calls to `runs` and re-checking consent through `gate`.
+    fn bound_gateway(
+        upstream_url: &str,
+        gate: Arc<FakeGate>,
+        runs: Arc<FakeRuns>,
+    ) -> (Router, Arc<RecordingUsage>) {
+        let usage = Arc::new(RecordingUsage::default());
+        let state = GatewayState::new(
+            Arc::new(InMemoryAgentSessionRepo::new()),
+            FixedComputer(None),
+            Arc::new(DisabledAiAdmissionService),
+            usage.clone(),
+            upstream_url,
+            "upstream-key",
+        )
+        .unwrap()
+        .with_brains(brains_with(
+            Arc::new(OneAgent),
+            rollout_for_creator(true),
+            Arc::default(),
+            &tokio_util::task::TaskTracker::new(),
+        ))
+        .with_sponsorship(
+            gate.clone(),
+            Arc::new(FakePricing::new(PricingReply::Rates(SPONSORED_RATES))),
+        )
+        .with_sponsorship_bindings(SponsorshipBindings {
+            brains: sponsored_brains(runs),
+            signer: BindingSigner::new(SECRET),
+            gate,
+        });
+        (router(state), usage)
+    }
+
+    fn bound_request(binding: &str) -> HttpRequest<Body> {
+        let mut request = brain_request("mak_agent");
+        request.headers_mut().insert(
+            agent_wake::SPONSORSHIP_BINDING_HEADER,
+            axum::http::HeaderValue::from_str(binding).unwrap(),
+        );
+        request
+    }
+
+    #[tokio::test]
+    async fn a_bound_routine_call_bills_the_schedules_payer_under_a_hold_taken_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let run = sponsored_run(job_id, BOT, open_until());
+        let runs = Arc::new(FakeRuns::default());
+        runs.open(&run).await.unwrap();
+        let gate = Arc::new(FakeGate::live(Ok(payer_grant(job_id))));
+        let (app, usage) = bound_gateway(&upstream_url, gate.clone(), runs);
+        let binding = BindingSigner::new(SECRET).mint(&run);
+
+        let response = app
+            .oneshot(bound_request(binding.expose_secret()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(
+            seen[0]
+                .headers
+                .get(agent_wake::SPONSORSHIP_BINDING_HEADER)
+                .is_none()
+        );
+        assert_eq!(gate.rechecks.lock().unwrap().as_slice(), &[job_id]);
+        let requests = gate.requests.lock().unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].action_id, job_id);
+        assert_eq!(requests[0].terms_version, run.terms_version);
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].user.as_ref(), PAYER);
+        assert_eq!(
+            events[0].agent_user_id.as_ref().map(|agent| agent.as_ref()),
+            Some(AGENT)
+        );
+        assert_eq!(events[0].sponsorship_hold_id, Some(HOLD_ID));
+    }
+
+    #[tokio::test]
+    async fn a_refused_binding_reaches_neither_the_provider_nor_the_creator() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let signer = BindingSigner::new(SECRET);
+        let run = sponsored_run(job_id, BOT, open_until());
+        let expired = sponsored_run(job_id, BOT, chrono::Utc::now() - chrono::Duration::seconds(1));
+        let other_agents = sponsored_run(job_id, OTHER_BOT, open_until());
+        let mint = |run: &SponsoredRun| signer.mint(run).expose_secret().to_owned();
+        let cases = [
+            (
+                "revoked consent",
+                vec![run.clone()],
+                Err(SponsorshipPauseReason::ConsentRevoked),
+                mint(&run),
+            ),
+            (
+                "membership changed since the run opened",
+                vec![run.clone()],
+                Ok(SponsorshipGrant {
+                    membership_generation: 6,
+                    ..payer_grant(job_id)
+                }),
+                mint(&run),
+            ),
+            (
+                "membership changed under the live consent",
+                vec![run.clone()],
+                Err(SponsorshipPauseReason::MembershipChanged),
+                mint(&run),
+            ),
+            (
+                "terms re-confirmed since the run opened",
+                vec![run.clone()],
+                Ok(SponsorshipGrant {
+                    terms_version: 8,
+                    ..payer_grant(job_id)
+                }),
+                mint(&run),
+            ),
+            (
+                "an expired binding",
+                vec![expired.clone()],
+                Ok(payer_grant(job_id)),
+                mint(&expired),
+            ),
+            (
+                "another agent's binding",
+                vec![other_agents.clone()],
+                Ok(payer_grant(job_id)),
+                mint(&other_agents),
+            ),
+            (
+                "a closed run's binding",
+                Vec::new(),
+                Ok(payer_grant(job_id)),
+                mint(&run),
+            ),
+            (
+                "a forged binding",
+                vec![run.clone()],
+                Ok(payer_grant(job_id)),
+                BindingSigner::new("another secret")
+                    .mint(&run)
+                    .expose_secret()
+                    .to_owned(),
+            ),
+        ];
+        for (case, opened, live, binding) in cases {
+            let runs = Arc::new(FakeRuns::default());
+            for run in &opened {
+                runs.open(run).await.unwrap();
+            }
+            let gate = Arc::new(FakeGate::live(live));
+            let (app, usage) = bound_gateway(&upstream_url, gate.clone(), runs);
+
+            let response = app.oneshot(bound_request(&binding)).await.unwrap();
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{case}");
+            let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            assert!(
+                !String::from_utf8_lossy(&body).contains(&binding),
+                "{case}: the binding is never echoed"
+            );
+            assert!(gate.requests.lock().unwrap().is_empty(), "{case}: no hold");
+            assert!(usage.0.lock().unwrap().is_empty(), "{case}: nobody billed");
+        }
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_unbound_call_is_refused_while_the_agents_sponsored_run_is_open_and_billed_as_before_once_it_closes()
+     {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let job_id = uuid::Uuid::now_v7();
+        let run = sponsored_run(job_id, BOT, open_until());
+        let runs = Arc::new(FakeRuns::default());
+        runs.open(&run).await.unwrap();
+        let gate = Arc::new(FakeGate::live(Ok(payer_grant(job_id))));
+        let (app, usage) = bound_gateway(&upstream_url, gate.clone(), runs.clone());
+
+        let response = app
+            .clone()
+            .oneshot(brain_request("mak_agent"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(usage.0.lock().unwrap().is_empty());
+
+        runs.close(run.run_id).await.unwrap();
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        assert!(gate.rechecks.lock().unwrap().is_empty());
+        assert!(gate.requests.lock().unwrap().is_empty());
+        let events = usage.0.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].user.as_ref(), CREATOR);
+        assert_eq!(events[0].sponsorship_hold_id, None);
+    }
+
+    #[tokio::test]
+    async fn a_binding_with_nothing_to_verify_it_is_refused_before_upstream() {
+        let (upstream_url, seen) = fake_anthropic().await;
+        let (app, usage) = brain_gateway(&upstream_url, Some(Arc::new(OneAgent))).await;
+
+        let response = app.oneshot(bound_request("v1.forged")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(usage.0.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn routes_that_cannot_bill_a_sponsored_run_refuse_its_bound_and_unbound_calls() {
+        let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let runs = Arc::new(FakeRuns::default());
+        let brains = sponsored_brains(runs.clone());
+
+        assert_eq!(brains.refuse_sponsored(&agent, None).await, Ok(()));
+        assert!(matches!(
+            brains.refuse_sponsored(&agent, Some("v1.any")).await,
+            Err(BindingRefusal::Refused(_))
+        ));
+
+        let run = sponsored_run(uuid::Uuid::now_v7(), BOT, open_until());
+        runs.open(&run).await.unwrap();
+        assert!(matches!(
+            brains.refuse_sponsored(&agent, None).await,
+            Err(BindingRefusal::Refused(_))
+        ));
+
+        runs.close(run.run_id).await.unwrap();
+        assert_eq!(brains.refuse_sponsored(&agent, None).await, Ok(()));
     }
 }

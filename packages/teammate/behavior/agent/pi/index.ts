@@ -32,7 +32,10 @@ import { match } from 'ts-pattern';
 import { Type } from 'typebox';
 import { z } from 'zod';
 import { traceparentVariable } from '../../context/telemetry.ts';
-import { wakeHeader } from '../../context/wake-header.ts';
+import {
+  SPONSORSHIP_BINDING_HEADER,
+  wakeHeader,
+} from '../../context/wake-header.ts';
 import { maskSecrets } from '../../redaction/index.ts';
 import {
   desktopStatus,
@@ -75,6 +78,18 @@ export const endEntry = 'macro.end';
 const ranTo = (data: unknown): string | undefined => {
   const parsed = z.object({ outcome: z.string() }).safeParse(data);
   return parsed.success ? parsed.data.outcome : undefined;
+};
+
+/**
+ * A wake, and the sponsorship binding of the scheduled run that woke it when
+ * a consented sponsored schedule did: the signed token every model request of
+ * this wake (and of no other) carries in `SPONSORSHIP_BINDING_HEADER`. Held
+ * in memory for the wake only; never recorded, logged, traced or written to
+ * its session. No source sets it yet: routine sessions are not opened on an
+ * agent teammate's computer.
+ */
+export type SponsoredWakeContext = WakeContext & {
+  readonly sponsorshipBinding?: string;
 };
 
 /** What a session belongs to: one per wake, job, call or side decision. */
@@ -369,7 +384,13 @@ export const agentPi = ({
       return undefined;
     });
   const wakeOnce = async (
-    { request, systemPrompt, event, state }: WakeContext,
+    {
+      request,
+      systemPrompt,
+      event,
+      state,
+      sponsorshipBinding,
+    }: SponsoredWakeContext,
     id: string,
     span: TraceSpan
   ): Promise<Woke> => {
@@ -483,6 +504,8 @@ export const agentPi = ({
       pi.on('before_provider_headers', async ({ headers }) => {
         headers[mainLoopHeader.name] = mainLoopHeader.value;
         headers[wakeHeader] = id;
+        if (sponsorshipBinding !== undefined)
+          headers[SPONSORSHIP_BINDING_HEADER] = sponsorshipBinding;
         const traceparent = await currentTurn?.traceparent;
         if (traceparent !== undefined) headers.traceparent = traceparent;
       });

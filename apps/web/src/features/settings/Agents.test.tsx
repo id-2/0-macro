@@ -412,7 +412,7 @@ beforeEach(() => {
 const ROXD_HARNESS = {
   allow_permission_bypass: false,
   id: '3f1c9d2e-8a4b-4c5d-9e6f-1a2b3c4d5e6f',
-  kind: 'roxd',
+  kind: 'macrod',
   name: 'Dev box',
   owner: { type: 'user', user_id: 'macro|user@example.com' },
   created_by: 'macro|user@example.com',
@@ -755,7 +755,7 @@ describe('Agents', () => {
 
   it("names the model a machine's default choice runs", () => {
     harnessMocks.query.data = [ROXD_HARNESS];
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels([
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
       { id: 'default', name: 'Default (recommended)', description: 'Opus 4.8' },
       { id: 'sonnet', name: 'Sonnet', description: 'Sonnet 4.6' },
     ]);
@@ -1644,7 +1644,7 @@ describe('Agents', () => {
         initialData: [ROXD_HARNESS],
       }))
     );
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels([
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
       { id: 'codex-model', name: 'Codex model' },
     ]);
     const view = render(() => (
@@ -1712,14 +1712,14 @@ describe('Agents', () => {
       isSuccess: false,
       refetch: retry,
     };
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = {
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = {
       data: { status: 'unsupported', models: [] },
       isPending: false,
       isError: false,
       isSuccess: true,
       refetch: vi.fn(),
     };
-    modelMocks.queries[`roxd:${loadingHarness.id}`] = {
+    modelMocks.queries[`macrod:${loadingHarness.id}`] = {
       isPending: true,
       isError: false,
       isSuccess: false,
@@ -1758,7 +1758,7 @@ describe('Agents', () => {
 
   it('uses the discovered model selector for roxd harnesses', () => {
     harnessMocks.query.data = [ROXD_HARNESS];
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels(
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels(
       [
         { id: 'claude-code', name: 'Claude Code' },
         { id: 'codex', name: 'Codex' },
@@ -1782,7 +1782,7 @@ describe('Agents', () => {
 
   it('falls back to the first advertised model when current is absent', () => {
     harnessMocks.query.data = [ROXD_HARNESS];
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels(
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels(
       [
         { id: 'claude-code', name: 'Claude Code' },
         { id: 'codex', name: 'Codex' },
@@ -1805,7 +1805,7 @@ describe('Agents', () => {
 
   it('shows the current model when an available catalog has no options', () => {
     harnessMocks.query.data = [ROXD_HARNESS];
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels(
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels(
       [],
       'provider-default'
     );
@@ -1831,7 +1831,7 @@ describe('Agents', () => {
 
   it('submits roxd agents with the roxd slug and harness id', async () => {
     harnessMocks.query.data = [ROXD_HARNESS];
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels(
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels(
       [{ id: 'claude-code', name: 'Claude Code' }],
       'claude-code'
     );
@@ -1871,7 +1871,7 @@ describe('Agents', () => {
 
   it('seeds the coding choice from the runtime and lets the user override it', async () => {
     harnessMocks.query.data = [ROXD_HARNESS];
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels(
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels(
       [{ id: 'claude-code', name: 'Claude Code' }],
       'claude-code'
     );
@@ -1996,7 +1996,7 @@ describe('Agents', () => {
 
   it('preselects the bound roxd harness when editing', () => {
     harnessMocks.query.data = [ROXD_HARNESS];
-    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels([
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
       { id: 'default', name: 'Harness default' },
     ]);
     agentMocks.query.data = [
@@ -2193,7 +2193,7 @@ describe('Agents', () => {
 
 it('requires prompts unless the harness operator permits bypass', async () => {
   harnessMocks.query.data = [ROXD_HARNESS];
-  modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels([
+  modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
     { id: 'claude-code', name: 'Claude Code' },
   ]);
   render(() => <Agents {...agentsPageProps} />);
@@ -2215,7 +2215,7 @@ it('offers bypass only after harness consent and resets the choice on harness ch
     { ...ROXD_HARNESS, allow_permission_bypass: true },
     { ...ROXD_HARNESS, id: 'prompt-only', name: 'Prompt only' },
   ];
-  modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels([
+  modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
     { id: 'claude-code', name: 'Claude Code' },
   ]);
   render(() => <Agents {...agentsPageProps} />);
