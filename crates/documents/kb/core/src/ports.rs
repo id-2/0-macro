@@ -1,15 +1,135 @@
-//! Domain ports defining repository and service boundaries.
+//! Domain ports defining repository, content-addressed blob storage, embedding,
+//! and application service boundaries.
 
-use std::future::Future;
+use std::{
+    collections::HashMap,
+    future::Future,
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 use uuid::Uuid;
 
-use super::models::{
-    CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
-    CreateKbSmartGroupCommand, ExtractedPayload, KbBootstrapResponse, KbDatabase, KbError, KbGroup,
-    KbRecordDetail, KbRecordSummary, KbSearchQuery, KbSearchResult, KbSmartGroup,
-    KbSmartGroupRunResult, KbTag, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
-    UpdateKbSmartGroupCommand,
+use super::{
+    classify::ClassifyInput,
+    models::{
+        CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
+        CreateKbReplicantCommand, CreateKbSmartGroupCommand, CreateKbSmartRuleCommand,
+        ExtractedPayload, KbBlobPayload, KbBootstrapResponse, KbClassifyResponse, KbDatabase,
+        KbError, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary, KbSearchQuery,
+        KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleRunResult,
+        KbSmartRuleTrigger, KbTag, KbTagCount, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
+        UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand,
+    },
 };
+
+/// Hexagonal content-addressed raw file blob storage port (`kb/blobs/<sha256>`).
+pub trait KbBlobStore: Send + Sync + 'static {
+    /// Persist `bytes` under content-addressed `key` (`kb/blobs/<sha256>`).
+    ///
+    /// Implementations deduplicate identical keys so repeated uploads of the same
+    /// SHA-256 digest do not duplicate stored objects.
+    fn put_blob(
+        &self,
+        key: &str,
+        content_type: &str,
+        bytes: Vec<u8>,
+    ) -> impl Future<Output = Result<(), KbError>> + Send;
+
+    /// Read raw file bytes stored at `key`, returning `Ok(None)` when absent.
+    fn get_blob(&self, key: &str) -> impl Future<Output = Result<Option<Vec<u8>>, KbError>> + Send;
+}
+
+#[derive(Debug, Clone)]
+struct StoredInMemoryBlob {
+    _content_type: String,
+    bytes: Vec<u8>,
+}
+
+/// Content-addressed in-memory [`KbBlobStore`] adapter for tests and local/offline execution.
+#[derive(Debug, Clone, Default)]
+pub struct InMemoryKbBlobStore {
+    blobs: Arc<RwLock<HashMap<String, StoredInMemoryBlob>>>,
+    put_calls: Arc<AtomicUsize>,
+    unique_writes: Arc<AtomicUsize>,
+}
+
+impl InMemoryKbBlobStore {
+    /// Construct an empty in-memory blob store.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Number of unique content-addressed blobs currently stored.
+    pub fn unique_blob_count(&self) -> usize {
+        self.blobs.read().map_or(0, |m| m.len())
+    }
+
+    /// Total number of `put_blob` calls received.
+    pub fn put_call_count(&self) -> usize {
+        self.put_calls.load(Ordering::SeqCst)
+    }
+
+    /// Number of actual new blob writes performed (excluding deduplicated hits).
+    pub fn unique_write_count(&self) -> usize {
+        self.unique_writes.load(Ordering::SeqCst)
+    }
+}
+
+impl KbBlobStore for InMemoryKbBlobStore {
+    async fn put_blob(
+        &self,
+        key: &str,
+        content_type: &str,
+        bytes: Vec<u8>,
+    ) -> Result<(), KbError> {
+        self.put_calls.fetch_add(1, Ordering::SeqCst);
+        let mut guard = self
+            .blobs
+            .write()
+            .map_err(|_| KbError::Internal(anyhow::anyhow!("blob store lock poisoned")))?;
+        if !guard.contains_key(key) {
+            guard.insert(
+                key.to_string(),
+                StoredInMemoryBlob {
+                    _content_type: content_type.to_string(),
+                    bytes,
+                },
+            );
+            self.unique_writes.fetch_add(1, Ordering::SeqCst);
+        }
+        Ok(())
+    }
+
+    async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, KbError> {
+        let guard = self
+            .blobs
+            .read()
+            .map_err(|_| KbError::Internal(anyhow::anyhow!("blob store lock poisoned")))?;
+        Ok(guard.get(key).map(|entry| entry.bytes.clone()))
+    }
+}
+
+/// Hexagonal 1536-dimensional text embedding port.
+pub trait KbEmbedder: Send + Sync + 'static {
+    /// Compute a 1536-dim embedding vector for `input`, returning `Ok(None)` when
+    /// unconfigured or offline so local execution degrades cleanly to lexical search.
+    fn embed(
+        &self,
+        input: &str,
+    ) -> impl Future<Output = Result<Option<Vec<f32>>, KbError>> + Send;
+}
+
+/// Default no-op [`KbEmbedder`] returning `Ok(None)`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoopKbEmbedder;
+
+impl KbEmbedder for NoopKbEmbedder {
+    async fn embed(&self, _input: &str) -> Result<Option<Vec<f32>>, KbError> {
+        Ok(None)
+    }
+}
 
 /// Persistence boundary implemented by the PostgreSQL adapter.
 pub trait KbRepository: Send + Sync + 'static {
@@ -33,7 +153,7 @@ pub trait KbRepository: Send + Sync + 'static {
         cmd: &CreateKbGroupCommand,
     ) -> impl Future<Output = Result<KbGroup, KbError>> + Send;
 
-    /// Persist a captured KB record, extracted text, tags, and `@link` mentions.
+    /// Persist a captured KB record, blob location, extracted text, tags, and `@link` mentions.
     fn create_record(
         &self,
         user_id: &str,
@@ -41,20 +161,29 @@ pub trait KbRepository: Send + Sync + 'static {
         extracted: &ExtractedPayload,
     ) -> impl Future<Output = Result<KbRecordSummary, KbError>> + Send;
 
-    /// Fetch full record detail, tags, bidirectional `@links`, and `See Also` items.
+    /// Fetch full record detail, tags, replicants, bidirectional `@links`, and `See Also` items.
     fn get_record(
         &self,
         user_id: &str,
         document_id: &str,
     ) -> impl Future<Output = Result<KbRecordDetail, KbError>> + Send;
 
-    /// Rename, move to a Group, change inbox state, or update extracted text.
+    /// Fetch ACL-checked blob metadata for streaming/downloading a record's raw file.
+    fn get_record_blob_meta(
+        &self,
+        user_id: &str,
+        document_id: &str,
+    ) -> impl Future<Output = Result<KbRecordBlobMeta, KbError>> + Send;
+
+    /// Rename, move to a Group, change inbox state, or update extracted text and embedding.
     fn update_record(
         &self,
         user_id: &str,
         document_id: &str,
         cmd: &UpdateKbRecordCommand,
         mentioned_document_ids: Option<&[String]>,
+        embedding: Option<&[f32]>,
+        content_location: Option<&str>,
     ) -> impl Future<Output = Result<KbRecordDetail, KbError>> + Send;
 
     /// Add/remove/set tags on a KB record using `properties` Tag Sets.
@@ -64,6 +193,36 @@ pub trait KbRepository: Send + Sync + 'static {
         document_id: &str,
         cmd: &UpdateKbRecordTagsCommand,
     ) -> impl Future<Output = Result<Vec<KbTag>, KbError>> + Send;
+
+    /// Replicate a KB record into another Group in the same KB database.
+    fn add_replicant(
+        &self,
+        user_id: &str,
+        document_id: &str,
+        group_id: &str,
+    ) -> impl Future<Output = Result<KbRecordDetail, KbError>> + Send;
+
+    /// Remove a Replicant membership from a KB record.
+    fn remove_replicant(
+        &self,
+        user_id: &str,
+        document_id: &str,
+        group_id: &str,
+    ) -> impl Future<Output = Result<KbRecordDetail, KbError>> + Send;
+
+    /// Load candidate Groups, peer records, and tags in a record's database for Classify scoring.
+    fn load_classify_input(
+        &self,
+        user_id: &str,
+        document_id: &str,
+    ) -> impl Future<Output = Result<ClassifyInput, KbError>> + Send;
+
+    /// List all tags applied across accessible KB records (optionally scoped to `database_id`) with counts.
+    fn list_tags(
+        &self,
+        user_id: &str,
+        database_id: Option<Uuid>,
+    ) -> impl Future<Output = Result<Vec<KbTagCount>, KbError>> + Send;
 
     /// Execute full-text + metadata + optional vector search in one SQL query.
     fn search(
@@ -104,6 +263,50 @@ pub trait KbRepository: Send + Sync + 'static {
         limit: Option<i64>,
         cursor: Option<&str>,
     ) -> impl Future<Output = Result<KbSmartGroupRunResult, KbError>> + Send;
+
+    /// List Smart Rules defined on an accessible KB database.
+    fn list_smart_rules(
+        &self,
+        user_id: &str,
+        database_id: Uuid,
+    ) -> impl Future<Output = Result<Vec<KbSmartRule>, KbError>> + Send;
+
+    /// Create a Smart Rule on a KB database.
+    fn create_smart_rule(
+        &self,
+        user_id: &str,
+        cmd: &CreateKbSmartRuleCommand,
+    ) -> impl Future<Output = Result<KbSmartRule, KbError>> + Send;
+
+    /// Update an existing Smart Rule.
+    fn update_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+        cmd: &UpdateKbSmartRuleCommand,
+    ) -> impl Future<Output = Result<KbSmartRule, KbError>> + Send;
+
+    /// Delete a Smart Rule.
+    fn delete_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> impl Future<Output = Result<(), KbError>> + Send;
+
+    /// Execute a single Smart Rule across all accessible records in its database.
+    fn run_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> impl Future<Output = Result<KbSmartRuleRunResult, KbError>> + Send;
+
+    /// Evaluate enabled Smart Rules matching `trigger` against a single target record.
+    fn evaluate_triggered_smart_rules(
+        &self,
+        user_id: &str,
+        document_id: &str,
+        trigger: KbSmartRuleTrigger,
+    ) -> impl Future<Output = Result<bool, KbError>> + Send;
 }
 
 /// Application service boundary called by HTTP and MCP inbound adapters.
@@ -142,6 +345,13 @@ pub trait KbService: Send + Sync + 'static {
         id_or_uri: &str,
     ) -> impl Future<Output = Result<KbRecordDetail, KbError>> + Send;
 
+    /// Fetch raw file blob bytes and MIME metadata for inline preview or download.
+    fn get_record_blob(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+    ) -> impl Future<Output = Result<KbBlobPayload, KbError>> + Send;
+
     /// Move, rename, or update a KB record.
     fn update_record(
         &self,
@@ -157,6 +367,36 @@ pub trait KbService: Send + Sync + 'static {
         id_or_uri: &str,
         cmd: UpdateKbRecordTagsCommand,
     ) -> impl Future<Output = Result<Vec<KbTag>, KbError>> + Send;
+
+    /// Replicate a KB record into another Group in the same KB database.
+    fn add_replicant(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+        cmd: CreateKbReplicantCommand,
+    ) -> impl Future<Output = Result<KbRecordDetail, KbError>> + Send;
+
+    /// Remove a Replicant membership from a KB record.
+    fn remove_replicant(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+        group_id: &str,
+    ) -> impl Future<Output = Result<KbRecordDetail, KbError>> + Send;
+
+    /// Compute ranked destination Group and Tag suggestions for a KB record.
+    fn classify_record(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+    ) -> impl Future<Output = Result<KbClassifyResponse, KbError>> + Send;
+
+    /// List all tags applied across accessible KB records (optionally scoped to a database) with counts.
+    fn list_tags(
+        &self,
+        user_id: &str,
+        database_id: Option<Uuid>,
+    ) -> impl Future<Output = Result<Vec<KbTagCount>, KbError>> + Send;
 
     /// Search KB records with explicit `rank`.
     fn search(
@@ -195,4 +435,40 @@ pub trait KbService: Send + Sync + 'static {
         limit: Option<i64>,
         cursor: Option<&str>,
     ) -> impl Future<Output = Result<KbSmartGroupRunResult, KbError>> + Send;
+
+    /// List Smart Rules defined on an accessible KB database.
+    fn list_smart_rules(
+        &self,
+        user_id: &str,
+        database_id: Uuid,
+    ) -> impl Future<Output = Result<Vec<KbSmartRule>, KbError>> + Send;
+
+    /// Create a Smart Rule on a KB database.
+    fn create_smart_rule(
+        &self,
+        user_id: &str,
+        cmd: CreateKbSmartRuleCommand,
+    ) -> impl Future<Output = Result<KbSmartRule, KbError>> + Send;
+
+    /// Update an existing Smart Rule.
+    fn update_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+        cmd: UpdateKbSmartRuleCommand,
+    ) -> impl Future<Output = Result<KbSmartRule, KbError>> + Send;
+
+    /// Delete a Smart Rule.
+    fn delete_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> impl Future<Output = Result<(), KbError>> + Send;
+
+    /// Execute a Smart Rule manually across its database.
+    fn run_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> impl Future<Output = Result<KbSmartRuleRunResult, KbError>> + Send;
 }

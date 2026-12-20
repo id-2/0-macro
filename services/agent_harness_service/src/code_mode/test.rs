@@ -706,6 +706,7 @@ fn an_artifact_page_deletes_nothing_for_good() {
         "storage.deleteAnchor",
         "properties.deleteEntityProperty",
         "properties.removeEntityPropertyOption",
+        "storage.kbRemoveReplicant",
         "email.addRemoveLabel",
         "email.addRemoveThreadLabel",
         "email.removeDraftAttachment",

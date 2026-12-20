@@ -2197,9 +2197,14 @@ async fn run_server() -> anyhow::Result<()> {
             document_ai_usage,
         ));
     // The file-document routes read and write what the matching AI tools do.
+    let s3_raw_client = rox_aws_config::s3_client().await;
+    let kb_blob_store = crate::outbound::kb_blob_store::S3KbBlobStore::new(
+        s3_raw_client.clone(),
+        config.document_storage_bucket.to_string(),
+    );
     let document_files = Arc::new(documents_outbound::s3_document_files::S3DocumentFiles::new(
         db.clone(),
-        rox_aws_config::s3_client().await,
+        s3_raw_client,
         config.document_storage_bucket.to_string(),
     ));
     let word_documents = Arc::new(documents_core::word_document::WordDocumentService::new(
@@ -3281,7 +3286,11 @@ async fn run_server() -> anyhow::Result<()> {
             authorization_state.clone(),
         ),
         kb_state: KbRouterState::new(
-            Arc::new(KbServiceImpl::new(PgKbRepo::new(db.clone()))),
+            Arc::new(KbServiceImpl::with_adapters(
+                PgKbRepo::new(db.clone()),
+                kb_blob_store,
+                kb_outbound::http_embedder::HttpKbEmbedder::from_env(),
+            )),
             authorization_state.clone(),
         ),
         favorites_service,

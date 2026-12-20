@@ -41,13 +41,18 @@ fn escape_ilike_pattern(raw: &str) -> String {
     out
 }
 
+#[derive(sqlx::FromRow)]
 struct SearchRow {
     id: String,
     kb_database_id: Uuid,
     group_id: Option<String>,
     group_name: Option<String>,
+    replicant_group_ids: Vec<String>,
     name: String,
     file_type: String,
+    mime_type: Option<String>,
+    uploaded: bool,
+    content_location: Option<String>,
     inbox_state: String,
     capture_source: String,
     source_url: Option<String>,
@@ -72,14 +77,22 @@ fn map_search_rows(
         let capture_source = CaptureSource::parse(&row.capture_source)?;
         let tags = parse_tags_json(&row.tags_json);
         let snippet = build_snippet(&row.extracted_text);
+        let is_replicant = !row.replicant_group_ids.is_empty();
+        let is_uploaded = row.uploaded && row.content_location.is_some();
+        let content_location = is_uploaded.then_some(row.content_location).flatten();
         items.push(KbRecordSummary {
             uri: kb_record_uri(&row.id),
             id: row.id,
             kb_database_id: row.kb_database_id,
             group_id: row.group_id,
             group_name: row.group_name,
+            replicant_group_ids: row.replicant_group_ids,
+            is_replicant,
             name: row.name,
             file_type: row.file_type,
+            mime_type: row.mime_type,
+            uploaded: is_uploaded,
+            content_location,
             inbox_state,
             capture_source,
             source_url: row.source_url,
@@ -103,7 +116,11 @@ fn map_search_rows(
     })
 }
 
-/// Execute KB search in a single SQL query (zero N+1 tag/group fetches).
+/// Execute KB search in a single SQL query (zero N+1 tag/group/replicant fetches).
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query for offline SQLx compatibility"
+)]
 pub async fn execute_single_search_query(
     pool: &PgPool,
     user_id: &str,
@@ -153,200 +170,492 @@ pub async fn execute_single_search_query(
 
     if let Some(search_text) = q_text {
         let escaped_like = format!("%{}%", escape_ilike_pattern(&search_text));
-        let rows = sqlx::query_as!(
-            SearchRow,
-            r#"
-            WITH caller_sources AS (
-                SELECT $1::text AS source_id
-                UNION ALL
-                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
-                UNION ALL
-                SELECT cp.channel_id::text FROM comms_channel_participants cp
-                WHERE cp.user_id = $1 AND cp.left_at IS NULL
-            ),
-            ts_q AS (
-                SELECT (
-                    websearch_to_tsquery('simple', $2) ||
-                    websearch_to_tsquery('english', $2)
-                ) AS q
-            ),
-            scored AS (
-                SELECT
-                    d.id AS id,
-                    rm.kb_database_id AS kb_database_id,
-                    CASE
-                        WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
-                        WHEN p."userId" = $1 OR EXISTS (
-                            SELECT 1 FROM entity_access ea
-                            JOIN caller_sources cs ON cs.source_id = ea.source_id
-                            WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
-                        ) THEN d."projectId"
-                        ELSE NULL
-                    END AS group_id,
-                    CASE
-                        WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
-                        WHEN p."userId" = $1 OR EXISTS (
-                            SELECT 1 FROM entity_access ea
-                            JOIN caller_sources cs ON cs.source_id = ea.source_id
-                            WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
-                        ) THEN p.name
-                        ELSE NULL
-                    END AS group_name,
-                    d.name AS name,
-                    COALESCE(d."fileType", 'txt') AS file_type,
-                    rm.inbox_state AS inbox_state,
-                    rm.capture_source AS capture_source,
-                    rm.source_url AS source_url,
-                    rm.byte_size AS byte_size,
-                    left(rm.extracted_text, 400) AS extracted_text,
+        if let Some(vec_ref) = query_vec {
+            // Hybrid lexical + 1536-dim vector search in a single SQL query.
+            let rows = sqlx::query_as::<_, SearchRow>(
+                r#"
+                WITH caller_sources AS (
+                    SELECT $1::text AS source_id
+                    UNION ALL
+                    SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+                    UNION ALL
+                    SELECT cp.channel_id::text FROM comms_channel_participants cp
+                    WHERE cp.user_id = $1 AND cp.left_at IS NULL
+                ),
+                ts_q AS (
+                    SELECT (
+                        websearch_to_tsquery('simple', $2) ||
+                        websearch_to_tsquery('english', $2)
+                    ) AS q
+                ),
+                candidate_ids AS (
+                    SELECT rm.document_id
+                    FROM kb_record_meta rm
+                    CROSS JOIN ts_q
+                    WHERE rm.search_tsv @@ ts_q.q OR rm.title_snapshot ILIKE $13 ESCAPE '\'
+                    UNION
                     (
+                        SELECT rm2.document_id
+                        FROM kb_record_meta rm2
+                        WHERE rm2.embedding IS NOT NULL
+                          AND (1.0 - (rm2.embedding <=> $11::vector)) >= 0.20
+                        ORDER BY rm2.embedding <=> $11::vector ASC
+                        LIMIT 200
+                    )
+                ),
+                scored AS (
+                    SELECT
+                        d.id AS id,
+                        rm.kb_database_id AS kb_database_id,
                         CASE
-                            WHEN $11::vector IS NOT NULL AND rm.embedding IS NOT NULL THEN
-                                LEAST(1.0, ROUND((
-                                    0.65 * LEAST(1.0, ts_rank_cd(rm.search_tsv, ts_q.q, 32)::float8 + CASE WHEN rm.title_snapshot ILIKE $13 ESCAPE '\' THEN 0.25 ELSE 0.0 END)
-                                    + 0.35 * GREATEST(0.0, 1.0 - (rm.embedding <=> $11::vector))
-                                )::numeric, 4))::float8
-                            ELSE
-                                LEAST(1.0, ROUND((
-                                    LEAST(1.0, ts_rank_cd(rm.search_tsv, ts_q.q, 32)::float8 + CASE WHEN rm.title_snapshot ILIKE $13 ESCAPE '\' THEN 0.25 ELSE 0.0 END)
-                                )::numeric, 4))::float8
-                        END
-                    ) AS rank,
-                    (d."createdAt" AT TIME ZONE 'UTC') AS created_at,
-                    (d."updatedAt" AT TIME ZONE 'UTC') AS updated_at
-                FROM kb_record_meta rm
-                CROSS JOIN ts_q
-                JOIN "Document" d ON d.id = rm.document_id
-                LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
-                LEFT JOIN kb_group_meta gm ON gm.project_id = p.id
-                WHERE d."deletedAt" IS NULL
-                  AND (rm.search_tsv @@ ts_q.q OR rm.title_snapshot ILIKE $13 ESCAPE '\')
-                  AND (
-                      d.owner = $1
-                      OR EXISTS (
-                          SELECT 1 FROM entity_access ea
-                          JOIN caller_sources cs ON cs.source_id = ea.source_id
-                          WHERE ea.entity_type = 'document'
-                            AND ea.entity_id::text = d.id
+                            WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                            WHEN p."userId" = $1 OR EXISTS (
+                                SELECT 1 FROM entity_access ea
+                                JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                            ) THEN d."projectId"
+                            ELSE NULL
+                        END AS group_id,
+                        CASE
+                            WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                            WHEN p."userId" = $1 OR EXISTS (
+                                SELECT 1 FROM entity_access ea
+                                JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                            ) THEN p.name
+                            ELSE NULL
+                        END AS group_name,
+                        d.name AS name,
+                        COALESCE(d."fileType", 'txt') AS file_type,
+                        rm.mime_type AS mime_type,
+                        d.uploaded AS uploaded,
+                        rm.content_location AS content_location,
+                        rm.inbox_state AS inbox_state,
+                        rm.capture_source AS capture_source,
+                        rm.source_url AS source_url,
+                        rm.byte_size AS byte_size,
+                        left(rm.extracted_text, 400) AS extracted_text,
+                        (
+                            CASE
+                                WHEN rm.embedding IS NOT NULL THEN
+                                    LEAST(1.0, ROUND(GREATEST(
+                                        0.65 * LEAST(1.0, ts_rank_cd(rm.search_tsv, ts_q.q, 32)::float8 + CASE WHEN rm.title_snapshot ILIKE $13 ESCAPE '\' THEN 0.25 ELSE 0.0 END)
+                                        + 0.35 * GREATEST(0.0, 1.0 - (rm.embedding <=> $11::vector)),
+                                        0.85 * GREATEST(0.0, 1.0 - (rm.embedding <=> $11::vector))
+                                    )::numeric, 4))::float8
+                                ELSE
+                                    LEAST(1.0, ROUND((
+                                        LEAST(1.0, ts_rank_cd(rm.search_tsv, ts_q.q, 32)::float8 + CASE WHEN rm.title_snapshot ILIKE $13 ESCAPE '\' THEN 0.25 ELSE 0.0 END)
+                                    )::numeric, 4))::float8
+                            END
+                        ) AS rank,
+                        (d."createdAt" AT TIME ZONE 'UTC') AS created_at,
+                        (d."updatedAt" AT TIME ZONE 'UTC') AS updated_at
+                    FROM candidate_ids cid
+                    JOIN kb_record_meta rm ON rm.document_id = cid.document_id
+                    CROSS JOIN ts_q
+                    JOIN "Document" d ON d.id = rm.document_id
+                    LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
+                    LEFT JOIN kb_group_meta gm ON gm.project_id = p.id
+                    WHERE d."deletedAt" IS NULL
+                      AND (
+                          d.owner = $1
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'document'
+                                AND ea.entity_id::text = d.id
+                          )
+                          OR (
+                              d."projectId" IS NOT NULL
+                              AND (
+                                  (p.id IS NOT NULL AND p."userId" = $1)
+                                  OR EXISTS (
+                                      SELECT 1 FROM entity_access ea
+                                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                      WHERE ea.entity_type = 'project'
+                                        AND ea.entity_id::text = d."projectId"
+                                  )
+                              )
+                          )
+                          OR EXISTS (
+                              SELECT 1
+                              FROM kb_record_groups rg
+                              LEFT JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                              WHERE rg.record_id = d.id
+                                AND rg.is_primary = FALSE
+                                AND (
+                                    (rp.id IS NOT NULL AND rp."userId" = $1)
+                                    OR EXISTS (
+                                        SELECT 1 FROM entity_access ea
+                                        JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                        WHERE ea.entity_type = 'project'
+                                          AND ea.entity_id::text = rg.group_id
+                                    )
+                                )
+                          )
                       )
-                      OR (
-                          d."projectId" IS NOT NULL
+                      AND ($3::uuid IS NULL OR rm.kb_database_id = $3)
+                      AND (
+                          $4::text IS NULL
+                          OR d."projectId" = $4
+                          OR EXISTS (
+                              SELECT 1 FROM kb_record_groups rg
+                              WHERE rg.record_id = d.id AND rg.group_id = $4
+                          )
+                      )
+                      AND ($5::text IS NULL OR rm.inbox_state = $5)
+                      AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($6::text[]))
+                      AND (
+                          (cardinality($7::text[]) = 0 AND cardinality($8::text[]) = 0)
+                          OR EXISTS (
+                              SELECT 1
+                              FROM entity_properties ep
+                              CROSS JOIN LATERAL jsonb_array_elements_text(
+                                  CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
+                              ) AS opt_id(val)
+                              JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
+                              JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
+                              WHERE ep.entity_id = d.id
+                                AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                                AND (
+                                    (pd.team_id IS NULL AND pd.user_id = $1)
+                                    OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                                )
+                                AND (
+                                    (cardinality($7::text[]) > 0 AND lower(po.string_value) = ANY($7::text[]))
+                                    OR (cardinality($8::text[]) > 0 AND po.id::text = ANY($8::text[]))
+                                )
+                          )
+                      )
+                ),
+                paged AS (
+                    SELECT s.*, COUNT(*) OVER() AS total_count
+                    FROM scored s
+                    ORDER BY
+                        CASE WHEN $12 = 'rank_desc' THEN s.rank END DESC,
+                        CASE WHEN $12 = 'rank_asc' THEN s.rank END ASC,
+                        CASE WHEN $12 = 'updated_desc' THEN s.updated_at END DESC,
+                        CASE WHEN $12 = 'updated_asc' THEN s.updated_at END ASC,
+                        CASE WHEN $12 = 'created_desc' THEN s.created_at END DESC,
+                        CASE WHEN $12 = 'created_asc' THEN s.created_at END ASC,
+                        CASE WHEN $12 = 'name_asc' THEN lower(s.name) END ASC,
+                        CASE WHEN $12 = 'name_desc' THEN lower(s.name) END DESC,
+                        s.updated_at DESC,
+                        s.id DESC
+                    LIMIT $9 OFFSET $10
+                )
+                SELECT
+                    s.id,
+                    s.kb_database_id,
+                    s.group_id,
+                    s.group_name,
+                    COALESCE((
+                        SELECT ARRAY_AGG(rg.group_id ORDER BY rg.created_at ASC, rg.group_id ASC)
+                        FROM kb_record_groups rg
+                        JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                        WHERE rg.record_id = s.id
+                          AND rg.is_primary = FALSE
                           AND (
-                              (p.id IS NOT NULL AND p."userId" = $1)
+                              rp."userId" = $1
                               OR EXISTS (
                                   SELECT 1 FROM entity_access ea
                                   JOIN caller_sources cs ON cs.source_id = ea.source_id
                                   WHERE ea.entity_type = 'project'
-                                    AND ea.entity_id::text = d."projectId"
+                                    AND ea.entity_id::text = rg.group_id
                               )
                           )
-                      )
-                  )
-                  AND ($3::uuid IS NULL OR rm.kb_database_id = $3)
-                  AND ($4::text IS NULL OR d."projectId" = $4)
-                  AND ($5::text IS NULL OR rm.inbox_state = $5)
-                  AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($6::text[]))
-                  AND (
-                      (cardinality($7::text[]) = 0 AND cardinality($8::text[]) = 0)
-                      OR EXISTS (
-                          SELECT 1
-                          FROM entity_properties ep
-                          CROSS JOIN LATERAL jsonb_array_elements_text(
-                              CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
-                          ) AS opt_id(val)
-                          JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
-                          JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
-                          WHERE ep.entity_id = d.id
-                            AND ep.entity_type = 'DOCUMENT'::property_entity_type
-                            AND (
-                                (pd.team_id IS NULL AND pd.user_id = $1)
-                                OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                    ), ARRAY[]::text[]) AS replicant_group_ids,
+                    s.name,
+                    s.file_type,
+                    s.mime_type,
+                    s.uploaded,
+                    s.content_location,
+                    s.inbox_state,
+                    s.capture_source,
+                    s.source_url,
+                    s.byte_size,
+                    s.extracted_text,
+                    s.rank,
+                    COALESCE((
+                        SELECT jsonb_agg(
+                            jsonb_build_object(
+                                'optionId', po.id,
+                                'name', po.string_value,
+                                'color', po.color
                             )
-                            AND (
-                                (cardinality($7::text[]) > 0 AND lower(po.string_value) = ANY($7::text[]))
-                                OR (cardinality($8::text[]) > 0 AND po.id::text = ANY($8::text[]))
-                            )
-                      )
-                  )
-            )
-            SELECT
-                s.id AS "id!",
-                s.kb_database_id AS "kb_database_id!",
-                s.group_id,
-                s.group_name,
-                s.name AS "name!",
-                s.file_type AS "file_type!",
-                s.inbox_state AS "inbox_state!",
-                s.capture_source AS "capture_source!",
-                s.source_url,
-                s.byte_size AS "byte_size!",
-                s.extracted_text AS "extracted_text!",
-                s.rank AS "rank!",
-                COALESCE((
-                    SELECT jsonb_agg(
-                        jsonb_build_object(
-                            'optionId', po.id,
-                            'name', po.string_value,
-                            'color', po.color
+                            ORDER BY po.string_value
                         )
-                        ORDER BY po.string_value
-                    )
-                    FROM entity_properties ep
-                    CROSS JOIN LATERAL jsonb_array_elements_text(
-                        CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
-                    ) AS opt_id(val)
-                    JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
-                    JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
-                    WHERE ep.entity_id = s.id
-                      AND ep.entity_type = 'DOCUMENT'::property_entity_type
-                      AND (
-                          (pd.team_id IS NULL AND pd.user_id = $1)
-                          OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
-                      )
-                ), '[]'::jsonb) AS "tags_json!",
-                s.created_at AS "created_at!",
-                s.updated_at AS "updated_at!",
-                COUNT(*) OVER() AS "total_count!"
-            FROM scored s
-            ORDER BY
-                CASE WHEN $12 = 'rank_desc' THEN s.rank END DESC,
-                CASE WHEN $12 = 'rank_asc' THEN s.rank END ASC,
-                CASE WHEN $12 = 'updated_desc' THEN s.updated_at END DESC,
-                CASE WHEN $12 = 'updated_asc' THEN s.updated_at END ASC,
-                CASE WHEN $12 = 'created_desc' THEN s.created_at END DESC,
-                CASE WHEN $12 = 'created_asc' THEN s.created_at END ASC,
-                CASE WHEN $12 = 'name_asc' THEN lower(s.name) END ASC,
-                CASE WHEN $12 = 'name_desc' THEN lower(s.name) END DESC,
-                s.updated_at DESC,
-                s.id DESC
-            LIMIT $9 OFFSET $10
-            "#,
-            user_id,
-            search_text,
-            query.database_id,
-            query.group_id,
-            inbox_state_str,
-            &file_types,
-            &tag_names,
-            &tag_option_ids,
-            limit,
-            offset,
-            query_vec as Option<Vector>,
-            sort_key,
-            escaped_like
-        )
-        .fetch_all(pool)
-        .await
-        .map_err(anyhow::Error::from)?;
+                        FROM entity_properties ep
+                        CROSS JOIN LATERAL jsonb_array_elements_text(
+                            CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
+                        ) AS opt_id(val)
+                        JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
+                        JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
+                        WHERE ep.entity_id = s.id
+                          AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                          AND (
+                              (pd.team_id IS NULL AND pd.user_id = $1)
+                              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                          )
+                    ), '[]'::jsonb) AS tags_json,
+                    s.created_at,
+                    s.updated_at,
+                    s.total_count
+                FROM paged s
+                "#,
+            )
+            .bind(user_id)
+            .bind(&search_text)
+            .bind(query.database_id)
+            .bind(query.group_id.as_deref())
+            .bind(inbox_state_str.as_deref())
+            .bind(&file_types)
+            .bind(&tag_names)
+            .bind(&tag_option_ids)
+            .bind(limit)
+            .bind(offset)
+            .bind(vec_ref)
+            .bind(sort_key)
+            .bind(&escaped_like)
+            .fetch_all(pool)
+            .await
+            .map_err(anyhow::Error::from)?;
 
-        map_search_rows(rows, limit, offset)
+            map_search_rows(rows, limit, offset)
+        } else {
+            // Fast GIN/trigram lexical search path when no query embedding is supplied.
+            let rows = sqlx::query_as::<_, SearchRow>(
+                r#"
+                WITH caller_sources AS (
+                    SELECT $1::text AS source_id
+                    UNION ALL
+                    SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+                    UNION ALL
+                    SELECT cp.channel_id::text FROM comms_channel_participants cp
+                    WHERE cp.user_id = $1 AND cp.left_at IS NULL
+                ),
+                ts_q AS (
+                    SELECT (
+                        websearch_to_tsquery('simple', $2) ||
+                        websearch_to_tsquery('english', $2)
+                    ) AS q
+                ),
+                scored AS (
+                    SELECT
+                        d.id AS id,
+                        rm.kb_database_id AS kb_database_id,
+                        CASE
+                            WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                            WHEN p."userId" = $1 OR EXISTS (
+                                SELECT 1 FROM entity_access ea
+                                JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                            ) THEN d."projectId"
+                            ELSE NULL
+                        END AS group_id,
+                        CASE
+                            WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                            WHEN p."userId" = $1 OR EXISTS (
+                                SELECT 1 FROM entity_access ea
+                                JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                            ) THEN p.name
+                            ELSE NULL
+                        END AS group_name,
+                        d.name AS name,
+                        COALESCE(d."fileType", 'txt') AS file_type,
+                        rm.mime_type AS mime_type,
+                        d.uploaded AS uploaded,
+                        rm.content_location AS content_location,
+                        rm.inbox_state AS inbox_state,
+                        rm.capture_source AS capture_source,
+                        rm.source_url AS source_url,
+                        rm.byte_size AS byte_size,
+                        left(rm.extracted_text, 400) AS extracted_text,
+                        LEAST(1.0, ROUND((
+                            LEAST(1.0, ts_rank_cd(rm.search_tsv, ts_q.q, 32)::float8 + CASE WHEN rm.title_snapshot ILIKE $12 ESCAPE '\' THEN 0.25 ELSE 0.0 END)
+                        )::numeric, 4))::float8 AS rank,
+                        (d."createdAt" AT TIME ZONE 'UTC') AS created_at,
+                        (d."updatedAt" AT TIME ZONE 'UTC') AS updated_at
+                    FROM kb_record_meta rm
+                    CROSS JOIN ts_q
+                    JOIN "Document" d ON d.id = rm.document_id
+                    LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
+                    LEFT JOIN kb_group_meta gm ON gm.project_id = p.id
+                    WHERE d."deletedAt" IS NULL
+                      AND (rm.search_tsv @@ ts_q.q OR rm.title_snapshot ILIKE $12 ESCAPE '\')
+                      AND (
+                          d.owner = $1
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'document'
+                                AND ea.entity_id::text = d.id
+                          )
+                          OR (
+                              d."projectId" IS NOT NULL
+                              AND (
+                                  (p.id IS NOT NULL AND p."userId" = $1)
+                                  OR EXISTS (
+                                      SELECT 1 FROM entity_access ea
+                                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                      WHERE ea.entity_type = 'project'
+                                        AND ea.entity_id::text = d."projectId"
+                                  )
+                              )
+                          )
+                          OR EXISTS (
+                              SELECT 1
+                              FROM kb_record_groups rg
+                              LEFT JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                              WHERE rg.record_id = d.id
+                                AND rg.is_primary = FALSE
+                                AND (
+                                    (rp.id IS NOT NULL AND rp."userId" = $1)
+                                    OR EXISTS (
+                                        SELECT 1 FROM entity_access ea
+                                        JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                        WHERE ea.entity_type = 'project'
+                                          AND ea.entity_id::text = rg.group_id
+                                    )
+                                )
+                          )
+                      )
+                      AND ($3::uuid IS NULL OR rm.kb_database_id = $3)
+                      AND (
+                          $4::text IS NULL
+                          OR d."projectId" = $4
+                          OR EXISTS (
+                              SELECT 1 FROM kb_record_groups rg
+                              WHERE rg.record_id = d.id AND rg.group_id = $4
+                          )
+                      )
+                      AND ($5::text IS NULL OR rm.inbox_state = $5)
+                      AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($6::text[]))
+                      AND (
+                          (cardinality($7::text[]) = 0 AND cardinality($8::text[]) = 0)
+                          OR EXISTS (
+                              SELECT 1
+                              FROM entity_properties ep
+                              CROSS JOIN LATERAL jsonb_array_elements_text(
+                                  CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
+                              ) AS opt_id(val)
+                              JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
+                              JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
+                              WHERE ep.entity_id = d.id
+                                AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                                AND (
+                                    (pd.team_id IS NULL AND pd.user_id = $1)
+                                    OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                                )
+                                AND (
+                                    (cardinality($7::text[]) > 0 AND lower(po.string_value) = ANY($7::text[]))
+                                    OR (cardinality($8::text[]) > 0 AND po.id::text = ANY($8::text[]))
+                                )
+                          )
+                      )
+                ),
+                paged AS (
+                    SELECT s.*, COUNT(*) OVER() AS total_count
+                    FROM scored s
+                    ORDER BY
+                        CASE WHEN $11 = 'rank_desc' THEN s.rank END DESC,
+                        CASE WHEN $11 = 'rank_asc' THEN s.rank END ASC,
+                        CASE WHEN $11 = 'updated_desc' THEN s.updated_at END DESC,
+                        CASE WHEN $11 = 'updated_asc' THEN s.updated_at END ASC,
+                        CASE WHEN $11 = 'created_desc' THEN s.created_at END DESC,
+                        CASE WHEN $11 = 'created_asc' THEN s.created_at END ASC,
+                        CASE WHEN $11 = 'name_asc' THEN lower(s.name) END ASC,
+                        CASE WHEN $11 = 'name_desc' THEN lower(s.name) END DESC,
+                        s.updated_at DESC,
+                        s.id DESC
+                    LIMIT $9 OFFSET $10
+                )
+                SELECT
+                    s.id,
+                    s.kb_database_id,
+                    s.group_id,
+                    s.group_name,
+                    COALESCE((
+                        SELECT ARRAY_AGG(rg.group_id ORDER BY rg.created_at ASC, rg.group_id ASC)
+                        FROM kb_record_groups rg
+                        JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                        WHERE rg.record_id = s.id
+                          AND rg.is_primary = FALSE
+                          AND (
+                              rp."userId" = $1
+                              OR EXISTS (
+                                  SELECT 1 FROM entity_access ea
+                                  JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                  WHERE ea.entity_type = 'project'
+                                    AND ea.entity_id::text = rg.group_id
+                              )
+                          )
+                    ), ARRAY[]::text[]) AS replicant_group_ids,
+                    s.name,
+                    s.file_type,
+                    s.mime_type,
+                    s.uploaded,
+                    s.content_location,
+                    s.inbox_state,
+                    s.capture_source,
+                    s.source_url,
+                    s.byte_size,
+                    s.extracted_text,
+                    s.rank,
+                    COALESCE((
+                        SELECT jsonb_agg(
+                            jsonb_build_object(
+                                'optionId', po.id,
+                                'name', po.string_value,
+                                'color', po.color
+                            )
+                            ORDER BY po.string_value
+                        )
+                        FROM entity_properties ep
+                        CROSS JOIN LATERAL jsonb_array_elements_text(
+                            CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
+                        ) AS opt_id(val)
+                        JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
+                        JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
+                        WHERE ep.entity_id = s.id
+                          AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                          AND (
+                              (pd.team_id IS NULL AND pd.user_id = $1)
+                              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                          )
+                    ), '[]'::jsonb) AS tags_json,
+                    s.created_at,
+                    s.updated_at,
+                    s.total_count
+                FROM paged s
+                "#,
+            )
+            .bind(user_id)
+            .bind(&search_text)
+            .bind(query.database_id)
+            .bind(query.group_id.as_deref())
+            .bind(inbox_state_str.as_deref())
+            .bind(&file_types)
+            .bind(&tag_names)
+            .bind(&tag_option_ids)
+            .bind(limit)
+            .bind(offset)
+            .bind(sort_key)
+            .bind(&escaped_like)
+            .fetch_all(pool)
+            .await
+            .map_err(anyhow::Error::from)?;
+
+            map_search_rows(rows, limit, offset)
+        }
     } else if sort_field == KbSortField::Rank
         && sort_dir == KbSortDirection::Desc
         && let Some(vec_ref) = query_vec
     {
         // Dedicated HNSW-ordered vector-only search path without CASE sorting (#24).
-        let rows = sqlx::query_as!(
-            SearchRow,
+        let rows = sqlx::query_as::<_, SearchRow>(
             r#"
             WITH caller_sources AS (
                 SELECT $1::text AS source_id
@@ -383,9 +692,32 @@ pub async fn execute_single_search_query(
                               )
                           )
                       )
+                      OR EXISTS (
+                          SELECT 1
+                          FROM kb_record_groups rg
+                          LEFT JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                          WHERE rg.record_id = d.id
+                            AND rg.is_primary = FALSE
+                            AND (
+                                (rp.id IS NOT NULL AND rp."userId" = $1)
+                                OR EXISTS (
+                                    SELECT 1 FROM entity_access ea
+                                    JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                    WHERE ea.entity_type = 'project'
+                                      AND ea.entity_id::text = rg.group_id
+                                )
+                            )
+                      )
                   )
                   AND ($2::uuid IS NULL OR rm.kb_database_id = $2)
-                  AND ($3::text IS NULL OR d."projectId" = $3)
+                  AND (
+                      $3::text IS NULL
+                      OR d."projectId" = $3
+                      OR EXISTS (
+                          SELECT 1 FROM kb_record_groups rg
+                          WHERE rg.record_id = d.id AND rg.group_id = $3
+                      )
+                  )
                   AND ($4::text IS NULL OR rm.inbox_state = $4)
                   AND (cardinality($5::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($5::text[]))
                   AND (
@@ -435,6 +767,9 @@ pub async fn execute_single_search_query(
                     END AS group_name,
                     d.name AS name,
                     COALESCE(d."fileType", 'txt') AS file_type,
+                    rm.mime_type AS mime_type,
+                    d.uploaded AS uploaded,
+                    rm.content_location AS content_location,
                     rm.inbox_state AS inbox_state,
                     rm.capture_source AS capture_source,
                     rm.source_url AS source_url,
@@ -454,18 +789,37 @@ pub async fn execute_single_search_query(
                 LIMIT $8 OFFSET $9
             )
             SELECT
-                s.id AS "id!",
-                s.kb_database_id AS "kb_database_id!",
+                s.id,
+                s.kb_database_id,
                 s.group_id,
                 s.group_name,
-                s.name AS "name!",
-                s.file_type AS "file_type!",
-                s.inbox_state AS "inbox_state!",
-                s.capture_source AS "capture_source!",
+                COALESCE((
+                    SELECT ARRAY_AGG(rg.group_id ORDER BY rg.created_at ASC, rg.group_id ASC)
+                    FROM kb_record_groups rg
+                    JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                    WHERE rg.record_id = s.id
+                      AND rg.is_primary = FALSE
+                      AND (
+                          rp."userId" = $1
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = rg.group_id
+                          )
+                      )
+                ), ARRAY[]::text[]) AS replicant_group_ids,
+                s.name,
+                s.file_type,
+                s.mime_type,
+                s.uploaded,
+                s.content_location,
+                s.inbox_state,
+                s.capture_source,
                 s.source_url,
-                s.byte_size AS "byte_size!",
-                s.extracted_text AS "extracted_text!",
-                s.rank AS "rank!",
+                s.byte_size,
+                s.extracted_text,
+                s.rank,
                 COALESCE((
                     SELECT jsonb_agg(
                         jsonb_build_object(
@@ -487,32 +841,31 @@ pub async fn execute_single_search_query(
                           (pd.team_id IS NULL AND pd.user_id = $1)
                           OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
                       )
-                ), '[]'::jsonb) AS "tags_json!",
-                s.created_at AS "created_at!",
-                s.updated_at AS "updated_at!",
-                (SELECT COUNT(*) FROM filtered_ids) AS "total_count!"
+                ), '[]'::jsonb) AS tags_json,
+                s.created_at,
+                s.updated_at,
+                (SELECT COUNT(*) FROM filtered_ids) AS total_count
             FROM top_vec s
             ORDER BY s.vec_dist ASC, s.id DESC
             "#,
-            user_id,
-            query.database_id,
-            query.group_id,
-            inbox_state_str,
-            &file_types,
-            &tag_names,
-            &tag_option_ids,
-            limit,
-            offset,
-            vec_ref as Vector
         )
+        .bind(user_id)
+        .bind(query.database_id)
+        .bind(query.group_id.as_deref())
+        .bind(inbox_state_str.as_deref())
+        .bind(&file_types)
+        .bind(&tag_names)
+        .bind(&tag_option_ids)
+        .bind(limit)
+        .bind(offset)
+        .bind(vec_ref)
         .fetch_all(pool)
         .await
         .map_err(anyhow::Error::from)?;
 
         map_search_rows(rows, limit, offset)
     } else {
-        let rows = sqlx::query_as!(
-            SearchRow,
+        let rows = sqlx::query_as::<_, SearchRow>(
             r#"
             WITH caller_sources AS (
                 SELECT $1::text AS source_id
@@ -546,6 +899,9 @@ pub async fn execute_single_search_query(
                     END AS group_name,
                     d.name AS name,
                     COALESCE(d."fileType", 'txt') AS file_type,
+                    rm.mime_type AS mime_type,
+                    d.uploaded AS uploaded,
+                    rm.content_location AS content_location,
                     rm.inbox_state AS inbox_state,
                     rm.capture_source AS capture_source,
                     rm.source_url AS source_url,
@@ -587,9 +943,32 @@ pub async fn execute_single_search_query(
                               )
                           )
                       )
+                      OR EXISTS (
+                          SELECT 1
+                          FROM kb_record_groups rg
+                          LEFT JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                          WHERE rg.record_id = d.id
+                            AND rg.is_primary = FALSE
+                            AND (
+                                (rp.id IS NOT NULL AND rp."userId" = $1)
+                                OR EXISTS (
+                                    SELECT 1 FROM entity_access ea
+                                    JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                    WHERE ea.entity_type = 'project'
+                                      AND ea.entity_id::text = rg.group_id
+                                )
+                            )
+                      )
                   )
                   AND ($2::uuid IS NULL OR rm.kb_database_id = $2)
-                  AND ($3::text IS NULL OR d."projectId" = $3)
+                  AND (
+                      $3::text IS NULL
+                      OR d."projectId" = $3
+                      OR EXISTS (
+                          SELECT 1 FROM kb_record_groups rg
+                          WHERE rg.record_id = d.id AND rg.group_id = $3
+                      )
+                  )
                   AND ($4::text IS NULL OR rm.inbox_state = $4)
                   AND (cardinality($5::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($5::text[]))
                   AND (
@@ -614,20 +993,55 @@ pub async fn execute_single_search_query(
                             )
                       )
                   )
+            ),
+            paged AS (
+                SELECT s.*, COUNT(*) OVER() AS total_count
+                FROM filtered s
+                ORDER BY
+                    CASE WHEN $11 = 'rank_desc' THEN s.rank END DESC,
+                    CASE WHEN $11 = 'rank_asc' THEN s.rank END ASC,
+                    CASE WHEN $11 = 'updated_desc' THEN s.updated_at END DESC,
+                    CASE WHEN $11 = 'updated_asc' THEN s.updated_at END ASC,
+                    CASE WHEN $11 = 'created_desc' THEN s.created_at END DESC,
+                    CASE WHEN $11 = 'created_asc' THEN s.created_at END ASC,
+                    CASE WHEN $11 = 'name_asc' THEN lower(s.name) END ASC,
+                    CASE WHEN $11 = 'name_desc' THEN lower(s.name) END DESC,
+                    s.updated_at DESC,
+                    s.id DESC
+                LIMIT $8 OFFSET $9
             )
             SELECT
-                s.id AS "id!",
-                s.kb_database_id AS "kb_database_id!",
+                s.id,
+                s.kb_database_id,
                 s.group_id,
                 s.group_name,
-                s.name AS "name!",
-                s.file_type AS "file_type!",
-                s.inbox_state AS "inbox_state!",
-                s.capture_source AS "capture_source!",
+                COALESCE((
+                    SELECT ARRAY_AGG(rg.group_id ORDER BY rg.created_at ASC, rg.group_id ASC)
+                    FROM kb_record_groups rg
+                    JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                    WHERE rg.record_id = s.id
+                      AND rg.is_primary = FALSE
+                      AND (
+                          rp."userId" = $1
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = rg.group_id
+                          )
+                      )
+                ), ARRAY[]::text[]) AS replicant_group_ids,
+                s.name,
+                s.file_type,
+                s.mime_type,
+                s.uploaded,
+                s.content_location,
+                s.inbox_state,
+                s.capture_source,
                 s.source_url,
-                s.byte_size AS "byte_size!",
-                s.extracted_text AS "extracted_text!",
-                s.rank AS "rank!",
+                s.byte_size,
+                s.extracted_text,
+                s.rank,
                 COALESCE((
                     SELECT jsonb_agg(
                         jsonb_build_object(
@@ -649,36 +1063,24 @@ pub async fn execute_single_search_query(
                           (pd.team_id IS NULL AND pd.user_id = $1)
                           OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
                       )
-                ), '[]'::jsonb) AS "tags_json!",
-                s.created_at AS "created_at!",
-                s.updated_at AS "updated_at!",
-                COUNT(*) OVER() AS "total_count!"
-            FROM filtered s
-            ORDER BY
-                CASE WHEN $11 = 'rank_desc' THEN s.rank END DESC,
-                CASE WHEN $11 = 'rank_asc' THEN s.rank END ASC,
-                CASE WHEN $11 = 'updated_desc' THEN s.updated_at END DESC,
-                CASE WHEN $11 = 'updated_asc' THEN s.updated_at END ASC,
-                CASE WHEN $11 = 'created_desc' THEN s.created_at END DESC,
-                CASE WHEN $11 = 'created_asc' THEN s.created_at END ASC,
-                CASE WHEN $11 = 'name_asc' THEN lower(s.name) END ASC,
-                CASE WHEN $11 = 'name_desc' THEN lower(s.name) END DESC,
-                s.updated_at DESC,
-                s.id DESC
-            LIMIT $8 OFFSET $9
+                ), '[]'::jsonb) AS tags_json,
+                s.created_at,
+                s.updated_at,
+                s.total_count
+            FROM paged s
             "#,
-            user_id,
-            query.database_id,
-            query.group_id,
-            inbox_state_str,
-            &file_types,
-            &tag_names,
-            &tag_option_ids,
-            limit,
-            offset,
-            query_vec as Option<Vector>,
-            sort_key
         )
+        .bind(user_id)
+        .bind(query.database_id)
+        .bind(query.group_id.as_deref())
+        .bind(inbox_state_str.as_deref())
+        .bind(&file_types)
+        .bind(&tag_names)
+        .bind(&tag_option_ids)
+        .bind(limit)
+        .bind(offset)
+        .bind(query_vec)
+        .bind(sort_key)
         .fetch_all(pool)
         .await
         .map_err(anyhow::Error::from)?;
@@ -689,6 +1091,10 @@ pub async fn execute_single_search_query(
 
 /// Run `EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)` for the production FTS + ACL KB search query shape.
 #[cfg(test)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query for offline SQLx compatibility"
+)]
 pub(crate) async fn explain_search_query(
     pool: &PgPool,
     user_id: &str,

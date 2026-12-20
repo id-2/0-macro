@@ -8,6 +8,7 @@ pub mod agent_working_branches;
 pub mod docx_export;
 pub mod entity_mutation;
 pub mod filed_items;
+pub mod kb_blob_store;
 pub mod passwords_access;
 pub mod passwords_channels;
 pub mod passwords_vault_changes;

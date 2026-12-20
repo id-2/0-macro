@@ -1821,16 +1821,21 @@ pub type ToolFavoritesToolContext = favorites_inbound::toolset::FavoritesToolCon
 >;
 
 /// Type alias for the Knowledge Base service used by AI tools.
-pub type ToolKbService = kb_core::service::KbServiceImpl<kb_outbound::pg_kb_repo::PgKbRepo>;
+pub type ToolKbService = kb_core::service::KbServiceImpl<
+    kb_outbound::pg_kb_repo::PgKbRepo,
+    kb_core::ports::InMemoryKbBlobStore,
+    kb_outbound::http_embedder::HttpKbEmbedder,
+>;
 
 /// Type alias for the Knowledge Base tool context.
 pub type ToolKbToolContext = kb_inbound::toolset::KbToolContext<ToolKbService>;
 
 /// Build the Knowledge Base tool context.
 pub fn build_kb_tool_context(pool: sqlx::PgPool) -> ToolKbToolContext {
-    kb_inbound::toolset::KbToolContext::new(Arc::new(kb_core::service::KbServiceImpl::new(
-        kb_outbound::pg_kb_repo::PgKbRepo::new(pool),
-    )))
+    kb_inbound::toolset::KbToolContext::new(Arc::new(
+        kb_core::service::KbServiceImpl::new(kb_outbound::pg_kb_repo::PgKbRepo::new(pool))
+            .with_embedder(kb_outbound::http_embedder::HttpKbEmbedder::from_env()),
+    ))
 }
 
 /// Build the favorites service shared by the favorites tools and soup.

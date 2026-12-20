@@ -16,9 +16,12 @@ entity_access_db_utils = { workspace = true }
 hex = { workspace = true }
 kb_core = { workspace = true }
 pgvector = { workspace = true, optional = true }
+reqwest = { workspace = true }
+rox_env_var = { workspace = true }
 rox_uuid = { workspace = true }
 saved_views_core = { workspace = true, default-features = false }
 saved_views_outbound = { workspace = true, default-features = false }
+serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true, optional = true }
@@ -30,4 +33,4 @@ workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 [dev-dependencies]
 base64 = { workspace = true }
 rox_db_migrator = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread"] }

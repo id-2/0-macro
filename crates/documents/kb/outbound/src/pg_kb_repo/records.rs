@@ -18,15 +18,55 @@ use super::access::{
 use super::search::parse_tags_json;
 use super::tags::apply_tags_tx;
 use kb_core::{
+    extractor::infer_mime_type,
     models::{
         CaptureSource, CreateKbRecordCommand, EmlParsedHeaders, ExtractedPayload, InboxState,
-        KbError, KbLink, KbRecordDetail, KbRecordSummary, KbSeeAlsoItem, TagScope,
-        UpdateKbRecordCommand, UpdateKbRecordTagsCommand, kb_record_uri,
+        KbError, KbLink, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary, KbSeeAlsoItem,
+        TagScope, UpdateKbRecordCommand, UpdateKbRecordTagsCommand, kb_record_uri,
     },
     ports::KbRepository as _,
 };
 
+#[derive(sqlx::FromRow)]
+struct RecordDetailRow {
+    id: String,
+    kb_database_id: Uuid,
+    group_id: Option<String>,
+    group_name: Option<String>,
+    replicant_group_ids: Vec<String>,
+    name: String,
+    file_type: String,
+    mime_type: Option<String>,
+    uploaded: bool,
+    content_location: Option<String>,
+    inbox_state: String,
+    capture_source: String,
+    source_url: Option<String>,
+    source_meta: serde_json::Value,
+    byte_size: i64,
+    content_sha256: Option<String>,
+    extracted_text: String,
+    created_at: chrono::DateTime<Utc>,
+    updated_at: chrono::DateTime<Utc>,
+    tags_json: serde_json::Value,
+}
+
+#[derive(sqlx::FromRow)]
+struct BlobMetaRow {
+    id: String,
+    name: String,
+    file_type: String,
+    mime_type: Option<String>,
+    uploaded: bool,
+    content_location: Option<String>,
+    content_sha256: Option<String>,
+}
+
 impl PgKbRepo {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
     pub(super) async fn create_record_impl(
         &self,
         user_id: &str,
@@ -174,23 +214,46 @@ impl PgKbRepo {
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| extracted.file_type.clone());
 
-            sqlx::query!(
-                r#"
-                UPDATE "Document"
-                SET name = $2,
-                    "fileType" = $3,
-                    "projectId" = $4,
-                    "updatedAt" = NOW()
-                WHERE id = $1
-                "#,
-                &existing.id,
-                &preserved_name,
-                &preserved_file_type,
-                &target_project_id
-            )
-            .execute(&mut *tx)
-            .await
-            .map_err(anyhow::Error::from)?;
+            if extracted.uploaded {
+                sqlx::query(
+                    r#"
+                    UPDATE "Document"
+                    SET name = $2,
+                        "fileType" = $3,
+                        "projectId" = $4,
+                        uploaded = TRUE,
+                        "contentState" = 'ready',
+                        "contentLocation" = 'object_storage',
+                        "updatedAt" = NOW()
+                    WHERE id = $1
+                    "#,
+                )
+                .bind(&existing.id)
+                .bind(&preserved_name)
+                .bind(&preserved_file_type)
+                .bind(&target_project_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(anyhow::Error::from)?;
+            } else {
+                sqlx::query(
+                    r#"
+                    UPDATE "Document"
+                    SET name = $2,
+                        "fileType" = $3,
+                        "projectId" = $4,
+                        "updatedAt" = NOW()
+                    WHERE id = $1
+                    "#,
+                )
+                .bind(&existing.id)
+                .bind(&preserved_name)
+                .bind(&preserved_file_type)
+                .bind(&target_project_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(anyhow::Error::from)?;
+            }
 
             (existing.id, preserved_name, preserved_file_type)
         } else {
@@ -201,21 +264,30 @@ impl PgKbRepo {
             } else {
                 extracted.name.clone()
             };
+            let content_state = if extracted.uploaded {
+                "ready"
+            } else {
+                "pending"
+            };
+            let doc_content_location: Option<&str> =
+                extracted.uploaded.then_some("object_storage");
 
-            // Mark uploaded = FALSE / contentState = 'pending' when no S3 object was uploaded (#13).
-            sqlx::query!(
+            sqlx::query(
                 r#"
                 INSERT INTO "Document" (
                     id, name, owner, "fileType", "projectId", uploaded, "contentState", "contentLocation", "createdAt", "updatedAt"
                 )
-                VALUES ($1, $2, $3, $4, $5, FALSE, 'pending', NULL, NOW(), NOW())
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
                 "#,
-                &new_doc_id,
-                &resolved_name,
-                user_id,
-                &extracted.file_type,
-                &target_project_id
             )
+            .bind(&new_doc_id)
+            .bind(&resolved_name)
+            .bind(user_id)
+            .bind(&extracted.file_type)
+            .bind(&target_project_id)
+            .bind(extracted.uploaded)
+            .bind(content_state)
+            .bind(doc_content_location)
             .execute(&mut *tx)
             .await
             .map_err(anyhow::Error::from)?;
@@ -250,7 +322,9 @@ impl PgKbRepo {
         };
 
         let emb = cmd.embedding.as_ref().map(|v| Vector::from(v.clone()));
-        sqlx::query!(
+        let persisted_mime: Option<&str> =
+            (!extracted.mime_type.trim().is_empty()).then_some(extracted.mime_type.as_str());
+        sqlx::query(
             r#"
             INSERT INTO kb_record_meta (
                 document_id,
@@ -262,12 +336,14 @@ impl PgKbRepo {
                 source_meta,
                 byte_size,
                 content_sha256,
+                content_location,
+                mime_type,
                 extracted_text,
                 embedding,
                 created_at,
                 updated_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)
             ON CONFLICT (document_id) DO UPDATE SET
                 title_snapshot = EXCLUDED.title_snapshot,
                 inbox_state = EXCLUDED.inbox_state,
@@ -276,26 +352,69 @@ impl PgKbRepo {
                 source_meta = EXCLUDED.source_meta,
                 byte_size = EXCLUDED.byte_size,
                 content_sha256 = EXCLUDED.content_sha256,
+                content_location = COALESCE(EXCLUDED.content_location, kb_record_meta.content_location),
+                mime_type = COALESCE(EXCLUDED.mime_type, kb_record_meta.mime_type),
                 extracted_text = EXCLUDED.extracted_text,
                 embedding = COALESCE(EXCLUDED.embedding, kb_record_meta.embedding),
                 updated_at = NOW()
             "#,
-            &doc_id,
-            kb_database_id,
-            &final_name,
-            inbox_state.as_str(),
-            capture_source.as_str(),
-            cmd.source_url.as_deref(),
-            &extracted.source_meta,
-            extracted.byte_size,
-            &extracted.content_sha256,
-            &extracted.extracted_text,
-            emb as Option<Vector>,
-            now
         )
+        .bind(&doc_id)
+        .bind(kb_database_id)
+        .bind(&final_name)
+        .bind(inbox_state.as_str())
+        .bind(capture_source.as_str())
+        .bind(cmd.source_url.as_deref())
+        .bind(&extracted.source_meta)
+        .bind(extracted.byte_size)
+        .bind(&extracted.content_sha256)
+        .bind(extracted.content_location.as_deref())
+        .bind(persisted_mime)
+        .bind(&extracted.extracted_text)
+        .bind(emb)
+        .bind(now)
         .execute(&mut *tx)
         .await
         .map_err(anyhow::Error::from)?;
+
+        if inbox_state == InboxState::Filed {
+            sqlx::query(
+                r#"
+                DELETE FROM kb_record_groups
+                WHERE record_id = $1 AND is_primary = TRUE AND group_id <> $2
+                "#,
+            )
+            .bind(&doc_id)
+            .bind(&target_project_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+
+            sqlx::query(
+                r#"
+                INSERT INTO kb_record_groups (record_id, group_id, database_id, is_primary, created_at)
+                VALUES ($1, $2, $3, TRUE, $4)
+                ON CONFLICT (record_id, group_id) DO UPDATE SET
+                    is_primary = TRUE,
+                    database_id = EXCLUDED.database_id
+                "#,
+            )
+            .bind(&doc_id)
+            .bind(&target_project_id)
+            .bind(kb_database_id)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+        } else {
+            sqlx::query(
+                r#"DELETE FROM kb_record_groups WHERE record_id = $1 AND is_primary = TRUE"#,
+            )
+            .bind(&doc_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+        }
 
         let supplied_text = cmd.content.is_some() || cmd.html.is_some() || cmd.raw_eml.is_some();
         if cmd.document_id.is_none() || supplied_text {
@@ -332,16 +451,35 @@ impl PgKbRepo {
             None
         };
 
+        let replicant_group_ids: Vec<String> = sqlx::query_scalar(
+            r#"
+            SELECT rg.group_id
+            FROM kb_record_groups rg
+            WHERE rg.record_id = $1 AND rg.is_primary = FALSE
+            ORDER BY rg.created_at ASC, rg.group_id ASC
+            "#,
+        )
+        .bind(&doc_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+
         tx.commit().await.map_err(anyhow::Error::from)?;
 
+        let is_replicant = !replicant_group_ids.is_empty();
         Ok(KbRecordSummary {
             uri: kb_record_uri(&doc_id),
             id: doc_id,
             kb_database_id,
             group_id: (inbox_state == InboxState::Filed).then_some(target_project_id),
             group_name,
+            replicant_group_ids,
+            is_replicant,
             name: final_name,
             file_type: final_file_type,
+            mime_type: persisted_mime.map(str::to_string),
+            uploaded: extracted.uploaded,
+            content_location: extracted.content_location.clone(),
             inbox_state,
             capture_source,
             source_url: cmd.source_url.clone(),
@@ -354,12 +492,114 @@ impl PgKbRepo {
         })
     }
 
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
+    pub(super) async fn get_record_blob_meta_impl(
+        &self,
+        user_id: &str,
+        document_id: &str,
+    ) -> Result<KbRecordBlobMeta, KbError> {
+        let row = sqlx::query_as::<_, BlobMetaRow>(
+            r#"
+            WITH caller_sources AS (
+                SELECT $1::text AS source_id
+                UNION ALL
+                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+                UNION ALL
+                SELECT cp.channel_id::text FROM comms_channel_participants cp
+                WHERE cp.user_id = $1 AND cp.left_at IS NULL
+            )
+            SELECT
+                d.id,
+                d.name,
+                COALESCE(d."fileType", 'txt') AS file_type,
+                rm.mime_type,
+                d.uploaded,
+                rm.content_location,
+                rm.content_sha256
+            FROM "Document" d
+            JOIN kb_record_meta rm ON rm.document_id = d.id
+            LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
+            WHERE d.id = $2
+              AND d."deletedAt" IS NULL
+              AND (
+                  d.owner = $1
+                  OR EXISTS (
+                      SELECT 1 FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'document'
+                        AND ea.entity_id::text = d.id
+                  )
+                  OR (
+                      d."projectId" IS NOT NULL
+                      AND (
+                          (p.id IS NOT NULL AND p."userId" = $1)
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = d."projectId"
+                          )
+                      )
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM kb_record_groups rg
+                      LEFT JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                      WHERE rg.record_id = d.id
+                        AND rg.is_primary = FALSE
+                        AND (
+                            (rp.id IS NOT NULL AND rp."userId" = $1)
+                            OR EXISTS (
+                                SELECT 1 FROM entity_access ea
+                                JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                WHERE ea.entity_type = 'project'
+                                  AND ea.entity_id::text = rg.group_id
+                            )
+                        )
+                  )
+              )
+            "#,
+        )
+        .bind(user_id)
+        .bind(document_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(anyhow::Error::from)?
+        .ok_or(KbError::NotFound)?;
+
+        let mime_type = row
+            .mime_type
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| infer_mime_type(&row.file_type, &[]));
+        let content_location = if row.uploaded {
+            row.content_location
+        } else {
+            None
+        };
+
+        Ok(KbRecordBlobMeta {
+            document_id: row.id,
+            file_name: row.name,
+            file_type: row.file_type,
+            mime_type,
+            content_location,
+            content_sha256: row.content_sha256,
+        })
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
     pub(super) async fn get_record_impl(
         &self,
         user_id: &str,
         document_id: &str,
     ) -> Result<KbRecordDetail, KbError> {
-        let row = sqlx::query!(
+        let row = sqlx::query_as::<_, RecordDetailRow>(
             r#"
             WITH caller_sources AS (
                 SELECT $1::text AS source_id
@@ -390,8 +630,27 @@ impl PgKbRepo {
                     ) THEN p.name
                     ELSE NULL
                 END AS group_name,
+                COALESCE((
+                    SELECT ARRAY_AGG(rg.group_id ORDER BY rg.created_at ASC, rg.group_id ASC)
+                    FROM kb_record_groups rg
+                    JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                    WHERE rg.record_id = d.id
+                      AND rg.is_primary = FALSE
+                      AND (
+                          rp."userId" = $1
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = rg.group_id
+                          )
+                      )
+                ), ARRAY[]::text[]) AS replicant_group_ids,
                 d.name,
-                COALESCE(d."fileType", 'txt') AS "file_type!",
+                COALESCE(d."fileType", 'txt') AS file_type,
+                rm.mime_type,
+                d.uploaded,
+                rm.content_location,
                 rm.inbox_state,
                 rm.capture_source,
                 rm.source_url,
@@ -399,8 +658,8 @@ impl PgKbRepo {
                 rm.byte_size,
                 rm.content_sha256,
                 rm.extracted_text,
-                (d."createdAt" AT TIME ZONE 'UTC') AS "created_at!",
-                (d."updatedAt" AT TIME ZONE 'UTC') AS "updated_at!",
+                (d."createdAt" AT TIME ZONE 'UTC') AS created_at,
+                (d."updatedAt" AT TIME ZONE 'UTC') AS updated_at,
                 COALESCE((
                     SELECT jsonb_agg(
                         jsonb_build_object(
@@ -422,7 +681,7 @@ impl PgKbRepo {
                           (pd.team_id IS NULL AND pd.user_id = $1)
                           OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
                       )
-                ), '[]'::jsonb) AS "tags_json!"
+                ), '[]'::jsonb) AS tags_json
             FROM "Document" d
             JOIN kb_record_meta rm ON rm.document_id = d.id
             LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
@@ -449,11 +708,27 @@ impl PgKbRepo {
                           )
                       )
                   )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM kb_record_groups rg
+                      LEFT JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                      WHERE rg.record_id = d.id
+                        AND rg.is_primary = FALSE
+                        AND (
+                            (rp.id IS NOT NULL AND rp."userId" = $1)
+                            OR EXISTS (
+                                SELECT 1 FROM entity_access ea
+                                JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                WHERE ea.entity_type = 'project'
+                                  AND ea.entity_id::text = rg.group_id
+                            )
+                        )
+                  )
               )
             "#,
-            user_id,
-            document_id
         )
+        .bind(user_id)
+        .bind(document_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(anyhow::Error::from)?
@@ -850,14 +1125,23 @@ impl PgKbRepo {
             .get("eml")
             .and_then(|v| serde_json::from_value::<EmlParsedHeaders>(v.clone()).ok());
 
+        let is_replicant = !row.replicant_group_ids.is_empty();
+        let is_uploaded = row.uploaded && row.content_location.is_some();
+        let content_location = is_uploaded.then_some(row.content_location).flatten();
+
         Ok(KbRecordDetail {
             uri: kb_record_uri(&row.id),
             id: row.id,
             kb_database_id: row.kb_database_id,
             group_id: row.group_id,
             group_name: row.group_name,
+            replicant_group_ids: row.replicant_group_ids,
+            is_replicant,
             name: row.name,
             file_type: row.file_type,
+            mime_type: row.mime_type,
+            uploaded: is_uploaded,
+            content_location,
             inbox_state: InboxState::parse(&row.inbox_state)?,
             capture_source: CaptureSource::parse(&row.capture_source)?,
             source_url: row.source_url,
@@ -875,12 +1159,18 @@ impl PgKbRepo {
         })
     }
 
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
     pub(super) async fn update_record_impl(
         &self,
         user_id: &str,
         document_id: &str,
         cmd: &UpdateKbRecordCommand,
         mentioned_document_ids: Option<&[String]>,
+        embedding: Option<&[f32]>,
+        content_location: Option<&str>,
     ) -> Result<KbRecordDetail, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
         team_share::acquire_guard(&mut tx)
@@ -1051,6 +1341,114 @@ impl PgKbRepo {
             if let Some(ids) = mentioned_document_ids {
                 sync_outbound_mentions_tx(&mut tx, user_id, document_id, ids).await?;
             }
+        }
+
+        if let Some(loc) = content_location {
+            sqlx::query(
+                r#"
+                UPDATE "Document"
+                SET uploaded = TRUE,
+                    "contentState" = 'ready',
+                    "contentLocation" = 'object_storage',
+                    "updatedAt" = NOW()
+                WHERE id = $1
+                "#,
+            )
+            .bind(document_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+
+            sqlx::query(
+                r#"
+                UPDATE kb_record_meta
+                SET content_location = $2,
+                    mime_type = COALESCE(mime_type, 'text/markdown; charset=utf-8'),
+                    updated_at = NOW()
+                WHERE document_id = $1
+                "#,
+            )
+            .bind(document_id)
+            .bind(loc)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+        }
+
+        if let Some(emb_slice) = embedding {
+            let vec = Vector::from(emb_slice.to_vec());
+            sqlx::query(
+                r#"
+                UPDATE kb_record_meta
+                SET embedding = $2,
+                    updated_at = NOW()
+                WHERE document_id = $1
+                "#,
+            )
+            .bind(document_id)
+            .bind(vec)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+        }
+
+        if next_db_id != current_meta.kb_database_id {
+            sqlx::query(
+                r#"DELETE FROM kb_record_groups WHERE record_id = $1 AND database_id <> $2"#,
+            )
+            .bind(document_id)
+            .bind(next_db_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+        }
+
+        if let Some(project_id) = &next_project_id {
+            if next_inbox_state == InboxState::Filed.as_str() {
+                sqlx::query(
+                    r#"
+                    DELETE FROM kb_record_groups
+                    WHERE record_id = $1 AND is_primary = TRUE AND group_id <> $2
+                    "#,
+                )
+                .bind(document_id)
+                .bind(project_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(anyhow::Error::from)?;
+
+                sqlx::query(
+                    r#"
+                    INSERT INTO kb_record_groups (record_id, group_id, database_id, is_primary)
+                    VALUES ($1, $2, $3, TRUE)
+                    ON CONFLICT (record_id, group_id) DO UPDATE SET
+                        is_primary = TRUE,
+                        database_id = EXCLUDED.database_id
+                    "#,
+                )
+                .bind(document_id)
+                .bind(project_id)
+                .bind(next_db_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(anyhow::Error::from)?;
+            } else {
+                sqlx::query(
+                    r#"DELETE FROM kb_record_groups WHERE record_id = $1 AND is_primary = TRUE"#,
+                )
+                .bind(document_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(anyhow::Error::from)?;
+            }
+        } else if next_inbox_state != InboxState::Filed.as_str() {
+            sqlx::query(
+                r#"DELETE FROM kb_record_groups WHERE record_id = $1 AND is_primary = TRUE"#,
+            )
+            .bind(document_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?;
         }
 
         // Keep "Document"."updatedAt" fresh on content/state edits (#69).

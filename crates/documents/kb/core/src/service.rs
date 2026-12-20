@@ -1,4 +1,4 @@
-//! Domain service implementation for Knowledge Base Phase 1.
+//! Domain service implementation for Knowledge Base.
 
 #[cfg(test)]
 mod test;
@@ -6,28 +6,69 @@ mod test;
 use uuid::Uuid;
 
 use super::{
-    extractor::{extract_document_mentions, extract_payload},
+    classify::rank_classify_candidates,
+    extractor::{build_snippet, extract_document_mentions, extract_payload, sha256_hex},
     models::{
         CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
-        CreateKbSmartGroupCommand, DEFAULT_KB_LIMIT, KbBootstrapResponse, KbDatabase, KbError,
-        KbGroup, KbRecordDetail, KbRecordSummary, KbSearchQuery, KbSearchResult, KbSmartGroup,
-        KbSmartGroupPredicate, KbSmartGroupRunResult, KbTag, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES,
+        CreateKbReplicantCommand, CreateKbSmartGroupCommand, CreateKbSmartRuleCommand,
+        DEFAULT_KB_LIMIT, KB_EMBEDDING_DIMS, KbBlobPayload, KbBootstrapResponse,
+        KbClassifyResponse, KbDatabase, KbError, KbGroup, KbRecordDetail, KbRecordSummary,
+        KbSearchQuery, KbSearchResult, KbSmartGroup, KbSmartGroupPredicate, KbSmartGroupRunResult,
+        KbSmartRule, KbSmartRuleAction, KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag,
+        KbTagCount, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_SMART_RULE_ACTIONS,
         MAX_KB_TAG_BATCH, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
-        UpdateKbSmartGroupCommand, parse_kb_record_id,
+        UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand, kb_blob_key, parse_kb_record_id,
     },
-    ports::{KbRepository, KbService},
+    ports::{InMemoryKbBlobStore, KbBlobStore, KbEmbedder, KbRepository, KbService, NoopKbEmbedder},
 };
 
-/// Domain service orchestrating Knowledge Base validation, extraction, and repository calls.
+/// Domain service orchestrating Knowledge Base validation, extraction, blob deduplication,
+/// embeddings, Replicants, Classify, Smart Rules, and repository calls.
 #[derive(Clone)]
-pub struct KbServiceImpl<R> {
+pub struct KbServiceImpl<R, B = InMemoryKbBlobStore, E = NoopKbEmbedder> {
     repo: R,
+    blob_store: B,
+    embedder: E,
 }
 
-impl<R> KbServiceImpl<R> {
-    /// Construct a new domain service backed by `repo`.
+impl<R> KbServiceImpl<R, InMemoryKbBlobStore, NoopKbEmbedder> {
+    /// Construct a new domain service backed by `repo`, an in-memory blob store,
+    /// and a no-op embedder.
     pub fn new(repo: R) -> Self {
-        Self { repo }
+        Self {
+            repo,
+            blob_store: InMemoryKbBlobStore::new(),
+            embedder: NoopKbEmbedder,
+        }
+    }
+}
+
+impl<R, B, E> KbServiceImpl<R, B, E> {
+    /// Construct a new domain service with explicit repository, blob store, and embedder adapters.
+    pub fn with_adapters(repo: R, blob_store: B, embedder: E) -> Self {
+        Self {
+            repo,
+            blob_store,
+            embedder,
+        }
+    }
+
+    /// Replace the blob storage adapter.
+    pub fn with_blob_store<NB>(self, blob_store: NB) -> KbServiceImpl<R, NB, E> {
+        KbServiceImpl {
+            repo: self.repo,
+            blob_store,
+            embedder: self.embedder,
+        }
+    }
+
+    /// Replace the embedding adapter.
+    pub fn with_embedder<NE>(self, embedder: NE) -> KbServiceImpl<R, B, NE> {
+        KbServiceImpl {
+            repo: self.repo,
+            blob_store: self.blob_store,
+            embedder,
+        }
     }
 }
 
@@ -44,9 +85,9 @@ fn normalize_non_empty(value: &str, field: &str) -> Result<String, KbError> {
 }
 
 fn validate_embedding(embedding: &[f32], field: &str) -> Result<(), KbError> {
-    if embedding.len() != 1536 {
+    if embedding.len() != KB_EMBEDDING_DIMS {
         return Err(KbError::BadRequest(format!(
-            "{field} must have exactly 1536 dimensions"
+            "{field} must have exactly {KB_EMBEDDING_DIMS} dimensions"
         )));
     }
     if !embedding.iter().all(|v| v.is_finite()) {
@@ -55,6 +96,71 @@ fn validate_embedding(embedding: &[f32], field: &str) -> Result<(), KbError> {
         )));
     }
     Ok(())
+}
+
+fn sanitize_smart_rule_actions(actions: &mut Vec<KbSmartRuleAction>) -> Result<(), KbError> {
+    if actions.is_empty() {
+        return Err(KbError::BadRequest(
+            "smart rule must define at least one action".into(),
+        ));
+    }
+    if actions.len() > MAX_KB_SMART_RULE_ACTIONS {
+        return Err(KbError::BadRequest(format!(
+            "smart rule exceeds maximum of {MAX_KB_SMART_RULE_ACTIONS} actions"
+        )));
+    }
+    for action in actions {
+        match action {
+            KbSmartRuleAction::AddTags { tags } => {
+                *tags = tags
+                    .drain(..)
+                    .map(|t| t.trim().to_string())
+                    .filter(|t| !t.is_empty())
+                    .collect();
+                if tags.is_empty() {
+                    return Err(KbError::BadRequest(
+                        "add_tags action requires at least one non-empty tag".into(),
+                    ));
+                }
+                if tags.len() > MAX_KB_TAG_BATCH {
+                    return Err(KbError::BadRequest(format!(
+                        "add_tags action exceeds {MAX_KB_TAG_BATCH} tags"
+                    )));
+                }
+            }
+            KbSmartRuleAction::ReplicateToGroup { group_id }
+            | KbSmartRuleAction::MoveToGroup { group_id } => {
+                *group_id = normalize_non_empty(group_id, "groupId")?;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn try_embed<E: KbEmbedder>(embedder: &E, text: &str) -> Option<Vec<f32>> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    match embedder.embed(trimmed).await {
+        Ok(Some(vec))
+            if vec.len() == KB_EMBEDDING_DIMS && vec.iter().all(|v| v.is_finite()) =>
+        {
+            Some(vec)
+        }
+        Ok(Some(vec)) => {
+            tracing::warn!(
+                dims = vec.len(),
+                "ignoring kb embedding with invalid dimensions or non-finite values"
+            );
+            None
+        }
+        Ok(None) => None,
+        Err(err) => {
+            tracing::warn!(error = %err, "kb embedder failed; falling back to lexical path");
+            None
+        }
+    }
 }
 
 fn tokenize_search_input(raw_query: &str) -> Vec<&str> {
@@ -173,7 +279,38 @@ fn normalize_smart_group_predicate(predicate: &mut KbSmartGroupPredicate) -> Res
     )
 }
 
-impl<R: KbRepository> KbService for KbServiceImpl<R> {
+fn summary_from_detail(detail: KbRecordDetail) -> KbRecordSummary {
+    KbRecordSummary {
+        id: detail.id,
+        uri: detail.uri,
+        kb_database_id: detail.kb_database_id,
+        group_id: detail.group_id,
+        group_name: detail.group_name,
+        replicant_group_ids: detail.replicant_group_ids,
+        is_replicant: detail.is_replicant,
+        name: detail.name,
+        file_type: detail.file_type,
+        mime_type: detail.mime_type,
+        uploaded: detail.uploaded,
+        content_location: detail.content_location,
+        inbox_state: detail.inbox_state,
+        capture_source: detail.capture_source,
+        source_url: detail.source_url,
+        byte_size: detail.byte_size,
+        snippet: build_snippet(&detail.extracted_text),
+        rank: 1.0,
+        tags: detail.tags,
+        created_at: detail.created_at,
+        updated_at: detail.updated_at,
+    }
+}
+
+impl<R, B, E> KbService for KbServiceImpl<R, B, E>
+where
+    R: KbRepository,
+    B: KbBlobStore,
+    E: KbEmbedder,
+{
     async fn bootstrap(&self, user_id: &str) -> Result<KbBootstrapResponse, KbError> {
         self.repo.bootstrap(user_id).await
     }
@@ -212,7 +349,7 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
     async fn create_record(
         &self,
         user_id: &str,
-        cmd: CreateKbRecordCommand,
+        mut cmd: CreateKbRecordCommand,
     ) -> Result<KbRecordSummary, KbError> {
         if let Some(embedding) = &cmd.embedding {
             validate_embedding(embedding, "embedding")?;
@@ -223,13 +360,39 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
             )));
         }
 
-        let extracted = extract_payload(&cmd)?;
-        let summary = self.repo.create_record(user_id, &cmd, &extracted).await?;
+        let mut extracted = extract_payload(&cmd)?;
+
+        if !extracted.raw_bytes.is_empty() {
+            let blob_key = kb_blob_key(&extracted.content_sha256);
+            self.blob_store
+                .put_blob(&blob_key, &extracted.mime_type, extracted.raw_bytes.clone())
+                .await?;
+            extracted.content_location = Some(blob_key);
+            extracted.uploaded = true;
+        }
+
+        if cmd.embedding.is_none() {
+            let embed_input = format!("{}\n{}", extracted.name, extracted.extracted_text);
+            cmd.embedding = try_embed(&self.embedder, &embed_input).await;
+        }
+
+        let mut summary = self.repo.create_record(user_id, &cmd, &extracted).await?;
+
+        if self
+            .repo
+            .evaluate_triggered_smart_rules(user_id, &summary.id, KbSmartRuleTrigger::OnImport)
+            .await?
+            && let Ok(refreshed) = self.repo.get_record(user_id, &summary.id).await
+        {
+            summary = summary_from_detail(refreshed);
+        }
+
         tracing::info!(
             action = "kb.record.create",
             record_id = %summary.id,
             database_id = %summary.kb_database_id,
             capture_source = summary.capture_source.as_str(),
+            uploaded = summary.uploaded,
             "captured kb record"
         );
         Ok(summary)
@@ -238,6 +401,29 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
     async fn get_record(&self, user_id: &str, id_or_uri: &str) -> Result<KbRecordDetail, KbError> {
         let document_id = parse_kb_record_id(id_or_uri)?;
         self.repo.get_record(user_id, &document_id).await
+    }
+
+    async fn get_record_blob(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+    ) -> Result<KbBlobPayload, KbError> {
+        let document_id = parse_kb_record_id(id_or_uri)?;
+        let meta = self.repo.get_record_blob_meta(user_id, &document_id).await?;
+        let Some(key) = meta.content_location.as_deref() else {
+            return Err(KbError::NotFound);
+        };
+        let bytes = self
+            .blob_store
+            .get_blob(key)
+            .await?
+            .ok_or(KbError::NotFound)?;
+        Ok(KbBlobPayload {
+            bytes,
+            mime_type: meta.mime_type,
+            file_name: meta.file_name,
+            content_sha256: meta.content_sha256,
+        })
     }
 
     async fn update_record(
@@ -257,10 +443,42 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
                 "content exceeds {MAX_KB_PAYLOAD_BYTES} bytes limit"
             )));
         }
+
+        let mut new_content_location: Option<String> = None;
+        if let Some(content) = cmd.content.as_ref() {
+            let bytes = content.as_bytes().to_vec();
+            let sha = sha256_hex(&bytes);
+            let key = kb_blob_key(&sha);
+            self.blob_store
+                .put_blob(&key, "text/markdown; charset=utf-8", bytes)
+                .await?;
+            new_content_location = Some(key);
+        }
+
+        let new_embedding = if cmd.name.is_some() || cmd.content.is_some() {
+            let mut parts = Vec::new();
+            if let Some(n) = cmd.name.as_deref() {
+                parts.push(n);
+            }
+            if let Some(c) = cmd.content.as_deref() {
+                parts.push(c);
+            }
+            try_embed(&self.embedder, &parts.join("\n")).await
+        } else {
+            None
+        };
+
         let mentions = cmd.content.as_deref().map(extract_document_mentions);
         let detail = self
             .repo
-            .update_record(user_id, &document_id, &cmd, mentions.as_deref())
+            .update_record(
+                user_id,
+                &document_id,
+                &cmd,
+                mentions.as_deref(),
+                new_embedding.as_deref(),
+                new_content_location.as_deref(),
+            )
             .await?;
         tracing::info!(
             action = "kb.record.update",
@@ -284,16 +502,90 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
                 "too many tag operations in one request (max {MAX_KB_TAG_BATCH})"
             )));
         }
-        let tags = self
+        let mut tags = self
             .repo
             .update_record_tags(user_id, &document_id, &cmd)
             .await?;
+
+        if self
+            .repo
+            .evaluate_triggered_smart_rules(user_id, &document_id, KbSmartRuleTrigger::OnTag)
+            .await?
+            && let Ok(refreshed) = self.repo.get_record(user_id, &document_id).await
+        {
+            tags = refreshed.tags;
+        }
+
         tracing::info!(
             action = "kb.record.tag",
             record_id = %document_id,
             "updated kb record tags"
         );
         Ok(tags)
+    }
+
+    async fn add_replicant(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+        cmd: CreateKbReplicantCommand,
+    ) -> Result<KbRecordDetail, KbError> {
+        let document_id = parse_kb_record_id(id_or_uri)?;
+        let group_id = normalize_non_empty(&cmd.group_id, "groupId")?;
+        let detail = self
+            .repo
+            .add_replicant(user_id, &document_id, &group_id)
+            .await?;
+        tracing::info!(
+            action = "kb.record.replicate",
+            record_id = %detail.id,
+            group_id = %group_id,
+            "replicated kb record into group"
+        );
+        Ok(detail)
+    }
+
+    async fn remove_replicant(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+        group_id: &str,
+    ) -> Result<KbRecordDetail, KbError> {
+        let document_id = parse_kb_record_id(id_or_uri)?;
+        let clean_group_id = normalize_non_empty(group_id, "groupId")?;
+        let detail = self
+            .repo
+            .remove_replicant(user_id, &document_id, &clean_group_id)
+            .await?;
+        tracing::info!(
+            action = "kb.record.unreplicate",
+            record_id = %detail.id,
+            group_id = %clean_group_id,
+            "removed kb record replicant"
+        );
+        Ok(detail)
+    }
+
+    async fn classify_record(
+        &self,
+        user_id: &str,
+        id_or_uri: &str,
+    ) -> Result<KbClassifyResponse, KbError> {
+        let document_id = parse_kb_record_id(id_or_uri)?;
+        let mut input = self.repo.load_classify_input(user_id, &document_id).await?;
+        if input.embedding.is_none() {
+            let embed_input = format!("{}\n{}", input.name, input.extracted_text);
+            input.embedding = try_embed(&self.embedder, &embed_input).await;
+        }
+        Ok(rank_classify_candidates(&input))
+    }
+
+    async fn list_tags(
+        &self,
+        user_id: &str,
+        database_id: Option<Uuid>,
+    ) -> Result<Vec<KbTagCount>, KbError> {
+        self.repo.list_tags(user_id, database_id).await
     }
 
     async fn search(
@@ -311,6 +603,11 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
             &mut query.tag_names,
             &query.tag_option_ids,
         )?;
+        if query.query_embedding.is_none()
+            && let Some(q_text) = query.query.as_deref()
+        {
+            query.query_embedding = try_embed(&self.embedder, q_text).await;
+        }
         self.repo.search(user_id, &query).await
     }
 
@@ -370,5 +667,70 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
                 cursor,
             )
             .await
+    }
+
+    async fn list_smart_rules(
+        &self,
+        user_id: &str,
+        database_id: Uuid,
+    ) -> Result<Vec<KbSmartRule>, KbError> {
+        self.repo.list_smart_rules(user_id, database_id).await
+    }
+
+    async fn create_smart_rule(
+        &self,
+        user_id: &str,
+        mut cmd: CreateKbSmartRuleCommand,
+    ) -> Result<KbSmartRule, KbError> {
+        cmd.name = normalize_non_empty(&cmd.name, "smart rule name")?;
+        cmd.filter_query = cmd.filter_query.trim().to_string();
+        sanitize_smart_rule_actions(&mut cmd.actions)?;
+        let rule = self.repo.create_smart_rule(user_id, &cmd).await?;
+        tracing::info!(
+            action = "kb.smart_rule.create",
+            rule_id = %rule.id,
+            database_id = %rule.database_id,
+            trigger = rule.trigger_kind.as_str(),
+            "created kb smart rule"
+        );
+        Ok(rule)
+    }
+
+    async fn update_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+        mut cmd: UpdateKbSmartRuleCommand,
+    ) -> Result<KbSmartRule, KbError> {
+        if let Some(name) = cmd.name.as_ref() {
+            cmd.name = Some(normalize_non_empty(name, "smart rule name")?);
+        }
+        if let Some(fq) = cmd.filter_query.as_mut() {
+            *fq = fq.trim().to_string();
+        }
+        if let Some(actions) = cmd.actions.as_mut() {
+            sanitize_smart_rule_actions(actions)?;
+        }
+        self.repo.update_smart_rule(user_id, rule_id, &cmd).await
+    }
+
+    async fn delete_smart_rule(&self, user_id: &str, rule_id: Uuid) -> Result<(), KbError> {
+        self.repo.delete_smart_rule(user_id, rule_id).await
+    }
+
+    async fn run_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> Result<KbSmartRuleRunResult, KbError> {
+        let res = self.repo.run_smart_rule(user_id, rule_id).await?;
+        tracing::info!(
+            action = "kb.smart_rule.run",
+            rule_id = %rule_id,
+            matched = res.matched_count,
+            modified = res.modified_record_ids.len(),
+            "executed kb smart rule"
+        );
+        Ok(res)
     }
 }

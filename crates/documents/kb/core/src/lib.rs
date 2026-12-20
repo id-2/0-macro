@@ -1,7 +1,8 @@
 #![deny(missing_docs)]
-//! Knowledge Base (KB) Phase 1 domain core: models, text extraction, ports,
-//! and domain service.
+//! Knowledge Base (KB) domain core: models, text extraction, classification,
+//! smart rule matching, ports, and domain service.
 
+pub mod classify;
 pub mod extractor;
 pub mod models;
 pub mod ports;

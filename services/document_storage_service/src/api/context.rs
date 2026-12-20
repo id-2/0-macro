@@ -787,7 +787,11 @@ pub(crate) type DssFavoritesState =
     FavoritesRouterState<FavoritesServiceType, EntityAccessService, AuthorizationService>;
 
 /// Type alias for the Knowledge Base service.
-pub(crate) type DssKbService = KbServiceImpl<PgKbRepo>;
+pub(crate) type DssKbService = KbServiceImpl<
+    PgKbRepo,
+    crate::outbound::kb_blob_store::S3KbBlobStore,
+    kb_outbound::http_embedder::HttpKbEmbedder,
+>;
 
 /// Type alias for the Knowledge Base router state.
 pub(crate) type DssKbState = KbRouterState<DssKbService, AuthorizationService>;
