@@ -1,10 +1,18 @@
 import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
+import { createExtensionsClient } from '@queries/extensions/client';
+import { subscribeExtensionsEffectiveBroadcast } from '@queries/extensions/queries';
 import type {
   CatalogItemDto,
   PackageDetailDto,
 } from '@queries/extensions/types';
-import { afterEach, describe, expect, it } from 'vitest';
-import { APP_DEPS, toDetails, toListing } from './source';
+import { err, ok } from 'neverthrow';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  APP_DEPS,
+  createExtensionsSource,
+  toDetails,
+  toListing,
+} from './source';
 
 function serverCatalogItem(
   packageId: string,
@@ -87,5 +95,64 @@ describe('extensions source localized display resolution', () => {
     );
     expect(listing.displayName.en).toBe('rox.unknown-future-pkg:name');
     expect(listing.task.en).toBe('rox.unknown-future-pkg:summary');
+  });
+
+  it('broadcasts cross-tab effective-set invalidation when apply succeeds and skips broadcast on failure or health check', async () => {
+    const received = vi.fn();
+    const dispose = subscribeExtensionsEffectiveBroadcast(received);
+    let failApply = false;
+    const client = createExtensionsClient(async (request) => {
+      if (request.path.endsWith('/enable')) {
+        if (failApply) return err({ code: 'plan_stale', status: 409 });
+        return ok({
+          planId: 'plan-1',
+          application: 'applied',
+          changed: true,
+          code: null,
+          restored: null,
+          restart: 'none',
+          activeVersion: '0.1.1',
+        });
+      }
+      if (request.path.endsWith('/diagnostics')) {
+        return ok([]);
+      }
+      return err({ code: 'not_found', status: 404 });
+    });
+    const source = createExtensionsSource(client);
+    const plan = {
+      planId: 'plan-1',
+      profileId: 'p-me',
+      digest: 'digest-1',
+      changes: [{ kind: 'enable' as const, packageId: 'rox.agent-graph' }],
+      consent: 'not_required' as const,
+      expiresAt: '2026-12-31T00:00:00Z',
+      effect: {
+        newDependencies: [],
+        permissionsAdded: [],
+        permissionsRemoved: [],
+        widens: false,
+        agentsAffected: 0,
+        restart: 'none' as const,
+        dataKept: true,
+        blockedBy: [],
+      },
+    };
+
+    try {
+      const applied = await source.apply(plan);
+      expect(applied.isOk()).toBe(true);
+      await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(1));
+
+      await source.checkHealth('p-me', 'rox.agent-graph');
+      expect(received).toHaveBeenCalledTimes(1);
+
+      failApply = true;
+      const failed = await source.apply(plan);
+      expect(failed.isErr()).toBe(true);
+      expect(received).toHaveBeenCalledTimes(1);
+    } finally {
+      dispose();
+    }
   });
 });

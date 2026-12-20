@@ -30,10 +30,12 @@ import {
   enablementBlocker,
   HOST_TIME_CAP_MS,
   identityKey,
+  isContributionEnabled,
   isHostEventTopic,
   missingGrants,
   missingHandlers,
   recordError,
+  sameEnabledParts,
 } from '../core/rules';
 import {
   CONTRIBUTION_KINDS,
@@ -352,9 +354,14 @@ export function createExtensionHost(
     }
   };
 
-  /** Registers every declared contribution from manifest data. No package code runs. */
+  /** Registers every eligible contribution from manifest data. No package code runs. */
   const registerManifestRows = (record: PackageRecord) => {
     for (const contribution of record.manifest.contributions) {
+      if (
+        !isContributionEnabled(contribution, record.enabled, services.platform)
+      ) {
+        continue;
+      }
       match(contribution as Contribution)
         .with({ kind: 'command' }, (c) =>
           registerCommand(record, services.commands, c)
@@ -515,7 +522,11 @@ export function createExtensionHost(
     }
     setHealth(id, record.manifest.version, { chunkLoaded: true });
     const module = loaded.value.default;
-    if (missingHandlers(record.manifest, module).length > 0) {
+    if (
+      missingHandlers(record.manifest, module, (c) =>
+        isContributionEnabled(c, record.enabled, services.platform)
+      ).length > 0
+    ) {
       fail(record, 'CONTRACT_VIOLATION', undefined);
       setHealth(id, record.manifest.version, { state: 'failed' });
       return false;
@@ -621,6 +632,21 @@ export function createExtensionHost(
     args: (host: PackageHost) => A
   ): Promise<void> => {
     const { packageId, contributionId } = splitKey(key);
+    const initialRecord = records.get(packageId);
+    if (!initialRecord) return;
+    const initialContribution = initialRecord.manifest.contributions.find(
+      (c) => c.id === contributionId
+    );
+    if (
+      initialContribution &&
+      !isContributionEnabled(
+        initialContribution,
+        initialRecord.enabled,
+        services.platform
+      )
+    ) {
+      return;
+    }
     if (!(await ensureActive(packageId, event))) return;
     const record = records.get(packageId);
     const active = record?.active;
@@ -628,6 +654,12 @@ export function createExtensionHost(
     const contribution = record.manifest.contributions.find(
       (c) => c.id === contributionId
     );
+    if (
+      contribution &&
+      !isContributionEnabled(contribution, record.enabled, services.platform)
+    ) {
+      return;
+    }
     const handlerName =
       contribution && 'handler' in contribution
         ? contribution.handler
@@ -722,7 +754,11 @@ export function createExtensionHost(
       (c): c is ContributionOf<'chatCard'> =>
         c.kind === 'chatCard' && c.id === contributionId
     );
-    if (!contribution || contribution.answerSchema === undefined) {
+    if (
+      !contribution ||
+      !isContributionEnabled(contribution, record.enabled, services.platform) ||
+      contribution.answerSchema === undefined
+    ) {
       throw new HostCallError('invalid_input');
     }
     if (!matchesAnswerSchema(contribution.answerSchema, request.value)) {
@@ -782,16 +818,30 @@ export function createExtensionHost(
     appliedIdentity = key;
     const wanted = new Map(set.packages.map((p) => [p.id, p]));
 
+    for (const current of Object.values(untrack(() => healthState))) {
+      if (current.state !== 'suspended') continue;
+      const next = wanted.get(current.id);
+      if (!next || next.version !== current.version) {
+        setHealth(current.id, current.version, {
+          state: 'disabled',
+          errorCount: 0,
+          lastErrorCode: undefined,
+        });
+      }
+    }
+
     for (const [id, record] of [...records]) {
       const next = wanted.get(id);
       if (!next) {
         await disable(id, 'disabled');
       } else if (
         next.version !== record.enabled.version ||
-        (services.packagePolicy && next.installId !== record.enabled.installId)
+        (services.packagePolicy &&
+          next.installId !== record.enabled.installId) ||
+        !sameEnabledParts(record.enabled.enabledParts, next.enabledParts)
       ) {
-        // A reinstall can replace the effective entry in one update. Never
-        // combine the old activation's install-bound policy with new grants.
+        // A reinstall, version change, or part change replaces the active
+        // registrations cleanly before re-enabling below.
         await disable(id, 'updated');
       } else if (missingGrants(record.manifest, next).length > 0) {
         await disable(id, 'permission-revoked');
@@ -809,14 +859,20 @@ export function createExtensionHost(
 
   const [applyingCount, setApplyingCount] = createSignal(0);
   let applying: Promise<void> = Promise.resolve();
+  const enqueueApply = async (previous: Promise<void>, set: EffectiveSet) => {
+    try {
+      await previous;
+      await applySet(set);
+    } finally {
+      setApplyingCount((n) => Math.max(0, n - 1));
+    }
+  };
   createEffect(
     on(services.enablement.effectiveSet, (state) => {
       if (state.status !== 'ready') return;
       setApplyingCount((n) => n + 1);
       // Serialize: a profile switch waits for the previous apply to finish.
-      applying = applying
-        .then(() => applySet(state.set))
-        .finally(() => setApplyingCount((n) => Math.max(0, n - 1)));
+      applying = enqueueApply(applying, state.set);
     })
   );
 
@@ -847,10 +903,14 @@ export function createExtensionHost(
       setHealth(id, record.manifest.version, { state: 'enabled' });
     },
     resume: (id) => {
-      const state = untrack(() => healthState[id])?.state;
-      if (state !== 'suspended') return;
-      setHealth(id, untrack(() => healthState[id])?.version ?? '', {
+      const currentHealth = untrack(() => healthState[id]);
+      if (currentHealth?.state !== 'suspended') return;
+      const existing = records.get(id);
+      if (existing) existing.errors = [];
+      setHealth(id, currentHealth.version, {
         state: 'disabled',
+        errorCount: 0,
+        lastErrorCode: undefined,
       });
       const current = untrack(services.enablement.effectiveSet);
       if (current.status === 'ready') {
@@ -867,12 +927,34 @@ export function createExtensionHost(
       ),
     loadComponent: async <P extends Record<string, unknown>>(key: string) => {
       const { packageId, contributionId } = splitKey(key);
+      const initialRecord = records.get(packageId);
+      const initialContribution = initialRecord?.manifest.contributions.find(
+        (c) => c.id === contributionId
+      );
+      if (
+        !initialRecord ||
+        !initialContribution ||
+        !isContributionEnabled(
+          initialContribution,
+          initialRecord.enabled,
+          services.platform
+        )
+      ) {
+        return undefined;
+      }
       if (!(await ensureActive(packageId, `onPanel:${contributionId}`)))
         return undefined;
       const record = records.get(packageId);
       const contribution = record?.manifest.contributions.find(
         (c) => c.id === contributionId
       );
+      if (
+        !record ||
+        !contribution ||
+        !isContributionEnabled(contribution, record.enabled, services.platform)
+      ) {
+        return undefined;
+      }
       const name =
         contribution && 'handler' in contribution
           ? contribution.handler

@@ -12,6 +12,7 @@ import {
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
 import { SplitPanel } from '@components/app/split-panel';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
 import { extensionsClient } from '@queries/extensions/client';
 import { type as osType } from '@tauri-apps/plugin-os';
@@ -62,10 +63,16 @@ export const ExtensionsRouteView = withAuth(() => {
   };
 
   // Moving between tabs and cards keeps the profile and query in the URL.
-  const go = (tab: ExtensionsTab, packageId?: string) =>
-    navigate(extensionsPath(tab, packageId), {
-      search: { [extensionsSearch.namespace]: (current) => current },
-    });
+  const go = (tab: ExtensionsTab, packageId?: string) => {
+    fireAndForget(
+      Promise.resolve(
+        navigate(extensionsPath(tab, packageId), {
+          search: { [extensionsSearch.namespace]: (current) => current },
+        })
+      ),
+      'extensions'
+    );
+  };
 
   return (
     <SplitPanel.Root>
@@ -88,12 +95,18 @@ export const ExtensionsRouteView = withAuth(() => {
                 go,
                 setSearch: (patch) => setSearch(patch),
                 openFirstRun: (packageId) => {
+                  if (extensionHost?.health(packageId)?.state === 'suspended') {
+                    extensionHost.resume(packageId);
+                  }
                   if (!launchPackageFirstRun(extensionHost, packageId)) {
                     go('installed', packageId);
                   }
                 },
                 openConnections: () => navigate('/settings/connections'),
                 restart: () => window.location.reload(),
+                isSuspended: (packageId) =>
+                  extensionHost?.health(packageId)?.state === 'suspended',
+                resume: (packageId) => extensionHost?.resume(packageId),
               }}
             />
           </ExtensionsProvider>

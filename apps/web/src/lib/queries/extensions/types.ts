@@ -303,6 +303,7 @@ export type EffectivePackageDto = {
   installId: string;
   profileId: string;
   grantedCapabilities: string[];
+  enabledParts?: string[] | null;
 };
 
 /** `ExtensionEffectiveSet`: `GET /extensions/effective` (contract 6.2 & 6.5). */

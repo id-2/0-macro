@@ -209,6 +209,8 @@ export type EnabledPackage = {
   /** `extension_installs.id`; the SDK's `ActivationContext.installId`. */
   installId: string;
   grantedCapabilities: readonly Capability[];
+  /** Enabled part ids; `undefined` enables every part declared by the manifest. */
+  enabledParts?: readonly string[];
 };
 
 export type ProfileIdentity = {

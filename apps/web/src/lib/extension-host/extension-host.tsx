@@ -8,6 +8,7 @@ import { paneRoute } from '@app/routes/app-route';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
 import {
+  isWorkingTurn,
   sessionTurn,
   subscribeSessionTurns,
 } from '@core/agent-session/session-turn';
@@ -23,6 +24,7 @@ import {
 } from '@queries/agent-session/session-metadata-sync';
 import { EXTENSIONS_CSRF_HEADER } from '@queries/extensions/client';
 import { useExtensionEffectiveSetQuery } from '@queries/extensions/effective-set';
+import { invalidateExtensionState } from '@queries/extensions/queries';
 import { Telemetry } from '@rox-one/observability';
 import { onCleanup, type ParentProps } from 'solid-js';
 import type {
@@ -49,6 +51,20 @@ import { HostCallError } from './primitives/host-call-error';
 /** The management API's effective set as the host's enablement source. Never suspends the app. */
 function useEnablementSource(): ExtensionEnablementSource {
   const query = useExtensionEffectiveSetQuery();
+  const workingSessions = new Set<string>();
+  onCleanup(
+    subscribeSessionTurns((sessionId) => {
+      const turn = sessionTurn(sessionId);
+      if (isWorkingTurn(turn)) {
+        workingSessions.add(sessionId);
+      } else if (workingSessions.delete(sessionId)) {
+        fireAndForget(
+          invalidateExtensionState({ broadcast: false }),
+          'extension-host'
+        );
+      }
+    })
+  );
   return {
     effectiveSet: (): EffectiveSetState => {
       if (query.isSuccess) return { status: 'ready', set: query.data };

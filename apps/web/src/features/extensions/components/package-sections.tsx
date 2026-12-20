@@ -301,7 +301,9 @@ export function Diagnostics(props: {
   state: InstallState;
   language: string;
   checking: boolean;
+  suspended?: boolean;
   onRecheck: () => void;
+  onResume?: () => void;
 }) {
   const health = () => props.state.health;
   return (
@@ -343,7 +345,17 @@ export function Diagnostics(props: {
           )}
         </Show>
       </div>
-      <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <Show when={props.suspended && props.onResume}>
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            onClick={() => props.onResume?.()}
+          >
+            {t('extensions.retry')}
+          </Button>
+        </Show>
         <Button
           type="button"
           size="sm"
