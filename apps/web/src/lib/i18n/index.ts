@@ -1,4 +1,5 @@
 export type { PluralKey, TranslationKey } from './dictionary';
+export { displayAgentSessionTitle } from './display-names';
 export {
   browserInterfaceLanguage,
   formatLocale,

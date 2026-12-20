@@ -123,4 +123,13 @@ export default {
   agentStatusReady: 'Ready',
   agentStatusStarting: 'Starting',
   agentStatusDisconnected: 'Disconnected',
+  hotkeyThen: 'then',
+  hotkeyThenSpoken: 'then',
+  hotkeyOr: 'or',
+  keyboardShortcutsTitle: 'Keyboard shortcuts',
+  keyboardShortcutsAria: 'Shortcuts',
+  keyboardShortcutsThisView: 'This view',
+  keyboardShortcutsEverywhere: 'Everywhere',
+  untitledConversation: 'Untitled conversation',
+  untitledChat: 'Untitled chat',
 };

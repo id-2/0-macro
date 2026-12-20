@@ -321,11 +321,17 @@ Address: informal, Ty capitalized.
 ## Russian (`ru`)
 
 Address: вы, lowercase.
+Typography: guillemets `«…»`, em-dash `—`, typographic ellipsis `…` (never `...`), 24-hour clock, Monday-first week, `formatLocale()` for numbers/dates/lists.
+Plurals: always provide all four CLDR forms (`one`, `few`, `many`, `other`) via `PluralMessage`.
+Grammar: avoid broken case governance with `{{placeholders}}` (prefer colon patterns like `Перейти: {{label}}` or quoted names `«{{name}}»`) and avoid assuming masculine gender for unknown user names.
 
 | Term | Example in use |
 | --- | --- |
 | split (a pane) | Закрыть панель |
 | channel | Канал |
+| direct messages / DM | Личные сообщения / ЛС |
+| thread (chat) | Ветка |
+| thread (email) | Цепочка |
 | label (groups channels) | Новая метка |
 | smart label | Новая умная метка |
 | tag | Добавить тег |
@@ -334,6 +340,24 @@ Address: вы, lowercase.
 | task | Задача |
 | document | Документ |
 | agent | Агент |
+| AI | ИИ |
+| teammate (AI agent / person) | ИИ-напарник / Участник команды |
+| agent session (default title) | Сессия агента |
+| routine / routines | Автоматизация / Автоматизации |
+| sub-routine | Подавтоматизация |
+| reviews (surface) | Проверки кода |
+| pull request | Запрос на слияние |
+| draft (PR / email / doc) | Черновик |
+| in review | На проверке |
+| checks failing | Ошибки проверок |
+| conflicts | Конфликты |
+| ready to merge | Готово к слиянию |
+| merged | Слито |
+| external (surface) | Внешние чаты / Внешние |
+| computer / runtime | Компьютер / Среда выполнения |
+| workspace | Рабочее пространство |
+| email (surface / message / address) | Почта / письмо / email |
+| hotkey chord (`G then Y`) | `G → Y` (screen reader: `затем`) |
 | favorites | Удалить из избранного |
 | notifications | Уведомления |
 | done | Выполненные |

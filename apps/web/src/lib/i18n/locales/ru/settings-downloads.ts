@@ -1,0 +1,28 @@
+export default {
+  title: 'Загрузки',
+  description: 'Установите Rox на компьютер и телефон.',
+  descriptionInDesktopApp: 'Установите Rox на телефон.',
+  desktopTitle: 'Приложение для компьютера (Alpha)',
+  desktopDownload: 'Скачать Rox Alpha',
+  macosRequirement:
+    'Требуется macOS 14 (Sonoma) или новее на Mac с процессором Apple silicon.',
+  macosIntelRequirement:
+    'Требуется macOS 14 (Sonoma) или новее на Mac с процессором Intel.',
+  macosAnyChipRequirement: 'Требуется macOS 14 (Sonoma) или новее.',
+  macChipHint: 'Не уверены? Меню Apple → «Об этом Mac» покажет ваш процессор.',
+  linuxRequirement: 'Для 64-битного Linux, в формате AppImage.',
+  desktopPlatforms: 'Доступно для macOS и Linux.',
+  downloadForMacos: 'Скачать для macOS',
+  downloadForAppleSilicon: 'Скачать для Apple silicon',
+  downloadForIntelMac: 'Скачать для Intel',
+  downloadForMacAppleSilicon: 'Скачать для Mac (Apple silicon)',
+  downloadForMacIntel: 'Скачать для Mac (Intel)',
+  downloadForLinux: 'Скачать для Linux',
+  mobileTitle: 'Мобильное приложение',
+  scanDescription: 'Отсканируйте код, чтобы установить Rox на телефон.',
+  phone: 'Телефон',
+  appStorePrompt: 'Скачать Rox в App Store',
+  googlePlayPrompt: 'Скачать Rox в Google Play',
+  copyLink: 'Копировать ссылку',
+  copyStoreLink: 'Копировать ссылку {{store}}',
+};

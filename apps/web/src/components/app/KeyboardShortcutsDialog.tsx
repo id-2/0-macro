@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type {
   ShortcutSheet,
   ShortcutSheetEntry,
@@ -20,8 +21,8 @@ function ShortcutRow(props: { entry: ShortcutSheetEntry }) {
       {/* Screen readers get the keys as words; the glyphs are visual. */}
       <span class="sr-only">
         {props.entry.bindings
-          .map((binding) => binding.join(' then '))
-          .join(' or ')}
+          .map((binding) => binding.join(` ${t('common.hotkeyThenSpoken')} `))
+          .join(` ${t('common.hotkeyOr')} `)}
       </span>
       <span
         aria-hidden="true"
@@ -31,13 +32,13 @@ function ShortcutRow(props: { entry: ShortcutSheetEntry }) {
           {(binding, bindingIndex) => (
             <>
               <Show when={bindingIndex > 0}>
-                <span>or</span>
+                <span>{t('common.hotkeyOr')}</span>
               </Show>
               <Index each={binding()}>
                 {(key, keyIndex) => (
                   <>
                     <Show when={keyIndex > 0}>
-                      <span>then</span>
+                      <span>{t('common.hotkeyThen')}</span>
                     </Show>
                     <Hotkey
                       shortcut={prettyPrintHotkeyString(key())}
@@ -85,16 +86,24 @@ function KeyboardShortcutsDialog(
     >
       <ActionDialogShell>
         <div class="shrink-0 border-b border-edge-divider px-5 py-4">
-          <ActionDialogShell.Title>Keyboard shortcuts</ActionDialogShell.Title>
+          <ActionDialogShell.Title>
+            {t('common.keyboardShortcutsTitle')}
+          </ActionDialogShell.Title>
         </div>
         {/* Focusable so the keyboard can scroll a long sheet. */}
         <div
           tabIndex={0}
-          aria-label="Shortcuts"
+          aria-label={t('common.keyboardShortcutsAria')}
           class="grid min-h-0 gap-x-8 gap-y-6 overflow-y-auto p-5 outline-none focus-visible:ring focus-visible:ring-inset focus-visible:ring-accent sm:grid-cols-2"
         >
-          <ShortcutSection title="This view" entries={props.sheet.view} />
-          <ShortcutSection title="Everywhere" entries={props.sheet.app} />
+          <ShortcutSection
+            title={t('common.keyboardShortcutsThisView')}
+            entries={props.sheet.view}
+          />
+          <ShortcutSection
+            title={t('common.keyboardShortcutsEverywhere')}
+            entries={props.sheet.app}
+          />
         </div>
       </ActionDialogShell>
     </Dialog>
