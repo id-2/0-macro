@@ -49,8 +49,10 @@ import type {
   HostEvent,
   HostEventMap,
   HostEventTopic,
+  HostManifest,
   ObjectType,
   PackageId,
+  RuntimeExtensionEntry,
 } from '../core/types';
 import { type CardAnswerRequest, createCardAnswers } from './card-answers';
 import { parseComposerRows } from './composer-sources';
@@ -157,6 +159,10 @@ export type ExtensionHost = {
   /** Keys of `styleSlot` contributions whose tokens are on the screen now. */
   appliedStyleSlots(): readonly string[];
   translate(key: string, messageKey: string): string;
+  /** Registers an external runtime extension entry and hot-enables it if active in the effective set. */
+  registerRuntimeEntry(entry: RuntimeExtensionEntry): Promise<void>;
+  /** Unregisters a runtime extension entry and hot-unloads it if currently enabled. */
+  unregisterRuntimeEntry(id: PackageId, version?: string): Promise<void>;
   /** Test and diagnostics only: listeners on the in-tab bus. */
   busListeners(): number;
   dispose(): Promise<void>;
@@ -203,8 +209,45 @@ export function createExtensionHost(
       : {}),
   });
 
-  const manifestOf = (id: PackageId) =>
-    services.manifests.find((m) => m.id === id);
+  const runtimeEntries = new Map<string, RuntimeExtensionEntry>();
+  const runtimeKey = (id: PackageId, version: string) => `${id}@${version}`;
+
+  const resolveRuntimeEntry = (
+    id: PackageId,
+    version: string
+  ): RuntimeExtensionEntry | undefined =>
+    runtimeEntries.get(runtimeKey(id, version)) ??
+    services.resolveEntry?.(id, version);
+
+  const entryOf = (id: PackageId, version: string) =>
+    resolveRuntimeEntry(id, version) ??
+    services.entries.find((e) => e.id === id && e.version === version);
+
+  const manifestOf = (
+    id: PackageId,
+    version?: string
+  ): HostManifest | undefined => {
+    const activeManifest = records.get(id)?.manifest;
+    if (
+      activeManifest &&
+      (version === undefined || activeManifest.version === version)
+    ) {
+      return activeManifest;
+    }
+    if (version !== undefined) {
+      const runtime = resolveRuntimeEntry(id, version);
+      if (runtime?.manifest) return runtime.manifest;
+    } else {
+      for (const runtime of runtimeEntries.values()) {
+        if (runtime.id === id && runtime.manifest) return runtime.manifest;
+      }
+    }
+    return (
+      (version !== undefined
+        ? services.manifests.find((m) => m.id === id && m.version === version)
+        : undefined) ?? services.manifests.find((m) => m.id === id)
+    );
+  };
 
   const registration = createRegistration({
     services,
@@ -223,10 +266,8 @@ export function createExtensionHost(
   // ------------------------------------------------------------- enablement
 
   const enable = (pkg: EnabledPackage, profileId: string) => {
-    const manifest = manifestOf(pkg.id);
-    const entry = services.entries.find(
-      (e) => e.id === pkg.id && e.version === pkg.version
-    );
+    const manifest = manifestOf(pkg.id, pkg.version);
+    const entry = entryOf(pkg.id, pkg.version);
     if (!manifest || !entry || manifest.version !== pkg.version) {
       setHealth(pkg.id, pkg.version, {
         state: 'failed',
@@ -336,10 +377,29 @@ export function createExtensionHost(
     const started = now();
     setHealth(id, record.manifest.version, { state: 'loading' });
 
-    const loaded = await settle(() => record.entry.load(), HOST_TIME_CAP_MS);
-    if (record.generation !== startedGeneration || !records.has(id))
+    const scope = createDisposalScope();
+    const abortLoadingScope = () => {
+      scope.dispose();
+    };
+    record.scope.signal.addEventListener('abort', abortLoadingScope, {
+      once: true,
+    });
+    const releaseLoadingWatcher = () => {
+      record.scope.signal.removeEventListener('abort', abortLoadingScope);
+    };
+
+    const loaded = await settle(
+      () => record.entry.load({ signal: scope.signal }),
+      HOST_TIME_CAP_MS
+    );
+    if (record.generation !== startedGeneration || !records.has(id)) {
+      releaseLoadingWatcher();
+      scope.dispose();
       return false;
+    }
     if (!loaded.ok) {
+      releaseLoadingWatcher();
+      scope.dispose();
       record.activation = undefined; // the next use retries the import
       fail(record, 'CHUNK_LOAD_FAILED', loaded.error);
       setHealth(id, record.manifest.version, { state: 'failed' });
@@ -352,12 +412,13 @@ export function createExtensionHost(
         isContributionEnabled(c, record.enabled, services.platform)
       ).length > 0
     ) {
+      releaseLoadingWatcher();
+      scope.dispose();
       fail(record, 'CONTRACT_VIOLATION', undefined);
       setHealth(id, record.manifest.version, { state: 'failed' });
       return false;
     }
 
-    const scope = createDisposalScope();
     let disposeRoot = () => {};
     let activeOwner: ActiveState['owner'] = null;
     createRoot((dispose) => {
@@ -399,6 +460,7 @@ export function createExtensionHost(
     if (activateFn) {
       const result = await settle(() => activateFn(host), HOST_TIME_CAP_MS);
       if (!result.ok) {
+        releaseLoadingWatcher();
         scope.dispose();
         disposeRoot();
         if (record.generation !== startedGeneration) return false;
@@ -411,6 +473,7 @@ export function createExtensionHost(
         return false;
       }
     }
+    releaseLoadingWatcher();
     if (record.generation !== startedGeneration || !records.has(id)) {
       scope.dispose();
       disposeRoot();
@@ -664,20 +727,30 @@ export function createExtensionHost(
 
   const [applyingCount, setApplyingCount] = createSignal(0);
   let applying: Promise<void> = Promise.resolve();
-  const enqueueApply = async (previous: Promise<void>, set: EffectiveSet) => {
+  const enqueueApply = async (work: () => Promise<void>): Promise<void> => {
+    const previous = applying;
+    let release = () => {};
+    applying = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    setApplyingCount((n) => n + 1);
     try {
       await previous;
-      await applySet(set);
+      await work();
     } finally {
       setApplyingCount((n) => Math.max(0, n - 1));
+      release();
     }
   };
+
   createEffect(
     on(services.enablement.effectiveSet, (state) => {
       if (state.status !== 'ready') return;
-      setApplyingCount((n) => n + 1);
       // Serialize: a profile switch waits for the previous apply to finish.
-      applying = enqueueApply(applying, state.set);
+      fireAndForget(
+        enqueueApply(() => applySet(state.set)),
+        'extension-host'
+      );
     })
   );
 
@@ -853,6 +926,49 @@ export function createExtensionHost(
       const { packageId } = splitKey(key);
       const namespace = manifestOf(packageId)?.locales.namespace ?? '';
       return services.translate(namespace, messageKey);
+    },
+    registerRuntimeEntry: async (entry) => {
+      if (
+        entry.manifest &&
+        (entry.manifest.id !== entry.id ||
+          entry.manifest.version !== entry.version)
+      ) {
+        throw new Error('Runtime entry id and version must match its manifest');
+      }
+      runtimeEntries.set(runtimeKey(entry.id, entry.version), entry);
+      await enqueueApply(async () => {
+        const current = untrack(services.enablement.effectiveSet);
+        if (current.status !== 'ready') return;
+        const pkg = current.set.packages.find(
+          (p) => p.id === entry.id && p.version === entry.version
+        );
+        if (!pkg) return;
+        const existing = records.get(entry.id);
+        if (existing && existing.entry !== entry) {
+          await disable(entry.id, 'updated');
+        }
+        if (
+          !records.has(entry.id) &&
+          health.peek(entry.id)?.state !== 'suspended'
+        ) {
+          enable(pkg, current.set.identity.profileId);
+        }
+      });
+    },
+    unregisterRuntimeEntry: async (id, version) => {
+      if (version !== undefined) {
+        runtimeEntries.delete(runtimeKey(id, version));
+      } else {
+        for (const [key, item] of [...runtimeEntries]) {
+          if (item.id === id) runtimeEntries.delete(key);
+        }
+      }
+      await enqueueApply(async () => {
+        const record = records.get(id);
+        if (!record) return;
+        if (version !== undefined && record.enabled.version !== version) return;
+        await disable(id, 'disabled');
+      });
     },
     busListeners: () => bus.listenerCount(),
     dispose: async () => {
