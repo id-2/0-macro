@@ -26,13 +26,16 @@ import {
   type OwnerReceipt,
   type OwnerRequestContext,
 } from './client';
+import { AllocationsMatrix } from './AllocationsMatrix';
 import { Audit } from './Audit';
 import { Capacity } from './Capacity';
 import { Directory } from './Directory';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
 import { Services } from './Services';
+import { formatPoolAmount, overcommitBadgeClass, SupplyPools } from './SupplyPools';
 import { Usage } from './Usage';
+import type { SupplyDashboard } from './client';
 
 // ---------------------------------------------------------------------------
 // Sections. Only the section slug travels in the route; object selection uses
@@ -41,6 +44,8 @@ import { Usage } from './Usage';
 
 export const OWNER_SECTIONS = [
   'overview',
+  'supply',
+  'allocations',
   'people',
   'companies',
   'teams',
@@ -57,6 +62,8 @@ export type OwnerSection = (typeof OWNER_SECTIONS)[number];
 
 const SECTION_LABELS: Record<OwnerSection, string> = {
   overview: 'Обзор',
+  supply: 'Источники и пулы',
+  allocations: 'Нарезка лимитов',
   people: 'Люди',
   companies: 'Компании',
   teams: 'Команды',
@@ -934,6 +941,12 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'overview'}>
                 <OwnerOverview />
               </Match>
+              <Match when={owner.section() === 'supply'}>
+                <SupplyPools search={search()} />
+              </Match>
+              <Match when={owner.section() === 'allocations'}>
+                <AllocationsMatrix search={search()} />
+              </Match>
               <Match when={owner.section() === 'people' || owner.section() === 'companies'}>
                 <Directory search={search()} initialTab={owner.section() === 'companies' ? 'companies' : 'people'} />
               </Match>
@@ -969,6 +982,15 @@ export function OwnerAdminRoot() {
 function OwnerOverview() {
   const owner = useOwnerAdmin();
   const admission = owner.admission();
+  const supply = useOwnerQuery<SupplyDashboard>(
+    () => 'overview:supply',
+    (ctx) =>
+      owner
+        .client()
+        .readDomain(ctx, owner.csrf() ?? '', 'supply', { view: 'dashboard' })
+        .then((page) => page as SupplyDashboard)
+  );
+  const pools = createMemo(() => supply.data()?.pools ?? []);
   return (
     <section aria-label="Обзор" class="owner-section">
       <h2>Обзор</h2>
@@ -992,6 +1014,58 @@ function OwnerOverview() {
           <dd>{owner.timezone()}</dd>
         </div>
       </dl>
+      <Show when={pools().length > 0}>
+        <h3>Сводка пулов мощности и fallback</h3>
+        <div class="owner-pool-grid">
+          <For each={pools()}>
+            {(pool) => (
+              <div
+                class={`owner-card ${pool.pool_role === 'fallback_free' ? 'owner-card-free' : ''}`}
+              >
+                <div class="owner-card-head">
+                  <strong>{pool.name}</strong>
+                  <Show
+                    when={pool.pool_role === 'fallback_free'}
+                    fallback={
+                      <span class={overcommitBadgeClass(pool.capacity.overcommit_state)}>
+                        {pool.capacity.overcommit_pct}%
+                      </span>
+                    }
+                  >
+                    <span class="owner-badge owner-badge-free">Fallback Pool</span>
+                  </Show>
+                </div>
+                <Show
+                  when={pool.pool_role === 'primary'}
+                  fallback={
+                    <div class="owner-note">
+                      Источников: {pool.sources.length} · переключений 24ч:{' '}
+                      {supply.data()?.total_fallback_requests_24h ?? 0}
+                    </div>
+                  }
+                >
+                  <div class="owner-note">
+                    Остаток: <code>{formatPoolAmount(pool.unit, pool.capacity.remaining)}</code> /{' '}
+                    <code>{formatPoolAmount(pool.unit, pool.capacity.effective_cap)}</code> ·
+                    роздано: <code>{formatPoolAmount(pool.unit, pool.capacity.allocated)}</code>
+                  </div>
+                </Show>
+                <div class="owner-row-actions">
+                  <button
+                    type="button"
+                    class="owner-btn"
+                    onClick={() =>
+                      owner.setSection(pool.pool_role === 'fallback_free' ? 'supply' : 'allocations')
+                    }
+                  >
+                    {pool.pool_role === 'fallback_free' ? 'Настроить пул →' : 'Нарезать лимиты →'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
       <p class="owner-note">
         Разделы слева читают проекции владельца. Каждое изменение идёт через
         предпросмотр эффекта и подтверждение ключом; повтор использует тот же
@@ -1061,6 +1135,16 @@ const OWNER_CSS = `
 .owner-table { border-collapse: collapse; width: 100%; font-size: 12px; }
 .owner-table th, .owner-table td { border: 1px solid #e2e2e2; padding: 4px 6px; text-align: left; vertical-align: top; }
 .owner-table th { background: #f2f4f8; }
+.owner-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.owner-card-head h3 { margin: 0; font-size: 14px; }
+.owner-card-free { border-color: #0f766e; background: #f2fbfa; }
+.owner-pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.owner-form-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.owner-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.owner-badge-ok { background: #dcfce7; color: #166534; }
+.owner-badge-warn { background: #fef3c7; color: #92400e; }
+.owner-badge-danger { background: #fee2e2; color: #991b1b; }
+.owner-badge-free { background: #ccfbf1; color: #0f766e; }
 @media (max-width: 760px) {
   .owner-split-open .owner-list { display: none; }
   .owner-split .owner-card { flex-basis: 100%; }

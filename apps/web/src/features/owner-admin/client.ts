@@ -28,7 +28,114 @@ export type OwnerDomain =
   | 'membership'
   | 'policy'
   | 'services'
-  | 'capacity';
+  | 'capacity'
+  | 'supply'
+  | 'allocations';
+
+export type PoolCapacitySummary = {
+  raw_cap: number;
+  effective_cap: number;
+  used: number;
+  remaining: number;
+  allocated: number;
+  overcommit_pct: number;
+  overcommit_state: 'guaranteed' | 'pooled_ok' | 'over_target';
+};
+
+export type UpstreamSourceRow = {
+  source_id: string;
+  pool_id: string;
+  provider: string;
+  source_kind: 'api_key' | 'subscription' | 'free_upstream';
+  display_name: string;
+  secret_hint: string;
+  models: string[];
+  hard_cap_amount: number;
+  observed_cap_amount?: number | null;
+  used_in_window: number;
+  hard_cap_rpm?: number | null;
+  max_concurrency: number;
+  priority: number;
+  status: 'healthy' | 'degraded' | 'cooldown' | 'exhausted' | 'auth_expired' | 'paused';
+  cooldown_until?: string | null;
+  last_429_at?: string | null;
+  window_reset_at?: string | null;
+};
+
+export type SupplyPoolRow = {
+  pool_id: string;
+  name: string;
+  pool_role: 'primary' | 'fallback_free';
+  pool_kind: 'subscription' | 'api_key' | 'free_upstream';
+  unit: 'ru' | 'usd' | 'rpm';
+  window_kind: '5h' | '24h' | '7d' | '30d' | 'unlimited';
+  routing_strategy: string;
+  target_overcommit_pct: number;
+  safe_buffer_pct: number;
+  fallback_pool_id?: string | null;
+  fallback_on_user_quota: boolean;
+  fallback_on_pool_exhausted: boolean;
+  fallback_on_429: boolean;
+  soft_rpm_per_user?: number | null;
+  enabled: boolean;
+  healthy_sources: number;
+  assigned_accounts: number;
+  fallback_requests_24h: number;
+  capacity: PoolCapacitySummary;
+  sources: UpstreamSourceRow[];
+};
+
+export type SupplyDashboard = {
+  pools: SupplyPoolRow[];
+  total_fallback_requests_24h: number;
+  free_fallback_pool_id: string;
+  generated_at?: string;
+};
+
+export type AccountPoolAllocationItem = {
+  pool_id: string;
+  mode: 'inherit_preset' | 'pooled_cap' | 'percent_of_pool' | 'blocked';
+  limit_amount: number;
+  active_boost: number;
+  total_limit: number;
+  share_pct?: number | null;
+  used_in_window: number;
+  remaining: number;
+  fallback_requests_24h: number;
+  ai_paused: boolean;
+  window_reset_at?: string | null;
+};
+
+export type AccountAllocationRow = {
+  account_id: string;
+  status: string;
+  handle?: string | null;
+  plan_tier?: string | null;
+  allocations: AccountPoolAllocationItem[];
+};
+
+export type AllocationsMatrixResponse = {
+  pools: Array<{
+    pool_id: string;
+    name: string;
+    pool_kind: string;
+    unit: 'ru' | 'usd' | 'rpm';
+    window_kind: string;
+    target_overcommit_pct: number;
+    safe_buffer_pct: number;
+    fallback_pool_id?: string | null;
+    enabled: boolean;
+    capacity: PoolCapacitySummary;
+  }>;
+  accounts: AccountAllocationRow[];
+  presets: Array<{
+    tier: string;
+    pool_id: string;
+    limit_amount: number;
+    allow_free_fallback: boolean;
+  }>;
+  generated_at?: string;
+};
 
 export type OwnerReason =
   | 'security_review'

@@ -173,6 +173,7 @@ where
 {
     Router::new()
         .route("/account/overview", get(get_overview::<Auth>))
+        .route("/account/quotas", get(get_account_quotas::<Auth>))
         .route(
             "/account/provisioning/retry",
             post(retry_provisioning::<Auth>),
@@ -787,6 +788,26 @@ where
     match load_overview_snapshot(&state.db, &caller).await {
         Ok(snapshot) => json_no_store(StatusCode::OK, snapshot),
         Err(err) => err.into_response(),
+    }
+}
+
+async fn get_account_quotas<Auth>(
+    State(state): State<AccountCabinetState<Auth>>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
+    headers: HeaderMap,
+) -> Response
+where
+    Auth: RoxAuthorizationService,
+{
+    let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return err.into_response(),
+    };
+
+    match crate::service::owner_allocations::read_account_quotas(&state.db, caller.account_id).await
+    {
+        Ok(snapshot) => json_no_store(StatusCode::OK, snapshot),
+        Err(err) => CabinetError::internal("failed to load account quotas", err).into_response(),
     }
 }
 

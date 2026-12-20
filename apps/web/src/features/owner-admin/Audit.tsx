@@ -26,6 +26,8 @@ const ACTIONS = [
   'policy',
   'services',
   'capacity',
+  'supply',
+  'allocations',
 ];
 
 /**

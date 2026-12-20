@@ -34,8 +34,9 @@ use uuid::Uuid;
 use super::context::ApiContext;
 use crate::service::webauthn::{self, AssertionInput, WebAuthnConfig, WebAuthnError};
 use crate::service::{
-    owner_capacity, owner_change::{Change, ChangeError},
-    owner_directory, owner_membership, owner_policy, owner_services,
+    owner_allocations, owner_capacity,
+    owner_change::{Change, ChangeError},
+    owner_directory, owner_membership, owner_policy, owner_services, owner_supply,
 };
 
 pub(super) const CSRF: &str = "x-rox-owner-csrf";
@@ -492,6 +493,8 @@ enum Domain {
     Policy,
     Services,
     Capacity,
+    Supply,
+    Allocations,
 }
 
 impl Domain {
@@ -502,6 +505,8 @@ impl Domain {
             Self::Policy => "policy",
             Self::Services => "services",
             Self::Capacity => "capacity",
+            Self::Supply => "supply",
+            Self::Allocations => "allocations",
         }
     }
 
@@ -512,6 +517,8 @@ impl Domain {
             Self::Policy => owner_policy::read(conn, query).await,
             Self::Services => owner_services::read(conn, query).await,
             Self::Capacity => owner_capacity::read(conn, query).await,
+            Self::Supply => owner_supply::read(conn, query).await,
+            Self::Allocations => owner_allocations::read(conn, query).await,
         }
     }
 
@@ -537,6 +544,14 @@ impl Domain {
                 let (change, action) = owner_services::prepare(conn, input).await?;
                 (change, Prepared::Services(action))
             }
+            Self::Supply => {
+                let (change, action) = owner_supply::prepare(conn, input).await?;
+                (change, Prepared::Supply(action))
+            }
+            Self::Allocations => {
+                let (change, action) = owner_allocations::prepare(conn, input).await?;
+                (change, Prepared::Allocations(action))
+            }
             Self::Capacity => {
                 return Err(ChangeError::Invalid);
             }
@@ -551,6 +566,8 @@ enum Prepared {
     Membership(owner_membership::Prepared),
     Policy(owner_policy::Prepared),
     Services(owner_services::Prepared),
+    Supply(owner_supply::Prepared),
+    Allocations(owner_allocations::Prepared),
 }
 
 impl Prepared {
@@ -565,6 +582,8 @@ impl Prepared {
             Self::Membership(action) => action.apply(conn, owner, command_id).await,
             Self::Policy(action) => action.apply(conn, owner, command_id).await,
             Self::Services(action) => action.apply(conn, owner, command_id).await,
+            Self::Supply(action) => action.apply(conn, owner, command_id).await,
+            Self::Allocations(action) => action.apply(conn, owner, command_id).await,
         }
     }
 }
@@ -980,19 +999,19 @@ async fn read_events(
     export: bool,
 ) -> Result<Value, Failure> {
     // Use an allowlist: adding an internal column later must not export it.
-    let events = sqlx::query_scalar!(
+    let events: Vec<Value> = sqlx::query_scalar(
         r#"SELECT jsonb_build_object(
         'event_id',event_id,'request_id',request_id,'occurred_at',occurred_at,
         'phase',phase,'operation',operation,'action',action,'command_id',command_id,
         'scope',scope,'reason',reason,'outcome',outcome,'replay_of',replay_of)
-        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity') THEN '{}'::jsonb
+        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity','supply','allocations') THEN '{}'::jsonb
            ELSE jsonb_build_object('before',before_value,'after',after_value) END
         || CASE WHEN $2 THEN '{}'::jsonb ELSE jsonb_build_object(
-            'actor_account_id',actor_account_id,'target_id',target_id) END AS "event!"
+            'actor_account_id',actor_account_id,'target_id',target_id) END AS event
         FROM owner_audit_events WHERE event_id=ANY($1) ORDER BY event_id DESC"#,
-        ids,
-        export,
     )
+    .bind(ids)
+    .bind(export)
     .fetch_all(conn)
     .await?;
     Ok(json!({"events":events,"next_before":next}))
