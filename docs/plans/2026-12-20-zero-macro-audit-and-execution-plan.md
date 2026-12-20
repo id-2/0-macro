@@ -18,7 +18,7 @@ This plan consolidates the repository audit across open pull requests, unpublish
 | Order | Branch / PR | Purpose | Status |
 | --- | --- | --- | --- |
 | 1 | `#88` (`fix/pr-ci-startup`) | Restore `PR CI` startup, runner configuration, `sqlx` offline checks, `roxd` binary naming, and workspace formatting (supersedes closed `#85`) | Rebased / merged with `main` |
-| 2 | `#87` (`fix/ast-grep-node-kinds`) | Restore `rox_invocation` tree-sitter node kind in `ast-grep` rules | Ready |
+| 2 | `#87` (`fix/ast-grep-node-kinds`) | Restore Rust tree-sitter invocation node kinds in `ast-grep` rules | Ready |
 | 3 | `#90` (`fix/ast-grep-findings`) | Resolve 34 error-level `ast-grep` findings and update rule test snapshots (stacked on `#87`) | Ready |
 | 4 | `#91` (`fix/schedule-consent-sdk-release`) | Decouple routine sponsorship `compute_scope_digest` from `task.sdk` version bumps so SDK releases do not invalidate active paid routines | Ready |
 | 5 | `#105` (`feat/bb-style-plugin-surfaces`) | Add SDK range admission, typed UI slots, exclusive slot fallback, content transforms, agent package tools, temporary enables, and per-user safe mode | Ready |
@@ -26,7 +26,7 @@ This plan consolidates the repository audit across open pull requests, unpublish
 | 7 | `#107` (`chore/audit-and-roadmap-2026-12-20`) | Commit active architecture plans and unified audit roadmap | Ready |
 | 8 | `#108` (`fix/asi-706-automation-worker-guard`) | Reject non-workspace stub paths, enforce brand/PII checks, and add `run-agent-worker.sh` (`ASI-706` / `#104`) | Ready (Wave 1 complete) |
 | 9 | `#109` (`fix/asi-694-plugin-runtime-recovery`) | Recover suspended extensions on re-enable, broadcast live cross-tab updates, and filter `enabledParts` + `platforms` (`ASI-694` / `#92`) | Ready (Wave 1 complete) |
-| 10 | `#110` (`fix/asi-704-onboarding-rox-inbox`) | Exclude native `ROX` mailbox from external multi-inbox limit and rebrand starter onboarding copy (`ASI-704` / `#102`) | Ready (Wave 1 complete) |
+| 10 | `#110` (`fix/asi-704-onboarding-rox-inbox`) | Exclude native `ROX` mailbox from external multi-inbox limit and rebrand starter onboarding copy (`ASI-704` / `#102` slice 1; `provisioning.rs` stub replacement remains open in `#102`) | Ready (Wave 1 slice 1) |
 
 ### Closed Superseded or Invalid Pull Requests
 
