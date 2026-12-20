@@ -33,8 +33,8 @@ use ai_usage_core::{
 };
 use genai_telemetry::{GenAiSpanExt as _, attr};
 use lru::LruCache;
-use rox_uuid::Uuid;
 use rig_core::http_client::{HeaderMap, Request};
+use rox_uuid::Uuid;
 use serde_json::{Value, json};
 
 use super::Facts;
@@ -435,17 +435,11 @@ impl CacheProbe {
             .ok()
             .and_then(|mut calls| calls.get(&lineage).cloned());
         let span = tracing::Span::current();
-        span.set_str(
-            attr::ROX_PROMPT_HISTORY_HASH,
-            hex(hash_all(&shape.history)),
-        );
+        span.set_str(attr::ROX_PROMPT_HISTORY_HASH, hex(hash_all(&shape.history)));
         if let Some(previous) = &previous
             && let Some(prefix) = shape.history.get(..previous.shape.history.len())
         {
-            span.set_str(
-                attr::ROX_PROMPT_HISTORY_PREFIX_HASH,
-                hex(hash_all(prefix)),
-            );
+            span.set_str(attr::ROX_PROMPT_HISTORY_PREFIX_HASH, hex(hash_all(prefix)));
         }
         Self {
             lineage,

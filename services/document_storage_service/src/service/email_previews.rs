@@ -44,8 +44,8 @@ impl<P: EmailPreviewServiceReadOnly, R: EmailPreviewServiceReadOnly> EmailPrevie
 #[cfg(test)]
 mod test {
     use super::*;
-    use rox_user_id::user_id::RoxUserIdStr;
     use pagination_types::{Cursor, CursorVal, Query};
+    use rox_user_id::user_id::RoxUserIdStr;
     use std::sync::Mutex;
     use {email_core::models::PreviewView, email_core::models::PreviewViewStandardLabel};
 

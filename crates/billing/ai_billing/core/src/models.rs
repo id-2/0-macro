@@ -3,10 +3,10 @@
 use super::pricing::AiPricing;
 pub use ai_usage_core::NON_BILLABLE_AI_FEATURES;
 use chrono::{DateTime, Datelike, Months, TimeZone, Utc};
+use roles_and_permissions_core::model::RoleId;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use roles_and_permissions_core::model::RoleId;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use thiserror::Error;

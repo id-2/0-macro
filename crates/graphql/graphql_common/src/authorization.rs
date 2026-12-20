@@ -7,8 +7,8 @@ use axum_extra::extract::Cached;
 use rox_user_id::user_id::RoxUserIdStr;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_inbound::UserOrInternalService,
     rox_authorization_inbound::UserOrInternalServiceAuthorization,
 };

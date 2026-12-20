@@ -6,9 +6,9 @@
 use crate::pipedream::models::{CatalogEntry, CatalogPage as DirectoryPage};
 use connectors_core::discovery::{AppDirectory, AppTool, CatalogApp, CatalogPage};
 use connectors_core::models::ConnectorId;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
 use rootcause::compat::IntoRootcause as _;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashSet;
 use std::sync::Arc;
 

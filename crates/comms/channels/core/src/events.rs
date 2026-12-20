@@ -7,8 +7,8 @@ use crate::{
     },
 };
 use channel_sender::ChannelSender;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::models::{PostMessageNotificationPolicy, SimpleMention};
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::broker_events::ChannelTopicEvent;

@@ -39,11 +39,7 @@ struct Eligibility {
     calls: Arc<AtomicUsize>,
 }
 impl AgentDmEligibility for Eligibility {
-    async fn authorize_agent_dm(
-        &self,
-        _: RoxUserIdStr<'static>,
-        _: BotId,
-    ) -> Result<(), BotError> {
+    async fn authorize_agent_dm(&self, _: RoxUserIdStr<'static>, _: BotId) -> Result<(), BotError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if self.available {
             Ok(())

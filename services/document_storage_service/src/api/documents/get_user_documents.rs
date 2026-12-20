@@ -12,8 +12,7 @@ use rox_db_client::document::get_user_documents;
 use shared_types::response::{GenericErrorResponse, GenericResponse};
 use sqlx::PgPool;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Gets the users documents to populate their recent document list

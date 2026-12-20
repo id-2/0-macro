@@ -8,8 +8,7 @@ use axum::{
 };
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[derive(serde::Deserialize)]

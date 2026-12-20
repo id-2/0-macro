@@ -44,9 +44,9 @@ use {
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 use {
     stream_outbound::redis_pg::RedisPostgresStreamManager,

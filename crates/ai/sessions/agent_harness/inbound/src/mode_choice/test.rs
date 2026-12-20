@@ -3,9 +3,9 @@ use std::sync::Arc;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use jev_classifier_core::JevError;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tower::ServiceExt as _;
 use {
     rox_authorization_core::models::InternalIdentityClaims,
@@ -36,10 +36,8 @@ impl RoxAuthorizationService for TestAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

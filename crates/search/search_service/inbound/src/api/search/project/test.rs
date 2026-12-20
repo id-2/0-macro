@@ -1,7 +1,7 @@
 use super::*;
-use rox_db_client::projects::get_project_history::ProjectHistoryInfo;
 use opensearch_client::search::model::{Highlight, SearchHit};
 use opensearch_types::SearchEntityType;
+use rox_db_client::projects::get_project_history::ProjectHistoryInfo;
 
 #[test]
 fn trashed_project_hits_are_dropped() {

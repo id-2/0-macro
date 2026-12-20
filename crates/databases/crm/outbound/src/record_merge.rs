@@ -2220,8 +2220,7 @@ impl<I: notification_core::service::NotificationIngress>
                     model_notifications::CrmEmailSharingChangeReason::ContactsMerged
                 }
             };
-            let Ok(recipient) = rox_user_id::user_id::RoxUserIdStr::parse_from_str(owner)
-            else {
+            let Ok(recipient) = rox_user_id::user_id::RoxUserIdStr::parse_from_str(owner) else {
                 failed += 1;
                 tracing::warn!("a merge's sharing notice has no valid recipient");
                 continue;

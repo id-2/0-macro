@@ -6,9 +6,9 @@ use axum::http::{HeaderName, HeaderValue, StatusCode, header::CACHE_CONTROL};
 use axum::middleware::Next;
 use axum::response::IntoResponse;
 use feature_flags_core::rox_account::RoxAccountFlags;
+use native_app_service_inbound::RouterState;
 use rox_auth::constant::ROX_REFRESH_TOKEN_HEADER;
 use rox_tower_layers::RoxRequestIdAndTracingLayer;
-use native_app_service_inbound::RouterState;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -146,16 +146,14 @@ fn computer_router_state(
 pub(crate) fn load_invite_link_v2_keyring_from_env()
 -> Result<InviteLinkV2Keyring, InviteLinkV2KeyringError> {
     InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
-        "TEAM_INVITE_V2_HMAC_KEY" => {
-            rox_env_var::optional_read_env_var("TEAM_INVITE_V2_HMAC_KEY")
-                .ok()
-                .flatten()
-                .or_else(|| {
-                    rox_env_var::optional_read_env_var("ROX_TEAM_INVITE_HMAC_KEY")
-                        .ok()
-                        .flatten()
-                })
-        }
+        "TEAM_INVITE_V2_HMAC_KEY" => rox_env_var::optional_read_env_var("TEAM_INVITE_V2_HMAC_KEY")
+            .ok()
+            .flatten()
+            .or_else(|| {
+                rox_env_var::optional_read_env_var("ROX_TEAM_INVITE_HMAC_KEY")
+                    .ok()
+                    .flatten()
+            }),
         "TEAM_INVITE_V2_ENC_KEY" => rox_env_var::optional_read_env_var("TEAM_INVITE_V2_ENC_KEY")
             .ok()
             .flatten()
@@ -226,12 +224,10 @@ fn api_router(state: ApiContext) -> Router {
     let public_invites_router: Router = match load_invite_link_v2_keyring_from_env() {
         Ok(keyring) => teams_inbound::axum_router::invite_link_v2::public_invites_full_router(
             teams_inbound::axum_router::invite_link_v2::PublicInvitesRouterState {
-                service: Arc::new(
-                    teams_outbound::pg_invite_link_v2::PgInviteLinkV2Store::new(
-                        state.db.clone(),
-                        keyring,
-                    ),
-                ),
+                service: Arc::new(teams_outbound::pg_invite_link_v2::PgInviteLinkV2Store::new(
+                    state.db.clone(),
+                    keyring,
+                )),
             },
         ),
         Err(err) => {

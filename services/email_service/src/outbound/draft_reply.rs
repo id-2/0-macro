@@ -6,9 +6,9 @@ use email_core::draft_reply::{
 };
 use feature_flags_core::FeatureFlags;
 use feature_flags_outbound::posthog::PostHogFeatureFlags;
+use reqwest::{Client, StatusCode, Url, header::HeaderValue};
 use rox_authorization_inbound::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
 use rox_user_id::user_id::RoxUserIdStr;
-use reqwest::{Client, StatusCode, Url, header::HeaderValue};
 use std::time::Duration;
 use upstream_error::{UpstreamError, UpstreamFailure};
 

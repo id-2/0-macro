@@ -10,8 +10,7 @@ use axum::{
 use shared_types::response::ErrorResponse;
 use stripe_inbox_core::ports::Replayed;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 use {stripe_inbox_core::model::Consumer, stripe_inbox_core::model::OrderingKey};
 

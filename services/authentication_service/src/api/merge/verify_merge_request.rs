@@ -87,14 +87,13 @@ pub async fn handler(
         })?;
 
     // get stripe customer
-    let stripe_customer =
-        rox_db_client::rox_user::get_rox_user(&ctx.db, &to_merge_rox_user_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(error=?e, "unable to get macro user");
-                (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
-            })?
-            .stripe_customer_id;
+    let stripe_customer = rox_db_client::rox_user::get_rox_user(&ctx.db, &to_merge_rox_user_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error=?e, "unable to get macro user");
+            (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
+        })?
+        .stripe_customer_id;
 
     let mut transaction = ctx.db.begin().await.map_err(|e| {
         tracing::error!(error=?e, "failed to begin transaction");

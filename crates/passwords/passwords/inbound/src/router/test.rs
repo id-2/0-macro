@@ -3,11 +3,11 @@ use axum::{
     body::{Body, to_bytes},
     http::Request,
 };
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use model_user::UserContext;
 use passwords_core::ports::Availability;
 use passwords_outbound::{openbao::UnavailableProvider, postgres::PgRepository};
 use rootcause::Report;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use tower::ServiceExt;
 use {
     rox_authorization_core::models::InternalIdentityClaims,
@@ -49,10 +49,8 @@ impl RoxAuthorizationService for Authorization {
     async fn authorize_user_api_key(
         &self,
         _: &str,
-    ) -> Result<
-        rox_authorization_core::models::AuthorizedUserApiKey,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::AuthorizedUserApiKey, Report<RoxAuthorizationError>>
+    {
         Ok(rox_authorization_core::models::AuthorizedUserApiKey {
             user_context: self.authorize("session").await?,
             account_manager: None,
@@ -356,8 +354,8 @@ impl Availability for Enabled {
 }
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn live_metadata_routes_and_share_reject_cross_team_access(pool: sqlx::PgPool) {
-    use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
     use passwords_core::ports::Repository;
+    use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
     async fn finish_lease_rollbacks(pool: &sqlx::PgPool) {
         // SQLx queues rollback on transaction Drop. Check out every connection so
         // the next independent request cannot race the preceding lease's release.

@@ -1,6 +1,6 @@
 //! Facts used by sharing workflows across entity kinds.
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// A member's role in the recorded owner's team.
 #[derive(Debug, Clone, Copy, sqlx::Type)]

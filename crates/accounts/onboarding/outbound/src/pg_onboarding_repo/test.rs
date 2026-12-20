@@ -1,6 +1,6 @@
 use super::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use onboarding_core::models::{OnboardingStatus, PromptId};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 fn user(email: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from_email(email).expect("valid test user id")

@@ -63,11 +63,6 @@ pub struct PhotoSyncedGateway(pub ConnectionGatewayClient);
 
 impl PhotoSyncedNotifier for PhotoSyncedGateway {
     async fn photo_synced(&self, rox_id: &str, link_id: Uuid) {
-        cg_refresh_email(
-            &self.0,
-            rox_id,
-            RefreshEmailEvent::PhotoSynced { link_id },
-        )
-        .await;
+        cg_refresh_email(&self.0, rox_id, RefreshEmailEvent::PhotoSynced { link_id }).await;
     }
 }

@@ -847,3 +847,5 @@ export function defineExtension<
 export type RegistrationCounts = {
   readonly [Kind in ContributionKind]: number;
 };
+
+export * from './sandbox';

@@ -25,16 +25,15 @@ use futures::{
     sink::SinkExt,
     stream::{SplitSink, StreamExt},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use messages::handle_websocket_stream;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::user::UserContext;
 use std::sync::Arc;
 use tokio::sync::mpsc::Receiver;
 use tracing::Instrument as _;
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 mod messages;

@@ -1,7 +1,6 @@
 //! Integration tests for property option and tag operations on PropertiesPgRepo.
 
 use super::properties_pg_repo::PropertiesPgRepo;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_core::model::{
     CreatePropertyOptionWithIdOutcome, PropertyDefinitionOwner, PropertyOptionInsert,
     PropertyOptionReplaceOutcome, PropertyOptionReplacePlan, PropertyOptionRewrite,
@@ -11,6 +10,7 @@ use properties_core::ports::PropertiesRepo;
 use properties_types::service::property_option::PropertyOptionValue;
 use properties_types::service::property_value::PropertyValue;
 use properties_types::{DataType, EntityType};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 

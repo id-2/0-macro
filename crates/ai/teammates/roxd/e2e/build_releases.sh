@@ -13,11 +13,13 @@ set -euo pipefail
 out=$1
 shift
 mkdir -p "$out"
-executable=macrod
+# The cargo binary, and its name in the archive: what the updater unpacks.
+built=roxd
+executable=roxd
 case "$(uname -s)" in
   Linux) os=linux ;;
   Darwin) os=macos ;;
-  MINGW* | MSYS* | CYGWIN*) os=windows executable=macrod.exe ;;
+  MINGW* | MSYS* | CYGWIN*) os=windows built=roxd.exe executable=macrod.exe ;;
   *) echo "unsupported OS" >&2; exit 1 ;;
 esac
 case "$(uname -m)" in
@@ -36,9 +38,9 @@ fi
 cargo_build=(${CARGO_BUILD:-cargo build})
 
 for tag in "$@"; do
-  MACROD_RELEASE_TAG="$tag" "${cargo_build[@]}" -p roxd --bin macrod "${target_args[@]}"
+  MACROD_RELEASE_TAG="$tag" "${cargo_build[@]}" -p roxd --bin roxd "${target_args[@]}"
   stage=$(mktemp -d)
-  install -m 755 "$binary_dir/$executable" "$stage/$executable"
+  install -m 755 "$binary_dir/$built" "$stage/$executable"
   "$stage/$executable" --version | grep -qF "$tag"
   if [ "$os" = windows ]; then
     archive="macrod-$tag-$os-$arch.zip"

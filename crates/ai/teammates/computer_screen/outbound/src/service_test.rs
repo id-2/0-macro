@@ -133,10 +133,7 @@ impl ScreenRepo for ObservedRepo {
         self.inner.lease(computer).await
     }
 
-    async fn agent_lease(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<Option<Lease>, PgScreenError> {
+    async fn agent_lease(&self, agent: &RoxUserIdStr<'_>) -> Result<Option<Lease>, PgScreenError> {
         if self.agent_lease_stalls.load(Ordering::SeqCst) {
             std::future::pending::<()>().await;
         }

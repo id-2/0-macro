@@ -234,17 +234,15 @@ fn pipeline_app(service: Arc<Service>, access: Arc<Access>) -> axum::Router {
         router(PipelineRouterState {
             service,
             access,
-            authorization: RoxAuthorizationState::new(Arc::new(
-                RoxAuthorizationServiceImpl::new(
-                    Token,
-                    InternalAuthConfig {
-                        api_key: "test-only".into(),
-                        default_user_id: None,
-                    },
-                    NoBotAuthorizer,
-                    NoUserApiKeyAuthorizer,
-                ),
-            )),
+            authorization: RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+                Token,
+                InternalAuthConfig {
+                    api_key: "test-only".into(),
+                    default_user_id: None,
+                },
+                NoBotAuthorizer,
+                NoUserApiKeyAuthorizer,
+            ))),
         }),
     )
 }

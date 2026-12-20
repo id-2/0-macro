@@ -11,8 +11,7 @@ use permissions_types::share_permission::access_level::ViewAccessLevel;
 use serde::Deserialize;
 use shared_types::response::{GenericErrorResponse, GenericResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Deserialize)]

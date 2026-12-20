@@ -7,17 +7,16 @@ use axum::{Extension, Json, extract};
 use entity_access_core::models::EntityPermission;
 use entity_access_inbound::axum_extractors::ProjectBodyAccessLevelExtractorV2;
 use entity_access_inbound::axum_extractors::ThreadAccessLevelExtractor;
-use rox_db_client::share_permission::edit::edit_thread_permission;
 use permissions_types::share_permission::access_level::{
     AccessLevel, EditAccessLevel, OwnerAccessLevel,
 };
+use rox_db_client::share_permission::edit::edit_thread_permission;
 use shared_types::response::{
     ErrorResponse, GenericErrorResponse, GenericSuccessResponse, SuccessResponse,
 };
 use shared_types::thread::EmailThreadPermission;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(serde::Deserialize)]

@@ -1,7 +1,7 @@
 use super::*;
 use email_core::models::{PreviewCursorQuery, PreviewView, PreviewViewStandardLabel};
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{Query, SimpleSortMethod};
+use rox_user_id::user_id::RoxUserIdStr;
 
 async fn sent_threads(repo: &EmailPgRepo, link: Uuid) -> Vec<Uuid> {
     repo.previews_for_view_cursor(

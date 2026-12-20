@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh in fresh homes, one per login shell: macrod must resolve in a new
+# install.sh in fresh homes, one per login shell: roxd must resolve in a new
 # shell, a second run must not add the PATH line again, and --no-modify-path
 # must leave startup files alone. Installs from a directory mirror.
 #
@@ -40,15 +40,15 @@ install_for() {
   echo "$home"
 }
 
-# What `macrod` resolves to in a new interactive shell of that kind.
+# What `roxd` resolves to in a new interactive shell of that kind.
 resolve_in_new_shell() {
   local shell=$1 home=$2
   case "$shell" in
-    bash) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v bash)" -ic 'command -v macrod' 2>/dev/null ;;
+    bash) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v bash)" -ic 'command -v roxd' 2>/dev/null ;;
     # A login shell too: macOS Terminal starts those.
-    bash-login) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v bash)" -lc 'command -v macrod' 2>/dev/null ;;
-    zsh) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v zsh)" -ic 'command -v macrod' 2>/dev/null ;;
-    fish) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v fish)" -c 'command -v macrod' 2>/dev/null ;;
+    bash-login) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v bash)" -lc 'command -v roxd' 2>/dev/null ;;
+    zsh) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v zsh)" -ic 'command -v roxd' 2>/dev/null ;;
+    fish) env -i HOME="$home" PATH="$base_path" TERM=dumb "$(command -v fish)" -c 'command -v roxd' 2>/dev/null ;;
   esac
 }
 
@@ -63,14 +63,14 @@ for shell in ${INSTALLER_TEST_SHELLS:-bash zsh fish}; do
     continue
   fi
   home=$(install_for "$shell")
-  expected="$home/.local/bin/macrod"
+  expected="$home/.local/bin/roxd"
   resolved=$(resolve_in_new_shell "$shell" "$home" || true)
-  [ "$resolved" = "$expected" ] || fail "$shell: a new shell resolves macrod to '$resolved', not $expected"
+  [ "$resolved" = "$expected" ] || fail "$shell: a new shell resolves roxd to '$resolved', not $expected"
   if [ "$shell" = bash ] && [ "$(uname -s)" = Darwin ]; then
     resolved=$(resolve_in_new_shell bash-login "$home" || true)
-    [ "$resolved" = "$expected" ] || fail "bash login: resolves macrod to '$resolved'"
+    [ "$resolved" = "$expected" ] || fail "bash login: resolves roxd to '$resolved'"
   fi
-  [ "$("$expected" --version)" = "macrod $tag" ] || fail "$shell: wrong version installed"
+  [ "$("$expected" --version)" = "roxd $tag" ] || fail "$shell: wrong version installed"
 
   # A second run (an update by hand) changes nothing.
   before=$(startup_lines "$home")

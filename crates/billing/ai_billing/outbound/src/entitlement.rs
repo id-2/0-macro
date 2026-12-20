@@ -5,10 +5,10 @@ use ai_billing_core::{
     BillingError, BillingTeam, Entitlement, EntitlementSource, PayerScope, PlanTier, Result,
     TeamSeats, UserPlan,
 };
+use roles_and_permissions_core::port::UserRolesAndPermissionsService;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use roles_and_permissions_core::port::UserRolesAndPermissionsService;
 
 /// [`EntitlementSource`] over the roles service and team membership ([`TeamSeats`]).
 ///

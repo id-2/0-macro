@@ -46,7 +46,7 @@ pub use principal::{message_sender_entity_access_receipt, principal_entity_acces
 pub use project::{ProjectAccessLevelExtractor, ProjectBodyAccessLevelExtractorV2};
 pub use reminder::ReminderAccessExtractor;
 pub use scheduled_action::ScheduledActionAccessExtractor;
-pub use team::{RoxUserTeamExtractorV2, OptionalMacroUserTeamExtractorV2, user_team_receipt};
+pub use team::{OptionalMacroUserTeamExtractorV2, RoxUserTeamExtractorV2, user_team_receipt};
 pub use thread::ThreadAccessLevelExtractor;
 
 use std::borrow::Cow;
@@ -57,8 +57,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use entity_access_core::models::AccessError;
-use rox_authorization_inbound::RoxAuthorizationRejection;
 use model_error_response::ErrorResponse;
+use rox_authorization_inbound::RoxAuthorizationRejection;
 
 pub use entity_access_core::models::RequiredPermission;
 

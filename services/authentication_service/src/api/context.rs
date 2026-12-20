@@ -32,6 +32,11 @@ use github_outbound::github_auth_client::GithubAuthImpl;
 use github_outbound::github_oauth_client::GithubOauthImpl;
 use github_outbound::pg_github_repo::PgGithubRepo;
 use loops_client::LoopsClient;
+use notification_core::service::SqsNotificationIngress;
+use notification_outbound::queue::SqsQueue;
+use notification_outbound::rate_limit::RedisRateLimitAdapter;
+use rate_limit_core::service::RateLimitServiceImpl;
+use remote_env_var::LocalOrRemoteSecret;
 use rootcause::Report;
 use rox_auth::{
     InternalApiKey,
@@ -40,11 +45,6 @@ use rox_auth::{
 use rox_cache_client::RoxCache;
 use rox_env::Environment;
 use rox_env_var::env_var;
-use notification_core::service::SqsNotificationIngress;
-use notification_outbound::queue::SqsQueue;
-use notification_outbound::rate_limit::RedisRateLimitAdapter;
-use rate_limit_core::service::RateLimitServiceImpl;
-use remote_env_var::LocalOrRemoteSecret;
 use shared_types::user::UserContext;
 use sqlx::PgPool;
 use {
@@ -54,23 +54,6 @@ use {
 use {
     gtm_invite_core::service::GtmInviteServiceImpl,
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
-};
-use {
-    rox_authorization_core::{
-        models::{
-            AuthorizedUserApiKey, BotActingUserClaims, BotAuthentication, BotScope,
-            HarnessAuthentication, InternalAuthConfig, InternalIdentityClaims, RoxAuthorizationError,
-            ValidatedCredential,
-        },
-        ports::{BotAuthorizer, RoxAuthorizationService, UserApiKeyAuthorizer},
-        service::RoxAuthorizationServiceImpl,
-    },
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
-};
-use {
-    rox_event_broker_core::RoxEventBrokerService,
-    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
 use {
     native_app_service_core::service::NativeAppServiceImpl,
@@ -83,6 +66,23 @@ use {
 use {
     roles_and_permissions_core::service::UserRolesAndPermissionsServiceImpl,
     roles_and_permissions_outbound::pgpool::RoxDB,
+};
+use {
+    rox_authorization_core::{
+        models::{
+            AuthorizedUserApiKey, BotActingUserClaims, BotAuthentication, BotScope,
+            HarnessAuthentication, InternalAuthConfig, InternalIdentityClaims,
+            RoxAuthorizationError, ValidatedCredential,
+        },
+        ports::{BotAuthorizer, RoxAuthorizationService, UserApiKeyAuthorizer},
+        service::RoxAuthorizationServiceImpl,
+    },
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
+use {
+    rox_event_broker_core::RoxEventBrokerService,
+    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
 use {
     system_status_core::service::SystemStatusServiceImpl,
@@ -104,10 +104,8 @@ pub(crate) type ArtifactCredentialIssuerType =
     crate::domain::artifact_credentials::ArtifactCredentialIssuer<
         crate::outbound::token_subjects::PgTokenSubjects,
     >;
-pub(crate) type AuthenticationEventBroker = RoxEventBrokerService<
-    KafkaEventPublisher,
-    rox_event_broker_outbound::spawner::TrackedSpawner,
->;
+pub(crate) type AuthenticationEventBroker =
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::TrackedSpawner>;
 
 pub(crate) type ChannelServiceType = ChannelServiceImpl<
     PgChannelsRepo,

@@ -4,9 +4,9 @@ use crm_core::pipelines::{
     CreatePipeline, ImportRefusal, PipelineCreated, PipelineRepo, import_blueprint,
 };
 use databases_outbound::pg_cell_store::PgCellStore;
+use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 
 const OWNER: &str = "macro|pipeline-owner@rox.one";
 

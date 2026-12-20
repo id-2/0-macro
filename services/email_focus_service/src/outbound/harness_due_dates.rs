@@ -7,9 +7,9 @@
 
 use std::{sync::Arc, time::Duration};
 
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::{Client, Url, header::HeaderValue};
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 use {
     email_core::focus::DueDateExtractor, email_core::focus::DueDateInput,

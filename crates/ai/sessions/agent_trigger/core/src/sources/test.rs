@@ -1,10 +1,10 @@
 use super::*;
 use channel_sender::ChannelSender;
 use chrono::Utc;
-use rox_event_broker_core::MessageParts;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::events::MessagePostedMetadata;
 use messages_core::models::MessageParent;
+use rox_event_broker_core::MessageParts;
+use rox_user_id::user_id::RoxUserIdStr;
 
 struct Record {
     topic: &'static str,

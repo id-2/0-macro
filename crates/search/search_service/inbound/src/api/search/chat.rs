@@ -1,9 +1,9 @@
 use crate::api::context::SearchHandlerState;
 use crate::api::search::simple::SearchError;
 use indexmap::IndexMap;
-use rox_user_id::user_id::RoxUserIdStr;
 use opensearch_client::search::model::SearchGotoContent;
 use properties_types::{EntityReference, EntityType};
+use rox_user_id::user_id::RoxUserIdStr;
 use search_service_core::adapters::SearchAdapters;
 use search_types::chat::{
     ChatMessageSearchResult, ChatSearchResponseItem, ChatSearchResponseItemWithMetadata,

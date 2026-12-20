@@ -1,8 +1,8 @@
 //! Search scoping uses current grants, including shared channel sessions.
 
 use agent_session_core::search::AgentSessionSearchMetadata;
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use uuid::Uuid;
 
 #[cfg(test)]

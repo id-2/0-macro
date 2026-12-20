@@ -221,11 +221,9 @@ pub async fn init_github_link_handler(
     }
 
     // Create in-progress link
-    let link_id = rox_db_client::in_progress_user_link::create_in_progress_user_link(
-        &ctx.db,
-        fusion_user_id,
-    )
-    .await?;
+    let link_id =
+        rox_db_client::in_progress_user_link::create_in_progress_user_link(&ctx.db, fusion_user_id)
+            .await?;
 
     // Get Github integration identity provider ID from context
     let github_idp_id = &ctx

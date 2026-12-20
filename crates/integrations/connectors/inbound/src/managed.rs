@@ -24,9 +24,9 @@ use axum::{
 use connectors_core::discovery::ConnectorCatalogService;
 use connectors_core::models::{AddedBy, ConnectingFor, ConnectorsError, ServerUrl};
 use connectors_core::service::ConnectionManagementService;
+use model_error_response::ErrorResponse;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_error_response::ErrorResponse;
 use std::pin::Pin;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,

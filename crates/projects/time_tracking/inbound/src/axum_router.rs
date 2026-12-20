@@ -76,9 +76,7 @@ impl<S, Eas, Auth> TimeTrackingRouterState<S, Eas, Auth> {
     }
 }
 
-impl<S, Eas, Auth> FromRef<TimeTrackingRouterState<S, Eas, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<S, Eas, Auth> FromRef<TimeTrackingRouterState<S, Eas, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &TimeTrackingRouterState<S, Eas, Auth>) -> Self {
         state.authorization_state.clone()
     }
@@ -641,10 +639,7 @@ where
     Auth: RoxAuthorizationService,
 {
     Ok(Json(
-        state
-            .service
-            .timer(&user.authorization.rox_user_id)
-            .await?,
+        state.service.timer(&user.authorization.rox_user_id).await?,
     ))
 }
 

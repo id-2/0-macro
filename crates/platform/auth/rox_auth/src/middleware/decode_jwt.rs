@@ -12,10 +12,10 @@ use std::{
 
 use anyhow::Context;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
+use remote_env_var::{LocalOrRemoteSecret, SecretManager};
 use rox_env::Environment;
 use rox_env_var::{VarNameErr, env_var};
 use rox_user_id::{cowlike::CowLike, lowercased::Lowercase, user_id::RoxUserId};
-use remote_env_var::{LocalOrRemoteSecret, SecretManager};
 use thiserror::Error;
 
 use crate::{error::RoxAuthError, rox_api_token::RoxApiToken};
@@ -67,9 +67,9 @@ impl JwtValidationArgs {
     pub fn testing_macro_token(issuer: &'static str, public_key: &'static str) -> Self {
         Self {
             rox_api_token_issuer: RoxApiTokenIssuer::Comptime(issuer),
-            rox_api_token_public_key: LocalOrRemoteSecret::Local(
-                RoxApiTokenPublicKey::Comptime(public_key),
-            ),
+            rox_api_token_public_key: LocalOrRemoteSecret::Local(RoxApiTokenPublicKey::Comptime(
+                public_key,
+            )),
             ..Self::new_testing()
         }
     }
@@ -83,9 +83,9 @@ impl JwtValidationArgs {
             issuer: Issuer::Comptime(""),
             jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::Comptime("")),
             rox_api_token_issuer: RoxApiTokenIssuer::Comptime(""),
-            rox_api_token_public_key: LocalOrRemoteSecret::Local(
-                RoxApiTokenPublicKey::Comptime(""),
-            ),
+            rox_api_token_public_key: LocalOrRemoteSecret::Local(RoxApiTokenPublicKey::Comptime(
+                "",
+            )),
         }
     }
 }

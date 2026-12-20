@@ -11,8 +11,8 @@ use channels_core::{
     ports::{ChannelListRepo, ChannelRepo, ChannelService},
     service::ChannelServiceImpl,
 };
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use pagination_types::{Query, SimpleSortMethod};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use std::{
     collections::HashSet,
@@ -853,10 +853,7 @@ async fn live_ranks_by_who_left_then_age_then_id(pool: PgPool) {
 
     // Two DMs both are in, created at the same instant, inserted highest id
     // first so neither insertion order nor age decides.
-    let (first, second) = (
-        rox_uuid::generate_uuid_v7(),
-        rox_uuid::generate_uuid_v7(),
-    );
+    let (first, second) = (rox_uuid::generate_uuid_v7(), rox_uuid::generate_uuid_v7());
     for id in [second, first] {
         sqlx::query!(
             "INSERT INTO comms_channels (id, owner_id, channel_type, created_at) VALUES ($1, 'macro|a@example.com', 'direct_message', $2)",

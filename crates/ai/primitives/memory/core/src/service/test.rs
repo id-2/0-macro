@@ -238,11 +238,7 @@ impl MemoryActivity for Active {
     async fn acted_on(&self, _: &RoxUserIdStr<'_>, _: NaiveDate) -> Result<bool> {
         Ok(self.acted)
     }
-    async fn used_since(
-        &self,
-        _: &RoxUserIdStr<'_>,
-        since: chrono::DateTime<Utc>,
-    ) -> Result<bool> {
+    async fn used_since(&self, _: &RoxUserIdStr<'_>, since: chrono::DateTime<Utc>) -> Result<bool> {
         self.asked.lock().unwrap().push(since);
         let around = *self.around.lock().unwrap();
         around.ok_or_else(|| MemoryError::Other(anyhow::anyhow!("activity log unavailable")))

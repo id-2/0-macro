@@ -6,13 +6,13 @@ use async_graphql::{Context, ID, Subscription, Union};
 use broadcast::BroadcastSubscription;
 use futures::Stream;
 use graphql_common::GraphqlCacheDeletion;
-use rox_user_id::user_id::RoxUserIdStr;
 use password_events::vault::PasswordVaultTopicEvent;
 use password_realtime_core::{VaultHint, VaultHints};
 use passwords_core::{
     agent::{AgentAccessRequestPage, AgentError, service::review::ReviewQuery},
     models::{Actor, Error, Folder, ItemId, TeamId, VaultItem},
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 use uuid::Uuid;
 

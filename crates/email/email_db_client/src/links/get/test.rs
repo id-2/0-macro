@@ -769,11 +769,7 @@ async fn fetch_primary_link_ignores_external_imports(pool: Pool<Postgres>) -> an
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     insert_inbox_with_thread_and_message(&pool, CHILD, "delegated@corp.test").await;
 
-    assert!(
-        fetch_primary_link_by_rox_id(&pool, CHILD)
-            .await?
-            .is_none()
-    );
+    assert!(fetch_primary_link_by_rox_id(&pool, CHILD).await?.is_none());
 
     Ok(())
 }
@@ -929,10 +925,7 @@ async fn a_newer_providers_link_does_not_hide_or_fail_the_users_other_inboxes(
             .map(|l: email_types::email::service::link::Link| l.id)
             .collect::<Vec<_>>()
     };
-    assert_eq!(
-        ids(fetch_inboxes_for_rox_id(&pool, CHILD).await?),
-        [gmail]
-    );
+    assert_eq!(ids(fetch_inboxes_for_rox_id(&pool, CHILD).await?), [gmail]);
     assert!(fetch_inboxes_for_rox_id(&pool, PRIMARY).await?.is_empty());
     assert_eq!(
         fetch_inbox_details_for_rox_id(&pool, &rox_id(CHILD))

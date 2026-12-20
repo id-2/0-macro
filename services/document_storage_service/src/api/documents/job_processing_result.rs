@@ -6,8 +6,8 @@ use axum::{
     response::IntoResponse,
 };
 use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
-use rox_db_client::document::get_document_process_content_from_job_id;
 use permissions_types::share_permission::access_level::ViewAccessLevel;
+use rox_db_client::document::get_document_process_content_from_job_id;
 use shared_types::response::GenericErrorResponse;
 use shared_types::response::GenericResponse;
 use sqlx::PgPool;

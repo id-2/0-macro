@@ -95,13 +95,71 @@ export function detailsQueryOptions(
   });
 }
 
+/** BroadcastChannel name shared across same-origin tabs for live extension updates. */
+export const EXTENSIONS_EFFECTIVE_CHANNEL = 'rox:extensions-effective';
+
+export type InvalidateExtensionStateOptions = {
+  broadcast?: boolean;
+};
+
+export function broadcastExtensionsEffectiveChanged(): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  let channel: BroadcastChannel | undefined;
+  try {
+    channel = new BroadcastChannel(EXTENSIONS_EFFECTIVE_CHANNEL);
+    channel.postMessage({ type: 'invalidate' });
+  } catch {
+    // Restricted or embedded browser contexts may disallow BroadcastChannel.
+  } finally {
+    try {
+      channel?.close();
+    } catch {
+      // Ignore close errors during cleanup.
+    }
+  }
+}
+
+/**
+ * Subscribes to cross-tab extension effective-set invalidations on
+ * `BroadcastChannel('rox:extensions-effective')`. Returns a dispose callback
+ * that detaches the listener and closes the channel.
+ */
+export function subscribeExtensionsEffectiveBroadcast(
+  onInvalidate: () => void
+): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => {};
+  let channel: BroadcastChannel;
+  try {
+    channel = new BroadcastChannel(EXTENSIONS_EFFECTIVE_CHANNEL);
+  } catch {
+    return () => {};
+  }
+  const handleMessage = () => {
+    onInvalidate();
+  };
+  channel.addEventListener('message', handleMessage);
+  return () => {
+    try {
+      channel.removeEventListener('message', handleMessage);
+      channel.close();
+    } catch {
+      // Ignore close errors during teardown.
+    }
+  };
+}
+
 /**
  * After a change to a profile: catalog pages and cards of every profile
  * re-read (a team profile change shows in personal views that inherit it),
  * the profile list's install counts, and the effective set the extension
- * host follows.
+ * host follows. Broadcasts across sibling tabs unless `broadcast` is false.
  */
-export function invalidateExtensionState() {
+export function invalidateExtensionState(
+  options: InvalidateExtensionStateOptions = {}
+) {
+  if (options.broadcast !== false) {
+    broadcastExtensionsEffectiveChanged();
+  }
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: extensionKeys.catalog._def }),
     queryClient.invalidateQueries({ queryKey: extensionKeys.details._def }),

@@ -533,6 +533,14 @@ registerComponent(
   () => composableLayout(true)
 );
 registerComponent(
+  'owner-admin',
+  lazyNamed(
+    () => import('@app/features/owner-admin/OwnerAdmin'),
+    'OwnerAdminRouteView'
+  ),
+  () => composableLayout(true)
+);
+registerComponent(
   'booking-links',
   () => <BookingLinksRouteView />,
   () => composableLayout()

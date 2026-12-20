@@ -19,13 +19,13 @@ pub mod websocket_notification_event;
 use crate::models::{apple::APNSPushNotification, queue_message::EmailContent};
 use chrono::{DateTime, Utc};
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 pub use mobile::{DeviceEndpoint, HashedCollapseKey, NotifCollapseKey};
 pub use notification_state::{NotificationAction, NotificationState};
 use pagination_types::{CreatedAt, CursorVal, Identify, SortOn};
 pub use rate_limit_core::{RateLimitConfig, RateLimitExceeded, RateLimitKey, RateLimitResult};
 pub use recipient::{ExclusionReason, FilteredRecipient, RecipientExclusion};
 pub use request::{NotificationResult, SendNotificationRequest, SendNotificationRequestBuilder};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{borrow::Cow, collections::HashSet, sync::Arc};
 use uuid::Uuid;
@@ -477,10 +477,8 @@ pub trait NotificationTitle {
     ) -> Result<String, rootcause::Report>;
 
     /// Format the notification into a user-facing body.
-    fn format_body(
-        &self,
-        sender_id: Option<RoxUserIdStr<'_>>,
-    ) -> Result<String, rootcause::Report>;
+    fn format_body(&self, sender_id: Option<RoxUserIdStr<'_>>)
+    -> Result<String, rootcause::Report>;
 }
 
 /// Extension trait for notifications that can be delivered via iOS push (APNS).

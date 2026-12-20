@@ -97,10 +97,7 @@ impl Payers for SeatPayers {
 pub(crate) struct AiStandings(Arc<dyn AiStandingReader>);
 
 impl PayerStandings for AiStandings {
-    async fn standing(
-        &self,
-        payer: &RoxUserIdStr<'_>,
-    ) -> Result<PayerStanding, rootcause::Report> {
+    async fn standing(&self, payer: &RoxUserIdStr<'_>) -> Result<PayerStanding, rootcause::Report> {
         let standing = self
             .0
             .standing(payer, AiFeature::AgentSession)

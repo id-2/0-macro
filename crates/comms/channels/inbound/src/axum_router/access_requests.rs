@@ -19,8 +19,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
 };
 
 /// Build the router for requests to join channels, nested beneath `/channels`.

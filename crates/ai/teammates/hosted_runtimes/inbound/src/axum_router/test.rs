@@ -41,9 +41,9 @@ use hosted_runtimes_core::rollout::ComputerRollout;
 use hosted_runtimes_core::service::test::availability::{
     assert_no_http_work, detached_router_service,
 };
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use tower::ServiceExt;
 use {
     entity_access_core::models::AccessError, entity_access_core::models::AccessLevel,
@@ -448,8 +448,7 @@ async fn finishing_setup_follows_the_team_admin_role_not_the_buyer() {
         repo.computers.lock().unwrap().insert(
             id,
             hosted_runtimes_core::models::Computer {
-                created_by: rox_user_id::user_id::RoxUserIdStr::try_from(buyer.to_owned())
-                    .unwrap(),
+                created_by: rox_user_id::user_id::RoxUserIdStr::try_from(buyer.to_owned()).unwrap(),
                 ..hosted_runtimes_core::service::test::computer(
                     id,
                     hosted_runtimes_core::lifecycle::Phase::Running,

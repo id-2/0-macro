@@ -82,77 +82,71 @@ pub async fn handler(
         user_context.user_id.replace("macro|", "")
     };
 
-    let user_profile =
-        rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
-            &db,
-            &user_context.fusion_user_id,
-            &email,
-        )
-        .await
-        .map_err(|e| {
-            tracing::error!(error=?e, "unable to get user profile by fusionauth user id and email");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to get user profile by fusionauth user id and email",
-            )
-                .into_response()
-        })?;
-
-    let (rox_user_id, organization_id) =
-        if let Some((rox_user_id, organization_id)) = user_profile {
-            (rox_user_id, organization_id)
-        } else {
-            tracing::error!("macro user id is none");
-            return Err((StatusCode::UNAUTHORIZED, "no access to this profile").into_response());
-        };
-
-    let rox_api_token =
-        rox_auth::rox_api_token::encode_macro_api_token(EncodeMacroApiTokenArgs {
-            agent_correlation_id: None,
-            agent_session_id: None,
-            // Programs are refused above, so these claims are empty here; they
-            // are still copied so a relaxed refusal could never shed them.
-            routine_id: agent_attribution::context::current_routine(),
-            routine_run: agent_attribution::context::current_routine_run().map(|run| {
-                rox_auth::rox_api_token::RoutineRun {
-                    routine_id: run.routine_id,
-                    run_id: run.run_id,
-                    root_id: run.root_id,
-                    step: run.step,
-                }
-            }),
-            // No scope to keep: `AccountHolderOrInternal` refuses this route
-            // to every credential that signs one (`ScopedMacroApiJwt`).
-            agent_scope: None,
-            artifact_id: None,
-            agent_id: authorization
-                .authorization
-                .user
-                .agent_id
-                .map(|agent| agent.as_uuid()),
-            agent_via: authorization.authorization.user.agent_via.clone(),
-            rox_user_id,
-            fusionauth_id: user_context.fusion_user_id.clone(),
-            organization_id, // TOOD: get from user profile
-            issuer: rox_api_token_context.issuer.to_string(),
-            private_key: rox_api_token_context
-                .rox_api_token_private_key
-                .as_ref()
-                .to_string(),
-            expiry_seconds: rox_api_token_context.expiry_seconds,
-        })
-        .map_err(|e| {
-            tracing::error!(error=?e, "unable to encode macro-api-token");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to encode macro-api-token",
-            )
-                .into_response()
-        })?;
-
-    Ok((
-        StatusCode::OK,
-        Json(RoxApiTokenResponse { rox_api_token }),
+    let user_profile = rox_db_client::user::get::get_user_profile_by_fusionauth_user_id_and_email(
+        &db,
+        &user_context.fusion_user_id,
+        &email,
     )
-        .into_response())
+    .await
+    .map_err(|e| {
+        tracing::error!(error=?e, "unable to get user profile by fusionauth user id and email");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "unable to get user profile by fusionauth user id and email",
+        )
+            .into_response()
+    })?;
+
+    let (rox_user_id, organization_id) = if let Some((rox_user_id, organization_id)) = user_profile
+    {
+        (rox_user_id, organization_id)
+    } else {
+        tracing::error!("macro user id is none");
+        return Err((StatusCode::UNAUTHORIZED, "no access to this profile").into_response());
+    };
+
+    let rox_api_token = rox_auth::rox_api_token::encode_macro_api_token(EncodeMacroApiTokenArgs {
+        agent_correlation_id: None,
+        agent_session_id: None,
+        // Programs are refused above, so these claims are empty here; they
+        // are still copied so a relaxed refusal could never shed them.
+        routine_id: agent_attribution::context::current_routine(),
+        routine_run: agent_attribution::context::current_routine_run().map(|run| {
+            rox_auth::rox_api_token::RoutineRun {
+                routine_id: run.routine_id,
+                run_id: run.run_id,
+                root_id: run.root_id,
+                step: run.step,
+            }
+        }),
+        // No scope to keep: `AccountHolderOrInternal` refuses this route
+        // to every credential that signs one (`ScopedMacroApiJwt`).
+        agent_scope: None,
+        artifact_id: None,
+        agent_id: authorization
+            .authorization
+            .user
+            .agent_id
+            .map(|agent| agent.as_uuid()),
+        agent_via: authorization.authorization.user.agent_via.clone(),
+        rox_user_id,
+        fusionauth_id: user_context.fusion_user_id.clone(),
+        organization_id, // TOOD: get from user profile
+        issuer: rox_api_token_context.issuer.to_string(),
+        private_key: rox_api_token_context
+            .rox_api_token_private_key
+            .as_ref()
+            .to_string(),
+        expiry_seconds: rox_api_token_context.expiry_seconds,
+    })
+    .map_err(|e| {
+        tracing::error!(error=?e, "unable to encode macro-api-token");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "unable to encode macro-api-token",
+        )
+            .into_response()
+    })?;
+
+    Ok((StatusCode::OK, Json(RoxApiTokenResponse { rox_api_token })).into_response())
 }

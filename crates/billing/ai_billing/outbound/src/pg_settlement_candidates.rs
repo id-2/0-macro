@@ -66,8 +66,7 @@ impl SettlementCandidates for PgSettlementCandidates {
         .map_err(|e| BillingError::Storage(e.into()))?;
         rows.into_iter()
             .map(|user_id| {
-                RoxUserIdStr::try_from(user_id)
-                    .map_err(|error| BillingError::Storage(error.into()))
+                RoxUserIdStr::try_from(user_id).map_err(|error| BillingError::Storage(error.into()))
             })
             .collect()
     }

@@ -2,8 +2,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use ::rox_auth::{
     error::RoxAuthError,
-    rox_api_token::RoxApiToken,
     middleware::decode_jwt::{JwtToken, JwtValidationArgs, RoxAccessToken},
+    rox_api_token::RoxApiToken,
 };
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use rootcause::Report;
@@ -85,10 +85,7 @@ fn maps_expired_access_token_to_typed_error() {
         error.current_context(),
         &RoxAuthorizationError::CredentialsExpired
     );
-    assert!(matches!(
-        rox_auth_cause(&error),
-        RoxAuthError::JwtExpired
-    ));
+    assert!(matches!(rox_auth_cause(&error), RoxAuthError::JwtExpired));
 }
 
 #[test]
@@ -99,10 +96,7 @@ fn maps_malformed_token_to_invalid_credentials() {
         error.current_context(),
         &RoxAuthorizationError::InvalidCredentials
     );
-    assert!(matches!(
-        rox_auth_cause(&error),
-        RoxAuthError::Generic(_)
-    ));
+    assert!(matches!(rox_auth_cause(&error), RoxAuthError::Generic(_)));
 }
 
 #[test]

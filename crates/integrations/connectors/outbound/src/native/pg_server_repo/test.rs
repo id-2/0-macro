@@ -6,10 +6,10 @@ use crate::native::ports::OAuthClient;
 use crate::native::source::NativeSource;
 use connectors_core::models::{ConnectorKey, ServerUrl};
 use connectors_core::ports::Source;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use oauth2::basic::BasicTokenType;
 use oauth2::{AccessToken, StandardTokenResponse, TokenResponse as _};
 use rmcp::transport::auth::VendorExtraTokenFields;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::sync::Arc;
 
 const OWNER: &str = "macro|owner@example.com";

@@ -265,10 +265,7 @@ async fn search_highlights_matched_span(pool: PgPool) -> anyhow::Result<()> {
 
     assert_eq!(results.len(), 1);
     // Case-insensitive match, original case preserved in the wrapped span.
-    assert_eq!(
-        results[0].name_highlighted,
-        "<rox_em>Acme</rox_em> Inc."
-    );
+    assert_eq!(results[0].name_highlighted, "<rox_em>Acme</rox_em> Inc.");
     Ok(())
 }
 

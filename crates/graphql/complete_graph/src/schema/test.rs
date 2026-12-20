@@ -6,16 +6,16 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use axum::http::{Request as HttpRequest, header};
 use entity_kind::EntityType as ModelEntityType;
 use graphql_common::GraphqlRequestParts;
+use model_owner::Owner;
+use model_user::UserContext;
+use pagination_types::{PaginateOn, Paginated, PaginatedCursor, SimpleSortMethod};
+use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::{
     email::EmailStr,
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use model_owner::Owner;
-use model_user::UserContext;
-use pagination_types::{PaginateOn, Paginated, PaginatedCursor, SimpleSortMethod};
-use rootcause::Report;
 use soup_realtime_core::models::Patch;
 use soup_types::{
     chat::SoupChat,
@@ -1509,10 +1509,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

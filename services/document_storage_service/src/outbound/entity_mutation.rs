@@ -17,10 +17,10 @@ use crate::{
 use channels_core::models::ChannelType;
 use entity_kind::{Entity, EntityType};
 use entity_mutation_core::EntityMutationActor;
+use permissions_types::share_permission::UpdateSharePermissionRequestV2;
 use rox_event_broker_core::RoxEventBroker;
 use rox_sha_count_client::Redis;
 use rox_user_id::user_id::RoxUserIdStr;
-use permissions_types::share_permission::UpdateSharePermissionRequestV2;
 use sqlx::PgPool;
 
 struct StoredThreadChannelShare {

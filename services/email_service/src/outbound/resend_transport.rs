@@ -189,7 +189,9 @@ impl ResendMailTransport {
             });
 
         match status.as_u16() {
-            401 => Err(SubmissionError::Rejected(EmailApiError::AuthRequired.into())),
+            401 => Err(SubmissionError::Rejected(
+                EmailApiError::AuthRequired.into(),
+            )),
             403 => Err(SubmissionError::Rejected(EmailApiError::Forbidden.into())),
             400 | 422 => Err(SubmissionError::Rejected(
                 EmailApiError::SendRejected {

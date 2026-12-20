@@ -17,8 +17,8 @@ use foreign_entity_core::{
     ports::{ForeignEntityListQuery, ForeignEntityService},
 };
 use item_filters::ast::{LiteralTree, github_pull_request::GithubPullRequestLiteral};
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{Cursor, CursorVal, Query, SimpleSortMethod};
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::GithubPullRequestServiceImpl;

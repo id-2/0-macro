@@ -367,8 +367,7 @@ fn insert_graphql_context_data(
             OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(state.db.clone()))),
         ),
     ));
-    let properties =
-        complete_graph::entity_properties_loader(rox_user_id.clone(), property_reader);
+    let properties = complete_graph::entity_properties_loader(rox_user_id.clone(), property_reader);
     // Dependency states read their properties through the same loader as the
     // entity's `properties` edge, so one read serves both.
     data.insert(complete_graph::task_state_property_loader(&properties));
@@ -387,11 +386,8 @@ fn insert_graphql_context_data(
         viewer_id,
         email_content_reader,
     );
-    let permissions = complete_graph::entity_permission_loader(
-        rox_user_id.clone(),
-        organization_id,
-        read_access,
-    );
+    let permissions =
+        complete_graph::entity_permission_loader(rox_user_id.clone(), organization_id, read_access);
     // A stream page is one query (`Some`): a request or subscription
     // (`None`) may also mutate, or outlive what it read.
     if stream_page.is_some() {

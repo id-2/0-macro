@@ -1,12 +1,12 @@
 use crate::api::context::ApiContext;
 use cookie::{Cookie, SameSite};
+use rand::{Rng, seq::SliceRandom};
 use rox_auth::constant::{
     ROX_ACCESS_TOKEN_COOKIE, ROX_REFRESH_TOKEN_COOKIE, ROX_REGISTRATION_SESSION_COOKIE,
     SessionCookieScope, access_token_cookie_name_for, refresh_token_cookie_name_for,
 };
 use rox_env::Environment;
 use rox_env_var::maybe_env_vars;
-use rand::{Rng, seq::SliceRandom};
 use url::Url;
 use {email_core::ports::FirstInboxProvisionOutcome, email_core::ports::FirstInboxProvisioner};
 

@@ -1,6 +1,6 @@
 use entity_registry_db_utils::OwnedEntityRegistrar;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use model_owner::Owner;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use {entity_registry_core::EntityRegistryResult, entity_registry_core::OwnerGrantPolicy};
 

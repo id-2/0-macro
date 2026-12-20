@@ -14,8 +14,8 @@ use github_pull_requests_core::models::{
     signed_attachment_url,
 };
 use github_pull_requests_core::ports::GithubPullRequestImageReader;
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::{StatusCode, header::CONTENT_TYPE, redirect::Policy};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Deserialize;
 use upstream_error::{UpstreamError, UpstreamFailure};
 

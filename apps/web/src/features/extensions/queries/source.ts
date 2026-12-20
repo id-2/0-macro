@@ -516,7 +516,7 @@ export function createExtensionsSource(
       toOutcome
     );
     // Whatever happened, the profile may have changed: re-read it.
-    await invalidateExtensionState();
+    await invalidateExtensionState({ broadcast: result.isOk() });
     return result;
   }
 
@@ -587,7 +587,7 @@ export function createExtensionsSource(
         client.revoke(profileId, packageId, { operationId, capabilities }),
         () => undefined
       );
-      await invalidateExtensionState();
+      await invalidateExtensionState({ broadcast: result.isOk() });
       return result;
     },
     async checkHealth(profileId, packageId) {
@@ -595,7 +595,7 @@ export function createExtensionsSource(
         client.diagnostics(profileId, packageId),
         () => undefined
       );
-      await invalidateExtensionState();
+      await invalidateExtensionState({ broadcast: false });
       return result;
     },
   };

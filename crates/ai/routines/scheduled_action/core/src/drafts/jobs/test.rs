@@ -111,11 +111,7 @@ impl DraftJobStore for Rows {
         Ok(jobs)
     }
 
-    async fn job(
-        &self,
-        owner: &RoxUserIdStr<'static>,
-        session: Uuid,
-    ) -> Result<Option<DraftJob>> {
+    async fn job(&self, owner: &RoxUserIdStr<'static>, session: Uuid) -> Result<Option<DraftJob>> {
         let mine = self
             .drafts
             .lock()

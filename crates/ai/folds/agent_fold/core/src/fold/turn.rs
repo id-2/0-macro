@@ -7,8 +7,8 @@ use agent_client_protocol::schema::v1::{Error, PromptRequest, RequestId};
 use agent_runtime_protocol_core::action::AgentActionId;
 use agent_runtime_protocol_core::turn::failure_message;
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use non_empty::NonEmpty;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::convert::{deserialize_params, same_attachment, user_content_part};
 use super::state::{Changed, FoldState, Turn};

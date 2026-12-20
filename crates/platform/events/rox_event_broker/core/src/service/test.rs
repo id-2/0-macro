@@ -6,18 +6,18 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use rox_event_topics::{RoxExampleTopic, Topic};
 use opentelemetry::metrics::MeterProvider as _;
 use opentelemetry_sdk::metrics::data::{AggregatedMetrics, MetricData};
 use opentelemetry_sdk::metrics::{InMemoryMetricExporter, SdkMeterProvider};
+use rox_event_topics::{RoxExampleTopic, Topic};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 
 use super::*;
-use crate::models::{Event, EventBrokerError, RoxEvent, MessageWrapper, TopicEvent};
-use crate::ports::{EventConsumer, EventPublisher, RoxEventBroker, MessageParts, Spawner};
+use crate::models::{Event, EventBrokerError, MessageWrapper, RoxEvent, TopicEvent};
+use crate::ports::{EventConsumer, EventPublisher, MessageParts, RoxEventBroker, Spawner};
 
 // Service tests inject runtime-only fakes; real adapters are tested outbound.
 struct GlobalSpawner;

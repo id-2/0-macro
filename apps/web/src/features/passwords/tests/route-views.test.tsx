@@ -17,7 +17,9 @@ const fixture = vi.hoisted(() => ({
 }));
 
 // Passwords reads no feature flag: any read fails on these empty mocks.
-vi.mock('@core/constant/featureFlags', () => ({}));
+vi.mock('@core/constant/featureFlags', () => ({
+  ENABLE_BEARER_TOKEN_AUTH: false,
+}));
 vi.mock('@app/lib/analytics/posthog', () => ({}));
 
 vi.mock('@queries/team/teams', () => ({
@@ -55,7 +57,10 @@ vi.mock('@core/user', () => ({
 vi.mock('@core/user/util', () => ({ idToDisplayName: () => '' }));
 vi.mock('@core/util/fireAndForget', () => ({ fireAndForget: () => {} }));
 vi.mock('@app/lib/split-router', () => ({ useBeforeLeave: () => {} }));
-vi.mock('@app/observability/flow', () => ({ usePending: () => {} }));
+vi.mock('@app/observability/flow', () => ({
+  useFlowTrace: () => undefined,
+  usePending: () => {},
+}));
 vi.mock('@components/app/split-layout/layoutUtils', () => ({
   useSplitPanel: () => undefined,
 }));

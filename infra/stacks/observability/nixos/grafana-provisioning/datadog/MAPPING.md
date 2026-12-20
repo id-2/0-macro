@@ -1800,7 +1800,7 @@ Not ported. Datadog Database Monitoring's blocked connections have no Grafana so
 
 Comparison: Nothing to compare yet: no prod series. Datadog has no series for dev; on macro-db-dev the same reading passed the 300 s warning twice in the week to 2026-11-30 (480 s at 11-23 22:16 and 858 s at 11-24 02:11 UTC) and never the 1500 s critical.
 
-- Rules: `dd-298f1b7625a8-crit` (critical, > 1500), `dd-298f1b7625a8-warn` (warning, > 300)
+- Rules: `dd-c4e6f5c0433b-crit` (critical, > 1500), `dd-c4e6f5c0433b-warn` (warning, > 300)
 - `seconds`: instant query. Mimir: `min_over_time(max by (db_instance) (pg_stat_activity_max_tx_duration{db_instance=~"macro-db-prod.*"})[5m:1m])`
 - Value: `$seconds`; no data keeps the last state, and a missing series keeps its state for a day.
 - Translation: The oldest open transaction per instance, in seconds, from the Postgres collector's `pg_stat_activity_max_tx_duration` (`now() - xact_start` over every backend, as Datadog's `xact_start_age`), its lowest one-minute reading in 5 minutes. Datadog's `host:macro-db-prod*` is the primary and its read replica. The collector (`nixos/database-collector/`) reads only the dev databases today, so no data until it reads macro-db-prod and its replica.

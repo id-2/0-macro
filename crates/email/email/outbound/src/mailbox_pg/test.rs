@@ -682,8 +682,8 @@ async fn mailbox_previews_distinguish_categories_trash_and_imported_drafts(db: P
         models::{PreviewCursorQuery, PreviewView, PreviewViewStandardLabel},
         ports::EmailRepo,
     };
-    use rox_user_id::user_id::RoxUserIdStr;
     use pagination_types::{Query, SimpleSortMethod};
+    use rox_user_id::user_id::RoxUserIdStr;
     let (sync, link) = fixture(&db).await;
     let stream = sync
         .claim_stream(rox_uuid::generate_uuid_v7(), StreamClaim::LongestDue)

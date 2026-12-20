@@ -1,5 +1,5 @@
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_types::EntityType;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -22,12 +22,14 @@ async fn setup(pool: &PgPool) -> Uuid {
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'merge-props@example.com', $2)"#)
-        .bind(USER)
-        .bind(rox_user)
-        .execute(pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'merge-props@example.com', $2)"#,
+    )
+    .bind(USER)
+    .bind(rox_user)
+    .execute(pool)
+    .await
+    .unwrap();
     let team = Uuid::now_v7();
     sqlx::query("INSERT INTO team (id, name, owner_id) VALUES ($1, 'test', $2)")
         .bind(team)

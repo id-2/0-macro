@@ -88,8 +88,7 @@ impl ReviewQuery {
             .map_err(|_| AgentError::Invalid)?;
         let after = cursor
             .map(|cursor| {
-                RoxUserIdStr::parse_from_str(&cursor)
-                    .map(rox_user_id::cowlike::CowLike::into_owned)
+                RoxUserIdStr::parse_from_str(&cursor).map(rox_user_id::cowlike::CowLike::into_owned)
             })
             .transpose()
             .map_err(|_| AgentError::Invalid)?;

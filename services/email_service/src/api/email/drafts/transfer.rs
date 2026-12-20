@@ -13,8 +13,7 @@ use {
     email_inbound::axum::thread_labels_router::UpdateThreadLabelError,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Reuse the same operation ID when retrying after a lost response.

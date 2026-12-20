@@ -4,10 +4,10 @@ use crate::{
     ToolCallError, ToolSet as _,
 };
 use async_trait::async_trait;
-use rox_user_id::user_id::RoxUserIdStr;
 use opentelemetry::Value;
 use opentelemetry::trace::{Status, TracerProvider as _};
 use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider, SpanData};
+use rox_user_id::user_id::RoxUserIdStr;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;

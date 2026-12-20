@@ -160,10 +160,7 @@ fn state_lookup_includes_stopped_containers() {
 #[test]
 fn listing_prints_the_computer_id_label_and_state() {
     assert_eq!(
-        list_args(
-            "rox_services",
-            &ControlPlaneId::try_new("test-a").unwrap()
-        ),
+        list_args("rox_services", &ControlPlaneId::try_new("test-a").unwrap()),
         [
             "ps",
             "--all",

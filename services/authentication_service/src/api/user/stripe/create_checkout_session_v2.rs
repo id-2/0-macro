@@ -10,8 +10,7 @@ use teams_core::model::BillingCadence;
 use teams_core::team_repo::TeamService;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use super::{PaidPlan, StripeOperationError, refuse_team_member_purchase};

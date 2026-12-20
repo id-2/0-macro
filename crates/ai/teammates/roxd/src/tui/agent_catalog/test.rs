@@ -245,10 +245,7 @@ fn custom_commands_preserve_quoted_arguments() {
     let agent = custom(r#"my-agent --mode acp --name "Rox Agent""#).expect("custom command");
 
     assert_eq!(agent.launch.command, "my-agent");
-    assert_eq!(
-        agent.launch.args,
-        ["--mode", "acp", "--name", "Rox Agent"]
-    );
+    assert_eq!(agent.launch.args, ["--mode", "acp", "--name", "Rox Agent"]);
     assert!(agent.launch.env.is_empty());
     assert_eq!(agent.install, None);
 }

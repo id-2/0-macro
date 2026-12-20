@@ -276,7 +276,7 @@ export const internalSystemStatusRoute = defineRoute({
  * renders the closed state on denial.
  */
 export const ownerAdminRoute = defineRoute({
-  id: 'owner-admin',
+  id: 'view-owner-admin',
   path: 'owner/:section?',
   params: z.object({
     section: z.string().optional(),

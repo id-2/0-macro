@@ -25,11 +25,11 @@ use entity_access_core::{
     ports::EntityAccessService,
 };
 use http_body_util::BodyExt;
+use pagination_types::{CreatedAt, PaginateOn, Query};
+use rootcause::Report;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
-use pagination_types::{CreatedAt, PaginateOn, Query};
-use rootcause::Report;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
@@ -39,8 +39,7 @@ use tower::util::ServiceExt;
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
     rox_authorization_inbound::INTERNAL_MACRO_ORGANIZATION_ID_HEADER,
@@ -351,8 +350,7 @@ impl ChannelService for MockService {
     async fn get_user_display_names(
         &self,
         _user_ids: Vec<RoxUserIdStr<'static>>,
-    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr>
-    {
+    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr> {
         Ok(std::collections::HashMap::new())
     }
 }
@@ -397,8 +395,7 @@ impl ChannelService for ErrorService {
     async fn get_user_display_names(
         &self,
         _user_ids: Vec<RoxUserIdStr<'static>>,
-    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr>
-    {
+    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr> {
         Ok(std::collections::HashMap::new())
     }
 }
@@ -454,8 +451,7 @@ impl ChannelService for ParticipantsService {
     async fn get_user_display_names(
         &self,
         _user_ids: Vec<RoxUserIdStr<'static>>,
-    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr>
-    {
+    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr> {
         Ok(std::collections::HashMap::new())
     }
 
@@ -528,8 +524,7 @@ impl ChannelService for JoinLinkService {
     async fn get_user_display_names(
         &self,
         _user_ids: Vec<RoxUserIdStr<'static>>,
-    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr>
-    {
+    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr> {
         Ok(std::collections::HashMap::new())
     }
 
@@ -650,8 +645,7 @@ impl ChannelService for RecordingMutationService {
     async fn get_user_display_names(
         &self,
         _user_ids: Vec<RoxUserIdStr<'static>>,
-    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr>
-    {
+    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr> {
         Ok(std::collections::HashMap::new())
     }
 
@@ -748,10 +742,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.validation_count.fetch_add(1, Ordering::SeqCst);
 
         let organization_id = match jwt {
@@ -1506,8 +1498,7 @@ impl ChannelService for ActivityService {
     async fn get_user_display_names(
         &self,
         _user_ids: Vec<RoxUserIdStr<'static>>,
-    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr>
-    {
+    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr> {
         Ok(std::collections::HashMap::new())
     }
 

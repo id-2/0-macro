@@ -47,11 +47,7 @@ impl Authority for TestAuthority {
 pub struct TestEvents;
 #[async_trait]
 impl Events for TestEvents {
-    async fn changed(
-        &self,
-        _: &Preview,
-        _: &[RoxUserIdStr<'static>],
-    ) -> Result<(), PreviewError> {
+    async fn changed(&self, _: &Preview, _: &[RoxUserIdStr<'static>]) -> Result<(), PreviewError> {
         Ok(())
     }
 }

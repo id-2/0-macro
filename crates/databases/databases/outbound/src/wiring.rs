@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use rox_event_broker_core::RoxEventBroker;
 use properties_outbound::properties_pg_repo::PropertiesPgRepo;
+use rox_event_broker_core::RoxEventBroker;
 use sqlx::PgPool;
 use {
     entity_access_core::ports::AccessibleDatabases, entity_access_core::ports::EntityAccessService,

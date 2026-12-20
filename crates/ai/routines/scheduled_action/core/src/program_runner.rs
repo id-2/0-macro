@@ -10,10 +10,10 @@ use ai_usage_core::RoutineUsage;
 use anyhow::{Context, Result, anyhow, bail};
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
-use rox_user_id::user_id::RoxUserIdStr;
 use routine_program::{
     AgentStep, AgentTask, RoutineProgram, Step, StepPath, StepRecord, StepResult,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Map, Value, json};
 use trigger_context::{
     ContextPerson, GithubWatch, RoutineContext, RoutineFiring, RoutineTrigger as ContextTrigger,
@@ -23,7 +23,6 @@ use trigger_context::{
 use super::{
     code_upgrade::{NoCodeUpgrades, current_code},
     event_runs::{AuthorizedEventRun, condition::EventContentReader},
-    sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate, code_uses_ai},
     event_trigger::{
         ActionTrigger, ConditionRequirement, EventFilters, EventReference, RoutineTrigger,
     },
@@ -34,6 +33,7 @@ use super::{
         CodeOutcome, CodeRun, CodeUpgrades, KnobEntities, NoKnobEntities, NoRoutineCode,
         RoutineAgents, RoutineCode, RoutineEventReader, RoutineRun, ScheduledAgentRunner,
     },
+    sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate, code_uses_ai},
 };
 
 #[cfg(test)]

@@ -17,8 +17,7 @@ impl PgGithubPullRequestRepo {
         entities: &mut [ForeignEntity],
         requesting_user: Option<&str>,
     ) -> Result<(), sqlx::Error> {
-        let viewer =
-            requesting_user.and_then(|user| RoxUserIdStr::try_from(user.to_string()).ok());
+        let viewer = requesting_user.and_then(|user| RoxUserIdStr::try_from(user.to_string()).ok());
         let mut resolved = HashMap::<
             (String, String, String),
             std::collections::BTreeMap<String, uuid::Uuid>,

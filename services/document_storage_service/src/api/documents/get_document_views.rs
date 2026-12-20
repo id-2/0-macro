@@ -9,8 +9,7 @@ use axum::{
 use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
 use shared_types::{document::DocumentBasic, response::GenericErrorResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use permissions_types::share_permission::access_level::ViewAccessLevel;

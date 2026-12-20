@@ -10,8 +10,8 @@ use agent_runtime_protocol_core::schema::executor::{
     ExecutorCapabilities, ExecutorRequest, ExecutorResponse,
 };
 use agent_runtime_protocol_core::schema::v0::{ToRuntimeMessage, ToServerMessage};
-use roxd::executor::provider_cli::ProviderCliConfig;
 use fake_executor::{CrashPhase, FakeClock, FakeExecutor};
+use roxd::executor::provider_cli::ProviderCliConfig;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
@@ -88,10 +88,11 @@ fn dispatch_one(
         Err(code) => ExecutorResponse {
             request_id: req_id,
             channel,
-            payload: agent_runtime_protocol_core::schema::executor::ExecutorResponsePayload::Rejected {
-                code,
-                detail: "injected fault".to_owned(),
-            },
+            payload:
+                agent_runtime_protocol_core::schema::executor::ExecutorResponsePayload::Rejected {
+                    code,
+                    detail: "injected fault".to_owned(),
+                },
         },
     }
 }

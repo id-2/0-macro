@@ -2,8 +2,8 @@
 
 use agent_fold_core::{model::FoldedMessage, ports::FoldedMessageRepo};
 use chrono::{DateTime, Utc};
-use rox_uuid::Uuid;
 use rootcause::Report;
+use rox_uuid::Uuid;
 
 use super::{AgentSessionSearchMetadata, AgentSessionSearchMetadataRepo};
 use crate::model::AgentSessionId;

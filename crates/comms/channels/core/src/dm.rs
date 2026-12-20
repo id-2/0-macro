@@ -119,9 +119,7 @@ pub fn ensure_dms_for_joining_member(
 }
 
 /// Build the complete direct-message clique for a team roster.
-pub fn ensure_dms_for_roster(
-    roster: impl IntoIterator<Item = RoxUserIdStr<'static>>,
-) -> EnsureDms {
+pub fn ensure_dms_for_roster(roster: impl IntoIterator<Item = RoxUserIdStr<'static>>) -> EnsureDms {
     let mut roster = roster
         .into_iter()
         .collect::<HashSet<_>>()

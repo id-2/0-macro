@@ -5,11 +5,11 @@ use std::collections::HashMap;
 
 use bot_id::BotId;
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::access_level::AccessLevel;
 use properties_types::service::property_option::PropertyOptionValue;
 use properties_types::service::property_value::PropertyValue;
 use properties_types::shared::DataType;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

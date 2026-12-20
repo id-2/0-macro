@@ -1,7 +1,7 @@
 use crate::api::search::simple::SearchError;
 use item_filters::ChatFilters;
-use rox_user_id::user_id::RoxUserId;
 use opensearch_client::search::model::{Highlight, SearchHit};
+use rox_user_id::user_id::RoxUserId;
 use search_service_core::adapters::SearchAdapters;
 use shared_types::item::{ShareableItem, ShareableItemType, UserAccessibleItem};
 use sqlx::{Pool, Postgres, types::Uuid};

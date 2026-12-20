@@ -8,7 +8,6 @@
 use std::sync::Arc;
 
 use chrono::{NaiveDate, NaiveTime};
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::model::TagScope;
 use properties_core::ports::WholeDayDates;
 use properties_core::ports::WholeDayDatesOff;
@@ -19,6 +18,7 @@ use properties_types::api::{
 use properties_types::service::property_definition::PropertyDefinition;
 use properties_types::service::property_option::{PropertyOption, PropertyOptionValue};
 use properties_types::{DataType, EntityType};
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 use {properties_core::EditReceipt, properties_core::PropertiesService, properties_core::TagColor};
 

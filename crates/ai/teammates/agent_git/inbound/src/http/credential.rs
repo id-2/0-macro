@@ -8,10 +8,9 @@ use axum::{
 use axum_extra::headers::{Authorization, HeaderMapExt, authorization::Basic};
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::RoxAuthorizationRejection,
-    rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
-    rox_authorization_inbound::UserOnly,
+    rox_authorization_inbound::RoxAuthorizationRejection,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
 };
 
 use agent_git_core::models::{CloneToken, GitCredential, RepoToken};

@@ -18,9 +18,9 @@ use axum::{
 };
 use channels_core::channel_names::ChannelNames;
 use channels_core::models::ChannelHistoryInfo;
-use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use opensearch_client::search::channels::{ChannelSearchArgs, ChannelSortMode};
 use opensearch_client::search::model::SearchGotoContent;
+use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use search_cursor_types::{SearchCursorOption, SearchMethodCursor};
 use search_types::MatchType;
 use search_types::channel::{
@@ -31,8 +31,7 @@ use search_types::channel::{
 };
 use sqlx::types::Uuid;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::UserOrInternal,
 };
 

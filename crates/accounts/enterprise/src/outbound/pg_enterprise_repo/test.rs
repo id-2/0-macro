@@ -109,10 +109,7 @@ async fn identity_binding_enforces_all_three_unique_keys(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!(bindings.len(), 1);
-    assert_eq!(
-        bindings[0].get::<String, _>("rox_user_id"),
-        member.as_ref()
-    );
+    assert_eq!(bindings[0].get::<String, _>("rox_user_id"), member.as_ref());
     assert_eq!(
         bindings[0].get::<String, _>("rox_account_id"),
         "rox-account"

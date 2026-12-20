@@ -11,9 +11,9 @@ use email_types::{
     },
 };
 use entity_kind::EntityType;
+use model_notifications::NewEmailMetadata;
 use rox_event_broker_core::RoxEventBroker;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_notifications::NewEmailMetadata;
 use std::{collections::HashSet, sync::Arc};
 use uuid::Uuid;
 use {

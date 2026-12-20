@@ -12,9 +12,9 @@ use item_filters::ast::{
     LiteralTree,
     channel::{ChannelLiteral, ChannelThreadLiteral},
 };
+use pagination_types::{CreatedAt, Cursor, CursorVal, Query, SimpleSortMethod};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use pagination_types::{CreatedAt, Cursor, CursorVal, Query, SimpleSortMethod};
 use sqlx::{Pool, Postgres};
 use std::{
     collections::{HashMap, HashSet},
@@ -1913,9 +1913,7 @@ async fn threads_matching_participant(
         .get_thread_messages(
             thread_rows_request(
                 querying_user,
-                thread_filter(ChannelThreadLiteral::Participant(rox_user_id(
-                    participant,
-                ))),
+                thread_filter(ChannelThreadLiteral::Participant(rox_user_id(participant))),
                 SimpleSortMethod::UpdatedAt,
                 50,
             )

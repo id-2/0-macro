@@ -190,8 +190,7 @@ fn claude_routes(
                     computers.iter().map(move |computer| {
                         (
                             *computer,
-                            rox_user_id::user_id::RoxUserIdStr::try_from(agent.to_owned())
-                                .unwrap(),
+                            rox_user_id::user_id::RoxUserIdStr::try_from(agent.to_owned()).unwrap(),
                         )
                     })
                 })
@@ -561,13 +560,10 @@ async fn a_completion_whose_caller_left_still_records_its_signer() {
         ),
         fleet_attachment: FleetAttachment::Attached,
         cleanup: cleanup.clone(),
-        authorization_state: rox_authorization_inbound::RoxAuthorizationState::new(
-            Arc::new(()),
-        ),
+        authorization_state: rox_authorization_inbound::RoxAuthorizationState::new(Arc::new(())),
     };
     let signer =
-        rox_user_id::user_id::RoxUserIdStr::try_from("macro|owner@example.com".to_owned())
-            .unwrap();
+        rox_user_id::user_id::RoxUserIdStr::try_from("macro|owner@example.com".to_owned()).unwrap();
     let computer = computer_id::ComputerId::new_from_uuid(uuid::Uuid::from_u128(1));
 
     let request = tokio::spawn({

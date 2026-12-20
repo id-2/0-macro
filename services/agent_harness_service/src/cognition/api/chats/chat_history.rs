@@ -6,8 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use entity_access_inbound::axum_extractors::ChatAccessLevelExtractor;
-use rox_db_client::chat_history::get_chat_history;
 use permissions_types::share_permission::access_level::ViewAccessLevel;
+use rox_db_client::chat_history::get_chat_history;
 use shared_types::chat::ChatHistory;
 use sqlx::PgPool;
 

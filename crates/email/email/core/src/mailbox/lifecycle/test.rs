@@ -163,11 +163,9 @@ impl InboxLifecycleRepository for FakeLifecycleRepository {
                 }
             }
         }
-        state.removals.push((
-            expected.clone(),
-            actor.rox_id.to_string(),
-            decision.clone(),
-        ));
+        state
+            .removals
+            .push((expected.clone(), actor.rox_id.to_string(), decision.clone()));
         Ok(())
     }
 

@@ -1,7 +1,7 @@
 use sqlx::{Pool, Postgres};
 
 use super::{
-    get_user_rox_user_id_and_id_by_email, get_user_profile_by_fusionauth_user_id_and_email,
+    get_user_profile_by_fusionauth_user_id_and_email, get_user_rox_user_id_and_id_by_email,
 };
 
 #[sqlx::test(fixtures(path = "../../../fixtures", scripts("users")))]

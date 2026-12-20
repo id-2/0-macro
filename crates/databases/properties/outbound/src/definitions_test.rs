@@ -2,12 +2,12 @@
 
 use super::properties_pg_repo::PropertiesPgRepo;
 use super::property_definition_queries;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::model::{CreatePropertyDefinitionOutcome, PropertyDefinitionOwner};
 use properties_core::ports::PropertiesRepo;
 use properties_types::service::property_option::{PropertyOption, PropertyOptionValue};
 use properties_types::{DataType, EntityType};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 

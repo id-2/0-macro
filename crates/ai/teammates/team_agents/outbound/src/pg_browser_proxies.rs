@@ -285,10 +285,7 @@ impl Change {
 
     /// Put `agent` in line at `now` unless it is already in line or leases a
     /// proxy.
-    async fn get_in_line(
-        &mut self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<(), PgBrowserProxiesError> {
+    async fn get_in_line(&mut self, agent: &RoxUserIdStr<'_>) -> Result<(), PgBrowserProxiesError> {
         let entered = sqlx::query!(
             r#"
             UPDATE team_agents

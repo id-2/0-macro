@@ -1,8 +1,8 @@
 //! The ids of a user's active notifications of chosen event types, for
 //! clients that act on them in bulk without reading their notification feed.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::future::Future;
 use tracing::field::Empty;
 use uuid::Uuid;

@@ -136,10 +136,7 @@ impl StepFakeGateway {
 }
 
 impl UserDeletionGateway for StepFakeGateway {
-    async fn delete_scheduled_actions(
-        &self,
-        _user: &RoxUserIdStr<'static>,
-    ) -> Result<(), Report> {
+    async fn delete_scheduled_actions(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
         self.step(ERASURE_SERVICE_SCHEDULED_ACTIONS)
     }
     async fn delete_agent_sessions(&self, _user: &RoxUserIdStr<'static>) -> Result<(), Report> {
@@ -215,12 +212,10 @@ async fn teams_failure_blocks_erasure_before_touching_items() {
     };
     let account = Uuid::now_v7();
     let (outcomes, outcome) = run_erasure_steps(&gateway, &account, &users()).await;
-    assert!(
-        matches!(
-            outcome,
-            ErasureRunOutcome::Blocked { service, .. } if service == ERASURE_SERVICE_TEAMS
-        )
-    );
+    assert!(matches!(
+        outcome,
+        ErasureRunOutcome::Blocked { service, .. } if service == ERASURE_SERVICE_TEAMS
+    ));
     assert_eq!(outcomes.len(), 4);
     assert_eq!(outcomes[3].outcome, ERASURE_OUTCOME_BLOCKED);
     // Nothing past the blocked teams step ran.
@@ -235,12 +230,10 @@ async fn items_failure_fails_the_run_and_stops() {
     };
     let account = Uuid::now_v7();
     let (outcomes, outcome) = run_erasure_steps(&gateway, &account, &users()).await;
-    assert!(
-        matches!(
-            outcome,
-            ErasureRunOutcome::Failed { service } if service == ERASURE_SERVICE_ITEMS
-        )
-    );
+    assert!(matches!(
+        outcome,
+        ErasureRunOutcome::Failed { service } if service == ERASURE_SERVICE_ITEMS
+    ));
     assert_eq!(outcomes.len(), 5);
     assert_eq!(outcomes[4].outcome, ERASURE_OUTCOME_FAILED);
     assert_eq!(gateway.calls.lock().unwrap().len(), 5);
@@ -308,15 +301,10 @@ async fn receipted_run_persists_receipts_for_a_closed_generation() {
 
     let gateway = StepFakeGateway::default();
     let mut conn = pool.acquire().await.unwrap();
-    let outcome = erase_user_data_with_receipts(
-        &gateway,
-        &mut conn,
-        &id,
-        &users(),
-        closed.access_generation,
-    )
-    .await
-    .expect("receipted run");
+    let outcome =
+        erase_user_data_with_receipts(&gateway, &mut conn, &id, &users(), closed.access_generation)
+            .await
+            .expect("receipted run");
     assert_eq!(outcome, ErasureRunOutcome::Complete);
 
     let receipts = erasure_receipts(&pool, id, closed.access_generation)
@@ -332,11 +320,7 @@ async fn receipted_run_persists_receipts_for_a_closed_generation() {
         "account_closure",
     ] {
         let sql = format!("DELETE FROM {table} WHERE account_id = $1");
-        sqlx::query(&sql)
-            .bind(id)
-            .execute(&pool)
-            .await
-            .unwrap();
+        sqlx::query(&sql).bind(id).execute(&pool).await.unwrap();
     }
     sqlx::query("DELETE FROM accounts WHERE id = $1")
         .bind(id)
@@ -345,8 +329,8 @@ async fn receipted_run_persists_receipts_for_a_closed_generation() {
         .unwrap();
 }
 
-    #[tokio::test]
-    async fn profiles_sharing_a_canonical_id_are_deleted_once() {
+#[tokio::test]
+async fn profiles_sharing_a_canonical_id_are_deleted_once() {
     let gateway = FakeGateway::default();
     let user = RoxUserIdStr::try_from("macro|E@example.com".to_owned()).unwrap();
     let same_user = RoxUserIdStr::try_from("macro|e@example.com".to_owned()).unwrap();

@@ -769,10 +769,7 @@ impl MessageRepository for PgMessageRepository {
     }
 
     async fn create(&self, mut command: CreateMessage) -> Result<Message, MessageError> {
-        let mut id = command
-            .input
-            .id
-            .unwrap_or_else(rox_uuid::generate_uuid_v7);
+        let mut id = command.input.id.unwrap_or_else(rox_uuid::generate_uuid_v7);
         let mut tx = self.pool.begin().await.map_err(database_error)?;
         if let Some(root_id) = command.canonical_root_id {
             // Serialize the first writers, and coordinate with parent cleanup. A

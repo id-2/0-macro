@@ -4,8 +4,7 @@ use serde::Deserialize;
 use shared_types::document::DocumentBasic;
 use shared_types::response::GenericErrorResponse;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[derive(Deserialize)]

@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::ports::RealtimeSender;
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 
 /// Realtime sender that logs delivery info instead of sending.

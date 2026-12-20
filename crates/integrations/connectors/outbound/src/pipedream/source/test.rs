@@ -30,11 +30,7 @@ struct FakePipedream {
 
 #[async_trait::async_trait]
 impl RevokeGrant for FakePipedream {
-    async fn revoke(
-        &self,
-        _user: &RoxUserIdStr<'static>,
-        account_id: &str,
-    ) -> Result<(), Report> {
+    async fn revoke(&self, _user: &RoxUserIdStr<'static>, account_id: &str) -> Result<(), Report> {
         if self.revoke_down {
             return Err(rootcause::report!("Pipedream unavailable"));
         }

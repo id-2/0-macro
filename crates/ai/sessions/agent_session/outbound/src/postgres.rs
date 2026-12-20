@@ -54,9 +54,9 @@ use entity_registry_db_utils::{
     EntityRegistryError, NewEntityRecord, OwnedEntityRegistrar, RegisteredEntityType, WriteOutcome,
     delete_entity, touch_updated,
 };
+use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use model_owner::Owner;
 use sqlx::PgPool;
 use std::num::NonZeroUsize;
 use {
@@ -1483,10 +1483,7 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
         Ok(())
     }
 
-    async fn user_agent_defaults(
-        &self,
-        user_id: &RoxUserIdStr<'static>,
-    ) -> Result<AgentDefaults> {
+    async fn user_agent_defaults(&self, user_id: &RoxUserIdStr<'static>) -> Result<AgentDefaults> {
         let row = sqlx::query!(
             r#"
             SELECT chat_agent_id, chat_model, code_agent_id, code_model

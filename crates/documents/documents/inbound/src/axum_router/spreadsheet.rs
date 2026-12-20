@@ -25,8 +25,8 @@ use documents_core::{
     },
 };
 use entity_registry_inbound::CreationPrincipalExtractor;
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use {
     entity_access_core::models::EditAccessLevel, entity_access_core::models::ViewAccessLevel,
     entity_access_core::ports::EntityAccessService,

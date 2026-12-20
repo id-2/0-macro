@@ -17,8 +17,6 @@ use email_core::events::EmailTopicEvent;
 use github_core::broker::GithubWebhookTopicEvent;
 use github_core::models::GithubWebhookReceived;
 use jev_classifier_core::YesNoQuestion;
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use messages_core::{
     events::{
         MessageAttachmentCreatedMetadata, MessageMentionedMetadata, MessagePatchedMetadata,
@@ -29,6 +27,8 @@ use messages_core::{
 use properties_core::events::PropertyTopicEvent;
 use properties_types::EntityType as PropertyEntityType;
 use properties_types::service::property_change_source::PropertyChangeSource;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use system_properties_core::model::SystemPropertyKey;

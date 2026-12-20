@@ -2,8 +2,8 @@
 
 use chrono::{DateTime, Utc};
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashMap, future::Future};
 
 /// The event type of a channel message that @mentions its recipient.

@@ -72,7 +72,8 @@ impl IntoResponse for TeamHttpError<TeamJoinApplicationError> {
     fn into_response(self) -> Response {
         let error = self.0;
         match error {
-            TeamJoinApplicationError::TeamNotFound | TeamJoinApplicationError::ApplicationNotFound => (
+            TeamJoinApplicationError::TeamNotFound
+            | TeamJoinApplicationError::ApplicationNotFound => (
                 StatusCode::NOT_FOUND,
                 Json(ErrorResponse {
                     message: error.to_string().into(),
@@ -143,11 +144,7 @@ pub async fn submit_handler<
 ) -> Result<(StatusCode, Json<TeamJoinApplication>), TeamHttpError<TeamJoinApplicationError>> {
     let application = state
         .service
-        .submit_team_join_application(
-            &user.authorization.user.rox_user_id,
-            req.team_id,
-            req.note,
-        )
+        .submit_team_join_application(&user.authorization.user.rox_user_id, req.team_id, req.note)
         .await?;
     Ok((StatusCode::CREATED, Json(application)))
 }

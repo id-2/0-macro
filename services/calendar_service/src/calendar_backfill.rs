@@ -43,10 +43,8 @@ use crate::calendar_reauth::LinkManagerReauthNotifier;
 use calendar_events_outbound::gateway_refresh::GatewayCalendarRefresh;
 
 /// The event broker used by the backfill coordinator.
-pub type CalendarEventBroker = RoxEventBrokerService<
-    KafkaEventPublisher,
-    rox_event_broker_outbound::spawner::TrackedSpawner,
->;
+pub type CalendarEventBroker =
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::TrackedSpawner>;
 
 /// Concrete Google Calendar backfill coordinator for this service.
 type GoogleCalendarBackfillService = GoogleCalendarBackfillCoordinator<

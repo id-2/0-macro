@@ -12,9 +12,6 @@ use crate::fanout::{Admission, FanoutGuard};
 use agent_session_core::lineage::SessionLineageRepo;
 use agent_session_core::ports::AgentSessionRepo;
 use bot_id::{BotId, BotIdStr};
-use rox_event_broker_core::RoxEventBroker;
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use messages_core::{
     api::MessageCommands,
     models::{MessageAttribution, MessageParent, PostMessage, PostMessageNotificationPolicy},
@@ -22,6 +19,9 @@ use messages_core::{
 };
 use properties_core::events::EntityPropertyUpdatedMetadata;
 use properties_types::{EntityType, service::property_value::PropertyValue};
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use system_properties_core::model::SystemPropertyKey;
 
 mod project_context;

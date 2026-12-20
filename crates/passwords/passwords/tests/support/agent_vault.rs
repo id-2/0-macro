@@ -3,12 +3,12 @@ use super::{
     fakes::{FakeAvailability, FakeProvider, FakeRepository},
 };
 use chrono::Utc;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use passwords_core::{
     agent::{DirectoryAgent, service::AgentVaultService},
     models::*,
     service::PasswordService,
 };
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::{
     collections::HashMap,
     sync::{

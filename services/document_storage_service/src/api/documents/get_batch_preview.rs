@@ -52,21 +52,20 @@ pub async fn get_batch_preview_handler(
         .and_then(UserOrInternalServiceAuthorization::acting_user)
         .map(|user| &user.rox_user_id);
 
-    let document_preview_results =
-        rox_db_client::document::preview::batch_get_document_preview_v2(
-            &ctx.db,
-            &document_ids,
-            viewer_id,
-        )
-        .await
-        .map_err(|err| {
-            tracing::error!(error=?err, "unable to get document preview");
-            GenericResponse::builder()
-                .message("failed to retrive document previews")
-                .is_error(true)
-                .send(StatusCode::INTERNAL_SERVER_ERROR)
-                .into_response()
-        })?;
+    let document_preview_results = rox_db_client::document::preview::batch_get_document_preview_v2(
+        &ctx.db,
+        &document_ids,
+        viewer_id,
+    )
+    .await
+    .map_err(|err| {
+        tracing::error!(error=?err, "unable to get document preview");
+        GenericResponse::builder()
+            .message("failed to retrive document previews")
+            .is_error(true)
+            .send(StatusCode::INTERNAL_SERVER_ERROR)
+            .into_response()
+    })?;
 
     let result: Vec<DocumentPreview> = document_preview_results
         .iter()

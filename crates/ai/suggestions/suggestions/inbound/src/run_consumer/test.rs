@@ -1,9 +1,9 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
+use rdkafka::message::{OwnedMessage as KafkaOwnedMessage, Timestamp};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_uuid::Uuid;
-use rdkafka::message::{OwnedMessage as KafkaOwnedMessage, Timestamp};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 

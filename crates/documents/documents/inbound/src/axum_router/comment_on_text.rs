@@ -22,13 +22,12 @@ use {
     entity_access_inbound::axum_extractors::message_sender_entity_access_receipt,
 };
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-};
-use {
     messages_core::models::Message, messages_core::models::SimpleMention,
     messages_core::ports::MessageError, messages_inbound::axum_router::sender_attribution,
+};
+use {
+    rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 /// A comment on a quoted passage.

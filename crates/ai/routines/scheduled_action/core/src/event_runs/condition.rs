@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use ai_usage_core::{AiFeature, RoutineUsage, UsageContext};
 use jev_classifier_core::{Probability, YesNoClassifier, YesNoQuestion};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::Value;
 
 use super::AuthorizedEventRun;

@@ -1,8 +1,8 @@
 //! Calls to the email API, as a signed-in user's client makes them.
 
-use rox_auth::middleware::decode_jwt::{RoxAccessToken, encode_test_session};
 use reqwest::Method;
 use rootcause::prelude::*;
+use rox_auth::middleware::decode_jwt::{RoxAccessToken, encode_test_session};
 use serde_json::Value;
 use uuid::Uuid;
 

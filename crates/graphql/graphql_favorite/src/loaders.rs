@@ -3,8 +3,8 @@ use std::{collections::HashMap, sync::Arc};
 use async_graphql::{Context, dataloader::DataLoader};
 use entity_kind::{Entity, OwnedEntity};
 use favorites_core::ports::FavoritesService;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::markers::{Cloneable, Dynamic};
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument;
 
 #[cfg(test)]

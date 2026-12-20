@@ -1,10 +1,10 @@
 //! PostgreSQL implementation for properties repository.
 
 use document_sub_type::DocumentSubType;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use properties_types::service::property_value::PropertyValue;
 use properties_types::{EntityReference, EntityType};
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Pool, Postgres};
 use std::collections::HashMap;
 use uuid::Uuid;

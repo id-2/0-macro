@@ -1,9 +1,9 @@
 use crate::pg_soup_repo::expanded::dynamic::{ExpandedDynamicCursorArgs, GroupedDynamicCursorArgs};
 use item_filters::ast::EntityFilterAst;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{Identify, SortOn};
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
 use readonly_pool::ReadOnlyPool;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_core::{
     models::{
         AdvancedSortParams, AttentionCandidate, AttentionCandidateRequest, CrmPropertyEdge,

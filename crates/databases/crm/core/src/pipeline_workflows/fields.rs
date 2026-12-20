@@ -14,8 +14,8 @@ use databases_core::{
 use databases_types::{
     CellValue, ColumnKind, DateRange, EntityKind, EntityRef, OptionId, OptionRef,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::{DataType, service::property_value::PropertyValue};
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::super::pipelines::{Pipeline, PipelineRecordType};
 

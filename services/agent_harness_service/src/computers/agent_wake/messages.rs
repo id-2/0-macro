@@ -15,16 +15,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer, consumer_span, record_span_error};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::events::MessagePostedMetadata;
 use messages_core::events::{MessageMacroEvent, MessageTopicEvent};
 use messages_core::models::MessageParent;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::BorrowedMessage;
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio_retry::{Retry, strategy::ExponentialBackoff};
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument as _;

@@ -10,8 +10,7 @@ use email_types::service::message::MessageSendersRequest;
 use strum_macros::AsRefStr;
 use thiserror::Error;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[derive(Debug, Error, AsRefStr)]

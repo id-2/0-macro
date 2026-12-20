@@ -480,9 +480,7 @@ async fn renewing_a_fresh_stream_lease_extends_its_deadline(db: PgPool) {
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn one_recovery_page_gives_sync_work_room_beside_a_hot_projection_backlog(db: PgPool) {
     let (_, link) = fixture(&db).await;
-    let events: Vec<Uuid> = (0..20_000)
-        .map(|_| rox_uuid::generate_uuid_v7())
-        .collect();
+    let events: Vec<Uuid> = (0..20_000).map(|_| rox_uuid::generate_uuid_v7()).collect();
     sqlx::query!(
         r#"INSERT INTO email_projection_outbox(id,link_id,generation,payload,parked_at)
         SELECT id,$1,1,'{"kind":"link_changed"}'::jsonb,now() FROM unnest($2::uuid[]) id"#,

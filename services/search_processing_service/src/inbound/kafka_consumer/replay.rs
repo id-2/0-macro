@@ -9,7 +9,7 @@ use opentelemetry::trace::TraceContextExt as _;
 use sqs_client::search::{SearchQueueMessage, replay::ReplayBrokerEvent};
 use tracing::{Instrument as _, field};
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
-use {rox_event_broker_core::RoxEventCollection as _, rox_event_broker_core::MessageParts};
+use {rox_event_broker_core::MessageParts, rox_event_broker_core::RoxEventCollection as _};
 
 use super::{
     DeclaredMacroEvent, Delivery, EventOutcome, KafkaProcessingContext, OutcomeRecord,

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT allowed_hosts\n               FROM extension_secret_bindings\n               WHERE secret_ref = $1\n                 AND owner_user_id = $2\n                 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed_hosts",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fca388c60302414c784897af3bcb3f76f7c0cf446517aa4806eb8f2c6ce4d2c3"
+}

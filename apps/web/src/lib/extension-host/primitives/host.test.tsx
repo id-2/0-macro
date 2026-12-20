@@ -19,6 +19,7 @@ import { ExtensionHostContextProvider } from '../context/extension-host-context'
 import {
   CONTRIBUTION_KINDS,
   EVENT_NAME_PATTERN,
+  type ExtensionEntry,
   HOST_EVENT_TOPICS,
   type HostManifest,
 } from '../core/types';
@@ -110,6 +111,7 @@ function createHarness(
   initial = profileSet('profile-a', [CONTROL_ENABLED]),
   extra?: {
     manifests?: HostManifest[];
+    entries?: ExtensionEntry[];
     surfacesEnabled?: () => boolean;
     styleSurface?: StyleTargetSurface;
   }
@@ -138,7 +140,7 @@ function createHarness(
   return createRoot((dispose) => {
     const host = createExtensionHost({
       enablement: enablement.source,
-      entries,
+      entries: [...entries, ...(extra?.entries ?? [])],
       manifests: [
         CONTROL_MANIFEST,
         THROWING_MANIFEST,
@@ -386,6 +388,209 @@ describe('a throwing package is isolated', () => {
     expect(host.health(CONTROL_ID)?.lastErrorCode).toBe('HANDLER_THREW');
     expect(host.stats().liveRegistrations).toBe(0);
     expect(paletteTitles()).not.toContain(CONTROL_TITLE);
+  });
+
+  it('recovers a suspended package at runtime when disabled and re-enabled in effectiveSet without reload', async () => {
+    const { host, spies, enablement } = createHarness();
+    let shouldThrow = true;
+    spies.command.mockImplementation(() => {
+      if (shouldThrow) throw new Error('transient crash budget failure');
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    for (let i = 0; i < 5; i++) {
+      await host.runCommand('test.control/control-command');
+    }
+    await settled(host, CONTROL_ID, 'suspended');
+    expect(host.health(CONTROL_ID)?.errorCount).toBe(5);
+
+    // An unchanged effective-set refresh keeps the suspension lock in place.
+    enablement.setEffectiveSet(profileSet('profile-a', [CONTROL_ENABLED]));
+    await Promise.resolve();
+    expect(host.health(CONTROL_ID)?.state).toBe('suspended');
+
+    // Disabling the package clears the suspension lock and resets error state.
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(host.health(CONTROL_ID)).toMatchObject({
+      state: 'disabled',
+      errorCount: 0,
+    });
+    expect(host.health(CONTROL_ID)?.lastErrorCode).toBeUndefined();
+
+    // Re-enabling activates and runs handlers cleanly at runtime without page reload.
+    shouldThrow = false;
+    spies.command.mockClear();
+    enablement.setEffectiveSet(profileSet('profile-a', [CONTROL_ENABLED]));
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(paletteTitles()).toContain(CONTROL_TITLE);
+
+    await host.runCommand('test.control/control-command');
+    await settled(host, CONTROL_ID, 'active');
+    expect(spies.command).toHaveBeenCalledTimes(1);
+    expect(host.health(CONTROL_ID)?.errorCount).toBe(0);
+  });
+
+  it('recovers a suspended package in place via host.resume(id)', async () => {
+    const { host, spies } = createHarness();
+    let shouldThrow = true;
+    spies.command.mockImplementation(() => {
+      if (shouldThrow) throw new Error('transient crash budget failure');
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    for (let i = 0; i < 5; i++) {
+      await host.runCommand('test.control/control-command');
+    }
+    await settled(host, CONTROL_ID, 'suspended');
+
+    shouldThrow = false;
+    spies.command.mockClear();
+    host.resume(CONTROL_ID);
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.health(CONTROL_ID)).toMatchObject({
+      state: 'enabled',
+      errorCount: 0,
+    });
+    expect(host.health(CONTROL_ID)?.lastErrorCode).toBeUndefined();
+    expect(paletteTitles()).toContain(CONTROL_TITLE);
+
+    await host.runCommand('test.control/control-command');
+    await settled(host, CONTROL_ID, 'active');
+    expect(spies.command).toHaveBeenCalledTimes(1);
+  });
+
+  it('filters contributions by contribution.platforms and enabledParts and updates dynamically on effectiveSet change', async () => {
+    const PARTS_PKG_ID = 'test.parts';
+    const baseCmd = vi.fn();
+    const reportsCmd = vi.fn();
+    const loadParts = vi.fn(async () => ({
+      default: {
+        handlers: {
+          baseCmd,
+          reportsCmd,
+          boardPanel: () => <div data-testid="board-part-panel">board</div>,
+        },
+      },
+    }));
+    const partsManifest: HostManifest = {
+      ...CONTROL_MANIFEST,
+      id: PARTS_PKG_ID,
+      locales: { namespace: 'extTestParts', supported: ['en', 'ru'] },
+      permissions: [],
+      parts: [
+        { id: 'board', titleKey: 'partBoard', enabledByDefault: true },
+        { id: 'reports', titleKey: 'partReports', enabledByDefault: false },
+      ],
+      contributions: [
+        {
+          kind: 'command',
+          id: 'base-cmd',
+          titleKey: 'baseCmdTitle',
+          handler: 'baseCmd',
+        },
+        {
+          kind: 'command',
+          id: 'desktop-only-cmd',
+          platforms: ['desktop'],
+          titleKey: 'desktopCmdTitle',
+          handler: 'desktopOnlyMissingOnWeb',
+        },
+        {
+          kind: 'panel',
+          id: 'board-panel',
+          part: 'board',
+          platforms: ['web'],
+          titleKey: 'boardPanelTitle',
+          placement: 'side-panel',
+          objectTypes: ['document'],
+          handler: 'boardPanel',
+        },
+        {
+          kind: 'command',
+          id: 'reports-cmd',
+          part: 'reports',
+          titleKey: 'reportsCmdTitle',
+          handler: 'reportsCmd',
+        },
+      ],
+    };
+
+    const { host, enablement } = createHarness(
+      profileSet('profile-a', [
+        {
+          id: PARTS_PKG_ID,
+          version: '1.0.0',
+          installId: 'install-parts',
+          grantedCapabilities: [],
+          enabledParts: ['board'],
+        },
+      ]),
+      {
+        manifests: [partsManifest],
+        entries: [{ id: PARTS_PKG_ID, version: '1.0.0', load: loadParts }],
+      }
+    );
+
+    await settled(host, PARTS_PKG_ID, 'enabled');
+    expect(registrationsOf(host, PARTS_PKG_ID)).toMatchObject({
+      command: 1,
+      panel: 1,
+    });
+    expect(paletteTitles()).toContain('extTestParts.baseCmdTitle');
+    expect(paletteTitles()).not.toContain('extTestParts.desktopCmdTitle');
+    expect(paletteTitles()).not.toContain('extTestParts.reportsCmdTitle');
+    expect(host.sidePanelsFor('document').map((r) => r.key)).toEqual([
+      'test.parts/board-panel',
+    ]);
+
+    // Invoking excluded platform or part contributions is a safe no-op and keeps chunk cold.
+    await host.runCommand('test.parts/desktop-only-cmd');
+    await host.runCommand('test.parts/reports-cmd');
+    expect(loadParts).not.toHaveBeenCalled();
+    expect(host.health(PARTS_PKG_ID)?.errorCount).toBe(0);
+
+    // Enabling the `reports` part dynamically registers `reports-cmd` while keeping `desktop-only-cmd` excluded.
+    enablement.setEffectiveSet(
+      profileSet('profile-a', [
+        {
+          id: PARTS_PKG_ID,
+          version: '1.0.0',
+          installId: 'install-parts',
+          grantedCapabilities: [],
+          enabledParts: ['board', 'reports'],
+        },
+      ])
+    );
+    await vi.waitFor(() =>
+      expect(registrationsOf(host, PARTS_PKG_ID)?.command).toBe(2)
+    );
+    expect(paletteTitles()).toContain('extTestParts.reportsCmdTitle');
+    expect(paletteTitles()).not.toContain('extTestParts.desktopCmdTitle');
+
+    await host.runCommand('test.parts/reports-cmd');
+    expect(reportsCmd).toHaveBeenCalledTimes(1);
+    expect(host.health(PARTS_PKG_ID)?.state).toBe('active');
+
+    // Disabling optional parts (`enabledParts: []`) removes part contributions and keeps part-less ones.
+    enablement.setEffectiveSet(
+      profileSet('profile-a', [
+        {
+          id: PARTS_PKG_ID,
+          version: '1.0.0',
+          installId: 'install-parts',
+          grantedCapabilities: [],
+          enabledParts: [],
+        },
+      ])
+    );
+    await vi.waitFor(() => {
+      expect(registrationsOf(host, PARTS_PKG_ID)?.command).toBe(1);
+      expect(registrationsOf(host, PARTS_PKG_ID)?.panel).toBe(0);
+    });
+    expect(host.sidePanelsFor('document')).toEqual([]);
+    expect(await host.loadComponent('test.parts/board-panel')).toBeUndefined();
+
+    await host.runCommand('test.parts/base-cmd');
+    expect(baseCmd).toHaveBeenCalledTimes(1);
   });
 
   it('a component that throws renders the failure card in its own slot', async () => {

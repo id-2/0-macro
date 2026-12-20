@@ -76,8 +76,8 @@ use graphql_work_feed::{
     GraphqlWorkFeedPage, WorkFeedInput, WorkFeedMutationRoot, WorkFeedSubscriptionRoot,
     resolve_work_feed,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::NotifEvent;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_realtime_core::ports::{
     NoOpSoupRealtimeSubscriptionService, SoupRealtimeSubscriptionService,
 };
@@ -90,16 +90,16 @@ use {
     entity_access_core::ports::NoOpEntityAccessService,
 };
 use {
+    notification_core::models::NotificationSubscriptionUpdate,
+    notification_core::ports::NoopWebSocketNotificationSubscriptionService,
+    notification_core::ports::WebSocketNotificationSubscriptionService,
+};
+use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_outbound::NoopMacroAuthJwtValidator,
-};
-use {
-    notification_core::models::NotificationSubscriptionUpdate,
-    notification_core::ports::NoopWebSocketNotificationSubscriptionService,
-    notification_core::ports::WebSocketNotificationSubscriptionService,
 };
 use {soup_core::ports::NoOpSoupService, soup_core::ports::SoupService};
 

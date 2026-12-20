@@ -1,7 +1,7 @@
 use super::*;
-use rox_db_client::chat::get::ChatHistoryInfo;
 use opensearch_client::search::model::Highlight;
 use opensearch_types::SearchEntityType;
+use rox_db_client::chat::get::ChatHistoryInfo;
 use sqlx::types::chrono;
 
 fn create_test_response(

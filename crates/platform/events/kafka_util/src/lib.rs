@@ -13,7 +13,6 @@ use std::marker::PhantomData;
 use std::time::Duration;
 
 use either::Either;
-use rox_env::Environment;
 use opentelemetry::propagation::{Extractor, Injector};
 use opentelemetry::trace::TraceContextExt as _;
 use rdkafka::config::RDKafkaLogLevel;
@@ -24,6 +23,7 @@ use rdkafka::error::{KafkaError, KafkaResult};
 use rdkafka::message::{BorrowedMessage, Header, Headers, Message, OwnedHeaders};
 use rdkafka::producer::{FutureProducer, FutureRecord};
 use rdkafka::{ClientConfig, Offset, TopicPartitionList};
+use rox_env::Environment;
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 use uuid::Uuid;
 

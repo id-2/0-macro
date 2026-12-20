@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use teams_core::join_notification::{
-    AdmissionRecovery, LeasedTeamJoinNotification, TeamJoinAudience, TeamJoinNotification, TeamJoinOutbox,
-    TeamMemberJoinMethod,
+    AdmissionRecovery, LeasedTeamJoinNotification, TeamJoinAudience, TeamJoinNotification,
+    TeamJoinOutbox, TeamMemberJoinMethod,
 };
 use teams_core::model::TeamError;
 use uuid::Uuid;
@@ -85,7 +85,10 @@ impl TeamRepositoryImpl {
 
 impl TeamJoinOutbox for TeamRepositoryImpl {
     #[tracing::instrument(name = "team.join_notification.claim", skip_all, err)]
-    async fn claim(&self, deliver_notifications: bool) -> Result<Vec<LeasedTeamJoinNotification>, TeamError> {
+    async fn claim(
+        &self,
+        deliver_notifications: bool,
+    ) -> Result<Vec<LeasedTeamJoinNotification>, TeamError> {
         let lease_id = Uuid::now_v7();
         let rows = sqlx::query!(
             r#"

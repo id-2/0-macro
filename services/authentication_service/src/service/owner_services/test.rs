@@ -102,10 +102,15 @@ async fn services_map_marks_command_vs_observation_only() {
     let files = row_by_id(&map, "files");
     let commands = files["supported_commands"].as_array().unwrap();
     assert_eq!(commands.len(), 1);
-    assert_eq!(commands[0]["id"], Value::String(SET_CONTRIBUTION_CAP.to_owned()));
+    assert_eq!(
+        commands[0]["id"],
+        Value::String(SET_CONTRIBUTION_CAP.to_owned())
+    );
     for field in ["unit", "scope", "confirmation", "expected_effect"] {
         assert!(
-            commands[0][field].as_str().is_some_and(|text| !text.is_empty()),
+            commands[0][field]
+                .as_str()
+                .is_some_and(|text| !text.is_empty()),
             "command field {field} must be documented"
         );
     }
@@ -265,13 +270,15 @@ async fn table_exists_now(pool: &PgPool, table: &str) -> bool {
 }
 
 async fn team_used_bytes(conn: &mut sqlx::PgConnection, team_id: Uuid) -> i64 {
-    sqlx::query("SELECT used_bytes FROM storage_accounts WHERE owner_kind = 'team' AND owner_id = $1")
-        .bind(team_id)
-        .fetch_one(&mut *conn)
-        .await
-        .unwrap()
-        .try_get::<i64, _>("used_bytes")
-        .unwrap()
+    sqlx::query(
+        "SELECT used_bytes FROM storage_accounts WHERE owner_kind = 'team' AND owner_id = $1",
+    )
+    .bind(team_id)
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap()
+    .try_get::<i64, _>("used_bytes")
+    .unwrap()
 }
 
 /// One member funds a team whose usage exceeds the base quota, mirroring the
@@ -335,13 +342,11 @@ async fn cleanup_quota_fixture(pool: &PgPool, team_id: Uuid, member_id: Uuid) {
         .bind(team_id)
         .execute(pool)
         .await;
-    let _ = sqlx::query(
-        "DELETE FROM storage_accounts WHERE owner_id = $1 OR owner_id = $2",
-    )
-    .bind(team_id)
-    .bind(member_id)
-    .execute(pool)
-    .await;
+    let _ = sqlx::query("DELETE FROM storage_accounts WHERE owner_id = $1 OR owner_id = $2")
+        .bind(team_id)
+        .bind(member_id)
+        .execute(pool)
+        .await;
     let _ = sqlx::query("DELETE FROM accounts WHERE id = $1")
         .bind(member_id)
         .execute(pool)

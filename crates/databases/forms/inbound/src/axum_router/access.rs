@@ -19,11 +19,10 @@ use {
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 use super::FormsApiError;
@@ -129,13 +128,11 @@ where
     type Rejection = FormsApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &State) -> Result<Self, Self::Rejection> {
-        RoxAuthorizationExtractor::<Authorization, UserOrInternal>::from_request_parts(
-            parts, state,
-        )
-        .await
-        .map(|user| Self { user })
-        .map_err(|RoxAuthorizationRejection { status, .. }| {
-            FormsApiError::Access(status_refusal(status))
-        })
+        RoxAuthorizationExtractor::<Authorization, UserOrInternal>::from_request_parts(parts, state)
+            .await
+            .map(|user| Self { user })
+            .map_err(|RoxAuthorizationRejection { status, .. }| {
+                FormsApiError::Access(status_refusal(status))
+            })
     }
 }

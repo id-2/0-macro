@@ -1,5 +1,4 @@
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::{
     delivery::{DiscussionNotification, DiscussionNotifier},
     models::MessageParent,
@@ -10,6 +9,7 @@ use model_notifications::{
     RepliedToDocumentCommentThreadMetadata,
 };
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     notification_core::models::SendNotificationRequestBuilder,
     notification_core::service::NotificationIngress,
@@ -36,8 +36,7 @@ impl<N: NotificationIngress> DiscussionNotifier for MessageNotificationSender<N>
                     .map(|profile| profile.name.clone())
             })
             .or_else(|| n.message.sender_id.as_bot().map(|_| "Agent".to_owned()));
-        let recipient_ids =
-            std::collections::HashSet::from([RoxUserIdStr::try_from(n.recipient)?]);
+        let recipient_ids = std::collections::HashSet::from([RoxUserIdStr::try_from(n.recipient)?]);
         let kind = match n.event.parent {
             MessageParent::Document(_) => EntityType::Document,
             MessageParent::Initiative(_) => EntityType::Initiative,

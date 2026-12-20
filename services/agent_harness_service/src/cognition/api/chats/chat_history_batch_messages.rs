@@ -13,8 +13,7 @@ use rox_db_client::{
 use shared_types::chat::ChatHistory;
 use sqlx::PgPool;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Retrieves chat history for multiple message IDs

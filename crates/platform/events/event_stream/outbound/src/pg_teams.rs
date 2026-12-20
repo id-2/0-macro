@@ -1,10 +1,10 @@
 //! [`TeamDirectory`] over RoxDB's `team_user`.
 
 use event_stream_core::ports::{TeamDirectory, TeamRole};
-use rox_user_id::cowlike::CowLike as _;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
 use rootcause::prelude::ResultExt as _;
+use rox_user_id::cowlike::CowLike as _;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 

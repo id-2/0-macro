@@ -10,8 +10,8 @@ use crate::api::context::ApiContext;
 use super::middleware;
 
 // needs to be public in api crate for swagger
-pub(in crate::api) mod rox_api_token;
 pub(in crate::api) mod refresh;
+pub(in crate::api) mod rox_api_token;
 
 pub fn router() -> Router<ApiContext> {
     Router::new()

@@ -131,8 +131,8 @@ fn system_definition() -> PropertyDefinition {
 
 #[tokio::test]
 async fn an_imported_calendar_date_is_midnight_utc_of_that_day_with_whole_day_dates() {
-    use rox_user_id::cowlike::CowLike;
     use properties_core::ports::WholeDayDatesOn;
+    use rox_user_id::cowlike::CowLike;
 
     let user = RoxUserIdStr::parse_from_str("macro|importer@example.com")
         .expect("a valid user id")

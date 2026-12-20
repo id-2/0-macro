@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM extension_data_snapshots WHERE install_id IN (\n                   SELECT id FROM extension_installs WHERE profile_id = $1 AND package_id = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab1c3dafefaf181e48703a96085c474e695bcf5f45b0711b66348171e88922cc"
+}

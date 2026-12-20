@@ -18,12 +18,12 @@ pub mod notification_notifier;
 /// PostgreSQL calendar repository.
 #[cfg(feature = "postgres")]
 pub mod pg;
-/// PostgreSQL facts for team-calendar sharing.
-#[cfg(feature = "postgres")]
-pub mod pg_team;
 /// PostgreSQL repository for personal calendar shares and public links.
 #[cfg(feature = "postgres")]
 pub mod pg_sharing;
+/// PostgreSQL facts for team-calendar sharing.
+#[cfg(feature = "postgres")]
+pub mod pg_team;
 /// Built-in Rox calendar provider adapter.
 #[cfg(feature = "postgres")]
 pub mod rox_provider;

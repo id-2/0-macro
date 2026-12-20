@@ -21,8 +21,7 @@ use {
     entity_registry_core::PurgeOwnedEntity, entity_registry_core::RegisteredEntityType,
 };
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use crate::api::context::AuthorizationService;

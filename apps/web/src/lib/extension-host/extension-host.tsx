@@ -9,6 +9,7 @@ import { paneRoute } from '@app/routes/app-route';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
 import {
+  isWorkingTurn,
   sessionTurn,
   subscribeSessionTurns,
 } from '@core/agent-session/session-turn';
@@ -31,6 +32,7 @@ import {
   safeModeOf,
   useExtensionEffectiveSetQuery,
 } from '@queries/extensions/effective-set';
+import { invalidateExtensionState } from '@queries/extensions/queries';
 import { Telemetry } from '@rox-one/observability';
 import {
   type Accessor,
@@ -99,26 +101,37 @@ function useEnablementSource(options: {
   fallBackToTab: () => void;
 }) {
   const query = useExtensionEffectiveSetQuery();
+  const workingSessions = new Set<string>();
+  onCleanup(
+    subscribeSessionTurns((sessionId) => {
+      const turn = sessionTurn(sessionId);
+      if (isWorkingTurn(turn)) {
+        workingSessions.add(sessionId);
+      } else if (workingSessions.delete(sessionId)) {
+        fireAndForget(
+          invalidateExtensionState({ broadcast: false }),
+          'extension-host'
+        );
+      }
+    })
+  );
   const [entering, setEntering] = createSignal(
     options.boot.crashLoop && !options.tabSafe()
   );
   if (entering()) {
-    fireAndForget(
-      extensionsClient
-        .enterSafeMode({
-          reason: 'crash_loop',
-          deviceId: deviceId(),
-          suspects: options.boot.suspects,
-        })
-        .then(async (result) => {
-          // Without a server record the tab still keeps packages off.
-          if (result.isOk()) forgetCutLoads(localStorage);
-          else options.fallBackToTab();
-          await query.refetch();
-          setEntering(false);
-        }),
-      'extension-host'
-    );
+    const enterCrashLoopSafeMode = async () => {
+      const result = await extensionsClient.enterSafeMode({
+        reason: 'crash_loop',
+        deviceId: deviceId(),
+        suspects: options.boot.suspects,
+      });
+      // Without a server record the tab still keeps packages off.
+      if (result.isOk()) forgetCutLoads(localStorage);
+      else options.fallBackToTab();
+      await query.refetch();
+      setEntering(false);
+    };
+    fireAndForget(enterCrashLoopSafeMode(), 'extension-host');
   }
   const source: ExtensionEnablementSource = {
     effectiveSet: (): EffectiveSetState => {

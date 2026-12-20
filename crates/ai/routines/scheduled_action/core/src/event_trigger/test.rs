@@ -815,9 +815,7 @@ fn started_calls_keep_only_ids_and_belong_to_who_created_them() {
     assert!(!stored.contains(OTHER_ID));
 
     assert!(event.is_for_owner(&RoxUserIdStr::parse_from_str(HUMAN).unwrap()));
-    assert!(
-        !event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap())
-    );
+    assert!(!event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap()));
 }
 
 #[test]
@@ -833,9 +831,7 @@ fn ended_calls_keep_only_ids_and_belong_to_the_people_who_joined() {
     assert!(!stored.contains(OTHER_ID));
 
     assert!(event.is_for_owner(&RoxUserIdStr::parse_from_str(HUMAN).unwrap()));
-    assert!(
-        !event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap())
-    );
+    assert!(!event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap()));
     assert_eq!(
         call_event("call.record_archived", &[]).normalize(),
         Err(EventRejection::UnsafeAttribution)
@@ -876,9 +872,7 @@ fn email_receipts_keep_only_ids_and_exclude_spam_and_backfills() {
     assert!(!stored.contains("private"));
     assert!(!stored.contains("provider"));
     assert!(event.is_for_owner(&owner));
-    assert!(
-        !event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap())
-    );
+    assert!(!event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap()));
     if let EventPayload::Email(EmailTopicEvent::MessageReceived(ref mut data)) = event.payload {
         data.is_spam_or_trash = true;
     }

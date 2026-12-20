@@ -3,8 +3,8 @@ use crate::{
     calendar_invitation_parser::parse_invitation_parts, invitation_resolution::ThreadInvitation,
 };
 use entity_access_core::models::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Mutex;
 
 fn parse(method: &str, event: &str) -> CalendarInvitation {

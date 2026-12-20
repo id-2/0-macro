@@ -4,7 +4,6 @@
 mod test;
 
 use chrono::Utc;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::UserNotificationRow;
 use notification_core::models::email_notification_digest::ports::{
     ClaimResult, DigestBatch, DigestBatcher,
@@ -12,6 +11,7 @@ use notification_core::models::email_notification_digest::ports::{
 use redis::aio::MultiplexedConnection;
 use redis::{AsyncCommands, SortedSetAddOptions};
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 
 /// Redis-backed implementation of [DigestBatcher].

@@ -19,13 +19,10 @@ pub(in crate::api::search) async fn filter_calls<Adapters: SearchAdapters>(
     filters: &CallFilters,
 ) -> Result<FilterCallResponse, SearchError> {
     let status_filter = status_filter_values(filters);
-    let accessible = rox_db_client::call_record::get::get_accessible_call_ids(
-        &ctx.db,
-        user_id,
-        &status_filter,
-    )
-    .await
-    .map_err(SearchError::InternalError)?;
+    let accessible =
+        rox_db_client::call_record::get::get_accessible_call_ids(&ctx.db, user_id, &status_filter)
+            .await
+            .map_err(SearchError::InternalError)?;
 
     let accessible_ids: Vec<String> = accessible.into_iter().map(|id| id.to_string()).collect();
 

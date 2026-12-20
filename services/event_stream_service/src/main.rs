@@ -37,13 +37,13 @@ use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgBotAuthorizationRepo,
     rox_authorization_outbound::PgBotAuthorizer,
     rox_authorization_outbound::PgHarnessAuthorizationRepo,
     rox_authorization_outbound::PgHarnessAuthorizer,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 
 /// PostHog's US origin, used when `POSTHOG_HOST` is unset.

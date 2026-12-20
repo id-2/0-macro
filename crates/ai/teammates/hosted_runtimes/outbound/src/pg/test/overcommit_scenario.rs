@@ -609,8 +609,7 @@ async fn a_purchase_burst_spreads_over_hosts_and_pressure_hibernates_only_idle_c
     );
     assert_eq!(operator.wake_agent(&agent).await.unwrap(), AgentWake::Awake);
     let stranger =
-        rox_user_id::user_id::RoxUserIdStr::try_from("macro|bea@example.com".to_owned())
-            .unwrap();
+        rox_user_id::user_id::RoxUserIdStr::try_from("macro|bea@example.com".to_owned()).unwrap();
     assert_eq!(
         operator.wake_agent(&stranger).await.unwrap(),
         AgentWake::NotAComputer

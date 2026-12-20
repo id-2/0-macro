@@ -60,12 +60,7 @@ async fn sent_mail_connects_the_sender_with_each_recipient(
     let mut seen = Vec::new();
     let expected: BTreeSet<(String, String)> = ["walt", "xavier", "yara", "zoe"]
         .into_iter()
-        .map(|name| {
-            (
-                ada.rox_id().to_owned(),
-                format!("macro|{name}@example.com"),
-            )
-        })
+        .map(|name| (ada.rox_id().to_owned(), format!("macro|{name}@example.com")))
         .collect();
     email_e2e::eventually(
         "the contacts of the sent mail",
@@ -122,10 +117,7 @@ async fn received_mail_connects_the_owner_with_the_sender(
     inbox.wait_for_preview("inbox", "Afterwards").await?;
 
     let mut seen = Vec::new();
-    let wanted = (
-        ada.rox_id().to_owned(),
-        "macro|walt@example.com".to_owned(),
-    );
+    let wanted = (ada.rox_id().to_owned(), "macro|walt@example.com".to_owned());
     let from_grace = (
         ada.rox_id().to_owned(),
         "macro|grace@example.com".to_owned(),

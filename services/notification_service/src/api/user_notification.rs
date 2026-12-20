@@ -5,7 +5,6 @@ use chrono::{DateTime, Utc};
 use email_formatting::EmailDigestNotification;
 use entity_kind::Entity;
 use itertools::{Either, Itertools};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
 use model_notifications::{
     AgentSessionMentionedMetadata, AgentSessionSettledMetadata,
@@ -18,6 +17,7 @@ use model_notifications::{
     RepliedToDocumentCommentThreadMetadata, TaskAssignedMetadata,
 };
 use notification_inbound::http::NotificationRouterState;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -25,11 +25,10 @@ use {
     ::notification_core::models::MobilePushPreference,
     ::notification_core::models::UserNotificationRow,
 };
-use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
-};
 use {notification_core::models::Notification, notification_core::service::NotificationReader};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::AuthorizationService;
 

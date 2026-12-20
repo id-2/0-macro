@@ -45,11 +45,8 @@ pub type StandingFuture<'a> =
 /// refused user can spend again. Answers as admission would for `feature`.
 pub trait AiStandingReader: Send + Sync + 'static {
     /// The standing now; fails only as [`AiAdmissionError::Unavailable`].
-    fn standing<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> StandingFuture<'a>;
+    fn standing<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature)
+    -> StandingFuture<'a>;
 }
 
 /// Shared policy gate around an existing billing service; never requests settlement.
@@ -70,11 +67,7 @@ impl<B: BillingService> BillingAdmissionService<B> {
 }
 
 impl<B: BillingService> AiAdmissionService for BillingAdmissionService<B> {
-    fn admit<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         // Use exactly the counting policy, before touching any billing port.
         if !self.enforcement.should_count(user, feature) {
             return Box::pin(async { Ok(()) });

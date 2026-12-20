@@ -449,9 +449,8 @@ fn local_env_flavor(
             // rox_env would make services try to fetch each value as a secret.
             // Its "dev-ness" comes from the values (dev DB, real AWS), not this.
             if env.get("ENVIRONMENT").map(String::as_str) != Some("local") {
-                failures.push(
-                    "run-dev resolves ENVIRONMENT=local (dev values, local rox_env)".into(),
-                );
+                failures
+                    .push("run-dev resolves ENVIRONMENT=local (dev values, local rox_env)".into());
             }
             if env.get("LOCAL_AWS_URL").is_some() {
                 failures.push(

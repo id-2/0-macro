@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tokio_util::task::TaskTracker;
 
 use chrono::Utc;
-use firecracker_host_api::mmds::{Document, Identity, RoxData, Network};
+use firecracker_host_api::mmds::{Document, Identity, Network, RoxData};
 use firecracker_host_api::{
     Action, Computer, ComputerId, ComputerRole, CreateComputer, ErrorCode, GoldenKey, GuestImage,
     HostLimits, LaunchSource, LaunchTimings, PowerState,

@@ -5,8 +5,8 @@ use crm_core::{
     association::CrmActivityEdge, companies_repo::CompaniesRepository,
     contact_listing::CrmContactListScope,
 };
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_types::EntityType;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use system_properties_core::model::SystemPropertyKey;

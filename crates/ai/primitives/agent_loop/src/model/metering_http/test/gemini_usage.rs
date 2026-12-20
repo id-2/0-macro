@@ -128,8 +128,7 @@ async fn every_gemini_model_replays_parallel_tools_through_one_path() {
 
     for slug in ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"] {
         let owner =
-            rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|user@example.com")
-                .unwrap();
+            rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|user@example.com").unwrap();
         let usage = UsageContext::new(AiFeature::AgentSession, owner.clone()).with_entity(Some(
             "00000000-0000-4000-8000-000000000042".parse().unwrap(),
         ));
@@ -648,8 +647,7 @@ async fn a_response_rolled_back_at_an_unknown_tool_keeps_its_signature() {
         let gemini = GeminiModel::new(Model::try_from(model).unwrap(), client);
         let effects = Arc::new(AtomicUsize::new(0));
         let owner =
-            rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|user@example.com")
-                .unwrap();
+            rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|user@example.com").unwrap();
         let mut session = AgentLoop::new(Arc::new(NoOpUsageRecorder))
             .with_model(model)
             .test_with_gemini_replay(replay.clone())

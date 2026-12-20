@@ -18,8 +18,8 @@ use {
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
 };
 
 use super::{ExtractorError, RequiredPermission, bot::generate_bot_entity_access_receipt};
@@ -58,8 +58,7 @@ impl<'a> From<Option<&'a RoxAuthorization>> for Caller<'a> {
         match authorization {
             Some(RoxAuthorization::Bot(bot)) => Self::Bot(bot),
             Some(RoxAuthorization::Internal(None)) => Self::InternalService,
-            Some(RoxAuthorization::User(user))
-            | Some(RoxAuthorization::Internal(Some(user))) => {
+            Some(RoxAuthorization::User(user)) | Some(RoxAuthorization::Internal(Some(user))) => {
                 Self::Person(Some(user.rox_user_id.clone()))
             }
             Some(RoxAuthorization::Harness(harness)) => {

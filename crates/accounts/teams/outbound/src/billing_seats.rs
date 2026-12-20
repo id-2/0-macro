@@ -71,10 +71,7 @@ impl TeamSeats for TeamRepositoryImpl {
             .map(|id| id.to_string()))
     }
 
-    async fn team_owner(
-        &self,
-        team_id: &Uuid,
-    ) -> Result<Option<RoxUserIdStr<'static>>, TeamError> {
+    async fn team_owner(&self, team_id: &Uuid) -> Result<Option<RoxUserIdStr<'static>>, TeamError> {
         match self.get_team_owner(team_id).await {
             Ok(owner) => Ok(Some(owner)),
             Err(TeamError::TeamDoesNotExist) => Ok(None),

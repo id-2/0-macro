@@ -2,8 +2,8 @@
 use super::{models::*, ports::ExternalChatResult, rich::RichContent};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::{SharePermissionV2, UpdateSharePermissionRequestV2};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -430,10 +430,7 @@ pub struct StoredPage {
 #[async_trait]
 pub trait TimelineRepository: Send + Sync {
     /// Candidate list already filtered by generic sharing.
-    async fn visible_chats(
-        &self,
-        user: &RoxUserIdStr<'_>,
-    ) -> ExternalChatResult<Vec<VisibleChat>>;
+    async fn visible_chats(&self, user: &RoxUserIdStr<'_>) -> ExternalChatResult<Vec<VisibleChat>>;
     /// Facts for an authorized chat, for a viewer principal (a person or a
     /// bot, whose id is not a Macro user id).
     async fn chat_facts(&self, chat: Uuid, viewer: &str) -> ExternalChatResult<ChatFacts>;

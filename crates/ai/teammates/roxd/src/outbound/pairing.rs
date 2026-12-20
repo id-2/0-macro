@@ -37,11 +37,7 @@ impl PairingClient {
     pub fn new(config: &Config) -> Self {
         Self {
             http: reqwest::Client::new(),
-            base: config
-                .rox_api
-                .storage_url
-                .trim_end_matches('/')
-                .to_owned(),
+            base: config.rox_api.storage_url.trim_end_matches('/').to_owned(),
             trace_parent: None,
         }
     }

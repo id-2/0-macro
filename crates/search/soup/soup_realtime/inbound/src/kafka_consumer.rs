@@ -16,11 +16,6 @@ use std::{collections::HashSet, future::Future, time::Duration};
 
 use entity_kind::{Entity, EntityType};
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::events::{MessageMacroEvent, MessageTopicEvent};
 use messages_core::models::MessageParent;
 use properties_types::EntityType as PropertyEntityType;
@@ -28,6 +23,9 @@ use properties_types::service::property_value::PropertyValue;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::{BorrowedMessage, Message as _};
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_realtime_core::{
     models::{Patch, SoupRealtimePatch},
     ports::{PullRequestSessions, SoupRealtimeService, TaskDependencyNeighbors},

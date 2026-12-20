@@ -3,8 +3,8 @@
 #[cfg(test)]
 mod test;
 
-use rox_event_broker_core::RoxEventBroker;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_event_broker_core::RoxEventBroker;
 
 use soup_realtime_core::{
     models::{SoupMacroEvent, SoupRealtimeMessage},

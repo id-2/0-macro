@@ -10,8 +10,7 @@ use shared_types::authentication::google_token::GoogleAccessToken;
 use shared_types::response::ErrorResponse;
 use std::sync::Arc;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use crate::api::context::AuthorizationService;

@@ -1,8 +1,8 @@
 use super::*;
 use ai_billing_core::{AdmissionFuture, AiAdmissionError, AiAdmissionService, DenyReason};
-use rox_user_id::user_id::RoxUserIdStr;
 use ai_usage_core::AiFeature;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 
 #[derive(Default)]
 struct AdmissionMock {
@@ -12,11 +12,7 @@ struct AdmissionMock {
 }
 
 impl AiAdmissionService for AdmissionMock {
-    fn admit<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         self.calls.lock().unwrap().push((user.to_string(), feature));
         let failure = self
             .responses

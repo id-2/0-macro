@@ -9,9 +9,9 @@ use agent_mailbox_core::models::{
 use agent_mailbox_core::wire::{
     AgentMailboxErrorBody, AgentMailboxErrorCode, ExistingAgentMailboxResponse,
 };
+use rootcause::{Report, prelude::ResultExt};
 use rox_auth::constant::INTERNAL_API_KEY_HEADER;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::{Report, prelude::ResultExt};
 use service_urls::EmailServiceUrl;
 
 use team_agents_core::{
@@ -180,10 +180,7 @@ impl AgentMailboxReader for EmailServiceMailReader {
         fields(operation = "mailbox", http.status = tracing::field::Empty),
         err
     )]
-    async fn mailbox(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<TeamAgentMailbox, TeamAgentError> {
+    async fn mailbox(&self, agent: &RoxUserIdStr<'_>) -> Result<TeamAgentMailbox, TeamAgentError> {
         let response = self
             .read(agent, "", &[])
             .await

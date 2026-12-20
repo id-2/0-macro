@@ -1,6 +1,6 @@
 use crate::app_directory::ConnectorDirectory;
 use crate::pipedream::models::{
-    CatalogEntry, CatalogPage, ConnectToken, RoxUserIdStr, PipedreamAccount, PipedreamConnection,
+    CatalogEntry, CatalogPage, ConnectToken, PipedreamAccount, PipedreamConnection, RoxUserIdStr,
 };
 use anyhow::Context;
 use base64::Engine;

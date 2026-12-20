@@ -8,12 +8,12 @@ use axum::{
     routing::get,
 };
 use chrono::{DateTime, Utc};
+use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::{
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use rootcause::Report;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -29,8 +29,7 @@ use {
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::INTERNAL_API_KEY_HEADER,
     rox_authorization_inbound::INTERNAL_MACRO_USER_ID_HEADER,
@@ -64,10 +63,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         match jwt {
             VALID_TOKEN => Ok(rox_authorization_core::models::ValidatedCredential {
                 origin: rox_authorization_core::models::CredentialOrigin::Session,

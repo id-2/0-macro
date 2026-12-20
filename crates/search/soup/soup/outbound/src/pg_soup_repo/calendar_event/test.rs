@@ -1,8 +1,8 @@
 use super::*;
 use item_filters::{NotificationState, ast::EntityFilterAst};
+use pagination_types::{CursorVal, CursorWithValAndFilter, Frecency};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use pagination_types::{CursorVal, CursorWithValAndFilter, Frecency};
 use std::sync::Arc;
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

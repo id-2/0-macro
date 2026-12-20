@@ -2,14 +2,14 @@
   "catalogId": "rox",
   "context": "rox-extension-index/v1",
   "schemaVersion": 1,
-  "sequence": 2,
+  "sequence": 3,
   "signatures": [
     {
       "algorithm": "ed25519",
-      "keyId": "765e6de1eb98041d",
-      "signature": "76yb4FkfCDDzKjlFAiiLTYtVI1yCPTP2JclFNUvvBZvbfI/994Q3xT/8MHtPzUqtCUshX6M8yxQ9DAyJ21wmDw=="
+      "keyId": "fc75cdb1ba5f622c",
+      "signature": "GHGAF5ayAd3XQQHhfRjfZHJiZfGHQ5gHn48b1L/v1/0xOAfrkuLwUZVImzbCBd1KFOxETXv/Z0TDlub/y/DMDw=="
     }
   ],
-  "signedSha256": "8a52e8c66c9f028c9335d1a97468aa13f17c20352d05dab0dc32c1cf83a06025",
-  "trustDomain": "test"
+  "signedSha256": "a4d692614d5176bede6ee4901cb2fc09c0c23f88e92c6cf8357ca6538c1bf7d7",
+  "trustDomain": "production"
 }

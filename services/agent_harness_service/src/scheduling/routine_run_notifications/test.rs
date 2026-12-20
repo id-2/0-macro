@@ -1,9 +1,9 @@
 use std::sync::Mutex;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::request::NotificationResult;
 use notification_core::service::SendNotificationError;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use serde_json::json;
 use {notification_core::models::Notification, notification_core::models::SendNotificationRequest};

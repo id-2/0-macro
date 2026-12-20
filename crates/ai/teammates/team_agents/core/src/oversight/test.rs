@@ -3,8 +3,8 @@ use std::sync::Mutex;
 use chrono::TimeZone;
 use entity_access_core::models::EntityType;
 use feature_flags_core::{FlagSnapshot, FlagValue};
-use rox_user_id::cowlike::CowLike;
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
 use uuid::Uuid;
 
 use super::*;
@@ -40,10 +40,7 @@ impl TeamAgentRepository for OneAgent {
     async fn remove_seat(&self, _: &RoxUserIdStr<'_>) -> Result<(), Self::Err> {
         unreachable!("oversight never removes")
     }
-    async fn get(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-    ) -> Result<Option<TeamAgentRecord>, Self::Err> {
+    async fn get(&self, user_id: &RoxUserIdStr<'_>) -> Result<Option<TeamAgentRecord>, Self::Err> {
         if user_id.as_ref() != AGENT {
             return Ok(None);
         }
@@ -122,10 +119,7 @@ fn ada_mail() -> TeamAgentMail {
 }
 
 impl AgentMailboxReader for Mailbox {
-    async fn mailbox(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<TeamAgentMailbox, TeamAgentError> {
+    async fn mailbox(&self, agent: &RoxUserIdStr<'_>) -> Result<TeamAgentMailbox, TeamAgentError> {
         self.reads.lock().unwrap().push(format!("mailbox {agent}"));
         Ok(TeamAgentMailbox {
             address: Some("ada@example.net".to_owned()),

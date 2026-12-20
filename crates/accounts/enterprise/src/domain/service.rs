@@ -179,10 +179,7 @@ impl<R> MemberAccessService<R> {
 }
 
 impl<R: EnterpriseRepository> MemberAccess for MemberAccessService<R> {
-    fn ensure_active<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-    ) -> super::EnterpriseFuture<'a, ()> {
+    fn ensure_active<'a>(&'a self, user: &'a RoxUserIdStr<'_>) -> super::EnterpriseFuture<'a, ()> {
         Box::pin(async move {
             if self.0.member_disabled(user).await? {
                 return Err(EnterpriseError::MemberDisabled);

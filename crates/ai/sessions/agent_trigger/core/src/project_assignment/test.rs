@@ -5,10 +5,10 @@ use chrono::Utc;
 use entity_access_core::models::{
     AccessLevel, Entity, EntityAccessReceipt, EntityPermission, RequiredPermission,
 };
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use project_core::events::InitiativeEventActor;
 use properties_types::shared::EntityReference;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 
 fn user() -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from_email("assigner@example.com").unwrap()

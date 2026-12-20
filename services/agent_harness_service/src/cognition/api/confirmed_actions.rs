@@ -27,8 +27,7 @@ use {
 };
 use {email_inbound::toolset::SendConfirmedEmail, email_inbound::toolset::SendEmailResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[cfg(test)]

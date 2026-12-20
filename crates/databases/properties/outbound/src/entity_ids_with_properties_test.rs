@@ -4,8 +4,8 @@ use super::entity_properties_get_query::{
     EntityIdsWithPropertiesFilter, get_entity_ids_with_properties,
 };
 use chrono::{DateTime, TimeZone, Utc};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_types::EntityType;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 

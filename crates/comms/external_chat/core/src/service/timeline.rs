@@ -2,12 +2,12 @@
 use super::*;
 use crate::rich::RichContent;
 use entity_access_core::models::{AccessLevel, EntityPermission};
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::{
     SharePermissionV2, UpdateSharePermissionRequestV2,
     channel_share_permission::{UpdateChannelSharePermission, UpdateOperation},
     team_share::{TeamShareLevel, TeamShareRequest, authorize_team_share},
 };
+use rox_user_id::user_id::RoxUserIdStr;
 impl<P: ChatProvider> ExternalChatService<P> {
     /// List all shared chats, including for viewers with no provider account.
     #[tracing::instrument(name = "whatsapp.linked.list", skip_all, err, fields(count))]

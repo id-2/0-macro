@@ -254,9 +254,7 @@ fn contains_field(value: &Value, field: &str) -> bool {
     }
 }
 
-fn public(
-    event: &BotTopicEvent,
-) -> rox_event_broker_core::access::PublicEvent<'_, BotPublicEvent> {
+fn public(event: &BotTopicEvent) -> rox_event_broker_core::access::PublicEvent<'_, BotPublicEvent> {
     use rox_event_broker_core::access::Access;
     use rox_event_broker_core::access::EventAccess as _;
 

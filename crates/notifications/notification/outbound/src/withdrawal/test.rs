@@ -1,9 +1,9 @@
 use super::*;
 use crate::repository::NotificationDbOps;
 use entity_kind::EntityType;
+use notification_core::models::{Notification, SendNotificationRequestBuilder, TaggedContent};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use notification_core::models::{Notification, SendNotificationRequestBuilder, TaggedContent};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 

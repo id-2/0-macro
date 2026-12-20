@@ -45,10 +45,7 @@ impl<S: UserApiKeyService> AgentApiKeys for UserApiKeys<S> {
         Ok(())
     }
 
-    async fn mint(
-        &self,
-        agent_user_id: &RoxUserIdStr<'_>,
-    ) -> Result<AgentApiKey, TeamAgentError> {
+    async fn mint(&self, agent_user_id: &RoxUserIdStr<'_>) -> Result<AgentApiKey, TeamAgentError> {
         let created = self
             .service
             .replace_key(agent_user_id, BRAIN_KEY_NAME)

@@ -17,8 +17,8 @@ use axum::{
 };
 use rox_auth::{
     credential::CredentialKind,
-    rox_api_token::RoxApiToken,
     middleware::decode_jwt::{JwtToken, JwtValidationArgs},
+    rox_api_token::RoxApiToken,
 };
 use serde::Serialize;
 use std::sync::Arc;

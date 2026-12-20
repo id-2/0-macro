@@ -1,7 +1,7 @@
 use crate::ports::{LastOnlineRepo, SystemTime};
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 
 #[cfg(test)]

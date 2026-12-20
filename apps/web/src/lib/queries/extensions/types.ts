@@ -312,6 +312,7 @@ export type EffectivePackageDto = {
   installId: string;
   profileId: string;
   grantedCapabilities: string[];
+  enabledParts?: string[] | null;
   /** End of a temporary enable; absent when the package stays on. */
   expiresAt?: string | null;
   /** Whether an agent turned it on for a time. */

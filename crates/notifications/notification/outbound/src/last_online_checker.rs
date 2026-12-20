@@ -1,8 +1,8 @@
 //! Implementation of [LastOnlineChecker] that delegates to [LastOnlineService].
 
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::email_notification_digest::ports::LastOnlineChecker;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 use {
     last_online_tracker_core::ports::LastOnlineRepo,

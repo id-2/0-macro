@@ -10,11 +10,11 @@ mod test;
 pub use public::*;
 
 use bot_id::BotId;
+use model_owner::Owner;
 use rox_event_broker_core::access::EventAccess;
 use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
 use rox_event_topics::RoxTeamsTopic;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_owner::Owner;
 use serde::{Deserialize, Serialize};
 use shared_entity_registry::RegisteredEntityType;
 use uuid::Uuid;

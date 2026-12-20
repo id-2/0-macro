@@ -6,6 +6,12 @@ reports the result as the `CI gate` commit status on that commit. Each push
 leaves the new commit at `Not run on this commit`, so a PR can merge only after
 a passing run on its latest commit.
 
+This repository has no Namespace runners, so `PR CI`, the workflows it calls and
+`PR Privacy Check` run on GitHub-hosted ones: `render_on_github` in
+`xtask_workflows` changes their labels and drops the Namespace cache steps. They
+start cold on smaller machines, so they take longer. Everything else, including
+`Main Tests`, still asks for Namespace and waits in the queue.
+
 Run CI deliberately: at a checkpoint, a coherent locally tested chunk you want
 real CI on before building further, or when you think the PR is done. Never
 after every push, and never instead of local checks.
@@ -53,6 +59,25 @@ The [`run-ci` skill](../../.agents/skills/run-ci/SKILL.md) has the commands,
 what each `CI gate` state means, re-runs, and fork PRs. The workflows are
 generated from Rust; see the
 [workflows rule](../../.agents/rules/infra/github-workflows.md).
+
+## Without GitHub Actions
+
+When GitHub runs no jobs, run the same checks on Google Cloud Build:
+
+```bash
+gcloud builds submit --no-source --config tooling/cloudbuild/pr-ci.yaml --substitutions=_PR_NUMBER=<number> --project <project>
+```
+
+`tooling/cloudbuild/pr_ci.py` clones the pull request's merge commit from GitHub
+and runs `PR CI` in [`act`](https://github.com/nektos/act), with the same path
+filters. Push first: it never sees local files. The build runs pull request code,
+so its service account, `pr-checks`, may only write logs; start builds only for
+code you trust. It uses a 32-core machine for up to three hours, which costs money.
+
+A failed check fails the build, but the build sets no `CI gate` status, so it
+does not unblock a merge. It starts by listing the jobs it leaves out: those on
+macOS and Windows, and those in `NOT_HERE`, which need KVM, a GitHub token or
+Doppler.
 
 ## Main tests
 

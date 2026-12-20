@@ -1,8 +1,8 @@
 use email_formatting::EmailDigestNotification;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::apple::APNSPushNotification;
 use notification_core::models::mobile::NotifCollapseKey;
 use notification_core::models::queue_message::EmailContent;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use {
     notification_core::models::Notification, notification_core::models::NotificationExtEmail,

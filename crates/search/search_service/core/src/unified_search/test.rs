@@ -3,9 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_session_core::search::AgentSessionSearchMetadata;
 use item_filters::{CalendarEventFilters, CallFilters, ChatFilters, DocumentFilters};
-use rox_user_id::user_id::RoxUserIdStr;
 use opensearch_types::search::unified::UnifiedChatSearchArgs;
 use rate_limit_core::{RateLimitKey, TokenBucketConfig, TokenBucketPort, TokenBucketResult};
+use rox_user_id::user_id::RoxUserIdStr;
 use search_cursor_types::SearchMethodCursor;
 
 use crate::access::{CalendarScope, CallScope, ItemAllowlist, SearchInbox};

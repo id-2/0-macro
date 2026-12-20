@@ -1,5 +1,5 @@
 import type { ScheduledAction } from '@service-scheduled-action/generated/schemas';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ScheduleDraft } from '../core/draft';
 import { type KnobEntity, withKnobValue } from '../core/knobs';
 import {
@@ -1119,6 +1119,10 @@ describe('routines opened from a template', () => {
       opened()
     );
     expect(templateReview(filled, NOW)?.missing).toEqual([]);
+    vi.useFakeTimers({ now: NOW });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     expect(validateRoutineDraft(filled, true)).toBeNull();
     const body = JSON.stringify(draftToCreateBody(filled));
     expect(body).toContain('channel-mine');

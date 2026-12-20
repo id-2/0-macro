@@ -18,9 +18,9 @@ use crate::{
     ports::NotificationRepository,
 };
 use either::Either;
+use rootcause::{Report, report};
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::{Report, report};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, sync::Arc, time::Duration};
 

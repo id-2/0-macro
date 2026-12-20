@@ -124,8 +124,7 @@ pub async fn handle_message(
     // Handle incoming ping messages
     if text_message.trim() == PING_MESSAGE {
         // Refresh last-online timestamp so long-lived connections don't appear offline
-        if let Ok(user_id) =
-            RoxUserIdStr::parse_from_str(&connection_context.user_context.user_id)
+        if let Ok(user_id) = RoxUserIdStr::parse_from_str(&connection_context.user_context.user_id)
         {
             connection_context
                 .api_context

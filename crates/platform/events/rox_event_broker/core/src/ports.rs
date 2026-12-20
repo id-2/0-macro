@@ -2,7 +2,7 @@
 
 use rox_event_topics::Topic;
 
-use crate::models::{EventBrokerError, RoxEvent, MessageWrapper};
+use crate::models::{EventBrokerError, MessageWrapper, RoxEvent};
 
 /// Inbound port: the public API for sending events through the broker.
 ///

@@ -180,8 +180,7 @@ where
         )
         .route(
             "/channel-subscriptions/{published_channel_id}",
-            patch(update_subscription_handler::<S, A>)
-                .delete(unsubscribe_channel_handler::<S, A>),
+            patch(update_subscription_handler::<S, A>).delete(unsubscribe_channel_handler::<S, A>),
         )
         .route(
             "/channel-subscriptions/{published_channel_id}/feed",
@@ -210,8 +209,7 @@ async fn get_public_profile_handler<S: PublicProfileStore>(
 ) -> Response {
     match service.get_public_profile(&handle).await {
         Ok(projection) => {
-            let headers =
-                public_projection_headers(projection.allow_indexing, &projection.version);
+            let headers = public_projection_headers(projection.allow_indexing, &projection.version);
             (StatusCode::OK, headers, Json(projection)).into_response()
         }
         Err(err) => error_to_response(err),

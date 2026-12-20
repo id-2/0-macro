@@ -278,8 +278,15 @@ pub async fn restore_account_in_tx(
     }
     let now = Utc::now();
     if now >= closure.restore_deadline {
-        audit_in(conn, account_id, access_generation, "restore_denied", actor_account_id, Some("window_expired"))
-            .await?;
+        audit_in(
+            conn,
+            account_id,
+            access_generation,
+            "restore_denied",
+            actor_account_id,
+            Some("window_expired"),
+        )
+        .await?;
         return Err(LifecycleError::RestoreWindowExpired);
     }
 
@@ -393,10 +400,9 @@ pub async fn account_access_by_profile(
     db: &PgPool,
     user_profile_id: &str,
 ) -> Result<Option<AccountAccess>, LifecycleError> {
-    let access =
-        crate::service::account_state::read_access_by_profile(db, user_profile_id)
-            .await
-            .map_err(access_read_error)?;
+    let access = crate::service::account_state::read_access_by_profile(db, user_profile_id)
+        .await
+        .map_err(access_read_error)?;
     Ok(access.map(access_view))
 }
 
@@ -405,16 +411,13 @@ pub async fn account_access_by_rox_user(
     db: &PgPool,
     rox_user_id: Uuid,
 ) -> Result<Option<AccountAccess>, LifecycleError> {
-    let access =
-        crate::service::account_state::read_access_by_rox_user(db, rox_user_id)
-            .await
-            .map_err(access_read_error)?;
+    let access = crate::service::account_state::read_access_by_rox_user(db, rox_user_id)
+        .await
+        .map_err(access_read_error)?;
     Ok(access.map(access_view))
 }
 
-fn access_read_error(
-    error: crate::service::account_state::AccountStateError,
-) -> LifecycleError {
+fn access_read_error(error: crate::service::account_state::AccountStateError) -> LifecycleError {
     match error {
         crate::service::account_state::AccountStateError::Database(error) => {
             LifecycleError::Database(error)
@@ -545,7 +548,15 @@ pub async fn block_erasure(
     if result.rows_affected() == 0 {
         return Err(LifecycleError::StaleGeneration);
     }
-    audit_in(conn, account_id, generation, "erasure_blocked", None, Some(reason)).await?;
+    audit_in(
+        conn,
+        account_id,
+        generation,
+        "erasure_blocked",
+        None,
+        Some(reason),
+    )
+    .await?;
     Ok(())
 }
 

@@ -2,9 +2,9 @@
 //! owning entity-access service, people through [`KnownPeople`], and the
 //! trash through [`LiveItems`].
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
 use routine_program::{EntityKind, EntityValue};
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     entity_access_core::models::AccessError, entity_access_core::models::EntityType,
     entity_access_core::models::ViewAccessLevel, entity_access_core::models::ViewOnly,

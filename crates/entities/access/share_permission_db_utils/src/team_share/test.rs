@@ -2,8 +2,8 @@ use crate::sql_types::AccessLevel;
 use permissions_types::share_permission::access_level::AccessLevel as DomainAccessLevel;
 
 use super::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use permissions_types::share_permission::team_share::{TeamShareRequest, authorize_team_share};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 
 fn project() -> Entity<'static> {
@@ -477,8 +477,8 @@ async fn apply_project_team_share_copies_and_clears_nested_contents(
 async fn typed_owner_facts_match_sql_audiences_without_owner_escalation(
     pool: PgPool,
 ) -> rootcause::Result<()> {
-    use rox_user_id::user_id::RoxUserIdStr;
     use permissions_types::share_permission::team_share::TeamSharePolicyError;
+    use rox_user_id::user_id::RoxUserIdStr;
 
     let team = Uuid::parse_str("90000000-0000-0000-0000-000000000011")?;
     let actor = RoxUserIdStr::parse_from_str("macro|typed-owner@example.com")?;

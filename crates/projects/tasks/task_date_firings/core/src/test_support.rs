@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 #[cfg(test)]

@@ -40,8 +40,7 @@ pub fn mcp_tool(name: &ToolName) -> Option<&str> {
     match name {
         ToolName::Mcp { server, tool } if server == MCP_SERVER => Some(tool),
         ToolName::Mcp { server, tool }
-            if server == "rox_internal"
-                && (tool == "ExecuteCode" || tool == PRESENT_VIEW_TOOL) =>
+            if server == "rox_internal" && (tool == "ExecuteCode" || tool == PRESENT_VIEW_TOOL) =>
         {
             Some(tool)
         }

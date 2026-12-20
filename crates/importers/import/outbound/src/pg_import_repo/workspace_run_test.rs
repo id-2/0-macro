@@ -739,9 +739,7 @@ async fn teammate(pool: &PgPool, label: &str, team: Uuid) -> RoxUserIdStr<'stati
     .execute(pool)
     .await
     .unwrap();
-    RoxUserIdStr::parse_from_str(&user_id)
-        .unwrap()
-        .into_owned()
+    RoxUserIdStr::parse_from_str(&user_id).unwrap().into_owned()
 }
 
 /// Move `owner`'s run to `ready`, as planning leaves it.

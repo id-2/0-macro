@@ -4,8 +4,8 @@ use bot_id::BotId;
 use chrono::{DateTime, Utc};
 use computer_id::ComputerId;
 use harness_id::HarnessId;
-use rox_user_id::user_id::RoxUserIdStr;
 use pairing_id::PairingId;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

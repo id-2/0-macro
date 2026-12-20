@@ -3,8 +3,8 @@
 use std::{collections::HashSet, sync::Arc};
 
 use entity_access_core::models::MemberTeamRole;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::EntityType as PropertyEntityType;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::{

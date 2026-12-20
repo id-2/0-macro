@@ -16,8 +16,7 @@ use shared_types::{
 };
 use {documents_core::docx_export::DocxExport, documents_core::docx_export::export_docx};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use permissions_types::share_permission::access_level::ViewAccessLevel;

@@ -2,7 +2,7 @@
 
 pub mod entities;
 pub mod fixtures;
-pub mod rox_api;
 pub mod metrics;
 pub mod properties;
+pub mod rox_api;
 pub mod search;

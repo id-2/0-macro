@@ -88,11 +88,7 @@ impl VoiceRepository for PgVoiceRepo {
         Ok(voice_id)
     }
 
-    async fn link_user_voice(
-        &self,
-        rox_user_id: &Uuid,
-        voice_id: &Uuid,
-    ) -> Result<(), Self::Err> {
+    async fn link_user_voice(&self, rox_user_id: &Uuid, voice_id: &Uuid) -> Result<(), Self::Err> {
         sqlx::query!(
             r#"
             INSERT INTO rox_user_voice (rox_user_id, voice_id)

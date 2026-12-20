@@ -61,9 +61,7 @@ impl<P, Eas, Auth> FromRef<ExternalChatRouterState<P, Eas, Auth>> for Arc<Eas> {
     }
 }
 
-impl<P, Eas, Auth> FromRef<ExternalChatRouterState<P, Eas, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<P, Eas, Auth> FromRef<ExternalChatRouterState<P, Eas, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &ExternalChatRouterState<P, Eas, Auth>) -> Self {
         state.authorization_state.clone()
     }
@@ -219,10 +217,7 @@ pub async fn list<P: ChatProvider, Eas, Auth: RoxAuthorizationService>(
     auth: RoxAuthorizationExtractor<Auth, UserOnly>,
 ) -> Result<Json<Vec<ExternalChatSummary>>, ApiError> {
     Ok(Json(
-        state
-            .service
-            .list(&auth.authorization.rox_user_id)
-            .await?,
+        state.service.list(&auth.authorization.rox_user_id).await?,
     ))
 }
 
@@ -284,11 +279,7 @@ pub struct TimelineQuery {
 
 /// Newest-first timeline through ordinary view access.
 #[utoipa::path(get, tag = "whatsapp_linked::inbound::router", path = "/external-chats/{chat_id}/messages", operation_id = "external_chat_messages", params(("chat_id" = Uuid, Path), TimelineQuery), responses((status = 200, body = ExternalChatMessages)))]
-pub async fn messages<
-    P: ChatProvider,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn messages<P: ChatProvider, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     State(state): State<ExternalChatRouterState<P, Eas, Auth>>,
     access: ExternalChatAccessLevelExtractor<ViewAccessLevel, Eas, Auth>,
     Query(query): Query<TimelineQuery>,
@@ -346,11 +337,7 @@ pub async fn message_attachments<
 
 /// Advance this viewer's read position.
 #[utoipa::path(post, tag = "whatsapp_linked::inbound::router", path = "/external-chats/{chat_id}/read", operation_id = "external_chat_read", params(("chat_id" = Uuid, Path)), request_body = MarkRead, responses((status = 204)))]
-pub async fn mark_read<
-    P: ChatProvider,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn mark_read<P: ChatProvider, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     State(state): State<ExternalChatRouterState<P, Eas, Auth>>,
     access: ExternalChatAccessLevelExtractor<ViewAccessLevel, Eas, Auth>,
     Json(body): Json<MarkRead>,
@@ -501,11 +488,7 @@ pub async fn upload<P: ChatProvider, Eas: EntityAccessService, Auth: RoxAuthoriz
 
 /// The caller's send progress for intents or messages.
 #[utoipa::path(post, tag = "whatsapp_linked::inbound::router", path = "/external-chats/{chat_id}/delivery", operation_id = "external_chat_delivery", params(("chat_id" = Uuid, Path)), request_body = Vec<Uuid>, responses((status = 200, body = Vec<SendProgress>)))]
-pub async fn delivery<
-    P: ChatProvider,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn delivery<P: ChatProvider, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     State(state): State<ExternalChatRouterState<P, Eas, Auth>>,
     access: ExternalChatAccessLevelExtractor<ViewAccessLevel, Eas, Auth>,
     Json(ids): Json<Vec<Uuid>>,

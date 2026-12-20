@@ -269,8 +269,7 @@ async fn a_revision_fixes_an_earlier_program_with_only_its_edits() {
             "{edits:?}"
         );
     }
-    let elsewhere =
-        test_agent_session(AgentSessionId::new_from_uuid(rox_uuid::generate_uuid_v7()));
+    let elsewhere = test_agent_session(AgentSessionId::new_from_uuid(rox_uuid::generate_uuid_v7()));
     let refused = service
         .execute(
             &elsewhere,

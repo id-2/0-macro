@@ -6,7 +6,6 @@ use std::{collections::HashMap, sync::Arc};
 
 use async_graphql::{Context, Enum, ID, Object, SimpleObject};
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use passwords_core::{
     agent::{
         AccessStatus, AgentAccessRequestState, AgentItemAccess, RequestStatus, UseBasis,
@@ -17,6 +16,7 @@ use passwords_core::{
         Actor, Folder, GranteeKind, ItemId, ItemKind, ItemQuery, Permission, TeamId, VaultItem,
     },
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio::sync::OnceCell;
 use uuid::Uuid;
 

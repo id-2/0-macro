@@ -26,9 +26,9 @@ use crate::ports::{
 use cowlike::CowLike;
 use either::Either;
 use futures::stream::{FuturesUnordered, StreamExt};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::ResultExt;
 use rootcause::{Report, report};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 
 /// Maximum time to wait for a single notification delivery before timing out.

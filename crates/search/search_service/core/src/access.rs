@@ -9,7 +9,6 @@ use item_filters::{
     CalendarEventFilters, CallFilters, ChannelFilters, ChatFilters, DocumentFilters, EmailFilters,
     EmailTextMatch, EmailTextPart, ProjectFilters,
 };
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use messages_core::models::SimpleMention;
 use opensearch_types::search::calendar_events::OrganizerCalendars;
 use opensearch_types::search::emails::{
@@ -21,6 +20,7 @@ use opensearch_types::search::unified::{
     UnifiedProjectSearchArgs,
 };
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use uuid::Uuid;
 
 #[cfg(test)]

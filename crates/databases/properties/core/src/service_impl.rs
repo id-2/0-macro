@@ -18,9 +18,6 @@ use entity_access_core::models::{
     BotReceiptScope, EntityAccessAuth, EntityAccessReceipt, EntityType as AccessEntityType,
     RequiredPermission,
 };
-use rox_event_broker_core::{RoxEventBroker, NoopMacroEventBroker};
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::api::requests::SetPropertyValue;
 use properties_types::api::{
     AddPropertyOptionRequest, CreatePropertyDefinitionRequest, CreatePropertyScope,
@@ -36,6 +33,9 @@ use properties_types::service::property_option::{PropertyOption, PropertyOptionV
 use properties_types::service::property_value::PropertyValue;
 use properties_types::{DataType, PropertyOwner};
 use properties_types::{EntityReference, EntityType};
+use rox_event_broker_core::{NoopMacroEventBroker, RoxEventBroker};
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use system_properties_core::model::{StatusOption, SystemPropertyKey};
 use tracing::Instrument;
 use uuid::Uuid;

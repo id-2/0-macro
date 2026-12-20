@@ -1,8 +1,8 @@
 use super::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use notification_core::channel_settings::ChannelNotificationKind::{
     CallStarted, JoinRequest, Mention, Reaction, ThreadReply, TopLevelMessage,
 };
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 const GENERAL: Uuid = Uuid::from_u128(0x61000000_0000_0000_0000_000000000001);
 const RANDOM: Uuid = Uuid::from_u128(0x61000000_0000_0000_0000_000000000002);

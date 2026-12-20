@@ -409,11 +409,7 @@ impl DraftJobStore for PgDraftHandBacks {
             .collect())
     }
 
-    async fn job(
-        &self,
-        owner: &RoxUserIdStr<'static>,
-        session: Uuid,
-    ) -> Result<Option<DraftJob>> {
+    async fn job(&self, owner: &RoxUserIdStr<'static>, session: Uuid) -> Result<Option<DraftJob>> {
         let row = sqlx::query!(
             r#"
             SELECT session_id, request, progress, created_at, state, result, finished_at

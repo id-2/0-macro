@@ -13,9 +13,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use document_permission_types::DocumentPermissionsToken;
 use entity_access_core::models::EntityPermission;
 use entity_kind::EntityType;
+use permissions_types::share_permission::access_level::AccessLevel;
 use rox_sync_service_jwt::{DocumentPermissionToken, ISSUER, TOKEN_TTL_SECS};
 use rox_user_id::user_id::RoxUserIdStr;
-use permissions_types::share_permission::access_level::AccessLevel;
 
 use crate::models::CollabSurfaceError;
 

@@ -65,10 +65,7 @@ fn creates_a_valid_production_config() {
         config.rox_api.gateway_url(),
         "wss://gateway.rox.one/agent-harness/runtime/ws"
     );
-    assert_eq!(
-        config.rox_api.storage_url,
-        "https://gateway.rox.one/dss"
-    );
+    assert_eq!(config.rox_api.storage_url, "https://gateway.rox.one/dss");
     assert_eq!(config.credentials, None);
     assert_private_mode(&path);
 }

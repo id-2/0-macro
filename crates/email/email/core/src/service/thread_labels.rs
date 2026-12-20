@@ -796,8 +796,14 @@ where
                     tracing::error!(error=?err, "failed to enqueue gmail ops label sync, reverting database changes");
                     let unsent_threads = threads.split_off(group.start);
                     for thread in &unsent_threads {
-                        self.revert_label_db_changes(&link, thread, provider_label_id, add, write_id)
-                            .await;
+                        self.revert_label_db_changes(
+                            &link,
+                            thread,
+                            provider_label_id,
+                            add,
+                            write_id,
+                        )
+                        .await;
                     }
                     unsent = Some(UnsentThreads {
                         thread_ids: unsent_threads.iter().map(|t| t.thread_id).collect(),

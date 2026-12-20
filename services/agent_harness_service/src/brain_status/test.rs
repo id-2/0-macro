@@ -114,15 +114,11 @@ async fn an_agent_reports_its_line_and_learns_who_watches() {
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(
         RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     );
     let mut flags = FakeFeatureFlags::default();
     flags.set(
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
         Ok(FlagSnapshot::new([(
             agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(true),
@@ -168,15 +164,11 @@ async fn a_null_line_only_asks_who_watches() {
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(
         RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     );
     let mut flags = FakeFeatureFlags::default();
     flags.set(
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
         Ok(FlagSnapshot::new([(
             agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(true),
@@ -217,15 +209,11 @@ async fn a_bad_line_or_kind_is_refused_and_writes_nothing() {
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(
         RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     );
     let mut flags = FakeFeatureFlags::default();
     flags.set(
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
         Ok(FlagSnapshot::new([(
             agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(true),
@@ -275,15 +263,11 @@ async fn only_an_agents_key_may_report() {
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(
         RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     );
     let mut flags = FakeFeatureFlags::default();
     flags.set(
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
         Ok(FlagSnapshot::new([(
             agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(true),
@@ -329,15 +313,11 @@ async fn an_agent_whose_creator_has_teammates_off_is_refused() {
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(
         RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     );
     let mut flags = FakeFeatureFlags::default();
     flags.set(
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
         Ok(FlagSnapshot::new([(
             agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(false),
@@ -454,15 +434,11 @@ async fn a_report_is_not_held_while_a_person_drives(pool: PgPool) {
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(
         RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     );
     let mut flags = FakeFeatureFlags::default();
     flags.set(
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
         Ok(FlagSnapshot::new([(
             agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(true),
@@ -504,15 +480,11 @@ async fn an_agent_listening_reports_until_when_and_a_far_end_is_refused() {
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(
         RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     );
     let mut flags = FakeFeatureFlags::default();
     flags.set(
-        RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
         Ok(FlagSnapshot::new([(
             agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(true),

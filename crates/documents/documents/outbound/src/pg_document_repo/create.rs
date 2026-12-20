@@ -1,10 +1,10 @@
 use document_sub_type::DocumentSubType;
 use entity_registry_core::BotFacts;
 use entity_registry_db_utils::{NewEntityRecord, OwnedEntityRegistrar, RegisteredEntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use permissions_types::share_permission::SharePermissionV2;
 use permissions_types::share_permission::team_share::TeamShareCreation;
+use rox_user_id::user_id::RoxUserIdStr;
 use share_permission_db_utils::team_share::{self, TeamShareError};
 use shared_types::document::{DocumentMetadata, FileType, VersionIDWithTimeStamps};
 

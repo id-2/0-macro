@@ -4,11 +4,11 @@
 use std::collections::HashSet;
 
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{CalendarEventJoinRequestMetadata, CalendarEventReminderMetadata};
 use notification_core::models::SendNotificationRequestBuilder;
 use notification_core::service::NotificationIngress;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use calendar_events_core::join_requests::CalendarJoinRequest;
 use calendar_events_core::models::{DueCalendarReminder, EventTime, ReminderDeliveryMethod};

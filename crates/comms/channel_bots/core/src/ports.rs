@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use entity_access_core::models::EntityAccessReceipt;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::{events::MessagePostedMetadata, models::MessageParent, service::MessageWrite};
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::models::{BotInvocation, MarkedPassage, TranscriptMessage};
 

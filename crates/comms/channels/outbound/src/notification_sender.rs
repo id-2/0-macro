@@ -5,13 +5,13 @@ use channels_core::{
     ports::ChannelNotificationSender,
     side_effects::{ChannelMentionNotification, ChannelNotificationEffect},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{
     ChannelAccessRequestedMetadata, ChannelInviteMetadata, ChannelMentionMetadata,
     ChannelMessageReactionMetadata, ChannelMessageSendMetadata, ChannelReplyMetadata,
     CommonChannelMetadata, DocumentMentionMetadata, NotificationDocumentSubType,
 };
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashSet, sync::Arc};
 use uuid::Uuid;
 use {

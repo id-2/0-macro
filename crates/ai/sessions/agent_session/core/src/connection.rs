@@ -902,10 +902,7 @@ pub enum ListSessionsError {
 const MAX_SESSION_LIST_PAGES: usize = 100;
 
 fn connection_request_id() -> RequestId {
-    RequestId::Str(format!(
-        "macro-connection-{}",
-        rox_uuid::generate_uuid_v7()
-    ))
+    RequestId::Str(format!("macro-connection-{}", rox_uuid::generate_uuid_v7()))
 }
 
 /// A handshake [`RuntimeConnection::ensure_initialized`] claimed; given back to

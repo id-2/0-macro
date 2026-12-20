@@ -5,9 +5,7 @@ use {
     cursor_cloud_agents_outbound::api::ApiKey, cursor_cloud_agents_outbound::api::CursorClient,
     cursor_cloud_agents_outbound::api::CursorConfig,
 };
-use {
-    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
-};
+use {rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly};
 
 use super::CursorApiKeyError;
 use crate::api::context::{ApiContext, AuthorizationService};

@@ -268,10 +268,7 @@ pub async fn chats<Auth: RoxAuthorizationService>(
     auth: RoxAuthorizationExtractor<Auth, UserOnly>,
 ) -> Result<Json<ChatList>, ApiError> {
     Ok(Json(
-        state
-            .service
-            .chats(&auth.authorization.rox_user_id)
-            .await?,
+        state.service.chats(&auth.authorization.rox_user_id).await?,
     ))
 }
 

@@ -9,8 +9,8 @@ use super::models::{
 };
 use bearer_token::HashedBotToken;
 use entity_access_core::models::{EntityAccessReceipt, MemberParticipantRole};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashMap, future::Future};
 use uuid::Uuid;
 

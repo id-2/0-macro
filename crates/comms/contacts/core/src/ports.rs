@@ -13,8 +13,8 @@ use crate::models::page::{ContactCursor, ContactIdPage, ContactPageSize};
 use crate::models::people::{NamedPeopleQuery, PeopleSearchLimit, PeopleSearchQuery, PersonMatch};
 use crate::models::query::{ContactLookup, ContactSearch};
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashSet;
 use uuid::Uuid;
 
@@ -43,9 +43,7 @@ pub trait ContactListRepository: Send + Sync + 'static {
         &self,
         users: &[RoxUserIdStr<'static>],
         peers: &[RoxUserIdStr<'static>],
-    ) -> impl Future<
-        Output = Result<Vec<(RoxUserIdStr<'static>, RoxUserIdStr<'static>)>, Report>,
-    > + Send;
+    ) -> impl Future<Output = Result<Vec<(RoxUserIdStr<'static>, RoxUserIdStr<'static>)>, Report>> + Send;
 
     /// Add contacts to the inbox owner's list for that inbox, skipping the
     /// owner. Writes nothing once the inbox is disconnected. Returns the

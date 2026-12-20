@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod tests;
 
+use non_empty::NonEmpty;
 use rox_user_id::lowercased::Lowercase;
 use rox_user_id::user_id::RoxUserId;
-use non_empty::NonEmpty;
 use shared_types::user::{AccountStatus, UserName};
 
 #[tracing::instrument(skip(db))]

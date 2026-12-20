@@ -11,10 +11,10 @@ use lambda_runtime::{
     Error, LambdaEvent,
     tracing::{self},
 };
+use model_owner::Owner;
 use rox_db_client::document::get_all_documents::{ExpiredDocument, get_documents_to_delete};
 use rox_db_client::projects::ProjectToDelete;
 use rox_event_broker_core::RoxEventBroker;
-use model_owner::Owner;
 use {ai_chat_core::events::ChatMacroEvent, ai_chat_core::events::ChatPermanentlyDeletedMetadata};
 use {documents_core::events::DocumentMacroEvent, documents_core::events::DocumentPurgedMetadata};
 use {

@@ -1,7 +1,7 @@
 use super::*;
+use rdkafka::message::{OwnedMessage as KafkaOwnedMessage, Timestamp};
 use rox_event_broker_core::Event;
 use rox_uuid::Uuid;
-use rdkafka::message::{OwnedMessage as KafkaOwnedMessage, Timestamp};
 use scheduled_action_core::event_trigger::EventRejection;
 use serde_json::{Value, json};
 use std::collections::{HashSet, VecDeque};

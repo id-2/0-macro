@@ -8,11 +8,11 @@ use chat_message::ChatMessageContent;
 use entity_access_core::models::{
     EditAccessLevel, EntityAccessReceipt, OwnerAccessLevel, ViewAccessLevel,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use permissions_types::share_permission::access_level::AccessLevel;
 use permissions_types::share_permission::team_share::TeamShareFacts;
 use permissions_types::share_permission::{SharePermissionV2, TeamLinkShareDefault};
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::chat::Chat;
 
 /// Repository trait for low-level chat data access.

@@ -17,8 +17,8 @@ use connection_gateway_models::fanout::{
     outbound_channel,
 };
 use futures::StreamExt;
-use rox_user_id::user_id::RoxUserIdStr;
 use redis::AsyncCommands;
+use rox_user_id::user_id::RoxUserIdStr;
 
 async fn publish(ctx: &ConnectionContext<'_>, message: &FromGateway) -> Result<()> {
     let payload = postcard::to_stdvec(message).context("failed to encode fanout message")?;

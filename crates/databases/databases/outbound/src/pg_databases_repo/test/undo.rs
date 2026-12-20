@@ -12,8 +12,8 @@ use databases_types::{
     CellValue, CellWrite, ColumnChange, DatabaseOp, OptionRef, RowChange, RowChanges, RowsChange,
     ViewChange,
 };
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_outbound::properties_pg_repo::PropertiesPgRepo;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 
 use super::apply_ops::service;

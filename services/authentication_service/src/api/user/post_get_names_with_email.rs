@@ -8,8 +8,7 @@ use rox_db_client::user::get_user_name::get_user_names_with_email;
 use rox_user_id::user_id::RoxUserId;
 use rox_user_id::{cowlike::CowLike, lowercased::Lowercase};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use non_empty::NonEmpty;

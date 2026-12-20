@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE extension_installs\n            SET state = $3, enabled = $4, enabled_parts = $5, active_version = $6,\n                previous_version = $7, restart_scope = $8, revision = $9, generation = $10,\n                removed_at = $11, updated_at = now()\n            WHERE id = $1 AND revision = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Text",
+        "Bool",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "71582748847246754382e115333e22e347cf9929c7547d8742b10c87d8e56d16"
+}

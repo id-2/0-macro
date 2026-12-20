@@ -6,11 +6,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use rox_env::Environment;
 use opentelemetry::{
     KeyValue,
     metrics::{Gauge, Histogram},
 };
+use rox_env::Environment;
 use sqlx::{PgPool, postgres::PgConnectOptions};
 use tokio_util::sync::CancellationToken;
 

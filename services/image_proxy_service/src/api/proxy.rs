@@ -8,8 +8,8 @@ use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use futures::StreamExt;
-use rox_middleware::tracking::ClientIp;
 use reqwest::StatusCode;
+use rox_middleware::tracking::ClientIp;
 use serde::Deserialize;
 use shared_types::response::ErrorResponse;
 use std::error::Error;
@@ -20,8 +20,7 @@ use tracing::Level;
 use url::Url;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use resolver::PrivateIpFilteringResolver;

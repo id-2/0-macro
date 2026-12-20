@@ -478,36 +478,43 @@ async fn reject_unavailable_account(db: Option<&PgPool>, account_id: Uuid) -> Op
         Ok(access) => access?,
         Err(err) => {
             tracing::error!(error = ?err, "failed to read account access for inference keys");
-            return Some((
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(InferenceKeyErrorResponse {
-                    code: "account_unavailable".to_owned(),
-                    message: "account status is temporarily unavailable".to_owned(),
-                }),
-            )
-                .into_response());
+            return Some(
+                (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(InferenceKeyErrorResponse {
+                        code: "account_unavailable".to_owned(),
+                        message: "account status is temporarily unavailable".to_owned(),
+                    }),
+                )
+                    .into_response(),
+            );
         }
     };
     match access.status.as_str() {
         "active" => None,
-        "closed" => Some((
-            StatusCode::FORBIDDEN,
-            Json(InferenceKeyErrorResponse {
-                code: "account_closed".to_owned(),
-                message: "account is closed; inference keys cannot be obtained or operated"
-                    .to_owned(),
-            }),
-        )
-            .into_response()),
-        _ => Some((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(InferenceKeyErrorResponse {
-                code: "account_unavailable".to_owned(),
-                message: "account is temporarily unavailable; inference keys cannot be operated"
-                    .to_owned(),
-            }),
-        )
-            .into_response()),
+        "closed" => Some(
+            (
+                StatusCode::FORBIDDEN,
+                Json(InferenceKeyErrorResponse {
+                    code: "account_closed".to_owned(),
+                    message: "account is closed; inference keys cannot be obtained or operated"
+                        .to_owned(),
+                }),
+            )
+                .into_response(),
+        ),
+        _ => Some(
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(InferenceKeyErrorResponse {
+                    code: "account_unavailable".to_owned(),
+                    message:
+                        "account is temporarily unavailable; inference keys cannot be operated"
+                            .to_owned(),
+                }),
+            )
+                .into_response(),
+        ),
     }
 }
 
@@ -596,9 +603,7 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
-    if let Some(response) =
-        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
-    {
+    if let Some(response) = reject_unavailable_account(state.db.as_ref(), caller.account_id).await {
         return response;
     }
 
@@ -645,9 +650,7 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
-    if let Some(response) =
-        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
-    {
+    if let Some(response) = reject_unavailable_account(state.db.as_ref(), caller.account_id).await {
         return response;
     }
     if !state
@@ -808,9 +811,7 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
-    if let Some(response) =
-        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
-    {
+    if let Some(response) = reject_unavailable_account(state.db.as_ref(), caller.account_id).await {
         return response;
     }
     if !state
@@ -899,9 +900,7 @@ where
         Ok(c) => c,
         Err(err) => return error_response(err),
     };
-    if let Some(response) =
-        reject_unavailable_account(state.db.as_ref(), caller.account_id).await
-    {
+    if let Some(response) = reject_unavailable_account(state.db.as_ref(), caller.account_id).await {
         return response;
     }
 
@@ -970,13 +969,13 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
+    use rootcause::Report;
     use rox_authorization_core::models::{
         AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
-    use shared_types::user::UserContext;
-    use rootcause::Report;
     use serde_json::json;
+    use shared_types::user::UserContext;
     use tower::ServiceExt;
     use wiremock::MockServer;
 
@@ -1012,10 +1011,7 @@ mod tests {
     }
 
     impl RoxAuthorizationService for TestAuthService {
-        async fn authorize(
-            &self,
-            jwt: &str,
-        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -1762,7 +1758,10 @@ mod tests {
             )
             .await
             .expect("list resp");
-        assert_eq!(error_code(list_resp).await, (StatusCode::FORBIDDEN, "account_closed".to_owned()));
+        assert_eq!(
+            error_code(list_resp).await,
+            (StatusCode::FORBIDDEN, "account_closed".to_owned())
+        );
 
         for req in [
             HttpRequest::post("/account/inference/keys")
@@ -1827,7 +1826,10 @@ mod tests {
             .expect("list resp");
         assert_eq!(
             error_code(suspended_resp).await,
-            (StatusCode::SERVICE_UNAVAILABLE, "account_unavailable".to_owned())
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "account_unavailable".to_owned()
+            )
         );
 
         // Active accounts keep working.

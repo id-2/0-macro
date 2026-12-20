@@ -4,10 +4,10 @@ use crate::postgres::test::{
     test_repo,
 };
 use agent_session_core::ports::AgentSessionRepo;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use permissions_types::share_permission::channel_share_permission::{
     UpdateChannelSharePermission, UpdateOperation,
 };
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{PgPool, Row};
 
 async fn migrate_for_test(pool: &PgPool) {

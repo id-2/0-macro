@@ -2,9 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use agent_runtime_protocol_core::action::AgentActionId;
 use bot_id::BotId;
+use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use rootcause::Report;
 use serde::Serialize;
 use {
     agent_session_core::events::AgentSessionLifecycleEvent,

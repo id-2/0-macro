@@ -4,8 +4,8 @@ use axum::{
     extract::{Path, State},
 };
 use chrono::{DateTime, Utc};
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -134,12 +134,7 @@ impl From<CrmContact> for CrmContactResponse {
     ),
 )]
 #[tracing::instrument(skip_all, err, fields(company_id = %company_id))]
-pub async fn handler<
-    C: CrmService,
-    St,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn handler<C: CrmService, St, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     access: CrmCompanyAccessLevelExtractor<ViewAccessLevel, Eas, Auth>,
     State(state): State<CrmRouterState<C, St, Eas, Auth>>,
     Path(company_id): Path<Uuid>,

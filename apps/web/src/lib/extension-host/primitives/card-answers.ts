@@ -5,6 +5,7 @@
  */
 import type { ExtensionHostServices } from '../context/contracts';
 import { canonicalJson, matchesAnswerSchema } from '../core/answer-schema';
+import { isContributionEnabled } from '../core/rules';
 import type { ContributionOf, PackageId } from '../core/types';
 import { CARD_ANSWER_NAMESPACE, uuidV5 } from '../core/uuid-v5';
 import { authorize, type BrokerScope, postBrokeredCardAnswer } from './broker';
@@ -36,7 +37,11 @@ export function createCardAnswers(input: {
       (c): c is ContributionOf<'chatCard'> =>
         c.kind === 'chatCard' && c.id === contributionId
     );
-    if (!contribution || contribution.answerSchema === undefined) {
+    if (
+      !contribution ||
+      !isContributionEnabled(contribution, record.enabled, services.platform) ||
+      contribution.answerSchema === undefined
+    ) {
       throw new HostCallError('invalid_input');
     }
     if (!matchesAnswerSchema(contribution.answerSchema, request.value)) {

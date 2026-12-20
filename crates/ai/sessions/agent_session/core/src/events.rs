@@ -15,12 +15,12 @@ mod test;
 
 use agent_runtime_protocol_core::action::AgentActionId;
 use bots_core::models::BotId;
+use messages_core::models::MessageParent;
 use rox_event_broker_core::access::EventAccess;
 use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
 use rox_event_topics::RoxAgentSessionLifecycleTopic;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use messages_core::models::MessageParent;
 use serde::{Deserialize, Serialize};
 
 use super::model::{

@@ -18,13 +18,13 @@ use bots_outbound::pg_bots_repo::PgBotsRepo;
 use entity_access_core::models::TeamRole;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
+use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use rox_user_id::{
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use rootcause::Report;
 use sqlx::{PgPool, Row};
 use std::sync::{
     Arc,
@@ -44,8 +44,7 @@ use {
 };
 use {
     rox_authorization_core::models::BotActingUserClaims,
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::models::ValidatedIdentity,
@@ -460,10 +459,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         if jwt == INVALID_BEARER_TOKEN {
             return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
@@ -536,9 +533,7 @@ impl BotAuthorizer for SelfBotAuthorizer {
     }
 }
 
-fn authorization_state_with_bot(
-    bot_id: BotId,
-) -> RoxAuthorizationState<TestAuthorizationService> {
+fn authorization_state_with_bot(bot_id: BotId) -> RoxAuthorizationState<TestAuthorizationService> {
     let service = RoxAuthorizationServiceImpl::new(
         FakeJwtValidator,
         InternalAuthConfig {

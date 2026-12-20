@@ -1,7 +1,7 @@
 use super::*;
 use crate::repository::NotificationDbOps;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use notification_core::models::{Notification, SendNotificationRequestBuilder, TaggedContent};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use uuid::Uuid;

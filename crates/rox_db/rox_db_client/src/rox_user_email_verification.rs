@@ -114,13 +114,8 @@ mod tests {
         let email = "test@rox.one".to_string();
         let is_verified = false;
 
-        upsert_rox_user_email_verification(
-            &pool,
-            &rox_user_id.to_string(),
-            &email,
-            is_verified,
-        )
-        .await?;
+        upsert_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email, is_verified)
+            .await?;
 
         assert_eq!(
             get_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email).await?,
@@ -132,8 +127,7 @@ mod tests {
         );
 
         // update is_verified
-        upsert_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email, true)
-            .await?;
+        upsert_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email, true).await?;
 
         assert_eq!(
             get_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email).await?,
@@ -154,12 +148,8 @@ mod tests {
         .await?;
 
         assert_eq!(
-            get_rox_user_email_verification(
-                &pool,
-                "22222222-2222-2222-2222-222222222222",
-                &email
-            )
-            .await?,
+            get_rox_user_email_verification(&pool, "22222222-2222-2222-2222-222222222222", &email)
+                .await?,
             Some(RoxUserEmailVerification {
                 rox_user_id: rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?,
                 email: "test@rox.one".to_string(),

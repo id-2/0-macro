@@ -7,8 +7,8 @@
 //! reached the registry.
 
 use super::*;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio_tungstenite::tungstenite;
 use {
     rox_authorization_core::models::HarnessAuthentication,
@@ -17,8 +17,7 @@ use {
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::models::RoxUserAuthentication,
     rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::HarnessAuthorizer,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::ports::HarnessAuthorizer, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::ports::NoBotAuthorizer,
     rox_authorization_core::ports::NoUserApiKeyAuthorizer,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
@@ -34,10 +33,8 @@ impl JwtValidator for FakeJwtValidator {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         Ok(rox_authorization_core::models::ValidatedCredential {
             origin: rox_authorization_core::models::CredentialOrigin::Session,
             identity: ValidatedIdentity {
@@ -67,8 +64,7 @@ impl HarnessAuthorizer for SelfHarnessAuthorizer {
         if harness_token != HARNESS_TOKEN {
             return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
-        let rox_user_id =
-            RoxUserIdStr::try_from_email("owner@example.com").expect("a valid email");
+        let rox_user_id = RoxUserIdStr::try_from_email("owner@example.com").expect("a valid email");
         let user_id = rox_user_id.as_ref().to_owned();
         Ok(HarnessAuthentication {
             harness_id: HarnessId::TEST_A,

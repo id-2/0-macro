@@ -4,10 +4,10 @@
 use connectors_core::discovery::{AppDirectory, AppTool, Catalog, CatalogApp, CatalogPage};
 use connectors_core::models::ConnectorId;
 use connectors_outbound::fake::FakeConnectors;
-use rox_user_id::cowlike::CowLike as _;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike as _;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use {
     rox_authorization_core::models::InternalIdentityClaims,

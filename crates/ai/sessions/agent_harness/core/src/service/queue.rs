@@ -1105,11 +1105,7 @@ where
         // manual initiator, or the confirmed background sponsor), not the
         // session owner, before accepting it into the queue.
         if let Err(error) = self
-            .admit_entry(
-                &session,
-                command.actor.as_ref(),
-                command.context.as_ref(),
-            )
+            .admit_entry(&session, command.actor.as_ref(), command.context.as_ref())
             .await
         {
             // Forwarding acknowledges bus acceptance before this worker runs.

@@ -1,5 +1,5 @@
 use crate::guarded_http::RefusedAddress;
-use crate::native::models::{RoxUserIdStr, McpServer, McpServerRecord};
+use crate::native::models::{McpServer, McpServerRecord, RoxUserIdStr};
 use rmcp::transport::auth::{AuthError, AuthorizationManager};
 use rmcp::transport::streamable_http_client::StreamableHttpClient;
 use std::sync::Arc;

@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::StatusCode;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::*;
 

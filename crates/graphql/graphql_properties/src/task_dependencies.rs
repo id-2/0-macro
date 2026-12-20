@@ -10,13 +10,13 @@ use async_graphql::{
 };
 use entity_access_core::ports::EntityAccessService;
 use futures::future::BoxFuture;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::model::ViewReceipt;
 use properties_core::task_dependency_state::{
     TaskDependencyState, TaskDependencyStateRepository, TaskDependencyStateService,
 };
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use rootcause::markers::{Cloneable, Dynamic};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{
     collections::{HashMap, HashSet},
     sync::{

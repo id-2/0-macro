@@ -517,9 +517,7 @@ where
 }
 
 /// Who the labels of a receipt's thread are read for.
-fn label_reader(
-    receipt: &EntityAccessReceipt<ViewAccessLevel>,
-) -> Option<&RoxUserIdStr<'static>> {
+fn label_reader(receipt: &EntityAccessReceipt<ViewAccessLevel>) -> Option<&RoxUserIdStr<'static>> {
     receipt.get_authenticated_user().ok()
 }
 

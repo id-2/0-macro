@@ -1,7 +1,7 @@
 use chrono::{DateTime, Duration, Utc};
+use model_owner::Owner;
 use rox_user_id::cowlike::CowLike as _;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_owner::Owner;
 use system_properties_core::model::StatusOption;
 use uuid::Uuid;
 

@@ -10,7 +10,7 @@ from livekit.agents.types import TimedString
 
 def make_transcriber(http_client=sentinel.http_client):
     with (
-        patch.object(transcriber.inference, "STT", return_value=sentinel.stt) as create_stt,
+        patch.object(transcriber.groq, "STT", return_value=sentinel.stt) as create_stt,
         patch.object(transcriber.Agent, "__init__", return_value=None) as init_agent,
     ):
         agent = transcriber.Transcriber(
@@ -84,15 +84,15 @@ def heard_speech_at(agent, at):
 
 
 class TranscriberConfigurationTest(unittest.TestCase):
-    def test_transcribes_with_assemblyai_detecting_the_language(self):
+    def test_transcribes_with_groq_detecting_the_language(self):
         _, create_stt, init_agent = make_transcriber()
 
         create_stt.assert_called_once()
-        args, kwargs = create_stt.call_args
-        self.assertEqual(args, ("assemblyai/assemblyai-stt-3-7-realtime-agent",))
+        _, kwargs = create_stt.call_args
+        self.assertEqual(kwargs["model"], transcriber.GROQ_STT_MODEL)
+        self.assertTrue(kwargs["detect_language"])
         # A language would turn off detection and code-switching.
         self.assertNotIn("language", kwargs)
-        self.assertEqual(kwargs["extra_kwargs"]["max_turn_silence"], 1000)
         init_agent.assert_called_once_with(
             instructions="Transcribe user speech.",
             stt=sentinel.stt,

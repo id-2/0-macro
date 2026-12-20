@@ -8,6 +8,15 @@ use axum::{
 };
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
+use notification_core::service::SqsNotificationIngress;
+use notification_outbound::queue::SqsQueue;
+use properties_core::PropertiesServiceImpl;
+use properties_inbound::axum_router::{PropertiesRouterState, router};
+use properties_outbound::{
+    notification_service::NotificationServiceImpl, permission_service::PermissionServiceImpl,
+    properties_pg_repo::PropertiesPgRepo,
+};
+use rootcause::Report;
 use rox_authorization_core::{
     models::{
         CredentialOrigin, InternalAuthConfig, RoxAuthorizationError, ValidatedCredential,
@@ -18,15 +27,6 @@ use rox_authorization_core::{
 };
 use rox_authorization_inbound::RoxAuthorizationState;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
-use notification_core::service::SqsNotificationIngress;
-use notification_outbound::queue::SqsQueue;
-use properties_core::PropertiesServiceImpl;
-use properties_inbound::axum_router::{PropertiesRouterState, router};
-use properties_outbound::{
-    notification_service::NotificationServiceImpl, permission_service::PermissionServiceImpl,
-    properties_pg_repo::PropertiesPgRepo,
-};
-use rootcause::Report;
 use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -276,13 +276,13 @@ async fn contact_properties_follow_crm_record_access(pool: PgPool) -> anyhow::Re
 async fn personal_property_values_require_definition_access(pool: PgPool) -> anyhow::Result<()> {
     use activity_core::property_visibility::ActivityPropertyVisibility;
     use entity_access_core::models::EntityType;
-    use rox_user_id::cowlike::CowLike;
-    use rox_user_id::user_id::RoxUserIdStr;
     use properties_core::model::{EditReceipt, EntityPropertyOptionUpdate, ViewReceipt};
     use properties_core::ports::{MockNotificationService, MockPermissionService};
     use properties_core::{PropertiesErr, PropertiesService};
     use properties_types::api::SetPropertyValue;
     use properties_types::service::property_value::PropertyValue;
+    use rox_user_id::cowlike::CowLike;
+    use rox_user_id::user_id::RoxUserIdStr;
 
     let team = Uuid::now_v7();
     for user in [OWNER, EDITOR] {

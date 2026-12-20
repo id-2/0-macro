@@ -14,8 +14,8 @@ use anyhow::{Context, Result};
 use bot_id::BotId;
 use bots_core::models::AgentMcpServer;
 use chrono::Utc;
-use rox_user_id::user_id::RoxUserIdStr;
 use routine_program::AgentStep;
+use rox_user_id::user_id::RoxUserIdStr;
 use trigger_context::{TriggerContext, TriggerOrigin};
 
 use super::{
@@ -175,11 +175,7 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         result
     }
 
-    async fn cancel(
-        &self,
-        owner: &RoxUserIdStr<'static>,
-        handle: &ExecutionHandle,
-    ) -> Result<()> {
+    async fn cancel(&self, owner: &RoxUserIdStr<'static>, handle: &ExecutionHandle) -> Result<()> {
         // Also stop partially prepared sessions; resource may still be None.
         let Some(bot_id) = handle.agent else {
             return Ok(());
@@ -243,7 +239,9 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
             payer: grant.payer_user_id.to_string(),
             terms_version: grant.terms_version,
             membership_generation: grant.membership_generation,
-            expires_at: handle.deadline.unwrap_or_else(|| Utc::now() + MAX_ACTION_TIME),
+            expires_at: handle
+                .deadline
+                .unwrap_or_else(|| Utc::now() + MAX_ACTION_TIME),
         };
         binder
             .runs

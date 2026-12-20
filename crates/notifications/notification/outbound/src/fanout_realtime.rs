@@ -5,8 +5,8 @@ mod test;
 
 use std::collections::HashSet;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 
 use notification_core::ports::RealtimeSender;

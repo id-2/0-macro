@@ -12,14 +12,14 @@ pub use public::PropertyPublicEvent;
 
 use activity_core::Actor;
 use chrono::{DateTime, Utc};
-use rox_event_broker_core::access::EventAccess;
-use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
-use rox_event_topics::RoxPropertiesTopic;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::property_change_source::PropertyChangeSource;
 use properties_types::service::property_option::PropertyOptionValue;
 use properties_types::service::property_value::PropertyValue;
 use properties_types::{DataType, EntityType, PropertyOwner};
+use rox_event_broker_core::access::EventAccess;
+use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
+use rox_event_topics::RoxPropertiesTopic;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -251,10 +251,10 @@ impl EventAccess for PropertyTopicEvent {
         rox_event_broker_core::access::Access<'_, Self::PublicPayload>,
         rox_event_broker_core::access::AccessError,
     > {
-        use rox_event_broker_core::access::{Access, Audience, EntityRef, PublicEvent, Stage};
         use public::{
             PublicEntityPropertiesCleared, PublicEntityPropertyUpdated, acting, public_entity_type,
         };
+        use rox_event_broker_core::access::{Access, Audience, EntityRef, PublicEvent, Stage};
         use std::borrow::Cow;
 
         const NO_ENTITY_AUDIENCE: &str = "a property on a calendar event or user has no entity accessor list; it stays internal until those families have an audience";

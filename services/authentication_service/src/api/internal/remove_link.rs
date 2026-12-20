@@ -10,8 +10,7 @@ use axum::{
 };
 use shared_types::response::{EmptyResponse, ErrorResponse};
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[cfg(test)]

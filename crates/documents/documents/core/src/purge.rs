@@ -5,9 +5,9 @@ use super::{
     events::{DocumentMacroEvent, DocumentPurgedMetadata},
     models::DocumentError,
 };
-use rox_event_broker_core::RoxEventBroker;
 use model_owner::Owner;
 use rootcause::{Report, prelude::*};
+use rox_event_broker_core::RoxEventBroker;
 use shared_entity_registry::{OwnedPurgeOutcome, PurgeOwnedEntity};
 use std::future::Future;
 

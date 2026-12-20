@@ -16,8 +16,8 @@ use github_pr_notification_types::{
     GithubPrNotificationCommon, GithubPrReview, GithubPrReviewState, GithubReviewRequested,
 };
 use github_pull_requests_core::ports::GithubPullRequestService;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::service::NotificationIngress;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::{
     models::{
@@ -433,20 +433,18 @@ impl<
 
         rox_ids
             .iter()
-            .filter_map(
-                |rox_id| match RoxUserIdStr::try_from(rox_id.clone()) {
-                    Ok(user_id) => Some(user_id),
-                    Err(error) => {
-                        tracing::warn!(
-                            error=?error,
-                            rox_id=%rox_id,
-                            github_user_id=%github_user_id,
-                            "GitHub user mapping is not a valid Macro user ID"
-                        );
-                        None
-                    }
-                },
-            )
+            .filter_map(|rox_id| match RoxUserIdStr::try_from(rox_id.clone()) {
+                Ok(user_id) => Some(user_id),
+                Err(error) => {
+                    tracing::warn!(
+                        error=?error,
+                        rox_id=%rox_id,
+                        github_user_id=%github_user_id,
+                        "GitHub user mapping is not a valid Macro user ID"
+                    );
+                    None
+                }
+            })
             .collect()
     }
 
@@ -478,19 +476,17 @@ impl<
         links
             .into_values()
             .flatten()
-            .filter_map(
-                |rox_id| match RoxUserIdStr::try_from(rox_id.clone()) {
-                    Ok(user_id) => Some(user_id),
-                    Err(error) => {
-                        tracing::warn!(
-                            error=?error,
-                            rox_id=%rox_id,
-                            "GitHub mention mapping is not a valid Macro user ID"
-                        );
-                        None
-                    }
-                },
-            )
+            .filter_map(|rox_id| match RoxUserIdStr::try_from(rox_id.clone()) {
+                Ok(user_id) => Some(user_id),
+                Err(error) => {
+                    tracing::warn!(
+                        error=?error,
+                        rox_id=%rox_id,
+                        "GitHub mention mapping is not a valid Macro user ID"
+                    );
+                    None
+                }
+            })
             .collect()
     }
 }

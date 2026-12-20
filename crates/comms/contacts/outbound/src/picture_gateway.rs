@@ -1,8 +1,8 @@
 use connection_gateway_client::ConnectionGatewayClient;
 use contacts_core::ports::UserPictureNotifier;
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 
 /// Connection-gateway message type clients listen for.

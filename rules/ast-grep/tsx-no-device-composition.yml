@@ -108,6 +108,7 @@ ignores:
   - apps/web/src/features/block-agent/ui/AgentModelSelector.tsx
   - apps/web/src/features/block-call/component/CallRecording/CallRecordingBody.tsx
   - apps/web/src/features/block-call/component/CallRecording/CallRecordingControls.tsx
+  - apps/web/src/features/block-call/component/CallRecording/CallRecordingSplitHeader.tsx
   - apps/web/src/features/block-call/component/CallRecording/CallRecordingTitle.tsx
   - apps/web/src/features/block-call/views/CallDetailMobileHeader.tsx
   - apps/web/src/features/block-call/views/CallDetailView.tsx

@@ -1,8 +1,8 @@
 //! Maps property lifecycle events to search-index actions and processes them.
 
-use rox_event_broker_core::RoxEvent as _;
 use opensearch_client::OpensearchClient;
 use properties_types::EntityType;
+use rox_event_broker_core::RoxEvent as _;
 use sqlx::PgPool;
 use {properties_core::events::PropertyMacroEvent, properties_core::events::PropertyTopicEvent};
 

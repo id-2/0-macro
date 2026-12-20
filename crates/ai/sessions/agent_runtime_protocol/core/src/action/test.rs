@@ -146,10 +146,7 @@ fn non_uuid_request_ids_are_not_action_ids() {
     // the control plane. (A foreign client's bare uuid is indistinguishable
     // from ours by design: only this side writes ToRuntime frames in
     // production, so uuid-shaped is treated as ours.)
-    let handshake = RequestId::Str(format!(
-        "agent_session:{}:0",
-        rox_uuid::generate_uuid_v7()
-    ));
+    let handshake = RequestId::Str(format!("agent_session:{}:0", rox_uuid::generate_uuid_v7()));
     assert_eq!(AgentActionId::from_request_id(&handshake), None);
     assert_eq!(
         AgentActionId::from_request_id(&RequestId::Number(7)),

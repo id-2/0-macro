@@ -1,6 +1,6 @@
 use {
-    rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEventCollection as _,
-    rox_event_broker_core::MessageParts, rox_event_broker_core::MessageWrapper,
+    rox_event_broker_core::EventBrokerError, rox_event_broker_core::MessageParts,
+    rox_event_broker_core::MessageWrapper, rox_event_broker_core::RoxEventCollection as _,
 };
 
 use super::DeclaredMacroEvent;

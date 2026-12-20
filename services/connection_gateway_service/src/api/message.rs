@@ -15,8 +15,7 @@ use connection_gateway_models::{
 use entity_kind::{Entity, EntityType};
 use futures::future::try_join_all;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 pub fn router<S>(state: AppState) -> Router<S>

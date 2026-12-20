@@ -26,12 +26,12 @@ use event_stream_core::ports::{
     GithubClaims, InstallationOwners, PreviewFlag, TeamDirectory, TeamRole,
 };
 use futures::future::join_all;
+use messages_core::events::MessageTopicEvent;
 use rox_event_broker_core::access::{
     AccessError as EventAccessError, Audience, MinAccessLevel, MinTeamRole, Stage,
 };
 use rox_event_broker_core::{Event, TopicEvent};
 use rox_user_id::user_id::RoxUserIdStr;
-use messages_core::events::MessageTopicEvent;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::sync::Arc;

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mark AS (\n                   INSERT INTO extension_audit_allow_marks (install_id, capability, hour)\n                   VALUES ($1, $2, $3)\n                   ON CONFLICT DO NOTHING\n                   RETURNING install_id\n               )\n               INSERT INTO extension_audit\n               (id, occurred_at, actor_id, profile_id, install_id, package_id, capability, decision_id, action,\n                decision, detail)\n               SELECT $4, $5, $6, $7, mark.install_id, $8, $2, $9, 'call', 'allow', '{}'::jsonb FROM mark\n               RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "be027286829e82ba2d16c19669995563c886400b389a7404f5a028e13e3bbf98"
+}

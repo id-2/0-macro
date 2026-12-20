@@ -19,13 +19,11 @@ use contacts_core::{
     service::picture_fanout::{UserPictureFanout, coalesce_users},
 };
 use kafka_util::{GroupName, KafkaEventConsumer};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
-use rox_user_id::user_id::RoxUserIdStr;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::{BorrowedMessage, Message as _};
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
@@ -75,10 +73,8 @@ fn commit_logged(consumer: &UserPictureKafkaConsumer, message: &BorrowedMessage<
     }
 }
 
-async fn fan_out_with_retries<R, N>(
-    fanout: &UserPictureFanout<R, N>,
-    user: &RoxUserIdStr<'static>,
-) where
+async fn fan_out_with_retries<R, N>(fanout: &UserPictureFanout<R, N>, user: &RoxUserIdStr<'static>)
+where
     R: ContactsPageRepository + ContactListReader,
     N: UserPictureNotifier,
 {

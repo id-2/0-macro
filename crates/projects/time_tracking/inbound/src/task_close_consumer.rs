@@ -12,15 +12,13 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use properties_core::events::{PropertyMacroEvent, PropertyTopicEvent};
 use properties_types::EntityType;
 use properties_types::service::property_value::PropertyValue;
 use rdkafka::consumer::CommitMode;
 use rootcause::Report;
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use system_properties_core::model::{StatusOption, SystemPropertyKey};
 use tracing::Instrument as _;
 

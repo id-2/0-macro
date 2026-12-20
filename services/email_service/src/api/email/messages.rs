@@ -57,9 +57,7 @@ async fn send_message_handler(
     Cached(MultiEmailLinkExtractor(accessible_inboxes, multi_marker)): Cached<
         MultiEmailLinkExtractor<EmailSvc, AuthorizationService>,
     >,
-    Cached(authorization): Cached<
-        RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
-    >,
+    Cached(authorization): Cached<RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>>,
     headers: HeaderMap,
     Json(body): Json<SendMessageRequest>,
 ) -> Result<Response, SendMessageRouteError> {

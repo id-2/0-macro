@@ -3,8 +3,7 @@
 use axum::{Json, extract::State};
 use shared_types::response::ErrorResponse;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use super::StripeOperationError;

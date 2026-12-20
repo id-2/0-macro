@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use agent_session_core::error::AgentSessionError;
 use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
-use rox_event_broker_core::RoxEventBroker;
 use model_owner::Owner;
+use rox_event_broker_core::RoxEventBroker;
 use {agent_session_core::model::AgentSession, agent_session_core::model::SessionSource};
 use {
     agent_session_core::ports::AgentSessionRepo,

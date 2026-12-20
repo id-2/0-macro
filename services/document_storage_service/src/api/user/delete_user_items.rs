@@ -6,8 +6,7 @@ use axum::{
 };
 use shared_types::response::{EmptyResponse, GenericErrorResponse};
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[derive(serde::Deserialize)]

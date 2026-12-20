@@ -1,9 +1,9 @@
 use super::*;
 use crate::test_support::fakes::FakeAvailability;
 use crate::{openbao::OpenBaoProvider, postgres::test::folder_fixture};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use passwords_core::ports::SecretProvider;
 use passwords_core::service::PasswordService;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::process::Command;
 
 mod benchmark;

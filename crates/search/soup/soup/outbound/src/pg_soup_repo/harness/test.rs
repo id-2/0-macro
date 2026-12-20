@@ -1,8 +1,8 @@
 use super::*;
 use entity_kind::Entity;
+use pagination_types::Identify;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use pagination_types::Identify;
 use sqlx::Postgres;
 
 #[sqlx::test(

@@ -12,15 +12,12 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use super::events::{DocumentSyncEditor, DocumentTopicEvent};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 
 // Display attribution only: teams cannot act. Prefer the initiating user when
 // known, otherwise represent an unattributed team creation as system activity.
-fn actor_from_owner(
-    owner: &Owner,
-    on_behalf_of: Option<&RoxUserIdStr<'static>>,
-) -> Actor<'static> {
+fn actor_from_owner(owner: &Owner, on_behalf_of: Option<&RoxUserIdStr<'static>>) -> Actor<'static> {
     match owner {
         Owner::User(user) => Actor::new_from_user(user.clone()),
         Owner::Bot(bot_id) => Actor::new_from_bot(*bot_id),

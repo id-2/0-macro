@@ -14,7 +14,7 @@
 
 use crate::guarded_http::McpHttp;
 use crate::native::models::{
-    GITHUB_MCP_SERVER_URL, RoxUserIdStr, McpServer, McpServerRecord, dial_with_bearer,
+    GITHUB_MCP_SERVER_URL, McpServer, McpServerRecord, RoxUserIdStr, dial_with_bearer,
 };
 use crate::native::ports::McpServerStore;
 use crate::native::source::is_github;
@@ -286,11 +286,7 @@ where
     /// Unlink the account, then forget the toggle so a later link starts
     /// enabled under GitHub's own name.
     #[tracing::instrument(skip(self, user), err)]
-    async fn remove(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn remove(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         Self::github_key(key)?;
         self.link.unlink(user).await?;
         if let Some(row) = self.toggle(user).await? {
@@ -304,11 +300,7 @@ where
 
     /// Closing is removing: unlinking already fails when GitHub's unlink does,
     /// so nothing stays linked behind a success.
-    async fn close(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn close(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         self.remove(user, key).await
     }
 }

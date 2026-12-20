@@ -30,10 +30,7 @@ struct FakeWaker {
 }
 
 impl AgentWaker for FakeWaker {
-    async fn wake_agent(
-        &self,
-        agent: &RoxUserIdStr<'static>,
-    ) -> Result<AgentWake, ComputerError> {
+    async fn wake_agent(&self, agent: &RoxUserIdStr<'static>) -> Result<AgentWake, ComputerError> {
         {
             let mut failures = self.failures.lock().unwrap();
             if *failures > 0 {

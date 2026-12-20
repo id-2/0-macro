@@ -34,8 +34,10 @@ use uuid::Uuid;
 use super::context::ApiContext;
 use crate::service::webauthn::{self, AssertionInput, WebAuthnConfig, WebAuthnError};
 use crate::service::{
-    owner_capacity, owner_change::{Change, ChangeError},
-    owner_directory, owner_membership, owner_policy, owner_services,
+    owner_admins, owner_allocations, owner_capacity,
+    owner_change::{Change, ChangeError},
+    owner_directory, owner_membership, owner_policy, owner_services, owner_supply,
+    owner_team_limits,
 };
 
 pub(super) const CSRF: &str = "x-rox-owner-csrf";
@@ -47,6 +49,8 @@ struct OwnerState {
     db: PgPool,
     jwt: JwtValidationArgs,
     owner: Option<Uuid>,
+    owner_emails: Vec<String>,
+    check_db_admins: bool,
     passkey_sha256: Option<[u8; 32]>,
     webauthn: WebAuthnConfig,
     anonymous_audit_slots: Mutex<[Instant; ANONYMOUS_AUDIT_LIMIT]>,
@@ -58,16 +62,30 @@ fn configured_owner(value: Option<&str>) -> Option<Uuid> {
         .filter(|id| !id.is_nil())
 }
 
+fn parse_owner_emails(raw: Option<&str>) -> Vec<String> {
+    raw.unwrap_or("")
+        .split(',')
+        .filter_map(owner_admins::normalize_admin_email)
+        .collect()
+}
+
 impl OwnerState {
     fn from_env(db: PgPool, jwt: JwtValidationArgs, webauthn: WebAuthnConfig) -> Self {
         let setting = |key| rox_env_var::optional_read_env_var(key).ok().flatten();
-        Self::new(
+        let mut state = Self::new(
             db,
             jwt,
             setting("ROX_OWNER_ACCOUNT_ID").as_deref(),
             setting("ROX_OWNER_PASSKEY_SHA256").as_deref(),
             webauthn,
-        )
+        );
+        let emails_raw = setting("ROX_OWNER_EMAILS");
+        state.owner_emails = match emails_raw.as_deref() {
+            Some(v) => parse_owner_emails(Some(v)),
+            None => vec![owner_admins::DEFAULT_BOOTSTRAP_OWNER_EMAIL.to_owned()],
+        };
+        state.check_db_admins = true;
+        state
     }
 
     fn new(
@@ -82,6 +100,8 @@ impl OwnerState {
             db,
             jwt,
             owner: configured_owner(owner),
+            owner_emails: Vec::new(),
+            check_db_admins: false,
             // Unpadded base64url of SHA-256 over the exact stored public_key_cose
             // bytes. Only deployment configuration can authorize a command key.
             passkey_sha256: passkey.and_then(|value| {
@@ -344,13 +364,15 @@ impl DirectSession {
         mac
     }
 
-    fn protect(
+    fn protect_origin(
         &self,
         state: &OwnerState,
         endpoint: Endpoint,
         headers: &HeaderMap,
-    ) -> Result<(), Failure> {
-        let owner = state.owner.ok_or(Failure::Forbidden)?;
+    ) -> Result<Option<Vec<u8>>, Failure> {
+        if state.owner.is_none() && state.owner_emails.is_empty() && !state.check_db_admins {
+            return Err(Failure::Forbidden);
+        }
         let protected = matches!(
             endpoint,
             Endpoint::Read | Endpoint::Preview | Endpoint::Execute
@@ -373,8 +395,15 @@ impl DirectSession {
             let bytes = URL_SAFE_NO_PAD
                 .decode(token.as_bytes())
                 .map_err(|_| Failure::Forbidden)?;
+            return Ok(Some(bytes));
+        }
+        Ok(None)
+    }
+
+    fn verify_csrf(&self, owner: Uuid, csrf_bytes: Option<&[u8]>) -> Result<(), Failure> {
+        if let Some(bytes) = csrf_bytes {
             self.csrf(owner)
-                .verify_slice(&bytes)
+                .verify_slice(bytes)
                 .map_err(|_| Failure::Forbidden)?;
         }
         Ok(())
@@ -432,6 +461,10 @@ impl AuditFilter {
                         | "policy"
                         | "services"
                         | "capacity"
+                        | "supply"
+                        | "allocations"
+                        | "team_limits"
+                        | "admins"
                 )
             )
         {
@@ -492,6 +525,10 @@ enum Domain {
     Policy,
     Services,
     Capacity,
+    Supply,
+    Allocations,
+    TeamLimits,
+    Admins,
 }
 
 impl Domain {
@@ -502,6 +539,10 @@ impl Domain {
             Self::Policy => "policy",
             Self::Services => "services",
             Self::Capacity => "capacity",
+            Self::Supply => "supply",
+            Self::Allocations => "allocations",
+            Self::TeamLimits => "team_limits",
+            Self::Admins => "admins",
         }
     }
 
@@ -512,6 +553,10 @@ impl Domain {
             Self::Policy => owner_policy::read(conn, query).await,
             Self::Services => owner_services::read(conn, query).await,
             Self::Capacity => owner_capacity::read(conn, query).await,
+            Self::Supply => owner_supply::read(conn, query).await,
+            Self::Allocations => owner_allocations::read(conn, query).await,
+            Self::TeamLimits => owner_team_limits::read(conn, query).await,
+            Self::Admins => owner_admins::read(conn, query).await,
         }
     }
 
@@ -537,6 +582,22 @@ impl Domain {
                 let (change, action) = owner_services::prepare(conn, input).await?;
                 (change, Prepared::Services(action))
             }
+            Self::Supply => {
+                let (change, action) = owner_supply::prepare(conn, input).await?;
+                (change, Prepared::Supply(action))
+            }
+            Self::Allocations => {
+                let (change, action) = owner_allocations::prepare(conn, input).await?;
+                (change, Prepared::Allocations(action))
+            }
+            Self::TeamLimits => {
+                let (change, action) = owner_team_limits::prepare(conn, input).await?;
+                (change, Prepared::TeamLimits(action))
+            }
+            Self::Admins => {
+                let (change, action) = owner_admins::prepare(conn, input).await?;
+                (change, Prepared::Admins(action))
+            }
             Self::Capacity => {
                 return Err(ChangeError::Invalid);
             }
@@ -551,6 +612,10 @@ enum Prepared {
     Membership(owner_membership::Prepared),
     Policy(owner_policy::Prepared),
     Services(owner_services::Prepared),
+    Supply(owner_supply::Prepared),
+    Allocations(owner_allocations::Prepared),
+    TeamLimits(owner_team_limits::Prepared),
+    Admins(owner_admins::Prepared),
 }
 
 impl Prepared {
@@ -565,6 +630,10 @@ impl Prepared {
             Self::Membership(action) => action.apply(conn, owner, command_id).await,
             Self::Policy(action) => action.apply(conn, owner, command_id).await,
             Self::Services(action) => action.apply(conn, owner, command_id).await,
+            Self::Supply(action) => action.apply(conn, owner, command_id).await,
+            Self::Allocations(action) => action.apply(conn, owner, command_id).await,
+            Self::TeamLimits(action) => action.apply(conn, owner, command_id).await,
+            Self::Admins(action) => action.apply(conn, owner, command_id).await,
         }
     }
 }
@@ -869,6 +938,78 @@ async fn audited_attribution(
     response
 }
 
+async fn is_admitted_owner(
+    conn: &mut PgConnection,
+    state: &OwnerState,
+    actor_id: Uuid,
+) -> Result<bool, Failure> {
+    if Some(actor_id) == state.owner {
+        return Ok(true);
+    }
+    if state.owner_emails.is_empty() && !state.check_db_admins {
+        return Ok(false);
+    }
+    let rows = sqlx::query(
+        r#"SELECT lower(COALESCE(u.email, '')) AS email,
+                  lower(COALESCE(h.normalized, '')) AS handle
+           FROM account_user_links l
+           JOIN rox_user u ON u.id = l.rox_user_id
+           LEFT JOIN handles h ON h.account_id = l.account_id AND h.state = 'active'
+           WHERE l.account_id = $1"#,
+    )
+    .bind(actor_id)
+    .fetch_all(&mut *conn)
+    .await?;
+
+    let mut emails: Vec<String> = Vec::new();
+    for row in rows {
+        use sqlx::Row;
+        let email: String = row.try_get("email")?;
+        if !email.is_empty() && !emails.contains(&email) {
+            emails.push(email);
+        }
+        let handle: String = row.try_get("handle")?;
+        if !handle.is_empty() {
+            let rox_email = format!("{handle}@rox.one");
+            if !emails.contains(&rox_email) {
+                emails.push(rox_email);
+            }
+        }
+    }
+
+    if emails.iter().any(|e| state.owner_emails.contains(e)) {
+        return Ok(true);
+    }
+
+    if state.check_db_admins {
+        let table_exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = 'public' AND table_name = 'owner_platform_admins'
+            )",
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        if table_exists {
+            let admitted: bool = sqlx::query_scalar(
+                "SELECT EXISTS(
+                    SELECT 1 FROM owner_platform_admins
+                    WHERE revoked_at IS NULL
+                      AND (account_id = $1 OR lower(email) = ANY($2))
+                )",
+            )
+            .bind(actor_id)
+            .bind(&emails)
+            .fetch_one(&mut *conn)
+            .await?;
+            if admitted {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 async fn transact(
     state: &OwnerState,
     endpoint: Endpoint,
@@ -883,9 +1024,9 @@ async fn transact(
         }
     };
     // Never wait for the browser's request body with an account or journal locked.
-    let op = match auth.protect(state, endpoint, &parts.headers) {
-        Err(error) => Err(error),
-        Ok(()) => Operation::parse(endpoint, parts, body).await,
+    let (csrf_bytes, op) = match auth.protect_origin(state, endpoint, &parts.headers) {
+        Err(error) => (None, Err(error)),
+        Ok(csrf) => (csrf, Operation::parse(endpoint, parts, body).await),
     };
     let policy = matches!(
         &op,
@@ -897,9 +1038,12 @@ async fn transact(
         // Waiting inside REPEATABLE READ would freeze a pre-lock snapshot.
         // Never return a session lock to the pool, even on cancellation.
         conn.close_on_drop();
-        sqlx::query!("SELECT 1 AS locked FROM pg_advisory_lock($1)", AUDIT_JOURNAL_LOCK)
-            .fetch_one(&mut *conn)
-            .await?;
+        sqlx::query!(
+            "SELECT 1 AS locked FROM pg_advisory_lock($1)",
+            AUDIT_JOURNAL_LOCK
+        )
+        .fetch_one(&mut *conn)
+        .await?;
     }
     let mut tx = conn.begin().await?;
     if policy {
@@ -912,10 +1056,16 @@ async fn transact(
     let actor = auth.lock_account(&mut tx).await?;
     let mut event = Event::new(endpoint, actor, op.as_ref().ok());
     event.record(&mut tx, "attempt", "started").await?;
-    let result = match actor {
-        Some(id) if Some(id) == state.owner => {
+    let admitted = match actor {
+        Some(id) => is_admitted_owner(&mut tx, state, id).await?,
+        None => false,
+    };
+    let result = match (actor, admitted) {
+        (Some(id), true) => {
             if auth.expires_at <= Utc::now().timestamp() {
                 Err(Failure::Unauthorized)
+            } else if let Err(error) = auth.verify_csrf(id, csrf_bytes.as_deref()) {
+                Err(error)
             } else {
                 match op {
                     Err(error) => Err(error),
@@ -980,19 +1130,19 @@ async fn read_events(
     export: bool,
 ) -> Result<Value, Failure> {
     // Use an allowlist: adding an internal column later must not export it.
-    let events = sqlx::query_scalar!(
+    let events: Vec<Value> = sqlx::query_scalar(
         r#"SELECT jsonb_build_object(
         'event_id',event_id,'request_id',request_id,'occurred_at',occurred_at,
         'phase',phase,'operation',operation,'action',action,'command_id',command_id,
         'scope',scope,'reason',reason,'outcome',outcome,'replay_of',replay_of)
-        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity') THEN '{}'::jsonb
+        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity','supply','allocations','team_limits','admins') THEN '{}'::jsonb
            ELSE jsonb_build_object('before',before_value,'after',after_value) END
         || CASE WHEN $2 THEN '{}'::jsonb ELSE jsonb_build_object(
-            'actor_account_id',actor_account_id,'target_id',target_id) END AS "event!"
+            'actor_account_id',actor_account_id,'target_id',target_id) END AS event
         FROM owner_audit_events WHERE event_id=ANY($1) ORDER BY event_id DESC"#,
-        ids,
-        export,
     )
+    .bind(ids)
+    .bind(export)
     .fetch_all(conn)
     .await?;
     Ok(json!({"events":events,"next_before":next}))
@@ -1091,15 +1241,29 @@ async fn preview(
     {
         return Err(Failure::Conflict);
     }
-    let credentials = sqlx::query_scalar!(
-        "SELECT credential_id FROM webauthn_credentials
-         WHERE account_id=$1 AND revoked_at IS NULL AND sha256(public_key_cose)=$2
-         FOR SHARE",
-        owner,
-        state.command_key()?.as_slice(),
-    )
-    .fetch_all(&mut *conn)
-    .await?;
+    let credentials: Vec<Vec<u8>> = if Some(owner) == state.owner && state.passkey_sha256.is_some()
+    {
+        sqlx::query_scalar(
+            "SELECT credential_id FROM webauthn_credentials
+             WHERE account_id=$1 AND revoked_at IS NULL AND sha256(public_key_cose)=$2
+             FOR SHARE",
+        )
+        .bind(owner)
+        .bind(state.command_key()?.as_slice())
+        .fetch_all(&mut *conn)
+        .await?
+    } else if state.check_db_admins {
+        sqlx::query_scalar(
+            "SELECT credential_id FROM webauthn_credentials
+             WHERE account_id=$1 AND revoked_at IS NULL
+             FOR SHARE",
+        )
+        .bind(owner)
+        .fetch_all(&mut *conn)
+        .await?
+    } else {
+        return Err(Failure::Forbidden);
+    };
     if credentials.is_empty() {
         return Err(Failure::Forbidden);
     }
@@ -1160,11 +1324,30 @@ async fn execute(
     event: &mut Event,
 ) -> Result<Value, Failure> {
     let assertion = &proof.assertion;
+    let expected_key: [u8; 32] = if Some(owner) == state.owner && state.passkey_sha256.is_some() {
+        *state.command_key()?
+    } else if state.check_db_admins {
+        let cred_bytes = URL_SAFE_NO_PAD
+            .decode(assertion.credential_id.as_bytes())
+            .map_err(|_| Failure::Forbidden)?;
+        let digest: Vec<u8> = sqlx::query_scalar(
+            "SELECT sha256(public_key_cose) FROM webauthn_credentials
+             WHERE account_id=$1 AND credential_id=$2 AND revoked_at IS NULL",
+        )
+        .bind(owner)
+        .bind(cred_bytes.as_slice())
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(Failure::Forbidden)?;
+        digest.try_into().map_err(|_| Failure::Forbidden)?
+    } else {
+        return Err(Failure::Forbidden);
+    };
     let credential = webauthn::lock_owner_credential_in_tx(
         conn,
         owner,
         &assertion.credential_id,
-        state.command_key()?,
+        &expected_key,
     )
     .await?;
     let command = &proof.command;

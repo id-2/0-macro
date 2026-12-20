@@ -466,8 +466,7 @@ mod tests {
     #[test]
     fn local_e2e_database_url_accepts_localhost_compose_db() {
         validate_local_e2e_database_url("postgres://user:password@localhost:5432/roxdb").unwrap();
-        validate_local_e2e_database_url("postgres://user:password@localhost:31000/roxdb")
-            .unwrap();
+        validate_local_e2e_database_url("postgres://user:password@localhost:31000/roxdb").unwrap();
         validate_local_e2e_database_url("postgres://user:password@127.0.0.1:5432/roxdb").unwrap();
         validate_local_e2e_database_url("postgres://user:password@postgres:5432/roxdb").unwrap();
     }

@@ -6,9 +6,9 @@ use chrono::{TimeZone, Utc};
 use entity_access_core::ports::NoOpEntityAccessService;
 use entity_kind::Entity;
 use http_body_util::BodyExt;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tower::ServiceExt;
 use {
     rox_authorization_core::models::InternalIdentityClaims,
@@ -40,10 +40,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)
@@ -155,9 +153,7 @@ fn build_router(service: FakeFavoritesService) -> axum::Router {
     favorites_router(FavoritesRouterState::new(
         Arc::new(service),
         Arc::new(NoOpEntityAccessService),
-        rox_authorization_inbound::RoxAuthorizationState::new(Arc::new(
-            FakeAuthorizationService,
-        )),
+        rox_authorization_inbound::RoxAuthorizationState::new(Arc::new(FakeAuthorizationService)),
     ))
 }
 

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_shared_data (profile_id, package_id, key, value) VALUES ($1, 'rox.team-tasks', 'k', '\"v1\"')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "37394a60bba31ec60f3cb7b9bbf2efb217e90791b9fcbdec428388a8df3241f6"
+}

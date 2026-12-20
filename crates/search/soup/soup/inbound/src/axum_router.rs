@@ -30,7 +30,6 @@ use item_filters::{
         properties::{PropertiesLiteral, PropertyEntityType},
     },
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
 use non_empty::IsEmpty;
 use pagination_types::{
@@ -39,6 +38,7 @@ use pagination_types::{
 };
 use recursion::CollapsibleExt;
 use rootcause::{Report, report};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use soup_core::{
     models::{
@@ -66,8 +66,7 @@ use {
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Opaque continuation accepted by the grouped Soup endpoint.

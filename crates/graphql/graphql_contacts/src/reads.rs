@@ -7,8 +7,8 @@ use contacts_core::{
     },
     ports::{ContactDirectory, PeopleNamingService},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{future::Future, pin::Pin, sync::Arc};
 
 type ReadFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, Report>> + Send + 'a>>;

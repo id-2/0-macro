@@ -216,10 +216,7 @@ pub const QUEUES: &[Queue] = &[
         // Consumed by email_service's nightly CRM-cleanup workers; without the
         // queue existing in LocalStack they tight-loop on receive errors.
         name: rox_queues::EmailCrmCleanupQueue::LOCAL,
-        bindings: &[(
-            rox_queues::EmailCrmCleanupQueue::OVERRIDE_ENV_VAR_NAME,
-            Url,
-        )],
+        bindings: &[(rox_queues::EmailCrmCleanupQueue::OVERRIDE_ENV_VAR_NAME, Url)],
     },
     Queue {
         // Consumed by email_service's CRM population workers.
@@ -281,10 +278,7 @@ pub const QUEUES: &[Queue] = &[
         // Consumed by email_service's link-maintenance consumers; the refresh
         // handler sends its periodic work here.
         name: rox_queues::LinkMaintenanceQueue::LOCAL,
-        bindings: &[(
-            rox_queues::LinkMaintenanceQueue::OVERRIDE_ENV_VAR_NAME,
-            Url,
-        )],
+        bindings: &[(rox_queues::LinkMaintenanceQueue::OVERRIDE_ENV_VAR_NAME, Url)],
     },
     Queue {
         name: rox_queues::SearchEventQueue::LOCAL,

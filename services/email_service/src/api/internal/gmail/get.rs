@@ -7,8 +7,7 @@ use email_types::email::service::backfill::BackfillJob;
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 /// The response returned from the get backfill job endpoint

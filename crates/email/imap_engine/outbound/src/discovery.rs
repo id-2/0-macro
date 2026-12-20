@@ -11,11 +11,11 @@ use imap_engine_core::{
     discovery::{self, DiscoveryProvider},
     models::{Discovery, Endpoint, Error, TlsMode},
 };
+use reqwest::{Client, Url, redirect};
 use rox_user_id::{
     cowlike::ArcCowStr,
     email::{Email, ReadEmailParts},
 };
-use reqwest::{Client, Url, redirect};
 use service_urls::ThunderbirdAutoconfigUrl;
 use std::{sync::OnceLock, time::Duration};
 use tokio::time::timeout;

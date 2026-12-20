@@ -76,10 +76,7 @@ fn oversized_recipient_addresses_are_dropped_and_the_rest_kept() {
 
 #[test]
 fn an_address_exactly_at_the_column_width_is_kept() {
-    let at_limit = format!(
-        "{}@rox.one",
-        "a".repeat(column_limits::EMAIL_ADDRESS - 10)
-    );
+    let at_limit = format!("{}@rox.one", "a".repeat(column_limits::EMAIL_ADDRESS - 10));
     assert_eq!(at_limit.chars().count(), column_limits::EMAIL_ADDRESS);
 
     let message = message_with(None, vec![contact(&at_limit, None)]);

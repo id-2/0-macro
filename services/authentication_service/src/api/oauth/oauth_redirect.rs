@@ -17,9 +17,9 @@ use axum::{
     http::{HeaderValue, StatusCode},
     response::{IntoResponse, Response},
 };
-use rox_auth::middleware::decode_jwt::decode_macro_access_token_allow_expired;
 use maud::{DOCTYPE, Markup, html};
 use reqwest::{Url, header::CONTENT_TYPE};
+use rox_auth::middleware::decode_jwt::decode_macro_access_token_allow_expired;
 use serde::Deserialize;
 use serde_utils::JsonEncoded;
 use shared_types::response::ErrorResponse;

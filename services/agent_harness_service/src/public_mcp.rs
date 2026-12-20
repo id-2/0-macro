@@ -1,8 +1,8 @@
 //! Public workspace MCP and OAuth, hosted on the harness's public listener.
 mod agent_keys;
 mod analytics;
-mod rox_api_tokens;
 mod markdown_images;
+mod rox_api_tokens;
 #[cfg(test)]
 mod test;
 mod tool_response;
@@ -12,7 +12,6 @@ use crate::config::Config;
 use analytics::McpAnalytics;
 use analytics_client::{AnalyticsClient, AnalyticsClientConfig, PostHogConfig};
 use anyhow::Context;
-use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use mcp_auth_proxy::{
     domain::{
         redirect_uri::RedirectUriPolicy,
@@ -30,6 +29,7 @@ use mcp_auth_proxy::{
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
 };
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use secretsmanager_client::LocalOrRemoteSecret;
 use std::sync::Arc;
 use tool_service::{AuthenticatedToolService, CodeModeSurface};
@@ -157,10 +157,8 @@ pub async fn router(
         axum::routing::get(move || async move { openai_domain_verification_token }),
     )
     .layer(
-        rox_tower_layers::RoxRequestIdAndTracingLayer::new(std::time::Duration::from_millis(
-            200,
-        ))
-        .into_inner(),
+        rox_tower_layers::RoxRequestIdAndTracingLayer::new(std::time::Duration::from_millis(200))
+            .into_inner(),
     ))
 }
 

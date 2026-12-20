@@ -5,9 +5,9 @@
 
 use axum::body::Body;
 use axum::http::Request;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use opensearch_client::date_format::EpochMillis;
 use opensearch_client::upsert::email::UpsertEmailArgs;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use search_service_core::adapters::test_support::{
     InternalSearchAuthorization, UnusedCrmSearch, internal_search_authorization,
 };

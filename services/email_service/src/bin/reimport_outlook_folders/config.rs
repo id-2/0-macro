@@ -1,6 +1,6 @@
 use email_core::mailbox::reimport::ReimportMode;
-use rox_env_var::{env_vars, maybe_env_vars};
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_env_var::{env_vars, maybe_env_vars};
 use uuid::Uuid;
 
 #[cfg(test)]

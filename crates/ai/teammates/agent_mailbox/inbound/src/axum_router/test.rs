@@ -90,10 +90,7 @@ fn sent() -> SendOutcome {
 }
 
 impl AgentMailboxUseCases for Recording {
-    async fn address(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<MailboxAddress, AgentMailboxError> {
+    async fn address(&self, agent: &RoxUserIdStr<'_>) -> Result<MailboxAddress, AgentMailboxError> {
         self.record(format!("address {agent}"));
         Ok(address())
     }
@@ -298,13 +295,10 @@ impl RoxAuthorizationService for FakeAuthorization {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         let context = self.authorize(jwt).await?;
-        let mut credential =
-            rox_authorization_core::models::ValidatedCredential::session(context);
+        let mut credential = rox_authorization_core::models::ValidatedCredential::session(context);
         credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
         Ok(credential)
     }

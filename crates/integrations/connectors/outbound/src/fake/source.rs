@@ -11,7 +11,6 @@ use connectors_core::ports::{
     SourceKind, SourceRefusal,
 };
 use connectors_core::resolve;
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::McpServer;
 use rmcp::ServiceExt as _;
 use rmcp::model::{
@@ -19,6 +18,7 @@ use rmcp::model::{
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 

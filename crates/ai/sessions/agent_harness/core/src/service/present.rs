@@ -320,11 +320,7 @@ where
 
     /// Whether `segments` would show differently from what `message_id`
     /// last showed.
-    fn shows_differently(
-        &self,
-        message_id: rox_uuid::Uuid,
-        segments: &[ProjectedSegment],
-    ) -> bool {
+    fn shows_differently(&self, message_id: rox_uuid::Uuid, segments: &[ProjectedSegment]) -> bool {
         self.presented_shapes
             .get(&message_id)
             .is_none_or(|shown| *shown != shape(segments))

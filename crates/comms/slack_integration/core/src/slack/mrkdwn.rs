@@ -5,8 +5,8 @@
 
 use std::collections::BTreeMap;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use mention_utils::serialize::ExternalLink;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::models::{ConversationId, SlackUserId};
 

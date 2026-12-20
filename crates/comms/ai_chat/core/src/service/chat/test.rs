@@ -6,8 +6,8 @@ use ai_toolset::{
 use attachment::FormattedParts;
 use chat_message::{AssistantMessagePart, ChatMessageContent};
 use entity_access_management_core::models::EntityAccessManagementError;
-use rox_event_broker_core::{EventBrokerError, RoxEvent};
 use model_owner::Owner;
+use rox_event_broker_core::{EventBrokerError, RoxEvent};
 use shared_types::chat::Chat;
 
 use super::*;

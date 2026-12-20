@@ -9,8 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tracing::Instrument;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(90);

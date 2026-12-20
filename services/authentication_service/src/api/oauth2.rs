@@ -275,25 +275,23 @@ async fn verify_pending_link_owner(
     ctx: &ApiContext,
     state: &AccountLinkState,
 ) -> Result<(), Response> {
-    let owner = rox_db_client::in_progress_user_link::get_rox_user_id_by_link_id(
-        &ctx.db,
-        &state.link_id,
-    )
-    .await
-    .map_err(|error| {
-        if matches!(
-            error.downcast_ref::<sqlx::Error>(),
-            Some(sqlx::Error::RowNotFound)
-        ) {
-            tracing::warn!(link_id = %state.link_id, "pending account link not found");
-            lapsed_link_response(state).unwrap_or_else(|| {
-                error_response(StatusCode::NOT_FOUND, "pending account link not found")
-            })
-        } else {
-            tracing::error!(error=?error, "unable to load pending account link");
-            pending_link_unavailable_response(state)
-        }
-    })?;
+    let owner =
+        rox_db_client::in_progress_user_link::get_rox_user_id_by_link_id(&ctx.db, &state.link_id)
+            .await
+            .map_err(|error| {
+                if matches!(
+                    error.downcast_ref::<sqlx::Error>(),
+                    Some(sqlx::Error::RowNotFound)
+                ) {
+                    tracing::warn!(link_id = %state.link_id, "pending account link not found");
+                    lapsed_link_response(state).unwrap_or_else(|| {
+                        error_response(StatusCode::NOT_FOUND, "pending account link not found")
+                    })
+                } else {
+                    tracing::error!(error=?error, "unable to load pending account link");
+                    pending_link_unavailable_response(state)
+                }
+            })?;
 
     if owner != state.fusion_user_id {
         tracing::error!(

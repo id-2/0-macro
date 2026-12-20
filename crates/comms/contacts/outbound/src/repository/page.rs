@@ -4,8 +4,8 @@ use contacts_core::{
     models::page::{ContactCursor, ContactIdEntry, ContactIdPage, ContactPageSize},
     ports::ContactsPageRepository,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 impl ContactsPageRepository for DbContactsRepository {
     #[tracing::instrument(name = "contacts.lookup.read", skip_all, fields(count = lookup.ids().len() as i64), err)]

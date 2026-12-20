@@ -32,13 +32,11 @@ use crate::topics::DeclaredMacroEvent;
 use anyhow::Context as _;
 use event_stream_core::topics::FAMILY_INGESTED_TOPICS;
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use rdkafka::TopicPartitionList;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::{BorrowedMessage, Message};
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use std::collections::HashMap;
 use std::future::Future;
 use std::time::Duration;

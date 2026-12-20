@@ -434,7 +434,11 @@ async fn invitation_rechecks_team_and_never_moves_an_existing_member(db: PgPool)
         .fetch_all(&mut *tx)
         .await
         .unwrap();
-        assert_eq!(events.len(), 1, "only an accepted invitation adds a join event");
+        assert_eq!(
+            events.len(),
+            1,
+            "only an accepted invitation adds a join event"
+        );
         let event = &events[0]["metadata"];
         assert_eq!(event["member_id"], "macro|one@example.org");
         assert_eq!(event["teammate_ids"], json!(["macro|owner@example.org"]));

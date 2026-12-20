@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use uuid::Uuid;
 
 use super::{
@@ -41,10 +41,7 @@ impl OperatorNameSource for FakeNames {
         Ok(self.inboxes.clone())
     }
 
-    async fn own_organizers(
-        &self,
-        _: &RoxUserId<Lowercase<'_>>,
-    ) -> Result<OwnOrganizers, Report> {
+    async fn own_organizers(&self, _: &RoxUserId<Lowercase<'_>>) -> Result<OwnOrganizers, Report> {
         self.read("own organizers".to_string());
         Ok(self.own_organizers.clone())
     }

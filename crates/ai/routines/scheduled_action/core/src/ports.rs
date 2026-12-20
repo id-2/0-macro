@@ -21,10 +21,10 @@ use entity_access_core::models::{
     EditAccessLevel, EntityAccessReceipt, OwnerAccessLevel, RequiredPermission, ViewAccessLevel,
 };
 use entity_kind::EntityAppearance;
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use model_owner::{CreationPrincipal, Owner};
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use shared_entity_registry::OwnedPurgeOutcome;
 use std::collections::HashMap;
 use tokio::sync::mpsc::{Receiver, Sender};
@@ -78,10 +78,7 @@ impl KnobEntities for NoKnobEntities {
 
 /// Whether a person is a Macro user, for entity knobs that name a person.
 pub trait KnownPeople: Send + Sync + 'static {
-    fn exists(
-        &self,
-        user: &RoxUserIdStr<'_>,
-    ) -> impl Future<Output = Result<bool, Report>> + Send;
+    fn exists(&self, user: &RoxUserIdStr<'_>) -> impl Future<Output = Result<bool, Report>> + Send;
 }
 
 /// Whether an item its owner can open is still one an entity knob can use:
@@ -533,10 +530,7 @@ pub struct SuggestionOrigin {
 /// The plan whose [`RoutineLimit`] applies to a routine owner.
 pub trait RoutinePlans: Send + Sync + 'static {
     /// `owner`'s plan. Enterprise teams count as Max.
-    fn plan(
-        &self,
-        owner: &RoxUserIdStr<'static>,
-    ) -> impl Future<Output = Result<PlanTier>> + Send;
+    fn plan(&self, owner: &RoxUserIdStr<'static>) -> impl Future<Output = Result<PlanTier>> + Send;
 }
 
 /// The inboxes (email link ids) an owner receives mail in: their own and those

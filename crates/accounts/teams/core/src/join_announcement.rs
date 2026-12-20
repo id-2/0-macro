@@ -10,10 +10,10 @@ mod test;
 use std::collections::HashSet;
 
 use entity_kind::EntityType;
-use rox_user_id::{cowlike::CowLike, email::EmailStr, user_id::RoxUserIdStr};
 use model_notifications::ColleagueJoinedMacro;
 use notification_core::{models::SendNotificationRequestBuilder, service::NotificationIngress};
 use rootcause::Report;
+use rox_user_id::{cowlike::CowLike, email::EmailStr, user_id::RoxUserIdStr};
 use uuid::Uuid;
 
 const MAX_UNSENT_CLAIMS_PER_CRASH: usize = 50;

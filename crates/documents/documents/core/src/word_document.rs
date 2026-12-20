@@ -17,8 +17,8 @@ use super::{
 };
 use anyhow::Context;
 use entity_access_core::models::{EditAccessLevel, EntityAccessReceipt, ViewAccessLevel};
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 
 /// Most operations one edit may apply.

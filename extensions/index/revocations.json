@@ -1,9 +1,9 @@
 {
   "catalogId": "rox",
   "entries": [],
-  "expiresAt": "2026-12-23T00:50:29Z",
-  "generatedAt": "2026-12-16T00:50:29Z",
+  "expiresAt": "2027-06-14T01:00:00Z",
+  "generatedAt": "2026-12-16T01:00:00Z",
   "schemaVersion": 1,
-  "sequence": 1,
-  "trustDomain": "test"
+  "sequence": 2,
+  "trustDomain": "production"
 }

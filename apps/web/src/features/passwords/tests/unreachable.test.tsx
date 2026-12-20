@@ -16,7 +16,7 @@ setInterfaceLanguage('en');
 
 afterEach(cleanup);
 
-const UNREACHABLE = "Can't reach Macro. Check your connection.";
+const UNREACHABLE = "Can't reach Rox. Check your connection.";
 const SERVICE_UNAVAILABLE =
   'Passwords is temporarily unavailable. Try again in a minute.';
 

@@ -77,10 +77,7 @@ impl<Dms: OneToOneDms> HarnessActivityAudience<Dms> {
 impl<Dms: OneToOneDms> DirectMessageViewers for HarnessActivityAudience<Dms> {
     type Err = AudienceError;
 
-    async fn direct_messages(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<Vec<Uuid>, AudienceError> {
+    async fn direct_messages(&self, agent: &RoxUserIdStr<'_>) -> Result<Vec<Uuid>, AudienceError> {
         self.dms
             .one_to_one_dms(agent, MAX_DIRECT_MESSAGES)
             .await

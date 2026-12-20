@@ -1,11 +1,11 @@
 //! Broker envelopes and publication for committed message facts.
 
-use rox_event_broker_core::RoxEvent;
 use messages_core::events::{
     MessageAttachmentCreatedMetadata, MessageAttachmentRemovedMetadata, MessageDeletedMetadata,
     MessageMentionedMetadata, MessagePatchedMetadata, MessagePostedMetadata,
     MessageReactionAddedMetadata, MessageReactionRemovedMetadata,
 };
+use rox_event_broker_core::RoxEvent;
 #[cfg(test)]
 use uuid::Uuid;
 

@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use entity_access_outbound::{accessible_session_ids, get_user_source_ids};
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use readonly_pool::ReadOnlyPool;
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use uuid::Uuid;
 use {
     agent_session_core::search::AgentSessionSearchMetadata,

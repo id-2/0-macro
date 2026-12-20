@@ -109,13 +109,13 @@ fetch "$url.sha256" "$work/$asset.sha256" ||
   [ -n "$expected" ] && [ "$expected" = "$actual" ]
 ) || fail "checksum mismatch for $asset"
 
-tar -xzf "$work/$asset" -C "$work" macrod
+tar -xzf "$work/$asset" -C "$work" roxd
 mkdir -p "$install_dir"
 # Rename into place: a running macrod keeps its old binary until it restarts.
-install -m 755 "$work/macrod" "$install_dir/.macrod.new"
-mv -f "$install_dir/.macrod.new" "$install_dir/macrod"
+install -m 755 "$work/roxd" "$install_dir/.macrod.new"
+mv -f "$install_dir/.macrod.new" "$install_dir/roxd"
 
-echo "Installed $("$install_dir/macrod" --version) to $install_dir/macrod"
+echo "Installed $("$install_dir/roxd" --version) to $install_dir/roxd"
 
 # Append $2 to the startup file $1 once; say what changed.
 add_to_startup_file() {
@@ -151,12 +151,12 @@ if [ "$modify_path" = 1 ]; then
 fi
 
 case ":$PATH:" in
-  *":$install_dir:"*) echo "Run: macrod" ;;
+  *":$install_dir:"*) echo "Run: roxd" ;;
   *)
     if [ "$changed" = 1 ] || [ "$modify_path" = 1 ]; then
-      echo "Open a new terminal, then run: macrod"
+      echo "Open a new terminal, then run: roxd"
     else
-      echo "$install_dir is not on your PATH; run: $install_dir/macrod"
+      echo "$install_dir is not on your PATH; run: $install_dir/roxd"
     fi
     ;;
 esac

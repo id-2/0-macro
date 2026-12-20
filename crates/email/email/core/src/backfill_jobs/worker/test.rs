@@ -265,8 +265,7 @@ async fn legacy_population_messages_move_to_the_population_queue_without_databas
     let (svc, f) = setup();
     let page = PopulateCrmPolicyPayload {
         team_id: TEAM,
-        rox_id: rox_user_id::user_id::RoxUserIdStr::try_from("macro|owner@example.com")
-            .unwrap(),
+        rox_id: rox_user_id::user_id::RoxUserIdStr::try_from("macro|owner@example.com").unwrap(),
         link_id: LINK,
         work_id: Uuid::from_u128(40),
         consent_incarnation: Uuid::from_u128(50),

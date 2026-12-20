@@ -6,10 +6,10 @@ mod test;
 use std::collections::HashSet;
 
 use entity_kind::EntityType;
-use rox_user_id::cowlike::CowLike;
 use model_notifications::ReminderMetadata;
 use notification_core::models::SendNotificationRequestBuilder;
 use notification_core::service::NotificationIngress;
+use rox_user_id::cowlike::CowLike;
 
 use reminders_core::models::DueReminder;
 use reminders_core::ports::ReminderNotifier;

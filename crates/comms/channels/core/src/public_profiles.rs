@@ -2564,7 +2564,6 @@ mod tests {
         assert!(audit_actions.contains(&ProfileAuditAction::ProfilePublished));
         assert!(audit_actions.contains(&ProfileAuditAction::ChannelPublished));
         assert!(audit_actions.contains(&ProfileAuditAction::ProfileHidden));
-
     }
 
     #[tokio::test]
@@ -2676,7 +2675,6 @@ mod tests {
         assert_eq!(proj_hidden_email.rox_email, None);
         assert!(!proj_hidden_email.show_rox_email);
         assert!(!proj_hidden_email.allow_indexing);
-
 
         // Opting into rox_email and indexing projects them cleanly.
         service
@@ -3107,5 +3105,4 @@ mod tests {
         assert_eq!(sub.account_id, dave_id);
         assert_eq!(sub.published_channel_id, published.channel.id);
     }
-
 }

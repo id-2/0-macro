@@ -23,8 +23,8 @@ use std::collections::HashMap;
 use databases_types::position::{Position, PositionError, key_between};
 use uuid::Uuid;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::DataType;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgPool, Postgres, Transaction};
 use {
     properties_core::database_definition_writer::DatabaseDefinitionWriter,

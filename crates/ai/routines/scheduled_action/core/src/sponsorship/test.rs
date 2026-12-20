@@ -227,10 +227,7 @@ fn hold_state_round_trips_database_codes() {
         SponsorshipHoldState::Released,
         SponsorshipHoldState::Forfeited,
     ] {
-        assert_eq!(
-            SponsorshipHoldState::from_db(state.as_db()),
-            Some(state)
-        );
+        assert_eq!(SponsorshipHoldState::from_db(state.as_db()), Some(state));
     }
     assert_eq!(SponsorshipHoldState::from_db("unknown"), None);
 }

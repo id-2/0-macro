@@ -26,10 +26,7 @@ impl CheckoutGateway for FakeGateway {
         }
         Ok(self.history)
     }
-    async fn invite_promotion(
-        &self,
-        _: &RoxUserIdStr<'_>,
-    ) -> Result<Option<String>, Self::Error> {
+    async fn invite_promotion(&self, _: &RoxUserIdStr<'_>) -> Result<Option<String>, Self::Error> {
         Ok(self.invite.then(|| "invite".into()))
     }
     async fn promotion(&self, code: &str) -> Result<Option<String>, Self::Error> {

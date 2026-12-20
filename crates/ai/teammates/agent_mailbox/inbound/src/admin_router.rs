@@ -16,9 +16,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_authorization_inbound::{
-    InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState,
-};
+use rox_authorization_inbound::{InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState};
 
 use agent_mailbox_core::admin::{
     AgentMailboxRecords, MailAdminRefusal, MailCommand, MailOutcome, MailboxAdmin,

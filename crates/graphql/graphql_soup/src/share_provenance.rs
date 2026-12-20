@@ -13,8 +13,8 @@ use async_graphql::{
 };
 use async_trait::async_trait;
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::markers::{Cloneable, Dynamic};
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio::sync::Semaphore;
 use tracing::Instrument;
 use uuid::Uuid;

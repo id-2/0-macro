@@ -12,8 +12,7 @@ use shared_types::document::FileType;
 use shared_types::response::GenericErrorResponse;
 use shared_types::{document::DocumentBasic, response::GenericResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(serde::Deserialize)]

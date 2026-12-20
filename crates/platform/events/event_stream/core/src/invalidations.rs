@@ -18,8 +18,8 @@ use documents_core::events::DocumentTopicEvent;
 use event_access::EntityType;
 use folder_core::events::ProjectTopicEvent;
 use forms_core::events::FormTopicEvent;
-use rox_event_broker_core::RoxEvent as _;
 use project_core::events::InitiativeTopicEvent;
+use rox_event_broker_core::RoxEvent as _;
 use teams_core::events::TeamTopicEvent;
 
 /// The access facts `event` changes.

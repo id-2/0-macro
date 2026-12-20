@@ -1263,8 +1263,7 @@ async fn pg_outbound_sender_verification_allows_active_owner_and_rejects_suspend
     let stub = StubSenderProvider {
         addresses: vec![
             SendAsAddress {
-                email_address: rox_user_id::email::EmailStr::try_from(alice_addr.clone())
-                    .unwrap(),
+                email_address: rox_user_id::email::EmailStr::try_from(alice_addr.clone()).unwrap(),
                 display_name: None,
                 verified: true,
             },
@@ -1274,8 +1273,7 @@ async fn pg_outbound_sender_verification_allows_active_owner_and_rejects_suspend
                 verified: true,
             },
             SendAsAddress {
-                email_address: rox_user_id::email::EmailStr::try_from(carol_addr.clone())
-                    .unwrap(),
+                email_address: rox_user_id::email::EmailStr::try_from(carol_addr.clone()).unwrap(),
                 display_name: None,
                 verified: true,
             },

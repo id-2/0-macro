@@ -19,7 +19,11 @@ import {
 import { match } from 'ts-pattern';
 import type { CommandSink, ExtensionHostServices } from '../context/contracts';
 import type { DisposalScope } from '../core/disposal-scope';
-import { HOST_TIME_CAP_MS, isHostEventTopic } from '../core/rules';
+import {
+  HOST_TIME_CAP_MS,
+  isContributionEnabled,
+  isHostEventTopic,
+} from '../core/rules';
 import type {
   Contribution,
   ContributionKind,
@@ -243,6 +247,11 @@ export function createRegistration(deps: RegistrationDeps): Registration {
 
   const registerManifestRows = (record: PackageRecord) => {
     for (const contribution of record.manifest.contributions) {
+      if (
+        !isContributionEnabled(contribution, record.enabled, services.platform)
+      ) {
+        continue;
+      }
       match(contribution as Contribution)
         .with({ kind: 'command' }, (c) =>
           registerCommand(record, services.commands, c)
@@ -290,6 +299,11 @@ export function createRegistration(deps: RegistrationDeps): Registration {
   ) => {
     for (const contribution of record.manifest.contributions) {
       if (contribution.kind !== 'styleSlot' || !contribution.handler) continue;
+      if (
+        !isContributionEnabled(contribution, record.enabled, services.platform)
+      ) {
+        continue;
+      }
       const handler: unknown = active.module.handlers[contribution.handler];
       if (typeof handler !== 'function') {
         health.fail(record, 'CONTRACT_VIOLATION', undefined, contribution.id);

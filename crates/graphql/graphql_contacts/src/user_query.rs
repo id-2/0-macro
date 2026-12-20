@@ -5,8 +5,8 @@ use contacts_core::models::{
     people::{NamedPeopleQuery, PeopleSearchLimit},
     query::{ContactLookup, ContactSearch},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::Base64Str;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::ContactsGraphqlContext;
 

@@ -7,8 +7,7 @@ use axum::{Router, routing::get};
 use saved_views_core::Error as DomainError;
 use shared_types::response::ErrorResponse;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 use {saved_views_core::ExcludedDefaultViewStorage, saved_views_outbound::PgViewStorage};
 

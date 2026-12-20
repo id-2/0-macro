@@ -5,9 +5,9 @@ use std::future::Future;
 
 use anyhow::Result;
 use chrono::{DateTime, Utc};
+use routine_program::Surface;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use routine_program::Surface;
 use serde::Serialize;
 
 use suggestions_core::model::{GenerationTrigger, RoutineText};
@@ -141,10 +141,8 @@ pub trait SuggestionRepo: Send + Sync + 'static {
     ) -> impl Future<Output = Result<()>> + Send;
 
     /// The suggestions the person's routines were saved from.
-    fn saved_from(
-        &self,
-        user: &RoxUserIdStr<'_>,
-    ) -> impl Future<Output = Result<Vec<Uuid>>> + Send;
+    fn saved_from(&self, user: &RoxUserIdStr<'_>)
+    -> impl Future<Output = Result<Vec<Uuid>>> + Send;
 
     /// The routines AI drafted in the person's suggestions `ids`, by
     /// suggestion; catalog picks and suggestions not theirs are left out.

@@ -3,8 +3,8 @@
 use std::future::Future;
 
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::models::{Delivery, Patch, SharedAccess, SoupRealtimeMessage, SoupRealtimePatch};
 
