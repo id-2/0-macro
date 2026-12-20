@@ -14,8 +14,8 @@
    clears the boxes and refocuses them for retyping. The auth service allows five code
    checks a minute per address; past that the step shows "Too many attempts. Wait a minute,
    then try again." and keeps the code. Requesting a new code does not lift that wait.
-5. First login auto-creates the user, seeds onboarding content (a "Macro Support x <name>"
-   channel, a "Macro how to guide" doc favorite, three sample tasks), and lands on
+5. First login auto-creates the user, seeds onboarding content (a "Rox Support x <name>"
+   channel, a "Rox how to guide" doc favorite, three sample tasks), and lands on
    `/app/home`. The starter documents share a personal `docs` tag; the
    guide's `#` example is an inline mention of that same tag. A tag attachment
    failure does not block the remaining content; signup retries repair tags
