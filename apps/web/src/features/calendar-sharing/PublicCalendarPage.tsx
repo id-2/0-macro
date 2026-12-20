@@ -208,7 +208,7 @@ export function PublicCalendarPage(props: { token: string }) {
               {(profileId) => (
                 <a
                   href={buildBookingProfileUrl(profileId())}
-                  class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-medium text-panel hover:opacity-90 transition-opacity"
+                  class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-medium text-accent-contrast hover:opacity-90 transition-opacity"
                 >
                   <span>{t('calendar.publicCalendarBookCta')}</span>
                   <ArrowSquareOutIcon class="size-4" />
@@ -270,7 +270,9 @@ export function PublicCalendarPage(props: { token: string }) {
                         <div
                           class={cn(
                             'mx-auto mt-1 inline-flex size-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums',
-                            isToday ? 'bg-accent text-panel' : 'text-ink'
+                            isToday
+                              ? 'bg-accent text-accent-contrast'
+                              : 'text-ink'
                           )}
                         >
                           {day.getDate()}

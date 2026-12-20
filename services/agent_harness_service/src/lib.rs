@@ -748,6 +748,13 @@ pub async fn run() -> anyhow::Result<()> {
     )
     .await
     .context("failed to build the in-memory agent tool context")?;
+    // The extension platform runs in document storage. Its management tools and the tools of enabled
+    // packages reach this service's agents over the internal link; when it is down, turns go on without them.
+    let extension_link = Arc::new(extensions::outbound::agent_link::AgentLinkClient::new(
+        &service_urls::DocumentStorageServiceUrl::new()?.to_string(),
+        config.document_storage_service_auth_key.clone(),
+    ));
+    let tool_context = tool_context.with_extensions(extension_link.clone());
     let cognition_runtime = agent_harness_service::cognition::build(
         cognition_config,
         pool.clone(),
@@ -1118,7 +1125,12 @@ pub async fn run() -> anyhow::Result<()> {
     let memory_service =
         agent_tools::memory::build_memory_service(pool.clone(), tool_context.clone());
     let mut inmem_engine =
-        RigTurnEngine::new(memory_service, tool_context.clone()).with_gate(owner_tool_gate);
+        RigTurnEngine::new(memory_service, tool_context.clone())
+            .with_gate(owner_tool_gate)
+            .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
+                extension_link.clone(),
+                extension_link,
+            ));
     let gemini_4_key = config.gemini_4_api_key();
     if let Some(key) = gemini_4_key {
         let carbon_enabled =

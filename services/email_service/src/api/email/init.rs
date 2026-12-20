@@ -351,26 +351,25 @@ pub(crate) async fn handler(
         .await?;
 
     if query.link_id.is_none() {
-        // ast-grep-ignore: email-inbound-no-concrete-io -- No service owns mailbox creation yet.
-        let link = crate::outbound::mailbox_init::ensure_rox_mailbox(
-            // ast-grep-ignore: email-inbound-no-raw-state-access -- Same call.
-            &ctx.inbox_connection.links.db,
-            &authorization.authorization.user.user_context.fusion_user_id,
-            authorization.authorization.user.rox_user_id.clone(),
-            ctx.config.rox_mailbox_writes_enabled,
-        )
-        .await
-        .map_err(|error| InitError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            kind: InitErrorKind::DatabaseError(error),
-        })?
-        .ok_or_else(|| {
-            if ctx.config.rox_mailbox_writes_enabled {
-                InitError::handle_required()
-            } else {
-                InitError::rox_writer_disabled()
-            }
-        })?;
+        let link = ctx
+            .rox_mailbox_links
+            .ensure(
+                &authorization.authorization.user.user_context.fusion_user_id,
+                authorization.authorization.user.rox_user_id.clone(),
+                ctx.config.rox_mailbox_writes_enabled,
+            )
+            .await
+            .map_err(|error| InitError {
+                status: StatusCode::INTERNAL_SERVER_ERROR,
+                kind: InitErrorKind::DatabaseError(error),
+            })?
+            .ok_or_else(|| {
+                if ctx.config.rox_mailbox_writes_enabled {
+                    InitError::handle_required()
+                } else {
+                    InitError::rox_writer_disabled()
+                }
+            })?;
         return Ok(Json(InitResponse {
             link_id: link.id,
             backfill_job_id: None,

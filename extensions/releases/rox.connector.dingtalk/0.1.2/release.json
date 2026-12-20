@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "635139926ad3edff9a06a673598892606ca2e34c136352104a46f1a5eb775161",
+    "size": 3991,
+    "unpackedSize": 10461
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:54b6e9b5471c94a1a7fc8a63d36f0889920398def5271c4d4f87083c84977508",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectorDingtalk.ts",
+      "sha256": "8a95e5eb720f1ad2f7ac313d08f009fa8aaca02172e2bd3ffcc766a048f124a3",
+      "size": 2726
+    },
+    {
+      "path": "locale/ru/ext-connector-dingtalk.json",
+      "sha256": "dc1dc24f0b9ecfd60cafd86305d478dc59829bc871784cd3c13e2377dd39ad1b",
+      "size": 4144
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "342d952041376ebb7e24035a1c943fe272bd61c0dae182affcde7274cd903584",
+      "size": 727
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "c08900703bd58ff441b1d0bdb0fcbbfeb35e5471a84162de21903357218e418c",
+      "size": 2864
+    }
+  ],
+  "id": "rox.connector.dingtalk",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

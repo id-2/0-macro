@@ -161,7 +161,7 @@ describe('rox.work-cost web (B18)', () => {
       module: modulePrev,
     });
     await prevHost.activate();
-    expect(prevManifest.version).toBe('0.1.0');
+    expect(prevManifest.version).toBe('0.1.2');
     await prevHost.deactivate();
   });
 

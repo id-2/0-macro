@@ -1,0 +1,56 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "ca21b749c185b0cfb60efcf303e37982fae3882a7c35360dbb40e4622770c594",
+    "size": 3402,
+    "unpackedSize": 9006
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:3edd0744daf07a285e9b5a2eca84719dc009b8dcd7d0c4b408d190d8ef331561",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extRussianGlossary.ts",
+      "sha256": "34cb0cef631ee9e7312548aa5002d380a5dfb46b0eb6edff8b680186a77c2645",
+      "size": 1908
+    },
+    {
+      "path": "locale/ru/ext-russian-glossary.json",
+      "sha256": "6c0bcc4dfccd40c7356c6fa49abc3900e7618c7122e34acc0f2bbb300ddbc671",
+      "size": 2994
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "b92594fa2c47496ab3cd622bae9badb834af6f2bc072f88bdfcbae9d3d929d16",
+      "size": 871
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "50333911846a72e1e2a5c1bd273f8dc3ffa02f4c2b578d74774fd88ef8043105",
+      "size": 3233
+    }
+  ],
+  "id": "rox.russian-glossary",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

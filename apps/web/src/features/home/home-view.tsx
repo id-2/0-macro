@@ -3,6 +3,7 @@ import { SidebarCreateHeader } from '@app/components/view-shell/SidebarCreateBut
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
 import { ViewTour } from '@app/features/tours/ViewTour';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage } from '@app/lib/i18n';
 import { createSearchParams, SplitRouter } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
@@ -85,7 +86,12 @@ function HomeListPane(props: {
         props.onNewChat();
         showContent();
       }}
-      footer={<HomeSetupPromotion class="px-(--sidebar-gutter) py-2" />}
+      footer={
+        <>
+          <AdditiveSlot slot="home-section" props={{}} />
+          <HomeSetupPromotion class="px-(--sidebar-gutter) py-2" />
+        </>
+      }
     >
       <ViewTour tour={homeTour} />
       <Suspense fallback={<HomeFallback />}>

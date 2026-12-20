@@ -1141,7 +1141,11 @@ async fn an_ordinary_step_opens_no_run_and_carries_no_binding() {
         .unwrap();
     runner.cancel(&owner(), &handle).await.unwrap();
 
-    assert!(runner.sessions.prompts.lock().unwrap()[0].sponsorship_binding.is_none());
+    assert!(
+        runner.sessions.prompts.lock().unwrap()[0]
+            .sponsorship_binding
+            .is_none()
+    );
     assert!(runs.opened.lock().unwrap().is_empty());
     assert!(runs.closed.lock().unwrap().is_empty());
 }

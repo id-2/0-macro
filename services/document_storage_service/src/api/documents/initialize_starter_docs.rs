@@ -35,7 +35,7 @@ use {
 
 /// Also the name `get_starter_docs` resolves the guide by, so the two stay in
 /// sync from one definition.
-pub(in crate::api) const HOW_TO_GUIDE_NAME: &str = "Macro how to guide";
+pub(in crate::api) const HOW_TO_GUIDE_NAME: &str = "Rox how to guide";
 const HOW_TO_GUIDE_TEMPLATE: &str = include_str!("./template/rox_how_to_guide.md");
 
 /// A starter task the templates can mention. Mention tags embed the target's
@@ -70,7 +70,7 @@ const STARTER_TASKS: [StarterTask; 3] = [
         priority: PriorityOption::Medium,
     },
     StarterTask {
-        name: "How we use tasks at Macro",
+        name: "How we use tasks at Rox",
         template: include_str!("./template/how_we_use_tasks.md"),
         id_placeholder: "HOW_WE_USE_TASKS_ID",
         name_placeholder: "HOW_WE_USE_TASKS_NAME",
@@ -163,8 +163,8 @@ fn internal_error(message: &str) -> Response {
         .send(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
-/// Creates the user's starter content — the "Macro how to guide" markdown
-/// document plus the starter tasks it links to — records the mention
+/// Creates the user's starter content: the "Rox how to guide" markdown
+/// document plus the starter tasks it links to, records the mention
 /// backlinks between them, and pins the guide to the user's sidebar
 /// favorites. Called by the authentication service when a new user signs up.
 /// Safe to retry: deterministic per-user ids dedupe concurrent duplicate
@@ -442,4 +442,30 @@ pub async fn handler(
         }),
     )
         .into_response())
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn starter_documents_use_rox_branding() {
+        assert_eq!(HOW_TO_GUIDE_NAME, "Rox how to guide");
+        assert!(
+            !HOW_TO_GUIDE_TEMPLATE.contains("Macro"),
+            "starter guide template must not use the legacy product name"
+        );
+        for task in &STARTER_TASKS {
+            assert!(
+                !task.name.contains("Macro"),
+                "starter task title {:?} must not use the legacy product name",
+                task.name
+            );
+            assert!(
+                !task.template.contains("Macro"),
+                "starter task template for {:?} must not use the legacy product name",
+                task.name
+            );
+        }
+    }
 }

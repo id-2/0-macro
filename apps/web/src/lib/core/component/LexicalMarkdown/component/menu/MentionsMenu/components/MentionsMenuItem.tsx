@@ -70,6 +70,10 @@ export function MentionsMenuItem(props: {
         name: data.title,
         detail: data.when,
       }))
+      .with({ kind: 'extension' }, ({ data }) => ({
+        name: data.label,
+        detail: data.detail,
+      }))
       .otherwise(() => ({ name: name(), detail: undefined }));
 
   const icon = () => {

@@ -44,6 +44,7 @@ import { projectLocation } from '../project-back-navigation';
 import { canSpotlight } from '../utils/canSpotlight';
 import { HeaderIsland } from './HeaderIsland';
 import { SplitBackButton, splitBackFallback } from './SplitBackButton';
+import { SplitExtensionActions } from './SplitExtensionActions';
 import { SplitHeaderContextMenu } from './SplitHeaderContextMenu';
 
 export { SplitBackButton } from './SplitBackButton';
@@ -470,6 +471,7 @@ export function SplitHeader(props: {
                 });
               }}
             />
+            <SplitExtensionActions />
             <SoupNavigationButtons />
           </div>
         </div>

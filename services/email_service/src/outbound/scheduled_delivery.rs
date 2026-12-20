@@ -1,7 +1,5 @@
 //! PostgreSQL and provider adapters for scheduled email delivery.
-
-// ast-grep-ignore: email-outbound-no-inbound-host -- The inbound mailbox ports still live in the API module.
-use crate::api::email::inbound::{
+use crate::inbound_mail::{
     InboundEmailError, InboundMailboxLookup as _, InboundMessageDraft, InboundMessageStore as _,
     parse_rox_recipient_handle,
 };

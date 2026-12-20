@@ -1502,6 +1502,44 @@ async fn modifying_paid_action_after_queueing_without_changing_job_id_denies_sen
 }
 
 #[tokio::test]
+async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
+    let mut queued = action();
+    queued.task["sdk"] = json!("0.3.0+ctx.a");
+    let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    gate.confirm_current_test_helper(&queued).await;
+
+    let repo_hook = Arc::clone(&repo);
+    let runner = Arc::new(PrepareHookRunner::with_hook(move || {
+        let mut state = repo_hook.state.lock().unwrap();
+        // The code checked unchanged against a new SDK: only the recorded
+        // version moves, as the upgrade bookkeeping writes it.
+        state.action.as_mut().unwrap().task["sdk"] = json!("0.4.0+ctx.b");
+    }));
+
+    let exec_repo = Arc::new(Repo::default());
+    let executor = InProcessExecutor::new(
+        Arc::clone(&exec_repo),
+        Arc::clone(&runner),
+        Arc::new(Live::default()),
+        TaskTracker::new(),
+        CancellationToken::new(),
+    )
+    .with_sponsorship(gate.clone());
+
+    executor.execute_action(queued.clone()).await.unwrap();
+    executor.tracker.close();
+    tokio::time::timeout(Duration::from_secs(1), executor.tracker.wait())
+        .await
+        .unwrap();
+
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 1);
+    use crate::sponsorship::ScheduledSponsorshipGate;
+    let view = gate.view_sponsorship(&queued).await.unwrap();
+    assert_eq!(view.status, crate::sponsorship::SponsorshipStatus::Confirmed);
+}
+
+#[tokio::test]
 async fn revoking_consent_after_queueing_blocks_paid_send_and_exposes_pause_reason() {
     let queued = action();
     let job_id = queued.id.unwrap();

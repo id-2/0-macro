@@ -10,18 +10,18 @@ Built-in packages under `apps/web/src/extensions/<id>/` import it.
 
 - `src/index.ts`: `Host`, `HostData`, handler types, `defineExtension`, `HandlersOf`.
 - `src/testing.ts`: `createTestHost`, the in-memory host for package tests.
-- `src/generated/manifest.ts`: manifest types from `crates/extension_manifest`. Generated; never edit.
+- `src/generated/manifest.ts`: manifest types from `crates/extensions/extension_manifest`. Generated; never edit.
 - `schema/rox-extension.schema.json`: the manifest JSON Schema. Generated; never edit.
 
 ## Recipes
 
-- Change a manifest type: change `crates/extension_manifest`, then run `just gen-extension-sdk-types` in `apps/web`.
+- Change a manifest type: change `crates/extensions/extension_manifest`, then run `just gen-extension-sdk-types` in `apps/web`.
 - Add a host call: add it to `HostData` and its capability to `DATA_CAPABILITIES` in `testing.ts`; the record type fails to compile until both agree.
 
 ## Checks
 
 - `bunx tsc -p packages/extension-sdk/tsconfig.json`
-- CI's specta step fails when `src/generated` or `schema` is stale.
+- `just gen-extension-sdk-types` in `apps/web`, then `git diff --exit-code packages/extension-sdk`: a diff means `src/generated` or `schema` is stale. CI's specta step does not cover this package.
 
 ## Gotchas
 

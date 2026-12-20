@@ -33,6 +33,8 @@ mod fakes;
 mod test;
 
 pub mod data;
+mod rail;
+pub mod temporary;
 
 /// Name stored for a default profile; the client shows a localized name.
 pub const DEFAULT_PROFILE_NAME: &str = "default";
@@ -87,6 +89,8 @@ struct Progress {
     /// Generations replaced by the transaction; deactivated after commit.
     superseded: Vec<(InstallId, u64)>,
     audit: Vec<AuditEntry>,
+    /// `enable` changes with the install before them, for `settle_temporary`.
+    enables: Vec<(Change, Install)>,
 }
 
 impl<Store, Cat, Broker, Audit, Host, Clk> ExtensionLifecycle<Store, Cat, Broker, Audit, Host, Clk>
@@ -224,6 +228,7 @@ where
             .resolve_profile(&mut tx, actor, profile_id, ProfileAccess::Manage)
             .await?;
         let catalog_sequence = self.catalog.sequence().await?;
+        let mut rail = self.rail_budget(&mut tx, profile.id).await?;
 
         let mut steps = Vec::with_capacity(changes.len());
         let mut permission_diff = Vec::with_capacity(changes.len());
@@ -235,7 +240,10 @@ where
                 .live_install(&mut tx, profile.id, &change.package_id)
                 .await?;
             let (from, to) = self.release_facts(change, install.as_ref()).await?;
-            match lifecycle::plan_step(change, install.as_ref(), from.as_ref(), to.as_ref()) {
+            let adding = self.rail_adding(change, install.as_ref()).await?;
+            match lifecycle::plan_step(change, install.as_ref(), from.as_ref(), to.as_ref())
+                .and_then(|step| rail.admit(change, install.as_ref(), adding).map(|()| step))
+            {
                 Ok(step) => steps.push(step),
                 Err(code) => {
                     blocked_by.push(Blocked {
@@ -265,7 +273,11 @@ where
                     package_id: change.package_id.clone(),
                 });
             }
-            if verdict.consent_required {
+            if verdict.consent_required
+                || self
+                    .temporary_consent(&mut tx, actor, change, install.as_ref())
+                    .await?
+            {
                 consent = ConsentNeed::Required;
             }
             permission_diff.push(verdict.permission_diff);
@@ -435,6 +447,7 @@ where
         progress: &mut Progress,
     ) -> Result<(), Stop> {
         let mut targets = Vec::with_capacity(operation.plan.changes.len());
+        let mut rail = self.rail_budget(tx, profile.id).await?;
         for change in &operation.plan.changes {
             let install = self
                 .store
@@ -442,6 +455,8 @@ where
                 .await?;
             let (from, to) = self.release_facts(change, install.as_ref()).await?;
             let step = lifecycle::plan_step(change, install.as_ref(), from.as_ref(), to.as_ref())?;
+            let adding = self.rail_adding(change, install.as_ref()).await?;
+            rail.admit(change, install.as_ref(), adding)?;
             let verdict = self
                 .broker
                 .review_change(
@@ -458,6 +473,9 @@ where
                 .await?;
             if let Some(code) = verdict.denied {
                 return Err(Stop::Refused(code));
+            }
+            if let (ChangeKind::Enable, Some(before)) = (change.kind, &install) {
+                progress.enables.push((change.clone(), before.clone()));
             }
             if !step.changes_state {
                 if let Some(install) = &install {
@@ -542,6 +560,8 @@ where
                 ConsentState::Rejected { code } => return Err(Stop::Refused(code)),
             }
         }
+        self.settle_temporary(tx, actor, operation.id, operation.plan.consent, progress)
+            .await?;
 
         // Activation and health check last: grants exist, registrations of the
         // new generation are not routed until the commit below.

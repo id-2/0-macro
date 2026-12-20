@@ -1,5 +1,7 @@
 import { createRoot } from 'solid-js';
 import { describe, expect, it } from 'vitest';
+import { temporaryEnable } from '../components/plan-summary';
+import type { Plan } from '../core/types';
 import { createFakeExtensionsService } from '../tests/fake-source';
 import { AGENT_GRAPH_ID } from '../tests/fixtures';
 import { canConfirm, createChangeFlow } from './change-flow';
@@ -76,5 +78,42 @@ describe('createChangeFlow', () => {
     await flow.start({ kind: 'install', packageId: AGENT_GRAPH_ID });
     expect(flow.phase().t).toBe('closed');
     expect(service.calls.apply).toHaveLength(0);
+  });
+});
+
+describe('temporaryEnable', () => {
+  const plan = (ttl?: number): Plan => ({
+    planId: 'plan',
+    profileId: 'p-personal',
+    digest: 'd',
+    changes: [{ kind: 'enable', packageId: AGENT_GRAPH_ID, ttl }],
+    consent: 'not_required',
+    expiresAt: '2026-12-16T10:10:00Z',
+    effect: {
+      newDependencies: [],
+      permissionsAdded: [],
+      permissionsRemoved: [],
+      widens: false,
+      agentsAffected: 0,
+      restart: 'none',
+      dataKept: false,
+      blockedBy: [],
+    },
+  });
+
+  it('states the minutes and the end of a plan with a time to live', () => {
+    const now = new Date('2026-12-16T10:00:00Z');
+    const temporary = temporaryEnable(plan(900), now);
+    expect(temporary?.minutes).toBe(15);
+    expect(temporary?.until).toBe(
+      new Date('2026-12-16T10:15:00Z').toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    );
+  });
+
+  it('states nothing for a plan without one', () => {
+    expect(temporaryEnable(plan(), new Date())).toBeUndefined();
   });
 });

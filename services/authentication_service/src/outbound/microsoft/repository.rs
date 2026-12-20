@@ -82,16 +82,60 @@ impl MicrosoftGrantRepository for PgMicrosoftGrants {
         owner: Uuid,
         reconnect: Option<Uuid>,
     ) -> Result<email_core::inbox_entitlement::InboxConnectionFacts, MicrosoftAuthError> {
-        let facts=sqlx::query!(r#"SELECT
-            EXISTS(SELECT 1 FROM "RolesOnUsers" ru JOIN "RolesOnPermissions" rp ON rp."roleId"=ru."roleId" WHERE ru."userId"=u.id AND rp."permissionId"='read:professional_features') AS "professional!",
-            (SELECT count(*) FROM email_links l WHERE l.rox_id=u.id OR EXISTS(SELECT 1 FROM rox_user_links a WHERE a.link_id=l.id AND a.primary_rox_id=u.id)) AS "inboxes!",
-            EXISTS(SELECT 1 FROM email_links l WHERE l.id=$2 AND l.provider='OUTLOOK' AND (l.rox_id=u.id OR EXISTS(SELECT 1 FROM rox_user_links a WHERE a.link_id=l.id AND a.primary_rox_id=u.id))) AS "reconnecting!"
-            FROM "User" u WHERE u.rox_user_id=$1 LIMIT 1"#,owner,reconnect)
-            .fetch_optional(&self.db).await.map_err(|_|MicrosoftAuthError::Unavailable)?.ok_or(MicrosoftAuthError::InvalidIdentity)?;
+        let (professional, inbox_providers, reconnecting): (bool, Vec<String>, bool) =
+            sqlx::query_as(
+                r#"
+                SELECT
+                    EXISTS (
+                        SELECT 1
+                        FROM "RolesOnUsers" ru
+                        JOIN "RolesOnPermissions" rp ON rp."roleId" = ru."roleId"
+                        WHERE ru."userId" = u.id
+                          AND rp."permissionId" = 'read:professional_features'
+                    ) AS professional,
+                    ARRAY(
+                        SELECT l.provider::text
+                        FROM email_links l
+                        WHERE l.rox_id = u.id
+                           OR EXISTS (
+                               SELECT 1
+                               FROM rox_user_links a
+                               WHERE a.link_id = l.id
+                                 AND a.primary_rox_id = u.id
+                           )
+                    ) AS inbox_providers,
+                    EXISTS (
+                        SELECT 1
+                        FROM email_links l
+                        WHERE l.id = $2
+                          AND l.provider = 'OUTLOOK'
+                          AND (
+                              l.rox_id = u.id
+                              OR EXISTS (
+                                  SELECT 1
+                                  FROM rox_user_links a
+                                  WHERE a.link_id = l.id
+                                    AND a.primary_rox_id = u.id
+                              )
+                          )
+                    ) AS reconnecting
+                FROM "User" u
+                WHERE u.rox_user_id = $1
+                LIMIT 1
+                "#,
+            )
+            .bind(owner)
+            .bind(reconnect)
+            .fetch_optional(&self.db)
+            .await
+            .map_err(|_| MicrosoftAuthError::Unavailable)?
+            .ok_or(MicrosoftAuthError::InvalidIdentity)?;
         Ok(email_core::inbox_entitlement::InboxConnectionFacts {
-            professional: facts.professional,
-            accessible_inboxes: facts.inboxes,
-            reconnecting: facts.reconnecting,
+            professional,
+            accessible_inboxes: email_core::inbox_entitlement::count_countable_provider_tags(
+                inbox_providers.iter().map(String::as_str),
+            ),
+            reconnecting,
         })
     }
 

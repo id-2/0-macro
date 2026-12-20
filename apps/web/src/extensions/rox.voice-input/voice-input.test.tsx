@@ -179,7 +179,7 @@ describe('rox.voice-input web', () => {
     expect(Object.values(th.registrations()).every((n) => n === 0)).toBe(true);
 
     expect(await deleteVoiceInputData(host)).toBe(1);
-    expect((previousRawManifest as { version: string }).version).toBe('0.1.0');
+    expect((previousRawManifest as { version: string }).version).toBe('0.1.2');
     expect(previousModule.handlers).toBeDefined();
   });
 });

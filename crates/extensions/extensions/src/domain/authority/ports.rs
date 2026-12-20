@@ -38,6 +38,9 @@ pub trait EffectiveInstalls: Send + Sync {
 
     /// One install by id, tombstones included.
     async fn install(&self, id: InstallId) -> Result<Option<InstallView>, AuthorityError>;
+
+    /// Whether `user` is in safe mode, where no package runs for them (`domain::safe_mode`).
+    async fn in_safe_mode(&self, user: &RoxUserIdStr<'_>) -> Result<bool, AuthorityError>;
 }
 
 /// Profile rights, owned by the lifecycle module.

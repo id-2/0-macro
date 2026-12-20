@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "1bc13415a9ac781b554105a7e410635e217fac1ae024c550f6f027109026fe83",
+    "size": 4095,
+    "unpackedSize": 12097
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:0ad18d8d2eec6ab8c0422ce61574f4c33412900dcacc7e64997d5dd79ad21064",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extActivityBoard.ts",
+      "sha256": "992bf92cbc0c0ac6e9c5b0b84a7b20dc138ad8ed0b76a5d9f4cd97c2af958f45",
+      "size": 2365
+    },
+    {
+      "path": "locale/ru/ext-activity-board.json",
+      "sha256": "679281d320e4dfa38462a98173dfb249161ab30c6586e8a5ad6107003eea7c56",
+      "size": 3470
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "417321d6a81223dd6ad761589882a83e2895d43119d281134e7dfaa8c4989177",
+      "size": 1815
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "3f5b0fc1ff602c3a1e9a513505069d66e06488ac3f667c290f2e3fa8679498bd",
+      "size": 4447
+    }
+  ],
+  "id": "rox.activity-board",
+  "permissions": [
+    "profile.read",
+    "sessions.read",
+    "tasks.read"
+  ],
+  "permissionsSha256": "435a6a73a6dd943badf8a26353d77d796071f3028139981f075ec7d00b0b9cc3",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

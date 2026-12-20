@@ -1,9 +1,20 @@
 /**
  * The web extension host: enablement per profile, activation by event with a
- * lazily loaded module, register and unregister for all nine kinds, error
- * isolation and health. No JSX; views read it through the context.
+ * lazily loaded module, register and unregister for every contribution kind,
+ * error isolation and health. No JSX; views read it through the context.
+ *
+ * Registration lives in `registration.ts`, health and the error budget in
+ * `health.ts`, chat card answers in `card-answers.ts`.
  */
 import { fireAndForget } from '@core/util/fireAndForget';
+import type {
+  ComposerRole,
+  ComposerSourceRequest,
+  ComposerSourceRow,
+  ObjectRef,
+  SidebarGroupProjection,
+  SidebarTarget,
+} from '@rox-one/extension-sdk';
 import {
   type Component,
   createEffect,
@@ -13,65 +24,57 @@ import {
   on,
   untrack,
 } from 'solid-js';
-import { createStore, reconcile } from 'solid-js/store';
-import { match } from 'ts-pattern';
-import type {
-  CommandSink,
-  ExtensionHostServices,
-  HealthTransition,
-} from '../context/contracts';
-import { canonicalJson, matchesAnswerSchema } from '../core/answer-schema';
-import {
-  createDisposalScope,
-  type DisposalScope,
-} from '../core/disposal-scope';
+import { reconcile } from 'solid-js/store';
+import type { ExtensionHostServices } from '../context/contracts';
+import { createDisposalScope } from '../core/disposal-scope';
 import {
   agentToolName,
   enablementBlocker,
   HOST_TIME_CAP_MS,
   identityKey,
-  isHostEventTopic,
   missingGrants,
   missingHandlers,
-  recordError,
 } from '../core/rules';
-import {
-  CONTRIBUTION_KINDS,
-  type Contribution,
-  type ContributionKind,
-  type ContributionOf,
-  type DeactivationReason,
-  type EffectiveSet,
-  type EnabledPackage,
-  type ExtensionEntry,
-  type ExtensionErrorCode,
-  type ExtensionHealth,
-  type ExtensionModule,
-  type ExtensionRuntimeState,
-  type Host,
-  type HostEvent,
-  type HostEventMap,
-  type HostEventTopic,
-  type HostManifest,
-  type ObjectRef,
-  type ObjectType,
-  type PackageId,
-  type RegistrationCounts,
+import type {
+  ContributionKind,
+  ContributionOf,
+  DeactivationReason,
+  EffectiveSet,
+  EnabledPackage,
+  ExtensionHealth,
+  ExtensionRuntimeState,
+  Host,
+  HostEvent,
+  HostEventMap,
+  HostEventTopic,
+  ObjectType,
+  PackageId,
 } from '../core/types';
-import { CARD_ANSWER_NAMESPACE, uuidV5 } from '../core/uuid-v5';
-import { authorize, type BrokerScope, postBrokeredCardAnswer } from './broker';
+import { type CardAnswerRequest, createCardAnswers } from './card-answers';
+import { parseComposerRows } from './composer-sources';
 import { createHostEventBus, type HostEventBus } from './event-bus';
-import { HostCallError } from './host-call-error';
+import { createHostHealth } from './health';
 import { createPackageHost } from './package-host';
+import {
+  type ActiveState,
+  createRegistration,
+  type PackageHost,
+  type PackageRecord,
+  rowKey,
+  splitKey,
+} from './registration';
 import {
   createExtensionRegistries,
   type ExtensionRegistries,
   type RegistryRow,
 } from './registries';
 import { settle } from './settle';
+import { createSidebarGroupRegistry } from './sidebar-groups';
+import { createSlotRuntime, type SlotRuntime } from './slots';
+import { createStyleSlotManager } from './style-slots';
 
-/** What package code receives: the SDK's `Host`, built per activation. */
-export type PackageHost = Host;
+export type { CardAnswerRequest } from './card-answers';
+export type { PackageHost } from './registration';
 
 export type ActivationEvent =
   | `onPanel:${string}`
@@ -79,37 +82,18 @@ export type ActivationEvent =
   | `onObjectAction:${string}`
   | `onSettingsPage:${string}`
   | `onChatCard:${string}`
+  | `onSidebarGroup:${string}`
+  | `onComposerSource:${string}`
   | `onEvent:${HostEventTopic}`
   | 'onEnabled';
 
-type ActiveState = {
-  module: ExtensionModule;
-  scope: DisposalScope;
-  disposeRoot: () => void;
-  host: PackageHost;
+/** Groups and bulk actions enabled packages project onto one sidebar list. */
+export type SidebarGroupResult = {
+  groups: SidebarGroupProjection['groups'];
+  bulkActions: NonNullable<SidebarGroupProjection['bulkActions']>;
 };
 
-type PackageRecord = {
-  manifest: HostManifest;
-  enabled: EnabledPackage;
-  entry: ExtensionEntry;
-  profileId: string;
-  generation: number;
-  /** Manifest rows: palette rows, menu rows, bus listeners, data records. */
-  scope: DisposalScope;
-  disposeRoot: () => void;
-  active?: ActiveState;
-  activation?: Promise<boolean>;
-  errors: number[];
-};
-
-/** What a chat card passes to `submitCardAnswer` (contract section 11). */
-export type CardAnswerRequest = {
-  sessionId: string;
-  turn: number;
-  cardId: string;
-  value: unknown;
-};
+const EMPTY_PROJECTION: SidebarGroupProjection = { groups: [] };
 
 export type ExtensionHost = {
   health(id: PackageId): ExtensionHealth | undefined;
@@ -145,32 +129,36 @@ export type ExtensionHost = {
   ): readonly RegistryRow<'objectAction'>[];
   /** Chat card for a tool call name `ext__<package>__<tool>`, if one is registered. */
   chatCardFor(toolName: string): RegistryRow<'chatCard'> | undefined;
+  /**
+   * Groups and bulk actions of enabled `sidebarGroup` contributions for one
+   * list. Empty while the surfaces flag is off. A failing provider is left
+   * out and charged to its package.
+   */
+  sidebarGroupsFor(
+    target: SidebarTarget,
+    items: readonly ObjectRef[]
+  ): Promise<SidebarGroupResult>;
+  /** `slot` places and `contentTransform` lists; empty while the surfaces flag is off. */
+  slots: SlotRuntime;
+  /** Live `composerSource` rows of one menu, in key order; empty while the surfaces flag is off. */
+  composerSourcesFor(
+    role: ComposerRole
+  ): readonly RegistryRow<'composerSource'>[];
+  /**
+   * Asks one source for rows. Never throws: a throw, a timeout or a bad
+   * answer is charged to that contribution and returns `ok: false`.
+   */
+  queryComposerSource(
+    key: string,
+    request: ComposerSourceRequest
+  ): Promise<{ ok: true; rows: readonly ComposerSourceRow[] } | { ok: false }>;
+  /** Keys of `styleSlot` contributions whose tokens are on the screen now. */
+  appliedStyleSlots(): readonly string[];
   translate(key: string, messageKey: string): string;
   /** Test and diagnostics only: listeners on the in-tab bus. */
   busListeners(): number;
   dispose(): Promise<void>;
 };
-
-function zeroCounts(): RegistrationCounts {
-  const counts = { disposers: 0 } as RegistrationCounts;
-  for (const kind of CONTRIBUTION_KINDS) counts[kind] = 0;
-  return counts;
-}
-
-function rowKey(packageId: PackageId, contributionId: string): string {
-  return `${packageId}/${contributionId}`;
-}
-
-function splitKey(key: string): {
-  packageId: PackageId;
-  contributionId: string;
-} {
-  const slash = key.lastIndexOf('/');
-  return {
-    packageId: key.slice(0, slash),
-    contributionId: key.slice(slash + 1),
-  };
-}
 
 /**
  * Creates the host. Call under a Solid owner; the host follows the effective
@@ -180,16 +168,21 @@ export function createExtensionHost(
   services: ExtensionHostServices
 ): ExtensionHost {
   const now = services.now ?? (() => Date.now());
+  const surfacesEnabled = services.surfacesEnabled ?? (() => false);
   const registries = createExtensionRegistries();
   const records = new Map<PackageId, PackageRecord>();
-  const [healthState, setHealthState] = createStore<
-    Record<PackageId, ExtensionHealth>
-  >({});
+  const health = createHostHealth({ services, registries, records, now });
+  const healthState = health.state;
+  const setHealth = health.set;
+  const fail = health.fail;
+  const styleSlots = services.styleSurface
+    ? createStyleSlotManager(services.styleSurface)
+    : undefined;
+  const sidebarGroups = createSidebarGroupRegistry();
   const owner = getOwner();
   let generation = 0;
   let appliedIdentity: string | undefined;
 
-  const submittedAnswers = new Set<string>();
   const feed = services.notifications;
   const sessionFeed = services.sessionUpdates;
   const bus: HostEventBus = createHostEventBus({
@@ -211,180 +204,19 @@ export function createExtensionHost(
   const manifestOf = (id: PackageId) =>
     services.manifests.find((m) => m.id === id);
 
-  // ------------------------------------------------------------------ health
-
-  const counts = (id: PackageId): RegistrationCounts => {
-    const result = zeroCounts();
-    for (const kind of CONTRIBUTION_KINDS) {
-      result[kind] = registries.countFor(id, kind);
-    }
-    const record = records.get(id);
-    result.disposers =
-      (record?.scope.size() ?? 0) + (record?.active?.scope.size() ?? 0);
-    return result;
-  };
-
-  const setHealth = (
-    id: PackageId,
-    version: string,
-    patch: Partial<ExtensionHealth> & { state?: ExtensionRuntimeState }
-  ) => {
-    const previous: ExtensionHealth | undefined = untrack(
-      () => healthState[id]
-    );
-    const base: Omit<ExtensionHealth, 'registrations'> = previous ?? {
-      id,
-      version,
-      state: 'disabled',
-      chunkLoaded: false,
-      errorCount: 0,
-      restartPending: false,
-    };
-    const next: ExtensionHealth = {
-      ...base,
-      id,
-      version,
-      ...patch,
-      registrations: counts(id),
-    };
-    setHealthState(id, reconcile(next));
-    if (patch.state && patch.state !== previous?.state) {
-      const profileId = records.get(id)?.profileId ?? '';
-      const transition: HealthTransition = {
-        id,
-        version,
-        profileId,
-        state: patch.state,
-        errorCode: patch.lastErrorCode,
-      };
-      services.health?.report(transition);
-    }
-  };
-
-  const refreshCounts = (id: PackageId) => {
-    const current = untrack(() => healthState[id]);
-    if (current) setHealthState(id, 'registrations', reconcile(counts(id)));
-  };
-
-  const fail = (
-    record: PackageRecord,
-    code: ExtensionErrorCode,
-    error: unknown,
-    contributionId = ''
-  ): boolean => {
-    services.reportError?.(error ?? new Error(code), {
-      surface: 'extension',
-      extensionId: record.manifest.id,
-      code,
-      contributionId,
-    });
-    const budget = recordError(record.errors, now());
-    record.errors = budget.history;
-    const errorCount =
-      (untrack(() => healthState[record.manifest.id])?.errorCount ?? 0) + 1;
-    setHealth(record.manifest.id, record.manifest.version, {
-      errorCount,
-      lastErrorCode: code,
-    });
-    return budget.limitReached;
-  };
-
-  // ------------------------------------------------------------ registration
-
-  const register = <K extends ContributionKind>(
-    record: PackageRecord,
-    kind: K,
-    contribution: ContributionOf<K>
-  ) => {
-    const row: RegistryRow<K> = {
-      key: rowKey(record.manifest.id, contribution.id),
-      packageId: record.manifest.id,
-      namespace: record.manifest.locales.namespace,
-      contribution,
-    };
-    const unregister = registries.register(kind, row);
-    record.scope.add(`${kind}:${contribution.id}`, () => {
-      unregister();
-      refreshCounts(record.manifest.id);
-    });
-  };
-
-  const registerCommand = (
-    record: PackageRecord,
-    sink: CommandSink,
-    contribution: ContributionOf<'command'>
-  ) => {
-    register(record, 'command', contribution);
-    const key = rowKey(record.manifest.id, contribution.id);
-    const namespace = record.manifest.locales.namespace;
-    const unregister = sink.register({
-      key,
-      title: () => services.translate(namespace, contribution.titleKey),
-      keywords: (contribution.keywordKeys ?? []).map((k) =>
-        services.translate(namespace, k)
-      ),
-      run: () => fireAndForget(runCommandSafe(key), 'extension-host'),
-    });
-    record.scope.add(`hotkey:${contribution.id}`, unregister);
-  };
-
-  const registerEventHandler = (
-    record: PackageRecord,
-    contribution: ContributionOf<'eventHandler'>
-  ) => {
-    register(record, 'eventHandler', contribution);
-    if (contribution.runsOn !== 'web') return;
-    for (const topic of contribution.events) {
-      if (!isHostEventTopic(topic)) continue;
-      const off = bus.on(topic, (event) =>
-        fireAndForget(
-          deliver(
-            record.manifest.id,
-            record.generation,
-            contribution,
-            topic,
-            event
-          ),
-          'extension-host'
-        )
-      );
-      record.scope.add(`bus:${contribution.id}:${topic}`, off);
-    }
-  };
-
-  /** Registers every declared contribution from manifest data. No package code runs. */
-  const registerManifestRows = (record: PackageRecord) => {
-    for (const contribution of record.manifest.contributions) {
-      match(contribution as Contribution)
-        .with({ kind: 'command' }, (c) =>
-          registerCommand(record, services.commands, c)
-        )
-        .with({ kind: 'eventHandler' }, (c) => registerEventHandler(record, c))
-        .with({ kind: 'panel' }, (c) => register(record, 'panel', c))
-        .with({ kind: 'objectAction' }, (c) =>
-          register(record, 'objectAction', c)
-        )
-        .with({ kind: 'settingsPage' }, (c) =>
-          register(record, 'settingsPage', c)
-        )
-        .with({ kind: 'chatCard' }, (c) => register(record, 'chatCard', c))
-        .with({ kind: 'agentTool' }, (c) => register(record, 'agentTool', c))
-        .with({ kind: 'backgroundTask' }, (c) =>
-          register(record, 'backgroundTask', c)
-        )
-        .with({ kind: 'executorAdapter' }, (c) =>
-          register(record, 'executorAdapter', c)
-        )
-        .with({ kind: 'beforeToolCallAdvisor' }, (c) =>
-          register(record, 'beforeToolCallAdvisor', c)
-        )
-        .with({ kind: 'styleSlot' }, (c) => register(record, 'styleSlot', c))
-        .with({ kind: 'sidebarGroup' }, (c) =>
-          register(record, 'sidebarGroup', c)
-        )
-        .exhaustive();
-    }
-  };
+  const registration = createRegistration({
+    services,
+    registries,
+    health,
+    bus,
+    styleSlots,
+    sidebarGroups,
+    surfacesEnabled,
+    runCommand: (key) => runCommandSafe(key),
+    deliver: (...args) => deliver(...args),
+    resolveSidebarGroup: (key, target, items) =>
+      resolveSidebarGroup(key, target, items),
+  });
 
   // ------------------------------------------------------------- enablement
 
@@ -428,7 +260,7 @@ export function createExtensionHost(
         errors: [],
       };
       records.set(pkg.id, record);
-      registerManifestRows(record);
+      registration.registerManifestRows(record);
       setHealth(pkg.id, pkg.version, {
         state: 'enabled',
         restartPending: false,
@@ -478,7 +310,7 @@ export function createExtensionHost(
     }
     record.disposeRoot();
     records.delete(id);
-    const leftovers = registries.purge(id);
+    const leftovers = registries.purge(id) + sidebarGroups.purge(id);
     if (leftovers > 0) {
       services.reportError?.(new Error('extension registrations leaked'), {
         surface: 'extension',
@@ -490,9 +322,7 @@ export function createExtensionHost(
     setHealth(id, record.manifest.version, {
       state: finalState,
       lastErrorCode:
-        leftovers > 0
-          ? 'DISPOSE_THREW'
-          : untrack(() => healthState[id])?.lastErrorCode,
+        leftovers > 0 ? 'DISPOSE_THREW' : health.peek(id)?.lastErrorCode,
     });
   };
 
@@ -523,8 +353,10 @@ export function createExtensionHost(
 
     const scope = createDisposalScope();
     let disposeRoot = () => {};
+    let activeOwner: ActiveState['owner'] = null;
     createRoot((dispose) => {
       disposeRoot = dispose;
+      activeOwner = getOwner();
     }, owner);
     const host: PackageHost = createPackageHost({
       manifest: record.manifest,
@@ -578,11 +410,22 @@ export function createExtensionHost(
       disposeRoot();
       return false;
     }
-    record.active = { module, scope, disposeRoot, host };
+    const active: ActiveState = {
+      module,
+      scope,
+      disposeRoot,
+      host,
+      owner: activeOwner,
+    };
+    record.active = active;
     setHealth(id, record.manifest.version, {
       state: 'active',
       activationMs: now() - started,
     });
+    fireAndForget(
+      registration.bindHandlerStyleSlots(record, active),
+      'extension-host'
+    );
     return true;
   };
 
@@ -593,12 +436,12 @@ export function createExtensionHost(
     const record = records.get(id);
     if (!record) return Promise.resolve(false);
     if (record.active) return Promise.resolve(true);
-    const state = untrack(() => healthState[id])?.state;
+    const state = health.peek(id)?.state;
     if (state === 'suspended' || state === 'deactivating')
       return Promise.resolve(false);
     if (
       state === 'failed' &&
-      untrack(() => healthState[id])?.lastErrorCode !== 'CHUNK_LOAD_FAILED'
+      health.peek(id)?.lastErrorCode !== 'CHUNK_LOAD_FAILED'
     ) {
       return Promise.resolve(false);
     }
@@ -619,12 +462,12 @@ export function createExtensionHost(
     key: string,
     event: ActivationEvent,
     args: (host: PackageHost) => A
-  ): Promise<void> => {
+  ): Promise<{ ok: true; value: unknown } | { ok: false }> => {
     const { packageId, contributionId } = splitKey(key);
-    if (!(await ensureActive(packageId, event))) return;
+    if (!(await ensureActive(packageId, event))) return { ok: false };
     const record = records.get(packageId);
     const active = record?.active;
-    if (!record || !active) return;
+    if (!record || !active) return { ok: false };
     const contribution = record.manifest.contributions.find(
       (c) => c.id === contributionId
     );
@@ -640,24 +483,52 @@ export function createExtensionHost(
         record,
         fail(record, 'CONTRACT_VIOLATION', undefined, contributionId)
       );
-      return;
+      return { ok: false };
     }
     const result = await settle(
       () => (handler as unknown as (...a: A) => unknown)(...args(active.host)),
       HOST_TIME_CAP_MS
     );
-    if (result.ok || record.active !== active) return;
+    if (result.ok) return result;
+    if (record.active !== active) return { ok: false };
     const code = result.timeout ? 'HANDLER_TIMEOUT' : 'HANDLER_THREW';
     await suspendIfNeeded(
       record,
       fail(record, code, result.error, contributionId)
     );
+    return { ok: false };
   };
 
-  const runCommandSafe = (key: string) =>
-    runHandler(key, `onCommand:${splitKey(key).contributionId}`, (host) => [
-      host,
-    ]);
+  const runCommandSafe = async (key: string) => {
+    await runHandler(
+      key,
+      `onCommand:${splitKey(key).contributionId}`,
+      (host) => [host]
+    );
+  };
+
+  const resolveSidebarGroup = async (
+    key: string,
+    target: SidebarTarget,
+    items: readonly ObjectRef[]
+  ): Promise<SidebarGroupProjection> => {
+    const { packageId, contributionId } = splitKey(key);
+    const result = await runHandler(
+      key,
+      `onSidebarGroup:${contributionId}`,
+      (host) => [host, { target, items }]
+    );
+    if (!result.ok) return EMPTY_PROJECTION;
+    if (isProjection(result.value)) return result.value;
+    const record = records.get(packageId);
+    if (record) {
+      await suspendIfNeeded(
+        record,
+        fail(record, 'CONTRACT_VIOLATION', undefined, contributionId)
+      );
+    }
+    return EMPTY_PROJECTION;
+  };
 
   const deliver = async (
     id: PackageId,
@@ -709,64 +580,7 @@ export function createExtensionHost(
     };
   };
 
-  const submitCardAnswer = async (
-    key: string,
-    request: CardAnswerRequest
-  ): Promise<void> => {
-    const { packageId, contributionId } = splitKey(key);
-    const record = records.get(packageId);
-    if (!record || record.scope.signal.aborted)
-      throw new HostCallError('deactivated');
-    if (services.protectedSurface?.()) throw new HostCallError('forbidden');
-    const contribution = record.manifest.contributions.find(
-      (c): c is ContributionOf<'chatCard'> =>
-        c.kind === 'chatCard' && c.id === contributionId
-    );
-    if (!contribution || contribution.answerSchema === undefined) {
-      throw new HostCallError('invalid_input');
-    }
-    if (!matchesAnswerSchema(contribution.answerSchema, request.value)) {
-      throw new HostCallError('invalid_input');
-    }
-    const scope: BrokerScope = {
-      packagePolicy: services.packagePolicy,
-      context: {
-        packageId: record.manifest.id,
-        version: record.manifest.version,
-        profileId: record.profileId,
-        installId: record.enabled.installId,
-        locale: services.locale?.() ?? 'en',
-        signal: record.scope.signal,
-      },
-      declared: new Set(record.manifest.permissions.map((p) => p.capability)),
-      granted: () => new Set(record.enabled.grantedCapabilities),
-    };
-    authorize(scope, 'sessions.write');
-    if (!services.transport) throw new HostCallError('host_unavailable');
-    const actionId = uuidV5(
-      `${request.sessionId}:${request.turn}:${request.cardId}`,
-      CARD_ANSWER_NAMESPACE
-    );
-    if (submittedAnswers.has(actionId))
-      throw new HostCallError('idempotency_key_reused');
-    const prompt = `Card ${request.cardId} answered: ${canonicalJson(request.value)}`;
-    try {
-      await postBrokeredCardAnswer(scope, services.transport, {
-        sessionId: request.sessionId,
-        actionId,
-        prompt,
-      });
-      submittedAnswers.add(actionId);
-    } catch (error) {
-      if (
-        error instanceof HostCallError &&
-        (error.code as string) === 'idempotency_key_reused'
-      ) {
-        submittedAnswers.add(actionId);
-      }
-      throw error;
-    }
-  };
+  const submitCardAnswer = createCardAnswers({ services, records });
 
   // ----------------------------------------------------------- effective set
 
@@ -777,7 +591,7 @@ export function createExtensionHost(
       await Promise.all(
         [...records.keys()].map((id) => disable(id, 'profile-switched'))
       );
-      setHealthState(reconcile({}));
+      health.setState(reconcile({}));
     }
     appliedIdentity = key;
     const wanted = new Map(set.packages.map((p) => [p.id, p]));
@@ -802,7 +616,7 @@ export function createExtensionHost(
     }
     for (const pkg of set.packages) {
       if (records.has(pkg.id)) continue;
-      if (untrack(() => healthState[pkg.id])?.state === 'suspended') continue;
+      if (health.peek(pkg.id)?.state === 'suspended') continue;
       enable(pkg, set.identity.profileId);
     }
   };
@@ -824,6 +638,14 @@ export function createExtensionHost(
 
   const sortedRows = <K extends ContributionKind>(kind: K) =>
     registries.rows(kind);
+  const slotRuntime = createSlotRuntime({
+    services,
+    registries,
+    health,
+    records,
+    surfacesEnabled,
+    now,
+  });
 
   return {
     health: (id) => healthState[id],
@@ -847,11 +669,9 @@ export function createExtensionHost(
       setHealth(id, record.manifest.version, { state: 'enabled' });
     },
     resume: (id) => {
-      const state = untrack(() => healthState[id])?.state;
+      const state = health.peek(id)?.state;
       if (state !== 'suspended') return;
-      setHealth(id, untrack(() => healthState[id])?.version ?? '', {
-        state: 'disabled',
-      });
+      setHealth(id, health.peek(id)?.version ?? '', { state: 'disabled' });
       const current = untrack(services.enablement.effectiveSet);
       if (current.status === 'ready') {
         const pkg = current.set.packages.find((p) => p.id === id);
@@ -859,12 +679,13 @@ export function createExtensionHost(
       }
     },
     runCommand: runCommandSafe,
-    runObjectAction: (key, objects) =>
-      runHandler(
+    runObjectAction: async (key, objects) => {
+      await runHandler(
         key,
         `onObjectAction:${splitKey(key).contributionId}`,
         (host) => [host, [...objects]]
-      ),
+      );
+    },
     loadComponent: async <P extends Record<string, unknown>>(key: string) => {
       const { packageId, contributionId } = splitKey(key);
       if (!(await ensureActive(packageId, `onPanel:${contributionId}`)))
@@ -916,6 +737,43 @@ export function createExtensionHost(
         (row) =>
           agentToolName(row.packageId, row.contribution.tool) === toolName
       ),
+    composerSourcesFor: (role) => {
+      if (!surfacesEnabled()) return [];
+      return sortedRows('composerSource')
+        .filter(
+          (row) =>
+            row.contribution.role === role &&
+            ['enabled', 'loading', 'active'].includes(
+              healthState[row.packageId]?.state ?? ''
+            ) &&
+            !slotRuntime.isOff(row.key)
+        )
+        .slice()
+        .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    },
+    queryComposerSource: async (key, request) => {
+      if (!untrack(surfacesEnabled)) return { ok: false };
+      const { packageId, contributionId } = splitKey(key);
+      const result = await runHandler(
+        key,
+        `onComposerSource:${contributionId}`,
+        (host) => [host, request]
+      );
+      // A throw or timeout is already charged to the contribution there.
+      if (!result.ok) return { ok: false };
+      const rows = parseComposerRows(result.value);
+      if (rows) return { ok: true, rows };
+      if (records.has(packageId)) {
+        slotRuntime.reportSlotError(key, undefined, 'CONTRACT_VIOLATION');
+      }
+      return { ok: false };
+    },
+    sidebarGroupsFor: async (target, items) => {
+      if (!untrack(surfacesEnabled)) return { groups: [], bulkActions: [] };
+      return sidebarGroups.resolveFor(target, items);
+    },
+    slots: slotRuntime,
+    appliedStyleSlots: () => styleSlots?.activeKeys() ?? [],
     translate: (key, messageKey) => {
       const { packageId } = splitKey(key);
       const namespace = manifestOf(packageId)?.locales.namespace ?? '';
@@ -929,4 +787,12 @@ export function createExtensionHost(
       );
     },
   };
+}
+
+function isProjection(value: unknown): value is SidebarGroupProjection {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Array.isArray((value as { groups?: unknown }).groups)
+  );
 }

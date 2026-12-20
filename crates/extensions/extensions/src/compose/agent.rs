@@ -6,22 +6,32 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
+use chrono::Utc;
+
 use super::Platform;
+use super::agent_context::profile_agent_context;
+use super::dispatch::{HandlerCall, ToolDispatcher};
 use super::http::{
     actor, authority_actor, consequences, lease_counts, package_id, plan_additions, revoke_install,
 };
+use crate::domain::authority::ids::{
+    InstallId, PackageId as AuthorityPackageId, ProfileId as AuthorityProfileId,
+};
+use crate::domain::authority::model::{AuditAction, AuditEntry};
+use crate::domain::authority::ports::AuthorityAudit;
 use crate::domain::models::{
     self, ActorKind, Application as DomainApplication, ConsentNeed, ErrorCode, InstallState,
-    LifecycleError, OperationId, PartId, PlanDigest, ProfileId, Version,
+    LifecycleError, OperationId, PartId, PlanDigest, ProfileId, UserId, Version,
 };
+use crate::domain::safe_mode::{self, EnterSafeMode, ExitRefusal, SafeModeReason, SafeModeStore};
 use crate::inbound::agent_tools::ports::{
     ApplyOutcome, ApplyRequest, Caller, CallerKind, Change, ChangeKind, ConsentNeed as WireConsent,
     DeleteDataOutcome, DeleteDataRequest, DeletedClass, ExtensionManagement, HealthQuery,
     HealthRecord, HealthReport, InstallFilter, InstallView, ListQuery, ManagementError,
-    PackageDetails, PackageToolCall, PackageToolRegistration, PackageToolResult, PartView,
-    PermissionView, Plan, PlanEffect, PlanRequest, ProfileInstalls, ReadQuery, ReadSection,
-    RegistrationCounts, RevokeOutcome, RevokeRequest, SearchItem, SearchQuery, SearchResult,
-    SettingValue, StoppedLease,
+    PackageAgentContext, PackageDetails, PackageToolCall, PackageToolRegistration,
+    PackageToolResult, PartView, PermissionView, Plan, PlanEffect, PlanRequest, ProfileInstalls,
+    ReadQuery, ReadSection, RegistrationCounts, RevokeOutcome, RevokeRequest, SafeModeOutcome,
+    SearchItem, SearchQuery, SearchResult, SettingValue, StoppedLease,
 };
 
 fn kind_of(caller: &Caller) -> ActorKind {
@@ -98,6 +108,7 @@ fn domain_change(change: Change) -> Result<models::Change, ManagementError> {
             .map_err(refuse)?,
         capabilities: change.capabilities,
         settings,
+        ttl: change.ttl,
     })
 }
 
@@ -113,6 +124,7 @@ fn wire_change(change: &models::Change) -> Change {
             .map(|parts| parts.iter().map(|part| part.as_str().to_owned()).collect()),
         capabilities: change.capabilities.clone(),
         settings: None,
+        ttl: change.ttl,
     }
 }
 
@@ -135,13 +147,24 @@ fn part_views(install: &models::Install, facts: Option<&models::ReleaseFacts>) -
 /// `inbound::agent_tools::ports::ExtensionManagement` over the platform.
 pub struct AgentManagement {
     platform: Arc<Platform>,
+    tools: Arc<ToolDispatcher>,
 }
 
 impl AgentManagement {
-    /// Over `platform`.
+    /// Over `platform`, with no package tool.
     #[must_use]
     pub fn new(platform: Arc<Platform>) -> Self {
-        Self { platform }
+        Self {
+            platform,
+            tools: Arc::new(ToolDispatcher::default()),
+        }
+    }
+
+    /// Package tools come from `tools`.
+    #[must_use]
+    pub fn with_tools(mut self, tools: Arc<ToolDispatcher>) -> Self {
+        self.tools = tools;
+        self
     }
 
     async fn profile_view(
@@ -353,6 +376,7 @@ impl ExtensionManagement for AgentManagement {
             lease_counts(&self.platform, install.id.0)
                 .await
                 .map_err(|_| refuse(ErrorCode::HostUnavailable))?;
+            let tools = self.tools.counts(install.package_id.as_str());
             items.push(HealthRecord {
                 install_id: install.id.0,
                 package_id: install.package_id.as_str().to_owned(),
@@ -363,8 +387,12 @@ impl ExtensionManagement for AgentManagement {
                 } else {
                     "ok".to_owned()
                 },
-                last_error_code: None,
-                registrations: RegistrationCounts::default(),
+                // A declared tool without a live handler is reported, never offered to the agent.
+                last_error_code: (tools.missing > 0).then_some(ErrorCode::HandlerMissing),
+                registrations: RegistrationCounts {
+                    agent_tools: tools.live,
+                    ..RegistrationCounts::default()
+                },
             });
         }
         Ok(HealthReport { items })
@@ -533,29 +561,128 @@ impl ExtensionManagement for AgentManagement {
 
     async fn package_tools(
         &self,
-        _caller: &Caller,
+        caller: &Caller,
     ) -> Result<Vec<PackageToolRegistration>, ManagementError> {
-        // Release facts carry no `agentTool` contributions and no package ships a server handler in v0.1.
-        Ok(Vec::new())
+        // Safe mode: the turn gets no package tool.
+        if self
+            .platform
+            .store()
+            .active(&UserId::new(caller.user_id.as_ref()))
+            .await
+            .map_err(safe_mode_failure)?
+            .is_some()
+        {
+            return Ok(Vec::new());
+        }
+        let view = self.profile_view(caller, None).await?;
+        Ok(view
+            .installs
+            .iter()
+            .flat_map(|installed| {
+                self.tools
+                    .registrations(&caller.user_id, &installed.install)
+            })
+            .collect())
     }
 
     async fn validate_tool_input(
         &self,
-        _registration: &PackageToolRegistration,
-        _input: &serde_json::Value,
+        registration: &PackageToolRegistration,
+        input: &serde_json::Value,
     ) -> Result<(), ManagementError> {
-        // Unreachable while `package_tools` lists nothing; refuse rather than pass unvalidated input.
-        Err(refuse(ErrorCode::InvalidInput))
+        self.tools.validate(registration, input)
+    }
+
+    async fn package_agent_context(
+        &self,
+        caller: &Caller,
+    ) -> Result<PackageAgentContext, ManagementError> {
+        let view = self.profile_view(caller, None).await?;
+        let catalog = self.platform.catalog();
+        Ok(profile_agent_context(view.installs.iter().filter_map(
+            |installed| {
+                let install = &installed.install;
+                catalog
+                    .agent_context_of(&install.package_id, &install.active_version)
+                    .map(|decl| (install, decl))
+            },
+        )))
     }
 
     async fn run_package_tool(
         &self,
-        _caller: &Caller,
-        _call: PackageToolCall<'_>,
+        caller: &Caller,
+        call: PackageToolCall<'_>,
     ) -> Result<PackageToolResult, ManagementError> {
-        Err(ManagementError::new(
-            ErrorCode::HandlerMissing,
-            "This extension has no server handler in this build.",
-        ))
+        let registration = call.registration;
+        if registration.user_id != caller.user_id {
+            return Err(refuse(ErrorCode::Forbidden));
+        }
+        let result = self
+            .tools
+            .run(
+                registration,
+                HandlerCall {
+                    user_id: &caller.user_id,
+                    profile_id: registration.profile_id,
+                    install_id: registration.install_id,
+                    session_id: caller.session_id,
+                    call_id: call.call_id,
+                    input: call.input,
+                },
+            )
+            .await;
+        // The `call` row carries the outcome code and never the arguments or the result.
+        let mut entry = AuditEntry::new(Utc::now(), AuditAction::Call);
+        entry.actor = Some(caller.user_id.clone());
+        entry.install = Some(InstallId(registration.install_id));
+        entry.profile = Some(AuthorityProfileId(registration.profile_id));
+        entry.package = AuthorityPackageId::parse(&registration.package_id).ok();
+        entry.result_code = Some(match &result {
+            Ok(_) => "ok",
+            Err(error) => error.code.as_str(),
+        });
+        if self.platform.authority().record(entry).await.is_err() {
+            tracing::warn!("extension tool call audit row was not written");
+        }
+        result
     }
+
+    async fn set_safe_mode(
+        &self,
+        caller: &Caller,
+        on: bool,
+    ) -> Result<SafeModeOutcome, ManagementError> {
+        let user = UserId::new(caller.user_id.as_ref());
+        let kind = kind_of(caller);
+        if on {
+            let record = safe_mode::enter(
+                self.platform.store(),
+                &user,
+                kind,
+                EnterSafeMode {
+                    reason: SafeModeReason::Agent,
+                    device_id: None,
+                    suspects: Vec::new(),
+                },
+                Utc::now(),
+            )
+            .await
+            .map_err(safe_mode_failure)?;
+            return Ok(SafeModeOutcome::On {
+                reason: record.reason.as_str().to_owned(),
+                suspects: record.suspects,
+            });
+        }
+        match safe_mode::exit(self.platform.store(), &user, kind).await {
+            Ok(_) => Ok(SafeModeOutcome::Off),
+            Err(Ok(ExitRefusal::ConfirmationRequired)) => Ok(SafeModeOutcome::ConfirmationRequired),
+            Err(Err(error)) => Err(safe_mode_failure(error)),
+        }
+    }
+}
+
+fn safe_mode_failure(error: models::PortError) -> ManagementError {
+    tracing::warn!(error = %error, "extension safe mode storage failed");
+    refuse(ErrorCode::HostUnavailable)
 }

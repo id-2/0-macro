@@ -58,6 +58,8 @@ pub fn router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
         .route("/catalog", get(catalog::<A>))
         .route("/catalog/{package}", get(package_detail::<A>))
         .route("/effective", get(effective::<A>))
+        .route("/safe-mode", get(safe_mode::<A>).post(enter_safe_mode::<A>))
+        .route("/safe-mode/exit", post(exit_safe_mode::<A>))
         .route("/profiles", get(profiles::<A>))
         .route("/profiles/{profile}/plans", post(plan::<A>))
         .route(
@@ -334,6 +336,47 @@ pub async fn effective<A: RoxAuthorizationService>(
     let set = state.lifecycle.effective(&caller).await?;
     tracing::Span::current().record("count", set.packages.len());
     Ok(Json(set))
+}
+
+#[utoipa::path(operation_id = "extensions_safe_mode", get, path = "/extensions/safe-mode", responses((status = 200, body = SafeModeState), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Read the caller's safe mode record.
+#[tracing::instrument(skip_all, err, name = "extensions.safe_mode")]
+pub async fn safe_mode<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+) -> Result<Json<SafeModeState>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    Ok(Json(state.lifecycle.safe_mode(&caller).await?))
+}
+
+#[utoipa::path(operation_id = "extensions_safe_mode_enter", post, path = "/extensions/safe-mode", request_body = SafeModeEnter, responses((status = 200, body = SafeModeState), (status = 400, body = Failure), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Enter safe mode: no package runs for the caller until a person leaves it. Narrows rights, needs no consent.
+#[tracing::instrument(skip_all, err, name = "extensions.safe_mode_enter", fields(reason = ?body.reason))]
+pub async fn enter_safe_mode<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Json(body): Json<SafeModeEnter>,
+) -> Result<Json<SafeModeState>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(body.reason != crate::domain::safe_mode::SafeModeReason::Agent)?;
+    check(
+        body.device_id.as_deref().is_none_or(|id| {
+            valid_token(id) && id.len() <= crate::domain::safe_mode::MAX_DEVICE_ID
+        }),
+    )?;
+    check(body.suspects.len() <= crate::domain::safe_mode::MAX_SUSPECTS)?;
+    Ok(Json(state.lifecycle.enter_safe_mode(&caller, body).await?))
+}
+
+#[utoipa::path(operation_id = "extensions_safe_mode_exit", post, path = "/extensions/safe-mode/exit", responses((status = 200, body = SafeModeState), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Leave safe mode. A person only: a program credential gets `program_cannot_consent`.
+#[tracing::instrument(skip_all, err, name = "extensions.safe_mode_exit")]
+pub async fn exit_safe_mode<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+) -> Result<Json<SafeModeState>, ApiError> {
+    let caller = caller(user, ErrorCode::ProgramCannotConsent)?;
+    Ok(Json(state.lifecycle.exit_safe_mode(&caller).await?))
 }
 
 #[utoipa::path(operation_id = "extensions_profiles", get, path = "/extensions/profiles", responses((status = 200, body = Vec<ProfileView>), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]

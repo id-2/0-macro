@@ -11,6 +11,8 @@
 //!   [`TrustDomain::Test`] are accepted, and `include_control` may optionally add
 //!   `rox.control-package` without leaking it into the default 50-package catalog. An expired
 //!   [`TrustDomain::Test`] document still loads, with a warning.
+//! - Every release, from the index or the local control package, is `Incompatible` with
+//!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -26,13 +28,18 @@ use extension_catalog::model::{
 };
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
+use extension_manifest::{Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit};
 use serde::Deserialize;
 use uuid::Uuid;
 
+use super::agent_context::AgentContextDecl;
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
+use crate::domain::slot_holders::{SlotClaim, slot_claims};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
 use crate::domain::authority::ids::TeamId;
-use crate::domain::models::{Admission, PackageId, ReleaseFacts, RequestedPermission, Version};
+use crate::domain::models::{
+    Admission, ErrorCode, PackageId, ReleaseFacts, RequestedPermission, Version,
+};
 
 /// Options controlling how [`BuiltinCatalog::from_repo_extensions_dir`] verifies and loads releases.
 #[derive(Debug, Clone, Default)]
@@ -179,6 +186,32 @@ fn revocation_reason_str(reason: RevocationReason) -> &'static str {
     }
 }
 
+/// `Allowed`, or `Incompatible` with `sdk_too_old` or `sdk_too_new` when `range` leaves out the
+/// SDK of this build. Every source (the signed index and the local control package) goes
+/// through here, so no client loads a release built for another SDK.
+fn sdk_admission(range: &SemVerRange) -> Admission {
+    match check_sdk_fit(range, &SemVer::sdk()) {
+        None => Admission::Allowed,
+        Some(problem) => Admission::Incompatible(match problem.code {
+            ProblemCode::SdkTooOld => ErrorCode::SdkTooOld,
+            // `check_sdk_fit` reports only the two SDK codes.
+            _ => ErrorCode::SdkTooNew,
+        }),
+    }
+}
+
+fn sdk_range(
+    range: &extension_catalog::model::VersionRange,
+) -> Result<SemVerRange, CatalogLoadError> {
+    let parse = |raw: &str| {
+        SemVer::parse(raw).map_err(|_| CatalogLoadError::InvalidVersion(raw.to_owned()))
+    };
+    Ok(SemVerRange {
+        min: parse(&range.min)?,
+        below: parse(&range.below)?,
+    })
+}
+
 fn semver_key(version: &str) -> (u64, u64, u64, &str) {
     let core = version.split(['-', '+']).next().unwrap_or(version);
     let mut parts = core.split('.');
@@ -302,6 +335,77 @@ fn load_release_json_permissions(dir: &Path, package_id: &str, version: &str) ->
         .unwrap_or_default()
 }
 
+/// `panel` contributions with `placement: rail` in a manifest JSON value.
+fn count_rail_panels(manifest: &serde_json::Value) -> u32 {
+    let count = manifest
+        .get("contributions")
+        .and_then(serde_json::Value::as_array)
+        .map_or(0, |contributions| {
+            contributions
+                .iter()
+                .filter(|contribution| {
+                    contribution.get("kind").and_then(serde_json::Value::as_str) == Some("panel")
+                        && contribution
+                            .get("placement")
+                            .and_then(serde_json::Value::as_str)
+                            == Some("rail")
+                })
+                .count()
+        });
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+/// Exclusive places a manifest JSON value claims. A manifest that does not
+/// decode claims none: the catalog admits it on its own checks.
+fn manifest_slot_claims(manifest: &serde_json::Value) -> Vec<SlotClaim> {
+    extension_manifest::decode_manifest(manifest)
+        .map(|decoded| slot_claims(&decoded))
+        .unwrap_or_default()
+}
+
+/// What [`load_manifest_facts`] reads from one manifest.
+type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl);
+
+/// Rail panels, exclusive slot claims and agent context of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
+/// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
+fn load_manifest_facts(
+    dir: &Path,
+    package_id: &str,
+) -> BTreeMap<String, ManifestFacts> {
+    let package_dir = dir.join(package_id);
+    let mut paths = vec![package_dir.join("rox-extension.json")];
+    if let Ok(entries) = std::fs::read_dir(package_dir.join("previous")) {
+        paths.extend(
+            entries
+                .flatten()
+                .map(|entry| entry.path().join("rox-extension.json")),
+        );
+    }
+    let mut counts = BTreeMap::new();
+    for path in paths {
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        if manifest.get("id").and_then(serde_json::Value::as_str) != Some(package_id) {
+            continue;
+        }
+        if let Some(version) = manifest.get("version").and_then(serde_json::Value::as_str) {
+            counts.insert(
+                version.to_owned(),
+                (
+                    count_rail_panels(&manifest),
+                    manifest_slot_claims(&manifest),
+                    AgentContextDecl::of_manifest_value(&manifest),
+                ),
+            );
+        }
+    }
+    counts
+}
+
 /// Convert declared capability strings into valid `RequestedPermission` entries for install plans.
 fn build_requested_permissions(
     package_id: &str,
@@ -419,6 +523,10 @@ fn catalog_from_verified(
 
         let mut declared_permissions = BTreeMap::new();
         let mut dependencies = BTreeMap::new();
+        let manifest_rail_panels = load_manifest_facts(dir, &package.id);
+        let mut rail_panels = BTreeMap::new();
+        let mut slot_claims = BTreeMap::new();
+        let mut agent_context = BTreeMap::new();
 
         for (idx, entry) in package.releases.iter().enumerate() {
             let version = Version::parse(&entry.version)
@@ -438,7 +546,7 @@ fn catalog_from_verified(
             } else if entry.content_hash.is_placeholder() {
                 Admission::NotBundled
             } else {
-                Admission::Allowed
+                sdk_admission(&sdk_range(&entry.compatibility.sdk)?)
             };
 
             let release_permissions = if entry.permissions.is_empty() {
@@ -450,6 +558,11 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
+            if let Some((count, claims, agent)) = manifest_rail_panels.get(&entry.version) {
+                rail_panels.insert(version.clone(), *count);
+                slot_claims.insert(version.clone(), claims.clone());
+                agent_context.insert(version.clone(), agent.clone());
+            }
             dependencies.insert(
                 version.clone(),
                 entry
@@ -486,6 +599,9 @@ fn catalog_from_verified(
                 search_text: search_parts.join("\n"),
                 declared_permissions,
                 dependencies,
+                rail_panels,
+                slot_claims,
+                agent_context,
             },
         );
     }
@@ -503,6 +619,7 @@ struct ControlManifest {
     id: String,
     version: String,
     publisher: ControlPublisher,
+    compatibility: Compatibility,
     #[serde(default)]
     display: Option<ControlDisplay>,
     #[serde(default)]
@@ -582,12 +699,20 @@ fn load_control_package(
         .map(|display| display.categories)
         .unwrap_or_default();
     let content_hash = format!("sha256:{}", Sha256Hex::digest(&bytes));
+    let mut rail_panels = BTreeMap::new();
+    let mut slot_claims = BTreeMap::new();
+    let mut agent_context = BTreeMap::new();
+    if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+        rail_panels.insert(version.clone(), count_rail_panels(&value));
+        slot_claims.insert(version.clone(), manifest_slot_claims(&value));
+        agent_context.insert(version.clone(), AgentContextDecl::of_manifest_value(&value));
+    }
 
     let release = BundledRelease {
         facts: ReleaseFacts {
             package_id: package_id.clone(),
             version,
-            admission: Admission::Allowed,
+            admission: sdk_admission(&manifest.compatibility.sdk),
             data_version: 1,
             settings_schema_version: 1,
             default_settings: serde_json::Value::Object(default_settings),
@@ -607,6 +732,9 @@ fn load_control_package(
         search_text: manifest.id.to_ascii_lowercase(),
         declared_permissions,
         dependencies,
+        rail_panels,
+        slot_claims,
+        agent_context,
     };
 
     Ok((release, package_id, meta))
@@ -718,7 +846,180 @@ mod test {
     }
 
     fn valid_now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 12, 0, 0, 0).unwrap()
+        Utc.with_ymd_and_hms(2026, 12, 17, 0, 0, 0).unwrap()
+    }
+
+    fn test_options(include_control: bool) -> CatalogLoadOptions {
+        CatalogLoadOptions {
+            allow_test_domain: true,
+            include_control,
+            trust_roots_file: None,
+        }
+    }
+
+    /// A copy of the repository catalog with `change` applied to the index and the control
+    /// manifest replaced by `control`, both signed again with a fresh test key.
+    fn resigned_catalog(change: impl FnOnce(&mut Index), control: &serde_json::Value) -> PathBuf {
+        resigned_catalog_with(change, |_| {}, control)
+    }
+
+    /// [`resigned_catalog`] that also applies `revoke` to the revocation list.
+    fn resigned_catalog_with(
+        change: impl FnOnce(&mut Index),
+        revoke: impl FnOnce(&mut RevocationList),
+        control: &serde_json::Value,
+    ) -> PathBuf {
+        use extension_catalog::canonical::to_canonical_json;
+        use extension_catalog::model::SignatureContext;
+        use extension_catalog::signature::CatalogSigningKey;
+
+        let source = repo_extensions_dir();
+        let dir = std::env::temp_dir().join(format!("rox-catalog-loader-{}", Uuid::now_v7()));
+        for sub in ["index", "trust", "rox.control-package"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        let key = CatalogSigningKey::generate_test();
+        let mut index: Index = from_json(
+            &std::fs::read(source.join("index/index.json")).unwrap(),
+            "index",
+        )
+        .unwrap();
+        change(&mut index);
+        let index_bytes = to_canonical_json(&index).unwrap();
+        let mut list: RevocationList = from_json(
+            &std::fs::read(source.join("index/revocations.json")).unwrap(),
+            "revocations",
+        )
+        .unwrap();
+        revoke(&mut list);
+        let list_bytes = to_canonical_json(&list).unwrap();
+        for (name, bytes, envelope) in [
+            (
+                "index/index.json",
+                &index_bytes,
+                key.sign(
+                    SignatureContext::Index,
+                    &index.catalog_id,
+                    index.sequence,
+                    &index_bytes,
+                ),
+            ),
+            (
+                "index/revocations.json",
+                &list_bytes,
+                key.sign(
+                    SignatureContext::Revocations,
+                    &list.catalog_id,
+                    list.sequence,
+                    &list_bytes,
+                ),
+            ),
+        ] {
+            std::fs::write(dir.join(name), bytes).unwrap();
+            std::fs::write(
+                dir.join(format!("{name}.sig")),
+                to_canonical_json(&envelope).unwrap(),
+            )
+            .unwrap();
+        }
+        let root = key.trust_root(&index.catalog_id, valid_now() - chrono::TimeDelta::days(1));
+        std::fs::write(
+            dir.join("trust/test-trust-root.json"),
+            to_canonical_json(&root).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("rox.control-package/rox-extension.json"),
+            serde_json::to_vec(control).unwrap(),
+        )
+        .unwrap();
+        dir
+    }
+
+    fn control_manifest() -> serde_json::Value {
+        serde_json::from_slice(
+            &std::fs::read(repo_extensions_dir().join("rox.control-package/rox-extension.json"))
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn set_sdk(index: &mut Index, package: &str, version: &str, min: &str, below: &str) {
+        let release = index
+            .packages
+            .iter_mut()
+            .find(|entry| entry.id == package)
+            .and_then(|entry| entry.releases.iter_mut().find(|rel| rel.version == version))
+            .unwrap_or_else(|| panic!("{package}@{version} is in the index"));
+        release.compatibility.sdk.min = min.to_owned();
+        release.compatibility.sdk.below = below.to_owned();
+    }
+
+    fn admission_of(catalog: &BuiltinCatalog, package: &str, version: &str) -> Admission {
+        catalog
+            .releases_of(&PackageId::parse(package).unwrap())
+            .into_iter()
+            .find(|facts| facts.version.as_str() == version)
+            .unwrap_or_else(|| panic!("{package}@{version} is loaded"))
+            .admission
+    }
+
+    #[test]
+    fn a_release_outside_the_host_sdk_is_incompatible_from_every_source() {
+        let mut control = control_manifest();
+        control["compatibility"]["sdk"] = serde_json::json!({ "min": "0.3.0", "below": "0.4.0" });
+        let dir = resigned_catalog(
+            |index| {
+                set_sdk(index, "rox.team-tasks", "0.1.3", "0.2.1", "0.3.0");
+                set_sdk(index, "rox.side-chat", "0.1.3", "0.1.0", "0.2.0");
+            },
+            &control,
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(true), valid_now());
+        let _ = std::fs::remove_dir_all(&dir);
+        let catalog = catalog.expect("re-signed catalog verifies");
+
+        assert_eq!(
+            admission_of(&catalog, "rox.team-tasks", "0.1.3"),
+            Admission::Incompatible(ErrorCode::SdkTooOld)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.side-chat", "0.1.3"),
+            Admission::Incompatible(ErrorCode::SdkTooNew)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.control-package", "0.1.0"),
+            Admission::Incompatible(ErrorCode::SdkTooOld)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.team-tasks", "0.1.2"),
+            Admission::Allowed
+        );
+    }
+
+    #[test]
+    fn releases_built_for_sdk_0_1_are_incompatible_and_the_new_pair_is_allowed() {
+        let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
+            &repo_extensions_dir(),
+            test_options(true),
+            valid_now(),
+        )
+        .expect("signed catalog verifies");
+
+        for release in catalog.releases() {
+            let facts = &release.facts;
+            let expected = match facts.version.as_str() {
+                "0.1.0" if facts.package_id.as_str() == "rox.control-package" => Admission::Allowed,
+                "0.1.0" | "0.1.1" => Admission::Incompatible(ErrorCode::SdkTooNew),
+                _ => Admission::Allowed,
+            };
+            assert_eq!(
+                facts.admission, expected,
+                "{}@{}",
+                facts.package_id, facts.version
+            );
+        }
     }
 
     #[test]
@@ -738,8 +1039,8 @@ mod test {
         assert_eq!(current_count, 50, "expected exactly 50 published packages");
         assert_eq!(
             catalog.releases().len(),
-            100,
-            "expected 0.1.0 and 0.1.1 for all 50 packages"
+            200,
+            "expected 0.1.0 to 0.1.3 for all 50 packages"
         );
 
         let control = PackageId::parse("rox.control-package").unwrap();
@@ -752,9 +1053,12 @@ mod test {
         let current = catalog
             .current_of(&board)
             .expect("rox.activity-board present");
-        assert_eq!(current.version.as_str(), "0.1.1");
+        assert_eq!(current.version.as_str(), "0.1.3");
         assert_eq!(current.admission, Admission::Allowed);
-        assert_eq!(catalog.versions_of(&board), vec!["0.1.1", "0.1.0"]);
+        assert_eq!(
+            catalog.versions_of(&board),
+            vec!["0.1.3", "0.1.2", "0.1.1", "0.1.0"]
+        );
         assert!(
             catalog
                 .categories_of(&board)
@@ -943,6 +1247,155 @@ mod test {
             Err(CatalogError::TrustFailed(TrustFailure::Expired(_)))
         ));
         assert!(verify_document("index.json", true, expired_now(), verify).is_ok());
+    }
+
+    #[test]
+    fn a_revoked_release_stays_revoked_after_the_revocation_list_expires() {
+        use extension_catalog::model::{Advisory, Revocation, RevocationAction, RevocationEntry};
+
+        let revocation = Revocation {
+            reason: RevocationReason::Security,
+            action: RevocationAction::BlockInstall,
+            revoked_at: valid_now() - TimeDelta::days(1),
+            fixed_in: Some("0.1.3".to_owned()),
+            advisory: Advisory {
+                en: "Revoked".to_owned(),
+                ru: "Отозван".to_owned(),
+            },
+        };
+        let content_hash = std::cell::RefCell::new(None);
+        let dir = resigned_catalog_with(
+            |index| {
+                let release = index
+                    .packages
+                    .iter_mut()
+                    .find(|entry| entry.id == "rox.team-tasks")
+                    .and_then(|entry| entry.releases.iter_mut().find(|rel| rel.version == "0.1.2"))
+                    .expect("rox.team-tasks@0.1.2 is in the index");
+                release.state = ReleaseState::Revoked;
+                release.revocation = Some(revocation.clone());
+                *content_hash.borrow_mut() = Some(release.content_hash.clone());
+            },
+            |list| {
+                list.entries.push(RevocationEntry {
+                    id: "rox.team-tasks".to_owned(),
+                    version: "0.1.2".to_owned(),
+                    content_hash: content_hash.borrow().clone().expect("index changed first"),
+                    revocation: revocation.clone(),
+                });
+            },
+            &control_manifest(),
+        );
+        // The list expires 2026-12-23 and the index 2027-01-15: one moment past only the
+        // list, one past both.
+        let list_expired = Utc.with_ymd_and_hms(2026, 12, 30, 0, 0, 0).unwrap();
+        let loads = [valid_now(), list_expired, expired_now()].map(|now| {
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(false), now)
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+
+        for (moment, catalog) in ["valid", "list expired", "both expired"].iter().zip(loads) {
+            let catalog = catalog.unwrap_or_else(|err| panic!("{moment}: {err}"));
+            let facts = catalog
+                .releases_of(&PackageId::parse("rox.team-tasks").unwrap())
+                .into_iter()
+                .find(|facts| facts.version.as_str() == "0.1.2")
+                .cloned()
+                .expect("rox.team-tasks@0.1.2 is loaded");
+            assert_eq!(facts.admission, Admission::Revoked, "{moment}");
+            assert_eq!(
+                facts.revocation_reason.as_deref(),
+                Some("security"),
+                "{moment}"
+            );
+        }
+    }
+
+    fn panel(id: &str, placement: &str) -> serde_json::Value {
+        serde_json::json!({
+            "kind": "panel",
+            "id": id,
+            "titleKey": "title",
+            "placement": placement,
+            "handler": "render",
+        })
+    }
+
+    fn write_manifest(path: &Path, package: &str, version: &str, panels: &[serde_json::Value]) {
+        std::fs::create_dir_all(path).unwrap();
+        std::fs::write(
+            path.join("rox-extension.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "id": package,
+                "version": version,
+                "contributions": panels,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn rail_panels_come_from_each_release_manifest_and_fill_the_rail() {
+        use crate::domain::lifecycle::check_rail_room;
+        use crate::domain::ports::Catalog;
+
+        let dir = resigned_catalog(|_| {}, &control_manifest());
+        write_manifest(
+            &dir.join("rox.team-tasks"),
+            "rox.team-tasks",
+            "0.1.3",
+            &[
+                panel("a", "rail"),
+                panel("b", "rail"),
+                panel("c", "rail"),
+                panel("d", "side-panel"),
+            ],
+        );
+        write_manifest(
+            &dir.join("rox.team-tasks/previous/0.1.2"),
+            "rox.team-tasks",
+            "0.1.2",
+            &[panel("a", "rail")],
+        );
+        write_manifest(
+            &dir.join("rox.side-chat"),
+            "rox.side-chat",
+            "0.1.3",
+            &[panel("a", "rail"), panel("b", "rail"), panel("c", "split")],
+        );
+        // A manifest that names another package does not count.
+        write_manifest(
+            &dir.join("rox.activity-board"),
+            "rox.side-chat",
+            "0.1.3",
+            &[panel("a", "rail")],
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(false), valid_now());
+        let _ = std::fs::remove_dir_all(&dir);
+        let catalog = catalog.expect("re-signed catalog verifies");
+
+        let count = |package: &str, version: &str| {
+            let catalog = catalog.clone();
+            let package = PackageId::parse(package).unwrap();
+            let version = Version::parse(version).unwrap();
+            async move { catalog.rail_panels(&package, &version).await.unwrap() }
+        };
+        let tasks = count("rox.team-tasks", "0.1.3").await;
+        let side_chat = count("rox.side-chat", "0.1.3").await;
+        assert_eq!(tasks, 3);
+        assert_eq!(count("rox.team-tasks", "0.1.2").await, 1);
+        assert_eq!(count("rox.team-tasks", "0.1.1").await, 0);
+        assert_eq!(side_chat, 2);
+        assert_eq!(count("rox.activity-board", "0.1.3").await, 0);
+
+        // Three held plus two more is past the four-panel rail.
+        assert_eq!(
+            check_rail_room(tasks, side_chat),
+            Err(ErrorCode::RegistrationSlotTaken)
+        );
+        assert_eq!(check_rail_room(tasks, 1), Ok(()));
     }
 
     #[test]

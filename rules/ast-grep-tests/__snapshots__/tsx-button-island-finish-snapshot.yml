@@ -14,7 +14,7 @@ snapshots:
       style: secondary
       start: 24
       end: 69
-  "<Button variant=\"ghost\" class={cn('shrink-0', open && 'touch:island')} />":
+  <Button variant="ghost" class={cn('shrink-0', open && 'touch:island')} />:
     labels:
     - source: <Button variant="ghost" class={cn('shrink-0', open && 'touch:island')} />
       style: primary
@@ -28,7 +28,7 @@ snapshots:
       style: secondary
       start: 24
       end: 70
-  "<MobileDrawer.Trigger as={Button} class=\"island bg-chrome h-10\">x</MobileDrawer.Trigger>":
+  <MobileDrawer.Trigger as={Button} class="island bg-chrome h-10">x</MobileDrawer.Trigger>:
     labels:
     - source: <MobileDrawer.Trigger as={Button} class="island bg-chrome h-10">
       style: primary

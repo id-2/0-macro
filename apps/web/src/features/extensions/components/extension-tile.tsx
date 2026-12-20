@@ -5,6 +5,7 @@ import { createUniqueId, Show } from 'solid-js';
 import type { ExtensionCardModel } from '../core/card-model';
 import { actionLabel, actionName } from './labels';
 import { StateBadge } from './state-badge';
+import { TemporaryBadge } from './temporary-badge';
 
 /**
  * One catalog tile: the title link is the first tab stop, the one action
@@ -46,6 +47,7 @@ export function ExtensionTile(props: {
         </h3>
         <StateBadge state={props.card.state} />
       </div>
+      <TemporaryBadge packageId={props.card.id} />
       <p class="line-clamp-2 text-sm text-ink-muted">{props.card.task}</p>
       <div class="mt-auto flex items-center gap-2">
         <span class="flex min-w-0 flex-1 gap-2 truncate text-xs text-ink-extra-muted">

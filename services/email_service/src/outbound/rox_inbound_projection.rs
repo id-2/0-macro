@@ -21,8 +21,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-// ast-grep-ignore: email-outbound-no-inbound-host -- The inbound mailbox types still live in the API module.
-use crate::api::email::inbound::InboundMessageDraft;
+use crate::inbound_mail::InboundMessageDraft;
 use crate::outbound::mailbox_init::ensure_rox_mailbox_state;
 
 /// Broker type shared by the API server and pubsub workers.

@@ -36,7 +36,7 @@ export function PasskeyForm(props: {
         props.onSubmit();
       }}
     >
-      <div class="rounded-2xl border border-edge/80 px-5 py-6 text-center shadow-[0_8px_24px_-16px_rgba(35,43,53,0.18)] backdrop-blur-sm">
+      <div class="rounded-2xl border border-edge/80 bg-surface/75 px-5 py-6 text-center shadow-[0_8px_24px_-16px_rgba(35,43,53,0.18)] backdrop-blur-sm">
         <div
           aria-hidden="true"
           class={

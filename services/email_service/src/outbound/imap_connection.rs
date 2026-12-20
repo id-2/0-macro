@@ -167,8 +167,8 @@ async fn check_new_connection_entitlement(
     connection: &mut sqlx::PgConnection,
     actor: &RoxUserIdStr<'_>,
 ) -> Result<(), ImapConnectionError> {
-    // Count owned and delegated inboxes once, using the actor index for each lane.
-    let facts = sqlx::query!(
+    // Count owned and delegated external inboxes once, using the actor index for each lane.
+    let (professional, inbox_providers): (bool, Vec<String>) = sqlx::query_as(
         r#"
         SELECT
             EXISTS (
@@ -177,24 +177,27 @@ async fn check_new_connection_entitlement(
                 JOIN "RolesOnPermissions" rp ON rp."roleId" = ru."roleId"
                 WHERE ru."userId" = $1
                     AND rp."permissionId" = 'read:professional_features'
-            ) AS "professional!",
-            (
-                SELECT count(*)
+            ) AS professional,
+            ARRAY(
+                SELECT l.provider::text
                 FROM (
-                    SELECT id FROM email_links WHERE rox_id=$1
+                    SELECT id FROM email_links WHERE rox_id = $1
                     UNION
-                    SELECT link_id FROM rox_user_links WHERE primary_rox_id=$1
+                    SELECT link_id AS id FROM rox_user_links WHERE primary_rox_id = $1
                 ) AS inboxes
-            ) AS "inboxes!"
+                JOIN email_links l ON l.id = inboxes.id
+            ) AS inbox_providers
         "#,
-        actor.as_ref(),
     )
+    .bind(actor.as_ref())
     .fetch_one(connection)
     .await
     .map_err(failure)?;
     if (InboxConnectionFacts {
-        professional: facts.professional,
-        accessible_inboxes: facts.inboxes,
+        professional,
+        accessible_inboxes: email_core::inbox_entitlement::count_countable_provider_tags(
+            inbox_providers.iter().map(String::as_str),
+        ),
         reconnecting: false,
     })
     .permits_connection()

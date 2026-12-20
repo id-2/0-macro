@@ -91,11 +91,34 @@ pub async fn ensure_account_link_in_tx(
     status: AccountStatus,
     is_primary: bool,
 ) -> anyhow::Result<Uuid> {
+    ensure_account_for_profile_in_tx(
+        conn,
+        rox_user_id,
+        user_profile_id,
+        status,
+        is_primary,
+        false,
+    )
+    .await
+}
+
+/// Ensures an immutable account and profile link exist for either a human or an
+/// agent profile, and initializes the account-state contract and desired
+/// resource set for that kind of account.
+pub async fn ensure_account_for_profile_in_tx(
+    conn: &mut PgConnection,
+    rox_user_id: Uuid,
+    user_profile_id: &str,
+    status: AccountStatus,
+    is_primary: bool,
+    is_agent: bool,
+) -> anyhow::Result<Uuid> {
     if let Some(existing_account_id) = sqlx::query_scalar::<_, Uuid>(
         r#"
         SELECT account_id
         FROM account_user_links
         WHERE rox_user_id = $1 OR user_profile_id = $2
+        ORDER BY (user_profile_id = $2) DESC, created_at ASC
         LIMIT 1
         "#,
     )
@@ -104,10 +127,22 @@ pub async fn ensure_account_link_in_tx(
     .fetch_optional(&mut *conn)
     .await?
     {
+        // `rox_user_id` is unique in `account_user_links`; a second profile for
+        // the same rox_user links by profile id while the first keeps the
+        // legacy rox_user binding.
         sqlx::query(
             r#"
             INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary)
-            VALUES ($1, $2, $3, $4)
+            VALUES (
+                $1,
+                CASE
+                    WHEN EXISTS (SELECT 1 FROM account_user_links WHERE rox_user_id = $2)
+                    THEN NULL
+                    ELSE $2
+                END,
+                $3,
+                $4
+            )
             ON CONFLICT (account_id, user_profile_id) DO NOTHING
             "#,
         )
@@ -118,6 +153,7 @@ pub async fn ensure_account_link_in_tx(
         .execute(&mut *conn)
         .await?;
 
+        ensure_account_contract_in_tx(conn, existing_account_id, is_agent).await?;
         return Ok(existing_account_id);
     }
 
@@ -148,7 +184,94 @@ pub async fn ensure_account_link_in_tx(
     .execute(&mut *conn)
     .await?;
 
+    ensure_account_contract_in_tx(conn, account_id, is_agent).await?;
     Ok(account_id)
+}
+
+/// Ensures the persisted account-state contract and canonical desired
+/// resources exist for an immutable account.
+pub async fn ensure_account_contract_in_tx(
+    conn: &mut PgConnection,
+    account_id: Uuid,
+    is_agent: bool,
+) -> Result<i64, sqlx::Error> {
+    let exists =
+        sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM accounts WHERE id = $1)")
+            .bind(account_id)
+            .fetch_one(&mut *conn)
+            .await?;
+    if !exists {
+        return Err(sqlx::Error::RowNotFound);
+    }
+
+    sqlx::query(
+        r#"
+        INSERT INTO account_contracts (account_id)
+        VALUES ($1)
+        ON CONFLICT (account_id) DO NOTHING
+        "#,
+    )
+    .bind(account_id)
+    .execute(&mut *conn)
+    .await?;
+
+    let templates: &[(&str, &str, bool, &str)] = if is_agent {
+        &[
+            ("quota", "personal", true, r#"{"scope":"personal"}"#),
+            (
+                "inference_key",
+                "default",
+                true,
+                r#"{"class":"internal","slot":"default"}"#,
+            ),
+            (
+                "application_key",
+                "default",
+                false,
+                r#"{"class":"application"}"#,
+            ),
+        ]
+    } else {
+        &[
+            ("mailbox", "primary", true, r#"{"suffix":"@rox.one"}"#),
+            ("calendar", "personal", true, r#"{"scope":"personal"}"#),
+            ("drive_folder", "personal", true, r#"{"scope":"personal"}"#),
+            ("quota", "personal", true, r#"{"scope":"personal"}"#),
+            (
+                "inference_key",
+                "default",
+                true,
+                r#"{"class":"internal","slot":"default"}"#,
+            ),
+            ("starter_content", "default", false, r#"{}"#),
+        ]
+    };
+
+    for &(resource_kind, slot, required, spec) in templates {
+        sqlx::query(
+            r#"
+            INSERT INTO account_desired_resources (
+                account_id, resource_kind, slot, required, spec
+            )
+            VALUES ($1, $2, $3, $4, $5::jsonb)
+            ON CONFLICT (account_id, resource_kind, slot) DO NOTHING
+            "#,
+        )
+        .bind(account_id)
+        .bind(resource_kind)
+        .bind(slot)
+        .bind(required)
+        .bind(spec)
+        .execute(&mut *conn)
+        .await?;
+    }
+
+    sqlx::query_scalar::<_, i64>(
+        "SELECT contract_version FROM account_contracts WHERE account_id = $1",
+    )
+    .bind(account_id)
+    .fetch_one(&mut *conn)
+    .await
 }
 
 /// Resolves the immutable `account_id` for a `User.id` (`macro|<email>`).

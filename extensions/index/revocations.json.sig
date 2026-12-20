@@ -6,10 +6,10 @@
   "signatures": [
     {
       "algorithm": "ed25519",
-      "keyId": "f324ee07eab5e2ed",
-      "signature": "/MCS5xK19rMhX5jkS2ugjml6v6jG5cOzNncjML/ecquSrK3SRqENqbK42zN0XbzX+RdIf/35sSS3dfCLwc2/Dg=="
+      "keyId": "765e6de1eb98041d",
+      "signature": "njRjeVkzvU7k+Gqx2VDWSOaFQNpMZ6S/WtAJMXqo4wY7QBdmAnPhY4AN5jAJhDvciyrHKR4O1vj3fLjci2LjCw=="
     }
   ],
-  "signedSha256": "91cc0e00c595fba41b8220a31215e230ca2e58631a52610ee1402e48560cc97d",
+  "signedSha256": "7f7e07613caa0fd9f0f6f0855877cf203eb0cf7a3777d6195c02f98c87c8a397",
   "trustDomain": "test"
 }

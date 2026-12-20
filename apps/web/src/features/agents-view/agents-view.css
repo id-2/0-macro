@@ -2121,12 +2121,16 @@
 		padding-top: 14px;
 	}
 
-	/* The session transcript keeps its own scroller. */
+	/*
+	 * The session transcript keeps its own scroller. An extension `styleSlot`
+	 * on `chat-surface` may set `--rox-chat-bg`; unset, nothing is painted.
+	 */
 	:where(.agents-scope) .pane .transcript-host {
 		flex: 1;
 		min-height: 0;
 		display: flex;
 		overflow: hidden;
+		background-color: var(--rox-chat-bg, transparent);
 	}
 
 	:where(.agents-scope) .pane .dock .composer-anchor {

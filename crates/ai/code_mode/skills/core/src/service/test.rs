@@ -483,3 +483,131 @@ async fn only_the_users_skills_are_routable_newest_first() {
     let names: Vec<&str> = routable.iter().map(|skill| skill.name.as_str()).collect();
     assert_eq!(names, ["newer", "older"]);
 }
+
+/// The skills of the enabled packages, or a failing extension platform.
+pub struct FakeExtensions(pub Option<Vec<crate::model::ExtensionSkill>>);
+
+impl crate::ports::ExtensionSkillSource for FakeExtensions {
+    fn extension_skills<'a>(
+        &'a self,
+        _user_id: &'a RoxUserIdStr<'a>,
+    ) -> futures::future::BoxFuture<'a, Result<Vec<crate::model::ExtensionSkill>, SkillError>> {
+        let result = self.0.clone().ok_or_else(|| {
+            SkillError::ListFailed(anyhow::anyhow!("extension platform unavailable"))
+        });
+        Box::pin(async move { result })
+    }
+}
+
+fn package_skill(id: u128, name: &str) -> crate::model::ExtensionSkill {
+    crate::model::ExtensionSkill {
+        id: uuid::Uuid::from_u128(id),
+        name: name.to_string(),
+        package_id: "rox.work-cost".to_string(),
+        description: "Estimate the cost of a task.".to_string(),
+        markdown: "# Work cost\n".to_string(),
+    }
+}
+
+fn with_packages(
+    lister: FakeLister,
+    reader: FakeReader,
+    skills: Option<Vec<crate::model::ExtensionSkill>>,
+) -> SkillServiceImpl<FakeSearcher, FakeLister, FakeReader> {
+    SkillServiceImpl::new(FakeSearcher::unused(), lister, reader)
+        .with_extension_skills(std::sync::Arc::new(FakeExtensions(skills)))
+}
+
+#[tokio::test]
+async fn an_enabled_package_skill_is_listed_with_its_package_and_read_without_document_access() {
+    let service = with_packages(
+        FakeLister::returning(vec![]),
+        FakeReader::unused(),
+        Some(vec![package_skill(900, "Work cost")]),
+    );
+    let listed = service.list_skills(&user()).await.unwrap();
+    let skill = listed
+        .iter()
+        .find(|skill| skill.document_id == uuid::Uuid::from_u128(900))
+        .unwrap();
+    assert_eq!(skill.name, "Work cost (rox.work-cost)");
+    assert_eq!(skill.description.as_deref(), Some("Estimate the cost of a task."));
+
+    let read = service
+        .read_skill(&user(), uuid::Uuid::from_u128(900))
+        .await
+        .unwrap();
+    assert_eq!(read.content, "# Work cost\n");
+    assert!(service.reader.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_disabled_package_skill_is_gone_and_its_old_id_is_refused() {
+    let service = with_packages(FakeLister::returning(vec![]), FakeReader::unused(), Some(vec![]));
+    let listed = service.list_skills(&user()).await.unwrap();
+    assert!(listed.iter().all(|skill| skill.document_id != uuid::Uuid::from_u128(900)));
+    assert!(matches!(
+        service.read_skill(&user(), uuid::Uuid::from_u128(900)).await,
+        Err(SkillError::AccessDenied(_))
+    ));
+}
+
+#[tokio::test]
+async fn a_user_skill_hides_a_package_skill_of_the_same_name() {
+    let service = with_packages(
+        FakeLister::returning(vec![skill(7, "work COST", Some(10))]),
+        FakeReader::unused(),
+        Some(vec![package_skill(900, "Work cost"), package_skill(901, "Other")]),
+    );
+    let ids: Vec<u128> = service
+        .list_skills(&user())
+        .await
+        .unwrap()
+        .iter()
+        .map(|skill| skill.document_id.as_u128())
+        .filter(|id| [7, 900, 901].contains(id))
+        .collect();
+    assert_eq!(ids, [7, 901]);
+}
+
+#[tokio::test]
+async fn a_failing_extension_platform_leaves_the_usual_skills() {
+    let service = with_packages(
+        FakeLister::returning(vec![skill(7, "Review", Some(10))]),
+        FakeReader::unused(),
+        None,
+    );
+    let listed = service.list_skills(&user()).await.unwrap();
+    assert_eq!(listed[0].document_id, uuid::Uuid::from_u128(7));
+    assert_eq!(
+        listed.len(),
+        1 + system_skills::SYSTEM_SKILLS.len()
+    );
+}
+
+#[tokio::test]
+async fn search_finds_package_skills_by_name() {
+    let service = SkillServiceImpl::new(
+        FakeSearcher::returning(vec![]),
+        FakeLister::unused(),
+        FakeReader::unused(),
+    )
+    .with_extension_skills(std::sync::Arc::new(FakeExtensions(Some(vec![
+        package_skill(900, "Work cost"),
+    ]))));
+    let found = service
+        .search_skills(&user(), "work", SkillMatchType::Partial)
+        .await
+        .unwrap();
+    assert!(found.iter().any(|skill| skill.document_id == uuid::Uuid::from_u128(900)));
+}
+
+#[tokio::test]
+async fn package_skills_are_not_routed_without_being_asked() {
+    let service = with_packages(
+        FakeLister::returning(vec![]),
+        FakeReader::unused(),
+        Some(vec![package_skill(900, "Work cost")]),
+    );
+    assert!(service.list_routable_skills(&user()).await.unwrap().is_empty());
+}

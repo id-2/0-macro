@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "dbccf1f35d89954e19a70ec19a92ade8402caf76cedfab2e38c75d804a7cb1af",
+    "size": 3407,
+    "unpackedSize": 9106
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:ad00591253836bbe3acb720274bd37633a2ad4c2190717c608592188a10e9f6d",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extNotion.ts",
+      "sha256": "c19b2210cf30c99a4bf704cb76831e72b4de590bcbb98776e76e911ed23e8d98",
+      "size": 1732
+    },
+    {
+      "path": "locale/ru/ext-notion.json",
+      "sha256": "7fe970d1a7a94dadead7b04635202d9e3080740aae9082389dd31f990890dcaa",
+      "size": 2593
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "8d94464b749bf0dd1d87ffd8f618d8769c46eb777bb7d765f45993e576748e48",
+      "size": 1027
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "0858316123659e3d0e8e5249eeed3d39569a69bff7d4c79de146e7ee24bccb7c",
+      "size": 3754
+    }
+  ],
+  "id": "rox.ext.notion",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read"
+  ],
+  "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

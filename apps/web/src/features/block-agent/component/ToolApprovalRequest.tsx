@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ToolApprovalAnswerDto } from '@service-agent-harness/generated/schemas';
 import { useOptionalAgentSession } from '../context/AgentSessionContext';
@@ -34,23 +35,36 @@ export function ToolApprovalRequest(props: { request: HeldToolApproval }) {
       approvals()?.answer(props.request.approvalId, value),
       'agent-interactions'
     );
+  // Package details sit beside the card, never inside it: a package that
+  // fails leaves the host's Approve and Deny where they are.
   return (
-    <ToolApprovalCard
-      action={action()}
-      standing={standing()}
-      requester={name(props.request.requestedBy)}
-      ownTurn={
-        !!props.request.requestedBy &&
-        props.request.requestedBy === session?.session()?.ownerId
-      }
-      owner={owner()}
-      canApprove={approvals()?.canApprove() === true}
-      canCancel={approvals()?.canCancel() === true}
-      disabled={approvals()?.answering(props.request.approvalId)}
-      onApprove={() => answer('approve')}
-      onApproveAlways={() => answer('approve_and_remember')}
-      onDeny={() => answer('deny')}
-      onCancel={() => answer('cancel')}
-    />
+    <>
+      <ToolApprovalCard
+        action={action()}
+        standing={standing()}
+        requester={name(props.request.requestedBy)}
+        ownTurn={
+          !!props.request.requestedBy &&
+          props.request.requestedBy === session?.session()?.ownerId
+        }
+        owner={owner()}
+        canApprove={approvals()?.canApprove() === true}
+        canCancel={approvals()?.canCancel() === true}
+        disabled={approvals()?.answering(props.request.approvalId)}
+        onApprove={() => answer('approve')}
+        onApproveAlways={() => answer('approve_and_remember')}
+        onDeny={() => answer('deny')}
+        onCancel={() => answer('cancel')}
+      />
+      <AdditiveSlot
+        slot="approval-detail"
+        props={{
+          sessionId: session?.session()?.id,
+          requestId: props.request.approvalId,
+          toolName: props.request.toolName,
+          summary: action(),
+        }}
+      />
+    </>
   );
 }

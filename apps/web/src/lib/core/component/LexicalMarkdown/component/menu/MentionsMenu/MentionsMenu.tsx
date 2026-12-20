@@ -3,6 +3,7 @@ import { externalChatApi } from '@app/features/external-chat/queries/production-
 import { useRoutineMentionSource } from '@app/features/routines/routine-mentions';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { createComposerSourceGroups } from '@app/lib/extension-host/views/composer-sources';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import type { BlockName } from '@core/block';
@@ -32,10 +33,10 @@ import { createSelectionAnchor } from '@core/util/selection-anchor';
 import { createSteadyFlag } from '@core/util/steady-flag';
 import { useIsKeyPressActive } from '@core/util/useIsKeyPressActive';
 import type { EmailEntity } from '@entity';
-import { Telemetry } from '@rox-one/observability';
 import { useExternalChatsQuery } from '@queries/external-chats';
 import { queryReadyGate } from '@queries/gate';
 import type { HistoryItem as Item } from '@queries/history/history';
+import { Telemetry } from '@rox-one/observability';
 import { Key } from '@solid-primitives/keyed';
 import { createLazyMemo } from '@solid-primitives/memo';
 import { createVirtualizer } from '@tanstack/solid-virtual';
@@ -61,6 +62,7 @@ import type { MenuOperations } from '../../../shared/inlineMenu';
 import type {
   AgentSessionMentionItem,
   DateMentionItem,
+  ExtensionMentionItem,
   ExternalChatMentionItem,
   MentionItem,
   UserMentionRecord,
@@ -494,6 +496,44 @@ function MentionsMenuInner(props: MentionsMenuProps) {
     return sortMobileMentions(combined, searchTerm(), users, true);
   });
 
+  // Package sources join the composer's menu only: field pickers keep their
+  // own closed lists. A loading source shows nothing, so the host's groups
+  // never wait for it.
+  const packageSources = createComposerSourceGroups({
+    role: 'mention',
+    query: activeSearchTerm,
+    open: () => menuOpen() && !!props.editor && !props.sources,
+  });
+  const packageBuckets = (): BucketConfig[] =>
+    packageSources.groups().flatMap((group): BucketConfig[] => {
+      if (group.status === 'loading') return [];
+      const items = group.rows.map(
+        (row): ExtensionMentionItem => ({
+          kind: 'extension',
+          id: `${group.key}#${row.id}`,
+          data: {
+            sourceKey: group.key,
+            label: row.label,
+            detail: row.detail,
+            insert: row.insert,
+          },
+        })
+      );
+      if (items.length === 0 && group.status === 'ready') return [];
+      return [
+        {
+          id: `ext:${group.key}`,
+          label: group.title,
+          getData: () => items,
+          getFullCount: () => items.length,
+          failed: () => group.status === 'failed',
+          failedMessage: () =>
+            t('extensionHost.composerSourceFailed', { name: group.title }),
+          retry: () => packageSources.retry(group.key),
+        },
+      ];
+    });
+
   const bucketConfigs = createLazyMemo((): BucketConfig[] => {
     // Binning and pagination read these eagerly, outside the menu's Show.
     // Keep closed composers from gathering and ranking mention candidates.
@@ -547,6 +587,7 @@ function MentionsMenuInner(props: MentionsMenuProps) {
             ]);
           },
         },
+        ...packageBuckets(),
       ];
     }
 
@@ -661,7 +702,8 @@ function MentionsMenuInner(props: MentionsMenuProps) {
       ? buckets.filter((bucket) => sourcesFilter.includes(bucket.id))
       : buckets;
 
-    return filtered.filter(
+    // Host groups first; each package group after them, in key order.
+    return [...filtered, ...packageBuckets()].filter(
       (bucket) =>
         bucket.getFullCount() > 0 ||
         bucket.hasMore?.() ||
@@ -1069,7 +1111,10 @@ function MentionsMenuInner(props: MentionsMenuProps) {
                             </Show>
                             <Show when={bucket().config.failed?.()}>
                               <MentionRetryRow
-                                message={t('common.peopleUnavailable')}
+                                message={
+                                  bucket().config.failedMessage?.() ??
+                                  t('common.peopleUnavailable')
+                                }
                                 onRetry={() => bucket().config.retry?.()}
                               />
                             </Show>
@@ -1151,7 +1196,10 @@ function MentionsMenuInner(props: MentionsMenuProps) {
               </Show>
               <Show when={viewAllFailed()}>
                 <MentionRetryRow
-                  message={t('common.peopleUnavailable')}
+                  message={
+                    activeViewAllBucket()?.failedMessage?.() ??
+                    t('common.peopleUnavailable')
+                  }
                   onRetry={() => activeViewAllBucket()?.retry?.()}
                 />
               </Show>

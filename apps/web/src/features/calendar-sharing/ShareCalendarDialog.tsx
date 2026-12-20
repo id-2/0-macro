@@ -224,8 +224,6 @@ export function ShareCalendarDialog(props: {
       toast.failure(t('calendar.shareCopyFailed'));
     }
   };
-  const copyLink = (url: string) =>
-    fireAndForget(handleCopy(url), 'calendar-sharing');
 
   return (
     <Dialog
@@ -415,7 +413,12 @@ export function ShareCalendarDialog(props: {
                             content: t('calendar.shareCopyInviteLink'),
                           }}
                           onClick={() =>
-                            copyLink(buildShareInviteUrl(share.inviteToken))
+                            fireAndForget(
+                              handleCopy(
+                                buildShareInviteUrl(share.inviteToken)
+                              ),
+                              'calendar-share'
+                            )
                           }
                         >
                           <LinkIcon class="size-3.5" />
@@ -473,7 +476,9 @@ export function ShareCalendarDialog(props: {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => copyLink(publicUrl())}
+                      onClick={() =>
+                        fireAndForget(handleCopy(publicUrl()), 'calendar-share')
+                      }
                     >
                       <CopyIcon class="size-3.5 mr-1.5" />
                       {t('calendar.shareCopyButton')}
@@ -560,7 +565,10 @@ export function ShareCalendarDialog(props: {
                           variant="secondary"
                           size="sm"
                           onClick={() =>
-                            copyLink(buildBookingProfileUrl(profileId()))
+                            fireAndForget(
+                              handleCopy(buildBookingProfileUrl(profileId())),
+                              'calendar-share'
+                            )
                           }
                         >
                           <CopyIcon class="size-3.5 mr-1.5" />

@@ -10,6 +10,7 @@ mod decode;
 mod ids;
 mod manifest;
 mod problem;
+mod surface;
 mod validate;
 mod version;
 
@@ -19,6 +20,7 @@ pub use decode::{MAX_MANIFEST_BYTES, decode_manifest, decode_manifest_bytes};
 pub use ids::*;
 pub use manifest::*;
 pub use problem::{Problem, ProblemCode};
+pub use surface::*;
 pub use validate::*;
 pub use version::*;
 

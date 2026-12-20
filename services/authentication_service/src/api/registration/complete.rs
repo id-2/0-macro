@@ -217,6 +217,14 @@ fn map_activation_error(err: ActivationError) -> Response {
                 "unable to complete registration",
             )
         }
+        ActivationError::AccountState(state_err) => {
+            tracing::error!(error = ?state_err, "account-state transition error during registration completion");
+            handle_error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "activation_failed",
+                "unable to complete registration",
+            )
+        }
         ActivationError::Database(db_err) => {
             tracing::error!(error = ?db_err, "database error during registration completion");
             handle_error_response(

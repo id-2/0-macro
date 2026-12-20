@@ -149,3 +149,29 @@ it('keeps every category reachable when stable People rows exceed the preview ta
     dispose();
   });
 });
+
+it('lists a package group after every host group and keeps the selection when it answers late', () => {
+  createRoot((dispose) => {
+    const people = items('person', 2);
+    const docs = items('doc', 2);
+    const [buckets, setBuckets] = createSignal([
+      bucket('users', people),
+      bucket('documents', docs),
+    ]);
+    const menu = useMentionsMenuController(buckets);
+    menu.selectItem(3);
+    expect(menu.selectedItem()).toBe(docs[1]);
+
+    // The package answers after the host groups are already on screen.
+    const pkg = items('pkg', 2);
+    setBuckets([
+      bucket('users', people),
+      bucket('documents', docs),
+      bucket('ext:rox.sample/mentions', pkg),
+    ]);
+    expect(menu.combinedItems().slice(0, 4)).toEqual([...people, ...docs]);
+    expect(menu.combinedItems().at(-1)?.id).toBe('pkg-1');
+    expect(menu.selectedItem()).toBe(docs[1]);
+    dispose();
+  });
+});

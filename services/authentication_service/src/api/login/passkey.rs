@@ -344,6 +344,7 @@ fn map_activation_error(err: ActivationError) -> Response {
         }
         ActivationError::Handle(HandleError::Database(_))
         | ActivationError::Provisioning(_)
+        | ActivationError::AccountState(_)
         | ActivationError::Database(_)
         | ActivationError::Serialization(_) => {
             tracing::error!(error = ?err, "failed to activate account during passkey registration");

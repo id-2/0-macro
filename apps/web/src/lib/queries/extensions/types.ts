@@ -65,7 +65,14 @@ export type CatalogItemDto = {
   latestVersion: string;
   categories: string[];
   installedVersion: string | null;
+  /** Verdict of the service on the latest release for this build. */
+  compatibility: CompatibilityVerdictDto;
+  /** Whether the signed index revoked the latest release. */
+  revoked: boolean;
 };
+
+/** `ExtensionCompatibilityVerdict`. `code` is set when `ok` is false, such as `sdk_too_new`. */
+export type CompatibilityVerdictDto = { ok: boolean; code: string | null };
 
 /** `ExtensionCatalogPage`. */
 export type CatalogPageDto = {
@@ -130,6 +137,8 @@ export type ChangeDto = {
   parts?: string[] | null;
   capabilities?: string[] | null;
   settings?: Record<string, unknown> | null;
+  /** Seconds an `enable` lasts before it turns back (1 to 3600). */
+  ttl?: number | null;
 };
 
 /** `ExtensionPlanRequest`: 1 to 16 changes. */
@@ -303,13 +312,43 @@ export type EffectivePackageDto = {
   installId: string;
   profileId: string;
   grantedCapabilities: string[];
+  /** End of a temporary enable; absent when the package stays on. */
+  expiresAt?: string | null;
+  /** Whether an agent turned it on for a time. */
+  enabledByAgent?: boolean;
 };
 
 /** `ExtensionEffectiveSet`: `GET /extensions/effective` (contract 6.2 & 6.5). */
 export type EffectiveSetDto = {
   identity: EffectiveIdentityDto;
   packages: EffectivePackageDto[];
+  /** `<slot>[:<qualifier>]` to `<package id>/<contribution id>`; absent on older servers. */
+  slotHolders?: Record<string, string>;
+  /** The caller's safe mode record; when set, `packages` is empty. */
+  safeMode?: SafeModeDto;
 };
+
+/** Why safe mode is on. */
+export type SafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agent';
+
+/** An active safe mode record. */
+export type SafeModeDto = {
+  reason: SafeModeReason;
+  deviceId?: string;
+  /** Package ids whose load was cut. */
+  suspects: string[];
+  enteredAt: string;
+};
+
+/** Body of `POST /safe-mode`; `agent` is for program callers only. */
+export type SafeModeEnterDto = {
+  reason: Exclude<SafeModeReason, 'agent'>;
+  deviceId?: string;
+  suspects?: string[];
+};
+
+/** Answer of the safe mode routes. */
+export type SafeModeStateDto = { safeMode?: SafeModeDto };
 
 /** The six apply routes, one per change kind that has one. */
 export const APPLY_ROUTES = [

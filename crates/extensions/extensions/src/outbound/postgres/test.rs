@@ -338,6 +338,7 @@ async fn snapshots_and_operations_round_trip(pool: PgPool) {
             parts: None,
             capabilities: None,
             settings: None,
+            ttl: None,
         }],
         PlanEffect {
             profile_kind: ProfileKind::Personal,
@@ -580,6 +581,7 @@ async fn lifecycle_runs_on_postgres(pool: PgPool) {
                         parts: None,
                         capabilities: None,
                         settings: None,
+                        ttl: None,
                     }],
                 )
                 .await
@@ -639,4 +641,132 @@ async fn lifecycle_runs_on_postgres(pool: PgPool) {
     assert_eq!(install.active_version.as_str(), "1.0.0");
     assert_eq!(after.profile.revision, 5);
     assert!(*audit.0.lock().unwrap() >= 5);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_temporary_enable_row_is_armed_claimed_and_read_as_off_once_due(pool: PgPool) {
+    use crate::domain::authority::ports::EffectiveInstalls;
+    use crate::domain::ports::TemporaryEnable;
+
+    let store = PgLifecycleStore::new(pool.clone());
+    let (mut tx, profile) = with_profile(&store, &pool).await;
+    let mut row_install = install(profile.id);
+    row_install.enabled = true;
+    store.insert_install(&mut tx, &row_install).await.unwrap();
+    let now = Utc::now();
+    let row = TemporaryEnable {
+        id: Uuid::now_v7(),
+        install_id: row_install.id,
+        profile_id: profile.id,
+        package_id: row_install.package_id.clone(),
+        expires_at: now + chrono::Duration::seconds(60),
+        revert_enabled: false,
+        revert_parts: Some([PartId::parse("board").unwrap()].into_iter().collect()),
+        armed_generation: row_install.generation,
+        operation_id: OperationId::new_v7(),
+        armed_by: alice(),
+        actor_kind: ActorKind::Program,
+        consent_required: false,
+        created_at: now,
+        closed_at: None,
+    };
+    store.arm_temporary(&mut tx, &row).await.unwrap();
+    assert_eq!(
+        store.open_temporary(&mut tx, row_install.id).await.unwrap(),
+        Some(row.clone())
+    );
+    assert!(
+        store
+            .due_temporary(&mut tx, now, 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        store.claim_temporary(&mut tx, row.id, now).await.unwrap(),
+        None
+    );
+    let later = row.expires_at;
+    assert_eq!(
+        store.due_temporary(&mut tx, later, 10).await.unwrap(),
+        std::slice::from_ref(&row)
+    );
+    assert_eq!(
+        store.claim_temporary(&mut tx, row.id, later).await.unwrap(),
+        Some(row.clone())
+    );
+
+    // Re-arming closes the open row: one open row per install.
+    let again = TemporaryEnable {
+        id: Uuid::now_v7(),
+        created_at: now + chrono::Duration::seconds(1),
+        ..row.clone()
+    };
+    store.arm_temporary(&mut tx, &again).await.unwrap();
+    assert_eq!(
+        store
+            .open_temporary(&mut tx, row_install.id)
+            .await
+            .unwrap()
+            .map(|r| r.id),
+        Some(again.id)
+    );
+    store.commit(tx).await.unwrap();
+
+    // The authority reads the end of the governing row.
+    let view = store
+        .install(crate::domain::authority::ids::InstallId(row_install.id.0))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        view.expires_at.map(|at| at.timestamp_micros()),
+        Some(again.expires_at.timestamp_micros())
+    );
+    assert!(view.runs_at(now));
+    assert!(!view.runs_at(again.expires_at));
+
+    let mut tx = store.begin().await.unwrap();
+    store.close_temporary(&mut tx, again.id, now).await.unwrap();
+    assert_eq!(
+        store.open_temporary(&mut tx, row_install.id).await.unwrap(),
+        None
+    );
+    store.commit(tx).await.unwrap();
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn safe_mode_record_survives_a_new_store_and_gates_the_authority_reads(pool: PgPool) {
+    use crate::domain::authority::ports::EffectiveInstalls;
+    use crate::domain::safe_mode::{SafeModeReason, SafeModeRecord, SafeModeStore};
+
+    let store = PgLifecycleStore::new(pool.clone());
+    let alice_id = rox_user_id::user_id::RoxUserIdStr::try_from(ALICE.to_owned()).unwrap();
+    assert!(!store.in_safe_mode(&alice_id).await.unwrap());
+    let record = SafeModeRecord {
+        user_id: alice(),
+        reason: SafeModeReason::CrashLoop,
+        device_id: Some("device-1".to_owned()),
+        suspects: vec!["rox.team-tasks".to_owned()],
+        entered_by: ActorKind::Person,
+        entered_at: chrono::DateTime::from_timestamp(1_800_000_000, 0).unwrap(),
+    };
+    store.put(&record).await.unwrap();
+
+    // A restart builds a new store on the same database.
+    let restarted = PgLifecycleStore::new(pool.clone());
+    assert_eq!(restarted.active(&alice()).await.unwrap(), Some(record));
+    assert!(restarted.in_safe_mode(&alice_id).await.unwrap());
+    let package = crate::domain::authority::ids::PackageId::parse("rox.team-tasks").unwrap();
+    assert!(
+        restarted
+            .effective_install(&alice_id, &package)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    assert!(restarted.clear(&alice()).await.unwrap());
+    assert!(!restarted.clear(&alice()).await.unwrap());
+    assert!(!restarted.in_safe_mode(&alice_id).await.unwrap());
 }

@@ -1106,6 +1106,13 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         provisioning_worker_stop.clone(),
     );
+    // Optional one-shot identity backfill controlled by
+    // ROX_ACCOUNT_STATE_BACKFILL_MODE (`dry_run` or `apply`), with
+    // ROX_ACCOUNT_STATE_BACKFILL_RUN_ID to resume an interrupted run.
+    let account_state_backfill = crate::service::account_state::backfill::spawn_startup_backfill(
+        db.clone(),
+        provisioning_worker_stop.clone(),
+    );
 
     let artifact_credentials = Arc::new(
         crate::domain::artifact_credentials::ArtifactCredentialIssuer::new(
@@ -1244,6 +1251,10 @@ async fn run_server() -> anyhow::Result<()> {
             timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
             "timed out waiting for the provisioning worker to finish"
         );
+    }
+    if let Some(backfill) = account_state_backfill {
+        backfill.abort();
+        let _ = backfill.await;
     }
     // A sweep interrupted here leaves nothing half done: each settlement
     // step commits on its own and the next sweep, on any replica, resumes.

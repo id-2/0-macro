@@ -12,6 +12,7 @@ import {
 } from '../components/labels';
 import { ProfilePicker } from '../components/profile-picker';
 import { StateBadge } from '../components/state-badge';
+import { TemporaryBadge } from '../components/temporary-badge';
 import type { ExtensionsTab } from '../core/route';
 import type { ExtensionsScreen } from '../primitives/screen';
 import { CatalogResults } from './shared/catalog-results';
@@ -209,6 +210,10 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                         {view().card.version}
                       </span>
                       <StateBadge state={view().card.state} />
+                      <TemporaryBadge
+                        packageId={view().card.id}
+                        onKeep={() => screen().setEnabled(view().card.id, true)}
+                      />
                     </div>
                     <PackageBanner card={view().card} />
                     <div class="flex flex-wrap items-center gap-2">

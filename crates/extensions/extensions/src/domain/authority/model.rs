@@ -57,6 +57,17 @@ pub struct InstallView {
     pub removed: bool,
     /// Authority epoch. A revocation adds 1.
     pub authority_epoch: i64,
+    /// End of the temporary enable that governs the current generation, if any.
+    pub expires_at: Option<DateTime<Utc>>,
+}
+
+impl InstallView {
+    /// Whether the install runs at `now`: live, enabled, and its temporary enable (if any) not yet over.
+    /// A due row reads as off before the expiry job turns it back.
+    #[must_use]
+    pub fn runs_at(&self, now: DateTime<Utc>) -> bool {
+        !self.removed && self.enabled && self.expires_at.is_none_or(|at| at > now)
+    }
 }
 
 /// Who a grant serves.

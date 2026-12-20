@@ -751,7 +751,7 @@ export function CommandRunner(props: {
     // Retry replays the SAME command_id (already confirmed by the owner):
     // the server answers with the original receipt instead of applying twice.
     if (preview() && confirmed()) {
-      void execute();
+      fireAndForget(execute(), 'owner-admin');
       return;
     }
     startPreview();

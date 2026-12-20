@@ -29,7 +29,7 @@ export function VerifyForm(props: {
         <p class="text-[13px] font-light leading-relaxed text-ink-muted">
           Enter the 6-digit code sent to
         </p>
-        <div class="mt-2 inline-flex max-w-full items-center justify-center rounded-full border border-edge/80 px-3.5 py-1 shadow-[0_1px_2px_rgba(35,43,53,0.04)]">
+        <div class="mt-2 inline-flex max-w-full items-center justify-center rounded-full border border-edge/80 bg-surface/75 px-3.5 py-1 shadow-[0_1px_2px_rgba(35,43,53,0.04)]">
           <p
             translate="no"
             title={props.email}

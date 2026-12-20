@@ -350,10 +350,11 @@ impl Broker {
         let Some(install) = self.installs.install(proof.install).await? else {
             return Ok(false);
         };
-        if install.removed || !install.enabled {
+        let now = self.clock.now();
+        if !install.runs_at(now) || self.installs.in_safe_mode(&proof.user).await? {
             return Ok(false);
         }
-        Ok(proof.is_current(install.authority_epoch, self.clock.now()))
+        Ok(proof.is_current(install.authority_epoch, now))
     }
 
     async fn evaluate(
@@ -389,7 +390,8 @@ impl Broker {
         if install.removed {
             return Ok(Evaluated::deny(DenyCode::NotInstalled, ids));
         }
-        if !install.enabled {
+        // Safe mode of the acting user (the profile owner for a background task) switches every package off.
+        if !install.runs_at(now) || self.installs.in_safe_mode(&actor.user).await? {
             return Ok(Evaluated::deny(DenyCode::Deactivated, ids));
         }
 

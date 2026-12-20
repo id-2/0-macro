@@ -26,6 +26,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
+use crate::code_check::without_sdk;
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
 
@@ -953,18 +954,37 @@ fn canonicalize_json(value: &Value) -> Value {
 
 /// Canonical SHA-256 hex digest over job identity, owner, configured actions,
 /// and trigger conditions. Intentionally excludes mutable scheduler bookkeeping
-/// (`enabled`, `claimed`, `next_run_at`, `updated_at`).
+/// (`enabled`, `claimed`, `next_run_at`, `updated_at`) and the SDK the code was
+/// last checked against (`task.sdk`): an SDK release rewrites that field when
+/// the code checks unchanged, and the owner's consent must survive it.
 #[must_use]
 pub fn compute_scope_digest(action: &ScheduledAction) -> String {
+    scope_digest_over(action, &without_sdk(&action.task))
+}
+
+/// The digest consents confirmed before `task.sdk` was left out carry. Such a
+/// consent holds until the next SDK release changes `task.sdk`; its terms rows
+/// are immutable, so it can't be re-stamped. Remove once no confirmed consent
+/// predates the change.
+fn legacy_scope_digest(action: &ScheduledAction) -> String {
+    scope_digest_over(action, &action.task)
+}
+
+fn scope_digest_over(action: &ScheduledAction, task: &Value) -> String {
     let trigger_json = serde_json::to_value(&action.trigger).unwrap_or(Value::Null);
     let payload = json!({
         "job_id": action.id,
         "owner": action.owner.principal_id(),
-        "task": canonicalize_json(&action.task),
+        "task": canonicalize_json(task),
         "trigger": canonicalize_json(&trigger_json),
     });
     let encoded = serde_json::to_vec(&payload).unwrap_or_default();
     hex::encode(Sha256::digest(encoded))
+}
+
+/// Whether a consent confirmed with `scope_digest` covers `action` as it is now.
+fn consent_covers(scope_digest: &str, action: &ScheduledAction) -> bool {
+    scope_digest == compute_scope_digest(action) || scope_digest == legacy_scope_digest(action)
 }
 
 /// Canonical SHA-256 hex digest binding scope, payer, membership generation,
@@ -1005,7 +1025,6 @@ pub fn evaluate_sponsorship(
         return Ok(None);
     }
 
-    let current_scope_digest = compute_scope_digest(action);
     if let Some(record) = latest
         && (record.status == SponsorshipStatus::Revoked || record.revoked_at.is_some())
     {
@@ -1018,7 +1037,7 @@ pub fn evaluate_sponsorship(
     let Some(record) = latest else {
         return Err(SponsorshipPauseReason::MissingConsent);
     };
-    if record.scope_digest != current_scope_digest {
+    if !consent_covers(&record.scope_digest, action) {
         return Err(SponsorshipPauseReason::ScopeChanged);
     }
     if record.status == SponsorshipStatus::Paused {
@@ -1469,7 +1488,8 @@ impl<R: SponsorshipRepository> RepositorySponsorshipGate<R> {
             if requires_paid_sponsorship(live_action) || requires_paid_sponsorship(passed_action) {
                 // Only pause if latest consent isn't already confirmed for the modified live scope.
                 if latest.as_ref().is_none_or(|r| {
-                    r.scope_digest != live_scope_digest || r.status != SponsorshipStatus::Confirmed
+                    !consent_covers(&r.scope_digest, live_action)
+                        || r.status != SponsorshipStatus::Confirmed
                 }) {
                     self.repo
                         .pause_paid_runs(action_id, SponsorshipPauseReason::ScopeChanged)
@@ -1768,8 +1788,7 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 }
                 return Ok(());
             };
-            let current_scope_digest = compute_scope_digest(action);
-            if record.scope_digest != current_scope_digest && requires_paid {
+            if !consent_covers(&record.scope_digest, action) && requires_paid {
                 self.repo
                     .pause_paid_runs(action_id, SponsorshipPauseReason::ScopeChanged)
                     .await?;

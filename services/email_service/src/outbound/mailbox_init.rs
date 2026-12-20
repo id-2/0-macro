@@ -141,6 +141,22 @@ pub(crate) async fn ensure_rox_mailbox_state(
     Ok(())
 }
 
+/// First-party mailbox links, for callers that must not hold the pool.
+#[derive(Clone)]
+pub struct RoxMailboxLinks(pub PgPool);
+
+impl RoxMailboxLinks {
+    /// See [`ensure_rox_mailbox`].
+    pub async fn ensure(
+        &self,
+        fusionauth_user_id: &str,
+        rox_id: RoxUserIdStr<'static>,
+        writers_enabled: bool,
+    ) -> anyhow::Result<Option<email_types::email::service::link::Link>> {
+        ensure_rox_mailbox(&self.0, fusionauth_user_id, rox_id, writers_enabled).await
+    }
+}
+
 /// Returns the existing first-party link or creates it from the claimed handle.
 /// No provider client is involved: Rox provisioning is a separate capability,
 /// and this link does not start a Gmail backfill or provider synchronization.
@@ -342,17 +358,55 @@ pub async fn lock_gmail_connection(
     if conflicting {
         return Err(InitializationError::IdentityConflict);
     }
-    let facts=sqlx::query!(r#"SELECT
-        EXISTS(SELECT 1 FROM "RolesOnUsers" ru JOIN "RolesOnPermissions" rp ON rp."roleId"=ru."roleId"
-            WHERE ru."userId"=$1 AND rp."permissionId"='read:professional_features') AS "professional!",
-        (SELECT count(*) FROM email_links l WHERE l.rox_id=$1 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$1)) AS "inboxes!",
-        EXISTS(SELECT 1 FROM email_links l WHERE l.provider='GMAIL' AND lower(l.email_address)=lower($2)
-            AND (l.rox_id=$1 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$1))) AS "reconnecting!"
-    "#,actor,address).fetch_one(&mut *conn).await.map_err(unavailable)?;
+    let (professional, inbox_providers, reconnecting): (bool, Vec<String>, bool) = sqlx::query_as(
+        r#"
+        SELECT
+            EXISTS (
+                SELECT 1
+                FROM "RolesOnUsers" ru
+                JOIN "RolesOnPermissions" rp ON rp."roleId" = ru."roleId"
+                WHERE ru."userId" = $1
+                  AND rp."permissionId" = 'read:professional_features'
+            ) AS professional,
+            ARRAY(
+                SELECT l.provider::text
+                FROM email_links l
+                WHERE l.rox_id = $1
+                   OR EXISTS (
+                       SELECT 1
+                       FROM rox_user_links u
+                       WHERE u.link_id = l.id
+                         AND u.primary_rox_id = $1
+                   )
+            ) AS inbox_providers,
+            EXISTS (
+                SELECT 1
+                FROM email_links l
+                WHERE l.provider = 'GMAIL'
+                  AND lower(l.email_address) = lower($2)
+                  AND (
+                      l.rox_id = $1
+                      OR EXISTS (
+                          SELECT 1
+                          FROM rox_user_links u
+                          WHERE u.link_id = l.id
+                            AND u.primary_rox_id = $1
+                      )
+                  )
+            ) AS reconnecting
+        "#,
+    )
+    .bind(actor)
+    .bind(address)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(unavailable)?;
     if !(email_core::inbox_entitlement::InboxConnectionFacts {
-        professional: facts.professional,
-        accessible_inboxes: facts.inboxes,
-        reconnecting: facts.reconnecting,
+        professional,
+        accessible_inboxes: email_core::inbox_entitlement::count_countable_provider_tags(
+            inbox_providers.iter().map(String::as_str),
+        ),
+        reconnecting,
     })
     .permits_connection()
     {
@@ -466,14 +520,38 @@ async fn snapshot(
     .map(RoxUserIdStr::try_from)
     .transpose()
     .map_err(unavailable)?;
-    let facts=sqlx::query!(r#"SELECT
-        EXISTS(SELECT 1 FROM "RolesOnUsers" ru JOIN "RolesOnPermissions" rp ON rp."roleId"=ru."roleId"
-            WHERE ru."userId"=$1 AND rp."permissionId"='read:professional_features') AS "professional!",
-        (SELECT count(*) FROM email_links l WHERE l.rox_id=$1 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$1)) AS "inboxes!"
-        "#,request.actor.as_ref()).fetch_one(&mut *conn).await.map_err(unavailable)?;
+    let (professional, inbox_providers): (bool, Vec<String>) = sqlx::query_as(
+        r#"
+        SELECT
+            EXISTS (
+                SELECT 1
+                FROM "RolesOnUsers" ru
+                JOIN "RolesOnPermissions" rp ON rp."roleId" = ru."roleId"
+                WHERE ru."userId" = $1
+                  AND rp."permissionId" = 'read:professional_features'
+            ) AS professional,
+            ARRAY(
+                SELECT l.provider::text
+                FROM email_links l
+                WHERE l.rox_id = $1
+                   OR EXISTS (
+                       SELECT 1
+                       FROM rox_user_links u
+                       WHERE u.link_id = l.id
+                         AND u.primary_rox_id = $1
+                   )
+            ) AS inbox_providers
+        "#,
+    )
+    .bind(request.actor.as_ref())
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(unavailable)?;
     let entitlement = email_core::inbox_entitlement::InboxConnectionFacts {
-        professional: facts.professional,
-        accessible_inboxes: facts.inboxes,
+        professional,
+        accessible_inboxes: email_core::inbox_entitlement::count_countable_provider_tags(
+            inbox_providers.iter().map(String::as_str),
+        ),
         reconnecting: existing
             .as_ref()
             .is_some_and(|existing| existing.owner == request.actor || existing.actor_has_access),
