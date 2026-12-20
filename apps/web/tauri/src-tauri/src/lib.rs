@@ -1,5 +1,10 @@
 use device::{IsIpad, detect_is_ipad, is_ipad};
 use logger::Logger;
+use navigation_plugin::scheme::RoxScheme;
+use navigation_plugin::{NavigatePayload, RoxNavigationPlugin};
+use reqwest::cookie::CookieStore;
+use reqwest::header::{COOKIE, ORIGIN};
+use rootcause::{Report, report};
 use rox_bundle_updater_plugin::domain::{
     asset_service::BundleAssetResolver, bundle_routes::BundleRoutes,
 };
@@ -10,11 +15,6 @@ use rox_bundle_updater_plugin::inbound::plugin::retry_waiting_for_wifi;
 #[cfg(all(mobile, feature = "auto_apply_update"))]
 use rox_bundle_updater_plugin::inbound::plugin::{allow_update_reload_retry, start_update_check};
 use rox_bundle_updater_plugin::outbound::fs::FileSystem;
-use navigation_plugin::scheme::RoxScheme;
-use navigation_plugin::{RoxNavigationPlugin, NavigatePayload};
-use reqwest::cookie::CookieStore;
-use reqwest::header::{COOKIE, ORIGIN};
-use rootcause::{Report, report};
 use share_target::{
     PendingShareFilesState, clear_shared_files, get_pending_share_filenames, is_share_deep_link,
     maybe_handle_share_deep_link, pop_shared_files, read_shared_file_text,
@@ -27,7 +27,11 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime};
 mod android_tls;
 mod tauri_protocol;
 
-pub(crate) const APP_SCHEME: &str = "macro";
+pub(crate) const APP_SCHEME: &str = navigation_plugin::scheme::PRIMARY_APP_SCHEME;
+
+pub(crate) fn is_app_scheme(scheme: &str) -> bool {
+    navigation_plugin::scheme::is_supported_app_scheme(scheme)
+}
 use tauri_plugin_deep_link::DeepLinkExt;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -214,10 +218,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
     let registry = tracing_subscriber::registry().with(filter).with(fmt_layer);
 
     #[cfg(target_os = "ios")]
-    let registry = registry.with(tracing_oslog::OsLogger::new(
-        "com.rox.one",
-        "default",
-    ));
+    let registry = registry.with(tracing_oslog::OsLogger::new("com.rox.one", "default"));
 
     registry.init();
 
@@ -289,6 +290,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             .plugin(window_state::plugin())
             // Paths of files dropped on a window, for uploads from disk.
             .manage(desktop::upload_files::DesktopUploadFiles::default())
+            .manage(desktop::kb_local_index::DesktopKbLocalIndexes::default())
             .on_window_event(|window, event| {
                 if let tauri::WindowEvent::DragDrop(event) = event {
                     desktop::upload_files::record_drag_drop(window.app_handle(), event);
@@ -547,6 +549,14 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             desktop::roxd::macrod_stop,
             #[cfg(desktop)]
             desktop::roxd::macrod_status,
+            #[cfg(desktop)]
+            desktop::kb_local_index::list_kb_local_folders,
+            #[cfg(desktop)]
+            desktop::kb_local_index::pick_kb_local_folder,
+            #[cfg(desktop)]
+            desktop::kb_local_index::rescan_kb_local_folder,
+            #[cfg(desktop)]
+            desktop::kb_local_index::unregister_kb_local_folder,
             #[cfg(desktop)]
             desktop::pasteboard::stage_desktop_pasteboard_files,
             #[cfg(desktop)]
@@ -825,12 +835,12 @@ fn open_external_url(
 fn emit_navigate_for_deep_link(url: Url, handle: &AppHandle) -> Result<(), Report> {
     // Auth callbacks belong exclusively to the native browser session. They
     // must not reach SPA routing or application logs, even via an explicit intent.
-    if url.scheme() == APP_SCHEME && url.host_str() == Some("android-auth") {
+    if is_app_scheme(url.scheme()) && url.host_str() == Some("android-auth") {
         return Ok(());
     }
-    // Universal/App links come in as https:// URLs, custom scheme links come in as macro://
+    // Universal/App links come in as https:// URLs; custom scheme links accept rox:// and legacy macro://.
     let rox_scheme = match url.scheme() {
-        s if s == APP_SCHEME => RoxScheme::new(url)?,
+        s if is_app_scheme(s) => RoxScheme::new(url)?,
         "http" | "https" if navigation_plugin::is_app_link(APP_LINK_HOSTS, &url) => {
             RoxScheme::from_url(&url)?
         }

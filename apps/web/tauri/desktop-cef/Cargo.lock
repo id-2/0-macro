@@ -283,10 +283,10 @@ dependencies = [
  "gtk",
  "http",
  "jni 0.22.4",
+ "kb_capture",
  "libc",
  "log",
  "logger",
- "rox_bundle_updater_plugin",
  "mime_guess",
  "minidump",
  "minisign-verify",
@@ -303,6 +303,7 @@ dependencies = [
  "reqwest",
  "rfd",
  "rootcause",
+ "rox_bundle_updater_plugin",
  "rustls-platform-verifier",
  "semver",
  "serde",
@@ -1044,10 +1045,10 @@ dependencies = [
  "database_sql_engine",
  "item-filter-index",
  "lru",
- "rox_user_id",
  "maybe_send",
  "postcard",
  "predicate-index",
+ "rox_user_id",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2043,8 +2044,8 @@ dependencies = [
  "chrono",
  "database_id",
  "fractional_index",
- "rox_user_id",
  "nom 8.0.0",
+ "rox_user_id",
  "serde",
  "specta",
  "strum 0.27.2",
@@ -3516,10 +3517,10 @@ dependencies = [
  "document_sub_type",
  "filter_ast",
  "item_filters",
- "rox_user_id",
  "model_file_type",
  "model_owner",
  "notification_state",
+ "rox_user_id",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4138,8 +4139,8 @@ dependencies = [
 name = "id_newtype"
 version = "0.1.0"
 dependencies = [
- "rox_uuid",
  "nutype",
+ "rox_uuid",
  "uuid",
 ]
 
@@ -4304,13 +4305,13 @@ dependencies = [
  "document_sub_type",
  "either",
  "filter_ast",
- "rox_user_id",
  "model_file_type",
  "model_owner",
  "nom 8.0.0",
  "non_empty",
  "notification_state",
  "rootcause",
+ "rox_user_id",
  "serde",
  "serde_json",
  "strum 0.27.2",
@@ -4544,6 +4545,18 @@ checksum = "a5a3cc660ba5d72bce0b3bb295bf20847ccbb40fd423f3f05b61273672e561fe"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "kb_capture"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]
@@ -4840,64 +4853,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b823e83b2affd8f40a9ee8c29dbc56404c1e34cd2710921f2801e2cf29527afa"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "rox-desktop-cef"
-version = "0.1.0"
-dependencies = [
- "app",
- "tauri",
- "tauri-build",
- "tauri-runtime-cef",
-]
-
-[[package]]
-name = "rox_bundle_updater_plugin"
-version = "0.1.0"
-dependencies = [
- "digest 0.10.7",
- "futures",
- "jni 0.21.1",
- "ndk-context",
- "objc2 0.5.3",
- "objc2-foundation 0.2.2",
- "reqwest",
- "rootcause",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "strum 0.27.2",
- "tauri",
- "tauri-plugin-device-info",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "url",
- "uuid",
- "zip 6.0.0",
-]
-
-[[package]]
-name = "rox_user_id"
-version = "0.1.0"
-dependencies = [
- "cowlike",
- "doppleganger",
- "nom 8.0.0",
- "serde",
- "thiserror 2.0.21",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rox_uuid"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "uuid",
 ]
 
 [[package]]
@@ -7210,6 +7165,64 @@ dependencies = [
  "hashbrown 0.14.5",
  "rustc-hash 1.1.0",
  "text-size",
+]
+
+[[package]]
+name = "rox-desktop-cef"
+version = "0.1.0"
+dependencies = [
+ "app",
+ "tauri",
+ "tauri-build",
+ "tauri-runtime-cef",
+]
+
+[[package]]
+name = "rox_bundle_updater_plugin"
+version = "0.1.0"
+dependencies = [
+ "digest 0.10.7",
+ "futures",
+ "jni 0.21.1",
+ "ndk-context",
+ "objc2 0.5.3",
+ "objc2-foundation 0.2.2",
+ "reqwest",
+ "rootcause",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "strum 0.27.2",
+ "tauri",
+ "tauri-plugin-device-info",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+ "zip 6.0.0",
+]
+
+[[package]]
+name = "rox_user_id"
+version = "0.1.0"
+dependencies = [
+ "cowlike",
+ "doppleganger",
+ "nom 8.0.0",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "rox_uuid"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "uuid",
 ]
 
 [[package]]

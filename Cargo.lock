@@ -17411,6 +17411,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "kb_capture"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "egress_guard",
+ "quick-xml",
+ "reqwest 0.13.4",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "kb_core"
 version = "0.1.0"
 dependencies = [

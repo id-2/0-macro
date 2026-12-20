@@ -126,10 +126,11 @@ fn toast(
 /// pass the right on before the hand-over, as Chromium does for its own
 /// single-instance hand-off. Harmless when this Macro is the first one.
 pub fn allow_activated_instance_to_take_foreground() {
-    let link_prefix = format!("{}:", crate::APP_SCHEME);
+    let primary_prefix = format!("{}:", navigation_plugin::scheme::PRIMARY_APP_SCHEME);
+    let legacy_prefix = format!("{}:", navigation_plugin::scheme::LEGACY_APP_SCHEME);
     let opened_with_link = std::env::args()
         .skip(1)
-        .any(|arg| arg.starts_with(&link_prefix));
+        .any(|arg| arg.starts_with(&primary_prefix) || arg.starts_with(&legacy_prefix));
     if !opened_with_link {
         return;
     }

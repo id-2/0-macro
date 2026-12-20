@@ -292,6 +292,7 @@ members = [
   "crates/documents/kb/core",
   "crates/documents/kb/inbound",
   "crates/documents/kb/outbound",
+  "crates/documents/kb_capture",
   "crates/documents/static_file/core",
   "crates/documents/static_file/inbound",
   "crates/documents/static_file/outbound",

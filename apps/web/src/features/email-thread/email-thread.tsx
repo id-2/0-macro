@@ -21,6 +21,7 @@ import type {
 } from '../email-message/core/email-message';
 import { operationSettled } from '../email-message/core/message-operation';
 import { showsReadReceiptPixel } from '../email-message/core/read-receipt';
+import { saveEmailMessageToKb } from '../email-message/email-kb-capture-adapter';
 import { EmailMessageOperation } from '../email-message/email-message-operation';
 import { createEmailRenderingContext } from '../email-message/rendering-adapter';
 import { EmailSenderIcon } from '../email-message/sender-icon-adapter';
@@ -154,6 +155,12 @@ export function EmailThread(props: EmailThreadProps) {
       openAttachment: createEmailAttachmentOpener(),
       downloadAttachment: (attachment: EmailAttachment) => {
         fireAndForget(downloadEmailAttachment(attachment), 'email-attachment');
+      },
+      saveMessageToKb: (message: EmailMessage) => {
+        fireAndForget(
+          saveEmailMessageToKb(message, props.title),
+          'email-message-save-to-kb'
+        );
       },
       renderAvatar: (message: EmailMessage) => (
         <EmailSenderIcon message={message} />
