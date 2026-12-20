@@ -9,8 +9,7 @@ use axum::{
 };
 use entity_access_core::ports::EntityAccessService;
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::ActingUser,
+    rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 

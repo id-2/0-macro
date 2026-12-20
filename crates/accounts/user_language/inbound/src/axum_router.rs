@@ -14,8 +14,7 @@ use model_user::UserLanguage;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 use user_language_core::{models::UserLanguageError, ports::UserLanguageService};

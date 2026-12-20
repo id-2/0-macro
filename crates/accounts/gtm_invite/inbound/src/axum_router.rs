@@ -37,11 +37,11 @@ use axum::{
     routing::{delete, get, post},
 };
 use model_error_response::ErrorResponse;
+use {rate_limit_core::RateLimitService, rate_limit_inbound::rate_limit_middleware};
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationState,
 };
-use {rate_limit_core::RateLimitService, rate_limit_inbound::rate_limit_middleware};
 
 use gtm_invite_core::{models::GtmInviteError, ports::GtmInviteService};
 pub use resolve_link::PerIpResolveRateLimit;

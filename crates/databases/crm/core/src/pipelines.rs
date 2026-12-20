@@ -42,7 +42,6 @@ use entity_access_core::{
     ports::{AccessiblePipelines, EntityAccessService},
     telemetry::span_count,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::{
     SharePermissionV2, UpdateSharePermissionRequestV2,
     channel_share_permission::{
@@ -51,6 +50,7 @@ use permissions_types::share_permission::{
 };
 use properties_types::EntityType as PropertyEntityType;
 use properties_types::service::property_value::PropertyValue;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Arc};
 use uuid::Uuid;

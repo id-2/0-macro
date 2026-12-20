@@ -13,9 +13,9 @@ use chrono::{DateTime, Utc};
 use clap::{Parser, Subcommand, ValueEnum};
 use contacts_outbound::repository::DbContactsRepository;
 use datastore_env_vars::DatabaseUrl;
+use rootcause::Report;
 use rox_entrypoint::RoxEntrypoint;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use {
     contacts_core::backfill::BackfillPass, contacts_core::backfill::BackfillRequest,

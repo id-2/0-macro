@@ -6,8 +6,8 @@
 //! decided here; the adapters only read a page of names.
 
 use item_filters::{ChannelFilters, CrmCompanyFilters};
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use opensearch_types::search::unified::UnifiedChatSearchArgs;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_cursor_types::{SearchCursorOption, SearchMethodCursor};
 
 use crate::unified_page::SourcePage;

@@ -335,10 +335,7 @@ fn dev_env(instance: &Instance, mode: Mode, traces_enabled: bool) -> Result<Vec<
             "VITE_LOCAL_BACKEND_ORIGIN".to_string(),
             "same-origin".to_string(),
         ),
-        (
-            "ROX_LOCAL_BACKEND_PROXY".to_string(),
-            proxy::url(instance),
-        ),
+        ("ROX_LOCAL_BACKEND_PROXY".to_string(), proxy::url(instance)),
         (
             "ROX_LOCAL_BACKEND_ROUTES".to_string(),
             proxy::frontend_path_prefixes().join(","),
@@ -552,9 +549,8 @@ pub fn start(
         ));
         return Ok(None);
     }
-    let ready_timeout = frontend_ready_timeout(
-        rox_env_var::maybe_read_env(FRONTEND_READY_TIMEOUT_ENV).as_deref(),
-    )?;
+    let ready_timeout =
+        frontend_ready_timeout(rox_env_var::maybe_read_env(FRONTEND_READY_TIMEOUT_ENV).as_deref())?;
     let port = instance.port(Port::Frontend);
     // A successful connect means something is already listening — almost
     // certainly a stale dev server from a previous run. (A bind probe can miss

@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
-use rox_event_broker_core::RoxEventCollection as _;
 use opentelemetry::metrics::MeterProvider as _;
 use opentelemetry_sdk::metrics::{
     InMemoryMetricExporter, SdkMeterProvider,
     data::{AggregatedMetrics, MetricData},
 };
+use rox_event_broker_core::RoxEventCollection as _;
 
 use super::*;
 use crate::inbound::kafka_consumer::DeclaredMacroEvent;

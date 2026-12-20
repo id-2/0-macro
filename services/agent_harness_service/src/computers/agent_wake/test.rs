@@ -79,10 +79,7 @@ impl FakeWaker {
 }
 
 impl AgentWaker for FakeWaker {
-    async fn wake_agent(
-        &self,
-        agent: &RoxUserIdStr<'static>,
-    ) -> Result<AgentWake, ComputerError> {
+    async fn wake_agent(&self, agent: &RoxUserIdStr<'static>) -> Result<AgentWake, ComputerError> {
         assert_eq!(agent.as_ref(), ADA);
         *self.calls.lock().unwrap() += 1;
         if let Some((started, release)) = &self.gate {

@@ -7,7 +7,8 @@ their `metrics` has the Datadog `name`, the Mimir `metric`, its `kind` and
 
 Rules:
 
-- Dots become underscores, in metric names and in tags. `env` is
+- Dots become underscores, in metric names and in tags. A metric name's
+  `macro.` prefix becomes `rox_`. `env` is
   `deployment_environment`; tag values are unchanged (Datadog lowercases them,
   Mimir doesn't). A span or record without the tag has no such label (Datadog:
   `N/A`).
@@ -68,11 +69,11 @@ does, its metrics have no `deployment_environment="prod"`.
 | `macro.agent.chat.prompt.connected_integrations.bytes` | `rox_agent_chat_prompt_connected_integrations_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.history.bytes` | `rox_agent_chat_prompt_history_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.identity.bytes` | `rox_agent_chat_prompt_identity_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
-| `macro.agent.chat.prompt.rox_prompt.bytes` | `rox_agent_chat_prompt_rox_prompt_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.memory.bytes` | `rox_agent_chat_prompt_memory_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.model_id.bytes` | `rox_agent_chat_prompt_model_id_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.opener_note.bytes` | `rox_agent_chat_prompt_opener_note_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.preamble.bytes` | `rox_agent_chat_prompt_preamble_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
+| `macro.agent.chat.prompt.rox_prompt.bytes` | `rox_agent_chat_prompt_rox_prompt_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.sdk_docs.bytes` | `rox_agent_chat_prompt_sdk_docs_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.session_instructions.bytes` | `rox_agent_chat_prompt_session_instructions_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |
 | `macro.agent.chat.prompt.session_note.bytes` | `rox_agent_chat_prompt_session_note_bytes` | distribution |  | `env` → `deployment_environment`, `provider` |

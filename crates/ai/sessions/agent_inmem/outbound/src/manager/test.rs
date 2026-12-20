@@ -12,8 +12,8 @@ use agent_loop::StreamPart;
 use agent_session_core::connection::RuntimeAttachment;
 use agent_session_core::testing::InMemoryAgentSessionRepo;
 use bot_id::BotId;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     agent_runtime_protocol_core::action::AgentAction,
     agent_runtime_protocol_core::action::AgentActionId,

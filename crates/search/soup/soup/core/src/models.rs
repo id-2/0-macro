@@ -23,11 +23,11 @@ use item_filters::{
     EntityFilters,
     ast::{EntityFilterAst, ExpandErr},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use non_empty::IsEmpty;
 use pagination_types::{
     CursorWithValAndFilter, Frecency, NotifiedAt, Query, SimpleSortMethod, TouchedByMe,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use soup_types::SoupProperty;
 use soup_types::item::SoupItem;

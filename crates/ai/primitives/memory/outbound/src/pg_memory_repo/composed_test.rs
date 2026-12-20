@@ -1,8 +1,8 @@
 use super::PgMemoryRepo;
 use chrono::NaiveDate;
+use memory_core::{models::*, ports::*};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use memory_core::{models::*, ports::*};
 use sqlx::PgPool;
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

@@ -9,8 +9,8 @@
 //! an hour, and releases the mailbox of any agent no longer seated, whose
 //! removal could not.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use opentelemetry::KeyValue;
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument;
 
 use super::{AgentMailboxService, MailboxAddress, internal};
@@ -155,10 +155,7 @@ where
         fields(agent_mailbox.setup = tracing::field::Empty),
         err
     )]
-    pub async fn setup(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<MailboxSetup, AgentMailboxError> {
+    pub async fn setup(&self, agent: &RoxUserIdStr<'_>) -> Result<MailboxSetup, AgentMailboxError> {
         self.directory
             .agent_name(agent)
             .await

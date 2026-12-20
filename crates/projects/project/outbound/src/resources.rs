@@ -1,7 +1,7 @@
 //! Adapters over the access and properties owning services.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::property_value::PropertyValue;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashMap, sync::Arc};
 use {
     entity_access_core::models::AccessError, entity_access_core::models::AccessLevel,

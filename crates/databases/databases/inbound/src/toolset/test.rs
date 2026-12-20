@@ -8,12 +8,12 @@ use ai_toolset::{AsyncTool, RequestContext, ServiceContext};
 use chrono::Utc;
 use databases_types::position::Position;
 use databases_types::{ColumnId, DatabaseId, TableId, ViewId};
-use rox_user_id::lowercased::Lowercase;
-use rox_user_id::user_id::RoxUserId;
 use properties_types::service::property_definition::PropertyDefinition;
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
 use properties_types::service::property_option::{PropertyOption, PropertyOptionValue};
 use properties_types::shared::{DataType, PropertyOwner};
+use rox_user_id::lowercased::Lowercase;
+use rox_user_id::user_id::RoxUserId;
 use uuid::Uuid;
 use {
     entity_access_core::models::AccessError, entity_access_core::models::AccessLevel,

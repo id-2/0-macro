@@ -7,7 +7,6 @@ use agent_inmem_core::tool_mode::ToolMode;
 use ai_toolset::ToolCaller;
 use ai_toolset::{AsyncToolCollection, RequestContext, ToolSet};
 use cognition_core::Cognition;
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_auth_proxy::inbound::middleware::McpCallerIds;
 use rmcp::{
     handler::server::ServerHandler,
@@ -17,6 +16,7 @@ use rmcp::{
         ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
     },
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{borrow::Cow, sync::Arc, time::Instant};
 use tracing::Instrument as _;
 use {

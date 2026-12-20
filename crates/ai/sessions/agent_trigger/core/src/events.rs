@@ -15,11 +15,11 @@ impl EventAccess for AgentTriggerTopicEvent {
         rox_event_broker_core::access::Access<'_, Self::PublicPayload>,
         rox_event_broker_core::access::AccessError,
     > {
+        use messages_core::models::MessageParent;
         use rox_event_broker_core::access::{
             Access, AccessError, Audience, EntityRef, PublicEntityType, PublicEvent, Stage,
         };
         use rox_user_id::user_id::RoxUserIdStr;
-        use messages_core::models::MessageParent;
         use std::borrow::Cow;
 
         // Whoever may currently read the conversation's parent: every

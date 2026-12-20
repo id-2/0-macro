@@ -7,7 +7,7 @@ use reqwest::StatusCode;
 use uuid::Uuid;
 
 use calendar_events_core::calendar_color::CalendarColor;
-use calendar_events_core::meeting_links::{RoxCallEventError, MeetingLinkError};
+use calendar_events_core::meeting_links::{MeetingLinkError, RoxCallEventError};
 use calendar_events_core::models::{
     AttendeeResponseStatus, CalendarAttendeeInput, CalendarEventDraft, CalendarEventPatch,
     EventReminders, EventTime, OutOfOfficeAutoDeclineMode, OutOfOfficeProperties,

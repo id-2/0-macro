@@ -4,21 +4,21 @@ use std::{
 };
 
 use bot_id::BotId;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::RoxAuthorizationServiceImpl;
 use crate::{
     models::{
         AuthorizedUserApiKey, BotActingUserClaims, BotAuthentication, BotScope, CredentialOrigin,
-        InternalAuthConfig, InternalIdentityClaims, RoxAuthorizationError,
-        RoxUserAuthentication, ValidatedCredential, ValidatedIdentity,
+        InternalAuthConfig, InternalIdentityClaims, RoxAuthorizationError, RoxUserAuthentication,
+        ValidatedCredential, ValidatedIdentity,
     },
     ports::{
-        BotAuthorizer, JwtValidator, RoxAuthorizationService, NoBotAuthorizer,
-        NoUserApiKeyAuthorizer, UserApiKeyAuthorizer,
+        BotAuthorizer, JwtValidator, NoBotAuthorizer, NoUserApiKeyAuthorizer,
+        RoxAuthorizationService, UserApiKeyAuthorizer,
     },
 };
 
@@ -206,10 +206,7 @@ fn assert_bot_authentication(bot: &BotAuthentication) {
         .acting_user
         .as_ref()
         .expect("expected a verified acting user");
-    assert_eq!(
-        acting_user.rox_user_id.as_ref(),
-        "macro|acting@example.com"
-    );
+    assert_eq!(acting_user.rox_user_id.as_ref(), "macro|acting@example.com");
     assert_eq!(acting_user.user_context.user_id, "macro|acting@example.com");
     assert_eq!(
         acting_user.user_context.fusion_user_id,

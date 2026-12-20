@@ -6,8 +6,7 @@ use axum::{
 };
 use rox_user_id::user_id::RoxUserId;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use crate::api::context::{ApiContext, AuthorizationService};
@@ -76,10 +75,9 @@ pub async fn handler(
     user_context: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     extract::Json(req): extract::Json<PatchAiConsentRequest>,
 ) -> Result<Json<EmptyResponse>, PatchAiConsentError> {
-    let user_id =
-        RoxUserId::parse_from_str(&user_context.authorization.user.user_context.user_id)
-            .map_err(|_| PatchAiConsentError::InvalidMacroUserId)?
-            .lowercase();
+    let user_id = RoxUserId::parse_from_str(&user_context.authorization.user.user_context.user_id)
+        .map_err(|_| PatchAiConsentError::InvalidMacroUserId)?
+        .lowercase();
 
     rox_db_client::user::patch::patch_ai_consent(&ctx.db, &user_id, req.ai_data_consent)
         .await

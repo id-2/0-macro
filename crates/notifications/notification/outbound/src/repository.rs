@@ -9,8 +9,6 @@ use crate::device_registration::DeviceRegistrationDbOps;
 use crate::section_settings::section_settings_for_recipients;
 use chrono::{DateTime, Utc};
 use entity_kind::{Entity, EntityType};
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::agent_session_settings::AgentSessionNotificationSettings;
 use notification_core::channel_settings::ChannelNotificationSettings;
 use notification_core::models::device::DeviceType;
@@ -27,6 +25,8 @@ use notification_core::section_settings::{ChannelSection, SectionNotificationSet
 use notification_state::NotificationState;
 use pagination_types::{CreatedAt, Query};
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sqlx::{PgPool, Postgres, QueryBuilder};
@@ -1331,8 +1331,7 @@ impl NotificationDbOps for PgPool {
                     continue;
                 }
             };
-            let owner_id = match RoxUserIdStr::parse_from_str(&owner_id).map(CowLike::into_owned)
-            {
+            let owner_id = match RoxUserIdStr::parse_from_str(&owner_id).map(CowLike::into_owned) {
                 Ok(owner_id) => owner_id,
                 Err(e) => {
                     tracing::debug!(?notification_id, error = ?e, "skipping invalid notification");
@@ -1425,8 +1424,7 @@ impl NotificationDbOps for PgPool {
                     continue;
                 }
             };
-            let owner_id = match RoxUserIdStr::parse_from_str(&owner_id).map(CowLike::into_owned)
-            {
+            let owner_id = match RoxUserIdStr::parse_from_str(&owner_id).map(CowLike::into_owned) {
                 Ok(owner_id) => owner_id,
                 Err(e) => {
                     tracing::debug!(?notification_id, error = ?e, "skipping invalid notification");
@@ -1584,10 +1582,7 @@ impl NotificationDbOps for PgPool {
         Ok(())
     }
 
-    async fn delete_all_user_notifications(
-        &self,
-        user_id: RoxUserIdStr<'_>,
-    ) -> Result<(), Report> {
+    async fn delete_all_user_notifications(&self, user_id: RoxUserIdStr<'_>) -> Result<(), Report> {
         sqlx::query!(
             r#"
             DELETE FROM user_notification
@@ -1920,10 +1915,7 @@ impl<D: NotificationDbOps + Send + Sync> NotificationRepository for DbNotificati
             .await
     }
 
-    async fn delete_all_user_notifications(
-        &self,
-        user_id: RoxUserIdStr<'_>,
-    ) -> Result<(), Report> {
+    async fn delete_all_user_notifications(&self, user_id: RoxUserIdStr<'_>) -> Result<(), Report> {
         self.db.delete_all_user_notifications(user_id).await
     }
 

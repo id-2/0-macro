@@ -24,9 +24,7 @@ fn engine(db: &PgPool) -> Arc<Engine> {
     Arc::new(Engine::new(
         VerificationScopeKey::derive("synthetic-internal-key").unwrap(),
         repository.clone(),
-        Arc::new(
-            KmsCipher::new(rox_kms::FakeKms::new(), "alias/unused".parse().unwrap()).unwrap(),
-        ),
+        Arc::new(KmsCipher::new(rox_kms::FakeKms::new(), "alias/unused".parse().unwrap()).unwrap()),
         Arc::new(ProtocolTransport::new(
             Connector::new(Default::default()).unwrap(),
         )),

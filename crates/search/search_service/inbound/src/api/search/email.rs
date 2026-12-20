@@ -3,9 +3,9 @@ use crate::api::search::simple::SearchError;
 use email_db_client::contacts::get::ThreadContactsMap;
 use email_types::service::message::{MessageSenderInfo, ThreadHistoryInfo};
 use indexmap::IndexMap;
-use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use opensearch_client::search::model::SearchGotoContent;
 use properties_types::{EntityReference, EntityType};
+use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use search_service_core::adapters::SearchAdapters;
 use search_types::email::{
     EmailSearchParticipant, EmailSearchResponseItem, EmailSearchResponseItemWithMetadata,

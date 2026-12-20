@@ -6,8 +6,8 @@ use documents_core::ports::editing::MarkdownWrite;
 use documents_core::ports::editing::{
     EditMode, EditResult, EditUsage, EditingWorkerService, EditorName,
 };
-use rox_sync_service_jwt::DocumentPermissionToken;
 use reqwest::Client;
+use rox_sync_service_jwt::DocumentPermissionToken;
 use std::sync::Arc;
 
 /// The meaning of a failed spreadsheet worker response: a 400 or 413 is an

@@ -16,8 +16,7 @@ use tower::ServiceExt;
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::ports::NoBotAuthorizer,
     rox_authorization_core::ports::NoUserApiKeyAuthorizer,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,

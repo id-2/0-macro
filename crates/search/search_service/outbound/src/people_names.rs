@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use contacts_core::models::people::{NamedPeopleQuery, PeopleSearchLimit};
 use contacts_core::ports::PeopleNamingService;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use search_service_core::operator_names::SearchPeopleNames;
 

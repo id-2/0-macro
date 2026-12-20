@@ -1,13 +1,13 @@
 //! Postgres persistence for users' per-channel notification settings.
 
 use cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::channel_settings::{
     ChannelKindsChange, ChannelNotificationKind, ChannelNotificationSettings,
     ChannelNotificationSettingsChange, ChannelNotificationSettingsRepository,
     ChannelSettingsWriteError,
 };
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use strum::IntoEnumIterator;

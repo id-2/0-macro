@@ -1,7 +1,7 @@
 use crate::api::search::simple::SearchError;
 use indexmap::IndexMap;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::{EntityReference, EntityType};
+use rox_user_id::user_id::RoxUserIdStr;
 use search_service_core::adapters::SearchAdapters;
 use search_types::project::{
     ProjectSearchResponseItem, ProjectSearchResponseItemWithMetadata, ProjectSearchResult,
@@ -32,14 +32,13 @@ pub(in crate::api::search) async fn enrich_projects<Adapters: SearchAdapters>(
     let project_ids: Vec<String> = results.iter().map(|r| r.entity_id.to_string()).collect();
 
     // Fetch project metadata from database
-    let project_histories =
-        rox_db_client::projects::get_project_history::get_project_history_info(
-            &ctx.db,
-            user_id,
-            &project_ids,
-        )
-        .await
-        .map_err(SearchError::InternalError)?;
+    let project_histories = rox_db_client::projects::get_project_history::get_project_history_info(
+        &ctx.db,
+        user_id,
+        &project_ids,
+    )
+    .await
+    .map_err(SearchError::InternalError)?;
 
     // Fetch project properties (e.g. tags) so rows can render and re-check
     // them, mirroring the documents enrichment.

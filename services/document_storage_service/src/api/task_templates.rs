@@ -15,8 +15,7 @@ use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 use {
     task_templates_core::CreateTaskTemplateRequest, task_templates_core::Error,
@@ -79,10 +78,7 @@ pub async fn list_task_templates(
 ) -> Result<Json<Vec<TaskTemplate>>, ApiError> {
     Ok(Json(
         service(ctx.db.clone())
-            .list(
-                user.authorization.user.rox_user_id.as_ref(),
-                query.team_id,
-            )
+            .list(user.authorization.user.rox_user_id.as_ref(), query.team_id)
             .await?,
     ))
 }

@@ -10,8 +10,8 @@ use aws_sdk_cloudwatch::{
     Client,
     types::{Dimension, MetricDatum, StandardUnit},
 };
-use rox_env::Environment;
 use rootcause::Report;
+use rox_env::Environment;
 
 use crate::metrics::{Batch, MetricSink, Unit, distinct_values};
 

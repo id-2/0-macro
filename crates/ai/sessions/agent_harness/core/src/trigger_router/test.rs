@@ -4,10 +4,10 @@ use channel_sender::ChannelSender;
 use channels_core::broker_events::ChannelMessagePostedMetadata;
 use channels_core::models::ChannelType;
 use chrono::Utc;
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use messages_core::events::MessagePostedMetadata;
 use messages_core::models::MessageParent;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use trigger_context::{
     AddressedBy, ContextAttachment, ContextMessage, ContextPerson, ContextThread,
     DiscussionContext, DiscussionSurface, FollowUpContext, ReplyTarget, TaskAssignedContext,
@@ -550,10 +550,7 @@ fn any_user_can_follow_up_to_a_coder_session() {
 #[test]
 fn a_bot_authored_follow_up_to_a_managed_session_still_delivers() {
     let routed = route_agent_trigger(
-        channel_message_from(
-            ROX_CODER_BOT_ID,
-            ChannelSender::new_from_bot(BotId::TEST_B),
-        ),
+        channel_message_from(ROX_CODER_BOT_ID, ChannelSender::new_from_bot(BotId::TEST_B)),
         runtime(AgentKind::SandboxedCoder),
         &links(),
     )

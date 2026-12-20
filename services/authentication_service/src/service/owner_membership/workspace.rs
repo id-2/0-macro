@@ -487,7 +487,14 @@ mod tests {
             .execute(&mut *tx)
             .await
             .unwrap();
-        invite(&mut tx, team, &inviter, replacement, "replacement@example.org").await;
+        invite(
+            &mut tx,
+            team,
+            &inviter,
+            replacement,
+            "replacement@example.org",
+        )
+        .await;
 
         let next = preview(&mut tx, &command).await.unwrap();
         assert_eq!(first.before["version"], next.before["version"]);
@@ -566,7 +573,10 @@ mod tests {
 
         let next = preview(&mut tx, &command).await.unwrap();
         assert_eq!(first.before, next.before);
-        assert_eq!(first.after["available_bytes"], next.after["available_bytes"]);
+        assert_eq!(
+            first.after["available_bytes"],
+            next.after["available_bytes"]
+        );
         assert_eq!(first.after["deficit_bytes"], next.after["deficit_bytes"]);
         assert_ne!(
             first.after["allocation_sha256"],

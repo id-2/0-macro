@@ -41,10 +41,7 @@ where
     N: NotionConnections,
 {
     /// Refuse when the user has not connected HubSpot.
-    pub(super) async fn check_hubspot_connected(
-        &self,
-        user: &RoxUserIdStr<'static>,
-    ) -> Result<()> {
+    pub(super) async fn check_hubspot_connected(&self, user: &RoxUserIdStr<'static>) -> Result<()> {
         let reader = self.hubspot.as_ref().ok_or(NOT_AVAILABLE)?;
         if !reader.connected(user).await? {
             return Err(import_hubspot_core::HubspotError::NotConnected.into());

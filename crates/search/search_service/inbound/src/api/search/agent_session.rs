@@ -1,8 +1,8 @@
 //! Map authorized session metadata and folded message matches into API results.
 
 use indexmap::IndexMap;
-use rox_user_id::user_id::RoxUserId;
 use opensearch_client::search::model::{SearchGotoContent, SearchHit};
+use rox_user_id::user_id::RoxUserId;
 use search_service_core::adapters::SearchAdapters;
 use search_types::agent_session::{AgentSessionSearchResponseItem, AgentSessionSearchResult};
 

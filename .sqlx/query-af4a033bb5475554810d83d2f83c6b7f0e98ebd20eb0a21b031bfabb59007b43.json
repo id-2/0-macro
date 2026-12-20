@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE extension_curator_draft_queue\n               SET state = 'dismissed', dismiss_reason = $2\n               WHERE draft_id = $1\n               RETURNING draft_id, source_catalog_id, source_url, source_sequence,\n                         index_sha256, package_id, version, content_hash, permissions,\n                         state, installable, proposed_by, proposed_at, dismiss_reason",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "draft_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_catalog_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "source_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "source_sequence",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "index_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "content_hash",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "permissions",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "installable",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "proposed_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "proposed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "dismiss_reason",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "af4a033bb5475554810d83d2f83c6b7f0e98ebd20eb0a21b031bfabb59007b43"
+}

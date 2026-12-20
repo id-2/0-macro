@@ -218,8 +218,7 @@ pub(super) async fn inbox_details_for_rox_id(
     rox_id: &RoxUserIdStr<'_>,
 ) -> anyhow::Result<Vec<EmailInboxDetails>> {
     use email_types::service::backfill::BackfillJobStatus;
-    let details =
-        email_db_client::links::get::fetch_inbox_details_for_rox_id(pool, rox_id).await?;
+    let details = email_db_client::links::get::fetch_inbox_details_for_rox_id(pool, rox_id).await?;
     details
         .into_iter()
         .map(|inbox| {

@@ -3,7 +3,6 @@ mod reads;
 use activity_outbound::pg_activity_repo::PgActivityRepo;
 use ai_toolset::{AsyncTool, RequestContext, ServiceContext};
 use entity_access_outbound::PgAccessRepository;
-use rox_event_broker_core::RoxEvent;
 use project_core::{
     events::{InitiativeEventPublisher, InitiativeMacroEvent, InitiativeTopicEvent},
     history::InitiativeHistory,
@@ -12,6 +11,7 @@ use project_core::{
     service::InitiativeServiceImpl,
 };
 use project_inbound::toolset::{InitiativeToolContext, UpdateInitiativeSharing};
+use rox_event_broker_core::RoxEvent;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},

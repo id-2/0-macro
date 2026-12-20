@@ -14,12 +14,12 @@ use connectors_core::models::{
 use connectors_core::ports::{ApiConnection, McpConnection, SourceRefusal};
 use http::{HeaderMap, HeaderValue, Method, header};
 use http_body_util::BodyExt as _;
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::{McpServer, client_info};
 use rmcp::ServiceExt as _;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use std::time::Duration;
 use url::Url;

@@ -1,9 +1,9 @@
 //! Adapter from property assignment commands to the initiative owning service.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use project_core::{
     assignees::InitiativeAssignees, models::InitiativeError, ports::InitiativeRepo,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{future::Future, pin::Pin};
 use {
     properties_core::EditReceipt, properties_core::InitiativeAssigneeService,

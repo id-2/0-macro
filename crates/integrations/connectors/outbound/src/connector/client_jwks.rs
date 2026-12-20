@@ -12,9 +12,9 @@
 use super::ConnectorAccess;
 use connector_client::jose::Jwk;
 use connectors_core::models::{ClientJwk, ClientJwks};
-use rox_kms::{AwsKms, KmsError, KmsKeyId};
 use p256::pkcs8::DecodePublicKey as _;
 use rootcause::Report;
+use rox_kms::{AwsKms, KmsError, KmsKeyId};
 use std::sync::Arc;
 
 #[cfg(test)]

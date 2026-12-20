@@ -19,9 +19,9 @@ use crate::{
     },
 };
 use bot_id::BotIdStr;
-use rox_event_broker_core::{RoxEventBroker, NoopMacroEventBroker};
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use messages_core::models::{PostMessageNotificationPolicy, SimpleMention};
+use rox_event_broker_core::{NoopMacroEventBroker, RoxEventBroker};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::collections::HashSet;
 use tracing::Instrument as _;
 use uuid::Uuid;

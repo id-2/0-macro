@@ -3,10 +3,10 @@
 use std::{collections::HashMap, future::Future};
 
 use crm_core::search_service::CrmSearchService;
-use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::EntityReference;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
+use rox_authorization_core::ports::RoxAuthorizationService;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::agent_session::AgentSessionSearchSource;

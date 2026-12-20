@@ -26,9 +26,7 @@ fn preserves_organization_text_and_environment_links() {
         let result = build_user_invite_message("Acme's \"Team\" – 東京", environment);
 
         assert!(result.contains("<strong>Acme's \"Team\" – 東京</strong>"));
-        assert!(result.contains(&format!(
-            "href=\"https://{prefix}rox.one/app/?login=true\""
-        )));
+        assert!(result.contains(&format!("href=\"https://{prefix}rox.one/app/?login=true\"")));
         assert!(!result.contains("{ORG_NAME}"));
         assert!(!result.contains("{PREFIX}"));
     }

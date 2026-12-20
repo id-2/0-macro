@@ -192,7 +192,11 @@ fn metered_test_router() -> ModelRouter<crate::model::metering_http::MeteredHttp
 #[test]
 fn personal_keys_rekey_compatible_gateways_without_shared_fallback() {
     let router = metered_test_router()
-        .with_openai_provider("fireworks", "https://api.fireworks.ai/inference/v1", "sk-test-fw")
+        .with_openai_provider(
+            "fireworks",
+            "https://api.fireworks.ai/inference/v1",
+            "sk-test-fw",
+        )
         .unwrap()
         .with_openai_provider("rox", "https://api.rox.one/v1", "sk-test-rox")
         .unwrap();
@@ -474,9 +478,7 @@ fn rox_fallback_routes_fast_and_unknown_models_to_rox_r1_max() {
 
     let disabled = test_router().with_openai_client("rox", rox_client.clone());
     assert!(matches!(
-        disabled
-            .route(&PredefinedModel::Fast.to_string())
-            .unwrap(),
+        disabled.route(&PredefinedModel::Fast.to_string()).unwrap(),
         RoutedModel::Anthropic(_)
     ));
     assert!(matches!(

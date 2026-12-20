@@ -1,15 +1,15 @@
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
+use model_owner::Owner;
+use properties_types::{
+    DataType, EntityType, PropertyOwner, service::property_option::PropertyOptionValue,
+};
 use rox_event_topics::{
     RoxCalendarTopic, RoxCallsTopic, RoxChannelsTopic, RoxChatsTopic, RoxDocumentsTopic,
     RoxEmailTopic, RoxProjectsTopic, RoxPropertiesTopic, Topic as _,
 };
 use rox_user_id::user_id::RoxUserIdStr;
-use model_owner::Owner;
-use properties_types::{
-    DataType, EntityType, PropertyOwner, service::property_option::PropertyOptionValue,
-};
 use shared_types::document::FileType;
 use uuid::Uuid;
 use {
@@ -79,10 +79,6 @@ use {
     folder_core::events::ProjectUpdatedMetadata, folder_core::events::ProjectUploadedMetadata,
 };
 use {
-    rox_event_broker_core::Event, rox_event_broker_core::EventBrokerError,
-    rox_event_broker_core::RoxEvent as _, rox_event_broker_core::MessageParts,
-};
-use {
     properties_core::events::EntityPropertiesClearedMetadata,
     properties_core::events::EntityPropertyDeletedMetadata,
     properties_core::events::EntityPropertyUpdatedMetadata,
@@ -92,6 +88,10 @@ use {
     properties_core::events::PropertyOptionDeletedMetadata,
     properties_core::events::PropertyOptionUpdatedMetadata,
     properties_core::events::PropertyTopicEvent,
+};
+use {
+    rox_event_broker_core::Event, rox_event_broker_core::EventBrokerError,
+    rox_event_broker_core::MessageParts, rox_event_broker_core::RoxEvent as _,
 };
 
 use messages_core::events::MessageTopicEvent;
@@ -1973,11 +1973,7 @@ fn chat_envelope_decodes_round_trip() {
         actor_user_id: None,
         attachment_count: 0,
     });
-    let message = encoded_message(
-        RoxChatsTopic::TOPIC_STR,
-        CHAT_ID,
-        Event::new(event.clone()),
-    );
+    let message = encoded_message(RoxChatsTopic::TOPIC_STR, CHAT_ID, Event::new(event.clone()));
 
     let decoded = DeclaredMacroEvent::decode(&message).expect("decodable chat event");
     let DeclaredMacroEvent::ChatMacroEvent(decoded_event) = decoded else {
@@ -2513,11 +2509,7 @@ async fn malformed_missing_key_and_unsupported_schema_messages_are_commit_safe()
 #[tokio::test]
 async fn successful_handoff_carries_event_partition_and_offset() {
     let event = archived_event();
-    let message = encoded_message(
-        RoxCallsTopic::TOPIC_STR,
-        CALL_ID,
-        Event::new(event.clone()),
-    );
+    let message = encoded_message(RoxCallsTopic::TOPIC_STR, CALL_ID, Event::new(event.clone()));
     let decoded = attach_event_coordinates(
         DeclaredMacroEvent::decode(&message),
         3,

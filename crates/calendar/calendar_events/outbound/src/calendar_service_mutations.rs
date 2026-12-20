@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 use calendar_events_core::{
     calendar_color::CalendarColor,
-    meeting_links::{RoxCallEventError, MeetingLinkError},
+    meeting_links::{MeetingLinkError, RoxCallEventError},
     models::{
         AttendeeResponseStatus, CalendarAttendeeInput, CalendarEvent, CalendarEventDraft,
         CalendarEventPatch, VisibleCalendar,
@@ -198,10 +198,7 @@ fn fallback_error(status: StatusCode, message: String) -> CalendarMutationError 
 /// service reports a meeting it could not mint under its own code; every
 /// other failure is the calendar write's.
 #[doc(hidden)]
-pub fn rox_call_error_from_response(
-    status: StatusCode,
-    body: Option<String>,
-) -> RoxCallEventError {
+pub fn rox_call_error_from_response(status: StatusCode, body: Option<String>) -> RoxCallEventError {
     let parsed = body
         .as_deref()
         .and_then(|body| serde_json::from_str::<MutationErrorWire>(body).ok());
@@ -387,9 +384,7 @@ impl CalendarMacroCallService for CalendarServiceMutations {
                 ResponseFailure::Transport(message) => {
                     CalendarMutationError::Retryable(message).into()
                 }
-                ResponseFailure::Status(status, body) => {
-                    rox_call_error_from_response(status, body)
-                }
+                ResponseFailure::Status(status, body) => rox_call_error_from_response(status, body),
             })?;
         parse_event(response).await.map_err(Into::into)
     }
@@ -417,9 +412,7 @@ impl CalendarMacroCallService for CalendarServiceMutations {
                 ResponseFailure::Transport(message) => {
                     CalendarMutationError::Retryable(message).into()
                 }
-                ResponseFailure::Status(status, body) => {
-                    rox_call_error_from_response(status, body)
-                }
+                ResponseFailure::Status(status, body) => rox_call_error_from_response(status, body),
             })?;
         parse_event(response).await.map_err(Into::into)
     }

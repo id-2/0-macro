@@ -17,8 +17,7 @@ use shared_types::authentication::webhooks::populate_jwt::{
 };
 use sqlx::PgPool;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 async fn populate_jwt_for_email(

@@ -8,7 +8,7 @@ use rootcause::Report;
 use tracing::Level;
 
 use super::{
-    models::{AuthorizedUserApiKey, RoxAuthorizationError, ResolvedApiKeyUser},
+    models::{AuthorizedUserApiKey, ResolvedApiKeyUser, RoxAuthorizationError},
     ports::{UserApiKeyAuthorizationRepo, UserApiKeyAuthorizer},
 };
 

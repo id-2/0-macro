@@ -25,7 +25,7 @@ spec:
     metadata:
       annotations:
         checksum/config: 5f0bf6469d0ab968b11aa4d04df0e811d91cd26183cd92361ca79c98941cc6f9
-        checksum/oauth_0: 5ac6fa9689fae86bcb0103943036e9e49863179e61c942dde576b9396276b15e
+        checksum/oauth_0: 5497990e01fedc119d21a9c986eee7262905bd39c1f566d41b58d4e8bfb93aac
         checksum/rds-ca: d46e1bdfda05c8e7644e50930806a19b139a222542bf0348082fb59ece2b5fa5
       labels:
         app: forgejo

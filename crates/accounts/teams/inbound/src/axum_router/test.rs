@@ -9,14 +9,14 @@ use axum::{
     http::{Request, StatusCode, header},
     response::IntoResponse,
 };
+use model_user::UserContext;
+use roles_and_permissions_core::model::PermissionId;
+use rootcause::Report;
 use rox_user_id::{
     email::Email,
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use model_user::UserContext;
-use roles_and_permissions_core::model::PermissionId;
-use rootcause::Report;
 use serde_json::{Value, json};
 use shared_entity_registry::RegisteredEntityType;
 use tower::ServiceExt;
@@ -917,10 +917,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         // `agent` and `routine` stand for a Macro API JWT signed for an agent
         // or a routine run, acting as the same user as `valid`.
         let (credential, agent, routine) = match jwt {

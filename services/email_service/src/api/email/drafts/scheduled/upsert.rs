@@ -21,8 +21,7 @@ use {
     email_inbound::axum::send_router::refuse_program_send,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Debug, Error)]
@@ -110,9 +109,7 @@ pub struct UpsertScheduledResponse {
 pub async fn handler(
     Query(precondition): Query<DraftEditPrecondition>,
     State(ctx): State<ApiContext>,
-    Cached(authorization): Cached<
-        RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
-    >,
+    Cached(authorization): Cached<RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>>,
     Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<EmailSvc, AuthorizationService>>,
     Path(draft_id): Path<Uuid>,
     headers: HeaderMap,

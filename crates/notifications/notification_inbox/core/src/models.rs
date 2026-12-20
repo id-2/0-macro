@@ -6,8 +6,8 @@ use attention_feed_core::models::{
 };
 use chrono::{DateTime, Utc};
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::bulk_action::BulkActionLease;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;

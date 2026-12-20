@@ -1,9 +1,9 @@
 use super::append_attachment_to_chat::append_attachment_to_chat;
 use crate::history::{upsert_item_last_accessed, upsert_user_history};
 use entity_kind::EntityType;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use permissions_types::share_permission::SharePermissionV2;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use shared_types::{IDWithTimeStamps, chat::NewChatAttachment};
 use sqlx::{Pool, Postgres};
 

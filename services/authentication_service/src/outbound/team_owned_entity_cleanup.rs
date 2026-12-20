@@ -9,8 +9,8 @@ use std::{sync::Arc, time::Duration};
 use bot_id::BotId;
 use bots_core::ports::TeamBotRoster;
 use document_storage_service_client::DocumentStorageServiceClient;
-use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
 use rootcause::{Report, compat::ReportAsError, prelude::*};
+use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
 use uuid::Uuid;
 use {
     entity_registry_core::EntityRecord, entity_registry_core::EntityRegistryService,

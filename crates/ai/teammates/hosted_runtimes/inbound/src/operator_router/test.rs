@@ -5,11 +5,11 @@ use std::sync::Mutex;
 
 use axum::body::Body;
 use axum::http::{Request, header};
+use model_user::UserContext;
+use rootcause::Report;
 use rox_authorization_core::models::{
     InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
 };
-use model_user::UserContext;
-use rootcause::Report;
 use tower::ServiceExt;
 
 use super::*;

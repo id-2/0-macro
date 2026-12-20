@@ -14,9 +14,9 @@ use chrono::Utc;
 use entity_kind::EntityType;
 use feature_flags_core::FeatureFlags;
 use futures::StreamExt as _;
+use model_owner::CreationPrincipal;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use model_owner::CreationPrincipal;
 
 use super::check;
 use super::item_mentions::item_mentions;

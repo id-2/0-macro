@@ -8,8 +8,7 @@ use axum::{
 use rox_db_client::user::onboarding_status::get_onboarding_status;
 use sqlx::PgPool;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 pub async fn handler(

@@ -3,8 +3,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventBroker};
 use model_owner::Owner;
+use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventBroker};
 use shared_entity_registry::{OwnedPurgeOutcome, PurgeOwnedEntity};
 use tokio::task::JoinHandle;
 use uuid::Uuid;

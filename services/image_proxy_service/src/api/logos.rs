@@ -9,8 +9,7 @@ use axum::{
 use reqwest::StatusCode;
 use serde::Deserialize;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use super::context::{ApiContext, AuthorizationService};

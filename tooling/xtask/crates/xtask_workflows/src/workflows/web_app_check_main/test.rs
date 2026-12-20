@@ -252,7 +252,12 @@ fn generated_code_alone_keeps_a_cargo_target() {
     assert!(position("Reuse the kept cargo target") < position("SQLX_OFFLINE=true cargo build"));
 
     for workflow in crate::workflows::WORKFLOWS {
-        let rendered = (workflow.render_yaml)().expect("workflow renders");
+        // The committed file runs on GitHub's machines, which have no cache tags.
+        let rendered = if workflow.file_name == "web-app-check-main.yml" {
+            yaml.clone()
+        } else {
+            (workflow.render_yaml)().expect("workflow renders")
+        };
         let root: serde_yaml::Value = serde_yaml::from_str(&rendered).expect("workflow parses");
         for (id, job) in root["jobs"].as_mapping().expect("jobs") {
             let id = id.as_str().unwrap_or_default();

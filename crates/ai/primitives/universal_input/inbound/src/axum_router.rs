@@ -17,10 +17,8 @@ use universal_input_core::{
 };
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Authenticated inference state; concrete providers are composed by the host.

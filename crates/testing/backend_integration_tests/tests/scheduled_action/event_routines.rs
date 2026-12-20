@@ -20,11 +20,11 @@ use entity_access_outbound::PgAccessRepository;
 use entity_registry_core::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
 use github_outbound::pg_installation_claims::PgGithubInstallationClaims;
+use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::cowlike::CowLike as _;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::{Uuid, generate_uuid_v7};
-use rootcause::Report;
 use scheduled_action_core::event_runs::CancellationReason;
 use scheduled_action_outbound::event_access::EventAccessAdapter;
 use serde_json::{Value, json};
@@ -121,10 +121,8 @@ impl RoxAuthorizationService for FakeAuth {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)
@@ -1361,9 +1359,7 @@ async fn document_events_need_the_owners_relationship_not_a_public_link(pool: Pg
             minutes_before: 0,
             fire_at: Utc::now(),
             owner: model_owner::Owner::User(
-                RoxUserIdStr::parse_from_str(STRANGER)
-                    .unwrap()
-                    .into_owned(),
+                RoxUserIdStr::parse_from_str(STRANGER).unwrap().into_owned(),
             ),
         })
         .await

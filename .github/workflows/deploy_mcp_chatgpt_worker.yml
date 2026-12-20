@@ -21,7 +21,6 @@ on:
           - dev
           - prod
         default: dev
-
 jobs:
   deploy:
     name: Deploy to Cloudflare

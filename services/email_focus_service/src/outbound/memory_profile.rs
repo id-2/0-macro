@@ -2,9 +2,9 @@
 
 use calendar_events_core::ports::CalendarOccurrenceService;
 use email_core::focus::ProfileSource;
-use rox_user_id::user_id::RoxUserIdStr;
 use memory_core::MemoryRepo;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// Reads the stored memory and never generates one: generation is a full
 /// agent run, and classifying mail must not start it.

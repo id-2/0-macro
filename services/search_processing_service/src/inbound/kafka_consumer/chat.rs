@@ -1,7 +1,7 @@
 //! Maps chat lifecycle events to search-index actions and processes them.
 
-use rox_event_broker_core::RoxEvent as _;
 use opensearch_client::OpensearchClient;
+use rox_event_broker_core::RoxEvent as _;
 use sqlx::PgPool;
 use {::ai_chat_core::events::ChatMacroEvent, ::ai_chat_core::events::ChatTopicEvent};
 

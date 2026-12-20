@@ -8,8 +8,7 @@ use uuid::Uuid;
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::ports::NoBotAuthorizer,
     rox_authorization_core::ports::NoUserApiKeyAuthorizer,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
@@ -27,10 +26,8 @@ impl JwtValidator for UserCredentials {
     fn validate_credential(
         &self,
         _: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         Ok(rox_authorization_core::models::ValidatedCredential {
             origin: rox_authorization_core::models::CredentialOrigin::Session,
             identity: ValidatedIdentity {

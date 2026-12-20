@@ -28,6 +28,9 @@ ignores:
   # Static AES keys, no KMS: moving them re-encrypts rows, a separate project.
   - crates/integrations/connectors/outbound/src/native/pg_server_repo.rs
   - crates/integrations/granola_sync/outbound/src/pg_repo.rs
+  - crates/accounts/teams/core/src/team_service/invite_link_v2.rs
+  - crates/documents/documents/outbound/src/storage_provider/crypto.rs
+  - services/authentication_service/src/service/webauthn.rs
 rule:
   any:
     - kind: scoped_identifier

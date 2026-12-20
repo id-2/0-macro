@@ -1,6 +1,5 @@
 use super::fakes::{FakeEnrollment, FakeRepository};
 use async_trait::async_trait;
-use rox_user_id::user_id::RoxUserIdStr;
 use passwords_core::{
     agent::{
         AgentAccessRow, AgentAction, Attribution, DirectoryAgent, StoredRequest,
@@ -10,6 +9,7 @@ use passwords_core::{
     },
     models::*,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{
     collections::HashMap,
     sync::{

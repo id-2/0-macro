@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.team_id\n               FROM extension_profiles p\n               JOIN team_user tu ON tu.team_id = p.team_id\n               WHERE tu.user_id = $1 AND p.deleted_at IS NULL\n               ORDER BY p.created_at, p.id\n               LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "team_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d2e156055d5c17af7b9f418ef642636cc9248d58400cd37d339da95ae299e9c5"
+}

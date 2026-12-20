@@ -18,8 +18,8 @@ use crate::ports::{
     AccessDirectory, AccessLookupError, ContactDirectory, GithubClaims, TeamDirectory, TeamRole,
 };
 use event_access::{Audience, EntityType, MinAccessLevel, MinTeamRole};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::sync::{Arc, Mutex};

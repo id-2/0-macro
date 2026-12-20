@@ -545,12 +545,7 @@ async fn a_draft_runs_in_a_hidden_read_only_session_and_hands_back_its_last_chec
 async fn a_large_workspace_drafts_the_channel_the_description_names() {
     let bug_reports = rox_uuid::generate_uuid_v7();
     let mut ranked: Vec<(String, Uuid)> = (0..5_000)
-        .map(|index| {
-            (
-                format!("channel-{index:04}"),
-                rox_uuid::generate_uuid_v7(),
-            )
-        })
+        .map(|index| (format!("channel-{index:04}"), rox_uuid::generate_uuid_v7()))
         .collect();
     ranked[4_000] = ("bug-reports".to_owned(), bug_reports);
     let channels = Arc::new(Channels {
@@ -1534,10 +1529,7 @@ async fn refuses_requests_it_cannot_draft() {
 async fn the_sweep_deletes_drafts_a_stopped_process_left_behind() {
     let rows = Arc::new(Rows::default());
     let sessions = Arc::new(Sessions::new(&rows, Box::new(|_| Vec::new())));
-    let (old, new) = (
-        rox_uuid::generate_uuid_v7(),
-        rox_uuid::generate_uuid_v7(),
-    );
+    let (old, new) = (rox_uuid::generate_uuid_v7(), rox_uuid::generate_uuid_v7());
     rows.begin(old, &owner(), bot_id::ROX_NEW_BOT_ID)
         .await
         .unwrap();

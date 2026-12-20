@@ -228,7 +228,10 @@ fn peak_overlap_uses_half_open_intervals() {
 /// AE12: a second alias of the same pool does not add another 90.
 #[test]
 fn alias_does_not_double_availability() {
-    let routes = vec![route("m1", "pool-a", Some(90)), route("m2", "pool-a", Some(90))];
+    let routes = vec![
+        route("m1", "pool-a", Some(90)),
+        route("m2", "pool-a", Some(90)),
+    ];
     let availability = pool_available(&routes);
     assert_eq!(availability.available, Some(90));
     assert!(availability.consistent);
@@ -237,7 +240,10 @@ fn alias_does_not_double_availability() {
 /// Disagreeing aliases use the maximum and are flagged.
 #[test]
 fn alias_disagreement_is_flagged() {
-    let routes = vec![route("m1", "pool-a", Some(90)), route("m2", "pool-a", Some(80))];
+    let routes = vec![
+        route("m1", "pool-a", Some(90)),
+        route("m2", "pool-a", Some(80)),
+    ];
     let availability = pool_available(&routes);
     assert_eq!(availability.available, Some(90));
     assert!(!availability.consistent);
@@ -297,7 +303,11 @@ fn largest_route_loss_of_only_route() {
     let loss = largest_route_loss(&[route("only", "pool-a", Some(50))]);
     assert_eq!(loss.lost_route.as_deref(), Some("only"));
     assert_eq!(loss.remaining, None);
-    assert!(loss.notes.iter().any(|note| note.contains("no routes remain")));
+    assert!(
+        loss.notes
+            .iter()
+            .any(|note| note.contains("no routes remain"))
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -332,8 +342,7 @@ fn intersecting_ceilings_take_the_minimum() {
 /// Incomplete history yields a scenario range, never a bare point (R60).
 #[test]
 fn incomplete_history_gives_range_not_point() {
-    let assessment =
-        assess_separate(&[10, 20, 30], WINDOW_MINUTES, 1.0, 0.0, 50.0).unwrap();
+    let assessment = assess_separate(&[10, 20, 30], WINDOW_MINUTES, 1.0, 0.0, 50.0).unwrap();
     // Point: rank ceil(0.5*3) = 2 -> 20. Upper: gaps assumed at peak 30.
     assert_eq!(assessment.recommended, Some(20));
     assert_eq!(assessment.recommended_upper, Some(30));
@@ -409,7 +418,11 @@ fn resource_row_never_books_unknown_deficit() {
     });
     assert_eq!(row.unit, "requests/min");
     assert_eq!(row.deficit, 0);
-    assert!(row.notes.iter().any(|note| note.contains("unknown, not zero")));
+    assert!(
+        row.notes
+            .iter()
+            .any(|note| note.contains("unknown, not zero"))
+    );
     assert!(row.notes.iter().any(|note| note.contains("unlimited")));
 }
 

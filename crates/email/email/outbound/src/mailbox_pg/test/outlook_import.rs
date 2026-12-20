@@ -16,10 +16,10 @@ use email_api_client_core::service::mailbox::MailboxApiService;
 use email_api_client_outbound::OutlookApiClientRepository;
 use email_core::mailbox::live_pass::LiveImportPass;
 use email_core::mailbox::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use outlook_emulator::{
     Fault, FaultError, MessageChange, NewMessage, OutlookEmulator, Route, Seed,
 };
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use service_urls::MicrosoftGraphUrl;
 use sqlx::PgPool;
 use uuid::Uuid;

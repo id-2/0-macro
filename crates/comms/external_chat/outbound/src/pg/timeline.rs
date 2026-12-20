@@ -6,14 +6,11 @@ use external_chat_core::{
     rich::RichContent,
     timeline::{view::StoredVote, *},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::{
     LinkShare, SharePermissionV2, UpdateSharePermissionRequestV2, access_level::AccessLevel,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
-
-#[cfg(test)]
-mod test;
 
 fn backfill(state: Option<&str>, imported: i32) -> Option<Backfill> {
     Some(Backfill {
@@ -213,10 +210,7 @@ impl PgExternalChatRepository {
 
 #[async_trait]
 impl TimelineRepository for PgExternalChatRepository {
-    async fn visible_chats(
-        &self,
-        user: &RoxUserIdStr<'_>,
-    ) -> ExternalChatResult<Vec<VisibleChat>> {
+    async fn visible_chats(&self, user: &RoxUserIdStr<'_>) -> ExternalChatResult<Vec<VisibleChat>> {
         let user = user.as_ref();
         self.chat_rows(user, None).await
     }

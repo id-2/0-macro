@@ -10,8 +10,8 @@
 mod test;
 
 use crate::map_sqlx_error;
-use rox_uuid::generate_uuid_v7;
 use properties_types::api::PropertyValue;
+use rox_uuid::generate_uuid_v7;
 use sqlx::{PgExecutor, Postgres, Transaction};
 
 use system_properties_core::model::SystemPropertyError;

@@ -878,10 +878,7 @@ async fn a_message_queued_before_a_crash_is_ingested_once(pool: PgPool) {
 
 #[async_trait]
 impl external_chat_core::ports::SendRateLimiter for Allow {
-    async fn check(
-        &self,
-        _: &rox_user_id::user_id::RoxUserIdStr<'_>,
-    ) -> ExternalChatResult<()> {
+    async fn check(&self, _: &rox_user_id::user_id::RoxUserIdStr<'_>) -> ExternalChatResult<()> {
         Ok(())
     }
 }

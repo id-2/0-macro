@@ -325,10 +325,7 @@ impl RepoStore for FakeStore {
         Ok(())
     }
 
-    async fn repo_size_bytes(
-        &self,
-        _agent_user_id: &RoxUserIdStr<'_>,
-    ) -> Result<u64, Infallible> {
+    async fn repo_size_bytes(&self, _agent_user_id: &RoxUserIdStr<'_>) -> Result<u64, Infallible> {
         Ok(self.size_bytes)
     }
 

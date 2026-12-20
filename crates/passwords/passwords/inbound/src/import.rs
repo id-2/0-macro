@@ -10,8 +10,7 @@ use passwords_core::models::{Error, ImportBatch, ImportBatchResult, ItemView, Ma
 use uuid::Uuid;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
 };
 
 /// Import normalized credentials with independently retryable per-item outcomes.

@@ -560,10 +560,7 @@ fn listing_response(
         });
         for tool in tools {
             if rox_tools
-                && !spends_owner_access(
-                    ROX_SERVER_SLUG,
-                    tool["name"].as_str().unwrap_or_default(),
-                )
+                && !spends_owner_access(ROX_SERVER_SLUG, tool["name"].as_str().unwrap_or_default())
             {
                 continue;
             }

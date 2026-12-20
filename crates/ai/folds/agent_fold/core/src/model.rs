@@ -14,8 +14,8 @@
 
 use agent_runtime_protocol_core::action::AgentActionId;
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use non_empty::NonEmpty;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use specta::Type;
 

@@ -2,8 +2,8 @@ use std::{future::Future, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use axum::Router;
-use chrono::Utc;
 use bots_outbound::pg_bots_repo::PgBotsRepo;
+use chrono::Utc;
 use connection_gateway_client::client::ConnectionGatewayClient;
 use email_service_client::EmailServiceClient;
 use entity_access_core::service::EntityAccessServiceImpl;
@@ -23,9 +23,9 @@ use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 pub mod config;
 mod routine_analytics;
@@ -316,7 +316,6 @@ where
     }
 }
 
-
 /// Paid draft-finding model calls gated on a live eligible payer (R24-R26).
 /// A draft is manual work for its owner, so the gate is payer eligibility
 /// plus a readable membership generation — not a sponsorship object, which
@@ -329,11 +328,17 @@ pub(crate) struct SponsoredDraftModel {
 }
 
 impl SponsoredDraftModel {
-    pub(crate) fn new(inner: routine_drafting::RouterDraftModels, payer: Arc<PgPayerResolver>) -> Self {
+    pub(crate) fn new(
+        inner: routine_drafting::RouterDraftModels,
+        payer: Arc<PgPayerResolver>,
+    ) -> Self {
         Self { inner, payer }
     }
 
-    async fn check(&self, owner: &RoxUserIdStr<'static>) -> Result<(), ai_billing_core::AiAdmissionError> {
+    async fn check(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+    ) -> Result<(), ai_billing_core::AiAdmissionError> {
         use ai_billing_core::{AiAdmissionError, DenyReason};
         let context = self
             .payer
@@ -383,7 +388,10 @@ pub(crate) struct SponsoredWorkModel {
 }
 
 impl SponsoredWorkModel {
-    pub(crate) fn new(inner: routine_suggestions::RouterWorkModel, payer: Arc<PgPayerResolver>) -> Self {
+    pub(crate) fn new(
+        inner: routine_suggestions::RouterWorkModel,
+        payer: Arc<PgPayerResolver>,
+    ) -> Self {
         Self { inner, payer }
     }
 }
@@ -402,10 +410,16 @@ impl scheduled_action_core::suggestions::ports::WorkModel for SponsoredWorkModel
             Ok(context) if !context.payer_eligible => {
                 anyhow::bail!("generation payer is ineligible")
             }
-            Ok(_) => self.inner.complete(user, session, model, prompt, schema).await,
+            Ok(_) => {
+                self.inner
+                    .complete(user, session, model, prompt, schema)
+                    .await
+            }
             Err(error) => {
                 tracing::warn!(error = ?error, "generation payer unreadable; proceeding unbilled");
-                self.inner.complete(user, session, model, prompt, schema).await
+                self.inner
+                    .complete(user, session, model, prompt, schema)
+                    .await
             }
         }
     }

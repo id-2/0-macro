@@ -168,7 +168,10 @@ impl PgTeamApplicationsRepo {
         rows.iter().map(decode_application_row).collect()
     }
 
-    #[allow(clippy::disallowed_methods, reason = "runtime query for application review")]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for application review"
+    )]
     async fn lock_review_team(
         conn: &mut PgConnection,
         team: Uuid,

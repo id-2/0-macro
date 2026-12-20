@@ -1,7 +1,7 @@
 //! Maps channel lifecycle events to search-index actions and processes them.
 
-use rox_event_broker_core::RoxEvent as _;
 use opensearch_client::OpensearchClient;
+use rox_event_broker_core::RoxEvent as _;
 use sqlx::PgPool;
 use uuid::Uuid;
 use {

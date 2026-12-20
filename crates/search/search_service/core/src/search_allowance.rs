@@ -8,9 +8,9 @@ mod test;
 
 use std::time::Duration;
 
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rate_limit_core::{RateLimitKey, TokenBucketConfig, TokenBucketPort, TokenBucketResult};
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 
 /// The bucket all of one account's user API keys draw their searches from.
 pub(crate) const API_KEY_SEARCH_BUCKET: TokenBucketConfig = TokenBucketConfig {

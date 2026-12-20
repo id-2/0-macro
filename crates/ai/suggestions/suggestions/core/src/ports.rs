@@ -5,9 +5,9 @@ use std::future::Future;
 
 use chrono::{DateTime, Utc};
 use entity_kind::EntityType;
+use model_owner::CreationPrincipal;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use model_owner::CreationPrincipal;
 
 use super::model::{
     Accept, AttachDraft, Change, GenerationSession, GenerationTrigger, NewKind, NewSuggestion,

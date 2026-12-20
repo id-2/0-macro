@@ -1,8 +1,8 @@
 //! Ports the event stream domain needs from the outside.
 
 use event_access::{EntityType, MinAccessLevel};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::future::Future;
 use uuid::Uuid;
 

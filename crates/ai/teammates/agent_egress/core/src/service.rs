@@ -7,7 +7,7 @@ use http::{Method, Uri};
 use http_body_util::{BodyExt, Full};
 
 use crate::approval::{
-    HeldCall, ROX_SERVER_SLUG, OwnerApprovals, RefuseHeldCalls, ToolsCall, spends_owner_access,
+    HeldCall, OwnerApprovals, ROX_SERVER_SLUG, RefuseHeldCalls, ToolsCall, spends_owner_access,
 };
 use crate::error::EgressError;
 use crate::model::{

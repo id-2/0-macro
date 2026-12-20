@@ -11,8 +11,8 @@
 
 use crate::channel_settings::{ChannelNotificationKind, ChannelNotificationSettings};
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},

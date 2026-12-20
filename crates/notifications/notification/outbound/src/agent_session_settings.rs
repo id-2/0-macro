@@ -1,12 +1,12 @@
 //! Postgres persistence for users' per-session agent notification settings.
 
 use cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::agent_session_settings::{
     AgentSessionNotificationKind, AgentSessionNotificationSettings,
     AgentSessionNotificationSettingsRepository, AgentSessionSettingsWriteError,
 };
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use uuid::Uuid;

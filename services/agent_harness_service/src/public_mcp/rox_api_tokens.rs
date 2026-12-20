@@ -3,12 +3,12 @@
 
 use ai_toolset::ToolCaller;
 use anyhow::Context;
-use rox_auth::middleware::decode_jwt::{JwtToken, JwtValidationArgs, handler};
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_auth_proxy::domain::{
     models::AccessToken,
-    ports::{RoxApiTokenMinter, MintedAccessToken, MintedAccessTokenFuture},
+    ports::{MintedAccessToken, MintedAccessTokenFuture, RoxApiTokenMinter},
 };
+use rox_auth::middleware::decode_jwt::{JwtToken, JwtValidationArgs, handler};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 use {
     agent_egress_outbound::rox_mcp::MINTED_TOKEN_LIFETIME_SECONDS,

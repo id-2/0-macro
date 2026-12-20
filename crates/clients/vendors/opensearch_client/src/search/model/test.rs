@@ -153,7 +153,8 @@ fn merge_highlights_across_at_leaves_plain_at_symbol() {
 
 #[test]
 fn merge_highlights_across_at_multiple_pairs() {
-    let input = "<rox_em>a</rox_em>@<rox_em>b.com</rox_em> and <rox_em>c</rox_em>@<rox_em>d.org</rox_em>";
+    let input =
+        "<rox_em>a</rox_em>@<rox_em>b.com</rox_em> and <rox_em>c</rox_em>@<rox_em>d.org</rox_em>";
     let result = merge_highlights_across_at(input);
     assert_eq!(
         result,
@@ -208,10 +209,7 @@ fn a_link_stands_in_for_text_that_did_not_match() {
     let underscored = parse_highlight_hit(
         HashMap::from([(
             "links".to_string(),
-            vec![
-                "https://en.wikipedia.org/wiki/Solar\u{FF3F}<rox_em>System</rox_em>"
-                    .to_string(),
-            ],
+            vec!["https://en.wikipedia.org/wiki/Solar\u{FF3F}<rox_em>System</rox_em>".to_string()],
         )]),
         keys(),
     );

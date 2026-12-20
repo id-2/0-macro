@@ -4,13 +4,13 @@ use std::{sync::Arc, time::Duration};
 
 use contacts_core::ports::ContactListIngress;
 use document_storage_service_client::DocumentStorageServiceClient;
-use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
-use rox_user_id::user_id::RoxUserIdStr;
 use onboarding_core::ports::OnboardingRepo;
 use rootcause::{
     Report,
     prelude::{IntoRootcause, ResultExt},
 };
+use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use teams_core::team_repo::TeamService;
 use uuid::Uuid;
@@ -186,8 +186,7 @@ impl<T: TeamService<stripe_sdk_types::StripeSdk>, O: OnboardingRepo, C: ContactL
     #[tracing::instrument(skip(self), err)]
     async fn delete_billing_customer(&self, account: &Uuid) -> Result<(), Report> {
         let customer_id =
-            match rox_db_client::rox_user::get_rox_user(&self.db, &account.to_string()).await
-            {
+            match rox_db_client::rox_user::get_rox_user(&self.db, &account.to_string()).await {
                 Ok(account) => account.stripe_customer_id,
                 // A retry after the account row is gone has nothing left to delete.
                 Err(error)

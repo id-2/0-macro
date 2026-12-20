@@ -141,8 +141,7 @@ where
 
     /// Macro AI never infers a reply to its own message.
     async fn infer(&self, candidate: &MessagePostedMetadata) -> Option<BotInvocation> {
-        if candidate.sender.as_bot().map(|sender| sender.bot_id()) == Some(bot_id::ROX_AI_BOT_ID)
-        {
+        if candidate.sender.as_bot().map(|sender| sender.bot_id()) == Some(bot_id::ROX_AI_BOT_ID) {
             return None;
         }
         let requesting_user = candidate.invoking_user()?;

@@ -69,17 +69,12 @@ where
         } else {
             record.message_provider_id.clone()
         };
-        self.download(
-            record.link.provider,
-            record.mailbox,
-            &message_ref,
-            id,
-        )
-        .await
-        .map_err(|error| match error {
-            MailboxError::Provider(error) => provider_error(error),
-            _ => AttachmentError::Infrastructure,
-        })
+        self.download(record.link.provider, record.mailbox, &message_ref, id)
+            .await
+            .map_err(|error| match error {
+                MailboxError::Provider(error) => provider_error(error),
+                _ => AttachmentError::Infrastructure,
+            })
     }
 }
 // Both authorized reads and durable projections share this provider routing.

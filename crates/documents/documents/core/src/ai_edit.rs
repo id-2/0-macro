@@ -9,8 +9,8 @@ use ai_billing_core::admission::AiAdmissionError;
 use entity_access_core::models::{
     EditAccessLevel, EntityAccessAuth, EntityAccessReceipt, EntityType, RequiredPermission,
 };
-use rox_sync_service_jwt::DocumentPermissionToken;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_sync_service_jwt::DocumentPermissionToken;
 use shared_types::document::{DocumentBasic, FileType};
 
 #[cfg(test)]

@@ -772,11 +772,7 @@ where
             .map_err(|err| BotError::Repo(err.into()))
     }
 
-    async fn get_bot(
-        &self,
-        caller: RoxUserIdStr<'static>,
-        bot_id: BotId,
-    ) -> Result<Bot, BotError> {
+    async fn get_bot(&self, caller: RoxUserIdStr<'static>, bot_id: BotId) -> Result<Bot, BotError> {
         self.ensure_manageable(caller, bot_id).await
     }
 

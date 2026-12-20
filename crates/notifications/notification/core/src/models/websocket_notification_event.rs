@@ -5,10 +5,10 @@ mod test;
 
 use std::borrow::Cow;
 
+use rootcause::prelude::{Report, ResultExt as _};
 use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
 use rox_event_topics::RoxNotificationsTopic;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::prelude::{Report, ResultExt as _};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 

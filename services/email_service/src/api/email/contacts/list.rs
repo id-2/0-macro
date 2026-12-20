@@ -10,8 +10,7 @@ use sqlx::types::Uuid;
 use std::collections::HashMap;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 // The response returned from the list links endpoint

@@ -3,8 +3,8 @@
 
 use std::ops::Range;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use mention_utils::serialize::{ChannelMentionParams, channel_mention};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

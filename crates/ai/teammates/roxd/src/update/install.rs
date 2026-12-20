@@ -10,11 +10,7 @@ use sha2::{Digest as _, Sha256};
 mod test;
 
 /// The binary's name inside a release archive.
-const EXECUTABLE_NAME: &str = if cfg!(windows) {
-    "macrod.exe"
-} else {
-    "roxd"
-};
+const EXECUTABLE_NAME: &str = if cfg!(windows) { "macrod.exe" } else { "roxd" };
 
 /// Why a downloaded archive could not be staged.
 #[derive(Debug, thiserror::Error)]

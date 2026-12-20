@@ -10,8 +10,7 @@ use shared_types::response::ErrorResponse;
 use uuid::Uuid;
 use {email_core::scheduled::EmailSchedulingService, email_core::scheduled::ScheduleChange};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use super::upsert::UpsertScheduledError;
@@ -34,9 +33,7 @@ use super::upsert::UpsertScheduledError;
 pub async fn handler(
     Query(precondition): Query<DraftEditPrecondition>,
     State(ctx): State<ApiContext>,
-    Cached(authorization): Cached<
-        RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
-    >,
+    Cached(authorization): Cached<RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>>,
     Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<EmailSvc, AuthorizationService>>,
     Path(message_id): Path<Uuid>,
 ) -> Result<StatusCode, UpsertScheduledError> {

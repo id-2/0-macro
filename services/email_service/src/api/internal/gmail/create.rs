@@ -9,8 +9,7 @@ use shared_types::response::ErrorResponse;
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, ToSchema)]

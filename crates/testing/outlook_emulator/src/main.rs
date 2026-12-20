@@ -5,9 +5,9 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use clap::Parser;
+use outlook_emulator::{Options, OutlookEmulator, Seed, SeedError, StartError};
 use rox_entrypoint::RoxEntrypoint;
 use rox_env::Environment;
-use outlook_emulator::{Options, OutlookEmulator, Seed, SeedError, StartError};
 
 /// A stateful fake of the Microsoft Graph mail and calendar APIs and the
 /// Microsoft identity platform Macro's email, calendar and sign-in code call.

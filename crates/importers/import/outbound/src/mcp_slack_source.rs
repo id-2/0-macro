@@ -37,10 +37,7 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> McpSlackSource<S> {
 impl<S: McpConnectionsService<Tools = UserMcpTools>> SlackWorkspaceSource for McpSlackSource<S> {
     type Session = McpSlackSession;
 
-    async fn open(
-        &self,
-        user: &RoxUserIdStr<'static>,
-    ) -> Result<Self::Session, SlackSourceError> {
+    async fn open(&self, user: &RoxUserIdStr<'static>) -> Result<Self::Session, SlackSourceError> {
         let tools = source_tools(self.connections.as_ref(), user, ImportSource::Slack)
             .await?
             .filter(|tools| !tools.is_empty())

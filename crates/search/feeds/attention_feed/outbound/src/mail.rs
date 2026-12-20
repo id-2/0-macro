@@ -4,8 +4,8 @@ use email_thread_id::EmailThreadId;
 use std::sync::Arc;
 
 use email_core::ports::EmailService;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use attention_feed_core::ports::FeedMail;

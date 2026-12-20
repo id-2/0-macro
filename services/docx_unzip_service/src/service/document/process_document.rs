@@ -129,11 +129,9 @@ pub async fn process(ctx: context::Context, bucket: &str, key: &str) -> Result<(
         return Err(e);
     }
 
-    if let Err(e) = rox_db_client::docx_unzip::update_uploaded_status(
-        &ctx.db,
-        &document_key_parts.document_id,
-    )
-    .await
+    if let Err(e) =
+        rox_db_client::docx_unzip::update_uploaded_status(&ctx.db, &document_key_parts.document_id)
+            .await
     {
         tracing::error!(error=?e, "unable to update uploaded status");
         return Err(e);

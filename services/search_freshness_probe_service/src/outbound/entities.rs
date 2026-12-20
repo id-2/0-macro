@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use shared_types::project::request::{CreateProjectRequest, PatchProjectRequestV2};
 use uuid::Uuid;
 
-use super::rox_api::{ApiError, Call, RoxApi, NO_BODY};
+use super::rox_api::{ApiError, Call, NO_BODY, RoxApi};
 use crate::domain::model::{EntityId, EntityType, MARKER, Token};
 use crate::domain::ports::{Body, CreatedWrites, Title, TitleOrBody};
 

@@ -278,10 +278,7 @@ where
         static_file_id = tracing::field::Empty,
     )
 )]
-pub async fn generate_image_handler<
-    Svc: ImageGenerationService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn generate_image_handler<Svc: ImageGenerationService, Auth: RoxAuthorizationService>(
     State(state): State<ImageGenerationRouterState<Svc, Auth>>,
     CreationPrincipalExtractor { principal, .. }: CreationPrincipalExtractor<Auth>,
     request: Result<Json<GenerateImageRequest>, JsonRejection>,

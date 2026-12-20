@@ -1,6 +1,6 @@
 use chrono::DateTime;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 mod device;

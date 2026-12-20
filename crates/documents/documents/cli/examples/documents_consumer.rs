@@ -25,12 +25,10 @@
 
 use anyhow::Context as _;
 use kafka_util::{GroupName, KafkaEventConsumer};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::Message;
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use tokio::sync::mpsc;
 use {documents_core::events::DocumentMacroEvent, documents_core::events::DocumentTopicEvent};
 
@@ -54,8 +52,7 @@ const CHANNEL_CAPACITY: usize = 128;
 rox_event_broker_core::declare_topics!(DeclaredMacroEvent: DocumentMacroEvent);
 
 type DocumentsKafkaAdapter = KafkaConsumerAdapter<DocumentsConsumerGroup, DeclaredMacroEvent>;
-type DocumentsConsumerService =
-    RoxEventConsumerService<DeclaredMacroEvent, DocumentsKafkaAdapter>;
+type DocumentsConsumerService = RoxEventConsumerService<DeclaredMacroEvent, DocumentsKafkaAdapter>;
 
 /// A decoded event plus the Kafka coordinates it came from, as handed from the
 /// poll loop to the processor over the channel.

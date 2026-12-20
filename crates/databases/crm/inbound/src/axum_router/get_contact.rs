@@ -3,8 +3,8 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -88,12 +88,7 @@ impl From<CrmContactDetail> for CrmContactDetailResponse {
     ),
 )]
 #[tracing::instrument(skip_all, err, fields(contact_id = %contact_id))]
-pub async fn handler<
-    C: CrmService,
-    St,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn handler<C: CrmService, St, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     access: CrmContactAccessLevelExtractor<ViewAccessLevel, Eas, Auth>,
     State(state): State<CrmRouterState<C, St, Eas, Auth>>,
     Path(contact_id): Path<Uuid>,

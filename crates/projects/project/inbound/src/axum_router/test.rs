@@ -4,14 +4,14 @@ use axum::http::{StatusCode, header};
 use chrono::{DateTime, TimeZone, Utc};
 use entity_access_core::ports::EntityAccessService;
 use http_body_util::BodyExt;
+use model_user::UserContext;
+use permissions_types::share_permission::SharePermissionV2;
+use rootcause::Report;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::{
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use model_user::UserContext;
-use permissions_types::share_permission::SharePermissionV2;
-use rootcause::Report;
 use tower::ServiceExt;
 use uuid::Uuid;
 use {
@@ -149,10 +149,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

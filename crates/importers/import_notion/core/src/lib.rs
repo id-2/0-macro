@@ -6,8 +6,8 @@
 /// Database placements and source resolution for import review.
 pub mod databases;
 pub mod inventory;
-pub mod rox_cells;
 pub mod model;
 pub mod ports;
+pub mod rox_cells;
 /// Notion saved-view models and translation.
 pub mod views;

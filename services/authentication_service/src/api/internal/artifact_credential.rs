@@ -27,8 +27,8 @@ pub async fn handler(
     _internal_authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Json(request): Json<ArtifactCredentialRequest>,
 ) -> Response {
-    let Ok(user) = RoxUserIdStr::parse_from_str(&request.rox_user_id.to_lowercase())
-        .map(CowLike::into_owned)
+    let Ok(user) =
+        RoxUserIdStr::parse_from_str(&request.rox_user_id.to_lowercase()).map(CowLike::into_owned)
     else {
         return (StatusCode::BAD_REQUEST, "invalid macro user id").into_response();
     };

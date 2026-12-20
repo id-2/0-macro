@@ -1,8 +1,8 @@
 //! Live-database regressions for the agent access transactions.
 use super::*;
 use crate::postgres::test::support::folder_fixture;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use passwords_core::{agent::ports::RequestLimits, ports::Repository};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 const LIMITS: RequestLimits = RequestLimits {
     denied_cooldown: chrono::TimeDelta::hours(1),

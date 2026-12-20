@@ -25,8 +25,8 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 1a6898a961e0789abacb8110313db492de460f1776e9b919af580944c4039a63
-        checksum/provisioning: 74814ad8908b0e6d734c281bc39a785aa70f0418d8fd6b240388da0e36323aec
+        checksum/config: 87ded2ad61522ac79e5ade1d619fc251bf1a232a42616f374925b82f0c16c569
+        checksum/provisioning: e8e5935583d4f2b24d18c14bc738cbe4e52f18bc63f3a9f49476b6d0b178cd11
         checksum/sc-dashboard-provider-config: e70bf6a851099d385178a76de9757bb0bef8299da6d8443602590e44f05fdf24
         kubectl.kubernetes.io/default-container: grafana
       labels:
@@ -174,9 +174,6 @@ spec:
             - mountPath: /etc/grafana/dashboards/macro-dd-firecracker-computers
               name: grafana-dashboards-macro-dd-firecracker-computers
               readOnly: true
-            - mountPath: /etc/grafana/dashboards/macro-dd-roxdb-alerts
-              name: grafana-dashboards-macro-dd-roxdb-alerts
-              readOnly: true
             - mountPath: /etc/grafana/dashboards/macro-dd-notification-retention
               name: grafana-dashboards-macro-dd-notification-retention
               readOnly: true
@@ -194,6 +191,9 @@ spec:
               readOnly: true
             - mountPath: /etc/grafana/dashboards/macro-dd-routine-suggestions
               name: grafana-dashboards-macro-dd-routine-suggestions
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/macro-dd-roxdb-alerts
+              name: grafana-dashboards-macro-dd-roxdb-alerts
               readOnly: true
             - mountPath: /etc/grafana/dashboards/macro-dd-search-freshness
               name: grafana-dashboards-macro-dd-search-freshness
@@ -318,9 +318,6 @@ spec:
             name: grafana-dashboards-macro-dd-firecracker-computers
           name: grafana-dashboards-macro-dd-firecracker-computers
         - configMap:
-            name: grafana-dashboards-macro-dd-roxdb-alerts
-          name: grafana-dashboards-macro-dd-roxdb-alerts
-        - configMap:
             name: grafana-dashboards-macro-dd-notification-retention
           name: grafana-dashboards-macro-dd-notification-retention
         - configMap:
@@ -338,6 +335,9 @@ spec:
         - configMap:
             name: grafana-dashboards-macro-dd-routine-suggestions
           name: grafana-dashboards-macro-dd-routine-suggestions
+        - configMap:
+            name: grafana-dashboards-macro-dd-roxdb-alerts
+          name: grafana-dashboards-macro-dd-roxdb-alerts
         - configMap:
             name: grafana-dashboards-macro-dd-search-freshness
           name: grafana-dashboards-macro-dd-search-freshness

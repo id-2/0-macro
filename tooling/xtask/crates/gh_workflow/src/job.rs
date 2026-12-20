@@ -14,7 +14,7 @@ use crate::{Container, Defaults, Env, Expression, Permissions, Strategy};
 /// Represents the environment in which a job runs.
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
 #[serde(transparent)]
-pub struct RunsOn(Value);
+pub struct RunsOn(pub Value);
 
 impl<T> From<T> for RunsOn
 where

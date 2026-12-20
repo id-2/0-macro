@@ -115,6 +115,5 @@ pub trait LinkDeletionRefresh: Send + Sync + 'static {
     fn link_removed(&self, owner: &str, link_id: Uuid) -> impl Future<Output = ()> + Send;
     /// Tell the owner's clients their directory changed: the inbox's contacts
     /// went with its rows, and which of them left is not known.
-    fn directory_changed(&self, owner: &RoxUserIdStr<'static>)
-    -> impl Future<Output = ()> + Send;
+    fn directory_changed(&self, owner: &RoxUserIdStr<'static>) -> impl Future<Output = ()> + Send;
 }

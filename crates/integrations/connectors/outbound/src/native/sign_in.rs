@@ -5,9 +5,9 @@ use crate::native::models::OAuthClientMetadata;
 use crate::native::ports::OAuthClient;
 use connectors_core::models::ServerUrl;
 use connectors_core::sign_in::ServerAuthorization;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
 use rootcause::compat::IntoRootcause as _;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 
 #[cfg(test)]

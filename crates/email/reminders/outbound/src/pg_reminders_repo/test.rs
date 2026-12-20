@@ -1,7 +1,7 @@
 use super::*;
 use chrono::{Duration, TimeZone};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use reminders_core::email_followup::EmailFollowup;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 mod email_collection;
 const USER_A: &str = "macro|reminders-a@rox.one";

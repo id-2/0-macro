@@ -23,14 +23,14 @@ use entity_access_core::models::{
 };
 use entity_access_management_core::ports::EntityAccessManagementService;
 use entity_kind::EntityType;
-use rox_event_broker_core::{RoxEventBroker, NoopMacroEventBroker};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use permissions_types::share_permission::SharePermissionV2;
 use permissions_types::share_permission::team_share::{
     AuthorizedTeamShareCommand, TeamShareLevel, TeamSharePolicyError, TeamShareRequest,
     authorize_team_share,
 };
+use rox_event_broker_core::{NoopMacroEventBroker, RoxEventBroker};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -156,8 +156,8 @@ where
     }
 }
 
-impl<R: ChatRepo, ToolSetContext, Eam: EntityAccessManagementService, B: RoxEventBroker>
-    ChatService for ChatServiceImpl<R, ToolSetContext, Eam, B>
+impl<R: ChatRepo, ToolSetContext, Eam: EntityAccessManagementService, B: RoxEventBroker> ChatService
+    for ChatServiceImpl<R, ToolSetContext, Eam, B>
 where
     ToolSetContext: Clone + Send + Sync + 'static,
 {

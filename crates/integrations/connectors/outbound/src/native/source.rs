@@ -8,7 +8,7 @@
 
 use crate::guarded_http::McpHttp;
 use crate::native::models::StoredCredentials;
-use crate::native::models::{GITHUB_MCP_SERVER_URL, RoxUserIdStr, McpServer, McpServerRecord};
+use crate::native::models::{GITHUB_MCP_SERVER_URL, McpServer, McpServerRecord, RoxUserIdStr};
 use crate::native::ports::{McpConnector, McpServerStore, OAuthClient};
 use crate::native::server_access::{
     ServerAccess, now_epoch_secs, server_access, unexpired_access_token,
@@ -292,11 +292,7 @@ where
     /// Delete the row and the grant it holds. Removing a server the user does
     /// not hold succeeds.
     #[tracing::instrument(skip(self, user), err)]
-    async fn remove(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn remove(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         let record = match self.row(user, key).await {
             Ok(record) => record,
             Err(error) if is_not_found(&error) => return Ok(()),
@@ -310,11 +306,7 @@ where
 
     /// Closing is removing: the grant lives only in the deleted row, with no
     /// provider to revoke it at.
-    async fn close(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn close(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         self.remove(user, key).await
     }
 }

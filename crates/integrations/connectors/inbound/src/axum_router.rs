@@ -25,16 +25,14 @@ use connectors_core::models::{
     is_agent_account,
 };
 use connectors_core::service::ConnectionManagementService;
+use model_error_response::ErrorResponse;
 use rox_user_id::cowlike::CowLike as _;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_error_response::ErrorResponse;
 use std::sync::Arc;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 #[cfg(test)]
@@ -46,18 +44,12 @@ mod test;
 pub trait ImportFlags: Send + Sync + 'static {
     /// The user's flags, or `None` when they cannot be read: every flagged
     /// import then reads as off.
-    async fn load(
-        &self,
-        user: &RoxUserIdStr<'static>,
-    ) -> Option<feature_flags_core::FlagSnapshot>;
+    async fn load(&self, user: &RoxUserIdStr<'static>) -> Option<feature_flags_core::FlagSnapshot>;
 }
 
 #[async_trait::async_trait]
 impl<F: feature_flags_core::FeatureFlags + 'static> ImportFlags for F {
-    async fn load(
-        &self,
-        user: &RoxUserIdStr<'static>,
-    ) -> Option<feature_flags_core::FlagSnapshot> {
+    async fn load(&self, user: &RoxUserIdStr<'static>) -> Option<feature_flags_core::FlagSnapshot> {
         feature_flags_core::FeatureFlags::load(self, user)
             .await
             .inspect_err(|error| {

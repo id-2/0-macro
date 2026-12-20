@@ -4,7 +4,7 @@
 //! through here, so a server added either way is the same row.
 
 use crate::guarded_http::is_public;
-use crate::native::models::{RoxUserIdStr, McpServerRecord};
+use crate::native::models::{McpServerRecord, RoxUserIdStr};
 use crate::native::ports::McpServerStore;
 use std::net::IpAddr;
 use std::sync::Arc;

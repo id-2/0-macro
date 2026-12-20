@@ -6,14 +6,14 @@ mod test;
 use std::{collections::HashSet, ops::Deref};
 
 use entity_kind::EntityType;
+use notification_core::{models::SendNotificationRequestBuilder, service::NotificationIngress};
+use rootcause::compat::boxed_error::IntoBoxedError;
 use rox_user_id::{
     cowlike::CowLike,
     email::{EmailStr, ReadEmailParts},
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use notification_core::{models::SendNotificationRequestBuilder, service::NotificationIngress};
-use rootcause::compat::boxed_error::IntoBoxedError;
 
 use crate::{
     models::{InviteToMacro, ReferralCode, ReferralError},

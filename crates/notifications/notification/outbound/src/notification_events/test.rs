@@ -1,7 +1,7 @@
 use super::*;
 
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use notification_inbound::notification_events_listener::NotificationDatabaseEvent;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::Postgres;
 use uuid::Uuid;
 

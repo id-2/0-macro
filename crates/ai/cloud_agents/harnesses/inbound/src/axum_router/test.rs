@@ -95,16 +95,15 @@ mod approve_pairing_route {
     }
 
     fn router(service: MockHarnessService) -> axum::Router {
-        let authorization =
-            RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
-                Validator,
-                InternalAuthConfig {
-                    api_key: "test-internal-key".to_owned(),
-                    default_user_id: None,
-                },
-                NoBotAuthorizer,
-                NoUserApiKeyAuthorizer,
-            )));
+        let authorization = RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+            Validator,
+            InternalAuthConfig {
+                api_key: "test-internal-key".to_owned(),
+                default_user_id: None,
+            },
+            NoBotAuthorizer,
+            NoUserApiKeyAuthorizer,
+        )));
         harnesses_router(HarnessesRouterState::new(service, authorization))
     }
 

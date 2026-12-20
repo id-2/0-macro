@@ -9,10 +9,10 @@ use email_service::outbound::email_api::{
 };
 use email_service::util::redis::RedisClient;
 use email_types::email::service::pubsub::LinkManagerLane;
-use rox_entrypoint::{RoxEntrypoint, shutdown_signal};
-use rox_env::Environment;
 use notification_core::service::SqsNotificationIngress;
 use notification_outbound::queue::SqsQueue;
+use rox_entrypoint::{RoxEntrypoint, shutdown_signal};
+use rox_env::Environment;
 use service_urls::StaticFileServiceUrl;
 use service_urls::{AuthServiceUrl, ConnectionGatewayUrl, DocumentStorageServiceUrl};
 use sqlx::PgPool;
@@ -1019,10 +1019,11 @@ async fn main() -> anyhow::Result<()> {
     let attachment_bucket_scheduled = config.attachment_bucket.to_string();
     let rox_event_broker_scheduled = rox_event_broker.clone();
     let sqs_client_scheduled = sqs_client.clone();
-    let resend_transport_scheduled = email_service::outbound::resend_transport::ResendMailTransport::new(
-        config.resend_api_key().map(str::to_owned),
-        config.resend_api_base_url(),
-    );
+    let resend_transport_scheduled =
+        email_service::outbound::resend_transport::ResendMailTransport::new(
+            config.resend_api_key().map(str::to_owned),
+            config.resend_api_base_url(),
+        );
     let cancellation_token = worker_cancellation_token.clone();
     // send scheduled emails
     worker_tracker.spawn(async move {

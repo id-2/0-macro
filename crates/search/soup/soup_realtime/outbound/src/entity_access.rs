@@ -5,8 +5,8 @@ mod test;
 
 use entity_access_core::ports::EntityAudienceLookup;
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_user_id::user_id::RoxUserIdStr;
 
 use soup_realtime_core::{models::SharedAccess, ports::UserAccessExpander};
 

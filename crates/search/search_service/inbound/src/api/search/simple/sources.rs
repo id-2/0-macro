@@ -3,8 +3,8 @@
 use crm_core::auth::CrmTeamReceipt;
 use entity_access_core::models::MemberTeamRole;
 use item_filters::{ChannelFilters, CrmCompanyFilters};
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use opensearch_client::search::unified::UnifiedChatSearchArgs;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_cursor_types::{SearchCursorOption, SearchMethodCursor};
 use search_service_core::adapters::SearchAdapters;
 use search_service_core::names::{CrmSearch, NameIndex, NameMatch};

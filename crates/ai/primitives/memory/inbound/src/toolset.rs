@@ -110,14 +110,12 @@ impl<R: ComposedMemoryRepo> AsyncTool<MemoryToolContext<R>> for GetUserActivity 
         req: RequestContext,
     ) -> ToolResult<Self::Output> {
         let user = match &self.user_id {
-            Some(id) => {
-                rox_user_id::user_id::RoxUserIdStr::try_from(id.clone()).map_err(|e| {
-                    ToolCallError {
-                        description: "Invalid Macro user id".into(),
-                        internal_error: e.into(),
-                    }
-                })?
-            }
+            Some(id) => rox_user_id::user_id::RoxUserIdStr::try_from(id.clone()).map_err(|e| {
+                ToolCallError {
+                    description: "Invalid Macro user id".into(),
+                    internal_error: e.into(),
+                }
+            })?,
             None => req.user_id.clone(),
         };
         ctx.service

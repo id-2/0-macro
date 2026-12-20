@@ -3,10 +3,10 @@ use std::sync::Arc;
 
 use connection_gateway::service::connection::ConnectionRepo;
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::AiResponseMetadata;
 use notification_core::models::SendNotificationRequestBuilder;
 use notification_core::service::NotificationIngress;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// Summarize an AI response and send a notification to the chat owner in a background task.
 ///

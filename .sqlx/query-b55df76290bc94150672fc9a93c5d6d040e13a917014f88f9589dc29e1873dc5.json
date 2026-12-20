@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE extension_grants SET consumed_at = $3, consumed_by_operation = $2\n               WHERE id = $1 AND consumed_at IS NULL AND revoked_at IS NULL\n                 AND validity ->> 'kind' = 'once' AND (validity ->> 'operation')::uuid = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b55df76290bc94150672fc9a93c5d6d040e13a917014f88f9589dc29e1873dc5"
+}

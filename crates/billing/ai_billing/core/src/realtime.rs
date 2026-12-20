@@ -26,8 +26,8 @@ use super::models::{BillingPeriod, PayerScope, Result, SeatUsage, UsageSnapshot}
 use super::ports::{BillingService, EntitlementSource, UsageReader};
 use chrono::{DateTime, Utc};
 use futures::stream::BoxStream;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
 use std::hash::{Hash as _, Hasher as _};
 use std::sync::atomic::{AtomicBool, Ordering};

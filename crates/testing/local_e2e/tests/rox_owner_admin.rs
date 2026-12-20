@@ -43,7 +43,9 @@ fn database_url() -> Option<String> {
 }
 
 fn service_url(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|url| !url.trim().is_empty())
+    std::env::var(name)
+        .ok()
+        .filter(|url| !url.trim().is_empty())
 }
 
 async fn table_present(pool: &PgPool, table: &str) -> anyhow::Result<bool> {
@@ -80,9 +82,7 @@ async fn trigger_present(pool: &PgPool, trigger: &str) -> anyhow::Result<bool> {
 
 async fn connect() -> anyhow::Result<Option<PgPool>> {
     let Some(url) = database_url() else {
-        eprintln!(
-            "skipping rox_owner_admin: set LOCAL_E2E_DATABASE_URL or DATABASE_URL"
-        );
+        eprintln!("skipping rox_owner_admin: set LOCAL_E2E_DATABASE_URL or DATABASE_URL");
         return Ok(None);
     };
     let pool = PgPool::connect(&url)
@@ -98,7 +98,9 @@ async fn connect() -> anyhow::Result<Option<PgPool>> {
 /// services commit through.
 #[tokio::test]
 async fn owner_lifecycle_invite_to_delete() -> anyhow::Result<()> {
-    let Some(pool) = connect().await? else { return Ok(()) };
+    let Some(pool) = connect().await? else {
+        return Ok(());
+    };
     if !require_tables(
         &pool,
         &[
@@ -172,14 +174,12 @@ async fn lifecycle_scenario(
 
     // Verified-signup fact arrives (the code check itself runs in the
     // FusionAuth-gated step); acceptance commits only with both facts.
-    sqlx::query(
-        "UPDATE owner_invitations SET signup_account_id = $1 WHERE invitation_id = $2",
-    )
-    .bind(account_id)
-    .bind(invitation_id)
-    .execute(pool)
-    .await
-    .context("recording verified signup")?;
+    sqlx::query("UPDATE owner_invitations SET signup_account_id = $1 WHERE invitation_id = $2")
+        .bind(account_id)
+        .bind(invitation_id)
+        .execute(pool)
+        .await
+        .context("recording verified signup")?;
     sqlx::query(
         "UPDATE owner_invitations
          SET state = 'accepted', account_id = $1, resolved_at = now()
@@ -238,13 +238,12 @@ async fn lifecycle_scenario(
         .await
         .with_context(|| format!("recording {kind}"))?;
     }
-    let funnel: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM owner_reporting_events WHERE account_id = $1",
-    )
-    .bind(account_id)
-    .fetch_one(pool)
-    .await
-    .context("counting funnel facts")?;
+    let funnel: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM owner_reporting_events WHERE account_id = $1")
+            .bind(account_id)
+            .fetch_one(pool)
+            .await
+            .context("counting funnel facts")?;
     ensure!(funnel == 4, "expected 4 funnel facts, saw {funnel}");
     sqlx::query(
         "INSERT INTO owner_reporting_events
@@ -258,13 +257,12 @@ async fn lifecycle_scenario(
     .execute(pool)
     .await
     .context("redelivering activation fact")?;
-    let deduped: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM owner_reporting_events WHERE account_id = $1",
-    )
-    .bind(account_id)
-    .fetch_one(pool)
-    .await
-    .context("recounting funnel facts")?;
+    let deduped: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM owner_reporting_events WHERE account_id = $1")
+            .bind(account_id)
+            .fetch_one(pool)
+            .await
+            .context("recounting funnel facts")?;
     ensure!(
         deduped == funnel,
         "redelivery must not duplicate the funnel fact"
@@ -320,13 +318,12 @@ async fn lifecycle_scenario(
     .execute(pool)
     .await
     .context("revoking plan assignment")?;
-    let fallback = sqlx::query(
-        "SELECT plan_tier, subscribed FROM owner_effective_entitlement($1, now())",
-    )
-    .bind(account_id)
-    .fetch_one(pool)
-    .await
-    .context("reading entitlement after revocation")?;
+    let fallback =
+        sqlx::query("SELECT plan_tier, subscribed FROM owner_effective_entitlement($1, now())")
+            .bind(account_id)
+            .fetch_one(pool)
+            .await
+            .context("reading entitlement after revocation")?;
     ensure!(
         fallback.try_get::<String, _>("plan_tier")? == "rox_pilot"
             && !fallback.try_get::<bool, _>("subscribed")?,
@@ -406,21 +403,18 @@ async fn lifecycle_cleanup(
         .await
         .context("deleting dedicated account")?;
 
-    let remaining: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM accounts WHERE id = $1",
-    )
-    .bind(account_id)
-    .fetch_one(pool)
-    .await
-    .context("verifying account deletion")?;
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM accounts WHERE id = $1")
+        .bind(account_id)
+        .fetch_one(pool)
+        .await
+        .context("verifying account deletion")?;
     ensure!(remaining == 0, "dedicated account was not deleted");
-    let invitations: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM owner_invitations WHERE invitation_id = $1",
-    )
-    .bind(invitation_id)
-    .fetch_one(pool)
-    .await
-    .context("verifying invitation cleanup")?;
+    let invitations: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM owner_invitations WHERE invitation_id = $1")
+            .bind(invitation_id)
+            .fetch_one(pool)
+            .await
+            .context("verifying invitation cleanup")?;
     ensure!(invitations == 0, "dedicated invitation was not cleaned up");
     Ok(())
 }
@@ -430,7 +424,9 @@ async fn lifecycle_cleanup(
 /// publication re-checks against the rolled-back version.
 #[tokio::test]
 async fn owner_policy_rollback_recheck() -> anyhow::Result<()> {
-    let Some(pool) = connect().await? else { return Ok(()) };
+    let Some(pool) = connect().await? else {
+        return Ok(());
+    };
     if !require_tables(&pool, &["owner_policy_head", "owner_policy_versions"]).await? {
         return Ok(());
     }
@@ -477,7 +473,11 @@ async fn policy_scenario(
         .bind(version)
         .bind(revision)
         .bind(rollback_of)
-        .bind(if version == v1 { command_v1 } else { Uuid::now_v7() })
+        .bind(if version == v1 {
+            command_v1
+        } else {
+            Uuid::now_v7()
+        })
         .bind(actor)
         .execute(pool)
         .await
@@ -559,7 +559,9 @@ async fn policy_cleanup(pool: &PgPool, v1: i64) -> anyhow::Result<()> {
 /// their own account.
 #[tokio::test]
 async fn owner_sponsorship_consent_personal_payer() -> anyhow::Result<()> {
-    let Some(pool) = connect().await? else { return Ok(()) };
+    let Some(pool) = connect().await? else {
+        return Ok(());
+    };
     if !require_tables(
         &pool,
         &[
@@ -581,9 +583,16 @@ async fn owner_sponsorship_consent_personal_payer() -> anyhow::Result<()> {
     let user_a = format!("{RUN_TAG}-member-a-{run}");
     let user_b = format!("{RUN_TAG}-member-b-{run}");
 
-    let verification =
-        sponsorship_scenario(&pool, action_id, &user_a, payer_a, &user_b, payer_b, terms_immutable)
-            .await;
+    let verification = sponsorship_scenario(
+        &pool,
+        action_id,
+        &user_a,
+        payer_a,
+        &user_b,
+        payer_b,
+        terms_immutable,
+    )
+    .await;
     let cleanup = sponsorship_cleanup(&pool, action_id).await;
     verification.and(cleanup)
 }
@@ -944,13 +953,11 @@ async fn sponsorship_scenario(
         .execute(pool)
         .await
         .context("forfeiting expired hold into spend")?;
-        sqlx::query(
-            "UPDATE scheduled_sponsorship_holds SET state = 'forfeited' WHERE id = $1",
-        )
-        .bind(hold_b)
-        .execute(pool)
-        .await
-        .context("marking hold forfeited")?;
+        sqlx::query("UPDATE scheduled_sponsorship_holds SET state = 'forfeited' WHERE id = $1")
+            .bind(hold_b)
+            .execute(pool)
+            .await
+            .context("marking hold forfeited")?;
 
         sqlx::query(
             "INSERT INTO ai_usage
@@ -1060,12 +1067,10 @@ async fn sponsorship_scenario(
 }
 
 async fn sponsorship_cleanup(pool: &PgPool, action_id: Uuid) -> anyhow::Result<()> {
-    let _ = sqlx::query(
-        "DELETE FROM ai_usage WHERE routine_root_id = $1 OR routine_id = $1",
-    )
-    .bind(action_id)
-    .execute(pool)
-    .await;
+    let _ = sqlx::query("DELETE FROM ai_usage WHERE routine_root_id = $1 OR routine_id = $1")
+        .bind(action_id)
+        .execute(pool)
+        .await;
     let _ = sqlx::query("DELETE FROM scheduled_action WHERE id = $1")
         .bind(action_id)
         .execute(pool)
@@ -1092,13 +1097,12 @@ async fn sponsorship_cleanup(pool: &PgPool, action_id: Uuid) -> anyhow::Result<(
             .await
             .with_context(|| format!("cleaning terms {version}"))?;
     }
-    let remaining: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM scheduled_sponsorship_terms WHERE action_id = $1",
-    )
-    .bind(action_id)
-    .fetch_one(pool)
-    .await
-    .context("verifying sponsorship cleanup")?;
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM scheduled_sponsorship_terms WHERE action_id = $1")
+            .bind(action_id)
+            .fetch_one(pool)
+            .await
+            .context("verifying sponsorship cleanup")?;
     ensure!(remaining == 0, "sponsorship terms were not cleaned up");
     Ok(())
 }
@@ -1146,7 +1150,9 @@ async fn owner_live_services_require_explicit_stand() -> anyhow::Result<()> {
         health.status()
     );
 
-    let Some(pool) = connect().await? else { return Ok(()) };
+    let Some(pool) = connect().await? else {
+        return Ok(());
+    };
     // Reconciliation readiness the harness can check: history the rollback
     // and restore procedures rely on must be append-only on this database.
     for trigger in [

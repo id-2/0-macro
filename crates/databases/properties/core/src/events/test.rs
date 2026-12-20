@@ -25,9 +25,7 @@ fn user_id(value: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(value.to_string()).expect("valid user id")
 }
 
-fn topic_events(
-    actor_user_id: Option<RoxUserIdStr<'static>>,
-) -> Vec<(PropertyTopicEvent, Value)> {
+fn topic_events(actor_user_id: Option<RoxUserIdStr<'static>>) -> Vec<(PropertyTopicEvent, Value)> {
     let actor_json = serde_json::to_value(&actor_user_id).expect("serializable actor");
 
     vec![

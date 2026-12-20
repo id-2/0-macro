@@ -1,8 +1,8 @@
-use rox_db_client::document::get_document_history::DocumentHistoryInfo;
 use opensearch_client::search::model::Highlight;
 use properties_types::service::property_definition::PropertyDefinition;
 use properties_types::service::property_value::PropertyValue;
 use properties_types::{DataType, shared::PropertyOwner};
+use rox_db_client::document::get_document_history::DocumentHistoryInfo;
 use soup_types::SoupProperty;
 
 use super::*;

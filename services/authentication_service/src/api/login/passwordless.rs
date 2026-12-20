@@ -4,8 +4,8 @@ use axum::{
     http::{HeaderMap, StatusCode, header::USER_AGENT},
     response::{IntoResponse, Response},
 };
-use rox_middleware::tracking::ClientIp;
 use maud::html;
+use rox_middleware::tracking::ClientIp;
 
 use std::borrow::Cow;
 
@@ -27,8 +27,8 @@ use shared_types::authentication::login::{
 const OTP_EMAIL_FROM: &str = "Rox <welcome@rox.one>";
 
 fn passwordless_return_url(email: &str) -> String {
-    let mut url = url::Url::parse("https://app.rox.one/app/welcome")
-        .expect("static welcome URL is valid");
+    let mut url =
+        url::Url::parse("https://app.rox.one/app/welcome").expect("static welcome URL is valid");
     url.query_pairs_mut()
         .append_pair("email", email)
         .append_pair("step", "verify");
@@ -329,7 +329,11 @@ mod tests {
         assert!(html.contains(r#"lang="ru""#));
         assert!(html.contains("Добро пожаловать в Rox"));
         assert!(html.contains("https://app.rox.one/rox-mark.png"));
-        assert!(html.contains("https://app.rox.one/app/welcome?email=user%40example.com&amp;step=verify"));
+        assert!(
+            html.contains(
+                "https://app.rox.one/app/welcome?email=user%40example.com&amp;step=verify"
+            )
+        );
         assert!(html.contains("Ввести код в Rox →"));
         assert!(html.contains("user-select:all"));
         assert!(html.contains(">919513<"));

@@ -9,8 +9,7 @@ use permissions_types::share_permission::access_level::AccessLevel;
 use shared_types::response::GenericResponse;
 use shared_types::thread::response::GetThreadUserAccessLevelResponse;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(serde::Deserialize)]

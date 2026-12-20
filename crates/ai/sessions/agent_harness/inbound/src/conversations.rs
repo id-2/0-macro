@@ -286,10 +286,7 @@ pub async fn list_agent_conversations<S: AgentConversations, A: RoxAuthorization
 ) -> Response {
     match state
         .service
-        .list(
-            authorization.authorization.rox_user_id.clone(),
-            channel_id,
-        )
+        .list(authorization.authorization.rox_user_id.clone(), channel_id)
         .await
     {
         Ok(conversations) => Json(AgentConversationsDto {

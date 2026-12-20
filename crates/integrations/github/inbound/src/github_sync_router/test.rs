@@ -2,12 +2,12 @@ use std::sync::{Arc, Mutex};
 
 use axum::{Router, http::Request};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use model_user::UserContext;
+use rootcause::Report;
 use rox_user_id::{
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use model_user::UserContext;
-use rootcause::Report;
 use service_urls::AppServiceUrl;
 use tower::util::ServiceExt;
 use uuid::Uuid;
@@ -57,10 +57,8 @@ impl RoxAuthorizationService for TestAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

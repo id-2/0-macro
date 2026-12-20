@@ -6,8 +6,8 @@ mod test;
 use std::{borrow::Cow, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use broadcast::{BroadcastManager, GlobalSpawner};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio_retry::{Retry, strategy::ExponentialBackoff};
 
 use crate::{

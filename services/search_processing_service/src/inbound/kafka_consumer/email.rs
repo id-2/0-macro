@@ -2,8 +2,8 @@
 
 use std::borrow::Cow;
 
-use rox_event_broker_core::RoxEvent as _;
 use rootcause::Report;
+use rox_event_broker_core::RoxEvent as _;
 use uuid::Uuid;
 use {
     ::email_core::events::EmailEventOrigin, ::email_core::events::EmailMacroEvent,

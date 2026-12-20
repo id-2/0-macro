@@ -97,10 +97,7 @@ impl TeamAgentRepository for Agents {
     async fn remove_seat(&self, _: &RoxUserIdStr<'_>) -> Result<(), Self::Err> {
         unreachable!("removal runs in the service that owns accounts")
     }
-    async fn get(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-    ) -> Result<Option<TeamAgentRecord>, Self::Err> {
+    async fn get(&self, user_id: &RoxUserIdStr<'_>) -> Result<Option<TeamAgentRecord>, Self::Err> {
         Ok(self.0.record().filter(|_| user_id.as_ref() == AGENT))
     }
     async fn list_for_team(&self, team: Uuid) -> Result<Vec<TeamAgentRecord>, Self::Err> {
@@ -315,10 +312,7 @@ impl BrowserProxyService for Pool {
     async fn report_failed(&self, _: ComputerCaller, _: ProxyFailed) -> Result<(), TeamAgentError> {
         unreachable!("not a pool route")
     }
-    async fn exit_of(
-        &self,
-        _: &RoxUserIdStr<'_>,
-    ) -> Result<Option<ProxyUpstream>, TeamAgentError> {
+    async fn exit_of(&self, _: &RoxUserIdStr<'_>) -> Result<Option<ProxyUpstream>, TeamAgentError> {
         Ok(None)
     }
     async fn import(&self, _: Vec<ImportedProxy>) -> Result<ImportReport, TeamAgentError> {

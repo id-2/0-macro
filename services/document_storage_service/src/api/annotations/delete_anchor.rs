@@ -18,8 +18,7 @@ use shared_types::{
     response::ErrorResponse,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Deletes a highlight and any attached discussion under the annotation policy.

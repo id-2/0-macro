@@ -147,20 +147,14 @@ where
             .await);
         }
     };
-    sync_labels(
-        &ctx.repository,
-        &ctx.queue,
-        link.id,
-        &link.rox_id,
-        &labels,
-    )
-    .await
-    .map_err(|e| {
-        ProcessingError::Retryable(DetailedError {
-            reason: FailureReason::DatabaseQueryFailed,
-            source: e.context("Failed to reconcile labels"),
-        })
-    })?;
+    sync_labels(&ctx.repository, &ctx.queue, link.id, &link.rox_id, &labels)
+        .await
+        .map_err(|e| {
+            ProcessingError::Retryable(DetailedError {
+                reason: FailureReason::DatabaseQueryFailed,
+                source: e.context("Failed to reconcile labels"),
+            })
+        })?;
 
     // Only an id this fresh read lacked is remembered, so a label made in
     // Gmail later in the window still gets read.
@@ -195,12 +189,5 @@ where
     Q: InboxSyncQueue,
 {
     let labels = ctx.gmail.catalog(link.id).await?;
-    sync_labels(
-        &ctx.repository,
-        &ctx.queue,
-        link.id,
-        &link.rox_id,
-        &labels,
-    )
-    .await
+    sync_labels(&ctx.repository, &ctx.queue, link.id, &link.rox_id, &labels).await
 }

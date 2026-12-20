@@ -6,8 +6,7 @@ use axum::{
 };
 use rox_user_id::user_id::RoxUserId;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use crate::api::context::{ApiContext, AuthorizationService};
@@ -76,10 +75,9 @@ pub async fn handler(
     user_context: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     extract::Json(req): extract::Json<PatchUserTutorialRequest>,
 ) -> Result<Json<EmptyResponse>, PatchTutorialCompleteError> {
-    let user_id =
-        RoxUserId::parse_from_str(&user_context.authorization.user.user_context.user_id)
-            .map_err(|_| PatchTutorialCompleteError::InvalidMacroUserId)?
-            .lowercase();
+    let user_id = RoxUserId::parse_from_str(&user_context.authorization.user.user_context.user_id)
+        .map_err(|_| PatchTutorialCompleteError::InvalidMacroUserId)?
+        .lowercase();
 
     rox_db_client::user::patch::patch_user_tutorial(&ctx.db, &user_id, req.tutorial_complete)
         .await

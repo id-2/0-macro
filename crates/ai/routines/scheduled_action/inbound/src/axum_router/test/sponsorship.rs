@@ -11,7 +11,8 @@ async fn sponsorship_endpoints_require_responsible_owner_in_direct_session_and_e
 
     let (svc, _) = service_with_sponsorship(true);
     let app = router_with(svc.clone(), FakeEntityAccessService::owner_only());
-    let (status, created) = request(&app, "POST", "/scheduled-actions", "owner", cron_action()).await;
+    let (status, created) =
+        request(&app, "POST", "/scheduled-actions", "owner", cron_action()).await;
     assert_eq!(status, StatusCode::CREATED);
     let id = created["id"].as_str().unwrap();
     assert_eq!(created["enabled"], json!(false));
@@ -39,7 +40,9 @@ async fn sponsorship_endpoints_require_responsible_owner_in_direct_session_and_e
             StatusCode::FORBIDDEN
         );
         assert_eq!(
-            request(&app, "POST", &revoke_url, token, Value::Null).await.0,
+            request(&app, "POST", &revoke_url, token, Value::Null)
+                .await
+                .0,
             StatusCode::FORBIDDEN
         );
     }

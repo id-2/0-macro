@@ -291,10 +291,7 @@ impl TimeTrackingRepository for FakeRepo {
         Ok(DeleteEntryOutcome::Deleted(total_of(&state, &task_id)))
     }
 
-    async fn timer(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-    ) -> Result<Option<RunningTimer>, Infallible> {
+    async fn timer(&self, user_id: &RoxUserIdStr<'_>) -> Result<Option<RunningTimer>, Infallible> {
         Ok(self.stored_timer(user_id.as_ref()))
     }
 

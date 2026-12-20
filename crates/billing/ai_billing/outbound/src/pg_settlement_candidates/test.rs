@@ -13,12 +13,7 @@ fn user(email: &str) -> RoxUserIdStr<'static> {
 }
 
 /// One counted (or not) completion for `user`, backdated to `at`.
-async fn usage_row(
-    pool: &PgPool,
-    user: &RoxUserIdStr<'static>,
-    at: DateTime<Utc>,
-    counted: bool,
-) {
+async fn usage_row(pool: &PgPool, user: &RoxUserIdStr<'static>, at: DateTime<Utc>, counted: bool) {
     PgUsageRepo::new(pool.clone())
         .insert_usage(
             &CompletionUsage {

@@ -7,11 +7,11 @@ use entity_access_db_utils::{
     walk_up_all_project_ancestors, walk_up_project_tree,
 };
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::SharePermissionV2;
 use permissions_types::share_permission::team_share::{
     AuthorizedTeamShareCommand, TeamShareCreation,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use share_permission_db_utils::team_share;
 use sqlx::{PgPool, Postgres, QueryBuilder, Transaction};
 use uuid::Uuid;

@@ -14,10 +14,10 @@ use std::sync::Arc;
 use entity_kind::EntityType;
 use hosted_runtimes_core::ids::ComputerId;
 use hosted_runtimes_core::lifecycle::SetupOutcome;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{ComputerSetupAgent, ComputerSetupMetadata, ComputerSetupOutcome};
 use notification_core::models::SendNotificationRequestBuilder;
 use notification_core::service::NotificationIngress;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 use {hosted_runtimes_core::ports::SetupNotice, hosted_runtimes_core::ports::SetupNotices};
 

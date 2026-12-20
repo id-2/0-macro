@@ -11,8 +11,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
 
     async fn attempt(&self, id: Uuid) -> Result<GoogleConnectionAttempt, Self::Err> {
         let attempt =
-            rox_db_client::in_progress_user_link::get_in_progress_user_link(&self.db, &id)
-                .await?;
+            rox_db_client::in_progress_user_link::get_in_progress_user_link(&self.db, &id).await?;
         Ok(GoogleConnectionAttempt {
             provider: attempt.email_provider,
             owner: attempt.rox_user_id,

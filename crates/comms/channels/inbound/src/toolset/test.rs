@@ -344,11 +344,7 @@ fn user_id() -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(TEST_USER_ID.to_string()).expect("valid macro user id")
 }
 
-type CreatedChannelCall = (
-    Sender,
-    Option<RoxUserIdStr<'static>>,
-    CreateChannelRequest,
-);
+type CreatedChannelCall = (Sender, Option<RoxUserIdStr<'static>>, CreateChannelRequest);
 type PatchChannelCall = (Sender, Uuid, PatchChannelRequest);
 type AddParticipantsCall = (Sender, Uuid, AddParticipantsRequest);
 type RemoveParticipantsCall = (Sender, Uuid, RemoveParticipantsRequest);

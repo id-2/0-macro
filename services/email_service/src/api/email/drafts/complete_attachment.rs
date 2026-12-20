@@ -9,8 +9,7 @@ use email_inbound::axum::api_types::DraftEditPrecondition;
 use email_inbound::axum::axum_impls::EmailLinkExtractor;
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Confirm an uploaded attachment before it becomes part of a sendable draft.

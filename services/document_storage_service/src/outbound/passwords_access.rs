@@ -1,8 +1,6 @@
 //! Delivery of committed vault access-request events: an inbox notification
 //! to reviewers for a new request, and a private `macro.passwords` hint to the
 //! requesting agent for a resolution. Neither grants anything.
-use rox_event_broker_core::RoxEventBroker;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::PasswordAccessRequestedMetadata;
 use password_events::{
     AccessRequestResolution, AccessRequestResolvedMetadata, CredentialChangedMetadata,
@@ -13,6 +11,8 @@ use passwords_core::agent::credential_request;
 use passwords_core::agent::credential_request::CredentialRequestStatus;
 use passwords_core::agent::ports::CredentialRequestEvent;
 use passwords_core::agent::ports::CredentialRequestEventKind;
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashSet, sync::Arc};
 use {
     notification_core::models::SendNotificationRequestBuilder,
@@ -143,8 +143,7 @@ impl<I: NotificationIngress + Send + Sync + 'static, B: RoxEventBroker> AccessEv
 
 impl<I: NotificationIngress, B> PasswordAccessDelivery<I, B> {
     async fn notify_reviewers(&self, event: &AccessEvent) -> Result<(), Error> {
-        let recipients: HashSet<RoxUserIdStr<'static>> =
-            event.reviewers.iter().cloned().collect();
+        let recipients: HashSet<RoxUserIdStr<'static>> = event.reviewers.iter().cloned().collect();
         if recipients.is_empty() {
             return Ok(());
         }

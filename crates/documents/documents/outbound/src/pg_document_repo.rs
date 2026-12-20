@@ -17,9 +17,9 @@ use self::sql_types::LinkShare;
 use document_sub_type::DocumentSubType;
 use entity_registry_core::BotFacts;
 use entity_registry_db_utils::{NewEntityRecord, OwnedEntityRegistrar, RegisteredEntityType};
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use model_owner::Owner;
 use permissions_types::share_permission::{SharePermissionV2, TeamLinkShareDefault};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use shared_types::document::{DocumentBasic, DocumentMetadata};
 use sqlx::PgPool;
 

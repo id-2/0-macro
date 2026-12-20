@@ -1,7 +1,7 @@
 use super::*;
 use channels_core::events::{IgnoredTeamEvent, TeammateDmsJoinedMetadata};
 use channels_core::{dm::EnsureDmsSummary, ports::ChannelMutationErr};
-use rox_event_broker_core::{Event, RoxEvent as _, RoxEventCollection as _, MessageParts};
+use rox_event_broker_core::{Event, MessageParts, RoxEvent as _, RoxEventCollection as _};
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{Arc, Mutex};
 

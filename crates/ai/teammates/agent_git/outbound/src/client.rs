@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
+use reqwest::StatusCode;
 use rox_auth::constant::INTERNAL_API_KEY_HEADER;
 use rox_user_id::user_id::RoxUserIdStr;
-use reqwest::StatusCode;
 use uuid::Uuid;
 
 use agent_git_core::api::{

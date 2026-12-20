@@ -11,7 +11,7 @@ jobs:
   start:
     if: github.event.label.name == 'run-ci'
     name: Start
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
@@ -37,7 +37,7 @@ jobs:
       observability_cluster: ${{ steps.filter.outputs.observability_cluster }}
       rox_box_vm: ${{ steps.filter.outputs.rox_box_vm }}
       macrod_update: ${{ steps.filter.outputs.macrod_update }}
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - id: take
         name: Take the request
@@ -699,6 +699,10 @@ jobs:
       - start
     if: needs.start.outputs.run == 'true'
     name: Web App
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: read
     uses: ./.github/workflows/web-app-check-main.yml
     secrets: inherit
   analytics-proxy:
@@ -815,7 +819,7 @@ jobs:
     name: Observability cluster
     uses: ./.github/workflows/observability_cluster.yml
     secrets: inherit
-  macro-box-vm:
+  rox-box-vm:
     needs:
       - start
     if: needs.start.outputs.run == 'true' && needs.start.outputs.rox_box_vm == 'true'
@@ -850,14 +854,14 @@ jobs:
       - observability-aws
       - observability-image
       - observability-cluster
-      - macro-box-vm
+      - rox-box-vm
       - macrod-update
     if: '!cancelled() && needs.start.result != ''skipped'' && (needs.start.result != ''success'' || needs.start.outputs.run == ''true'')'
     name: CI gate
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       statuses: write
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Set the CI gate status
         run: |

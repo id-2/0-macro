@@ -6,20 +6,18 @@ use axum::{
     routing::get,
 };
 use chrono::NaiveDate;
-use rox_user_id::user_id::RoxUserIdStr;
 use memory_core::{
     MemoryError, MemoryService,
     models::{ActivityReports, ExplicitMemory, MemoryEdit},
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use utoipa::{IntoParams, ToSchema};
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::ActingUser,
+    rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 #[cfg(test)]

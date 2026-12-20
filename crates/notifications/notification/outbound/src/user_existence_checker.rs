@@ -1,8 +1,8 @@
 //! Implementation of [UserExistenceChecker] that queries the database.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::email_notification_digest::ports::UserExistenceChecker;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 
 /// Database-backed implementation of [UserExistenceChecker].

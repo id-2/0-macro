@@ -20,11 +20,7 @@ impl RoxCache {
     /// Increments the create user hourly rate limit for a given ip
     pub async fn increment_create_user_hourly_rate_limit(&self, ip: &str) -> anyhow::Result<()> {
         let key = rox_create_user_rate_limit_hourly!(ip);
-        rox_redis::incr::incr_with_expiry(
-            &self.inner,
-            &key,
-            ROX_CREATE_USER_HOURLY_EXPIRY_SECONDS,
-        )
-        .await
+        rox_redis::incr::incr_with_expiry(&self.inner, &key, ROX_CREATE_USER_HOURLY_EXPIRY_SECONDS)
+            .await
     }
 }

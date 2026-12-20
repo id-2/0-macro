@@ -60,8 +60,6 @@ use agent_session_core::events::{
 };
 use agent_session_core::model::{SessionSource, TurnId};
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use model_notifications::{
     AgentSessionNotificationRef, AgentSessionOriginParent, AgentSessionSettledMetadata,
     AgentSessionWaitingForInputMetadata,
@@ -69,6 +67,8 @@ use model_notifications::{
 use notification_core::models::apple::PushNotificationData;
 use notification_core::models::request::SendNotificationRequestBuilder;
 use notification_core::models::{Notification, SendNotificationRequest};
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 
 /// The namespace agent-session notification ids are derived in. Fixed
 /// forever: changing it would orphan every retraction of a notification

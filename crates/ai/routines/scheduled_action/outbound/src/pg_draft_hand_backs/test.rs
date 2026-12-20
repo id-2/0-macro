@@ -80,12 +80,7 @@ async fn a_drafts_latest_check_by_its_owner_is_its_answer(pool: PgPool) {
     // A session that isn't a draft's keeps nothing.
     assert!(
         !drafts
-            .record(
-                rox_uuid::generate_uuid_v7(),
-                &owner(),
-                &check("Other"),
-                &[]
-            )
+            .record(rox_uuid::generate_uuid_v7(), &owner(), &check("Other"), &[])
             .await
             .unwrap()
     );
@@ -182,10 +177,7 @@ async fn a_check_with_a_look_is_kept_where_an_older_replica_still_reads_it(pool:
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn the_sweep_finds_only_drafts_started_before_its_cutoff(pool: PgPool) {
     let drafts = PgDraftHandBacks::new(pool.clone());
-    let (old, new) = (
-        rox_uuid::generate_uuid_v7(),
-        rox_uuid::generate_uuid_v7(),
-    );
+    let (old, new) = (rox_uuid::generate_uuid_v7(), rox_uuid::generate_uuid_v7());
     for session in [old, new] {
         drafts
             .begin(session, &owner(), bot_id::BotId::TEST_A)
@@ -247,10 +239,7 @@ async fn a_failing_check_keeps_the_last_passing_one(pool: PgPool) {
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn the_blocking_sweep_skips_background_drafts(pool: PgPool) {
     let drafts = PgDraftHandBacks::new(pool.clone());
-    let (job, waited) = (
-        rox_uuid::generate_uuid_v7(),
-        rox_uuid::generate_uuid_v7(),
-    );
+    let (job, waited) = (rox_uuid::generate_uuid_v7(), rox_uuid::generate_uuid_v7());
     for session in [job, waited] {
         drafts
             .begin(session, &owner(), bot_id::BotId::TEST_A)

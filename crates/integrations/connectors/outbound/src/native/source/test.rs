@@ -2,10 +2,10 @@ use super::*;
 use crate::guarded_http::AddressPolicy;
 use crate::native::memory_store::MemoryStore;
 use crate::native::models::StoredCredentials;
-use rox_user_id::cowlike::CowLike;
 use oauth2::basic::BasicTokenType;
 use oauth2::{AccessToken, RefreshToken, StandardTokenResponse};
 use rmcp::transport::auth::VendorExtraTokenFields;
+use rox_user_id::cowlike::CowLike;
 use std::sync::Mutex;
 
 const WIKI: &str = "https://wiki.example.com/mcp";

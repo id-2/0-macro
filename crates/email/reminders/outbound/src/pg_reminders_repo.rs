@@ -6,9 +6,9 @@ mod email_followup;
 mod test;
 
 use chrono::{DateTime, Utc};
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use reminders_core::models::{DueFiring, DueReminder};
 use reminders_core::ports::{ReminderDispatchRepo, RemindersRepo};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use uuid::Uuid;
 

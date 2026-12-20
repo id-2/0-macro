@@ -6,8 +6,7 @@ use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use rox_user_id::cowlike::CowLike;
 use shared_types::response::{GenericErrorResponse, GenericResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Gets the instructions document for the current user

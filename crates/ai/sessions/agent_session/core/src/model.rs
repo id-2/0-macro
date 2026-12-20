@@ -2,9 +2,9 @@ use agent_client_protocol::schema::v1::SessionId;
 use agent_runtime_protocol_core::schema::v0::{AcpMessage, SystemEvent, ToServerMessage};
 use bots_core::models::BotId;
 use chrono::{DateTime, Utc};
+use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use model_owner::Owner;
 
 use super::error::AgentSessionError;
 
@@ -17,8 +17,8 @@ mod test;
 // Re-exported here because this is where callers expect session types.
 pub use super::sandbox_size::SandboxSize;
 pub use agent_fold_core::log::{
-    AgentSessionId, AgentSessionLog, ROX_AGENT_SESSION_META_KEY,
-    ROX_PERMISSION_POLICY_META_KEY, Message,
+    AgentSessionId, AgentSessionLog, Message, ROX_AGENT_SESSION_META_KEY,
+    ROX_PERMISSION_POLICY_META_KEY,
 };
 pub use agent_fold_core::model::{
     Author, AuthorKind, FoldEvent, MessageId, OwnedFoldEvent, TurnId,

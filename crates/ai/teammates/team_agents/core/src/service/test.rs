@@ -126,10 +126,7 @@ impl TeamAgentRepository for FakeRepository {
         Ok(())
     }
 
-    async fn get(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-    ) -> Result<Option<TeamAgentRecord>, FakeError> {
+    async fn get(&self, user_id: &RoxUserIdStr<'_>) -> Result<Option<TeamAgentRecord>, FakeError> {
         Ok(self
             .records()
             .into_iter()

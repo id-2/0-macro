@@ -1,6 +1,6 @@
+use model_owner::Owner;
 use rox_event_broker_core::access::EventAccess as _;
 use rox_event_broker_core::{Event, RoxEvent as _, TopicEvent};
-use model_owner::Owner;
 use serde_json::{Value, json};
 use shared_types::document::FileType;
 use uuid::Uuid;

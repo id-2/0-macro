@@ -2,7 +2,7 @@ use super::*;
 use crate::models::AppJwt;
 use crate::models::{
     EnrichedGithubPullRequest, GithubAuthenticatedUser, GithubKey, GithubPullRequestDetails,
-    GithubSetupAccessToken, GithubUserInstallation, RoxTaskId, ResolvedTeamTaskReference,
+    GithubSetupAccessToken, GithubUserInstallation, ResolvedTeamTaskReference, RoxTaskId,
     TeamTaskReference,
 };
 use std::collections::HashMap;

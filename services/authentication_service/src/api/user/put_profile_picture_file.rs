@@ -3,8 +3,7 @@ use rox_db_client::user::update_profile_picture::update_profile_picture;
 use sfs_types::FileMetadata;
 use shared_types::response::{EmptyResponse, ErrorResponse};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use {
@@ -246,11 +245,7 @@ pub async fn handler(
     let file_id = uuid::Uuid::parse_str(&req.file_id)
         .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid file id"))?;
 
-    throttle_set(
-        &ctx,
-        authorization.authorization.user.rox_user_id.as_ref(),
-    )
-    .await?;
+    throttle_set(&ctx, authorization.authorization.user.rox_user_id.as_ref()).await?;
 
     let metadata = ctx
         .static_file_service_client

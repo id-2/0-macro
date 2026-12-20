@@ -7,7 +7,7 @@ use rox_event_topics::Topic;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 
-use crate::ports::{RoxEventCollection, MessageParts};
+use crate::ports::{MessageParts, RoxEventCollection};
 
 /// Event payload enum for a single [`Topic`].
 ///

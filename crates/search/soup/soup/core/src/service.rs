@@ -54,12 +54,12 @@ use item_filters::ast::{
     foreign_entity::ForeignEntityLiteral,
     github_pull_request::GithubPullRequestLiteral,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{
     Base64Str, Cursor, CursorVal, Frecency, FrecencyValue, Identify, NotifiedAt, Paginate,
     PaginateOn, Paginated, Query, SimpleSortMethod, SortOn, TouchedByMe,
 };
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use soup_types::{
     comms::{SoupChannel, SoupChannelThread},

@@ -252,10 +252,7 @@ where
 
     /// The mailbox's send caps as they stand, and its queue.
     #[tracing::instrument(skip_all, err)]
-    pub async fn send_caps(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<SendCaps, AgentMailboxError> {
+    pub async fn send_caps(&self, agent: &RoxUserIdStr<'_>) -> Result<SendCaps, AgentMailboxError> {
         self.ensure(agent).await?;
         self.repository
             .send_caps(agent, SEND_LIMITS, MAX_QUEUED_SENDS, Utc::now())

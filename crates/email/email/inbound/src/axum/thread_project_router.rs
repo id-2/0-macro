@@ -3,8 +3,8 @@ use axum::{
 };
 use entity_access_core::models::EditAccessLevel;
 use entity_access_core::ports::EntityAccessService;
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use thiserror::Error;
 use {
     entity_access_inbound::axum_extractors::ProjectBodyAccessLevelExtractorV2,

@@ -627,8 +627,7 @@ fn parse_plain_message_no_mentions() {
 
 #[test]
 fn parse_user_mention_invalid_json_with_suffix() {
-    let input =
-        r#"<m-user-mention>{"userId":"macro|chase@rox.one",INVALID}</m-user-mention> asdf"#;
+    let input = r#"<m-user-mention>{"userId":"macro|chase@rox.one",INVALID}</m-user-mention> asdf"#;
     let result = ParsedXmlText::parse(input);
     assert!(result.is_err());
 }

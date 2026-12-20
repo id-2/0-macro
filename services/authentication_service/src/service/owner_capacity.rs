@@ -28,9 +28,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 
 use super::owner_change::ChangeError;
-use super::owner_reporting::{
-    ALLOWED_SOURCES, ReportingError, SourceGap, start_of_utc_day,
-};
+use super::owner_reporting::{ALLOWED_SOURCES, ReportingError, SourceGap, start_of_utc_day};
 
 #[cfg(test)]
 mod test;
@@ -167,10 +165,7 @@ impl MinuteDemand {
 /// Estimated simultaneous calls from a per-minute attempt count.
 /// `Some(latency)` spreads attempts evenly; `None` assumes full overlap and
 /// reports the figure as estimated.
-pub fn concurrency_from_rate(
-    attempts_per_min: u64,
-    avg_latency_secs: Option<f64>,
-) -> (u64, bool) {
+pub fn concurrency_from_rate(attempts_per_min: u64, avg_latency_secs: Option<f64>) -> (u64, bool) {
     match avg_latency_secs {
         Some(lat) if lat.is_finite() && lat >= 0.0 => {
             ((attempts_per_min as f64 * lat / 60.0).ceil() as u64, false)
@@ -493,8 +488,7 @@ pub fn recommend_shared(
     }
     // `hi == 0` with positive demand is unreachable (serving nothing cannot
     // cover positive demand), but guard the subtraction anyway.
-    let minus_one_violates =
-        demand_positive && hi > 0 && !meets(hi - 1);
+    let minus_one_violates = demand_positive && hi > 0 && !meets(hi - 1);
     let (subscriber_coverage, free_coverage) = coverage_at(&sub, &fr, hi);
     Ok(SharedRecommendation {
         pool_size: hi,
@@ -618,7 +612,10 @@ pub fn pool_available(routes: &[RouteOffer]) -> PoolAvailability {
     let mut by_pool: std::collections::BTreeMap<&str, Vec<Option<u64>>> =
         std::collections::BTreeMap::new();
     for route in routes.iter().filter(|route| route.allowed) {
-        by_pool.entry(route.pool.as_str()).or_default().push(route.capacity);
+        by_pool
+            .entry(route.pool.as_str())
+            .or_default()
+            .push(route.capacity);
     }
     let mut pools = Vec::with_capacity(by_pool.len());
     let mut consistent = true;
@@ -631,7 +628,12 @@ pub fn pool_available(routes: &[RouteOffer]) -> PoolAvailability {
             all_known = false;
         }
         let capacity = known.iter().copied().max();
-        if known.iter().collect::<std::collections::BTreeSet<_>>().len() > 1 {
+        if known
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            > 1
+        {
             consistent = false;
             notes.push(format!(
                 "pool `{pool}` aliases disagree on confirmed capacity; using the maximum"
@@ -693,13 +695,11 @@ pub fn largest_route_loss(routes: &[RouteOffer]) -> LossScenario {
     // when every route is unknown, where the smallest name wins). Losing one
     // alias of a surviving pool costs nothing: no redistribution is assumed.
     let mut by_size: Vec<&RouteOffer> = allowed.clone();
-    by_size.sort_by(|a, b| {
-        match (a.capacity, b.capacity) {
-            (Some(x), Some(y)) => y.cmp(&x).then(a.route.cmp(&b.route)),
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => a.route.cmp(&b.route),
-        }
+    by_size.sort_by(|a, b| match (a.capacity, b.capacity) {
+        (Some(x), Some(y)) => y.cmp(&x).then(a.route.cmp(&b.route)),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => a.route.cmp(&b.route),
     });
     let victim = by_size[0];
     let survivors: Vec<RouteOffer> = allowed
@@ -708,9 +708,7 @@ pub fn largest_route_loss(routes: &[RouteOffer]) -> LossScenario {
         .map(|route| (*route).clone())
         .collect();
     let availability = pool_available(&survivors);
-    let mut notes = vec![
-        "forbidden models do not substitute the lost route".to_owned(),
-    ];
+    let mut notes = vec!["forbidden models do not substitute the lost route".to_owned()];
     if survivors.is_empty() {
         notes.push("no routes remain after the loss".to_owned());
     }
@@ -745,8 +743,7 @@ pub fn rights_upper_bound(
     available: Option<u64>,
     has_history: bool,
 ) -> RightsBound {
-    let mut upper = personal_allowance
-        .and_then(|each| each.checked_mul(people));
+    let mut upper = personal_allowance.and_then(|each| each.checked_mul(people));
     if personal_allowance.is_none() {
         upper = None;
     }
@@ -990,7 +987,9 @@ pub async fn minute_demand(
             accepted_ops: row.try_get::<i64, _>("accepted_ops")?.max(0) as u64,
             provider_attempts: row.try_get::<i64, _>("provider_attempts")?.max(0) as u64,
             denied_capacity_ops: row.try_get::<i64, _>("denied_capacity_ops")?.max(0) as u64,
-            estimated: row.try_get::<Option<bool>, _>("estimated")?.unwrap_or(false),
+            estimated: row
+                .try_get::<Option<bool>, _>("estimated")?
+                .unwrap_or(false),
             avg_latency_secs: if latency_n > 0 {
                 Some(latency_sum_ms.max(0) as f64 / latency_n as f64 / 1000.0)
             } else {
@@ -1063,7 +1062,9 @@ pub async fn daily_totals(
             tokens_in_sum: row.try_get::<i64, _>("tokens_in_sum")?.max(0) as u64,
             tokens_out_sum: row.try_get::<i64, _>("tokens_out_sum")?.max(0) as u64,
             provider_cost_micro_usd: row.try_get::<i64, _>("cost_sum")?.max(0) as u64,
-            estimated: row.try_get::<Option<bool>, _>("estimated")?.unwrap_or(false),
+            estimated: row
+                .try_get::<Option<bool>, _>("estimated")?
+                .unwrap_or(false),
         });
     }
     Ok(out)
@@ -1188,13 +1189,13 @@ async fn source_health(
     conn: &mut PgConnection,
     now: DateTime<Utc>,
 ) -> Result<Vec<SourceGap>, ReportingError> {
-    let mut gaps: std::collections::BTreeMap<String, Option<DateTime<Utc>>> =
-        ALLOWED_SOURCES.iter().map(|s| ((*s).to_owned(), None)).collect();
-    let rows = sqlx::query(
-        "SELECT source, last_seen_at FROM owner_reporting_source_health",
-    )
-    .fetch_all(&mut *conn)
-    .await?;
+    let mut gaps: std::collections::BTreeMap<String, Option<DateTime<Utc>>> = ALLOWED_SOURCES
+        .iter()
+        .map(|s| ((*s).to_owned(), None))
+        .collect();
+    let rows = sqlx::query("SELECT source, last_seen_at FROM owner_reporting_source_health")
+        .fetch_all(&mut *conn)
+        .await?;
     for row in &rows {
         let source: String = row.try_get("source")?;
         let seen: DateTime<Utc> = row.try_get("last_seen_at")?;
@@ -1242,15 +1243,9 @@ pub async fn pool_forecast(
         spec.targets.headroom_share,
         spec.targets.free_pct,
     )?;
-    let shared = recommend_shared_range(
-        &sub_series,
-        &free_series,
-        WINDOW_MINUTES,
-        &spec.targets,
-    )?;
+    let shared = recommend_shared_range(&sub_series, &free_series, WINDOW_MINUTES, &spec.targets)?;
 
-    let history_coverage =
-        (days_with_facts.max(0) as f64) / (DEMAND_WINDOW_DAYS as f64);
+    let history_coverage = (days_with_facts.max(0) as f64) / (DEMAND_WINDOW_DAYS as f64);
     let gateway_stale = sources
         .iter()
         .find(|gap| gap.source == "inference_gateway")
@@ -1261,8 +1256,8 @@ pub async fn pool_forecast(
 
     // Shared size drives rate/concurrency; a single-class pool falls back to
     // that class's separate recommendation.
-    let single_class = sub_series.iter().all(|value| *value == 0)
-        || free_series.iter().all(|value| *value == 0);
+    let single_class =
+        sub_series.iter().all(|value| *value == 0) || free_series.iter().all(|value| *value == 0);
     let shared_size = shared.recommendation.pool_size;
     let shared_upper = shared.upper_if_gaps_at_peak;
     let (rate_rec, rate_upper) = if single_class {
@@ -1299,9 +1294,9 @@ pub async fn pool_forecast(
         for row in &minutes {
             let entry = by_minute.entry(row.minute).or_insert((0, 0, 0));
             entry.0 = entry.0.saturating_add(row.pool_calls());
-            entry.1 += row.avg_latency_secs.map_or(0, |lat| {
-                (lat * 1000.0 * row.pool_calls() as f64) as i64
-            });
+            entry.1 += row
+                .avg_latency_secs
+                .map_or(0, |lat| (lat * 1000.0 * row.pool_calls() as f64) as i64);
             entry.2 += row.pool_calls() as i64;
         }
         by_minute
@@ -1397,8 +1392,7 @@ pub async fn pool_forecast(
         spec.targets.headroom_share,
         strict_pct,
     )?;
-    let daily_cost_series: Vec<u64> =
-        days.iter().map(|day| day.provider_cost_micro_usd).collect();
+    let daily_cost_series: Vec<u64> = days.iter().map(|day| day.provider_cost_micro_usd).collect();
     let money_assessment = assess_separate(
         &daily_cost_series,
         DEMAND_WINDOW_DAYS as usize,
@@ -1412,12 +1406,8 @@ pub async fn pool_forecast(
             kind: ResourceKind::Concurrency,
             observed_peak: observed_concurrency_peak,
             recommended: concurrency_rec,
-            recommended_upper: rate_upper.map(|size| {
-                concurrency_from_rate(
-                    size,
-                    overall_avg_latency,
-                ).0
-            }),
+            recommended_upper: rate_upper
+                .map(|size| concurrency_from_rate(size, overall_avg_latency).0),
             theoretical_limit: spec.theoretical.concurrency,
             available: availability.available,
             history_coverage,
@@ -1472,18 +1462,14 @@ pub async fn pool_forecast(
             available: None,
             history_coverage,
             estimated,
-            notes: vec![
-                "calendar-day proxy: the provider window boundary is unknown".to_owned(),
-            ],
+            notes: vec!["calendar-day proxy: the provider window boundary is unknown".to_owned()],
         }),
     ];
-    let mut money_notes = vec![
-        "provider cost, not user charges: free for the user is not free cost".to_owned(),
-    ];
+    let mut money_notes =
+        vec!["provider cost, not user charges: free for the user is not free cost".to_owned()];
     if !spec.route_price_known {
-        money_notes.push(
-            "actual route price unknown: assumes the observed price mix holds".to_owned(),
-        );
+        money_notes
+            .push("actual route price unknown: assumes the observed price mix holds".to_owned());
     }
     resources.push(build_resource_row(ResourceInputs {
         kind: ResourceKind::Money,
@@ -1626,12 +1612,8 @@ fn check_len(value: &str, _field: &str, max: usize) -> Result<(), ChangeError> {
 /// Read entry point for the owner gate: `{"view": "forecast", ...}`.
 /// Forbidden models are rejected from `routes` outright: a forbidden model
 /// never contributes availability, even as a fallback.
-pub(crate) async fn read(
-    conn: &mut PgConnection,
-    query: Value,
-) -> Result<Value, ChangeError> {
-    let query: CapacityQuery =
-        serde_json::from_value(query).map_err(|_| ChangeError::Invalid)?;
+pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+    let query: CapacityQuery = serde_json::from_value(query).map_err(|_| ChangeError::Invalid)?;
     if query.view != CapacityView::Forecast {
         return Err(ChangeError::Invalid);
     }
@@ -1642,9 +1624,12 @@ pub(crate) async fn read(
     for model in &query.models {
         check_len(model, "model", 128)?;
     }
-    let tiers = query
-        .subscriber_plan_tiers
-        .unwrap_or_else(|| SUBSCRIBED_DEFAULT_TIERS.iter().map(|s| (*s).to_owned()).collect());
+    let tiers = query.subscriber_plan_tiers.unwrap_or_else(|| {
+        SUBSCRIBED_DEFAULT_TIERS
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect()
+    });
     validate_tiers(&tiers).map_err(|_| ChangeError::Invalid)?;
     let targets = CoverageTargets {
         subscriber_pct: query
@@ -1667,7 +1652,11 @@ pub(crate) async fn read(
     }
     for model in &query.forbidden_models {
         check_len(model, "forbidden_model", 128)?;
-        if query.routes.iter().any(|route| route.route == *model || route.pool == *model) {
+        if query
+            .routes
+            .iter()
+            .any(|route| route.route == *model || route.pool == *model)
+        {
             return Err(ChangeError::Invalid);
         }
     }
@@ -1699,10 +1688,12 @@ pub(crate) async fn read(
         new_users: query.new_users,
         rights: query.rights,
     };
-    let forecast = pool_forecast(conn, &spec).await.map_err(|error| match error {
-        ReportingError::InvalidInput(_) => ChangeError::Invalid,
-        ReportingError::Erased => ChangeError::Invalid,
-        ReportingError::Database(error) => ChangeError::from(error),
-    })?;
+    let forecast = pool_forecast(conn, &spec)
+        .await
+        .map_err(|error| match error {
+            ReportingError::InvalidInput(_) => ChangeError::Invalid,
+            ReportingError::Erased => ChangeError::Invalid,
+            ReportingError::Database(error) => ChangeError::from(error),
+        })?;
     Ok(json!(forecast))
 }

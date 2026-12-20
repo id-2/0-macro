@@ -9,8 +9,7 @@ use shared_types::{
     response::{GenericErrorResponse, GenericResponse, GenericSuccessResponse, SuccessResponse},
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Saves the updated order of the pins for the user

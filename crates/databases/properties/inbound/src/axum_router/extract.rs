@@ -15,8 +15,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use entity_access_core::ports::EntityAccessService;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::api::PropertyTargetEntityType;
+use rox_user_id::user_id::RoxUserIdStr;
 use system_properties_core::model::SystemPropertyKey;
 use uuid::Uuid;
 use {
@@ -29,11 +29,10 @@ use {
 };
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
-    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
-    rox_authorization_inbound::UserOrInternalService,
+    rox_authorization_inbound::UserOrInternal, rox_authorization_inbound::UserOrInternalService,
 };
 
 use super::{PropertiesRouterState, properties_err_status};

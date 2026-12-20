@@ -6,8 +6,8 @@
 
 use email_core::focus::FocusEnrollment;
 use feature_flags_core::FeatureFlags;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 #[cfg(test)]
 mod test;

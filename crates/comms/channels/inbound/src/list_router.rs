@@ -11,11 +11,11 @@ use axum::{
     routing::get,
 };
 use frecency_core::models::AggregateFrecency;
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{
     CursorOptionExt, CursorWithValAndFilter, PaginateOn, Paginated, SimpleSortMethod,
     TypeEraseCursor,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use utoipa::ToSchema;
@@ -23,8 +23,7 @@ use uuid::Uuid;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 use channels_core::{

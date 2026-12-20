@@ -15,8 +15,8 @@ use std::sync::Arc;
 use ai_toolset::{AsyncToolCollection, ToolCallError};
 use bot_id::BotId;
 use databases_types::cast::SpelledColumnType;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::shared::DataType;
+use rox_user_id::user_id::RoxUserIdStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use {

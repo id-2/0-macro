@@ -1,10 +1,10 @@
 use super::*;
 use crate::sources::{MessageTriggerEvents, TriggerEvents};
 use chrono::Utc;
-use rox_event_broker_core::{Event, RoxEvent, RoxEventCollection};
 use messages_core::ports::MessageError;
 use properties_core::events::{PropertyMacroEvent, PropertyTopicEvent};
 use properties_types::EntityReference;
+use rox_event_broker_core::{Event, RoxEvent, RoxEventCollection};
 
 fn brief() -> TaskBrief {
     TaskBrief {

@@ -11,8 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use {email_core::models::EmailErr, email_core::ports::EmailService};
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Debug)]

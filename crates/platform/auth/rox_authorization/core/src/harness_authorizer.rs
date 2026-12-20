@@ -9,8 +9,8 @@ use rootcause::Report;
 use super::{
     models::{
         CredentialOrigin, HarnessAuthentication, HarnessAuthorizationOwner,
-        HarnessTokenAuthorization, RoxAuthorizationError, RoxUserAuthentication,
-        ResolvedBotActingUser,
+        HarnessTokenAuthorization, ResolvedBotActingUser, RoxAuthorizationError,
+        RoxUserAuthentication,
     },
     ports::{HarnessAuthorizationRepo, HarnessAuthorizer},
 };
@@ -59,9 +59,7 @@ where
                 .map_err(|error| repository_error(error, "check harness access"))?;
 
         if !authorized {
-            return Err(Report::new(
-                RoxAuthorizationError::ActingUserNotAuthorized,
-            ));
+            return Err(Report::new(RoxAuthorizationError::ActingUserNotAuthorized));
         }
 
         Ok(acting_user)

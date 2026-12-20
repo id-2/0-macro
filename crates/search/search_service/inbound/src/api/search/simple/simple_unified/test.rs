@@ -2,9 +2,9 @@ use super::*;
 use crate::api::search::simple::test_support::UnreachableChannelNames;
 use chrono::{TimeZone, Utc};
 use entity_access_core::ports::NoOpEntityAccessService;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::EntityReference;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
+use rox_user_id::user_id::RoxUserIdStr;
 use search_cursor_types::{SearchCursorOption, SearchMethodCursor};
 use search_service_core::adapters::test_support::{
     InternalSearchAuthorization, UnusedCrmSearch, internal_search_authorization,

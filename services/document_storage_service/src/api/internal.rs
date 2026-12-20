@@ -32,8 +32,7 @@ use rox_middleware::cloud_storage::{
     document::ensure_document_exists, thread::ensure_thread_exists,
 };
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 /// Internal routes authenticate through extractors on each handler.

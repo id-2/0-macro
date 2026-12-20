@@ -1,7 +1,7 @@
 use super::*;
+use permissions_types::share_permission::SharePermissionV2;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use permissions_types::share_permission::SharePermissionV2;
 use shared_types::document::SaveBomPart;
 use sqlx::{Pool, Postgres, Row};
 

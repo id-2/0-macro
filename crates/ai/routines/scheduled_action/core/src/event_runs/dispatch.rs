@@ -220,10 +220,9 @@ impl<
             if error.is::<SponsorshipDenied>() {
                 return self.cancel(&pending, CancellationReason::NotEnabled).await;
             }
-            return Err(rootcause::Report::new(std::io::Error::other(
-                error.to_string(),
-            ))
-            .into_dynamic());
+            return Err(
+                rootcause::Report::new(std::io::Error::other(error.to_string())).into_dynamic(),
+            );
         }
         // The run's id from here on: its condition check's AI, its history
         // when skipped, and its claim all carry it.

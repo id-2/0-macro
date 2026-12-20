@@ -12,8 +12,7 @@ use shared_types::response::EmptyResponse;
 use shared_types::response::ErrorResponse;
 use shared_types::user::PutUserNameQueryParams;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Sets the name of a particular user

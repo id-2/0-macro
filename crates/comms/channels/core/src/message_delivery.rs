@@ -12,7 +12,6 @@ use super::{
 };
 use bot_id::BotId;
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::{
     delivery::MessageRealtime,
     models::{
@@ -20,6 +19,7 @@ use messages_core::{
     },
     ports::{MessageChange, MessageEvent, MessageEventPublisher},
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 use tracing::Instrument;
 use uuid::Uuid;

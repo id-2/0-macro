@@ -3,9 +3,9 @@
 use std::{fmt, str::FromStr};
 
 use chrono::{DateTime, Duration, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rand::{Rng, distr::Alphanumeric};
 use rate_limit_core::models::RateLimitExceeded;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// Number of characters in a generated invite token.

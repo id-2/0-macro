@@ -16,6 +16,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use model_error_response::ErrorResponse;
 use rox_authorization_core::ports::RoxAuthorizationService;
 use rox_authorization_inbound::{
     AccountHolderOrInternal, RoxAuthorizationExtractor, RoxAuthorizationState,
@@ -23,7 +24,6 @@ use rox_authorization_inbound::{
 };
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_error_response::ErrorResponse;
 use serde::{Deserialize, Serialize};
 use tracing::Instrument as _;
 use tracing::field::Empty;

@@ -6,11 +6,11 @@ use crate::{
     predicate::ProjectionState,
     value::{CacheValue, EntityKey, Record},
 };
-use rox_user_id::{email::ReadEmailParts, user_id::RoxUserIdStr};
 use predicate_index::{
     ExactFact, ExactValue, IndexDocument, Profile, ProjectionIncompleteKind, RecordKey, Token,
     ValidationError,
 };
+use rox_user_id::{email::ReadEmailParts, user_id::RoxUserIdStr};
 use uuid::Uuid;
 
 /// Predicate profile owned by local people SQL.

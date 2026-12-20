@@ -1,9 +1,9 @@
 use super::*;
 use crate::rendered_images::{RenderedImageStore, fake::FakeRenderedImages};
 use entity_access_core::models::{Entity, EntityPermission, EntityType, RequiredPermission};
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::access_level::AccessLevel;
 use pptx_engine::inspect::ShapeKindName;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Mutex;
 
 const DOCUMENT: &str = "019fd3b9-3c6c-7c05-89c2-a27f01218140";

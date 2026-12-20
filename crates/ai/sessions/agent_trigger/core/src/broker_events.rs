@@ -12,11 +12,11 @@ use agent_session_core::model::AgentSessionId;
 use bot_id::BotId;
 use channels_core::broker_events::{ChannelEventAttachment, ChannelMessagePostedMetadata};
 use channels_core::models::ChannelType;
+use messages_core::events::{MessageEventAttachment, MessagePostedMetadata};
+use messages_core::models::MessageParent;
 use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
 use rox_event_topics::RoxAgentSessionsTopic;
 use rox_uuid::Uuid;
-use messages_core::events::{MessageEventAttachment, MessagePostedMetadata};
-use messages_core::models::MessageParent;
 use serde::{Deserialize, Serialize};
 
 use trigger_context::TriggerContext;

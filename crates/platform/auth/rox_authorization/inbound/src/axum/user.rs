@@ -3,10 +3,10 @@ mod test;
 
 use ::axum::extract::FromRef;
 #[cfg(feature = "local_auth")]
-use rox_env_var::maybe_env_vars;
-#[cfg(feature = "local_auth")]
 use model_user::UserContext;
 use rootcause::Report;
+#[cfg(feature = "local_auth")]
+use rox_env_var::maybe_env_vars;
 
 use rox_authorization_core::models::RoxAuthorizationError;
 use rox_authorization_core::models::RoxUserAuthentication;

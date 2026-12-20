@@ -120,9 +120,7 @@ where
                 .into_iter()
                 .map(|message| message.content.message)
                 .collect(),
-            UserProvider::Rox => {
-                rox_recent_messages(&self.db, mailbox.key.link_id, read).await?
-            }
+            UserProvider::Rox => rox_recent_messages(&self.db, mailbox.key.link_id, read).await?,
         };
 
         // Each message is dated the way its provider's list was filtered:
@@ -201,9 +199,12 @@ async fn rox_recent_messages(
     }
 
     let message_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-    let mut conn = db.acquire().await.map_err(|error| EmailApiError::Transient {
-        message: format!("failed to acquire DB connection for Rox recent messages: {error}"),
-    })?;
+    let mut conn = db
+        .acquire()
+        .await
+        .map_err(|error| EmailApiError::Transient {
+            message: format!("failed to acquire DB connection for Rox recent messages: {error}"),
+        })?;
     let senders_map =
         email_db_client::contacts::get::fetch_senders_by_message_ids(&mut *conn, &message_ids)
             .await
@@ -216,11 +217,12 @@ async fn rox_recent_messages(
             .map_err(|error| EmailApiError::Transient {
                 message: format!("failed to load Rox message recipients: {error}"),
             })?;
-    let labels_map = email_db_client::labels::get::fetch_message_labels_in_bulk(&mut *conn, &message_ids)
-        .await
-        .map_err(|error| EmailApiError::Transient {
-            message: format!("failed to load Rox message labels: {error}"),
-        })?;
+    let labels_map =
+        email_db_client::labels::get::fetch_message_labels_in_bulk(&mut *conn, &message_ids)
+            .await
+            .map_err(|error| EmailApiError::Transient {
+                message: format!("failed to load Rox message labels: {error}"),
+            })?;
 
     Ok(rows
         .into_iter()

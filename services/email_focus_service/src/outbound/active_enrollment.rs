@@ -14,8 +14,8 @@ use std::{
 use activity_core::UserActivity;
 use chrono::Utc;
 use email_core::focus::FocusEnrollment;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio::time::Instant;
 use tracing::field::Empty;
 

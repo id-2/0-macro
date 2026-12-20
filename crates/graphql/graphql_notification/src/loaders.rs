@@ -1,9 +1,9 @@
 use std::{collections::HashMap, sync::Arc};
 
 use async_graphql::dataloader::{DataLoader, Loader};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::NotifEvent;
 use rootcause::markers::{Cloneable, Dynamic};
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument;
 use {
     notification_core::models::UserNotificationRow,

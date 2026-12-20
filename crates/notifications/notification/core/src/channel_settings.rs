@@ -7,8 +7,8 @@
 //! muted channel sends nothing, and resuming it restores exactly the kinds
 //! chosen here.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},

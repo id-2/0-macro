@@ -2,7 +2,6 @@
 //! Part of `native_app_service`: the outbound adapters behind the core's ports: storage, queues and external clients.
 
 use futures::StreamExt;
-use rox_env_var::env_vars;
 use native_app_service_core::{
     models::{
         BUNDLE_ARCHIVE_NAME, BUNDLE_MANIFEST_FILE_NAME, BundleManifest, BundleUpdatePolicy,
@@ -11,6 +10,7 @@ use native_app_service_core::{
     ports::GetJsBundleManifest,
 };
 use rootcause::{Report, prelude::ResultExt};
+use rox_env_var::env_vars;
 use sha2::{Digest, Sha256};
 use tokio::sync::RwLock;
 use url::Url;

@@ -40,11 +40,9 @@ use axum::{
     routing::{get, post, put},
 };
 use chrono::{DateTime, Utc};
-use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_authorization_inbound::{
-    InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState,
-};
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
+use rox_authorization_inbound::{InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

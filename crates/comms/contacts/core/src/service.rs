@@ -13,9 +13,9 @@ use crate::ports::{
     ContactsPageService, ContactsRepository, ContactsService, CorrespondentsService,
     PeopleNamingService, PeopleSearchRepository, PeopleSearchService,
 };
+use rootcause::Report;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -495,10 +495,7 @@ pub struct SqsContactsIngress<Q> {
 }
 
 impl<Q: ContactsIngressQueue> ContactsIngress for SqsContactsIngress<Q> {
-    async fn enqueue_contacts(
-        &self,
-        users: HashSet<RoxUserIdStr<'static>>,
-    ) -> Result<(), Report> {
+    async fn enqueue_contacts(&self, users: HashSet<RoxUserIdStr<'static>>) -> Result<(), Report> {
         self.queue.publish_nodes(ContactsNodes { users }).await
     }
 

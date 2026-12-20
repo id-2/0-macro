@@ -29,8 +29,7 @@ use {
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Services used by pipeline routes.
@@ -235,11 +234,7 @@ pub async fn rows<P: PipelineService, E: EntityAccessService, A: RoxAuthorizatio
 /// Query rows through pipeline access using the shared view protocol.
 #[utoipa::path(post, path = "/crm/pipelines/{id}/rows", operation_id = "query_crm_pipeline_rows",
     request_body = databases_core::storage::StorageRowsQuery, params(("id" = Uuid, Path)), responses((status = 200, body = databases_core::storage::StorageRows)))]
-pub async fn query_rows<
-    P: PipelineService,
-    E: EntityAccessService,
-    A: RoxAuthorizationService,
->(
+pub async fn query_rows<P: PipelineService, E: EntityAccessService, A: RoxAuthorizationService>(
     auth: RoxAuthorizationExtractor<A, UserOrInternal>,
     State(state): State<PipelineRouterState<P, E, A>>,
     Path(id): Path<Uuid>,
@@ -429,11 +424,7 @@ pub async fn share<P: PipelineService, E: EntityAccessService, A: RoxAuthorizati
 /// Read the owner, team grant and channel recipients of a pipeline the caller can edit.
 #[utoipa::path(get, path = "/crm/pipelines/{id}/permissions", operation_id = "get_crm_pipeline_permissions",
     params(("id" = Uuid, Path)), responses((status = 200, body = SharePermissionV2)))]
-pub async fn permissions<
-    P: PipelineService,
-    E: EntityAccessService,
-    A: RoxAuthorizationService,
->(
+pub async fn permissions<P: PipelineService, E: EntityAccessService, A: RoxAuthorizationService>(
     auth: RoxAuthorizationExtractor<A, UserOrInternal>,
     State(state): State<PipelineRouterState<P, E, A>>,
     Path(id): Path<Uuid>,

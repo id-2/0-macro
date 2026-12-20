@@ -10,8 +10,8 @@ use axum::{
     routing::{delete, get, post, put},
 };
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use {
@@ -22,8 +22,7 @@ use {
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 use collab_surface_core::models::{
@@ -73,9 +72,7 @@ impl<S, Eas, Auth> FromRef<CollabSurfaceRouterState<S, Eas, Auth>> for Arc<Eas> 
     }
 }
 
-impl<S, Eas, Auth> FromRef<CollabSurfaceRouterState<S, Eas, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<S, Eas, Auth> FromRef<CollabSurfaceRouterState<S, Eas, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &CollabSurfaceRouterState<S, Eas, Auth>) -> Self {
         state.authorization_state.clone()
     }

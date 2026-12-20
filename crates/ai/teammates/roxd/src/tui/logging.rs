@@ -50,10 +50,7 @@ impl LogBuffer {
     /// beside it, so panels with different configs keep separate logs, and the
     /// config's lock leaves each log one writer.
     pub fn path_for(config: &Path) -> PathBuf {
-        let mut name = config
-            .file_stem()
-            .unwrap_or(OsStr::new("roxd"))
-            .to_owned();
+        let mut name = config.file_stem().unwrap_or(OsStr::new("roxd")).to_owned();
         name.push(".log");
         config
             .parent()

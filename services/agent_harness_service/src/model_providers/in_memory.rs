@@ -1,8 +1,8 @@
 //! In-memory model discovery adapter.
 
 use agent_inmem_core::model_access::InMemModelAccess;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use {
     agent_harness_core::capability_discovery::CapabilityProbeError,

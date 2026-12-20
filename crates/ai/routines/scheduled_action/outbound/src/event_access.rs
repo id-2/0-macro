@@ -9,8 +9,8 @@
 //! installation, as the GitHub domain decides it.
 
 use github_core::ports::GithubInstallationClaims;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     entity_access_core::models::AccessError, entity_access_core::models::EntityType,
     entity_access_core::models::ViewAccessLevel, entity_access_core::models::ViewOnly,

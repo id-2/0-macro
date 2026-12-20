@@ -204,11 +204,7 @@ where
             outcome = tracing::field::Empty,
         )
     )]
-    async fn store_record(
-        &self,
-        pull_request: &GithubPullRequestNumber,
-        owner: &RoxUserIdStr<'_>,
-    ) {
+    async fn store_record(&self, pull_request: &GithubPullRequestNumber, owner: &RoxUserIdStr<'_>) {
         let outcome = self.fetch_and_store_record(pull_request, owner).await;
         tracing::Span::current().record("outcome", outcome.label());
     }

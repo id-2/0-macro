@@ -8,12 +8,12 @@ use std::sync::Arc;
 use databases_core::models::Viewer;
 use entity_access_outbound::PgAccessRepository;
 use entity_kind::EntityType;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
-use rox_event_broker_core::NoopMacroEventBroker;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use model_notifications::{CrmDiscussionMetadata, CrmDiscussionReason};
 use notification_outbound::repository::NotificationDbOps;
 use properties_outbound::properties_pg_repo::PropertiesPgRepo;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_event_broker_core::NoopMacroEventBroker;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -1471,12 +1471,14 @@ async fn another_teams_pipeline_naming_a_merged_company_names_the_one_that_stays
     .execute(&pool)
     .await
     .unwrap();
-    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'merge-other@example.com', $2)"#)
-        .bind(other_owner)
-        .bind(rox_user)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'merge-other@example.com', $2)"#,
+    )
+    .bind(other_owner)
+    .bind(rox_user)
+    .execute(&pool)
+    .await
+    .unwrap();
     let other_team = Uuid::now_v7();
     sqlx::query("INSERT INTO team (id, name, owner_id) VALUES ($1, 'other', $2)")
         .bind(other_team)

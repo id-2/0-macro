@@ -22,8 +22,7 @@ use {
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 use database_sql_runner_core::ChartColumns;
@@ -49,10 +48,7 @@ impl<D, A, S, C, Auth> Clone for SqlRouterState<D, A, S, C, Auth> {
 
 impl<D, A, S, C, Auth> SqlRouterState<D, A, S, C, Auth> {
     /// Wire the domain SQL service and authentication at the composition root.
-    pub fn new(
-        sql: DatabasesSql<D, A, S, C>,
-        authorization: RoxAuthorizationState<Auth>,
-    ) -> Self {
+    pub fn new(sql: DatabasesSql<D, A, S, C>, authorization: RoxAuthorizationState<Auth>) -> Self {
         Self { sql, authorization }
     }
 }

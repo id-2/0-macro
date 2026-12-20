@@ -3,7 +3,6 @@
 use super::{agent::state_of, *};
 use agent_wake::WakeId;
 use chrono::{DateTime, Utc};
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use passwords_core::agent::{
     credential_request::{CredentialRequestStatus, Settlement, StoredCredentialRequest},
     ports::{
@@ -11,6 +10,7 @@ use passwords_core::agent::{
         CredentialRequestOpened, CredentialRequestRepository, NewCredentialRequest,
     },
 };
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgConnection;
 
 const UNDELIVERED_BATCH: i64 = 100;

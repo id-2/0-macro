@@ -76,11 +76,7 @@ impl MigrationStore for FakeStore {
         }))
     }
 
-    async fn read_blob(
-        &self,
-        _: &RoxUserIdStr<'_>,
-        blob_sha: &str,
-    ) -> Result<Vec<u8>, FakeError> {
+    async fn read_blob(&self, _: &RoxUserIdStr<'_>, blob_sha: &str) -> Result<Vec<u8>, FakeError> {
         let files = self.files.lock().unwrap();
         files
             .iter()

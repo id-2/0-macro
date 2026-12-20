@@ -1,18 +1,18 @@
 //! RMCP-backed OAuth adapter for remote MCP servers.
 
 use crate::guarded_http::McpHttp;
-use crate::native::models::{RoxUserIdStr, McpServerRecord, OAuthClientMetadata};
+use crate::native::models::{McpServerRecord, OAuthClientMetadata, RoxUserIdStr};
 use crate::native::ports::{
     McpServerHttp, McpServerStore, OAuthClient, OAuthStateStore, PendingAuth,
 };
 #[cfg(feature = "providers")]
 use crate::native::provider_registry::PreRegisteredProviders;
-use rox_user_id::cowlike::CowLike;
 use mcp_toolset::MCP_CLIENT_NAME;
 use rmcp::transport::auth::{
     AuthorizationManager, AuthorizationMetadata, CredentialStore as _, InMemoryCredentialStore,
     InMemoryStateStore, OAuthClientConfig, StateStore as _, StoredAuthorizationState,
 };
+use rox_user_id::cowlike::CowLike;
 
 /// Drives the OAuth authorization-code flow, storing ephemeral state in an
 /// [`OAuthStateStore`] and persisting credentials to a [`McpServerStore`].

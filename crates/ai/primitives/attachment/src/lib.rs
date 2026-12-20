@@ -2,12 +2,12 @@
 #![deny(missing_docs)]
 
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 pub use models::{
     AttachmentContent, AttachmentError, AttachmentPart, Attachments, FormattedParts,
     ResolutionError, TextOrImage,
 };
 use non_empty::NonEmpty;
+use rox_user_id::user_id::RoxUserIdStr;
 
 mod attachable;
 mod attributes;

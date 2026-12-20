@@ -25,16 +25,14 @@ use jev_classifier_core::JevClassifier;
 use jev_classifier_outbound::SystemOneJev;
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer, consumer_span, record_span_error};
 use lexical_client::LexicalClient;
-use rox_entrypoint::{RoxEntrypoint, shutdown_signal};
-use rox_event_broker_core::{
-    RoxEventBrokerService, RoxEventCollection, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
-use rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher;
 use messages_core::api::MessageCommands;
 use messages_outbound::pg_message_repo::PgMessageRepository;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::{BorrowedMessage, Message as _};
+use rox_entrypoint::{RoxEntrypoint, shutdown_signal};
+use rox_event_broker_core::{RoxEventBrokerService, RoxEventCollection, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
+use rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher;
 use service_urls::{
     ConnectionGatewayUrl, DocumentStorageServiceUrl, LexicalServiceUrl, StaticFileServiceUrl,
 };
@@ -98,10 +96,8 @@ type Trigger = AgentTriggerService<
         PgPeopleDirectory<PgBotsRepo>,
     >,
 >;
-type Publisher = RoxEventBrokerService<
-    KafkaEventPublisher,
-    rox_event_broker_outbound::spawner::GlobalSpawner,
->;
+type Publisher =
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::GlobalSpawner>;
 type ChannelTypes = ChannelRepoTypeLookup<PgChannelsRepo>;
 
 type TriggerKafkaAdapter<M> = KafkaConsumerAdapter<AgentTriggerConsumerGroup, M>;

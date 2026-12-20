@@ -531,11 +531,7 @@ struct Session {
 }
 
 /// A nightly outcome as recorded: whose, what, and their next run.
-type Recorded = (
-    RoxUserIdStr<'static>,
-    NightlyOutcome,
-    Option<DateTime<Utc>>,
-);
+type Recorded = (RoxUserIdStr<'static>, NightlyOutcome, Option<DateTime<Utc>>);
 
 #[derive(Debug, thiserror::Error)]
 #[error("fake storage refused")]

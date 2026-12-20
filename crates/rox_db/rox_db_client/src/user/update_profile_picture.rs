@@ -77,16 +77,16 @@ pub async fn get_profile_pictures(
         .into_iter()
         .filter_map(|(rox_user_id, url, checksum)| {
             rox_user_id_list
-            .get(&rox_user_id)
-            .map(|user_id| UserProfilePicture {
-                id: user_id.to_string(),
-                url,
-                checksum,
-            })
-            .or_else(|| {
-                tracing::warn!(rox_user_id=?rox_user_id, "user_id not found for rox_user_id");
-                None
-            })
+                .get(&rox_user_id)
+                .map(|user_id| UserProfilePicture {
+                    id: user_id.to_string(),
+                    url,
+                    checksum,
+                })
+                .or_else(|| {
+                    tracing::warn!(rox_user_id=?rox_user_id, "user_id not found for rox_user_id");
+                    None
+                })
         })
         .collect();
 

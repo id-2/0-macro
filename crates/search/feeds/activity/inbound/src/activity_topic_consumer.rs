@@ -7,10 +7,10 @@
 use std::time::Duration;
 
 use kafka_util::{InitialOffset, KafkaEventConsumer, Ungrouped};
-use rox_event_broker_core::{EventBrokerError, RoxEventCollection, RoxEventConsumerService};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use rdkafka::message::Message as _;
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_event_broker_core::{EventBrokerError, RoxEventCollection, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 
 use activity_core::events::{ActivityMacroEvent, ActivityTopicEvent};
 use activity_core::realtime::ActivityTopicEventConsumer;
@@ -19,8 +19,7 @@ use activity_core::realtime::ActivityTopicEventConsumer;
 const TOPIC_METADATA_TIMEOUT: Duration = Duration::from_secs(10);
 
 type IndependentKafkaConsumer = KafkaConsumerAdapter<Ungrouped, DeclaredMacroEvent>;
-type ActivityEventConsumer =
-    RoxEventConsumerService<DeclaredMacroEvent, IndependentKafkaConsumer>;
+type ActivityEventConsumer = RoxEventConsumerService<DeclaredMacroEvent, IndependentKafkaConsumer>;
 
 rox_event_broker_core::declare_topics!(DeclaredMacroEvent: ActivityMacroEvent);
 

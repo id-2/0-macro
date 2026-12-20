@@ -166,9 +166,7 @@ async fn a_project_lists_the_rows_whose_projects_cell_names_it(pool: PgPool) {
     let outsider = "macro|references-outsider@rox.one";
     insert_named_user(&pool, outsider).await;
     let outsider = Viewer {
-        user_id: RoxUserIdStr::parse_from_str(outsider)
-            .unwrap()
-            .into_owned(),
+        user_id: RoxUserIdStr::parse_from_str(outsider).unwrap().into_owned(),
         acting_bot: None,
     };
     assert_eq!(referencing(&pool, &outsider, AUTUMN).await, vec![]);

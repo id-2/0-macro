@@ -2,11 +2,11 @@
 
 use chrono::{DateTime, Utc};
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::item_preferences::{
     ItemNotificationPreference, ItemNotificationPreferenceRepository,
 };
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 
 /// Adapter for the notification domain's item unsubscribe table.

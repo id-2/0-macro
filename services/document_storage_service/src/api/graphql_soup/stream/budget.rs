@@ -6,8 +6,8 @@
 //!
 //! It guards cost, not access: when Redis cannot answer, the stream runs.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_sync_stream::PageCharge;
 use std::sync::{
     Arc,

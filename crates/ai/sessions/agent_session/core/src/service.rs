@@ -1554,10 +1554,7 @@ where
         self.repo.session_bot(id).await
     }
 
-    async fn session_participants(
-        &self,
-        id: AgentSessionId,
-    ) -> Result<Vec<RoxUserIdStr<'static>>> {
+    async fn session_participants(&self, id: AgentSessionId) -> Result<Vec<RoxUserIdStr<'static>>> {
         self.repo.participants(id).await
     }
 
@@ -1660,10 +1657,7 @@ where
             .await
     }
 
-    async fn user_agent_defaults(
-        &self,
-        user_id: &RoxUserIdStr<'static>,
-    ) -> Result<AgentDefaults> {
+    async fn user_agent_defaults(&self, user_id: &RoxUserIdStr<'static>) -> Result<AgentDefaults> {
         self.repo.user_agent_defaults(user_id).await
     }
 
@@ -2634,10 +2628,7 @@ where
             .await
     }
 
-    async fn user_agent_defaults(
-        &self,
-        user_id: &RoxUserIdStr<'static>,
-    ) -> Result<AgentDefaults> {
+    async fn user_agent_defaults(&self, user_id: &RoxUserIdStr<'static>) -> Result<AgentDefaults> {
         self.repo.user_agent_defaults(user_id).await
     }
 

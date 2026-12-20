@@ -2,8 +2,8 @@ use std::sync::Mutex;
 
 use entity_access_core::models::{Entity, EntityPermission, EntityType};
 use feature_flags_core::{FlagSnapshot, FlagValue};
-use rox_user_id::cowlike::CowLike;
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
 
 use super::*;
 use crate::service::AGENT_TEAMMATES_FLAG;

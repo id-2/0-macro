@@ -1,9 +1,9 @@
 use super::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use messages_core::service::MessageService;
 use messages_core::service::guest_chat::{
     GuestCallAccess, GuestCallAuthorizer, GuestChatApi, GuestChatPost, GuestChatService,
 };
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::sync::Arc;
 
 const USER: &str = "macro|message-test@example.com";

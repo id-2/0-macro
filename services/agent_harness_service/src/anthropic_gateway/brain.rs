@@ -368,11 +368,7 @@ impl BrainAccess {
             .map(|identity| identity.executive_payer(&brain.payer).clone())
             .unwrap_or_else(|| brain.payer.clone());
 
-        if let Err(error) = self
-            .admission
-            .admit(&payer, AiFeature::AgentSession)
-            .await
-        {
+        if let Err(error) = self.admission.admit(&payer, AiFeature::AgentSession).await {
             return Err(
                 match crate::teammates::refused_for_credits(
                     self.credit_pauses.as_ref(),

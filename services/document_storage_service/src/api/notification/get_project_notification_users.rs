@@ -6,8 +6,7 @@ use axum::{extract::Path, http::StatusCode, response::IntoResponse};
 use shared_types::response::GenericErrorResponse;
 use sqlx::PgPool;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[derive(serde::Deserialize)]

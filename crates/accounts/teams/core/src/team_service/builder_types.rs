@@ -1,8 +1,8 @@
 //! Concrete output types for replacing individual team-service ports.
 
 use super::{
-    ContactsEnqueuer, CrmEnqueuer, CustomerRepository, RoxEventBroker, NotificationIngress,
-    OpenSeatRelease, OwnedEntityCleanup, TeamAnalytics, TeamChannels, TeamCrmSettingsRepository,
+    ContactsEnqueuer, CrmEnqueuer, CustomerRepository, NotificationIngress, OpenSeatRelease,
+    OwnedEntityCleanup, RoxEventBroker, TeamAnalytics, TeamChannels, TeamCrmSettingsRepository,
     TeamRepository, TeamServiceImpl, UserRolesAndPermissionsService,
 };
 

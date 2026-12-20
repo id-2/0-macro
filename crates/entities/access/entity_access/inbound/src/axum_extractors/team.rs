@@ -30,8 +30,7 @@ use {
     rox_authorization_core::models::BotAuthentication,
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
 };
 

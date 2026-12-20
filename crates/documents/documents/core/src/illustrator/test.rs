@@ -2,8 +2,8 @@ use super::*;
 use entity_access_core::models::{Entity, EntityPermission, EntityType, RequiredPermission};
 use illustrator_engine::edit::{History, NewNode, Op, Position};
 use illustrator_engine::geom::Point;
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_user_id::user_id::RoxUserIdStr;
 
 const DOCUMENT: &str = "019fd3b9-3c6c-7c05-89c2-a27f01218141";
 

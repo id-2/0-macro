@@ -12,8 +12,7 @@ use {
     email_core::message_reads::ThreadMessagesRequest, email_core::message_reads::ThreadReadError,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Debug, Error, AsRefStr)]

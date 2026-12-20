@@ -4,8 +4,8 @@ use crate::models::{
     AccessLevel, Entity, EntityAccessAuth, EntityAccessReceipt, EntityPermission, EntityType,
     ParticipantRole, RequiredPermission,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::marker::PhantomData;
 
 #[cfg(test)]

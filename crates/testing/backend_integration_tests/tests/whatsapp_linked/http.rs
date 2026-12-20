@@ -8,9 +8,9 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use entity_access_outbound::PgAccessRepository;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -30,8 +30,8 @@ use {
 use {
     rox_authorization_core::models::AuthorizedUserApiKey,
     rox_authorization_core::models::BotActingUserClaims,
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope, rox_authorization_core::models::CredentialOrigin,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::CredentialOrigin,
     rox_authorization_core::models::HarnessAuthentication,
     rox_authorization_core::models::HarnessAuthorizationOwner,
     rox_authorization_core::models::InternalIdentityClaims,
@@ -198,10 +198,7 @@ struct Unlimited;
 
 #[async_trait]
 impl SendRateLimiter for Unlimited {
-    async fn check(
-        &self,
-        _: &rox_user_id::user_id::RoxUserIdStr<'_>,
-    ) -> ExternalChatResult<()> {
+    async fn check(&self, _: &rox_user_id::user_id::RoxUserIdStr<'_>) -> ExternalChatResult<()> {
         Ok(())
     }
 }

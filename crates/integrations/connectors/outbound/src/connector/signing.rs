@@ -5,9 +5,9 @@
 
 use connector_client::jose::Jwk;
 use connector_client::{LocalSigner, SignError, Signer, der_signature_to_raw};
-use rox_kms::{AwsKms, KmsKeyId};
 use p256::pkcs8::DecodePublicKey as _;
 use rootcause::Report;
+use rox_kms::{AwsKms, KmsKeyId};
 use sha2::{Digest as _, Sha256};
 use std::sync::Arc;
 

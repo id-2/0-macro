@@ -189,8 +189,8 @@ fn scan_impl(
     let Some(rust_type) = type_name(&item.self_ty) else {
         bail!("{loc}: cannot name the type of this #[{rox_name}] impl");
     };
-    let object_name = attrs::value(&attrs::args(&item.attrs, rox_name, file)?, "name", &loc)?
-        .map(str::to_owned);
+    let object_name =
+        attrs::value(&attrs::args(&item.attrs, rox_name, file)?, "name", &loc)?.map(str::to_owned);
 
     for member in &item.items {
         let ImplItem::Fn(method) = member else {

@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 pub trait SystemTime: Send + Sync + 'static {
     fn now(&self) -> DateTime<Utc>;

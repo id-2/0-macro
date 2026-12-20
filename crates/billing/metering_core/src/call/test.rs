@@ -1,8 +1,8 @@
 use ai_billing_core::{AiAdmissionError, DenyReason};
 use ai_usage_core::UsageAmount;
 use chrono::TimeZone;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use proptest::prelude::*;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 
 use super::*;
 use crate::admission::{AuthFailure, Placement};

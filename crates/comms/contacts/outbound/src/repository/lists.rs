@@ -1,8 +1,8 @@
 use super::DbContactsRepository;
 use contacts_core::models::list::{ContactList, InboxSource};
 use contacts_core::ports::ContactListRepository;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 #[cfg(test)]
 mod test;

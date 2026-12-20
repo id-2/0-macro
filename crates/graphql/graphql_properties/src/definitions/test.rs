@@ -9,8 +9,8 @@ use std::{
 };
 
 use async_graphql::{EmptyMutation, EmptySubscription, Schema};
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::*;

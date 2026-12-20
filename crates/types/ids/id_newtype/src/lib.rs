@@ -27,8 +27,8 @@ mod test;
 
 #[doc(hidden)]
 pub mod __private {
-    pub use rox_uuid::generate_uuid_v7;
     pub use nutype::nutype;
+    pub use rox_uuid::generate_uuid_v7;
     pub use uuid::{Error, Uuid};
 }
 

@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
 use reqwest::{StatusCode, header::HeaderValue};
+use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
 use {
     hosted_runtimes_core::agent::AgentEnrollment,
     hosted_runtimes_core::agent::AgentEnrollmentError,

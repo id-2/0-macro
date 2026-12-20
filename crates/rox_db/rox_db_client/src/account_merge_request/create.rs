@@ -11,8 +11,8 @@ pub async fn create_account_merge_request(
     to_merge_rox_user_id: &str,
 ) -> anyhow::Result<String> {
     let id = rox_uuid::generate_uuid_v7();
-    let rox_user_id = rox_uuid::string_to_uuid(rox_user_id)
-        .context("failed to convert rox_user_id to uuid")?;
+    let rox_user_id =
+        rox_uuid::string_to_uuid(rox_user_id).context("failed to convert rox_user_id to uuid")?;
     let to_merge_rox_user_id = rox_uuid::string_to_uuid(to_merge_rox_user_id)
         .context("failed to convert to_merge_rox_user_id to uuid")?;
 

@@ -9,7 +9,6 @@ use std::{
 
 use attention_feed_core::test_support::{FakeNotifications, at, with_state};
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::{
     bulk_action::{
         AppliedChunk, ApplyChunk, BulkAction, BulkActionLease, BulkActionStatus, BulkActionStore,
@@ -18,6 +17,7 @@ use notification_core::{
     models::NotificationState,
 };
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// One ledger row.

@@ -631,9 +631,8 @@ impl App {
             KeyCode::Char('p') => self.start_pairing().await,
             KeyCode::Char('d') if self.paired() => self.mode = Mode::ConfirmDelete,
             KeyCode::Char('o') if self.tab == Tab::Config => {
-                self.pending_browser = Some(BrowserTarget::Settings(
-                    self.config.rox_api.settings_url(),
-                ));
+                self.pending_browser =
+                    Some(BrowserTarget::Settings(self.config.rox_api.settings_url()));
             }
             KeyCode::Up | KeyCode::Char('k') if self.tab == Tab::Config => {
                 self.selected_setting = self.selected_setting.saturating_sub(1);

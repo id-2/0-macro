@@ -30,10 +30,10 @@ use entity_access_core::models::{
     AccessLevel, EditAccessLevel, EntityAccessAuth, EntityAccessReceipt, EntityPermission,
     OwnerAccessLevel, RequiredPermission, ViewAccessLevel,
 };
-use rox_event_broker_core::RoxEventBroker;
 use properties_types::service::property_option::PropertyOptionValue;
 use properties_types::service::property_value::PropertyValue;
 use properties_types::shared::DataType;
+use rox_event_broker_core::RoxEventBroker;
 use tracing::Level;
 use uuid::Uuid;
 

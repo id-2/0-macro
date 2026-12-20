@@ -330,10 +330,7 @@ async fn erasure_gate(
 /// whose account is erased at the row's generation (or any generation when
 /// the row predates generation stamping), keeping anonymized cost facts.
 /// Returns the number of rows scrubbed.
-pub async fn apply_erasure_boundary(
-    db: &PgPool,
-    account_id: Uuid,
-) -> Result<u64, ReportingError> {
+pub async fn apply_erasure_boundary(db: &PgPool, account_id: Uuid) -> Result<u64, ReportingError> {
     let mut scrubbed = 0u64;
     // Per-table scrub with only the columns that table owns. Written out
     // explicitly so a schema drift fails loudly instead of silently.
@@ -344,8 +341,9 @@ pub async fn apply_erasure_boundary(
         "owner_reporting_funnel",
     ] {
         let result = match table {
-            "owner_reporting_events" => sqlx::query(
-                r#"
+            "owner_reporting_events" => {
+                sqlx::query(
+                    r#"
                 UPDATE owner_reporting_events e
                 SET account_id = NULL, profile_id = NULL, device_id = NULL, erased_at = now()
                 WHERE e.account_id = $1
@@ -356,12 +354,14 @@ pub async fn apply_erasure_boundary(
                         AND (e.generation IS NULL OR e.generation = c.generation)
                   )
                 "#,
-            )
-            .bind(account_id)
-            .execute(db)
-            .await?,
-            "owner_reporting_presence" => sqlx::query(
-                r#"
+                )
+                .bind(account_id)
+                .execute(db)
+                .await?
+            }
+            "owner_reporting_presence" => {
+                sqlx::query(
+                    r#"
                 UPDATE owner_reporting_presence p
                 SET account_id = NULL, device_id = '', session_fp = '', erased_at = now()
                 WHERE p.account_id = $1
@@ -372,12 +372,14 @@ pub async fn apply_erasure_boundary(
                         AND (p.generation IS NULL OR p.generation = c.generation)
                   )
                 "#,
-            )
-            .bind(account_id)
-            .execute(db)
-            .await?,
-            "owner_reporting_query_log" => sqlx::query(
-                r#"
+                )
+                .bind(account_id)
+                .execute(db)
+                .await?
+            }
+            "owner_reporting_query_log" => {
+                sqlx::query(
+                    r#"
                 UPDATE owner_reporting_query_log q
                 SET executor_account_id = NULL, payer_account_id = NULL, erased_at = now()
                 WHERE (q.executor_account_id = $1 OR q.payer_account_id = $1)
@@ -388,12 +390,14 @@ pub async fn apply_erasure_boundary(
                         AND (q.generation IS NULL OR q.generation = c.generation)
                   )
                 "#,
-            )
-            .bind(account_id)
-            .execute(db)
-            .await?,
-            _ => sqlx::query(
-                r#"
+                )
+                .bind(account_id)
+                .execute(db)
+                .await?
+            }
+            _ => {
+                sqlx::query(
+                    r#"
                 UPDATE owner_reporting_funnel f
                 SET erased_at = now()
                 WHERE f.account_id = $1
@@ -404,10 +408,11 @@ pub async fn apply_erasure_boundary(
                         AND (f.generation IS NULL OR f.generation = c.generation)
                   )
                 "#,
-            )
-            .bind(account_id)
-            .execute(db)
-            .await?,
+                )
+                .bind(account_id)
+                .execute(db)
+                .await?
+            }
         };
         scrubbed += result.rows_affected();
     }
@@ -462,10 +467,9 @@ pub async fn record_funnel_stage(
     db: &PgPool,
     input: &FunnelStageInput,
 ) -> Result<FunnelRecord, ReportingError> {
-    let kind =
-        event_kind_for_stage(input.stage).ok_or_else(|| {
-            ReportingError::InvalidInput(format!("unknown funnel stage `{}`", input.stage))
-        })?;
+    let kind = event_kind_for_stage(input.stage).ok_or_else(|| {
+        ReportingError::InvalidInput(format!("unknown funnel stage `{}`", input.stage))
+    })?;
     if !ALLOWED_SOURCES.contains(&input.source.as_str()) {
         return Err(ReportingError::InvalidInput(format!(
             "unknown reporting source `{}`",
@@ -479,9 +483,12 @@ pub async fn record_funnel_stage(
     }
     let gate = erasure_gate(db, input.account_id).await?;
     let (account_id, profile_id, generation, anonymized) = match gate {
-        ErasureGate::Reportable { generation } => {
-            (input.account_id, input.profile_id.clone(), generation, false)
-        }
+        ErasureGate::Reportable { generation } => (
+            input.account_id,
+            input.profile_id.clone(),
+            generation,
+            false,
+        ),
         ErasureGate::Anonymized { generation } => (None, None, generation, true),
     };
     let properties = sanitize_properties(FUNNEL_PROPERTY_KEYS, &input.properties);
@@ -591,7 +598,12 @@ pub async fn funnel_summary(
         })
         .collect();
     out.sort_by(|a, b| {
-        let order = |s: &str| FUNNEL_STAGES.iter().position(|v| *v == s).unwrap_or(usize::MAX);
+        let order = |s: &str| {
+            FUNNEL_STAGES
+                .iter()
+                .position(|v| *v == s)
+                .unwrap_or(usize::MAX)
+        };
         order(&a.stage).cmp(&order(&b.stage))
     });
     Ok(out)
@@ -627,10 +639,7 @@ pub struct SigninInput {
 
 /// Record one sign-in observation. Token refreshes, service calls and
 /// re-authentication must never be passed here.
-pub async fn record_signin_event(
-    db: &PgPool,
-    input: &SigninInput,
-) -> Result<bool, ReportingError> {
+pub async fn record_signin_event(db: &PgPool, input: &SigninInput) -> Result<bool, ReportingError> {
     if !matches!(
         input.kind.as_str(),
         SIGNIN_ATTEMPT | SIGNIN_REFUSED | SIGNIN_SUCCESS | SESSION_END
@@ -657,7 +666,7 @@ pub async fn record_signin_event(
             _ => {
                 return Err(ReportingError::InvalidInput(
                     "refusals require an allowlisted reason".to_owned(),
-                ))
+                ));
             }
         }
     }
@@ -803,10 +812,7 @@ pub struct PresenceInput {
 }
 
 /// Record one presence signal. Idempotent per `event_id`.
-pub async fn record_presence(
-    db: &PgPool,
-    input: &PresenceInput,
-) -> Result<bool, ReportingError> {
+pub async fn record_presence(db: &PgPool, input: &PresenceInput) -> Result<bool, ReportingError> {
     if !ALLOWED_SOURCES.contains(&input.source.as_str()) {
         return Err(ReportingError::InvalidInput(format!(
             "unknown reporting source `{}`",
@@ -1281,10 +1287,7 @@ pub struct QueryLogInput {
 
 /// Record one operation fact. Upsert by `id`: a retried delivery updates the
 /// row instead of double counting (R54).
-pub async fn record_query_fact(
-    db: &PgPool,
-    input: &QueryLogInput,
-) -> Result<bool, ReportingError> {
+pub async fn record_query_fact(db: &PgPool, input: &QueryLogInput) -> Result<bool, ReportingError> {
     if input.id.trim().is_empty() || input.id.len() > 128 {
         return Err(ReportingError::InvalidInput(
             "operation id must be 1..=128 chars".to_owned(),
@@ -1296,7 +1299,10 @@ pub async fn record_query_fact(
             input.result
         )));
     }
-    if !matches!(input.payer_kind.as_str(), "personal" | "team_seat" | "external") {
+    if !matches!(
+        input.payer_kind.as_str(),
+        "personal" | "team_seat" | "external"
+    ) {
         return Err(ReportingError::InvalidInput(format!(
             "unknown payer kind `{}`",
             input.payer_kind
@@ -1551,11 +1557,9 @@ pub async fn source_gaps(
         .iter()
         .map(|s| ((*s).to_owned(), None))
         .collect();
-    let rows = sqlx::query(
-        "SELECT source, last_seen_at FROM owner_reporting_source_health",
-    )
-    .fetch_all(db)
-    .await?;
+    let rows = sqlx::query("SELECT source, last_seen_at FROM owner_reporting_source_health")
+        .fetch_all(db)
+        .await?;
     for row in &rows {
         let source: String = row.try_get("source")?;
         let seen: DateTime<Utc> = row.try_get("last_seen_at")?;
@@ -1610,8 +1614,7 @@ pub struct SafeReportExport {
 }
 
 /// CSV header for the safe owner report export.
-pub const SAFE_REPORT_EXPORT_CSV_HEADER: &str =
-    "occurred_at,kind,account_id,device,detail,requests,errors,tokens_in,tokens_out,charged_micro_usd";
+pub const SAFE_REPORT_EXPORT_CSV_HEADER: &str = "occurred_at,kind,account_id,device,detail,requests,errors,tokens_in,tokens_out,charged_micro_usd";
 
 /// Neutralize a spreadsheet cell: quote per CSV rules and prefix a single
 /// quote when the cell starts (after optional whitespace) with `=`, `+`,

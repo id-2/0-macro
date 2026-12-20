@@ -7,8 +7,7 @@ use email_core::message_reads::ThreadOwnerError;
 use shared_types::response::ErrorResponse;
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 #[tracing::instrument(skip(ctx))]

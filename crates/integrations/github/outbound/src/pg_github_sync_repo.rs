@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use github_core::{
     models::{
-        GithubAppInstallationSource, GithubKey, RoxTaskId, ResolvedTeamTaskReference,
+        GithubAppInstallationSource, GithubKey, ResolvedTeamTaskReference, RoxTaskId,
         TeamTaskReference,
     },
     ports::{GithubInstallationLister, GithubSyncRepo},

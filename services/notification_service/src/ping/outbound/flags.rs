@@ -6,9 +6,9 @@ mod test;
 use std::time::Duration;
 
 use feature_flags_outbound::posthog::PostHogFeatureFlags;
+use rootcause::Report;
 use rox_env::Environment;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use {
     feature_flags_core::FeatureFlags, feature_flags_core::FlagSnapshot,
     feature_flags_core::FlagValue,

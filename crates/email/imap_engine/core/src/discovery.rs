@@ -1,11 +1,11 @@
 //! Password-free provider catalog and discovery policy for mail setup.
 use super::models::{Discovery, DiscoverySteer, Endpoint, Error, TlsMode};
 use async_trait::async_trait;
+use regex::Regex;
 use rox_user_id::{
     cowlike::ArcCowStr,
     email::{Email, ReadEmailParts},
 };
-use regex::Regex;
 use serde::Deserialize;
 use std::{collections::BTreeSet, net::IpAddr, sync::LazyLock};
 

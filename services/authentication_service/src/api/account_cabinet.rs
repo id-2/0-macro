@@ -2686,10 +2686,10 @@ async fn load_storage_snapshot(
             r#"SELECT plan_tier AS "plan_tier!" FROM owner_effective_entitlement($1, now())"#,
             caller.account_id,
         )
-            .fetch_optional(db)
-            .await
-            .map_err(|err| CabinetError::internal("failed to read plan_tier", err))?
-            .is_some_and(|tier| tier == "rox_pilot"),
+        .fetch_optional(db)
+        .await
+        .map_err(|err| CabinetError::internal("failed to read plan_tier", err))?
+        .is_some_and(|tier| tier == "rox_pilot"),
     };
 
     let has_physical_pool =
@@ -3441,7 +3441,10 @@ where
             .execute(&mut *tx)
             .await
             {
-                if err.as_database_error().is_some_and(|db| db.is_unique_violation()) {
+                if err
+                    .as_database_error()
+                    .is_some_and(|db| db.is_unique_violation())
+                {
                     return CabinetError::conflict(
                         "applicant_already_in_team",
                         "applicant already belongs to another team",
@@ -3762,13 +3765,13 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
+    use rootcause::Report;
     use rox_authorization_core::models::{
         AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
-    use shared_types::user::UserContext;
-    use rootcause::Report;
     use serde_json::{Value, json};
+    use shared_types::user::UserContext;
     use tower::ServiceExt;
 
     use crate::service::inference_keys::InferenceKeyError;
@@ -3796,10 +3799,7 @@ mod tests {
     }
 
     impl RoxAuthorizationService for TestAuthService {
-        async fn authorize(
-            &self,
-            jwt: &str,
-        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -4873,7 +4873,11 @@ mod tests {
                     "SELECT EXISTS (SELECT FROM pg_stat_activity
                      WHERE datname=current_database() AND wait_event_type='Lock'
                        AND query LIKE '/* cabinet application review */%')",
-                ).fetch_one(&pool).await.unwrap() {
+                )
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+                {
                     break;
                 }
                 tokio::task::yield_now().await;

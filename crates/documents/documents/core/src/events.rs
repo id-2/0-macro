@@ -10,11 +10,11 @@ mod test;
 use activity_core::Actor;
 use chrono::{DateTime, Utc};
 use document_sub_type::DocumentSubType;
+use model_owner::Owner;
 use rox_event_broker_core::access::EventAccess;
 use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
 use rox_event_topics::RoxDocumentsTopic;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_owner::Owner;
 use serde::{Deserialize, Serialize};
 use shared_types::document::FileType;
 

@@ -4,8 +4,8 @@ use crate::{
     people::{CONTEXT_FIELD, StoredFacts},
     value::{CacheValue, Record},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use predicate_index::{ExactFact, ExactValue, Token, ValidationError};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::BTreeSet;
 use subsequence_match::{names::words, normalize_text};
 

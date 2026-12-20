@@ -11,11 +11,9 @@ use axum::{
 use shared_types::response::ErrorResponse;
 use {
     rox_authorization_core::models::CredentialOrigin,
-    rox_authorization_core::models::RoxAuthorization,
-    rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_core::models::RoxAuthorization, rox_authorization_inbound::AnyPrincipal,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
-    rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::is_program_run,
 };
 
 #[cfg(test)]

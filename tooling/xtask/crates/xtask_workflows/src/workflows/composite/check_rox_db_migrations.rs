@@ -39,9 +39,7 @@ pub fn check_rox_db_migrations() -> CompositeAction {
     )
     .add_step(
         Step::new("Get database URL from Secrets Manager")
-            .run(include_str!(
-                "check_rox_db_migrations/get_database_url.sh"
-            ))
+            .run(include_str!("check_rox_db_migrations/get_database_url.sh"))
             .id(DATABASE_URL.id())
             .shell("bash")
             .add_env(("ENVIRONMENT", input::<Str>("environment"))),

@@ -13,8 +13,7 @@ use shared_types::response::ErrorResponse;
 use utoipa::IntoParams;
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 #[derive(serde::Serialize, serde::Deserialize, Debug, IntoParams)]
 pub struct PathParams {

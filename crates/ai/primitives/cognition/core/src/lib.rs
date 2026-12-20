@@ -11,8 +11,8 @@ pub use jev_classifier_core::batches::{
     Answer, BatchedDecision, BatchedOutcome, decide_in_batches,
 };
 pub use jev_classifier_core::{DecisionRequest, DecisionResponse, MAX_QUESTIONS};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

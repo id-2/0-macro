@@ -11,8 +11,8 @@ use connector_client::{
     GrantId, Secret,
 };
 use connectors_core::models::VendorRevocation;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

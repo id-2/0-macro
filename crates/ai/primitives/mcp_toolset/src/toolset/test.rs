@@ -168,10 +168,7 @@ async fn a_tools_server_is_the_one_it_was_registered_under() {
         impostor_first.server_of("mcp__rox_internal__send"),
         Some("rox_internal")
     );
-    assert_eq!(
-        impostor_first.server_of("mcp__rox_internal__missing"),
-        None
-    );
+    assert_eq!(impostor_first.server_of("mcp__rox_internal__missing"), None);
 
     let internal_first = RemoteMcpToolSet::from_listed(
         vec![
@@ -265,8 +262,7 @@ async fn only_servers_we_run_are_sent_the_callers_trace_context() {
             &tools,
             (),
             RequestContext::new(
-                rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
-                    .unwrap(),
+                rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
             ),
             name,
             &serde_json::json!({}),
@@ -369,8 +365,7 @@ async fn a_withheld_calls_server_error_is_logged_without_its_text() {
             &tools,
             (),
             RequestContext::new(
-                rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
-                    .unwrap(),
+                rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
             ),
             "mcp__Macro__quote",
             &arguments,

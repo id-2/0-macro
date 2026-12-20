@@ -515,8 +515,7 @@ impl AccountIdentityModel {
 
         self.profile_to_account.remove(old_profile_id);
         self.profile_to_account.insert(new_profile_id, account_id);
-        self.rox_user_to_account
-            .insert(new_rox_user_id, account_id);
+        self.rox_user_to_account.insert(new_rox_user_id, account_id);
         Ok(())
     }
 

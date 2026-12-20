@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rox_env_var::maybe_env_vars;
 use rootcause::{Report, report};
+use rox_env_var::maybe_env_vars;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 use tower_http::services::ServeFile;

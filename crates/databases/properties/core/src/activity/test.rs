@@ -4,8 +4,8 @@ use entity_kind::EntityType as ActivityEntityType;
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
-use rox_event_broker_core::Event;
 use properties_types::service::property_value::PropertyValue;
+use rox_event_broker_core::Event;
 
 use super::*;
 use crate::events::EntityPropertyUpdatedMetadata;

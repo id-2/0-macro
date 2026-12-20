@@ -150,11 +150,9 @@ mod tests {
         .await?;
 
         // Exists
-        let merge_request = check_merge_request_for_to_merge_rox_user_id(
-            &pool,
-            &to_merge_rox_user_id.to_string(),
-        )
-        .await?;
+        let merge_request =
+            check_merge_request_for_to_merge_rox_user_id(&pool, &to_merge_rox_user_id.to_string())
+                .await?;
 
         assert_eq!(merge_request, Some(merge_request_id));
 

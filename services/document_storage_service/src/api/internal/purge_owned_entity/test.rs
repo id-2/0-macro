@@ -12,8 +12,8 @@ use axum::{
 };
 use bot_id::BotId;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use rox_auth::middleware::decode_jwt::{JwtValidationArgs, RoxAccessToken};
 use rootcause::Report;
+use rox_auth::middleware::decode_jwt::{JwtValidationArgs, RoxAccessToken};
 use tower::ServiceExt;
 use uuid::Uuid;
 use {
@@ -110,17 +110,15 @@ impl Services {
                 self.chats.clone(),
                 self.projects.clone(),
             ),
-            authorization: RoxAuthorizationState::new(Arc::new(
-                RoxAuthorizationServiceImpl::new(
-                    RoxAuthJwtValidator::new(JwtValidationArgs::new_testing()),
-                    InternalAuthConfig {
-                        api_key: INTERNAL_KEY.into(),
-                        default_user_id: None,
-                    },
-                    NoBotAuthorizer,
-                    NoUserApiKeyAuthorizer,
-                ),
-            )),
+            authorization: RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+                RoxAuthJwtValidator::new(JwtValidationArgs::new_testing()),
+                InternalAuthConfig {
+                    api_key: INTERNAL_KEY.into(),
+                    default_user_id: None,
+                },
+                NoBotAuthorizer,
+                NoUserApiKeyAuthorizer,
+            ))),
         };
         Router::new()
             .route(ROUTE, delete(handler::<FakePurger, FakePurger, FakePurger>))

@@ -7,9 +7,9 @@
 use crate::models::{list::InboxSource, messages::ContactConnection};
 use crate::ports::{ContactListIngress, ContactsIngress};
 use feature_flags_core::{ServiceContext, ServiceFeatureFlags};
+use rootcause::Report;
 use rox_env::Environment;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use std::collections::HashSet;
 use std::time::Duration;
 use tokio::sync::Mutex;
@@ -109,10 +109,7 @@ pub struct ListWritesGate<I, F> {
 impl<I: ContactsIngress, F: ServiceFeatureFlags + 'static> ContactsIngress
     for ListWritesGate<I, F>
 {
-    async fn enqueue_contacts(
-        &self,
-        users: HashSet<RoxUserIdStr<'static>>,
-    ) -> Result<(), Report> {
+    async fn enqueue_contacts(&self, users: HashSet<RoxUserIdStr<'static>>) -> Result<(), Report> {
         self.inner.enqueue_contacts(users).await
     }
 

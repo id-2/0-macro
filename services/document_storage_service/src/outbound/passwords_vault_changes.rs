@@ -1,12 +1,12 @@
 //! Publishes committed vault metadata changes to `macro.password_vault` as
 //! id-only hints for live readers. Best effort: a failed publish is logged
 //! and dropped, never failing the change, and readers re-read on resubscribe.
-use rox_event_broker_core::RoxEventBroker;
 use password_events::vault::{
     AgentAccessChangedMetadata, FoldersChangedMetadata, ItemsChangedMetadata, MAX_IDS_PER_EVENT,
     PasswordVaultMacroEvent, PasswordVaultTopicEvent,
 };
 use passwords_core::{models::VaultChange, ports::VaultChangeSink};
+use rox_event_broker_core::RoxEventBroker;
 use tracing::Instrument;
 
 /// Adapters are supplied by main, not constructed across crate boundaries.

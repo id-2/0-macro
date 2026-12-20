@@ -180,8 +180,7 @@ fn installers_job() -> Job {
                 .shell("bash")
                 .add_env((
                     "INSTALL_SH",
-                    xtask_paths::repo_file!("crates/ai/teammates/roxd/install/install.sh")
-                        .as_str(),
+                    xtask_paths::repo_file!("crates/ai/teammates/roxd/install/install.sh").as_str(),
                 ))
                 .add_env((
                     "INSTALL_PS1",

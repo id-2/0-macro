@@ -12,8 +12,7 @@ use shared_types::response::GenericErrorResponse;
 use std::str::FromStr;
 use utoipa::IntoParams;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 const MAX_PAGE_SIZE: i64 = 1000;

@@ -443,11 +443,7 @@ impl<R: ComposedMemoryRepo> MemoryServiceImpl<R> {
     }
 
     /// Staged pieces of `date`, counted on the current span's `kept` field.
-    async fn staged(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        date: NaiveDate,
-    ) -> Result<StagedPieces> {
+    async fn staged(&self, user: &RoxUserIdStr<'static>, date: NaiveDate) -> Result<StagedPieces> {
         let staged = self.repo.staged(user, date).await?;
         tracing::Span::current().record(
             "kept",

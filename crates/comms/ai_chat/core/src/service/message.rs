@@ -7,10 +7,10 @@ use attachment::{Attachable, AttachmentService, FormattedParts};
 use chat_id::ChatId;
 use chat_message::ChatMessageContent;
 use entity_kind::{Entity, EntityType};
-use rox_event_broker_core::{RoxEventBroker, NoopMacroEventBroker};
+use non_empty::NonEmpty;
+use rox_event_broker_core::{NoopMacroEventBroker, RoxEventBroker};
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use non_empty::NonEmpty;
 use shared_types::chat::{AttachmentType, NewChatMessage};
 
 use crate::events::{ChatMacroEvent, ChatMessageDeletedMetadata, ChatMessageSentMetadata};

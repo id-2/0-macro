@@ -62,8 +62,7 @@ impl RoxCache {
         let key_minute = rox_rate_limit_resend_verify_email_minute!(normalized_email);
         let key_day = rox_rate_limit_resend_verify_email_day!(normalized_email);
 
-        rox_redis::incr::incr_with_expiry(&self.inner, &key_minute, MINUTE_EXPIRY_SECONDS)
-            .await?;
+        rox_redis::incr::incr_with_expiry(&self.inner, &key_minute, MINUTE_EXPIRY_SECONDS).await?;
 
         rox_redis::incr::incr_with_expiry(&self.inner, &key_day, DAY_EXPIRY_SECONDS).await?;
 
@@ -95,8 +94,7 @@ impl RoxCache {
         let key_minute = rox_rate_limit_merge_email_minute!(normalized_email);
         let key_day = rox_rate_limit_merge_email_day!(normalized_email);
 
-        rox_redis::incr::incr_with_expiry(&self.inner, &key_minute, MINUTE_EXPIRY_SECONDS)
-            .await?;
+        rox_redis::incr::incr_with_expiry(&self.inner, &key_minute, MINUTE_EXPIRY_SECONDS).await?;
 
         rox_redis::incr::incr_with_expiry(&self.inner, &key_day, DAY_EXPIRY_SECONDS).await?;
 

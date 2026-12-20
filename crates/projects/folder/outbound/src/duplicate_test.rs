@@ -25,8 +25,8 @@ use folder_core::ports::{
     UnavailableProjectUploadUrlPort,
 };
 use folder_core::service::ProjectServiceImpl;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 const OWNER: &str = "macro|owner@test.com";

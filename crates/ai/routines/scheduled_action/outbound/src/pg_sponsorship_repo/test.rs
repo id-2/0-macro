@@ -92,14 +92,12 @@ async fn active_team_seat_reports_generation_and_team_and_conflicts_are_ineligib
         .execute(&pool)
         .await
         .expect("account should insert");
-    sqlx::query(
-        "INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)",
-    )
-    .bind(account_id)
-    .bind(USER)
-    .execute(&pool)
-    .await
-    .expect("account link should insert");
+    sqlx::query("INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)")
+        .bind(account_id)
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .expect("account link should insert");
     sqlx::query(
         "INSERT INTO team (id, name, owner_id, slug) VALUES ($1, 'Sponsor team', $2, 'SPONSOR')",
     )
@@ -160,14 +158,12 @@ async fn active_team_seat_reports_generation_and_team_and_conflicts_are_ineligib
         .expect("account_user_links triggers should disable");
     let second_profile = "macro|sponsor-second-profile@rox.one";
     insert_user(&pool, second_profile).await;
-    sqlx::query(
-        "INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)",
-    )
-    .bind(account_id)
-    .bind(second_profile)
-    .execute(&pool)
-    .await
-    .expect("second account link should insert");
+    sqlx::query("INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)")
+        .bind(account_id)
+        .bind(second_profile)
+        .execute(&pool)
+        .await
+        .expect("second account link should insert");
     sqlx::query(
         "INSERT INTO team_user (user_id, team_id, team_role)
          VALUES ($1, $3, 'owner'), ($2, $3, 'member')",
@@ -196,9 +192,7 @@ async fn active_team_seat_reports_generation_and_team_and_conflicts_are_ineligib
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn confirmation_supersedes_prior_confirmed_consent_and_pause_disables_schedule(
-    pool: PgPool,
-) {
+async fn confirmation_supersedes_prior_confirmed_consent_and_pause_disables_schedule(pool: PgPool) {
     insert_user(&pool, USER).await;
     let actions = Arc::new(test_repo(pool.clone()));
     let action_id = actions
@@ -349,14 +343,12 @@ async fn usage_rows_maintain_the_terms_ledger_once_and_respect_filters(pool: PgP
         .execute(&pool)
         .await
         .expect("account should insert");
-    sqlx::query(
-        "INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)",
-    )
-    .bind(account_id)
-    .bind(USER)
-    .execute(&pool)
-    .await
-    .expect("account link should insert");
+    sqlx::query("INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)")
+        .bind(account_id)
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .expect("account link should insert");
     let actions = Arc::new(test_repo(pool.clone()));
     let action_id = actions
         .create_action(sample_action(user_owner(USER), "sponsored"), None)
@@ -687,14 +679,12 @@ async fn reconfirmation_creates_a_zero_ledger_for_the_new_terms_version(pool: Pg
         .execute(&pool)
         .await
         .expect("account should insert");
-    sqlx::query(
-        "INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)",
-    )
-    .bind(account_id)
-    .bind(USER)
-    .execute(&pool)
-    .await
-    .expect("account link should insert");
+    sqlx::query("INSERT INTO account_user_links (account_id, user_profile_id) VALUES ($1, $2)")
+        .bind(account_id)
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .expect("account link should insert");
     let actions = Arc::new(test_repo(pool.clone()));
     let action_id = actions
         .create_action(sample_action(user_owner(USER), "sponsored"), None)
@@ -900,18 +890,8 @@ async fn concurrent_reservations_at_ceiling_yield_one_hold(pool: PgPool) {
     let (action_id, terms_version) = sponsored(&actions, &repo, 100, "concurrent").await;
 
     let (first, second) = tokio::join!(
-        repo.reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            Uuid::now_v7(),
-            60,
-        )),
-        repo.reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            Uuid::now_v7(),
-            60,
-        ))
+        repo.reserve_hold(hold_request(action_id, terms_version, Uuid::now_v7(), 60,)),
+        repo.reserve_hold(hold_request(action_id, terms_version, Uuid::now_v7(), 60,))
     );
     let mut reserved = 0;
     let mut ceiling_reached = 0;
@@ -937,18 +917,8 @@ async fn concurrent_duplicate_invocation_returns_existing_without_double_hold(po
     let invocation_id = Uuid::now_v7();
 
     let (first, second) = tokio::join!(
-        repo.reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            invocation_id,
-            60,
-        )),
-        repo.reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            invocation_id,
-            60,
-        ))
+        repo.reserve_hold(hold_request(action_id, terms_version, invocation_id, 60,)),
+        repo.reserve_hold(hold_request(action_id, terms_version, invocation_id, 60,))
     );
     let mut holds = Vec::new();
     let mut reserved = 0;
@@ -982,34 +952,19 @@ async fn same_invocation_with_different_amount_is_rejected(pool: PgPool) {
     let invocation_id = Uuid::now_v7();
 
     let reserved = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            invocation_id,
-            60,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, invocation_id, 60))
         .await
         .expect("first reserve should succeed");
     let SponsorshipReserveOutcome::Reserved(first) = reserved else {
         panic!("first reserve should insert a hold");
     };
     let error = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            invocation_id,
-            70,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, invocation_id, 70))
         .await
         .expect_err("different amount must conflict");
     assert!(error.to_string().contains("different terms"));
     let replay = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            invocation_id,
-            60,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, invocation_id, 60))
         .await
         .expect("same request should replay");
     let SponsorshipReserveOutcome::Existing(second) = replay else {
@@ -1041,23 +996,13 @@ async fn ceiling_equality_is_accepted_and_overflow_rejected(pool: PgPool) {
     assert_eq!(ledger(&pool, action_id, terms_version).await, (40, 0));
 
     let outcome = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            Uuid::now_v7(),
-            60,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, Uuid::now_v7(), 60))
         .await
         .expect("ceiling equality reserve should not error");
     assert!(matches!(outcome, SponsorshipReserveOutcome::Reserved(_)));
 
     let over = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            Uuid::now_v7(),
-            1,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, Uuid::now_v7(), 1))
         .await
         .expect("overflow reserve should return outcome");
     assert!(matches!(over, SponsorshipReserveOutcome::CeilingReached));
@@ -1080,12 +1025,7 @@ async fn release_hold_only_releases_held_and_is_idempotent(pool: PgPool) {
 
     let invocation_id = Uuid::now_v7();
     let SponsorshipReserveOutcome::Reserved(hold) = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            invocation_id,
-            100,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, invocation_id, 100))
         .await
         .expect("reserve should succeed")
     else {
@@ -1188,12 +1128,7 @@ async fn expired_sweep_forfeits_each_hold_once_in_bounded_batches(pool: PgPool) 
 
     for _ in 0..2 {
         let outcome = repo
-            .reserve_hold(hold_request(
-                action_id,
-                terms_version,
-                Uuid::now_v7(),
-                100,
-            ))
+            .reserve_hold(hold_request(action_id, terms_version, Uuid::now_v7(), 100))
             .await
             .expect("reserve should succeed");
         assert!(matches!(outcome, SponsorshipReserveOutcome::Reserved(_)));
@@ -1250,12 +1185,7 @@ async fn late_usage_after_forfeit_settles_without_double_count(pool: PgPool) {
     let (action_id, terms_version) = sponsored(&actions, &repo, 1000, "late").await;
     let invocation_id = Uuid::now_v7();
     let SponsorshipReserveOutcome::Reserved(hold) = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            invocation_id,
-            100,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, invocation_id, 100))
         .await
         .expect("reserve should succeed")
     else {
@@ -1276,13 +1206,12 @@ async fn late_usage_after_forfeit_settles_without_double_count(pool: PgPool) {
 
     let usage_id = insert_hold_usage(&pool, USER, action_id, 0.00005, hold.id).await;
     assert_eq!(ledger(&pool, action_id, terms_version).await, (50, 0));
-    let (state, settled_usage): (String, Option<Uuid>) = sqlx::query_as(
-        "SELECT state, usage_id FROM scheduled_sponsorship_holds WHERE id = $1",
-    )
-    .bind(hold.id)
-    .fetch_one(&pool)
-    .await
-    .expect("hold should load");
+    let (state, settled_usage): (String, Option<Uuid>) =
+        sqlx::query_as("SELECT state, usage_id FROM scheduled_sponsorship_holds WHERE id = $1")
+            .bind(hold.id)
+            .fetch_one(&pool)
+            .await
+            .expect("hold should load");
     assert_eq!(state, "settled");
     assert_eq!(settled_usage, Some(usage_id));
     assert_eq!(
@@ -1302,12 +1231,7 @@ async fn actual_cost_or_reprice_above_hold_pauses_schedule_with_ceiling_reached(
     let (action_id, terms_version) = sponsored(&actions, &repo, 1000, "overage").await;
 
     let SponsorshipReserveOutcome::Reserved(hold) = repo
-        .reserve_hold(hold_request(
-            action_id,
-            terms_version,
-            Uuid::now_v7(),
-            100,
-        ))
+        .reserve_hold(hold_request(action_id, terms_version, Uuid::now_v7(), 100))
         .await
         .expect("reserve should succeed")
     else {
@@ -1332,8 +1256,7 @@ async fn actual_cost_or_reprice_above_hold_pauses_schedule_with_ceiling_reached(
     assert!(!enabled);
 
     // Reprice below the hold, then above it on a fresh consent.
-    let (second_action, second_terms) =
-        sponsored(&actions, &repo, 1000, "reprice").await;
+    let (second_action, second_terms) = sponsored(&actions, &repo, 1000, "reprice").await;
     let SponsorshipReserveOutcome::Reserved(second_hold) = repo
         .reserve_hold(hold_request(
             second_action,
@@ -1346,21 +1269,14 @@ async fn actual_cost_or_reprice_above_hold_pauses_schedule_with_ceiling_reached(
     else {
         panic!("reserve should insert a hold");
     };
-    let usage_id =
-        insert_hold_usage(&pool, USER, second_action, 0.00005, second_hold.id).await;
-    assert_eq!(
-        ledger(&pool, second_action, second_terms).await,
-        (50, 0)
-    );
+    let usage_id = insert_hold_usage(&pool, USER, second_action, 0.00005, second_hold.id).await;
+    assert_eq!(ledger(&pool, second_action, second_terms).await, (50, 0));
     sqlx::query("UPDATE ai_usage SET total = 0.0002 WHERE id = $1")
         .bind(usage_id)
         .execute(&pool)
         .await
         .expect("usage should reprice");
-    assert_eq!(
-        ledger(&pool, second_action, second_terms).await,
-        (200, 0)
-    );
+    assert_eq!(ledger(&pool, second_action, second_terms).await, (200, 0));
     let (status, reason, enabled): (String, Option<String>, bool) = sqlx::query_as(
         "SELECT c.status, c.pause_reason, a.enabled
          FROM scheduled_sponsorship_consents c

@@ -28,8 +28,8 @@ use crate::{
         },
         owner_directory::accept_invitation,
         owner_reporting::{
-            self, FunnelStageInput, SigninInput, STAGE_ACTIVATED, STAGE_PASSKEY_REGISTERED,
-            SIGNIN_ATTEMPT, SIGNIN_REFUSED, SIGNIN_SUCCESS,
+            self, FunnelStageInput, SIGNIN_ATTEMPT, SIGNIN_REFUSED, SIGNIN_SUCCESS,
+            STAGE_ACTIVATED, STAGE_PASSKEY_REGISTERED, SigninInput,
         },
         webauthn::{
             self, AssertionInput, CHALLENGE_TTL_SECONDS, ChallengeCeremony, RegistrationInput,
@@ -616,7 +616,10 @@ async fn activate_pending_registration(
     auth: &PasskeyRegistrationAuth,
 ) -> Result<(), Response> {
     if !matches!(auth, PasskeyRegistrationAuth::RegistrationSession { .. }) {
-        return Err(text(StatusCode::UNAUTHORIZED, "registration session required"));
+        return Err(text(
+            StatusCode::UNAUTHORIZED,
+            "registration session required",
+        ));
     }
     let database_error = |err| map_activation_error(ActivationError::Database(err));
     let user = sqlx::query!(
@@ -678,7 +681,9 @@ async fn activate_pending_registration(
     .execute(&mut *conn)
     .await
     .map_err(database_error)?;
-    accept_invitation(conn, account_id, email).await.map_err(database_error)
+    accept_invitation(conn, account_id, email)
+        .await
+        .map_err(database_error)
 }
 
 /// Verifies registration, stores the Passkey and completes any pending
@@ -727,7 +732,13 @@ pub(in crate::api) async fn register_passkey(
                 StatusCode::UNAUTHORIZED => "registration_session_expired",
                 _ => "upstream_unavailable",
             };
-            note_signin(&ctx.db, "passkey_register", SIGNIN_REFUSED, None, Some(reason));
+            note_signin(
+                &ctx.db,
+                "passkey_register",
+                SIGNIN_REFUSED,
+                None,
+                Some(reason),
+            );
             return Err(response);
         }
     };
@@ -970,7 +981,10 @@ pub(in crate::api) async fn assert_passkey(
                     None,
                     Some("registration_session_expired"),
                 );
-                return Err(text(StatusCode::UNAUTHORIZED, "registration session expired"));
+                return Err(text(
+                    StatusCode::UNAUTHORIZED,
+                    "registration session expired",
+                ));
             }
             Err(error) => return Err(map_webauthn_error(error)),
         };
@@ -1035,26 +1049,23 @@ pub(in crate::api) async fn assert_passkey(
 
     let cred_id_bytes =
         webauthn::decode_b64_bytes(&req.credential_id).map_err(map_webauthn_error)?;
-    let stored = match webauthn::find_active_credential_for_email_and_id(
-        &ctx.db,
-        &email,
-        &cred_id_bytes,
-    )
-    .await
-    {
-        Ok(Some(stored)) => stored,
-        Ok(None) => {
-            note_signin(
-                &ctx.db,
-                "passkey_assert",
-                SIGNIN_REFUSED,
-                None,
-                Some("credential_not_found"),
-            );
-            return Err(text(StatusCode::NOT_FOUND, "no passkey"));
-        }
-        Err(error) => return Err(map_webauthn_error(error)),
-    };
+    let stored =
+        match webauthn::find_active_credential_for_email_and_id(&ctx.db, &email, &cred_id_bytes)
+            .await
+        {
+            Ok(Some(stored)) => stored,
+            Ok(None) => {
+                note_signin(
+                    &ctx.db,
+                    "passkey_assert",
+                    SIGNIN_REFUSED,
+                    None,
+                    Some("credential_not_found"),
+                );
+                return Err(text(StatusCode::NOT_FOUND, "no passkey"));
+            }
+            Err(error) => return Err(map_webauthn_error(error)),
+        };
 
     let config = WebAuthnConfig::from_env();
     let verified = match webauthn::verify_assertion(
@@ -1141,39 +1152,88 @@ mod tests {
             "INSERT INTO owner_invitations(invitation_id,command_id,created_by,email,display_name,
                     plan_tier,ends_at,delivery_id,delivery_state,sent_at)
              VALUES ($1,$2,$3,$4,'Direct','premium',now()+interval '1 month',$2,'sent',now())",
-            Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7(), email,
-        ).execute(&mut *tx).await.unwrap();
-        sqlx::query!("INSERT INTO accounts(id,status) VALUES ($1,'pending')", account)
-            .execute(&mut *tx).await.unwrap();
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            email,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "INSERT INTO accounts(id,status) VALUES ($1,'pending')",
+            account
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
         sqlx::query!(
             "INSERT INTO rox_user(id,username,email,stripe_customer_id,signup_confirmed)
-             VALUES ($1,$2,$2,'cus_direct',false)", subject, email,
-        ).execute(&mut *tx).await.unwrap();
+             VALUES ($1,$2,$2,'cus_direct',false)",
+            subject,
+            email,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#, profile, email, subject,
-        ).execute(&mut *tx).await.unwrap();
+            r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+            profile,
+            email,
+            subject,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
         sqlx::query!(
             "INSERT INTO account_user_links(account_id,user_profile_id,rox_user_id,is_primary)
-             VALUES ($1,$2,$3,true)", account, profile, subject,
-        ).execute(&mut *tx).await.unwrap();
+             VALUES ($1,$2,$3,true)",
+            account,
+            profile,
+            subject,
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
 
-        let session = PasskeyRegistrationAuth::RegistrationSession { attempt_id: Uuid::now_v7() };
-        assert!(activate_pending_registration(&mut tx, account, email, &session).await.is_err());
+        let session = PasskeyRegistrationAuth::RegistrationSession {
+            attempt_id: Uuid::now_v7(),
+        };
+        assert!(
+            activate_pending_registration(&mut tx, account, email, &session)
+                .await
+                .is_err()
+        );
         sqlx::query!(
             "INSERT INTO webauthn_credentials(id,account_id,credential_id,public_key_cose,sign_count)
              VALUES ($1,$2,$3,$3,0)", Uuid::now_v7(), account, account.as_bytes().as_slice(),
         ).execute(&mut *tx).await.unwrap();
         let extra = PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id: None };
-        assert!(activate_pending_registration(&mut tx, account, email, &extra).await.is_err());
-        assert_eq!(sqlx::query_scalar!("SELECT status FROM accounts WHERE id=$1", account)
-            .fetch_one(&mut *tx).await.unwrap(), "pending");
-        activate_pending_registration(&mut tx, account, email, &session).await.unwrap();
+        assert!(
+            activate_pending_registration(&mut tx, account, email, &extra)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            sqlx::query_scalar!("SELECT status FROM accounts WHERE id=$1", account)
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap(),
+            "pending"
+        );
+        activate_pending_registration(&mut tx, account, email, &session)
+            .await
+            .unwrap();
         let row = sqlx::query!(
             r#"SELECT a.status, e.plan_tier AS "tier!", i.state
                FROM accounts a JOIN owner_invitations i ON i.account_id=a.id
                JOIN LATERAL owner_effective_entitlement(a.id, now()) e ON true
-               WHERE a.id=$1"#, account
-        ).fetch_one(&mut *tx).await.unwrap();
+               WHERE a.id=$1"#,
+            account
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
         assert_eq!(row.status, "active");
         assert_eq!(row.state, "accepted");
         assert_eq!(row.tier, "premium");

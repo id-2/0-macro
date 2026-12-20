@@ -8,8 +8,8 @@ use attachment::{
 };
 use entity_kind::{Entity, EntityType};
 use futures::future::join_all;
-use rox_user_id::user_id::RoxUserIdStr;
 use non_empty::NonEmpty;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use static_file_core::ports::StaticFileRepo;
 

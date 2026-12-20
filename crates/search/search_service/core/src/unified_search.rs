@@ -14,7 +14,6 @@ use item_filters::{
     CalendarEventFilters, CallFilters, ChannelFilters, ChatFilters, CrmCompanyFilters,
     DocumentFilters, EmailFilters, ProjectFilters, SearchOn,
 };
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use opensearch_types::OpenSearchEntityType;
 use opensearch_types::search::agent_sessions::{AgentSessionSearchArgs, AgentSessionSearchMode};
 use opensearch_types::search::calendar_events::OrganizerCalendars;
@@ -25,6 +24,7 @@ use opensearch_types::search::documents::{
 use opensearch_types::search::model::SearchHit;
 use opensearch_types::search::unified::UnifiedSearchArgs;
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_cursor_types::{SearchCursor, SearchCursorOption};
 use uuid::Uuid;
 

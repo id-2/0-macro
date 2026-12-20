@@ -5,9 +5,8 @@ use rootcause::Report;
 
 use super::models::{
     AuthorizedUserApiKey, BotActingUserClaims, BotAuthentication, BotScope, BotTokenAuthorization,
-    HarnessAuthentication, HarnessTokenAuthorization, InternalIdentityClaims,
-    RoxAuthorizationError, ResolvedApiKeyUser, ResolvedBotActingUser, ValidatedCredential,
-    ValidatedIdentity,
+    HarnessAuthentication, HarnessTokenAuthorization, InternalIdentityClaims, ResolvedApiKeyUser,
+    ResolvedBotActingUser, RoxAuthorizationError, ValidatedCredential, ValidatedIdentity,
 };
 use harness_id::HarnessId;
 use uuid::Uuid;
@@ -218,8 +217,7 @@ pub trait RoxAuthorizationService: Clone + Send + Sync + 'static {
         _bot_token: &str,
         _bot_scope: BotScope,
         _acting_user: Option<BotActingUserClaims>,
-    ) -> impl Future<Output = Result<BotAuthentication, Report<RoxAuthorizationError>>> + Send
-    {
+    ) -> impl Future<Output = Result<BotAuthentication, Report<RoxAuthorizationError>>> + Send {
         async { Err(Report::new(RoxAuthorizationError::InvalidCredentials)) }
     }
 

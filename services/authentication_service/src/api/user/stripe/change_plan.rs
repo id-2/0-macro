@@ -9,8 +9,7 @@ use {
     entity_access_core::models::EntityType, entity_access_core::ports::EntityAccessService,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 use {teams_core::model::SetTeamMemberPlanError, teams_core::team_repo::TeamService};
 

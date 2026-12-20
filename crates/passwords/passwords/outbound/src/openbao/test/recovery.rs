@@ -1,7 +1,7 @@
 use super::*;
 use crate::postgres::PgRepository;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use passwords_core::{ports::Repository, service::PasswordService};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},

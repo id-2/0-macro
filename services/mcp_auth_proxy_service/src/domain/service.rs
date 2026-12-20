@@ -23,8 +23,8 @@ use super::{
         TokenRequest, TokenResponse, UpstreamLogin, UpstreamTokens, UserConsent,
     },
     ports::{
-        ClientRegistrationStore, EmailCodeError, EmailCodeProvider, RoxApiTokenMinter,
-        OAuthProvider, RefreshTokenBindingStore, UpstreamGrantError,
+        ClientRegistrationStore, EmailCodeError, EmailCodeProvider, OAuthProvider,
+        RefreshTokenBindingStore, RoxApiTokenMinter, UpstreamGrantError,
     },
     redirect_uri::{RedirectTrust, RedirectUriPolicy},
     resource::{McpResource, McpResources},

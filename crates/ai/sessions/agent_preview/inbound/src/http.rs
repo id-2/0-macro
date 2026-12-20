@@ -50,8 +50,7 @@ pub fn router(service: PreviewService) -> Router {
         .fallback(any(handle))
         .with_state(service)
         .layer(
-            rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_secs(2))
-                .into_inner(),
+            rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_secs(2)).into_inner(),
         )
 }
 async fn handle(

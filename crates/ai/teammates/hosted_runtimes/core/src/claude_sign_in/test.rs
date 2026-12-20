@@ -25,9 +25,7 @@ fn signed_in_on_the_first() -> ClaudeSignIn {
         )),
         team_id: TEAM,
         computer_name: "Build box".to_owned(),
-        signed_in_by: Some(
-            RoxUserIdStr::try_from("macro|signer@example.com".to_owned()).unwrap(),
-        ),
+        signed_in_by: Some(RoxUserIdStr::try_from("macro|signer@example.com".to_owned()).unwrap()),
         signed_in_at: at(1, 12),
         expires_at: Some(at(20, 12)),
         last_notice: None,

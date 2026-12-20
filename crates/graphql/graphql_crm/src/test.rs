@@ -4,7 +4,6 @@ use async_graphql::{Context, EmptyMutation, EmptySubscription, ID, Object, Reque
 use chrono::Utc;
 use databases_types::position::key_between;
 use entity_access_core::models::AccessLevel;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use properties_types::{
     DataType,
     service::{
@@ -14,6 +13,7 @@ use properties_types::{
     },
     shared::property_owner::PropertyOwner,
 };
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use serde_json::json;
 use uuid::Uuid;
 use {

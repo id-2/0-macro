@@ -1,8 +1,8 @@
 //! Connection rows owned by the connector service.
 
+use rootcause::Report;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use sqlx::PgPool;
 
 #[cfg(test)]

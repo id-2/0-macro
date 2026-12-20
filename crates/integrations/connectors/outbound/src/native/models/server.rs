@@ -1,11 +1,11 @@
 use crate::native::persisting_credential_store::PersistingCredentialStore;
 use crate::native::ports::{McpConnector, McpServerHttp, McpServerStore};
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::{McpServer, client_info};
 use rmcp::service::{ClientInitializeError, ServiceExt};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::auth::{AuthClient, StoredCredentials};
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;

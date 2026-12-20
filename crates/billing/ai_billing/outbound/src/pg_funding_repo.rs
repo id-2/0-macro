@@ -557,8 +557,7 @@ async fn is_personal_successor(
     }
     // The row covering the successor's start must be the open team-paid
     // period it takes over from: no backdating into team history.
-    let Some(current) = read_period(conn, period.seat.as_ref(), period.period.start).await?
-    else {
+    let Some(current) = read_period(conn, period.seat.as_ref(), period.period.start).await? else {
         return Ok(false);
     };
     if current.payer.as_ref() == current.seat.as_ref()

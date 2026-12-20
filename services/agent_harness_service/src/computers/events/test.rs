@@ -108,10 +108,7 @@ async fn send(
         NoBotAuthorizer,
         NoUserApiKeyAuthorizer,
     );
-    let app = router(
-        events,
-        RoxAuthorizationState::new(Arc::new(authorization)),
-    );
+    let app = router(events, RoxAuthorizationState::new(Arc::new(authorization)));
     let mut request = Request::builder()
         .method(method)
         .uri(uri)

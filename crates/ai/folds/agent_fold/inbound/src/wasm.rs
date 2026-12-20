@@ -225,9 +225,7 @@ impl LogEntry {
             // A user id that will not parse is dropped rather than rejected:
             // it costs the prompt its attribution, and the placeholder row it
             // renders into carries a sender of its own anyway.
-            user_id: self
-                .user_id
-                .and_then(|id| RoxUserIdStr::try_from(id).ok()),
+            user_id: self.user_id.and_then(|id| RoxUserIdStr::try_from(id).ok()),
             content: self.message,
             logged_at: Some(cursor.created_at),
         }

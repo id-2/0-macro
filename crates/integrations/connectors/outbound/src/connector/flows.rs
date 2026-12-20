@@ -2,9 +2,9 @@
 //! for as long as the connector keeps an authorization request alive.
 
 use connector_client::Secret;
-use rox_user_id::user_id::RoxUserIdStr;
 use redis::AsyncCommands as _;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 

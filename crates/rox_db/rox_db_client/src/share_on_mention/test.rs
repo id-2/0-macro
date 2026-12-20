@@ -84,8 +84,7 @@ async fn shares_team_link_document_with_off_team_mentioned_user(
     .await?;
 
     // This user has no team_user row and is therefore outside the owner's team.
-    let off_team_mentioned =
-        RoxUserIdStr::try_from("macro|off-team@user.com".to_string()).unwrap();
+    let off_team_mentioned = RoxUserIdStr::try_from("macro|off-team@user.com".to_string()).unwrap();
 
     share_link_shared_document_with_mentioned_users(
         &pool,

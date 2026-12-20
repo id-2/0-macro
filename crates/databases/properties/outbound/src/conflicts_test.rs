@@ -6,7 +6,6 @@
 use super::definitions_test::{user_1, user_2};
 use super::properties_pg_repo::PropertiesPgRepo;
 use super::query_error::{DEFINITION_NAME_INDEXES, OPTION_VALUE_INDEXES};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_core::error::PropertiesErr;
 use properties_core::ports::{MockNotificationService, MockPermissionService};
 use properties_core::service::PropertiesService;
@@ -16,6 +15,7 @@ use properties_types::api::requests::{
     CreatePropertyScope, PropertyDataType, SelectStringOption, UpdatePropertyOptionRequest,
 };
 use properties_types::service::property_option::PropertyOptionValue;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 

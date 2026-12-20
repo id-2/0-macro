@@ -43,10 +43,7 @@ impl<S: Subscriber> Layer<S> for RecordedValues {
 
 /// Run the checks a project read makes, and the other user-scoped service
 /// entry points, including a refused agent session that logs a warning.
-async fn check_everything(
-    service: &EntityAccessServiceImpl<MockRepo>,
-    user_id: &RoxUserIdStr<'_>,
-) {
+async fn check_everything(service: &EntityAccessServiceImpl<MockRepo>, user_id: &RoxUserIdStr<'_>) {
     let _ = service
         .generate_entity_access_receipt::<ViewAccessLevel>(
             user_id,

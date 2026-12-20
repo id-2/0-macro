@@ -6,8 +6,8 @@ use contacts_core::{
     },
     ports::PeopleSearchRepository,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 impl PeopleSearchRepository for DbContactsRepository {
     #[tracing::instrument(

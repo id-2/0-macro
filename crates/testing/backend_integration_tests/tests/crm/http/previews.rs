@@ -12,10 +12,10 @@ use axum::{
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use harness_id::HarnessId;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -30,8 +30,7 @@ use {
     rox_authorization_core::models::RoxUserAuthentication,
     rox_authorization_core::models::ValidatedCredential,
     rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::HarnessAuthorizer,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::ports::HarnessAuthorizer, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::ports::NoBotAuthorizer,
     rox_authorization_core::ports::UserApiKeyAuthorizer,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,

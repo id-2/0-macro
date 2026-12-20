@@ -4,7 +4,7 @@
 use super::EmailServiceImpl;
 use super::draft::apply_reply_target;
 use crate::draft_reply::{
-    RoxDraftInsert, RoxDraftOrigin, RoxReplyDraft, ReplyAddress, ReplyDraftSaver,
+    ReplyAddress, ReplyDraftSaver, RoxDraftInsert, RoxDraftOrigin, RoxReplyDraft,
     SaveReplyDraftError, SavedReplyDraft,
 };
 use crate::events::EmailMacroEvent;

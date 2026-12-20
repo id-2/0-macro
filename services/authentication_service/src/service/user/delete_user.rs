@@ -2,14 +2,12 @@
 
 use std::collections::HashSet;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::service::account_lifecycle::{
-    ErasureReceipt, record_erasure_receipt,
-};
+use crate::service::account_lifecycle::{ErasureReceipt, record_erasure_receipt};
 
 /// Receipt outcome recorded into `account_erasure_receipt` when a service step erased its data.
 pub const ERASURE_OUTCOME_ERASED: &str = "erased";
@@ -197,9 +195,7 @@ pub async fn run_erasure_steps(
         ];
         for (service, is_blocker) in user_steps {
             let result = match service {
-                ERASURE_SERVICE_SCHEDULED_ACTIONS => {
-                    gateway.delete_scheduled_actions(user).await
-                }
+                ERASURE_SERVICE_SCHEDULED_ACTIONS => gateway.delete_scheduled_actions(user).await,
                 ERASURE_SERVICE_AGENT_SESSIONS => gateway.delete_agent_sessions(user).await,
                 ERASURE_SERVICE_AGENT_MAILBOX => gateway.delete_agent_mailbox(user).await,
                 ERASURE_SERVICE_TEAMS => gateway.leave_teams(user).await,
@@ -226,10 +222,7 @@ pub async fn run_erasure_steps(
                             outcome: ERASURE_OUTCOME_BLOCKED,
                             detail: Some(reason.clone()),
                         });
-                        return (
-                            outcomes,
-                            ErasureRunOutcome::Blocked { service, reason },
-                        );
+                        return (outcomes, ErasureRunOutcome::Blocked { service, reason });
                     }
                     tracing::error!(%user, service, reason = %reason, "erasure step failed");
                     outcomes.push(ErasureStepOutcome {
@@ -242,10 +235,7 @@ pub async fn run_erasure_steps(
             }
         }
     }
-    for service in [
-        ERASURE_SERVICE_BILLING_CUSTOMER,
-        ERASURE_SERVICE_ACCOUNT,
-    ] {
+    for service in [ERASURE_SERVICE_BILLING_CUSTOMER, ERASURE_SERVICE_ACCOUNT] {
         let result = if service == ERASURE_SERVICE_BILLING_CUSTOMER {
             gateway.delete_billing_customer(account).await
         } else {

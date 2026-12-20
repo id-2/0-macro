@@ -6,8 +6,8 @@ use ai_billing_core::admission::{AdmissionFuture, AiAdmissionService};
 use ai_usage_core::AiFeature;
 use bot_id::ROX_AI_BOT_ID;
 use entity_access_core::models::{BotReceiptScope, Entity, EntityPermission};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 
 const DOCUMENT: &str = "019fd3b9-3c6c-7c05-89c2-a27f0121813b";

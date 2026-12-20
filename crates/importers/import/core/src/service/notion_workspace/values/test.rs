@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use chrono::{TimeZone, Utc};
-use import_notion_core::rox_cells::Person;
 use import_notion_core::model::{NotionId, NotionParent};
+use import_notion_core::rox_cells::Person;
 
 use super::*;
 

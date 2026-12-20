@@ -220,10 +220,7 @@ impl Reader {
 
 #[async_trait]
 impl DriveConnections for Reader {
-    async fn connected(
-        &self,
-        _: &RoxUserIdStr<'static>,
-    ) -> std::result::Result<bool, DriveError> {
+    async fn connected(&self, _: &RoxUserIdStr<'static>) -> std::result::Result<bool, DriveError> {
         Ok(self.connected)
     }
     async fn inventory(
@@ -719,11 +716,7 @@ impl DriveImportWriter for Macro {
         );
         Ok(self.reachable(folder))
     }
-    async fn folder_exists(
-        &self,
-        _: &RoxUserIdStr<'static>,
-        folder: Uuid,
-    ) -> anyhow::Result<bool> {
+    async fn folder_exists(&self, _: &RoxUserIdStr<'static>, folder: Uuid) -> anyhow::Result<bool> {
         Ok(self
             .folders
             .lock()

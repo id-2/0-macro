@@ -12,8 +12,7 @@ use shared_types::response::ErrorResponse;
 use shared_types::user::ProfilePictures;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Default, Debug, serde::Serialize, serde::Deserialize, ToSchema)]

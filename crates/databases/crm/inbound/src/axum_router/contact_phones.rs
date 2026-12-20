@@ -8,8 +8,8 @@ use axum::{
 };
 use crm_core::service::CrmService;
 use entity_access_core::{models::ViewAccessLevel, ports::EntityAccessService};
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;

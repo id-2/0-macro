@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM extension_leases\n               WHERE id IN (\n                   SELECT id FROM extension_leases WHERE terminal_at < $1 ORDER BY terminal_at LIMIT $2\n               )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "17abac59e514aa2381f00cf2454f85ed83f7253558c6373fdcb102a11ebdbdf2"
+}

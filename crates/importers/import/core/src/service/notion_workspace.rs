@@ -16,12 +16,12 @@ use std::time::{Duration, Instant};
 use agent_session_core::model::AgentSessionId;
 use futures::{FutureExt, StreamExt, stream};
 use import_notion_core::inventory::{all_users, inventory};
-use import_notion_core::rox_cells::{PeopleMap, Person};
 use import_notion_core::model::{
     ImportScope, NotionDataSource, NotionId, NotionPage, NotionUser, PageMarkdown, Paged, RowsPage,
     SearchHit, SearchObject,
 };
 use import_notion_core::ports::{NotionApi, NotionConnections, NotionError};
+use import_notion_core::rox_cells::{PeopleMap, Person};
 use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument;
 use uuid::Uuid;

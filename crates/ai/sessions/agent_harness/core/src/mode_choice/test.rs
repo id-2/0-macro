@@ -13,11 +13,7 @@ fn owner() -> RoxUserIdStr<'static> {
 struct Admission(Result<(), AiAdmissionError>);
 
 impl AiAdmissionService for Admission {
-    fn admit<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         assert_eq!(user, &owner());
         assert_eq!(feature, AiFeature::AgentModeChoice);
         Box::pin(async { self.0 })

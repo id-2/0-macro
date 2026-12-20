@@ -12,8 +12,8 @@ use crate::{Report, Stack, User};
 use ai_toolset::{RequestContext, ToolSet};
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::*;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::Value;
 use std::sync::Arc;
 use {

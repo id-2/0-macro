@@ -9,9 +9,9 @@ use entity_access_core::models::{
     EditAccessLevel, EntityAccessAuth, EntityAccessReceipt, EntityType, RequiredPermission,
     ViewAccessLevel,
 };
+use messages_core::models::MessageParent;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use messages_core::models::MessageParent;
 
 use super::error::{AgentSessionError, Result};
 use super::model::AgentSessionId;

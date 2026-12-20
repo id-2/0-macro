@@ -2,8 +2,8 @@ use std::num::NonZeroU32;
 
 use async_graphql::{Context, Enum, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{Base64Str, CursorVal, CursorWithVal, Sortable};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

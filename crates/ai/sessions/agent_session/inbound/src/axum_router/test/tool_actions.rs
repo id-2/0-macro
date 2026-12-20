@@ -435,8 +435,8 @@ mod property_history {
     use agent_session_core::activity::{AgentActivityCursor, read};
     use chrono::{DateTime, Utc};
     use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
-    use rox_user_id::user_id::RoxUserIdStr;
     use model_owner::Owner;
+    use rox_user_id::user_id::RoxUserIdStr;
     use std::num::NonZeroU32;
     use uuid::Uuid;
 

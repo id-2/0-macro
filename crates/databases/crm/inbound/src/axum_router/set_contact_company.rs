@@ -10,8 +10,8 @@ use axum::{
 };
 use crm_core::model::CrmError;
 use crm_core::service::CrmService;
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -45,12 +45,7 @@ pub struct SetContactCompanyRequest {
     ),
 )]
 #[tracing::instrument(skip_all, err, fields(%contact_id))]
-pub async fn handler<
-    C: CrmService,
-    St,
-    Eas: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn handler<C: CrmService, St, Eas: EntityAccessService, Auth: RoxAuthorizationService>(
     access: CrmContactAccessLevelExtractor<EditAccessLevel, Eas, Auth>,
     State(state): State<CrmRouterState<C, St, Eas, Auth>>,
     Path(contact_id): Path<Uuid>,

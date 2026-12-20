@@ -1,8 +1,8 @@
 use agent_tools::ToolServiceContext;
 use async_trait::async_trait;
 use attachment::image::ImageData;
-use rox_user_id::user_id::RoxUserIdStr;
 use rmcp::model::{CallToolResult, ContentBlock};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::net::IpAddr;
 use std::sync::OnceLock;
 use url::Url;
