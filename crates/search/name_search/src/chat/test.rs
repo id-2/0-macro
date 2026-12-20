@@ -159,10 +159,7 @@ async fn test_search_chat_names_normal_mode_owned_chats(
         response.items[0].entity_id.to_string(),
         "66666666-6666-6666-6666-666666666666"
     );
-    assert_eq!(
-        response.items[0].name,
-        "IMPORTANT <rox_em>PROJECT</rox_em>"
-    );
+    assert_eq!(response.items[0].name, "IMPORTANT <rox_em>PROJECT</rox_em>");
 
     assert_eq!(
         response.items[1].entity_id.to_string(),
@@ -485,19 +482,13 @@ async fn test_search_chat_names_partial_match(pool: Pool<Postgres>) -> anyhow::R
         response.items[0].entity_id.to_string(),
         "44444444-4444-4444-4444-444444444444"
     );
-    assert_eq!(
-        response.items[0].name,
-        "Client <rox_em>Meet</rox_em>ing"
-    );
+    assert_eq!(response.items[0].name, "Client <rox_em>Meet</rox_em>ing");
 
     assert_eq!(
         response.items[1].entity_id.to_string(),
         "33333333-3333-3333-3333-333333333333"
     );
-    assert_eq!(
-        response.items[1].name,
-        "Team <rox_em>Meet</rox_em>ing Chat"
-    );
+    assert_eq!(response.items[1].name, "Team <rox_em>Meet</rox_em>ing Chat");
 
     Ok(())
 }

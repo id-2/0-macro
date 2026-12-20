@@ -17,9 +17,7 @@ use super::ics::{
 };
 use super::join_requests::{CalendarJoinRequest, CalendarJoinRequestStatus};
 use super::labels::{EventCopy, EventLabels};
-use super::meeting_links::{
-    RoxCallEventError, MeetingLink, MeetingLinkError, MeetingLinkRequest,
-};
+use super::meeting_links::{MeetingLink, MeetingLinkError, MeetingLinkRequest, RoxCallEventError};
 use super::models::{
     ActorInboxes, AlignedGuestCopy, AppliedGoogleGrant, AttendeeResponseStatus, CalendarAttendee,
     CalendarAttendeeInput, CalendarBackfillClaim, CalendarBackfillFailureDisposition,

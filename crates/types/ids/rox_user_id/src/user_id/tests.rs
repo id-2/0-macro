@@ -39,8 +39,8 @@ fn it_should_fail() {
 
 #[test]
 fn email_works() {
-    let id = RoxUserId::parse_from_str("macro|###hello###+weird@something-strange.world.tour")
-        .unwrap();
+    let id =
+        RoxUserId::parse_from_str("macro|###hello###+weird@something-strange.world.tour").unwrap();
 
     dbg!(&id);
 
@@ -52,8 +52,8 @@ fn email_works() {
 
 #[test]
 fn domain_part_works() {
-    let id = RoxUserId::parse_from_str("macro|###hello###+weird@something-strange.world.tour")
-        .unwrap();
+    let id =
+        RoxUserId::parse_from_str("macro|###hello###+weird@something-strange.world.tour").unwrap();
 
     dbg!(&id);
 
@@ -65,8 +65,8 @@ fn domain_part_works() {
 
 #[test]
 fn local_part_works() {
-    let id = RoxUserId::parse_from_str("macro|###hello###+weird@something-strange.world.tour")
-        .unwrap();
+    let id =
+        RoxUserId::parse_from_str("macro|###hello###+weird@something-strange.world.tour").unwrap();
 
     dbg!(&id);
 
@@ -88,8 +88,8 @@ fn incomplete_input_does_not_panic() {
 
 #[test]
 fn casing_ignored_for_email() {
-    let id = RoxUserId::parse_from_str("macro|###hello###+WEIRD@something-strange.world.tour")
-        .unwrap();
+    let id =
+        RoxUserId::parse_from_str("macro|###hello###+WEIRD@something-strange.world.tour").unwrap();
 
     assert_eq!(id.email_part().local_part(), "###hello###+WEIRD");
 }

@@ -120,12 +120,11 @@ fn invalid_bot_claims_rejection() -> RoxAuthorizationRejection {
     status_rejection(StatusCode::BAD_REQUEST, "invalid bot claims")
 }
 
-fn bot_authorization_rejection(
-    error: Report<RoxAuthorizationError>,
-) -> RoxAuthorizationRejection {
+fn bot_authorization_rejection(error: Report<RoxAuthorizationError>) -> RoxAuthorizationRejection {
     let rejection = match error.current_context() {
-        RoxAuthorizationError::CredentialsExpired
-        | RoxAuthorizationError::InvalidCredentials => rejection("unauthorized"),
+        RoxAuthorizationError::CredentialsExpired | RoxAuthorizationError::InvalidCredentials => {
+            rejection("unauthorized")
+        }
         RoxAuthorizationError::ActingUserNotAuthorized
         | RoxAuthorizationError::BotScopeNotAuthorized => {
             status_rejection(StatusCode::FORBIDDEN, "forbidden")

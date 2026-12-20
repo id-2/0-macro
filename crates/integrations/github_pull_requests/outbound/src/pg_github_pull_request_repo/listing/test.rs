@@ -12,8 +12,8 @@ use item_filters::ast::{
         GithubPullRequestLiteral, GithubPullRequestReviewStatus, GithubPullRequestState,
     },
 };
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use pagination_types::{Cursor, CursorVal, Query, SimpleSortMethod};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -679,8 +679,7 @@ async fn list_includes_me_matches_the_typed_participants(pool: PgPool) {
     insert_github_link(&pool, rox_id, "42").await;
 
     let involved =
-        insert_pr_with_participants(&pool, &repo, "involved-pr", rox_id, Some(&["7", "42"]))
-            .await;
+        insert_pr_with_participants(&pool, &repo, "involved-pr", rox_id, Some(&["7", "42"])).await;
     insert_pr_with_participants(&pool, &repo, "other-pr", rox_id, Some(&["7"])).await;
     insert_pr_with_participants(&pool, &repo, "legacy-pr", rox_id, None).await;
 
@@ -720,8 +719,7 @@ async fn list_includes_me_matches_every_linked_github_identity(pool: PgPool) {
     .await
     .expect("second github link should be inserted");
 
-    let first =
-        insert_pr_with_participants(&pool, &repo, "first-pr", rox_id, Some(&["42"])).await;
+    let first = insert_pr_with_participants(&pool, &repo, "first-pr", rox_id, Some(&["42"])).await;
     let second =
         insert_pr_with_participants(&pool, &repo, "second-pr", rox_id, Some(&["99"])).await;
     insert_pr_with_participants(&pool, &repo, "unrelated-pr", rox_id, Some(&["7"])).await;
@@ -891,14 +889,8 @@ async fn list_notification_done_filters_by_done_state(pool: PgPool) {
     )
     .await;
     // No notification at all: matches neither done=true nor done=false.
-    insert_foreign_entity_for_source(
-        &repo,
-        "no-notif-pr",
-        "github_pull_request",
-        rox_id,
-        "user",
-    )
-    .await;
+    insert_foreign_entity_for_source(&repo, "no-notif-pr", "github_pull_request", rox_id, "user")
+        .await;
 
     insert_foreign_entity_notification(&pool, done.id, rox_id, true, false).await;
     insert_foreign_entity_notification(&pool, not_done.id, rox_id, false, false).await;
@@ -945,14 +937,9 @@ async fn list_notification_seen_filters_by_seen_state(pool: PgPool) {
     let seen =
         insert_foreign_entity_for_source(&repo, "seen-pr", "github_pull_request", rox_id, "user")
             .await;
-    let unseen = insert_foreign_entity_for_source(
-        &repo,
-        "unseen-pr",
-        "github_pull_request",
-        rox_id,
-        "user",
-    )
-    .await;
+    let unseen =
+        insert_foreign_entity_for_source(&repo, "unseen-pr", "github_pull_request", rox_id, "user")
+            .await;
 
     insert_foreign_entity_notification(&pool, seen.id, rox_id, false, true).await;
     insert_foreign_entity_notification(&pool, unseen.id, rox_id, false, false).await;
@@ -996,14 +983,9 @@ async fn list_notification_done_composes_with_source(pool: PgPool) {
     let listing = PgGithubPullRequestRepo::new(pool.clone());
     let rox_id = "macro|user@example.com";
 
-    let github = insert_foreign_entity_for_source(
-        &repo,
-        "github-pr",
-        "github_pull_request",
-        rox_id,
-        "user",
-    )
-    .await;
+    let github =
+        insert_foreign_entity_for_source(&repo, "github-pr", "github_pull_request", rox_id, "user")
+            .await;
     let linear =
         insert_foreign_entity_for_source(&repo, "linear-issue", "linear_issue", rox_id, "user")
             .await;
@@ -1042,14 +1024,9 @@ async fn list_notification_done_scopes_to_requesting_user(pool: PgPool) {
     let rox_id = "macro|user@example.com";
     let other_id = "macro|other@example.com";
 
-    let entity = insert_foreign_entity_for_source(
-        &repo,
-        "shared-pr",
-        "github_pull_request",
-        rox_id,
-        "user",
-    )
-    .await;
+    let entity =
+        insert_foreign_entity_for_source(&repo, "shared-pr", "github_pull_request", rox_id, "user")
+            .await;
     // The done notification belongs to a different user.
     insert_foreign_entity_notification(&pool, entity.id, other_id, true, false).await;
 
@@ -1160,14 +1137,9 @@ async fn list_excludes_other_foreign_entity_sources(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
     let rox_id = "macro|user@example.com";
-    let pull_request = insert_foreign_entity_for_source(
-        &repo,
-        "github-pr",
-        "github_pull_request",
-        rox_id,
-        "user",
-    )
-    .await;
+    let pull_request =
+        insert_foreign_entity_for_source(&repo, "github-pr", "github_pull_request", rox_id, "user")
+            .await;
     insert_foreign_entity_for_source(&repo, "linear-issue", "linear_issue", rox_id, "user").await;
 
     let entities = listing

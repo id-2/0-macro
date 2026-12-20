@@ -46,6 +46,7 @@ use event_stream_core::models::{
 use event_stream_core::ports::CredentialCheck;
 use event_stream_core::stream::{EventStreamService, OpenStream, StreamError};
 use futures::{Stream, StreamExt as _};
+use model_error_response::ErrorResponse;
 use rox_authorization_core::models::CredentialOrigin;
 use rox_authorization_core::models::RoxAuthorization;
 use rox_authorization_core::ports::RoxAuthorizationService;
@@ -53,7 +54,6 @@ use rox_authorization_inbound::ActingUser;
 use rox_authorization_inbound::RoxAuthorizationExtractor;
 use rox_authorization_inbound::RoxAuthorizationState;
 use rox_authorization_inbound::USER_API_KEY_HEADER;
-use model_error_response::ErrorResponse;
 use sha2::{Digest as _, Sha256};
 use std::convert::Infallible;
 use std::future::Future;

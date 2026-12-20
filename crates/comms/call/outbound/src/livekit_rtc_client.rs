@@ -22,9 +22,9 @@ use livekit_protocol::{
     EncodedFileOutput, EncodedFileType, ParticipantInfo, S3Upload, TrackSource, VideoCodec,
     encoded_file_output, participant_info,
 };
+use notification_core::models::apple::VoipPushPayload;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use notification_core::models::apple::VoipPushPayload;
 
 use call_core::meetings::GuestId;
 use call_core::models::{
@@ -669,8 +669,8 @@ impl CallRtcClient for LivekitRtcClient {
             event: event.event,
             id: event.id,
             room_name: event.room.map(|r| r.name),
-            participant_identity: event.participant.and_then(|p| {
-                match RoxUserIdStr::parse_from_str(&p.identity) {
+            participant_identity: event.participant.and_then(
+                |p| match RoxUserIdStr::parse_from_str(&p.identity) {
                     Ok(id) => Some(id.into_owned()),
                     Err(_) => {
                         tracing::debug!(
@@ -679,8 +679,8 @@ impl CallRtcClient for LivekitRtcClient {
                         );
                         None
                     }
-                }
-            }),
+                },
+            ),
             bot_identity,
             egress_id,
             file_url,

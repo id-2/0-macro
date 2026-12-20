@@ -2,9 +2,9 @@
 //! links they own and those delegated to them.
 
 use email_core::ports::EmailRepo;
+use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use rootcause::Report;
 
 use scheduled_action_core::ports::{OwnerInboxes, OwnerInboxesError};
 

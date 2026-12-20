@@ -30,9 +30,7 @@ impl<Repo: AgentSessionRepo, Access> RoxAuthority<Repo, Access> {
     }
 }
 #[async_trait]
-impl<Repo: AgentSessionRepo, Access: EntityAccessService> Authority
-    for RoxAuthority<Repo, Access>
-{
+impl<Repo: AgentSessionRepo, Access: EntityAccessService> Authority for RoxAuthority<Repo, Access> {
     async fn agent(&self, token: &str) -> Result<AgentIdentity, PreviewError> {
         let token = SessionToken::new(token);
         let session =

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_audit\n               (id, occurred_at, operation_id, actor_id, profile_id, action, decision, result_code, detail)\n               VALUES ($1, $2, $3, $4, $5, 'consent', 'deny', $6, jsonb_build_object('consent_check', $7::bigint))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "37630114b9a1dccc24897af558be01311d5cb26a2616bd4db755098b4e48fd3b"
+}

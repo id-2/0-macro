@@ -1,10 +1,10 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use rate_limit_core::models::RateLimitCheckResult;
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     rate_limit_core::RateBudgetPort, rate_limit_core::RateLimitConfig,
     rate_limit_core::RateLimitExceeded, rate_limit_core::RateLimitKey,
@@ -118,10 +118,7 @@ async fn takes_nothing_when_the_whole_send_does_not_fit() {
 #[tokio::test]
 async fn caps_what_one_person_receives_from_every_sender_together() {
     let allowance = HourlyAllowance(CountingBudget::default());
-    let (recipient, other) = (
-        user("macro|recipient@rox.one"),
-        user("macro|other@rox.one"),
-    );
+    let (recipient, other) = (user("macro|recipient@rox.one"), user("macro|other@rox.one"));
 
     for _ in 0..RECEIVES_PER_WINDOW {
         assert!(allowance.take_received(&recipient).await.unwrap());

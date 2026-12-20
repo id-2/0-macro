@@ -6,8 +6,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::Response;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(serde::Deserialize)]

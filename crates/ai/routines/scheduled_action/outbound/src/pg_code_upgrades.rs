@@ -1,8 +1,8 @@
 //! How routines' code was brought to new SDKs, in `scheduled_action_code_upgrade`.
 
 use anyhow::{Context, Result};
-use rox_uuid::Uuid;
 use routine_program::SdkFingerprint;
+use rox_uuid::Uuid;
 use serde_json::Value;
 use sqlx::PgPool;
 

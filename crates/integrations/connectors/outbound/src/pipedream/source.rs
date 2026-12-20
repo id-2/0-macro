@@ -15,10 +15,10 @@ use connectors_core::models::{
 use connectors_core::ports::{
     ApiConnection, GrantState, McpConnection, Source, SourceConnection, SourceKind, SourceRefusal,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::McpServer;
 use rootcause::Report;
 use rootcause::compat::IntoRootcause;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use url::Url;
 
@@ -70,11 +70,7 @@ pub(crate) trait PipedreamVendor: RevokeGrant {
 
 #[async_trait::async_trait]
 impl RevokeGrant for PipedreamClient {
-    async fn revoke(
-        &self,
-        _user: &RoxUserIdStr<'static>,
-        account_id: &str,
-    ) -> Result<(), Report> {
+    async fn revoke(&self, _user: &RoxUserIdStr<'static>, account_id: &str) -> Result<(), Report> {
         self.delete_account(account_id).await.into_rootcause()
     }
 }
@@ -373,22 +369,14 @@ impl Source<McpServer> for PipedreamSource {
     /// rows. Revoking is best effort and safe to repeat, so a failure there
     /// never strands the row.
     #[tracing::instrument(skip(self, user), fields(key = %key), err)]
-    async fn remove(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn remove(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         self.remove_revoking(user, key, Revocation::BestEffort)
             .await
     }
 
     /// As `remove`, but a failed revocation keeps the rows and fails.
     #[tracing::instrument(skip(self, user), fields(key = %key), err)]
-    async fn close(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn close(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         self.remove_revoking(user, key, Revocation::Required).await
     }
 }

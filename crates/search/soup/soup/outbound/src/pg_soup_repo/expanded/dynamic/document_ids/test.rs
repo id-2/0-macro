@@ -11,9 +11,9 @@ use item_filters::ast::{
     EntityFilterAst, calendar_event::CalendarEventLiteral, chat::ChatLiteral,
     document::DocumentLiteral, project::ProjectLiteral,
 };
+use pagination_types::{CursorWithValAndFilter, Identify, Query, SimpleSortMethod, SortOn};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use pagination_types::{CursorWithValAndFilter, Identify, Query, SimpleSortMethod, SortOn};
 use soup_core::models::{DynamicSort, SoupSortDirection, grouping::ItemGroupingInfo};
 use soup_types::item::SoupItem;
 use sqlx::PgPool;
@@ -295,9 +295,7 @@ fn ids(items: &[SoupItem<()>]) -> Vec<Uuid> {
 }
 
 #[sqlx::test(
-    fixtures(
-        "../../../../../../../../../rox_db/rox_db_client/fixtures/mixed_items_expanded.sql"
-    ),
+    fixtures("../../../../../../../../../rox_db/rox_db_client/fixtures/mixed_items_expanded.sql"),
     migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn flat_pages_match_bound_id_sets(pool: PgPool) -> anyhow::Result<()> {
@@ -369,9 +367,7 @@ async fn flat_pages_match_bound_id_sets(pool: PgPool) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    fixtures(
-        "../../../../../../../../../rox_db/rox_db_client/fixtures/mixed_items_expanded.sql"
-    ),
+    fixtures("../../../../../../../../../rox_db/rox_db_client/fixtures/mixed_items_expanded.sql"),
     migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn flat_continuations_keep_bound_id_sets(pool: PgPool) -> anyhow::Result<()> {

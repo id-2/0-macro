@@ -16,8 +16,8 @@ use bots_core::{
     },
     ports::{BotError, BotService},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -31,11 +31,10 @@ use {
     rox_authorization_core::models::CredentialAttribution,
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AccountHolderOrInternal,
-    rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::BotOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal, rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::AccountHolderOrInternal, rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_inbound::BotOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::is_program_run,
 };
 
 /// State for the bots router.

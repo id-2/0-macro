@@ -19,9 +19,9 @@ where
 
 use crate::sql_types::{AccessLevel, LinkShare};
 use anyhow::Context;
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use permissions_types::share_permission::TeamLinkShareDefault;
 use permissions_types::share_permission::access_level::AccessLevel as DomainAccessLevel;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::{Executor, PgPool, Postgres};
 
 #[cfg(test)]

@@ -19,8 +19,8 @@ use {
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
 };
 
 use super::{ExtractorError, RequiredPermission, bot::generate_bot_entity_access_receipt};
@@ -92,8 +92,9 @@ where
         }
 
         let rox_user_id = match authorization.authorization.as_ref() {
-            Some(RoxAuthorization::User(user))
-            | Some(RoxAuthorization::Internal(Some(user))) => Some(user.rox_user_id.clone()),
+            Some(RoxAuthorization::User(user)) | Some(RoxAuthorization::Internal(Some(user))) => {
+                Some(user.rox_user_id.clone())
+            }
             Some(RoxAuthorization::Bot(_))
             | Some(RoxAuthorization::Harness(_))
             | Some(RoxAuthorization::Internal(None))
@@ -152,8 +153,7 @@ where
         }
 
         let entity_access_receipt =
-            get_project_access_receipt(service.as_ref(), rox_user_id, &project_context.id)
-                .await?;
+            get_project_access_receipt(service.as_ref(), rox_user_id, &project_context.id).await?;
 
         Ok(Self {
             entity_access_receipt,

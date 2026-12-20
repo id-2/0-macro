@@ -3,15 +3,18 @@
  * `AppProviders`. Imports no package code: the generated table holds only
  * `import()` loaders, the manifest table only data.
  */
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import { paneRoute } from '@app/routes/app-route';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
 import {
+  isWorkingTurn,
   sessionTurn,
   subscribeSessionTurns,
 } from '@core/agent-session/session-turn';
 import { toast } from '@core/component/Toast/Toast';
+import { enableExtensionSurfacesV2 } from '@core/constant/featureFlags';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -21,10 +24,22 @@ import {
   subscribeAgentSessionRenamed,
   subscribeAgentSessionUpdated,
 } from '@queries/agent-session/session-metadata-sync';
-import { EXTENSIONS_CSRF_HEADER } from '@queries/extensions/client';
-import { useExtensionEffectiveSetQuery } from '@queries/extensions/effective-set';
+import {
+  EXTENSIONS_CSRF_HEADER,
+  extensionsClient,
+} from '@queries/extensions/client';
+import {
+  safeModeOf,
+  useExtensionEffectiveSetQuery,
+} from '@queries/extensions/effective-set';
+import { invalidateExtensionState } from '@queries/extensions/queries';
 import { Telemetry } from '@rox-one/observability';
-import { onCleanup, type ParentProps } from 'solid-js';
+import {
+  type Accessor,
+  createSignal,
+  onCleanup,
+  type ParentProps,
+} from 'solid-js';
 import type {
   EffectiveSetState,
   ExtensionEnablementSource,
@@ -45,16 +60,99 @@ import type {
 } from './primitives/broker';
 import { createExtensionHost, type ExtensionHost } from './primitives/host';
 import { HostCallError } from './primitives/host-call-error';
+import {
+  type BootReport,
+  dropMarks,
+  forgetCutLoads,
+  readBoot,
+  tabSafeMode,
+  withLoadMarks,
+} from './primitives/load-marks';
+import { AdditiveSlot } from './views/extension-slot';
+import { SafeModeBanner } from './views/safe-mode-banner';
 
-/** The management API's effective set as the host's enablement source. Never suspends the app. */
-function useEnablementSource(): ExtensionEnablementSource {
+const DEVICE_ID_KEY = 'rox.extensions.device-id';
+
+/** A random id of this browser profile, so a safe mode record names the device that reported it. */
+function deviceId(): string | undefined {
+  try {
+    const held = localStorage.getItem(DEVICE_ID_KEY);
+    if (held) return held;
+    const fresh = crypto.randomUUID();
+    localStorage.setItem(DEVICE_ID_KEY, fresh);
+    return fresh;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The management API's effective set as the host's enablement source. Never
+ * suspends the app.
+ *
+ * Safe mode: after 3 starts in a row cut while a package chunk loaded, the
+ * source stays `pending` (no chunk loads) until the server holds a
+ * `crash_loop` record, then follows the empty set the server returns. With
+ * `?safe=1` the tab applies an empty set and writes nothing to the server.
+ */
+function useEnablementSource(options: {
+  boot: BootReport;
+  tabSafe: Accessor<boolean>;
+  fallBackToTab: () => void;
+}) {
   const query = useExtensionEffectiveSetQuery();
-  return {
+  const workingSessions = new Set<string>();
+  onCleanup(
+    subscribeSessionTurns((sessionId) => {
+      const turn = sessionTurn(sessionId);
+      if (isWorkingTurn(turn)) {
+        workingSessions.add(sessionId);
+      } else if (workingSessions.delete(sessionId)) {
+        fireAndForget(
+          invalidateExtensionState({ broadcast: false }),
+          'extension-host'
+        );
+      }
+    })
+  );
+  const [entering, setEntering] = createSignal(
+    options.boot.crashLoop && !options.tabSafe()
+  );
+  if (entering()) {
+    const enterCrashLoopSafeMode = async () => {
+      const result = await extensionsClient.enterSafeMode({
+        reason: 'crash_loop',
+        deviceId: deviceId(),
+        suspects: options.boot.suspects,
+      });
+      // Without a server record the tab still keeps packages off.
+      if (result.isOk()) forgetCutLoads(localStorage);
+      else options.fallBackToTab();
+      await query.refetch();
+      setEntering(false);
+    };
+    fireAndForget(enterCrashLoopSafeMode(), 'extension-host');
+  }
+  const source: ExtensionEnablementSource = {
     effectiveSet: (): EffectiveSetState => {
-      if (query.isSuccess) return { status: 'ready', set: query.data };
+      if (entering()) return { status: 'pending' };
+      if (query.isSuccess) {
+        if (options.tabSafe()) {
+          return {
+            status: 'ready',
+            set: { ...query.data, packages: [], slotHolders: {} },
+          };
+        }
+        return { status: 'ready', set: query.data };
+      }
       if (query.isError) return { status: 'error' };
       return { status: 'pending' };
     },
+  };
+  return {
+    source,
+    record: () => (query.isSuccess ? safeModeOf(query.data) : undefined),
+    refetch: () => query.refetch(),
   };
 }
 
@@ -277,9 +375,28 @@ export function ExtensionHostProvider(
     packagePolicy?: PackagePolicy;
   }>
 ) {
+  const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
+  // Read before any chunk loads: marks that survived the last start are cut loads.
+  const boot = readBoot(localStorage);
+  const [tabSafe, setTabSafe] = createSignal(
+    tabSafeMode(window.location.search)
+  );
+  const enablement = useEnablementSource({
+    boot,
+    tabSafe,
+    fallBackToTab: () => setTabSafe(true),
+  });
+  // Closing the tab or reloading for a new app version is not a cut load.
+  const drop = () => dropMarks(localStorage);
+  window.addEventListener('pagehide', drop);
+  window.addEventListener('vite:preloadError', drop);
+  onCleanup(() => {
+    window.removeEventListener('pagehide', drop);
+    window.removeEventListener('vite:preloadError', drop);
+  });
   const host = createExtensionHost({
-    enablement: useEnablementSource(),
-    entries: EXTENSION_ENTRIES,
+    enablement: enablement.source,
+    entries: withLoadMarks(EXTENSION_ENTRIES, localStorage),
     manifests: EXTENSION_MANIFESTS,
     platform: getPlatform(),
     commands: HOTKEY_COMMAND_SINK,
@@ -296,11 +413,29 @@ export function ExtensionHostProvider(
       toast.alert(text);
     },
     reportError: (error, tags) => Telemetry.error(error, tags),
+    surfacesEnabled: () => surfacesFlag().enabled,
+    styleSurface: document.documentElement.style,
   });
   onCleanup(() => fireAndForget(host.dispose(), 'extension-host'));
   return (
     <ExtensionHostContextProvider host={host}>
       {props.children}
+      <div
+        class="pointer-events-none fixed inset-0 z-modal-overlay *:pointer-events-auto"
+        data-extension-overlay
+      >
+        <AdditiveSlot slot="app-overlay" props={{}} />
+      </div>
+      <SafeModeBanner
+        record={enablement.record()}
+        tabOnly={tabSafe()}
+        onExitTab={() => setTabSafe(false)}
+        onExit={async () => {
+          const result = await extensionsClient.exitSafeMode();
+          if (result.isErr()) throw new Error(result.error.code);
+          await enablement.refetch();
+        }}
+      />
     </ExtensionHostContextProvider>
   );
 }

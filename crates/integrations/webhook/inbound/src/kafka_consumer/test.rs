@@ -19,8 +19,8 @@ use {
 use {documents_core::events::DocumentDeletedMetadata, documents_core::events::DocumentTopicEvent};
 use {
     rox_event_broker_core::Event, rox_event_broker_core::EventBrokerError,
-    rox_event_broker_core::RoxEvent as _, rox_event_broker_core::RoxEventCollection as _,
-    rox_event_broker_core::MessageParts,
+    rox_event_broker_core::MessageParts, rox_event_broker_core::RoxEvent as _,
+    rox_event_broker_core::RoxEventCollection as _,
 };
 
 struct TestMessage<'a> {
@@ -228,9 +228,7 @@ impl WebhookEventIngestionService for FlakyIngestionService {
     }
     async fn ingest_call_notification_event(
         &self,
-        _event: rox_event_broker_core::Event<
-            call_core::notification_events::CallNotificationEvent,
-        >,
+        _event: rox_event_broker_core::Event<call_core::notification_events::CallNotificationEvent>,
     ) -> Result<(), WebhookEventIngestionError> {
         self.ingest()
     }

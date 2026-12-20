@@ -1,11 +1,11 @@
 use entity_kind::Entity;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::channel_settings::ChannelNotificationSettings;
 use notification_core::models::TaggedContent;
 use notification_core::ports::NotificationRepository;
 use notification_outbound::repository::DbNotificationRepository;
 use pagination_types::{CreatedAt, Query};
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sqlx::PgPool;
@@ -277,10 +277,7 @@ impl NotificationRepository for SandboxNotificationRepository {
             .await
     }
 
-    async fn delete_all_user_notifications(
-        &self,
-        user_id: RoxUserIdStr<'_>,
-    ) -> Result<(), Report> {
+    async fn delete_all_user_notifications(&self, user_id: RoxUserIdStr<'_>) -> Result<(), Report> {
         self.inner.delete_all_user_notifications(user_id).await
     }
 

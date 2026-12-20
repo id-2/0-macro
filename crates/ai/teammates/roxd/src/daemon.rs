@@ -372,12 +372,7 @@ fn start_herdr(config: &mut Config, credentials: &HarnessCredentials) -> Option<
         return None;
     }
     let api = HarnessApi::new(&config.rox_api, credentials);
-    match crate::herdr::Hub::start(
-        &herdr,
-        api,
-        &config.workspace.path,
-        &config.rox_api.web_url,
-    ) {
+    match crate::herdr::Hub::start(&herdr, api, &config.workspace.path, &config.rox_api.web_url) {
         Ok(hub) => Some(hub),
         Err(error) => {
             tracing::warn!(error = %error, "herdr detected but its window socket could not start");

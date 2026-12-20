@@ -8,9 +8,7 @@ use crate::{
     ports::{WebhookError, WebhookRepo, WebhookService, WebhookValidationClient},
 };
 use chrono::Utc;
-use rox_event_broker_core::{
-    EventBrokerError, RoxEvent, RoxEventBroker, NoopMacroEventBroker,
-};
+use rox_event_broker_core::{EventBrokerError, NoopMacroEventBroker, RoxEvent, RoxEventBroker};
 use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::json;
 use std::{

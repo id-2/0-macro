@@ -8,13 +8,13 @@ use email_types::service::attachment::{
     AttachmentSfs, AttachmentUploadArgs, AttachmentUploadMetadata,
 };
 use email_types::service::link;
-use rox_user_id::lowercased::Lowercase;
-use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use model_file_type::FileType;
 use nom::Parser;
 use nom::bytes::complete::{tag, take_until};
 use nom::character::complete::alphanumeric1;
 use nom::sequence::{preceded, terminated};
+use rox_user_id::lowercased::Lowercase;
+use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use sha2::{Digest, Sha256};
 use shared_types::document::response::{CreateDocumentRequest, CreateDocumentResponse};
 use shared_types::document::{FileTypeExt, MAX_DOCUMENT_NAME_GRAPHEMES};

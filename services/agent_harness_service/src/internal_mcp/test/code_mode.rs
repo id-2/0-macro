@@ -102,9 +102,7 @@ async fn authenticated_mcp_runs_javascript_and_persists_source_and_result(pool: 
         Arc::new(NoImages),
     ));
     let repo = InMemoryAgentSessionRepo::new();
-    let session = test_agent_session(AgentSessionId::new_from_uuid(rox_uuid::Uuid::from_u128(
-        1,
-    )));
+    let session = test_agent_session(AgentSessionId::new_from_uuid(rox_uuid::Uuid::from_u128(1)));
     repo.insert_session(session.clone());
     repo.set_egress_token_hash(session.id, &SessionToken::new("session-secret").hash())
         .await

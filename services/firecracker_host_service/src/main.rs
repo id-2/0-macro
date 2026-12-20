@@ -25,8 +25,8 @@ use firecracker_host::outbound::store::FileStore;
 use firecracker_host::outbound::zfs::Datasets;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::service::TowerToHyperService;
-use rox_entrypoint::RoxEntrypoint;
 use rootcause::Report;
+use rox_entrypoint::RoxEntrypoint;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 

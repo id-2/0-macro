@@ -12,8 +12,8 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use {
@@ -21,8 +21,7 @@ use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AccountHolderOrInternal,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::is_program_run,
 };
 
 use account_manager_core::{

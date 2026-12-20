@@ -1,10 +1,10 @@
 use super::*;
 use chrono::Utc;
 use entity_kind::EntityType;
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{ChannelMentionMetadata, GithubPrEventAction, GithubPrEventStatus};
 use notification_core::models::UserNotificationRow;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// Build a [`UserNotificationRow<serde_json::Value>`] with the given event type
 /// and raw JSON metadata, suitable for passing through [`to_typed_row`].

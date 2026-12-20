@@ -2,13 +2,13 @@
 //! definition decides who hears about it.
 
 use chrono::{DateTime, Utc};
+use properties_types::service::property_option::PropertyOptionValue;
+use properties_types::{DataType, PropertyOwner};
 use rox_event_broker_core::access::{
     Access, AccessError, Audience, EntityRef, EntityType, MinTeamRole, PublicEntityType,
     PublicEvent, Stage, parse_user_id,
 };
 use rox_user_id::user_id::RoxUserIdStr;
-use properties_types::service::property_option::PropertyOptionValue;
-use properties_types::{DataType, PropertyOwner};
 use serde::Serialize;
 use std::borrow::Cow;
 use uuid::Uuid;

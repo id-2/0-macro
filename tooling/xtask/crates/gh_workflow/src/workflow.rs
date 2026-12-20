@@ -24,6 +24,11 @@ impl Jobs {
         self
     }
 
+    /// Every job, in order, to change in place.
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut JobKind> {
+        self.0.values_mut()
+    }
+
     /// Gets a reference to a job by its key.
     ///
     /// # Arguments

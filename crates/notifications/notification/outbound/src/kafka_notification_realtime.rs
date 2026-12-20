@@ -5,10 +5,10 @@ mod test;
 
 use std::borrow::Cow;
 
-use rox_event_broker_core::RoxEventBroker;
-use rox_user_id::cowlike::CowLike as _;
 use rootcause::Report;
 use rootcause::prelude::ResultExt as _;
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::cowlike::CowLike as _;
 
 use notification_core::models::websocket_notification_event::NotificationMacroEvent;
 use notification_core::models::{NotificationStatusPayload, PatchDelete};

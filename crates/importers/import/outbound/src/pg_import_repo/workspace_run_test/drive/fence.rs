@@ -58,10 +58,7 @@ async fn current_attempt(pool: &PgPool, owner: &RoxUserIdStr<'static>) -> RunAtt
 }
 
 /// The Doc's ledger row: its id, status and the document it points at.
-async fn plan_row(
-    pool: &PgPool,
-    owner: &RoxUserIdStr<'static>,
-) -> (Uuid, String, Option<String>) {
+async fn plan_row(pool: &PgPool, owner: &RoxUserIdStr<'static>) -> (Uuid, String, Option<String>) {
     ledger_row(pool, owner, PLAN_DOC).await
 }
 

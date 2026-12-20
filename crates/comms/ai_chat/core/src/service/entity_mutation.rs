@@ -9,9 +9,9 @@ use entity_mutation_core::{
     MoveEntity, RenameEntity, RestoreEntity, TrashEntity, UpdateEntitySharePolicy,
     capability::MoveEntityRequest, project_refs,
 };
+use permissions_types::share_permission::UpdateSharePermissionRequestV2;
 use rox_event_broker_core::RoxEventBroker;
 use rox_user_id::user_id::RoxUserIdStr;
-use permissions_types::share_permission::UpdateSharePermissionRequestV2;
 
 use crate::{
     models::{ChatErr, PatchChatArgs},

@@ -23,8 +23,7 @@ use shared_types::{
     response::{ErrorResponse, GenericErrorResponse, GenericResponse},
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use super::save::save_document;

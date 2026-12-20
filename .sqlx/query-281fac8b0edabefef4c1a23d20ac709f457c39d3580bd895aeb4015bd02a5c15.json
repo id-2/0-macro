@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM extension_data_snapshots WHERE install_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "281fac8b0edabefef4c1a23d20ac709f457c39d3580bd895aeb4015bd02a5c15"
+}

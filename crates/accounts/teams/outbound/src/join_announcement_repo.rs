@@ -8,8 +8,8 @@ mod test;
 
 use std::collections::HashMap;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::prelude::*;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 

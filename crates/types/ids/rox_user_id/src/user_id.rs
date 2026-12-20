@@ -20,8 +20,10 @@ const LEGACY_PREFIX: &str = "macro";
 pub const AGENT_EMAIL_DOMAIN: &str = "agents.macro.invalid";
 
 fn rox_user_id(input: &str) -> IResult<&str, RoxUserId<ArcCowStr<'_>>> {
-    let (rest, ((prefix, pipe), email)) =
-        alt((tag(ROX_PREFIX), tag(LEGACY_PREFIX))).and(char('|')).and(email).parse(input)?;
+    let (rest, ((prefix, pipe), email)) = alt((tag(ROX_PREFIX), tag(LEGACY_PREFIX)))
+        .and(char('|'))
+        .and(email)
+        .parse(input)?;
     let email_part = email.map(|_| ());
     // add 1 for the length of char
     let email_part_offset = prefix.len() + pipe.len_utf8();

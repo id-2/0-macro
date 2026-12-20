@@ -36,9 +36,7 @@ fn values(password: &str) -> SecretValues {
 
 fn creator() -> Actor {
     Actor {
-        user_id: RoxUserIdStr::parse_from_str(CREATOR)
-            .unwrap()
-            .into_owned(),
+        user_id: RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned(),
     }
 }
 

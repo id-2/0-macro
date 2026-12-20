@@ -10,7 +10,7 @@ use reqwest::Method;
 use serde::Serialize;
 
 use super::entities::{create_markdown, purge_document, purge_unshared};
-use super::rox_api::{ApiError, Call, RoxApi, NO_BODY};
+use super::rox_api::{ApiError, Call, NO_BODY, RoxApi};
 use crate::domain::model::{EntityId, MARKER, Token};
 use crate::domain::ports::PropertyWrites;
 

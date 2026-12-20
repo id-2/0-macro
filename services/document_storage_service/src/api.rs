@@ -213,10 +213,15 @@ fn api_router(state: ApiContext) -> Router {
         );
 
     // Internal call router — agent-authenticated via x-macro-internal-call header.
-    let internal_call_router = Router::new().nest(
-        "/call",
-        call_inbound::axum_router::internal_call_router(state.call_internal_state.clone()),
-    );
+    let internal_call_router = Router::new()
+        .nest(
+            "/call",
+            call_inbound::axum_router::internal_call_router(state.call_internal_state.clone()),
+        )
+        .nest(
+            extensions::inbound::agent_link::AGENT_LINK_PREFIX,
+            state.extensions_agent_link.clone(),
+        );
 
     let internal_router = Router::new()
         .merge(sync::router())

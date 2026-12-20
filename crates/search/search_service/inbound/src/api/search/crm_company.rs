@@ -18,9 +18,9 @@ use entity_access_core::models::{
 };
 use entity_access_core::ports::EntityAccessService;
 use item_filters::CrmCompanyFilters;
-use rox_user_id::user_id::RoxUserIdStr;
 use opensearch_client::search::model::{Highlight, SearchHit};
 use opensearch_types::SearchEntityType;
+use rox_user_id::user_id::RoxUserIdStr;
 use search_cursor_types::{SearchCursorOption, SearchMethodCursor};
 use search_types::crm_company::{CrmCompanySearchDomain, CrmCompanySearchResponseItem};
 use search_types::unified::UnifiedSearchResponseItem;

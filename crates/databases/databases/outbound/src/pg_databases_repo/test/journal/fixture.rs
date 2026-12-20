@@ -6,8 +6,8 @@ use databases_types::{
     CellValue, CellWrite, ColumnChange, ColumnKind, DatabaseOp, NewColumn, NewOption, OpResult,
     OptionId, OptionRef, RowChange, RowChanges, RowsChange, RowsResult,
 };
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use properties_outbound::properties_pg_repo::PropertiesPgRepo;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use {
     entity_access_core::models::AccessLevel, entity_access_core::models::EditAccessLevel,

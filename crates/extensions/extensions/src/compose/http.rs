@@ -22,6 +22,8 @@ use crate::domain::models::{
     ConsentNeed, ErrorCode as DomainCode, InstallState, LifecycleError, OperationId, PackageId,
     PartId, PlanDigest, ProfileId, RestartScope as DomainRestart, UserId, Version,
 };
+use crate::domain::safe_mode::{self, EnterSafeMode, ExitRefusal, SafeModeStore};
+use crate::domain::slot_holders::slot_holders;
 use crate::inbound::http::model::{
     AUDIT_PAGE_DEFAULT, AUDIT_PAGE_MAX, Application, ApplyOutcome, ApplyRequest, AuditEntry,
     AuditPage, AuditQuery, BlastRadius, Blocker, CatalogItem, CatalogPage, CatalogQuery, Change,
@@ -29,7 +31,7 @@ use crate::inbound::http::model::{
     EffectivePackage, EffectiveSet, HealthStatus, InstallHealth, LeaseCounts, PackageDetail,
     PartView, PermissionDelta, PermissionRequirement, PermissionView, Plan, PlanEffect,
     PolicyVerdict, ProfileKind, ProfileView, RegistrationCounts, ReleaseSummary, RestartScope,
-    RevokeOutcome, RevokeRequest, UpdateAvailability,
+    RevokeOutcome, RevokeRequest, SafeModeEnter, SafeModeState, UpdateAvailability,
 };
 use crate::inbound::http::ports::{
     Caller, ErrorCode, ExtensionAuthority, ExtensionLifecycle, PortError, ProfileOwner, TeamRole,
@@ -84,6 +86,11 @@ fn storage(error: sqlx::Error) -> PortError {
     ErrorCode::HostUnavailable.into()
 }
 
+fn safe_mode_failure(error: models::PortError) -> PortError {
+    tracing::warn!(?error, "extension safe mode storage failed");
+    ErrorCode::HostUnavailable.into()
+}
+
 fn invalid() -> PortError {
     ErrorCode::InvalidInput.into()
 }
@@ -129,6 +136,7 @@ fn domain_change(change: Change) -> Result<models::Change, PortError> {
             .map_err(PortError::from)?,
         capabilities: change.capabilities,
         settings: change.settings,
+        ttl: change.ttl,
     })
 }
 
@@ -143,6 +151,7 @@ fn wire_change(change: &models::Change) -> Result<Change, PortError> {
             .map(|parts| parts.iter().map(|part| part.as_str().to_owned()).collect()),
         capabilities: change.capabilities.clone(),
         settings: change.settings.clone(),
+        ttl: change.ttl,
     })
 }
 
@@ -728,12 +737,37 @@ impl ExtensionLifecycle for HttpLifecycle {
         .map_err(storage)?
         .flatten();
 
+        let identity = EffectiveIdentity {
+            user_id: user.to_owned(),
+            team_id: primary_team,
+            profile_id: selected_personal,
+        };
+        // Safe mode: no package for this user, whatever the profile flags say.
+        if let Some(record) = self
+            .platform
+            .store()
+            .active(&UserId::new(user))
+            .await
+            .map_err(safe_mode_failure)?
+        {
+            return Ok(EffectiveSet {
+                identity,
+                packages: Vec::new(),
+                slot_holders: std::collections::BTreeMap::new(),
+                safe_mode: Some(record.into()),
+            });
+        }
+
         // Enabled live installs across the user's teams and selected personal profile, team installs first.
         let rows = sqlx::query!(
-            r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.team_id
+            r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.team_id,
+                      t.expires_at AS "expires_at?", (t.actor_kind = 'program') AS "by_program?"
                FROM extension_installs i
                JOIN extension_profiles p ON p.id = i.profile_id
+               LEFT JOIN extension_temporary_enables t
+                 ON t.install_id = i.id AND t.closed_at IS NULL AND t.armed_generation = i.generation
                WHERE i.removed_at IS NULL AND i.state = 'installed' AND i.enabled AND p.deleted_at IS NULL
+                 AND (t.expires_at IS NULL OR t.expires_at > now())
                  AND (p.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1)
                       OR p.id = $2)
                ORDER BY (p.team_id IS NOT NULL) DESC, i.created_at, i.id"#,
@@ -792,17 +826,74 @@ impl ExtensionLifecycle for HttpLifecycle {
                 install_id: row.id,
                 profile_id: row.profile_id,
                 granted_capabilities,
+                expires_at: row.expires_at,
+                enabled_by_agent: row.by_program.unwrap_or(false),
             });
         }
         packages.sort_by(|left, right| left.id.cmp(&right.id));
+        let catalog = self.platform.catalog();
+        let slot_holders = slot_holders(packages.iter().filter_map(|package| {
+            let id = PackageId::parse(&package.id).ok()?;
+            let version = Version::parse(&package.version).ok()?;
+            Some((package.id.as_str(), catalog.slot_claims_of(&id, &version)))
+        }));
         Ok(EffectiveSet {
-            identity: EffectiveIdentity {
-                user_id: user.to_owned(),
-                team_id: primary_team,
-                profile_id: selected_personal,
-            },
+            identity,
             packages,
+            slot_holders,
+            safe_mode: None,
         })
+    }
+
+    async fn safe_mode(&self, caller: &Caller) -> Result<SafeModeState, PortError> {
+        let record = self
+            .platform
+            .store()
+            .active(&UserId::new(caller.user_id.as_ref()))
+            .await
+            .map_err(safe_mode_failure)?;
+        Ok(SafeModeState {
+            safe_mode: record.map(Into::into),
+        })
+    }
+
+    async fn enter_safe_mode(
+        &self,
+        caller: &Caller,
+        request: SafeModeEnter,
+    ) -> Result<SafeModeState, PortError> {
+        let record = safe_mode::enter(
+            self.platform.store(),
+            &UserId::new(caller.user_id.as_ref()),
+            ActorKind::Person,
+            EnterSafeMode {
+                reason: request.reason,
+                device_id: request.device_id,
+                suspects: request.suspects,
+            },
+            Utc::now(),
+        )
+        .await
+        .map_err(safe_mode_failure)?;
+        Ok(SafeModeState {
+            safe_mode: Some(record.into()),
+        })
+    }
+
+    async fn exit_safe_mode(&self, caller: &Caller) -> Result<SafeModeState, PortError> {
+        match safe_mode::exit(
+            self.platform.store(),
+            &UserId::new(caller.user_id.as_ref()),
+            ActorKind::Person,
+        )
+        .await
+        {
+            Ok(_) => Ok(SafeModeState { safe_mode: None }),
+            Err(Ok(ExitRefusal::ConfirmationRequired)) => {
+                Err(ErrorCode::ProgramCannotConsent.into())
+            }
+            Err(Err(error)) => Err(safe_mode_failure(error)),
+        }
     }
 
     async fn profile_owner(&self, profile: Uuid) -> Result<Option<ProfileOwner>, PortError> {

@@ -5,10 +5,10 @@ use std::time::Duration;
 use bot_id::BotId;
 use chrono::{DateTime, TimeDelta, Utc};
 use entity_kind::{Entity, EntityType};
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::PingAgent;
 use rootcause::Report;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use uuid::Uuid;
 use {
@@ -84,11 +84,7 @@ impl FeatureFlags for SenderFlag {
 struct GrantedAccess(HashSet<(&'static str, &'static str)>);
 
 impl LinkAccess for GrantedAccess {
-    async fn can_view(
-        &self,
-        user: &RoxUserIdStr<'_>,
-        entity: &Entity<'_>,
-    ) -> Result<bool, Report> {
+    async fn can_view(&self, user: &RoxUserIdStr<'_>, entity: &Entity<'_>) -> Result<bool, Report> {
         Ok(self.0.iter().any(|(granted_user, granted_entity)| {
             user.as_ref() == *granted_user && entity.entity_id == *granted_entity
         }))
@@ -127,8 +123,7 @@ impl ChannelMessages for OneMessage {
         user: &RoxUserIdStr<'_>,
         message_id: &str,
     ) -> Result<Option<LocatedMessage>, Report> {
-        let member =
-            ["macro|sender@rox.one", "macro|teammate@rox.one"].contains(&user.as_ref());
+        let member = ["macro|sender@rox.one", "macro|teammate@rox.one"].contains(&user.as_ref());
         Ok(
             (member && message_id == MESSAGE.to_string()).then_some(LocatedMessage {
                 channel_id: CHANNEL,
@@ -900,10 +895,7 @@ async fn skips_recipients_whose_inbox_would_not_list_the_link() {
         outcome,
         PingOutcome {
             notified: vec![user("macro|teammate@rox.one")],
-            skipped: vec![skipped(
-                "macro|link-holder@rox.one",
-                SkipReason::NotListed
-            )],
+            skipped: vec![skipped("macro|link-holder@rox.one", SkipReason::NotListed)],
         }
     );
     let sent = notifications.ingress.sent.lock().unwrap();
@@ -976,10 +968,7 @@ async fn skips_a_recipient_at_their_hourly_cap_and_still_notifies_the_rest() {
     assert_eq!(
         outcome,
         PingOutcome {
-            notified: vec![
-                user("macro|teammate@rox.one"),
-                user("macro|sender@rox.one")
-            ],
+            notified: vec![user("macro|teammate@rox.one"), user("macro|sender@rox.one")],
             skipped: vec![skipped("macro|busy@rox.one", SkipReason::RecipientLimit)],
         }
     );
@@ -991,9 +980,7 @@ async fn skips_a_recipient_at_their_hourly_cap_and_still_notifies_the_rest() {
     );
     // A ping to oneself never counts against one's own cap.
     assert_eq!(
-        notifications
-            .allowance
-            .received_by("macro|sender@rox.one"),
+        notifications.allowance.received_by("macro|sender@rox.one"),
         0
     );
 }

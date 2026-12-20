@@ -9,11 +9,11 @@
 pub mod attachment;
 /// Axum handler and router for channel messages.
 pub mod axum_router;
-/// Axum HTTP router and auth resolver for RX-07 public profiles and published channels.
-pub mod public_profiles;
 /// Axum handler and router for legacy channel list routes.
 #[cfg(feature = "list")]
 pub mod list_router;
+/// Axum HTTP router and auth resolver for RX-07 public profiles and published channels.
+pub mod public_profiles;
 /// Kafka consumer that ensures teammate DMs after `team.member_joined`.
 #[cfg(feature = "kafka_consumer")]
 pub mod teammate_dms_consumer;

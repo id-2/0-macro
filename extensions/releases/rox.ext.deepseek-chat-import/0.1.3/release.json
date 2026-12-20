@@ -1,0 +1,77 @@
+{
+  "archive": {
+    "fileCount": 8,
+    "format": "tar.gz",
+    "sha256": "431ff6e1a8bb14b26f54573a78109f0e4de69793a65b102f844e52d8507cce20",
+    "size": 7636,
+    "unpackedSize": 24197
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:60231fbd028920b57a285430a1c55a9d3108515808b71a94a3fe2ebd03c7b2b8",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extDeepseekChatImport.ts",
+      "sha256": "9bb72706f99eae988b69bbf01931497510f18175c80d3c6119da2874d8757111",
+      "size": 2160
+    },
+    {
+      "path": "locale/ru/ext-deepseek-chat-import.json",
+      "sha256": "c59a437d3d41d60078b850e0ed6f3f0e18dc01209722b36b57b217c4048296a6",
+      "size": 3159
+    },
+    {
+      "path": "web/archive-guard.ts",
+      "sha256": "3b8c2c1961e24e47b4ddcdffba13c48a37a37f2521f3bc052385765686d0de9c",
+      "size": 4214
+    },
+    {
+      "path": "web/deepseek-chat-import.test.tsx",
+      "sha256": "05d208febd17212d0b2b2947b26c5de5d81979b0a89d9842509aade9c1575827",
+      "size": 4576
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "6e1ecd094833d9da6aa1f8134470ed5bfed6c27fbfdf28297069810d101aee4a",
+      "size": 1172
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "68a05df60bd4a7866b9a19468af26ca259b41851514fb7deea6a89c77babad96",
+      "size": 1624
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "8a0dee46d83fd45cc53dec5b5bc6712ff99c619e3e55b2edb60d7700970fa09e",
+      "size": 3860
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "7534202629e349c969d264234739c74ee2c5749be7f760ff1cd35196ddad0c02",
+      "size": 3432
+    }
+  ],
+  "id": "rox.ext.deepseek-chat-import",
+  "permissions": [
+    "documents.write",
+    "files.read"
+  ],
+  "permissionsSha256": "98240e7866195bdc67c013cb196f6ad27318fa7c09fe4183cf7ed0d32579dbc5",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

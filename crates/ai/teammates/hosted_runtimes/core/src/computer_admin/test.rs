@@ -113,10 +113,7 @@ impl ComputerOperations for RecordingOperations {
         Err(ComputerError::NotFound)
     }
 
-    async fn wake_agent(
-        &self,
-        agent: &RoxUserIdStr<'static>,
-    ) -> Result<WakeFound, ComputerError> {
+    async fn wake_agent(&self, agent: &RoxUserIdStr<'static>) -> Result<WakeFound, ComputerError> {
         self.asked
             .lock()
             .unwrap()

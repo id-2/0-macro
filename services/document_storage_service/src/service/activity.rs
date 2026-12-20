@@ -16,11 +16,11 @@ use documents_core::events::DocumentMacroEvent;
 use email_core::events::EmailMacroEvent;
 use folder_core::events::ProjectMacroEvent;
 use forms_core::events::FormMacroEvent;
-use rox_event_broker_core::RoxEvent as _;
 use messages_core::events::MessageMacroEvent;
 use password_events::PasswordMacroEvent;
 use project_core::events::InitiativeMacroEvent;
 use properties_core::events::PropertyMacroEvent;
+use rox_event_broker_core::RoxEvent as _;
 use time_tracking_core::events::TimeEntryMacroEvent;
 
 #[allow(clippy::enum_variant_names)]
@@ -58,9 +58,7 @@ pub(crate) async fn ingest(
     event: ActivitySourceEvent,
     editing_activity: &impl documents_core::ports::EditingActivityStore,
 ) -> Ingest {
-    fn arm<E: activity_core::ActivitySource>(
-        envelope: &rox_event_broker_core::Event<E>,
-    ) -> Ingest {
+    fn arm<E: activity_core::ActivitySource>(envelope: &rox_event_broker_core::Event<E>) -> Ingest {
         envelope.event.ingest(envelope.event_id)
     }
 

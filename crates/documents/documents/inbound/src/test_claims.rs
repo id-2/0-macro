@@ -1,8 +1,8 @@
 //! Observations of real minted JWTs used only by inbound tests.
 
+use permissions_types::share_permission::access_level::AccessLevel;
 use rox_sync_service_jwt::DocumentPermissionToken;
 use rox_user_id::user_id::RoxUserIdStr;
-use permissions_types::share_permission::access_level::AccessLevel;
 
 #[derive(serde::Deserialize)]
 pub(crate) struct MintedClaims {

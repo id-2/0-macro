@@ -2,8 +2,8 @@
 
 use std::{collections::HashSet, future::Future, pin::Pin};
 
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use model_owner::Owner;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use uuid::Uuid;
 
 use super::models::{Action, ActivityRecord, RecordedAction};

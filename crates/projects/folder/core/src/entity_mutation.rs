@@ -12,9 +12,9 @@ use entity_mutation_core::{
     RenameEntity, RestoreEntity, TrashEntity, UpdateEntitySharePolicy,
     capability::MoveEntityRequest, project_refs,
 };
-use rox_event_broker_core::RoxEventBroker;
 use permissions_types::share_permission::UpdateSharePermissionRequestV2;
 use project_id::ProjectId;
+use rox_event_broker_core::RoxEventBroker;
 use shared_types::project::{BasicProject, request::PatchProjectRequestV2};
 
 use super::{

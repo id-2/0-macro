@@ -18,8 +18,8 @@ use crate::ports::{
 };
 use crate::service::{people_named_with, search_people_with};
 use feature_flags_core::FeatureFlags;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;

@@ -1,7 +1,7 @@
 //! A contacts ingress that records what producers publish.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashSet;
 use std::sync::Mutex;
 use {
@@ -47,10 +47,7 @@ impl RecordingContactLists {
 }
 
 impl ContactsIngress for RecordingContactLists {
-    async fn enqueue_contacts(
-        &self,
-        users: HashSet<RoxUserIdStr<'static>>,
-    ) -> Result<(), Report> {
+    async fn enqueue_contacts(&self, users: HashSet<RoxUserIdStr<'static>>) -> Result<(), Report> {
         self.record(Recorded::Nodes(users))
     }
 

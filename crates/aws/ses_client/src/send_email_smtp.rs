@@ -95,8 +95,10 @@ impl SmtpConfig {
         let builder = match self.tls {
             SmtpTls::Implicit => AsyncSmtpTransport::<Tokio1Executor>::relay(self.host.as_str())
                 .context("building implicit-TLS SMTP transport")?,
-            SmtpTls::StartTls => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(self.host.as_str())
-                .context("building STARTTLS SMTP transport")?,
+            SmtpTls::StartTls => {
+                AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(self.host.as_str())
+                    .context("building STARTTLS SMTP transport")?
+            }
             SmtpTls::Plaintext => {
                 AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(self.host.as_str())
             }
@@ -150,7 +152,10 @@ pub(crate) async fn send_email_smtp(
         .from(from)
         .to(to)
         .subject(subject)
-        .multipart(MultiPart::alternative_plain_html(plain, content.to_string()))
+        .multipart(MultiPart::alternative_plain_html(
+            plain,
+            content.to_string(),
+        ))
         .context("building SMTP message")?;
 
     config
@@ -262,14 +267,8 @@ mod tests {
 
     #[test]
     fn explicit_tls_modes_are_parsed() {
-        assert_eq!(
-            config(None, None, Some("starttls")).tls,
-            SmtpTls::StartTls
-        );
-        assert_eq!(
-            config(None, None, Some("implicit")).tls,
-            SmtpTls::Implicit
-        );
+        assert_eq!(config(None, None, Some("starttls")).tls, SmtpTls::StartTls);
+        assert_eq!(config(None, None, Some("implicit")).tls, SmtpTls::Implicit);
         assert_eq!(config(None, None, Some("TLS")).tls, SmtpTls::Implicit);
     }
 

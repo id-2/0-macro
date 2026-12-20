@@ -121,11 +121,7 @@ struct FakeAdmission {
 }
 
 impl AiAdmissionService for FakeAdmission {
-    fn admit<'a>(
-        &'a self,
-        _user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, _user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         self.asked.lock().unwrap().push(feature);
         let result = self.deny.map_or(Ok(()), Err);
         Box::pin(async move { result })

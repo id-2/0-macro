@@ -15,14 +15,14 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_extra::either::Either;
+use model_error_response::ErrorResponse;
+use model_user::UserContext;
 use rox_auth::{
     error::RoxAuthError,
     headers::AccessTokenExtractor,
     middleware::decode_jwt::{JwtToken, JwtValidationArgs},
 };
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use model_error_response::ErrorResponse;
-use model_user::UserContext;
 use serde::Deserialize;
 
 /// Stores information about the JWT, this is used for the logout in particular call
@@ -90,8 +90,7 @@ impl DecodedJwt {
         if cfg!(feature = "local_auth") && std::env::var("LOCAL_USER_ID").is_ok() {
             let user_id =
                 std::env::var("LOCAL_USER_ID").unwrap_or("macro|orguser@org.com".to_string());
-            let Ok(rox_user_id) =
-                RoxUserIdStr::parse_from_str(&user_id).map(CowLike::into_owned)
+            let Ok(rox_user_id) = RoxUserIdStr::parse_from_str(&user_id).map(CowLike::into_owned)
             else {
                 return Err(DecodeJwtError::InvalidUserId(user_id));
             };
@@ -132,9 +131,9 @@ impl DecodedJwt {
 
         let jwt = rox_auth::middleware::decode_jwt::handler(jwt_validation_args, &access_token)
             .map_err(|e| match e {
-            RoxAuthError::JwtExpired => DecodeJwtError::Expired,
-            other => DecodeJwtError::Invalid(other),
-        })?;
+                RoxAuthError::JwtExpired => DecodeJwtError::Expired,
+                other => DecodeJwtError::Invalid(other),
+            })?;
 
         let (user_id, fusion_user_id, organization_id) = match &jwt {
             JwtToken::RoxAccessToken(token) => (

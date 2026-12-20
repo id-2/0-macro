@@ -5,8 +5,8 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::*;
-use crate::ports::RoxEventCollection;
 use crate::ports::MessageParts;
+use crate::ports::RoxEventCollection;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExampleCreatedMetadata {

@@ -4,9 +4,9 @@ use crate::event_trigger::{EventName, EventReference};
 use crate::models::{ActionKind, ExecutionResourceType, RunVisibility};
 use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
 use entity_kind::EntityType;
+use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::{Uuid, generate_uuid_v7};
-use model_owner::Owner;
 use serde_json::json;
 use std::sync::{
     Mutex,
@@ -1215,7 +1215,6 @@ async fn a_failed_run_is_not_marked_stopped() {
     assert!(records[0].result.get("stopped").is_none());
 }
 
-
 #[derive(Default)]
 struct SponsorshipTestState {
     action: Option<ScheduledAction>,
@@ -1246,7 +1245,6 @@ impl InMemorySponsorshipRepo {
             })),
         }
     }
-
 }
 
 impl crate::sponsorship::SponsorshipRepository for InMemorySponsorshipRepo {
@@ -1297,11 +1295,14 @@ impl crate::sponsorship::SponsorshipRepository for InMemorySponsorshipRepo {
         let mut state = self.state.lock().unwrap();
         let version = state.next_version;
         state.next_version += 1;
-        for rec in state
-            .records
-            .iter_mut()
-            .filter(|r| r.action_id == consent.action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
-        {
+        for rec in state.records.iter_mut().filter(|r| {
+            r.action_id == consent.action_id
+                && matches!(
+                    r.status,
+                    crate::sponsorship::SponsorshipStatus::Confirmed
+                        | crate::sponsorship::SponsorshipStatus::Paused
+                )
+        }) {
             rec.status = crate::sponsorship::SponsorshipStatus::Superseded;
         }
         let record = crate::sponsorship::SponsorshipRecord {
@@ -1338,12 +1339,14 @@ impl crate::sponsorship::SponsorshipRepository for InMemorySponsorshipRepo {
         if let Some(action) = state.action.as_mut().filter(|a| a.id == Some(action_id)) {
             action.enabled = false;
         }
-        if let Some(rec) = state
-            .records
-            .iter_mut()
-            .rev()
-            .find(|r| r.action_id == action_id && matches!(r.status, crate::sponsorship::SponsorshipStatus::Confirmed | crate::sponsorship::SponsorshipStatus::Paused))
-        {
+        if let Some(rec) = state.records.iter_mut().rev().find(|r| {
+            r.action_id == action_id
+                && matches!(
+                    r.status,
+                    crate::sponsorship::SponsorshipStatus::Confirmed
+                        | crate::sponsorship::SponsorshipStatus::Paused
+                )
+        }) {
             rec.status = crate::sponsorship::SponsorshipStatus::Paused;
             rec.pause_reason = Some(reason);
         }
@@ -1438,11 +1441,14 @@ impl ScheduledAgentRunner for PrepareHookRunner {
 }
 
 #[tokio::test]
-async fn modifying_paid_action_after_queueing_without_changing_job_id_denies_send_even_with_active_membership() {
+async fn modifying_paid_action_after_queueing_without_changing_job_id_denies_send_even_with_active_membership()
+ {
     let queued = action();
     let job_id = queued.id.unwrap();
     let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
-    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(
+        Arc::clone(&repo),
+    ));
     gate.confirm_current_test_helper(&queued).await;
 
     let repo_hook = Arc::clone(&repo);
@@ -1452,7 +1458,8 @@ async fn modifying_paid_action_after_queueing_without_changing_job_id_denies_sen
         let live = state.action.as_mut().unwrap();
         // Same job_id, active membership unchanged, paid task modified after queueing.
         assert_eq!(live.id, Some(job_id));
-        live.task = json!({"model": "test", "prompt": "system", "user_prompt": "mutated-in-flight"});
+        live.task =
+            json!({"model": "test", "prompt": "system", "user_prompt": "mutated-in-flight"});
     }));
 
     let exec_repo = Arc::new(Repo::default());
@@ -1495,11 +1502,51 @@ async fn modifying_paid_action_after_queueing_without_changing_job_id_denies_sen
 }
 
 #[tokio::test]
+async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
+    let mut queued = action();
+    queued.task["sdk"] = json!("0.3.0+ctx.a");
+    let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    gate.confirm_current_test_helper(&queued).await;
+
+    let repo_hook = Arc::clone(&repo);
+    let runner = Arc::new(PrepareHookRunner::with_hook(move || {
+        let mut state = repo_hook.state.lock().unwrap();
+        // The code checked unchanged against a new SDK: only the recorded
+        // version moves, as the upgrade bookkeeping writes it.
+        state.action.as_mut().unwrap().task["sdk"] = json!("0.4.0+ctx.b");
+    }));
+
+    let exec_repo = Arc::new(Repo::default());
+    let executor = InProcessExecutor::new(
+        Arc::clone(&exec_repo),
+        Arc::clone(&runner),
+        Arc::new(Live::default()),
+        TaskTracker::new(),
+        CancellationToken::new(),
+    )
+    .with_sponsorship(gate.clone());
+
+    executor.execute_action(queued.clone()).await.unwrap();
+    executor.tracker.close();
+    tokio::time::timeout(Duration::from_secs(1), executor.tracker.wait())
+        .await
+        .unwrap();
+
+    assert_eq!(runner.calls.load(Ordering::SeqCst), 1);
+    use crate::sponsorship::ScheduledSponsorshipGate;
+    let view = gate.view_sponsorship(&queued).await.unwrap();
+    assert_eq!(view.status, crate::sponsorship::SponsorshipStatus::Confirmed);
+}
+
+#[tokio::test]
 async fn revoking_consent_after_queueing_blocks_paid_send_and_exposes_pause_reason() {
     let queued = action();
     let job_id = queued.id.unwrap();
     let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
-    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(
+        Arc::clone(&repo),
+    ));
     gate.confirm_current_test_helper(&queued).await;
 
     let repo_hook = Arc::clone(&repo);
@@ -1517,7 +1564,10 @@ async fn revoking_consent_after_queueing_blocks_paid_send_and_exposes_pause_reas
             rec.pause_reason = Some(crate::sponsorship::SponsorshipPauseReason::ConsentRevoked);
             rec.revoked_at = Some(Utc::now());
         }
-        let _ = (&owner, &<InMemorySponsorshipRepo as SponsorshipRepository>::revoke_consent);
+        let _ = (
+            &owner,
+            &<InMemorySponsorshipRepo as SponsorshipRepository>::revoke_consent,
+        );
     }));
 
     let exec_repo = Arc::new(Repo::default());
@@ -1574,7 +1624,9 @@ async fn revoking_consent_after_queueing_blocks_paid_send_and_exposes_pause_reas
 async fn legacy_unconfirmed_expired_and_membership_changed_schedules_pause_paid_runs() {
     let legacy = action();
     let repo = Arc::new(InMemorySponsorshipRepo::active(legacy.clone()));
-    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(
+        Arc::clone(&repo),
+    ));
     let runner = Arc::new(PrepareHookRunner::with_hook(|| {}));
     let exec_repo = Arc::new(Repo::default());
     let executor = InProcessExecutor::new(

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_consents\n               (id, operation_id, plan_digest, profile_id, granted_by, granted_at, expires_at, grants)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n               ON CONFLICT (operation_id, plan_digest, granted_by)\n               DO UPDATE SET operation_id = extension_consents.operation_id\n               RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a68bc5a8016f789fd97d99af970f2099fea7d32dd127132ff9f9b8fb20ee8165"
+}

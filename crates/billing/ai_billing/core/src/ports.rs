@@ -63,10 +63,7 @@ pub trait EntitlementSource: Send + Sync + 'static {
     /// The user's plan tier without loading their team's full billing roster.
     /// Implementors backed by a team roster should override this to avoid
     /// reading every teammate's row when only the caller's tier is needed.
-    fn user_plan(
-        &self,
-        user: &RoxUserIdStr<'_>,
-    ) -> impl Future<Output = Result<UserPlan>> + Send {
+    fn user_plan(&self, user: &RoxUserIdStr<'_>) -> impl Future<Output = Result<UserPlan>> + Send {
         async move {
             let entitlement = self.entitlement(user).await?;
             Ok(UserPlan {
@@ -262,10 +259,7 @@ pub trait BillingRepo: Send + Sync + 'static {
     ) -> impl Future<Output = Result<()>> + Send;
 
     /// Pause overage after a failed collection.
-    fn suspend_overage(
-        &self,
-        payer: &RoxUserIdStr<'_>,
-    ) -> impl Future<Output = Result<()>> + Send;
+    fn suspend_overage(&self, payer: &RoxUserIdStr<'_>) -> impl Future<Output = Result<()>> + Send;
 
     /// Lift a suspension (a later charge collected).
     fn clear_overage_suspension(

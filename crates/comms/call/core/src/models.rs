@@ -7,12 +7,12 @@ use item_filters::{
     CallStatus,
     ast::{LiteralTree, call::CallLiteral},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{Query, SimpleSortMethod};
 use permissions_types::share_permission::access_level::AccessLevel;
 use permissions_types::share_permission::team_share::{
     AuthorizedTeamShareCommand, TeamSharePolicyError,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// Represents an active call in a channel.
@@ -631,11 +631,7 @@ fn warehouse_endpoint_host(endpoint: &str) -> Option<&str> {
     } else {
         hostport.split(':').next().unwrap_or(hostport)
     };
-    if host.is_empty() {
-        None
-    } else {
-        Some(host)
-    }
+    if host.is_empty() { None } else { Some(host) }
 }
 
 fn is_laptop_only_host(host: &str) -> bool {
@@ -651,8 +647,7 @@ fn is_laptop_only_host(host: &str) -> bool {
 }
 
 fn ends_ignore_ascii_case(value: &str, suffix: &str) -> bool {
-    value.len() >= suffix.len()
-        && value[value.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+    value.len() >= suffix.len() && value[value.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
 }
 
 impl fmt::Debug for EgressS3Config {

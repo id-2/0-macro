@@ -26,9 +26,7 @@ use axum::{
 };
 use extension_catalog::queue::CuratorDraftState;
 use rox_authorization_core::{models::CredentialAttribution, ports::RoxAuthorizationService};
-use rox_authorization_inbound::{
-    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly,
-};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly};
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;

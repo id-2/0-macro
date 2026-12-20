@@ -16,8 +16,7 @@ use {
     email_core::backfill_jobs::BackfillJobAccess, email_core::backfill_jobs::BackfillLookupError,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// The response returned from the get backfill job endpoint

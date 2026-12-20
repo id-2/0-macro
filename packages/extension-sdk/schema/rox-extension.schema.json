@@ -92,6 +92,27 @@
       ],
       "type": "string"
     },
+    "AgentWhen": {
+      "additionalProperties": false,
+      "description": "Where an agent contribution applies. An empty list does not narrow.",
+      "properties": {
+        "projects": {
+          "description": "Project ids.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "providers": {
+          "description": "Agent providers, for example `anthropic`.",
+          "items": {
+            "$ref": "#/$defs/LocalId"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "Align": {
       "description": "How a container aligns its children across its axis.",
       "enum": [
@@ -240,6 +261,33 @@
       "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
       "type": "string"
     },
+    "ChartKind": {
+      "enum": [
+        "bar",
+        "line"
+      ],
+      "type": "string"
+    },
+    "ChartSeries": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "values": {
+          "description": "One number per label, in the labels' order, rounded to the digits a\nreader needs.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ],
+      "type": "object"
+    },
     "ChatCardRender": {
       "description": "How a chat card renders its tool's result.",
       "oneOf": [
@@ -254,6 +302,30 @@
           "type": "string"
         }
       ]
+    },
+    "ChoiceOption": {
+      "description": "One option of a choice.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "What the user reads, as plain text.",
+          "type": "string"
+        },
+        "value": {
+          "description": "What the answer carries: letters, digits, \"_\" and \"-\", at most 64,\nunique in the choice.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "type": "object"
     },
     "CommitId": {
       "description": "a 40-character lower-case hex commit id",
@@ -276,6 +348,31 @@
         "sdk"
       ],
       "type": "object"
+    },
+    "ComposerRole": {
+      "description": "The host menu a `composerSource` adds rows to.",
+      "oneOf": [
+        {
+          "const": "mention",
+          "description": "A group in the mentions menu.",
+          "type": "string"
+        },
+        {
+          "const": "slash",
+          "description": "Commands in the slash menu, after the host's own.",
+          "type": "string"
+        },
+        {
+          "const": "plus",
+          "description": "Items in the composer's \"+\" menu.",
+          "type": "string"
+        },
+        {
+          "const": "banner",
+          "description": "A banner above the composer's input.",
+          "type": "string"
+        }
+      ]
     },
     "Conflict": {
       "additionalProperties": false,
@@ -1010,6 +1107,335 @@
             "handler"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A component (`handler`) or a view (`view`) in a closed place of the\nhost UI. An exclusive place has one holder the service picks; the\nbuilt-in view shows when it fails.",
+          "properties": {
+            "handler": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HandlerName"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "slot",
+              "type": "string"
+            },
+            "mode": {
+              "$ref": "#/$defs/SlotMode",
+              "description": "Repeats the mode the place fixes."
+            },
+            "objectTypes": {
+              "description": "Required for object places: the objects it shows for.",
+              "items": {
+                "$ref": "#/$defs/ObjectType"
+              },
+              "type": "array"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "qualifiers": {
+              "description": "Narrows `chat-code-block` to languages and `document-preview` to\ndocument types. Empty holds every one.",
+              "items": {
+                "$ref": "#/$defs/LocalId"
+              },
+              "type": "array"
+            },
+            "slot": {
+              "$ref": "#/$defs/SlotId"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "view": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/View"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "slot",
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declarative operations over a host list. The host interprets them; no\npackage code runs.",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "contentTransform",
+              "type": "string"
+            },
+            "ops": {
+              "items": {
+                "$ref": "#/$defs/TransformOp"
+              },
+              "type": "array"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "target": {
+              "$ref": "#/$defs/TransformTarget"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "target",
+            "ops"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rows in a host menu of the composer: mentions, slash commands, the\n\"+\" menu, or a banner above the input. The handler returns data; the\nhost owns the menu, search, keyboard and insertion.",
+          "properties": {
+            "handler": {
+              "$ref": "#/$defs/HandlerName"
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "composerSource",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "role": {
+              "$ref": "#/$defs/ComposerRole"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "role",
+            "handler"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Markdown the agent lists with `ListSkills` and reads with `ReadSkill`.",
+          "properties": {
+            "description": {
+              "description": "When to use the skill, English, at most 1 KiB.",
+              "type": "string"
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "agentSkill",
+              "type": "string"
+            },
+            "markdown": {
+              "description": "The instructions, at most 64 KiB.",
+              "type": "string"
+            },
+            "name": {
+              "description": "The skill name the agent sees, at most 64 bytes.",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "when": {
+              "$ref": "#/$defs/AgentWhen"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "name",
+            "description",
+            "markdown"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Static text added after the host instructions of a new session.",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "agentInstructions",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "text": {
+              "description": "At most 2 KiB.",
+              "type": "string"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "when": {
+              "$ref": "#/$defs/AgentWhen"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A remote MCP server, reached through the host connector of `connection`.",
+          "properties": {
+            "connection": {
+              "$ref": "#/$defs/LocalId",
+              "description": "The `remoteMcp` entry whose allow list applies."
+            },
+            "id": {
+              "$ref": "#/$defs/LocalId"
+            },
+            "kind": {
+              "const": "mcpServer",
+              "type": "string"
+            },
+            "part": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LocalId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "platforms": {
+              "items": {
+                "$ref": "#/$defs/Platform"
+              },
+              "type": "array"
+            },
+            "titleKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "url": {
+              "description": "An `https` address.",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/AgentWhen"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "titleKey",
+            "url",
+            "connection"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1361,6 +1787,13 @@
     "EntityRef": {
       "description": "A reference to a workspace item.",
       "properties": {
+        "channelId": {
+          "description": "The channel a channel_message or channel_thread is in; required for those.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -1376,36 +1809,52 @@
     },
     "EntityType": {
       "description": "The kinds of workspace item a view can show.",
-      "enum": [
-        "user",
-        "chat",
-        "channel",
-        "channel_message",
-        "document",
-        "project",
-        "email_thread",
-        "calendar_event",
-        "team",
-        "call",
-        "foreign_entity",
-        "static_file",
-        "crm_company",
-        "crm_contact",
-        "crm_pipeline",
-        "reminder",
-        "skill",
-        "agent_session",
-        "scheduled_action",
-        "initiative",
-        "database",
-        "database_row",
-        "form",
-        "external_chat",
-        "email",
-        "routine",
-        "channel_thread"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "user",
+            "chat",
+            "document",
+            "project",
+            "email_thread",
+            "calendar_event",
+            "team",
+            "call",
+            "foreign_entity",
+            "static_file",
+            "crm_company",
+            "crm_contact",
+            "crm_pipeline",
+            "reminder",
+            "skill",
+            "agent_session",
+            "scheduled_action",
+            "initiative",
+            "database",
+            "database_row",
+            "form",
+            "external_chat",
+            "email",
+            "routine"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "channel",
+          "description": "A channel, by its channel id; never a message id.",
+          "type": "string"
+        },
+        {
+          "const": "channel_message",
+          "description": "A message in a channel: `id` is the message id and `channelId` its\nchannel.",
+          "type": "string"
+        },
+        {
+          "const": "channel_thread",
+          "description": "A thread in a channel: `id` is its root message id and `channelId` its\nchannel.",
+          "type": "string"
+        }
+      ]
     },
     "EnumOption": {
       "additionalProperties": false,
@@ -2058,6 +2507,26 @@
       },
       "type": "object"
     },
+    "FieldMatch": {
+      "additionalProperties": false,
+      "description": "Items whose field holds one of the values. Values compare as strings.",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "field",
+        "values"
+      ],
+      "type": "object"
+    },
     "FirstRun": {
       "additionalProperties": false,
       "description": "The first thing to try: exactly one of a command or a panel of this package.",
@@ -2368,7 +2837,7 @@
       "type": "string"
     },
     "PackageId": {
-      "description": "a package id <publisher>.<name> in lower case, such as rox.team-tasks",
+      "description": "a package id <publisher>.<name> or <publisher>.<group>.<name> in lower case, such as rox.team-tasks or rox.ext.linear",
       "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9](\\.[a-z][a-z0-9-]{0,30}[a-z0-9]){1,2}$",
       "type": "string"
     },
@@ -3029,6 +3498,121 @@
       ],
       "type": "string"
     },
+    "SlotId": {
+      "description": "A place in the host UI a `slot` contribution fills.",
+      "oneOf": [
+        {
+          "const": "object-header-badge",
+          "description": "A badge beside an object's title in its header.",
+          "type": "string"
+        },
+        {
+          "const": "entity-row-badge",
+          "description": "A badge at the end of an object's row in a list.",
+          "type": "string"
+        },
+        {
+          "const": "pane-header-action",
+          "description": "A button in the header of a split pane.",
+          "type": "string"
+        },
+        {
+          "const": "pane-inspector-section",
+          "description": "A section in the inspector of a split pane.",
+          "type": "string"
+        },
+        {
+          "const": "chat-message-footer",
+          "description": "A row under an agent message.",
+          "type": "string"
+        },
+        {
+          "const": "composer-accessory",
+          "description": "A control beside the composer's input.",
+          "type": "string"
+        },
+        {
+          "const": "status-bar-item",
+          "description": "An item in the status bar.",
+          "type": "string"
+        },
+        {
+          "const": "app-overlay",
+          "description": "A floating panel above the window. No shipped package turns it on by default.",
+          "type": "string"
+        },
+        {
+          "const": "chat-code-block",
+          "description": "The renderer of a fenced code block in a message, per language.",
+          "type": "string"
+        },
+        {
+          "const": "document-preview",
+          "description": "The preview of a document, per document type.",
+          "type": "string"
+        },
+        {
+          "const": "task-card",
+          "description": "The card of a task.",
+          "type": "string"
+        },
+        {
+          "const": "chat-message-action",
+          "description": "A button in the actions of a message, in a channel and in agent chat.",
+          "type": "string"
+        },
+        {
+          "const": "chat-message-meta",
+          "description": "A line of metadata under a message.",
+          "type": "string"
+        },
+        {
+          "const": "tool-result-view",
+          "description": "The view of a tool's result in agent chat, per tool name.",
+          "type": "string"
+        },
+        {
+          "const": "approval-detail",
+          "description": "Details under a pending approval. The host keeps the decision buttons.",
+          "type": "string"
+        },
+        {
+          "const": "home-section",
+          "description": "A section of the home screen.",
+          "type": "string"
+        },
+        {
+          "const": "settings-section",
+          "description": "A section of the general settings.",
+          "type": "string"
+        },
+        {
+          "const": "session-row-status",
+          "description": "A status mark in a session row of the sidebar.",
+          "type": "string"
+        },
+        {
+          "const": "session-row-action",
+          "description": "A button in a session row of the sidebar.",
+          "type": "string"
+        }
+      ]
+    },
+    "SlotMode": {
+      "description": "Whether many packages fill a place side by side or one holds it.",
+      "oneOf": [
+        {
+          "const": "additive",
+          "description": "Every enabled contribution shows, in key order.",
+          "type": "string"
+        },
+        {
+          "const": "exclusive",
+          "description": "One holder replaces the built-in view; the built-in view stays the fallback.",
+          "type": "string"
+        }
+      ]
+    },
     "Source": {
       "additionalProperties": false,
       "description": "Where the code comes from.",
@@ -3201,6 +3785,132 @@
         }
       },
       "type": "object"
+    },
+    "TransformOp": {
+      "description": "One declarative operation of a `contentTransform`. The host interprets it;\nno package code runs.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Hide matching items. The list shows how many and offers to show them.",
+          "properties": {
+            "op": {
+              "const": "hideWhere",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/FieldMatch"
+            }
+          },
+          "required": [
+            "op",
+            "when"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Add a badge to matching items.",
+          "properties": {
+            "labelKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "op": {
+              "const": "badgeWhere",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/FieldMatch"
+            }
+          },
+          "required": [
+            "op",
+            "when",
+            "labelKey"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Show another label on matching items.",
+          "properties": {
+            "labelKey": {
+              "$ref": "#/$defs/MessageKey"
+            },
+            "op": {
+              "const": "relabel",
+              "type": "string"
+            },
+            "when": {
+              "$ref": "#/$defs/FieldMatch"
+            }
+          },
+          "required": [
+            "op",
+            "when",
+            "labelKey"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Order the items by a field.",
+          "properties": {
+            "descending": {
+              "type": "boolean"
+            },
+            "field": {
+              "type": "string"
+            },
+            "op": {
+              "const": "sortBy",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Group the items by a field.",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "op": {
+              "const": "groupBy",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "field"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TransformTarget": {
+      "description": "A list whose display a `contentTransform` changes.",
+      "oneOf": [
+        {
+          "const": "task-list",
+          "description": "Task lists.",
+          "type": "string"
+        },
+        {
+          "const": "conversation-list",
+          "description": "The conversation list of the sidebar.",
+          "type": "string"
+        },
+        {
+          "const": "message-list",
+          "description": "The messages of a conversation.",
+          "type": "string"
+        }
+      ]
     },
     "Upstream": {
       "additionalProperties": false,
@@ -3493,6 +4203,87 @@
           "required": [
             "type",
             "botId"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A bar or line chart of numbers you worked out, such as a count per day\nor a total per person, drawn in the conversation: each series gives\none value per label. Chart a Macro database's rows with a saved query\ninstead, which stays live.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/ChartKind",
+              "description": "\"bar\" compares amounts, a few dozen at most; \"line\" shows a trend\nover time and suits a longer series."
+            },
+            "labels": {
+              "description": "The points along the axis in order, one per value: calendar days as\nISO dates (\"2026-11-20\") read as dates in calendar order, on a time\naxis for a line; any other text is one category each.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 300,
+              "minItems": 1,
+              "type": "array"
+            },
+            "series": {
+              "description": "Each series is one set of bars or one line; several get a legend.",
+              "items": {
+                "$ref": "#/$defs/ChartSeries"
+              },
+              "maxItems": 5,
+              "minItems": 1,
+              "type": "array"
+            },
+            "title": {
+              "type": "string"
+            },
+            "type": {
+              "const": "chart",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "kind",
+            "title",
+            "labels",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One question the user answers by picking options. The answer comes\nback once, as the next input of the session. At most one per view.",
+          "properties": {
+            "choiceId": {
+              "description": "Names the question in the answer: lower-case letters, digits and\n\"-\", at most 64.",
+              "type": "string"
+            },
+            "multiple": {
+              "description": "true lets the user pick several options.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "options": {
+              "items": {
+                "$ref": "#/$defs/ChoiceOption"
+              },
+              "maxItems": 12,
+              "minItems": 2,
+              "type": "array"
+            },
+            "prompt": {
+              "description": "The question, as plain text.",
+              "type": "string"
+            },
+            "type": {
+              "const": "choice",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "choiceId",
+            "prompt",
+            "options"
           ],
           "type": "object"
         },

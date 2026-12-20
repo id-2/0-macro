@@ -93,14 +93,14 @@ fn user_actor(user: &RoxUserAuthentication) -> EmailPolicyActor {
 pub(super) fn principal_actor(authorization: &RoxAuthorization) -> EmailPolicyActor {
     match authorization {
         RoxAuthorization::User(user) => user_actor(user),
-        RoxAuthorization::Bot(_)
-        | RoxAuthorization::Harness(_)
-        | RoxAuthorization::Internal(_) => EmailPolicyActor {
-            kind: EmailPolicyActorKind::Api,
-            agent_id: None,
-            session_id: agent_attribution::context::current_session(),
-            may_share: agent_attribution::context::may_share(),
-        },
+        RoxAuthorization::Bot(_) | RoxAuthorization::Harness(_) | RoxAuthorization::Internal(_) => {
+            EmailPolicyActor {
+                kind: EmailPolicyActorKind::Api,
+                agent_id: None,
+                session_id: agent_attribution::context::current_session(),
+                may_share: agent_attribution::context::may_share(),
+            }
+        }
     }
 }
 

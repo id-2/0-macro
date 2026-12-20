@@ -1273,9 +1273,7 @@ where
 
     #[tracing::instrument(skip_all, err)]
     async fn get_team_id_for_user(&self, rox_id: &str) -> Result<Option<uuid::Uuid>, CrmError> {
-        self.companies_repository
-            .get_team_id_for_user(rox_id)
-            .await
+        self.companies_repository.get_team_id_for_user(rox_id).await
     }
 
     #[tracing::instrument(skip_all, fields(team_id = %access.team_id()), err)]

@@ -2,9 +2,9 @@
 
 pub use invite_email::{InviteToMacro, ReferralCode};
 
+use rate_limit_core::models::RateLimitExceeded;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::ShortUuidConverter;
-use rate_limit_core::models::RateLimitExceeded;
 
 /// A referral recorded for the first time.
 #[derive(Debug, Clone, PartialEq, Eq)]

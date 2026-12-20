@@ -138,10 +138,7 @@ impl TeamAgentRepository for World {
         Err(FakeError)
     }
 
-    async fn get(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-    ) -> Result<Option<TeamAgentRecord>, FakeError> {
+    async fn get(&self, user_id: &RoxUserIdStr<'_>) -> Result<Option<TeamAgentRecord>, FakeError> {
         if ![ADA, BOB].contains(&user_id.as_ref()) {
             return Ok(None);
         }

@@ -12,8 +12,8 @@
 //! The bearer and scoping headers it stamps are the owner's, which is why
 //! this traffic flows through the proxy: the sandbox never holds them.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::McpServer;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use {
     connectors_core::models::ConnectorId, connectors_core::models::ConnectorKey,

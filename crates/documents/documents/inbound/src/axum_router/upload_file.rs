@@ -18,8 +18,7 @@ use entity_registry_inbound::CreationPrincipalExtractor;
 use {entity_access_core::models::EditAccessLevel, entity_access_core::models::EntityType};
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use super::DocumentRouterState;

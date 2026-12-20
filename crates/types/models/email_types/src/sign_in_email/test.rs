@@ -100,9 +100,7 @@ fn every_rendered_sign_in_template_is_hidden() {
 #[test]
 fn mail_from_anyone_else_is_not_a_sign_in() {
     assert!(!is_macro_sign_in_sender("someone@example.com"));
-    assert!(!is_macro_sign_in_sender(
-        "Macro <auth@rox.one.example.com>"
-    ));
+    assert!(!is_macro_sign_in_sender("Macro <auth@rox.one.example.com>"));
     let mut message =
         json!({"subject": "Log into Macro - 482913", "from": {"email": "someone@example.com"}});
     hide_sign_in_emails(&mut message);

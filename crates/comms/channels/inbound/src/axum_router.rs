@@ -40,19 +40,18 @@ use entity_access_core::{
     ports::EntityAccessService,
 };
 use entity_access_inbound::axum_extractors::ChannelAccessLevelExtractor;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
 use pagination_types::{
     CreatedAt, CursorOptionExt, CursorWithValAndFilter, PaginatedOpaqueCursor, TypeEraseCursor,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 /// State for the channels router.

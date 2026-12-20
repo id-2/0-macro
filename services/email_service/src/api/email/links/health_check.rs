@@ -5,8 +5,7 @@ use axum::response::{IntoResponse, Json, Response};
 use shared_types::response::{EmptyResponse, ErrorResponse};
 use thiserror::Error;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Debug, Error)]

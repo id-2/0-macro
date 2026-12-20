@@ -1,9 +1,9 @@
 //! Domain models for the documents crate.
 
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use permissions_types::share_permission::TeamLinkShareDefault;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::document::response::DocumentResponseMetadata;
 use shared_types::document::{DocumentMetadata, FileType};
 

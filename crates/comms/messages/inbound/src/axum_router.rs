@@ -17,8 +17,7 @@ use {
     rox_authorization_core::models::CredentialOrigin,
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
 };
 
@@ -277,9 +276,9 @@ pub fn sender_attribution(principal: &RoxAuthorization) -> MessageAttribution {
 
     let via = match principal {
         RoxAuthorization::User(user) => user.agent_via.as_ref(),
-        RoxAuthorization::Bot(_)
-        | RoxAuthorization::Harness(_)
-        | RoxAuthorization::Internal(_) => None,
+        RoxAuthorization::Bot(_) | RoxAuthorization::Harness(_) | RoxAuthorization::Internal(_) => {
+            None
+        }
     };
     match via {
         Some(client) => MessageAttribution::ActingUserVia {

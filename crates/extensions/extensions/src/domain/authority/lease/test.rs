@@ -357,3 +357,23 @@ async fn a_second_thread_cannot_share_the_first_threads_resource_key() {
     assert_ne!(own.row.id, first.row.id);
     assert_eq!(own.row.origin.session, Some(S2));
 }
+
+#[tokio::test]
+async fn a_temporary_enable_caps_the_lease_and_refuses_one_after_it_ran_out() {
+    let world = base_world();
+    let clock = Arc::new(FakeClock::new());
+    let executor = Arc::new(FakeExecutor::default());
+    let proof = publish_proof(&world, &clock).await;
+    let service = lease_service(&world, &executor, &clock);
+    let ends = start() + TimeDelta::seconds(60);
+    world.with(|state| state.installs[0].expires_at = Some(ends));
+
+    let mut hour = request(0x120, S1);
+    hour.lifetime = TimeDelta::seconds(3600);
+    let opened = service.open(&proof, hour).await.unwrap();
+    assert_eq!(opened.row.expires_at, ends);
+
+    world.with(|state| state.installs[0].expires_at = Some(start()));
+    let after = service.open(&proof, request(0x121, S2)).await;
+    assert_eq!(after.err(), Some(AuthorityError::PermissionDenied));
+}

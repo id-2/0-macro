@@ -7,8 +7,7 @@ use email_core::mailbox::lifecycle::InboxActor;
 use shared_types::response::{EmptyResponse, ErrorResponse};
 use uuid::Uuid;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Removes a linked inbox.

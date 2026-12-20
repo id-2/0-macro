@@ -9,11 +9,11 @@ use calendar_events_core::ports::CalendarEventLabelReader;
 use channels_core::channel_names::ChannelNamePattern;
 use channels_core::channel_names::ChannelNameSearch;
 use channels_core::models::ChannelType;
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use name_search::escape_regex;
 use readonly_pool::ReadOnlyPool;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use uuid::Uuid;
 use {
     channels_outbound::channel_name::batch_resolve_channel_names,
@@ -73,21 +73,14 @@ pub struct OperatorNamesPgSource {
 }
 
 impl OperatorNameSource for OperatorNamesPgSource {
-    async fn tag_options(
-        &self,
-        user: &RoxUserId<Lowercase<'_>>,
-    ) -> Result<Vec<TagOption>, Report> {
+    async fn tag_options(&self, user: &RoxUserId<Lowercase<'_>>) -> Result<Vec<TagOption>, Report> {
         caller_tag_options(&self.db, user).await
     }
 
-    async fn inboxes(
-        &self,
-        user: &RoxUserId<Lowercase<'_>>,
-    ) -> Result<Vec<InboxAddress>, Report> {
-        let links =
-            email_db_client::links::get::fetch_inboxes_for_rox_id(&self.db, user.as_ref())
-                .await
-                .map_err(|error| rootcause::report!("{error:#}"))?;
+    async fn inboxes(&self, user: &RoxUserId<Lowercase<'_>>) -> Result<Vec<InboxAddress>, Report> {
+        let links = email_db_client::links::get::fetch_inboxes_for_rox_id(&self.db, user.as_ref())
+            .await
+            .map_err(|error| rootcause::report!("{error:#}"))?;
         Ok(links
             .into_iter()
             .map(|link| InboxAddress {

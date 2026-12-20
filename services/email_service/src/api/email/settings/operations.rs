@@ -3,8 +3,7 @@ use axum::{Extension, Json, extract::State, response::Response};
 use email_core::mailbox::settings::MailboxSettingsOperation;
 use email_types::service::link::Link;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Accepted label and sender-policy changes awaiting provider confirmation.

@@ -1,9 +1,13 @@
 /**
- * Test packages. `test.control` declares one contribution of each of the
- * twelve kinds (9 v0.1 + 3 v0.2); `test.throwing` fails in `activate`. Neither
+ * Test packages. `test.control` declares one contribution of each kind in
+ * `CONTRIBUTION_KINDS`; `test.throwing` fails in `activate`. Neither
  * is one of the shipped packages, and no host file names them.
  */
 import { createSignal } from 'solid-js';
+import type {
+  ComposerSourceRequest,
+  ComposerSourceRow,
+} from '@rox-one/extension-sdk';
 import { vi } from 'vitest';
 import type {
   CommandRow,
@@ -155,6 +159,56 @@ export const CONTROL_MANIFEST: HostManifest = {
       target: 'conversations',
       handler: 'controlSidebarGroup',
     },
+    {
+      kind: 'slot',
+      id: 'control-task-card',
+      titleKey: 'taskCardTitle',
+      slot: 'task-card',
+      mode: 'exclusive',
+      handler: 'controlTaskCard',
+    },
+    {
+      kind: 'contentTransform',
+      id: 'control-transform',
+      titleKey: 'transformTitle',
+      target: 'task-list',
+      ops: [
+        { op: 'hideWhere', when: { field: 'status', values: ['done'] } },
+        {
+          op: 'badgeWhere',
+          when: { field: 'priority', values: ['high'] },
+          labelKey: 'hotBadge',
+        },
+      ],
+    },
+    {
+      kind: 'composerSource',
+      id: 'control-plus',
+      titleKey: 'plusTitle',
+      role: 'plus',
+      handler: 'controlPlus',
+    },
+    {
+      kind: 'agentSkill',
+      id: 'control-skill',
+      titleKey: 'skillTitle',
+      name: 'Control',
+      description: 'Report the control value.',
+      markdown: '# Control',
+    },
+    {
+      kind: 'agentInstructions',
+      id: 'control-instructions',
+      titleKey: 'instructionsTitle',
+      text: 'Answer in short sentences.',
+    },
+    {
+      kind: 'mcpServer',
+      id: 'control-mcp',
+      titleKey: 'mcpTitle',
+      url: 'https://mcp.example.com/sse',
+      connection: 'control-mcp',
+    },
   ],
 };
 
@@ -202,7 +256,30 @@ export function controlModule(spies: ControlSpies): ExtensionModule {
       controlCard: () => <p data-testid="control-card">card</p>,
       onNotification: (_host: unknown, event: unknown) =>
         spies.notification(event),
-      controlSidebarGroup: () => [],
+      controlTaskCard: () => <p data-testid="control-task-card">card</p>,
+      // `bad` lacks a label on purpose: the host must drop it.
+      controlPlus: (_host: unknown, request: ComposerSourceRequest) =>
+        [
+          { id: 'note', label: `Note ${request.query}`.trim() },
+          { id: 'bad' },
+          {
+            id: 'spec',
+            label: 'Spec',
+            insert: { kind: 'link', href: 'https://example.com/spec' },
+          },
+        ] as unknown as ComposerSourceRow[],
+      controlSidebarGroup: (
+        _host: unknown,
+        context: { items: readonly { id: string }[] }
+      ) => ({
+        groups: [
+          {
+            id: 'control-group',
+            label: 'Control',
+            itemIds: context.items.map((item) => item.id),
+          },
+        ],
+      }),
     },
   };
 }

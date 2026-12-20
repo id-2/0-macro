@@ -34,3 +34,5 @@ list, `release.json`, Ed25519 envelopes, trust roots, and the curator CLI (`carg
 - Every document is written through `to_canonical_json`; a hand-edited `release.json` fails `check` with 22.
 - No private key in the repository: `sign` refuses key paths inside it. Tests generate keys in domain `test`.
 - `TrustAnchor::from_roots_file` refuses a `test` key: test keys exist only inside one build.
+- The production key comes from `keygen`; `renew` keeps both documents inside their validity
+  (`src/renewal.rs`, `src/cli/renewal.rs`). Runbook: `docs/runbooks/extensions-catalog-signing.md`.

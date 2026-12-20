@@ -1,8 +1,8 @@
 use databases_types::views::LaneKey;
 use databases_types::views::{Lane, ViewLayout, ViewQuery};
+use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 
 use super::*;
 use crate::pg_databases_repo::PgDatabasesRepo;
@@ -22,8 +22,14 @@ fn viewer() -> Viewer {
 
 async fn insert_user(pool: &PgPool) {
     let id = rox_uuid::generate_uuid_v7();
-    sqlx::query!(r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)"#, id, USER)
-        .execute(pool).await.unwrap();
+    sqlx::query!(
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)"#,
+        id,
+        USER
+    )
+    .execute(pool)
+    .await
+    .unwrap();
     sqlx::query!(
         r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         USER,

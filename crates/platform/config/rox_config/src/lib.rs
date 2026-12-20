@@ -13,9 +13,9 @@ use serde_json::Value;
 use std::fmt::Display;
 
 #[doc(hidden)]
-pub use rox_env as __macro_env;
-#[doc(hidden)]
 pub use remote_env_var as __remote_env_var;
+#[doc(hidden)]
+pub use rox_env as __macro_env;
 #[doc(hidden)]
 pub use serde as __serde;
 use std::str::FromStr;
@@ -418,11 +418,7 @@ impl<'de> de::Deserializer<'de> for ConfigValueDeserializer {
         self.required_value()?.deserialize_unit(visitor)
     }
 
-    fn deserialize_unit_struct<V>(
-        self,
-        name: &'static str,
-        visitor: V,
-    ) -> RoxConfigResult<V::Value>
+    fn deserialize_unit_struct<V>(self, name: &'static str, visitor: V) -> RoxConfigResult<V::Value>
     where
         V: Visitor<'de>,
     {

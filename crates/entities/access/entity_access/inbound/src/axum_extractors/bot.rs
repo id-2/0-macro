@@ -3,9 +3,7 @@
 #[cfg(test)]
 mod test;
 
-use {
-    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
-};
+use {rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope};
 
 use super::{ExtractorError, RequiredPermission};
 use entity_access_core::{

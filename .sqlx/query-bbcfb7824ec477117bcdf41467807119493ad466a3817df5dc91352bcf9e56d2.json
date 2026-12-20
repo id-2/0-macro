@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, user_id, audience, capability, scope, validity, consent_id, granted_for_version,\n                      created_at\n               FROM extension_grants\n               WHERE install_id = $1 AND revoked_at IS NULL AND consumed_at IS NULL\n               ORDER BY created_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "audience",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "capability",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "scope",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "validity",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "consent_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "granted_for_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bbcfb7824ec477117bcdf41467807119493ad466a3817df5dc91352bcf9e56d2"
+}

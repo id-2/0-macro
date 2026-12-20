@@ -22,8 +22,8 @@ mod test;
 use std::sync::LazyLock;
 
 use chrono::{DateTime, NaiveDate, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::CreationPrincipal;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;

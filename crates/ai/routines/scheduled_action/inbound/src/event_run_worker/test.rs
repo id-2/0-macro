@@ -1,7 +1,7 @@
 use super::*;
 use chrono::Utc;
-use rox_uuid::generate_uuid_v7;
 use rootcause::Report;
+use rox_uuid::generate_uuid_v7;
 use scheduled_action_core::event_runs::{
     ConfigurationRevision, PendingEventRun, dispatch::DispatchResult,
 };

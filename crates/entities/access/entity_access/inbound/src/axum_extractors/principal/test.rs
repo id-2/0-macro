@@ -3,8 +3,8 @@ use crate::axum_extractors::test_support::{BotAccessCall, FakeEntityAccessServic
 use entity_access_core::models::{
     AccessLevel, EditAccessLevel, EntityPermission, MemberParticipantRole, ParticipantRole,
 };
-use rox_authorization_core::models::RoxUserAuthentication;
 use model_user::UserContext;
+use rox_authorization_core::models::RoxUserAuthentication;
 
 #[tokio::test]
 async fn signed_agent_uses_owner_scope_and_preserves_both_identities() {

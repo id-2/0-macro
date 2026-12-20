@@ -4,11 +4,11 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use model_user::UserContext;
+use rootcause::Report;
 use rox_authorization_core::models::{
     InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
 };
-use model_user::UserContext;
-use rootcause::Report;
 use tower::ServiceExt;
 
 use agent_mailbox_core::admin::MAIL_ADMIN_PATH;

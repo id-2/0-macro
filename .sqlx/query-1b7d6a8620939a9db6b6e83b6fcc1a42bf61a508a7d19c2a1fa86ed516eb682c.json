@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, occurred_at, correlation_id, operation_id, actor_id, install_id, package_id, version,\n                      action, decision, result_code\n               FROM extension_audit\n               WHERE profile_id = $1\n                 AND ($2::text IS NULL OR package_id = $2)\n                 AND ($3::timestamptz IS NULL OR (occurred_at, id) < ($3, $4))\n               ORDER BY occurred_at DESC, id DESC\n               LIMIT $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "occurred_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "correlation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "operation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "actor_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "install_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "action",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "decision",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "result_code",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "1b7d6a8620939a9db6b6e83b6fcc1a42bf61a508a7d19c2a1fa86ed516eb682c"
+}

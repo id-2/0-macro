@@ -15,10 +15,10 @@ use axum::{
 };
 use hosted_runtimes_core::agent::AgentEnrollment;
 use hosted_runtimes_core::models::PurchaseRefusalCode;
+use model_error_response::ErrorResponse;
 use rox_authorization_inbound::USER_API_KEY_HEADER;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_error_response::ErrorResponse;
 use serde::Deserialize;
 use uuid::Uuid;
 use {
@@ -32,8 +32,7 @@ use {
 };
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AccountHolderOrInternal,
-    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::AccountHolderOrInternal, rox_authorization_inbound::InternalOnly,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
 };

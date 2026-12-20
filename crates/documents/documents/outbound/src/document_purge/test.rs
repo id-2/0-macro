@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
+use model_owner::Owner;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
-use model_owner::Owner;
 use sqlx::PgPool;
 use uuid::Uuid;
 

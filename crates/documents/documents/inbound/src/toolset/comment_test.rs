@@ -5,8 +5,8 @@ use ai_toolset::{AsyncTool, RequestContext, ServiceContext};
 use channel_sender::ChannelSender;
 use chrono::{TimeZone, Utc};
 use lexical_client::LexicalClient;
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_user_id::user_id::RoxUserIdStr;
 use sync_service_client::SyncServiceClient;
 use uuid::Uuid;
 use {
@@ -120,10 +120,8 @@ impl MessageCommands for FakeMessages {
             id: Uuid::from_u128(99),
             parent: MessageParent::parse("document", &access.entity().entity_id).unwrap(),
             thread_id: input.thread_id,
-            sender_id: ChannelSender::try_from(
-                bot_id::ROX_AI_BOT_ID.into_storage_id().to_string(),
-            )
-            .unwrap(),
+            sender_id: ChannelSender::try_from(bot_id::ROX_AI_BOT_ID.into_storage_id().to_string())
+                .unwrap(),
             guest_name: None,
             imported_author: None,
             bot_profile: None,

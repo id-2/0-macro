@@ -278,8 +278,15 @@ pub async fn restore_account_in_tx(
     }
     let now = Utc::now();
     if now >= closure.restore_deadline {
-        audit_in(conn, account_id, access_generation, "restore_denied", actor_account_id, Some("window_expired"))
-            .await?;
+        audit_in(
+            conn,
+            account_id,
+            access_generation,
+            "restore_denied",
+            actor_account_id,
+            Some("window_expired"),
+        )
+        .await?;
         return Err(LifecycleError::RestoreWindowExpired);
     }
 
@@ -382,17 +389,10 @@ pub async fn account_access(
     db: &PgPool,
     account_id: Uuid,
 ) -> Result<Option<AccountAccess>, LifecycleError> {
-    let row = sqlx::query(
-        "SELECT id, status, access_generation FROM accounts WHERE id = $1",
-    )
-    .bind(account_id)
-    .fetch_optional(db)
-    .await?;
-    Ok(row.map(|row| AccountAccess {
-        account_id: row.get("id"),
-        status: row.get("status"),
-        access_generation: row.get("access_generation"),
-    }))
+    let access = crate::service::account_state::read_access(db, account_id)
+        .await
+        .map_err(access_read_error)?;
+    Ok(access.map(access_view))
 }
 
 /// Access state by the Rox profile id (`macro|<email>` / FusionAuth link).
@@ -400,22 +400,10 @@ pub async fn account_access_by_profile(
     db: &PgPool,
     user_profile_id: &str,
 ) -> Result<Option<AccountAccess>, LifecycleError> {
-    let row = sqlx::query(
-        r#"
-        SELECT a.id, a.status, a.access_generation
-        FROM accounts a
-        JOIN account_user_links l ON l.account_id = a.id
-        WHERE l.user_profile_id = $1
-        "#,
-    )
-    .bind(user_profile_id)
-    .fetch_optional(db)
-    .await?;
-    Ok(row.map(|row| AccountAccess {
-        account_id: row.get("id"),
-        status: row.get("status"),
-        access_generation: row.get("access_generation"),
-    }))
+    let access = crate::service::account_state::read_access_by_profile(db, user_profile_id)
+        .await
+        .map_err(access_read_error)?;
+    Ok(access.map(access_view))
 }
 
 /// Access state by the legacy numeric/string rox_user id.
@@ -423,22 +411,27 @@ pub async fn account_access_by_rox_user(
     db: &PgPool,
     rox_user_id: Uuid,
 ) -> Result<Option<AccountAccess>, LifecycleError> {
-    let row = sqlx::query(
-        r#"
-        SELECT a.id, a.status, a.access_generation
-        FROM accounts a
-        JOIN account_user_links l ON l.account_id = a.id
-        WHERE l.rox_user_id = $1
-        "#,
-    )
-    .bind(rox_user_id)
-    .fetch_optional(db)
-    .await?;
-    Ok(row.map(|row| AccountAccess {
-        account_id: row.get("id"),
-        status: row.get("status"),
-        access_generation: row.get("access_generation"),
-    }))
+    let access = crate::service::account_state::read_access_by_rox_user(db, rox_user_id)
+        .await
+        .map_err(access_read_error)?;
+    Ok(access.map(access_view))
+}
+
+fn access_read_error(error: crate::service::account_state::AccountStateError) -> LifecycleError {
+    match error {
+        crate::service::account_state::AccountStateError::Database(error) => {
+            LifecycleError::Database(error)
+        }
+        other => LifecycleError::Database(sqlx::Error::Protocol(other.to_string())),
+    }
+}
+
+fn access_view(access: crate::service::account_state::AccountAccessView) -> AccountAccess {
+    AccountAccess {
+        account_id: access.account_id,
+        status: access.stage.as_str().to_owned(),
+        access_generation: access.access_generation,
+    }
 }
 
 async fn audit_in(
@@ -555,7 +548,15 @@ pub async fn block_erasure(
     if result.rows_affected() == 0 {
         return Err(LifecycleError::StaleGeneration);
     }
-    audit_in(conn, account_id, generation, "erasure_blocked", None, Some(reason)).await?;
+    audit_in(
+        conn,
+        account_id,
+        generation,
+        "erasure_blocked",
+        None,
+        Some(reason),
+    )
+    .await?;
     Ok(())
 }
 

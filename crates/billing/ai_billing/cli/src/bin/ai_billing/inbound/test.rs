@@ -114,10 +114,7 @@ impl EntitlementSource for Entitlements {
         unreachable!()
     }
 
-    async fn team_payer(
-        &self,
-        _: Uuid,
-    ) -> ai_billing_core::Result<Option<RoxUserIdStr<'static>>> {
+    async fn team_payer(&self, _: Uuid) -> ai_billing_core::Result<Option<RoxUserIdStr<'static>>> {
         unreachable!()
     }
 }

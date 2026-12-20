@@ -28,6 +28,7 @@ mod stage_requirements {
     };
     use entity_access_core::service::EntityAccessServiceImpl;
     use entity_access_outbound::PgAccessRepository;
+    use properties_outbound::properties_pg_repo::PropertiesPgRepo;
     use rox_authorization_core::{
         models::{
             CredentialOrigin, InternalAuthConfig, RoxAuthorizationError, ValidatedCredential,
@@ -39,7 +40,6 @@ mod stage_requirements {
     use rox_authorization_inbound::RoxAuthorizationState;
     use rox_db_migrator::ROX_DB_MIGRATIONS;
     use rox_event_broker_core::NoopMacroEventBroker;
-    use properties_outbound::properties_pg_repo::PropertiesPgRepo;
     use serde_json::{Value, json};
     use sqlx::PgPool;
     use tower::ServiceExt;
@@ -140,16 +140,15 @@ mod stage_requirements {
             access.clone(),
             CompaniesRepositoryImpl::new(pool.clone()),
         ));
-        let authorization =
-            RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
-                OwnerJwt,
-                InternalAuthConfig {
-                    api_key: "fixture-only".into(),
-                    default_user_id: None,
-                },
-                NoBotAuthorizer,
-                NoUserApiKeyAuthorizer,
-            )));
+        let authorization = RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+            OwnerJwt,
+            InternalAuthConfig {
+                api_key: "fixture-only".into(),
+                default_user_id: None,
+            },
+            NoBotAuthorizer,
+            NoUserApiKeyAuthorizer,
+        )));
         let app = Router::new().nest(
             "/crm/pipelines",
             pipelines::router(PipelineRouterState {

@@ -1,7 +1,7 @@
 //! Which task property changes a routine watches, without asking a model.
 
-use rox_uuid::Uuid;
 use properties_types::service::property_value::PropertyValue;
+use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

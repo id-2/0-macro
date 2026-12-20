@@ -17,8 +17,8 @@ use connectors_core::models::{
 };
 use connectors_core::ports::{ConnectV2FlagReader, GrantState, OverlayCatalog, Source, SourceKind};
 
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::McpServer;
+use rox_user_id::user_id::RoxUserIdStr;
 use source::{FakeRow, FakeSource, FakeStore, SharedStore, lock};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

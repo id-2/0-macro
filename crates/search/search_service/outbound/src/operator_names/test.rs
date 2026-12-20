@@ -1,6 +1,6 @@
+use readonly_pool::ReadOnlyPool;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
-use readonly_pool::ReadOnlyPool;
 use sqlx::PgPool;
 use uuid::Uuid;
 

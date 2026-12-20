@@ -94,10 +94,7 @@ async fn conversations_are_isolated_by_both_user_and_persona(pool: PgPool) {
         .ensure(other_user, bot_id::ROX_NEW_BOT_ID)
         .await
         .unwrap();
-    let third = repo
-        .ensure(user(), bot_id::ROX_CODER_BOT_ID)
-        .await
-        .unwrap();
+    let third = repo.ensure(user(), bot_id::ROX_CODER_BOT_ID).await.unwrap();
     assert_ne!(first.dm.channel_id, second.dm.channel_id);
     assert_ne!(first.dm.channel_id, third.dm.channel_id);
     assert_ne!(second.dm.channel_id, third.dm.channel_id);

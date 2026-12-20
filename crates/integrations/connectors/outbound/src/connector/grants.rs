@@ -4,12 +4,12 @@
 
 use crate::connector_connections::parse_user;
 use connector_client::{GrantId, Secret};
+use rootcause::Report;
 use rox_kms::{
     ContextKey, DirectCipher, EncryptionContext, Kms, KmsCiphertext, KmsKeyArn, Plaintext, Purpose,
     SchemeVersion, SealedDirect,
 };
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use sqlx::PgPool;
 use std::sync::Arc;
 
@@ -74,10 +74,7 @@ pub(crate) struct GrantsRepo {
 
 /// The context a grant's refresh token is sealed under: a row moved to
 /// another user or grant doesn't open.
-fn context(
-    user: &RoxUserIdStr<'static>,
-    grant_id: &GrantId,
-) -> Result<EncryptionContext, Report> {
+fn context(user: &RoxUserIdStr<'static>, grant_id: &GrantId) -> Result<EncryptionContext, Report> {
     EncryptionContext::new(
         CONNECTOR_GRANT,
         VERSION,

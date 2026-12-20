@@ -9,12 +9,10 @@ use std::time::Duration;
 use agent_session_core::auto_archive::AutoArchive;
 use github_pull_requests_core::broker::{GithubPullRequestMacroEvent, GithubPullRequestTopicEvent};
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer, consumer_span, record_span_error};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::BorrowedMessage;
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use tokio_retry::{Retry, strategy::ExponentialBackoff};
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument as _;

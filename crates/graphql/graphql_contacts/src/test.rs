@@ -10,9 +10,9 @@ use contacts_core::{
     },
     ports::{ContactDirectory, PeopleNamingService},
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::Base64Str;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{Arc, Mutex};
 
 struct Query;

@@ -52,9 +52,9 @@ use agent_session_core::session::StopReason;
 use agent_session_core::testing::InMemoryAgentSessionRepo;
 use agent_session_core::testing::RecordingLifecyclePublisher;
 use bot_id::BotId;
+use messages_core::models::MessageParent;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use messages_core::models::MessageParent;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -411,10 +411,7 @@ impl FollowersAtPublish {
     }
 
     /// Followers of `session` at each of its updates so far, in order.
-    pub fn followers_at_updates(
-        &self,
-        session: AgentSessionId,
-    ) -> Vec<Vec<RoxUserIdStr<'static>>> {
+    pub fn followers_at_updates(&self, session: AgentSessionId) -> Vec<Vec<RoxUserIdStr<'static>>> {
         self.seen
             .lock()
             .expect("published updates lock")

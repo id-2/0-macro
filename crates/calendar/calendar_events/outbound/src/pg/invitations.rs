@@ -9,13 +9,19 @@ impl CalendarInvitationRepository for PgCalendarRepository {
         &self,
         viewer: &str,
     ) -> Result<InvitationAvailability, Report> {
-        let row = sqlx::query!(r#"SELECT count(*) > 0 AS "connected!",
+        let row = sqlx::query!(
+            r#"SELECT count(*) > 0 AS "connected!",
             COALESCE(bool_or(a.sync_status IN ('pending', 'syncing')), false) AS "syncing!"
             FROM calendar_accounts a JOIN email_links l ON l.id = a.email_link_id
             WHERE ((a.owner_id = $1 AND l.rox_id = $1)
                 OR EXISTS (SELECT 1 FROM rox_user_links delegation
                     WHERE delegation.primary_rox_id = $1 AND delegation.link_id = a.email_link_id))
-              AND a.sync_status NOT IN ('disabled', 'reauth_required')"#, viewer).fetch_one(&self.pool).await.map_err(report)?;
+              AND a.sync_status NOT IN ('disabled', 'reauth_required')"#,
+            viewer
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(report)?;
         Ok(InvitationAvailability {
             connected: row.connected,
             syncing: row.syncing,

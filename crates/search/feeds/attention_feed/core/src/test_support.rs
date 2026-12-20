@@ -9,10 +9,10 @@ use std::{
 
 use chrono::{DateTime, TimeZone, Utc};
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::NotifEvent;
 use notification_core::models::{NotificationState, UserNotificationRow};
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 use uuid::Uuid;
 

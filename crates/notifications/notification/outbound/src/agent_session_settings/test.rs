@@ -1,8 +1,8 @@
 use super::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use notification_core::agent_session_settings::AgentSessionNotificationKind::{
     Ping, TurnEnded, WaitingForInput,
 };
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 const WORKER: Uuid = Uuid::from_u128(0x62000000_0000_0000_0000_000000000001);
 const MANAGER: Uuid = Uuid::from_u128(0x62000000_0000_0000_0000_000000000002);

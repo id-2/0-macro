@@ -9,7 +9,13 @@ env:
   RUST_BACKTRACE: '1'
   RUSTFLAGS: -C link-arg=-fuse-ld=lld
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      known_bugs:
+        description: Also report the tests kept for known bugs, as the daily sweep does
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   email-e2e:

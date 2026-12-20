@@ -421,12 +421,7 @@ async fn insert_attachment_document(pool: &PgPool, owner_rox_id: &str) -> (Uuid,
 }
 
 /// `primary_rox_id` is delegated `child_rox_id`'s `link_id` inbox.
-async fn insert_delegation(
-    pool: &PgPool,
-    primary_rox_id: &str,
-    child_rox_id: &str,
-    link_id: Uuid,
-) {
+async fn insert_delegation(pool: &PgPool, primary_rox_id: &str, child_rox_id: &str, link_id: Uuid) {
     sqlx::query!(
         r#"INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
            VALUES ($1, $2, $3)"#,

@@ -10,8 +10,8 @@
 
 use item_filters::ast::email::AttachmentKind;
 use item_filters::{EmailFilters, EmailSearchView, NotificationState, SharedEmailFilter};
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use std::collections::HashSet;
 use uuid::Uuid;
 

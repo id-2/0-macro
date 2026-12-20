@@ -182,10 +182,7 @@ mod creation_by_programs {
     struct FakeAuthorization;
 
     impl RoxAuthorizationService for FakeAuthorization {
-        async fn authorize(
-            &self,
-            jwt: &str,
-        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
             if matches!(jwt, "valid" | "agent" | "routine") {
                 return Ok(UserContext {
                     user_id: "macro|owner@example.com".to_owned(),
@@ -209,13 +206,11 @@ mod creation_by_programs {
                 rox_authorization_core::models::ValidatedCredential::session(context);
             match jwt {
                 "agent" => {
-                    credential.origin =
-                        rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
+                    credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
                     credential.identity.agent_id = Some(bot_id::ROX_AI_BOT_ID);
                 }
                 "routine" => {
-                    credential.origin =
-                        rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
+                    credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
                     credential.identity.routine_id = Some(Uuid::nil());
                 }
                 _ => {}

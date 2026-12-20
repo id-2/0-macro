@@ -1,11 +1,11 @@
 //! Where an agent may ask for a credential: current channel participants,
 //! read fresh from the channel's participant rows on every ask, and the team
 //! a team channel belongs to.
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use passwords_core::{
     agent::ports::AgentChannels,
     models::{Error, TeamId},
 };
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use uuid::Uuid;
 

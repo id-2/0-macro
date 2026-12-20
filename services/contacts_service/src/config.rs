@@ -53,8 +53,7 @@ impl Config {
     }
 
     pub fn from_env() -> anyhow::Result<Self> {
-        rox_config::ConfigLoader::load::<Config>()
-            .context("failed to load contacts service config")
+        rox_config::ConfigLoader::load::<Config>().context("failed to load contacts service config")
     }
 
     #[cfg(test)]

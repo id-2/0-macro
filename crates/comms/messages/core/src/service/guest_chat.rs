@@ -1,7 +1,6 @@
 //! Guests share the persisted call thread through a narrowly scoped session capability.
 use super::*;
 use chrono::{DateTime, Utc};
-use rox_user_id::email::ReadEmailParts;
 use mention_utils::parse::{
     ParsedAgentSessionMention, ParsedBookingLinkMention, ParsedContactMention, ParsedDateMention,
     ParsedDocumentMention, ParsedGroupMention, ParsedLink, ParsedPullRequestMention,
@@ -9,6 +8,7 @@ use mention_utils::parse::{
 };
 use mention_utils::serialize::ExternalLink;
 use message_id::MessageId;
+use rox_user_id::email::ReadEmailParts;
 use std::collections::HashMap;
 use std::fmt::Formatter;
 use std::sync::Arc;

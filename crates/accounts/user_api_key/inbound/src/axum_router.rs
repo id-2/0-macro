@@ -17,8 +17,7 @@ use {
     rox_authorization_inbound::AccountHolderOrInternal,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::USER_API_KEY_HEADER,
-    rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::USER_API_KEY_HEADER, rox_authorization_inbound::is_program_run,
 };
 
 use user_api_key_core::{

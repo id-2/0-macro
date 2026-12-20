@@ -29,8 +29,7 @@ impl InboxHealthRepository for PgInboxHealth {
             FROM email_links WHERE id=$1"#,link_id).fetch_optional(&self.db).await.map_err(|_|MailboxError::Persistence)? else {return Ok(None)};
         let link = Link {
             id: row.id,
-            rox_id: RoxUserIdStr::try_from(row.rox_id)
-                .map_err(|_| MailboxError::Persistence)?,
+            rox_id: RoxUserIdStr::try_from(row.rox_id).map_err(|_| MailboxError::Persistence)?,
             fusionauth_user_id: row.fusionauth_user_id,
             email_address: rox_user_id::email::EmailStr::try_from(row.email_address)
                 .map_err(|_| MailboxError::Persistence)?,

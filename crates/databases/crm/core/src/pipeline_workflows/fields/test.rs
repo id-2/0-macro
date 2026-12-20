@@ -1,6 +1,6 @@
 use super::*;
-use rox_user_id::cowlike::CowLike;
 use properties_types::{EntityType, shared::entity_reference::EntityReference};
+use rox_user_id::cowlike::CowLike;
 
 fn viewer() -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str("macro|me@example.com")

@@ -2,6 +2,7 @@ import { useCalendarView } from '@app/features/calendar/components/CalendarViewC
 import { DEFAULT_CALENDAR_SOURCE } from '@app/features/calendar/types';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
@@ -412,8 +413,11 @@ export function ShareCalendarDialog(props: {
                             content: t('calendar.shareCopyInviteLink'),
                           }}
                           onClick={() =>
-                            void handleCopy(
-                              buildShareInviteUrl(share.inviteToken)
+                            fireAndForget(
+                              handleCopy(
+                                buildShareInviteUrl(share.inviteToken)
+                              ),
+                              'calendar-share'
                             )
                           }
                         >
@@ -472,7 +476,9 @@ export function ShareCalendarDialog(props: {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => void handleCopy(publicUrl())}
+                      onClick={() =>
+                        fireAndForget(handleCopy(publicUrl()), 'calendar-share')
+                      }
                     >
                       <CopyIcon class="size-3.5 mr-1.5" />
                       {t('calendar.shareCopyButton')}
@@ -559,7 +565,10 @@ export function ShareCalendarDialog(props: {
                           variant="secondary"
                           size="sm"
                           onClick={() =>
-                            void handleCopy(buildBookingProfileUrl(profileId()))
+                            fireAndForget(
+                              handleCopy(buildBookingProfileUrl(profileId())),
+                              'calendar-share'
+                            )
                           }
                         >
                           <CopyIcon class="size-3.5 mr-1.5" />

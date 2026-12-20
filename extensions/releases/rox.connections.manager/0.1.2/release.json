@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "3a48fd6d9972d8ccb090b08cf670562b3cfa7a91321c09e92dd9b525f38cd679",
+    "size": 3833,
+    "unpackedSize": 10840
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:a48cf321e573af4e01279baf867386a312a9240852501eac7fc721997f85dff4",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectionsManager.ts",
+      "sha256": "a01ccc39b0c8d1b6ac8c2f2af6afce91347d668b2977cdc8a992d4ce6f27ad96",
+      "size": 2171
+    },
+    {
+      "path": "locale/ru/ext-connections-manager.json",
+      "sha256": "f04754c0eae459e851d9a6399550acf325d2fd996f5e8360472e54a84861602b",
+      "size": 3372
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "6972a7cbef14049c3c3dcca3cc9429c010fa2fa2342382d85d886da7d5099b39",
+      "size": 975
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "3906745da92e3fb6219b047438a1257a8508a80cd8549d28a3d8e526a5785082",
+      "size": 4322
+    }
+  ],
+  "id": "rox.connections.manager",
+  "permissions": [
+    "connections.manage",
+    "network.connect",
+    "sessions.read"
+  ],
+  "permissionsSha256": "610ebc1ffb42a543f85d3d9fa235b94d815f2c879adb23651963f8db6ac820e6",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

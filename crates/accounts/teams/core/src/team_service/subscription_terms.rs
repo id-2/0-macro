@@ -1,9 +1,9 @@
 //! [`TeamSubscriptionTerms`] on the team service: resolves the team's
 //! subscription and reads its terms.
 
-use rox_event_broker_core::RoxEventBroker;
 use notification_core::service::NotificationIngress;
 use roles_and_permissions_core::port::UserRolesAndPermissionsService;
+use rox_event_broker_core::RoxEventBroker;
 
 use super::TeamServiceImpl;
 use crate::{

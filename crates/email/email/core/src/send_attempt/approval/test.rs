@@ -51,9 +51,8 @@ fn approved_content_changes_conflict_for_both_legacy_and_versioned_requests() {
         |s: &mut SendSnapshot| s.message.to[0].email = "other@example.invalid".into(),
         |s: &mut SendSnapshot| s.message.to[0].name = Some("Other name".into()),
         |s: &mut SendSnapshot| {
-            s.message.sender_email = Some(
-                rox_user_id::email::EmailStr::parse_from_str("alias@example.invalid").unwrap(),
-            )
+            s.message.sender_email =
+                Some(rox_user_id::email::EmailStr::parse_from_str("alias@example.invalid").unwrap())
         },
         |s: &mut SendSnapshot| s.message.include_signature = Some(false),
         |s: &mut SendSnapshot| s.message.db_id = Some(Uuid::new_v4()),

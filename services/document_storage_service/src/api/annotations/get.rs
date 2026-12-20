@@ -9,8 +9,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
-use rox_db_client::annotations::get::get_pdf_anchors;
 use permissions_types::share_permission::access_level::ViewAccessLevel;
+use rox_db_client::annotations::get::get_pdf_anchors;
 use shared_types::{
     annotations::Anchor,
     document::{DocumentBasic, FileType},

@@ -16,8 +16,8 @@ use email_core::mailbox::credentials::{
     MailboxCredentialGateway, MailboxCredentialToken, MailboxCredentials,
 };
 use email_core::mailbox::{MailboxError, MailboxSyncService};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use outlook_emulator::{OutlookEmulator, Seed};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use service_urls::MicrosoftGraphUrl;
 use sqlx::PgPool;
 use std::sync::{

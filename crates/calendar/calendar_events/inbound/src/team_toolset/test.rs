@@ -2,8 +2,8 @@ use super::*;
 use std::sync::Mutex;
 
 use ai_toolset::{ToolSet, schema::generate_validated_input_schema};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use calendar_events_core::team::{
@@ -77,9 +77,7 @@ impl CalendarTeamService for FakeService {
 }
 
 fn request() -> RequestContext {
-    RequestContext::new(
-        RoxUserIdStr::try_from("macro|requester@example.com".to_string()).unwrap(),
-    )
+    RequestContext::new(RoxUserIdStr::try_from("macro|requester@example.com".to_string()).unwrap())
 }
 
 fn tool() -> GetTeamAvailability {

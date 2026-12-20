@@ -20,11 +20,11 @@ use document_storage_service_client::DocumentStorageServiceClient;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use loops_client::LoopsClient;
-use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use notification_core::service::SqsNotificationIngress;
 use notification_outbound::queue::SqsQueue;
 use notification_outbound::rate_limit::RedisRateLimitAdapter;
 use rate_limit_core::service::RateLimitServiceImpl;
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use secretsmanager_client::SecretManager;
 use service_urls::AppServiceUrl;
 use service_urls::{
@@ -61,17 +61,6 @@ use {
     github_pull_requests_outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
 };
 use {
-    rox_authorization_core::models::InternalAuthConfig,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
-    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
-    rox_authorization_outbound::PgUserApiKeyAuthorizer,
-};
-use {
-    rox_event_broker_core::RoxEventBrokerService,
-    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
-};
-use {
     native_app_service_core::models::PlatformData,
     native_app_service_core::service::NativeAppServiceImpl,
     native_app_service_outbound::DefaultBundleFetcher,
@@ -79,6 +68,17 @@ use {
 use {
     roles_and_permissions_core::service::UserRolesAndPermissionsServiceImpl,
     roles_and_permissions_outbound::pgpool::RoxDB,
+};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
+use {
+    rox_event_broker_core::RoxEventBrokerService,
+    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
 use {
     teams_core::team_service::TeamServiceImpl,
@@ -329,8 +329,7 @@ async fn run_server() -> anyhow::Result<()> {
         email_outbound::EmailServiceHttpClient::new(EmailServiceUrl::new()?.to_string());
     tracing::trace!("initialized email service client");
 
-    let rox_cache_client =
-        rox_cache_client::RoxCache::new(config.redis_uri.to_string().as_str());
+    let rox_cache_client = rox_cache_client::RoxCache::new(config.redis_uri.to_string().as_str());
 
     tracing::trace!("initialized redis client");
 
@@ -1107,6 +1106,13 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         provisioning_worker_stop.clone(),
     );
+    // Optional one-shot identity backfill controlled by
+    // ROX_ACCOUNT_STATE_BACKFILL_MODE (`dry_run` or `apply`), with
+    // ROX_ACCOUNT_STATE_BACKFILL_RUN_ID to resume an interrupted run.
+    let account_state_backfill = crate::service::account_state::backfill::spawn_startup_backfill(
+        db.clone(),
+        provisioning_worker_stop.clone(),
+    );
 
     let artifact_credentials = Arc::new(
         crate::domain::artifact_credentials::ArtifactCredentialIssuer::new(
@@ -1123,12 +1129,11 @@ async fn run_server() -> anyhow::Result<()> {
     ));
     let owner_team_event_delivery =
         tokio::spawn(owner_team_events::run(db.clone(), rox_event_broker.clone()));
-    let team_invitation_delivery = tokio::spawn(
-        crate::service::owner_membership::deliver_team_invitations(
+    let team_invitation_delivery =
+        tokio::spawn(crate::service::owner_membership::deliver_team_invitations(
             db.clone(),
             notification_ingress_service.clone(),
-        ),
-    );
+        ));
     let server_result = api::setup_and_serve(
         ApiContext {
             inbox_connections: Arc::new(email_core::inbox_entitlement::InboxConnectionService(
@@ -1246,6 +1251,10 @@ async fn run_server() -> anyhow::Result<()> {
             timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
             "timed out waiting for the provisioning worker to finish"
         );
+    }
+    if let Some(backfill) = account_state_backfill {
+        backfill.abort();
+        let _ = backfill.await;
     }
     // A sweep interrupted here leaves nothing half done: each settlement
     // step commits on its own and the next sweep, on any replica, resumes.

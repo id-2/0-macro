@@ -118,8 +118,7 @@ async fn inferred_document_follow_up_requires_prior_agent_participation_and_clas
         let root = message(1, None, "question");
         let mut previous = message(2, Some(root.id), "previous answer");
         if prior_agent {
-            previous.sender_id =
-                channel_sender::ChannelSender::new_from_bot(bot_id::ROX_AI_BOT_ID);
+            previous.sender_id = channel_sender::ChannelSender::new_from_bot(bot_id::ROX_AI_BOT_ID);
         }
         let trigger = message(3, Some(root.id), "can you expand on that?");
         let mut api = MockMessageServiceApi::new();

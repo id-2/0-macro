@@ -4,8 +4,8 @@ use tokio::sync::Notify;
 
 use bot_id::{BotId, NonSystemBotId};
 use entity_access_core::models::{BotReceiptScope, Entity, EntityPermission};
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::share_permission::access_level::AccessLevel;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::document::response::DocumentResponseMetadata;
 use uuid::Uuid;
 

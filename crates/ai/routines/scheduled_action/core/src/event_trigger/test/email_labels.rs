@@ -122,9 +122,7 @@ fn labels_reach_the_inbox_owner_and_its_delegates_only() {
     let event = labels_updated(&[LABEL], false);
     let owner = RoxUserIdStr::parse_from_str(HUMAN).unwrap();
     assert!(event.is_for_owner(&owner));
-    assert!(
-        !event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap())
-    );
+    assert!(!event.is_for_owner(&RoxUserIdStr::parse_from_str("macro|other@example.com").unwrap()));
     assert_eq!(
         event.mail_inbox(),
         Some((&owner, Uuid::parse_str(OTHER_ID).unwrap()))

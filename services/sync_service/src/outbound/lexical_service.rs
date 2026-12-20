@@ -51,10 +51,9 @@ impl<'a> LexicalServiceClient<'a> {
                 .with_method(Method::Post)
                 .with_body(Some(body.to_string().into())),
         )?;
-        request.headers_mut()?.set(
-            ROX_INTERNAL_AUTH_KEY_HEADER_KEY,
-            &self.internal_auth_key()?,
-        )?;
+        request
+            .headers_mut()?
+            .set(ROX_INTERNAL_AUTH_KEY_HEADER_KEY, &self.internal_auth_key()?)?;
         request
             .headers_mut()?
             .set("Content-Type", "application/json")?;

@@ -84,9 +84,7 @@ async fn send(router: Router, builder: Builder) -> (StatusCode, Value) {
 }
 
 fn user_owner(user_id: &str) -> Owner {
-    Owner::User(
-        RoxUserIdStr::try_from(user_id.to_string()).expect("test user id should be valid"),
-    )
+    Owner::User(RoxUserIdStr::try_from(user_id.to_string()).expect("test user id should be valid"))
 }
 
 #[tokio::test]

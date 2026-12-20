@@ -257,8 +257,8 @@ export function toListing(
       optional: d.optional ?? false,
     })),
     access: accessOf(permissions.map((p) => p.capability)),
-    // The index lists only releases this build may enable (contract 6.4).
-    compat: { ok: true },
+    // The service admits a release only when its SDK range holds this build's SDK.
+    compat: { ok: item.compatibility.ok },
     firstRun: manifest?.listing?.firstRun
       ? { label: text(manifest.listing.firstRun.labelKey) }
       : undefined,
@@ -298,7 +298,11 @@ export function toInstallState(
     },
     update:
       activeVersion !== null && activeVersion !== item.latestVersion
-        ? { version: item.latestVersion, compatible: true, widens: false }
+        ? {
+            version: item.latestVersion,
+            compatible: item.compatibility.ok && !item.revoked,
+            widens: false,
+          }
         : null,
     // Team policy is the service's; a refused change answers `policy_denied`.
     policy: { allowed: true },
@@ -421,6 +425,7 @@ export function toPlan(deps: SourceDeps, dto: PlanDto): Plan {
               kind: c.kind,
               packageId: c.packageId,
               version: c.version ?? undefined,
+              ttl: c.ttl ?? undefined,
             },
           ]
         : []
@@ -511,7 +516,7 @@ export function createExtensionsSource(
       toOutcome
     );
     // Whatever happened, the profile may have changed: re-read it.
-    await invalidateExtensionState();
+    await invalidateExtensionState({ broadcast: result.isOk() });
     return result;
   }
 
@@ -582,7 +587,7 @@ export function createExtensionsSource(
         client.revoke(profileId, packageId, { operationId, capabilities }),
         () => undefined
       );
-      await invalidateExtensionState();
+      await invalidateExtensionState({ broadcast: result.isOk() });
       return result;
     },
     async checkHealth(profileId, packageId) {
@@ -590,7 +595,7 @@ export function createExtensionsSource(
         client.diagnostics(profileId, packageId),
         () => undefined
       );
-      await invalidateExtensionState();
+      await invalidateExtensionState({ broadcast: false });
       return result;
     },
   };

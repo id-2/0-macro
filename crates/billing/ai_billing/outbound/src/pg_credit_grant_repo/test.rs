@@ -24,8 +24,7 @@ async fn grant_adds_to_balance_once_per_id(pool: PgPool) {
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn grant_id_cannot_be_replayed_against_a_different_payer(pool: PgPool) {
     let repo = PgCreditGrantRepo::new(pool);
-    let original_payer =
-        RoxUserIdStr::try_from("macro|original@example.com".to_string()).unwrap();
+    let original_payer = RoxUserIdStr::try_from("macro|original@example.com".to_string()).unwrap();
     let new_payer = RoxUserIdStr::try_from("macro|new@example.com".to_string()).unwrap();
     let grant = CreditGrant {
         id: Uuid::parse_str("019a0f6e-0000-7000-8000-000000000002").unwrap(),

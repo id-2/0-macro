@@ -3,9 +3,9 @@ use super::{configuration, user};
 use crate::event_runs::ClaimToken;
 use crate::models::ActionExecutionRecord;
 use entity_access_core::{models::AccessError, ports::ScheduledActionGrants};
+use model_owner::Owner;
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rox_uuid::Uuid;
-use model_owner::Owner;
 use std::sync::Mutex;
 
 struct UnusedGrants;

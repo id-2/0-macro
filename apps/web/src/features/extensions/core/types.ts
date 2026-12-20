@@ -158,7 +158,13 @@ export const CHANGE_KINDS = [
 ] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
-export type Change = { kind: ChangeKind; packageId: string; version?: string };
+export type Change = {
+  kind: ChangeKind;
+  packageId: string;
+  version?: string;
+  /** Seconds an `enable` lasts before it turns back. */
+  ttl?: number;
+};
 
 /** The service's plan for one change set. The client computes none of it. */
 export type Plan = {

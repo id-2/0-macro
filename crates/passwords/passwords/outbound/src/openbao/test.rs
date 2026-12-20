@@ -369,8 +369,8 @@ async fn delayed_enrollment_cannot_replace_live_key_or_survive_retirement_cleanu
     pool: sqlx::PgPool,
 ) {
     use crate::postgres::PgRepository;
-    use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
     use passwords_core::{ports::Repository, service::PasswordService};
+    use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
     let address =
         std::env::var("PASSWORDS_TEST_OPENBAO_ADDRESS").expect("explicit disposable address");
     let key_path =

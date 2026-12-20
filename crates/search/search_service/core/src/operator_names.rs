@@ -9,11 +9,11 @@
 
 use std::future::Future;
 
+use rootcause::Report;
 use rox_user_id::{
     lowercased::Lowercase,
     user_id::{RoxUserId, RoxUserIdStr},
 };
-use rootcause::Report;
 use uuid::Uuid;
 
 use crate::email_search::TagOption;

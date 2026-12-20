@@ -7,8 +7,8 @@ use std::{sync::Arc, time::Duration};
 use agent_loop::{Message, PredefinedModel};
 use document_sub_type::DocumentSubType;
 use futures::StreamExt as _;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::compat::IntoRootcause as _;
+use rox_user_id::user_id::RoxUserIdStr;
 use search_service_client::SearchServiceClient;
 use search_types::channel::ChannelNameSearchRequest;
 use search_types::unified::{

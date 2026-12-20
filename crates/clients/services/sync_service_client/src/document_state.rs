@@ -22,8 +22,8 @@
 //! - `GET /document/{id}/metadata` names the current version.
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-pub use rox_sync_service_jwt::DocumentPermissionToken;
 use reqwest::StatusCode;
+pub use rox_sync_service_jwt::DocumentPermissionToken;
 use serde::{Deserialize, Serialize};
 
 use crate::SyncServiceClient;

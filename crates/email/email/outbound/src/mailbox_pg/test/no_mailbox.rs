@@ -17,9 +17,9 @@ use email_core::mailbox::settings::MailboxSettingsRepository;
 use email_core::mailbox::watches::MailboxWatchRepository;
 use email_core::mailbox::{MailboxError, MailboxSyncRepository, MailboxSyncService};
 use email_core::telemetry_capture::Telemetry;
+use outlook_emulator::{Fault, FaultError, OutlookEmulator, Route, Seed};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use outlook_emulator::{Fault, FaultError, OutlookEmulator, Route, Seed};
 use sqlx::PgPool;
 use uuid::Uuid;
 

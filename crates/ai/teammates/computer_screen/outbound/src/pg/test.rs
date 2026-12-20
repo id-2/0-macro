@@ -22,9 +22,7 @@ fn grant(user: &str, mode: Mode) -> ScreenGrant {
     ScreenGrant {
         harness_id: HarnessId::TEST_A,
         computer_id: COMPUTER,
-        agent_user_id: Some(
-            RoxUserIdStr::try_from("macro|scout@example.com".to_owned()).unwrap(),
-        ),
+        agent_user_id: Some(RoxUserIdStr::try_from("macro|scout@example.com".to_owned()).unwrap()),
         user_id: RoxUserIdStr::try_from(format!("macro|{user}@example.com")).unwrap(),
         transport: Transport::Vnc,
         surface: Surface::Desktop,

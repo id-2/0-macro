@@ -46,6 +46,10 @@ export type ExtensionsHost = {
   openConnections(packageId: string): void;
   /** Reloads the client so a pending release activates. */
   restart(): void;
+  /** True when the local tab host suspended the package after reaching its crash budget. */
+  isSuspended?(packageId: string): boolean;
+  /** Clears local runtime suspension and reactivates the package in this tab. */
+  resume?(packageId: string): void;
 };
 
 export type DetailView =
@@ -83,6 +87,8 @@ export type ExtensionsScreen = {
   runPrimary(card: ExtensionCardModel): void;
   runSecondary(card: ExtensionCardModel, action: SecondaryAction): void;
   recheck(packageId: string): Promise<void>;
+  isSuspended(packageId: string): boolean;
+  resume(packageId: string): void;
   /** The on/off switch of an installed package plans enable or disable. */
   setEnabled(packageId: string, enabled: boolean): void;
 };
@@ -167,6 +173,7 @@ export function createExtensionsScreen(
     const id = profileId();
     if (!id || checking()) return;
     setChecking(true);
+    host.resume?.(packageId);
     await source.checkHealth(id, packageId);
     setChecking(false);
   }
@@ -240,6 +247,8 @@ export function createExtensionsScreen(
       startChange(card, action);
     },
     recheck,
+    isSuspended: (packageId) => host.isSuspended?.(packageId) ?? false,
+    resume: (packageId) => host.resume?.(packageId),
     setEnabled(packageId, enabled) {
       fireAndForget(
         change.start({ kind: enabled ? 'enable' : 'disable', packageId }),

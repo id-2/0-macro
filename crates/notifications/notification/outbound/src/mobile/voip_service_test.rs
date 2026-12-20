@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use aws_sdk_sns::types::MessageAttributeValue;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 
 use crate::mobile::{MobilePushAdapter, MobilePushOps, SnsTarget};
@@ -310,11 +310,7 @@ impl NotificationRepository for MockRepo {
     ) -> Result<Vec<notification_core::models::DisabledNotificationType>, Report> {
         unimplemented!()
     }
-    async fn disable_notification_type(
-        &self,
-        _: RoxUserIdStr<'_>,
-        _: &str,
-    ) -> Result<(), Report> {
+    async fn disable_notification_type(&self, _: RoxUserIdStr<'_>, _: &str) -> Result<(), Report> {
         unimplemented!()
     }
     async fn enable_notification_type(&self, _: RoxUserIdStr<'_>, _: &str) -> Result<(), Report> {

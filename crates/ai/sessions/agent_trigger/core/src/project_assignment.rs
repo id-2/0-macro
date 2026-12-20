@@ -9,7 +9,6 @@ use entity_access_core::{
     models::{AccessError, BotAccessScope, EntityAccessReceipt, EntityType, RequiredPermission},
     ports::EntityAccessService,
 };
-use rox_uuid::Uuid;
 use project_core::{
     events::InitiativeEventActor,
     models::{InitiativeError, InitiativeId},
@@ -19,6 +18,7 @@ use properties_core::events::EntityPropertyUpdatedMetadata;
 use properties_core::model::{EditReceipt, ViewReceipt};
 use properties_core::service::PropertiesService;
 use properties_types::{EntityType as PropertyEntityType, service::property_value::PropertyValue};
+use rox_uuid::Uuid;
 use system_properties_core::model::SystemPropertyKey;
 use system_properties_core::service::SystemPropertiesService;
 

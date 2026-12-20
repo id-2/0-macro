@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use agent_session_core::events::{AgentSessionLifecycleEvent, AgentSessionLifecycleMacroEvent};
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, FromRef, Path, Query, Request, State},
@@ -38,12 +39,9 @@ use extension_packages::work_cost::{
 use kafka_util::{InitialOffset, KafkaEventConsumer, Ungrouped};
 use rdkafka::message::Message as _;
 use rox_authorization_core::{models::CredentialAttribution, ports::RoxAuthorizationService};
-use rox_authorization_inbound::{
-    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly,
-};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly};
 use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventConsumerService};
 use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
-use agent_session_core::events::{AgentSessionLifecycleEvent, AgentSessionLifecycleMacroEvent};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
@@ -253,11 +251,12 @@ async fn verify_live_install(
     verify_profile_access(pool, profile_id, user_id).await?;
 
     let row = sqlx::query(
-        "SELECT state, enabled FROM extension_installs WHERE id = $1 AND profile_id = $2 AND package_id = $3 AND removed_at IS NULL",
+        "SELECT i.state, i.enabled AND NOT EXISTS (SELECT 1 FROM extension_temporary_enables t WHERE t.install_id = i.id AND t.closed_at IS NULL AND t.armed_generation = i.generation AND t.expires_at <= now()) AND NOT EXISTS (SELECT 1 FROM extension_safe_mode s WHERE s.user_id = $4) AS enabled FROM extension_installs i WHERE i.id = $1 AND i.profile_id = $2 AND i.package_id = $3 AND i.removed_at IS NULL",
     )
     .bind(install_id)
     .bind(profile_id)
     .bind(package_id)
+    .bind(user_id)
     .fetch_optional(pool)
     .await
     .map_err(RuntimeError::db)?;
@@ -656,7 +655,13 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
 
     let value = match body.method.as_str() {
         "sessions.get" => {
-            check_install_grant(&state.pool, body.install_id, &["sessions.read"], "sessions.read").await?;
+            check_install_grant(
+                &state.pool,
+                body.install_id,
+                &["sessions.read"],
+                "sessions.read",
+            )
+            .await?;
             let sid_str = body
                 .args
                 .first()
@@ -670,7 +675,13 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
             load_session_snapshot_json(&state.pool, sid).await?
         }
         "sessions.list" => {
-            check_install_grant(&state.pool, body.install_id, &["sessions.read"], "sessions.read").await?;
+            check_install_grant(
+                &state.pool,
+                body.install_id,
+                &["sessions.read"],
+                "sessions.read",
+            )
+            .await?;
             let limit = body
                 .args
                 .first()
@@ -684,11 +695,19 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                 .and_then(|v| v.get("status"))
                 .and_then(Value::as_str)
                 .map(str::to_owned);
-            let rows = load_visible_sessions_json(&state.pool, &user_id, limit, status_filter.as_deref()).await?;
+            let rows =
+                load_visible_sessions_json(&state.pool, &user_id, limit, status_filter.as_deref())
+                    .await?;
             Value::Array(rows)
         }
         "sessions.journal" => {
-            check_install_grant(&state.pool, body.install_id, &["sessions.read"], "sessions.read").await?;
+            check_install_grant(
+                &state.pool,
+                body.install_id,
+                &["sessions.read"],
+                "sessions.read",
+            )
+            .await?;
             let sid_str = body
                 .args
                 .first()
@@ -740,7 +759,8 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
             })
         }
         "tasks.get" => {
-            check_install_grant(&state.pool, body.install_id, &["tasks.read"], "tasks.read").await?;
+            check_install_grant(&state.pool, body.install_id, &["tasks.read"], "tasks.read")
+                .await?;
             let tid_str = body
                 .args
                 .first()
@@ -749,7 +769,8 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
             load_task_snapshot_json(&state.pool, tid_str, &user_id).await?
         }
         "tasks.list" => {
-            check_install_grant(&state.pool, body.install_id, &["tasks.read"], "tasks.read").await?;
+            check_install_grant(&state.pool, body.install_id, &["tasks.read"], "tasks.read")
+                .await?;
             let limit = body
                 .args
                 .first()
@@ -825,27 +846,22 @@ async fn load_session_snapshot_json(pool: &PgPool, sid: Uuid) -> Result<Value, R
 fn row_to_session_snapshot_json(row: &sqlx::postgres::PgRow) -> Value {
     let id: Uuid = row.try_get("id").unwrap_or_default();
     let name: Option<String> = row.try_get("name").ok().flatten();
-    let status: String = row.try_get("status").unwrap_or_else(|_| "no_messages".into());
+    let status: String = row
+        .try_get("status")
+        .unwrap_or_else(|_| "no_messages".into());
     let status_event_name: Option<String> = row.try_get("status_event_name").ok().flatten();
     let turn_state: Option<String> = row.try_get("turn_state").ok().flatten();
     let task_id: Option<String> = row.try_get("task_id").ok().flatten();
     let model: String = row.try_get("model").unwrap_or_default();
     let harness: String = row.try_get("harness").unwrap_or_default();
-    let created_at: DateTime<Utc> = row
-        .try_get("created_at")
-        .unwrap_or_else(|_| Utc::now());
-    let modified_at: DateTime<Utc> = row
-        .try_get("modified_at")
-        .unwrap_or_else(|_| Utc::now());
+    let created_at: DateTime<Utc> = row.try_get("created_at").unwrap_or_else(|_| Utc::now());
+    let modified_at: DateTime<Utc> = row.try_get("modified_at").unwrap_or_else(|_| Utc::now());
 
     let title = name
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "Agent Session".to_owned());
-    let norm = normalize_session_status(
-        &status,
-        status_event_name.as_deref(),
-        turn_state.as_deref(),
-    );
+    let norm =
+        normalize_session_status(&status, status_event_name.as_deref(), turn_state.as_deref());
 
     json!({
         "ref": {
@@ -1412,12 +1428,14 @@ async fn compute_and_store_work_cost_report(
         );
     }
     // Include free/gateway aliases for Rox R1 Max so usage calls price transparently.
-    models.entry("rox/rox-r1-max".to_owned()).or_insert(ModelRate {
-        input_per_million: 0.0,
-        output_per_million: 0.0,
-        cache_read_per_million: Some(0.0),
-        cache_write_per_million: Some(0.0),
-    });
+    models
+        .entry("rox/rox-r1-max".to_owned())
+        .or_insert(ModelRate {
+            input_per_million: 0.0,
+            output_per_million: 0.0,
+            cache_read_per_million: Some(0.0),
+            cache_write_per_million: Some(0.0),
+        });
     models.entry("rox-r1-max".to_owned()).or_insert(ModelRate {
         input_per_million: 0.0,
         output_per_million: 0.0,
@@ -1525,7 +1543,9 @@ pub async fn run_lifecycle_consumer(
 
         let consumer = match setup {
             Ok(service) => {
-                tracing::info!("extensions lifecycle consumer listening on agent_session_lifecycle");
+                tracing::info!(
+                    "extensions lifecycle consumer listening on agent_session_lifecycle"
+                );
                 retry = Duration::from_secs(2);
                 service
             }
@@ -1558,9 +1578,20 @@ pub async fn run_lifecycle_consumer(
 
             let decoded = match message.decode_payload() {
                 Ok(ExtensionSessionEvents::AgentSessionLifecycleMacroEvent(ev)) => ev,
-                Err(EventBrokerError::UnsupportedSchemaVersion { topic, expected, actual }) => {
+                Err(EventBrokerError::UnsupportedSchemaVersion {
+                    topic,
+                    expected,
+                    actual,
+                }) => {
                     let raw = &**message.inner();
-                    tracing::warn!(topic, expected, actual, partition = raw.partition(), offset = raw.offset(), "skipping unsupported session lifecycle event");
+                    tracing::warn!(
+                        topic,
+                        expected,
+                        actual,
+                        partition = raw.partition(),
+                        offset = raw.offset(),
+                        "skipping unsupported session lifecycle event"
+                    );
                     continue;
                 }
                 Err(error) => {
@@ -1569,7 +1600,10 @@ pub async fn run_lifecycle_consumer(
                 }
             };
 
-            if let Err(error) = process_lifecycle_event(&pool, &decoded.event().event_id, &decoded.event().event).await {
+            if let Err(error) =
+                process_lifecycle_event(&pool, &decoded.event().event_id, &decoded.event().event)
+                    .await
+            {
                 tracing::warn!(error = ?error, "extension package lifecycle handler failed");
             }
         }
@@ -1591,7 +1625,8 @@ async fn process_lifecycle_event(
          FROM extension_installs i
          JOIN extension_profiles p ON p.id = i.profile_id
          WHERE p.user_id = $1 AND p.deleted_at IS NULL
-           AND i.removed_at IS NULL AND i.enabled = true
+           AND i.removed_at IS NULL AND i.enabled = true AND NOT EXISTS (SELECT 1 FROM extension_temporary_enables t WHERE t.install_id = i.id AND t.closed_at IS NULL AND t.armed_generation = i.generation AND t.expires_at <= now())
+           AND NOT EXISTS (SELECT 1 FROM extension_safe_mode s WHERE s.user_id = $1)
            AND i.package_id = ANY($2)",
     )
     .bind(owner_id)
@@ -1896,9 +1931,7 @@ impl AgentTracesHost for PgTracesHost {
             if_revision.map(|r| r as i64),
         )
         .await
-        .map_err(|e| {
-            extension_packages::agent_traces::PackageError::new(e.code, "storage_set")
-        })?;
+        .map_err(|e| extension_packages::agent_traces::PackageError::new(e.code, "storage_set"))?;
         Ok(rev.max(0) as u64)
     }
     async fn storage_delete(

@@ -314,8 +314,12 @@ async fn auth_row(
             None,
             queue_state(None, Some("signin is synchronous; no queue")),
             None,
-            vec![limit("signin attempt rate", "attempts", "short sliding window",
-                "enforced in the auth service; not readable from this boundary")],
+            vec![limit(
+                "signin attempt rate",
+                "attempts",
+                "short sliding window",
+                "enforced in the auth service; not readable from this boundary",
+            )],
             vec![],
             Some(observation_only(
                 "session and credential commands run in the auth/session boundary, \
@@ -343,7 +347,9 @@ async fn auth_row(
 
     let mut health = observed(
         "available",
-        format!("{attempts} attempts, {successes} successes, {session_ends} session ends in window"),
+        format!(
+            "{attempts} attempts, {successes} successes, {session_ends} session ends in window"
+        ),
     );
     if table_present(conn, "owner_reporting_source_health").await? {
         let cutoff = Utc::now() - SOURCE_STALE_AFTER;
@@ -360,7 +366,9 @@ async fn auth_row(
         if stale > 0 {
             health = observed(
                 "degraded",
-                format!("{stale} reporting source(s) stale; affected facts read as unknown, not zero"),
+                format!(
+                    "{stale} reporting source(s) stale; affected facts read as unknown, not zero"
+                ),
             );
         }
     } else {
@@ -374,8 +382,12 @@ async fn auth_row(
         None,
         queue_state(None, Some("signin is synchronous; no queue")),
         Some(people),
-        vec![limit("signin attempt rate", "attempts", "short sliding window",
-            "enforced in the auth service; not readable from this boundary")],
+        vec![limit(
+            "signin attempt rate",
+            "attempts",
+            "short sliding window",
+            "enforced in the auth service; not readable from this boundary",
+        )],
         vec![],
         Some(observation_only(
             "signin facts carry no latency; session and credential commands run \
@@ -400,7 +412,9 @@ async fn teams_row(
             queue_state(None, None),
             None,
             vec![],
-            vec![contribution_cap_command("one member's storage contribution in one team")],
+            vec![contribution_cap_command(
+                "one member's storage contribution in one team",
+            )],
             None,
         ));
     }
@@ -416,7 +430,9 @@ async fn teams_row(
     let teams: i64 = row.try_get("teams").map_err(ChangeError::Database)?;
     let archived: i64 = row.try_get("archived").map_err(ChangeError::Database)?;
     let conflicts: i64 = row.try_get("conflicts").map_err(ChangeError::Database)?;
-    let seats = count_rows(conn, "team_user", "TRUE", None).await?.unwrap_or(0);
+    let seats = count_rows(conn, "team_user", "TRUE", None)
+        .await?
+        .unwrap_or(0);
     let invites = count_rows(conn, "team_invite", "created_at >= $1", Some(since))
         .await?
         .unwrap_or(0);
@@ -439,12 +455,22 @@ async fn teams_row(
         queue_state(queue, None),
         Some(seats),
         vec![
-            limit("team seats", "seats", "per team",
-                "enforced by membership commands; lowering a quota never removes a seat"),
-            limit("invites", "invites", "per team per day",
-                "enforced by membership commands; not readable from this boundary"),
+            limit(
+                "team seats",
+                "seats",
+                "per team",
+                "enforced by membership commands; lowering a quota never removes a seat",
+            ),
+            limit(
+                "invites",
+                "invites",
+                "per team per day",
+                "enforced by membership commands; not readable from this boundary",
+            ),
         ],
-        vec![contribution_cap_command("one member's storage contribution in one team")],
+        vec![contribution_cap_command(
+            "one member's storage contribution in one team",
+        )],
         None,
     ))
 }
@@ -466,7 +492,9 @@ async fn files_row(
             queue_state(None, None),
             None,
             vec![],
-            vec![contribution_cap_command("one member's storage contribution in one team")],
+            vec![contribution_cap_command(
+                "one member's storage contribution in one team",
+            )],
             None,
         ));
     }
@@ -487,21 +515,18 @@ async fn files_row(
     .map_err(ChangeError::Database)?;
     let used: i64 = row.try_get("used").map_err(ChangeError::Database)?;
     let reserved: i64 = row.try_get("reserved").map_err(ChangeError::Database)?;
-    let deficit_teams: i64 = row.try_get("deficit_teams").map_err(ChangeError::Database)?;
+    let deficit_teams: i64 = row
+        .try_get("deficit_teams")
+        .map_err(ChangeError::Database)?;
     let deficit: i64 = row.try_get("deficit").map_err(ChangeError::Database)?;
     let teams: i64 = row.try_get("teams").map_err(ChangeError::Database)?;
 
     let contributors = count_rows(conn, "team_storage_contributions", "TRUE", None)
         .await?
         .unwrap_or(0);
-    let active_reservations = count_rows(
-        conn,
-        "storage_reservations",
-        "state = 'reserved'",
-        None,
-    )
-    .await?
-    .unwrap_or(0);
+    let active_reservations = count_rows(conn, "storage_reservations", "state = 'reserved'", None)
+        .await?
+        .unwrap_or(0);
     let expired_24h = if column_present(conn, "storage_reservations", "updated_at").await? {
         count_rows(
             conn,
@@ -521,8 +546,10 @@ async fn files_row(
     if deficit_teams > 0 {
         health = observed(
             "degraded",
-            format!("{deficit_teams} team(s) in deficit ({deficit} bytes uncovered); \
-                     new team writes are rejected locally, reads keep working"),
+            format!(
+                "{deficit_teams} team(s) in deficit ({deficit} bytes uncovered); \
+                     new team writes are rejected locally, reads keep working"
+            ),
         );
     }
     if table_present(conn, "physical_pool_state").await? {
@@ -579,14 +606,28 @@ async fn files_row(
         ),
         Some(contributors),
         vec![
-            limit("team base quota", "bytes", "per team",
-                &format!("{TEAM_BASE_QUOTA_BYTES} bytes unless reprovisioned")),
-            limit("team ceiling", "bytes", "per team",
-                "base plus effective member contributions; live value in the change preview"),
-            limit("team growth in deficit", "bytes", "per team",
-                "zero while deficit_bytes > 0; rejections delete nothing"),
+            limit(
+                "team base quota",
+                "bytes",
+                "per team",
+                &format!("{TEAM_BASE_QUOTA_BYTES} bytes unless reprovisioned"),
+            ),
+            limit(
+                "team ceiling",
+                "bytes",
+                "per team",
+                "base plus effective member contributions; live value in the change preview",
+            ),
+            limit(
+                "team growth in deficit",
+                "bytes",
+                "per team",
+                "zero while deficit_bytes > 0; rejections delete nothing",
+            ),
         ],
-        vec![contribution_cap_command("one member's storage contribution in one team")],
+        vec![contribution_cap_command(
+            "one member's storage contribution in one team",
+        )],
         None,
     ))
 }
@@ -624,7 +665,8 @@ async fn mail_row(
     .iter()
     .map(|row| {
         Ok::<_, ChangeError>((
-            row.try_get::<String, _>("status").map_err(ChangeError::Database)?,
+            row.try_get::<String, _>("status")
+                .map_err(ChangeError::Database)?,
             row.try_get::<i64, _>("n").map_err(ChangeError::Database)?,
         ))
     })
@@ -667,8 +709,12 @@ async fn mail_row(
         None,
         queue_state(queue, None),
         None,
-        vec![limit("outbound mail", "messages", "per mailbox per day",
-            "enforced in the mail service; not readable from this boundary")],
+        vec![limit(
+            "outbound mail",
+            "messages",
+            "per mailbox per day",
+            "enforced in the mail service; not readable from this boundary",
+        )],
         vec![],
         Some(observation_only(
             "pausing outbound mail or imports runs in the mail service; resending mail \
@@ -740,13 +786,7 @@ async fn comms_row(
         gaps.push("comms: notification_message_receipt is missing; failures unknown".to_owned());
         None
     };
-    let people = count_rows(
-        conn,
-        "user_notification",
-        "created_at >= $1",
-        Some(since),
-    )
-    .await?;
+    let people = count_rows(conn, "user_notification", "created_at >= $1", Some(since)).await?;
     Ok(service_row(
         "comms",
         observed("available", "notification rows are flowing"),
@@ -755,8 +795,12 @@ async fn comms_row(
         None,
         queue_state(queue, None),
         people,
-        vec![limit("broadcast rate", "messages", "per source per minute",
-            "enforced in the notification service; safety notifications are never suppressed")],
+        vec![limit(
+            "broadcast rate",
+            "messages",
+            "per source per minute",
+            "enforced in the notification service; safety notifications are never suppressed",
+        )],
         vec![],
         Some(observation_only(
             "rate limits and connection curbs run in the notification service; \
@@ -778,7 +822,10 @@ async fn agents_row(
             json!({"state": "unknown", "detail": "no operation facts"}),
             None,
             None,
-            queue_state(None, Some("agent runs queue in the agent runtime, not in this database")),
+            queue_state(
+                None,
+                Some("agent runs queue in the agent runtime, not in this database"),
+            ),
             None,
             vec![],
             vec![],
@@ -816,17 +863,31 @@ async fn agents_row(
     };
     Ok(service_row(
         "agents",
-        observed("available", format!("{operations} agent operations in window")),
+        observed(
+            "available",
+            format!("{operations} agent operations in window"),
+        ),
         json!({"state": "partial", "detail": "agent operations, errors and latency; runtime parallelism is not visible here"}),
         Some(errors + orphaned.unwrap_or(0)),
         Some(json!({"p50_ms": p50, "p95_ms": p95})),
-        queue_state(None, Some("agent runs queue in the agent runtime, not in this database")),
+        queue_state(
+            None,
+            Some("agent runs queue in the agent runtime, not in this database"),
+        ),
         Some(people),
         vec![
-            limit("concurrent runs", "runs", "per team",
-                "enforced in the agent runtime; not readable from this boundary"),
-            limit("run budget", "currency units", "per run window",
-                "fixed before the run; overruns never auto-charge"),
+            limit(
+                "concurrent runs",
+                "runs",
+                "per team",
+                "enforced in the agent runtime; not readable from this boundary",
+            ),
+            limit(
+                "run budget",
+                "currency units",
+                "per run window",
+                "fixed before the run; overruns never auto-charge",
+            ),
         ],
         vec![],
         Some(observation_only(
@@ -896,8 +957,12 @@ async fn integrations_row(
         None,
         queue_state(queue, None),
         None,
-        vec![limit("webhook delivery", "deliveries", "per connection per minute",
-            "enforced in the integration boundary; secrets never leave it")],
+        vec![limit(
+            "webhook delivery",
+            "deliveries",
+            "per connection per minute",
+            "enforced in the integration boundary; secrets never leave it",
+        )],
         vec![],
         Some(observation_only(
             "revoking a connection, curbing delivery or replaying one unambiguously \
@@ -915,7 +980,10 @@ fn gateway_row(gaps: &mut Vec<String>) -> Value {
         json!({"state": "unknown", "detail": "no gateway rows"}),
         None,
         None,
-        queue_state(None, Some("provider queues live behind the gateway, not in this database")),
+        queue_state(
+            None,
+            Some("provider queues live behind the gateway, not in this database"),
+        ),
         None,
         vec![],
         vec![],
@@ -978,10 +1046,17 @@ async fn infra_row(conn: &mut PgConnection, gaps: &mut Vec<String>) -> Result<Va
         json!({"state": "partial", "detail": detail}),
         None,
         None,
-        queue_state(None, Some("infrastructure has no command queue; no server console is exposed")),
+        queue_state(
+            None,
+            Some("infrastructure has no command queue; no server console is exposed"),
+        ),
         None,
-        vec![limit("physical capacity", "bytes", "shared pool",
-            "observed, never promised per account; strict writes pause on stale telemetry")],
+        vec![limit(
+            "physical capacity",
+            "bytes",
+            "shared pool",
+            "observed, never promised per account; strict writes pause on stale telemetry",
+        )],
         vec![],
         Some(observation_only(
             "the map shows impact on services and report incompleteness; \
@@ -1165,9 +1240,7 @@ async fn predict_contribution(
     let mut inputs: Vec<ContributorCapacityInput> = rows
         .iter()
         .map(|row| {
-            let id: Uuid = row
-                .try_get("account_id")
-                .map_err(ChangeError::Database)?;
+            let id: Uuid = row.try_get("account_id").map_err(ChangeError::Database)?;
             let mut cap: i64 = row
                 .try_get("consented_cap_bytes")
                 .map_err(ChangeError::Database)?;
@@ -1178,7 +1251,9 @@ async fn predict_contribution(
                 account_id: id,
                 quota_bytes: row.try_get("quota_bytes").map_err(ChangeError::Database)?,
                 used_bytes: row.try_get("used_bytes").map_err(ChangeError::Database)?,
-                reserved_bytes: row.try_get("reserved_bytes").map_err(ChangeError::Database)?,
+                reserved_bytes: row
+                    .try_get("reserved_bytes")
+                    .map_err(ChangeError::Database)?,
                 consented_cap_bytes: cap,
             })
         })
@@ -1196,7 +1271,8 @@ async fn predict_contribution(
             Ok::<_, ChangeError>((
                 row.try_get("quota_bytes").map_err(ChangeError::Database)?,
                 row.try_get("used_bytes").map_err(ChangeError::Database)?,
-                row.try_get("reserved_bytes").map_err(ChangeError::Database)?,
+                row.try_get("reserved_bytes")
+                    .map_err(ChangeError::Database)?,
             ))
         })
         .transpose()?
@@ -1217,8 +1293,7 @@ async fn predict_contribution(
         summary.reserved_bytes,
         &inputs,
     );
-    let available =
-        (plan.ceiling_bytes - summary.used_bytes - summary.reserved_bytes).max(0);
+    let available = (plan.ceiling_bytes - summary.used_bytes - summary.reserved_bytes).max(0);
     Ok(ContributionSnapshot {
         consented_cap_bytes: cap_bytes,
         ceiling_bytes: plan.ceiling_bytes,
@@ -1245,9 +1320,10 @@ impl Prepared {
         owner: Uuid,
         command_id: Uuid,
     ) -> Result<Value, ChangeError> {
-        let contribution = set_contribution_in_tx(conn, self.account_id, self.team_id, self.cap_bytes)
-            .await
-            .map_err(quota_error)?;
+        let contribution =
+            set_contribution_in_tx(conn, self.account_id, self.team_id, self.cap_bytes)
+                .await
+                .map_err(quota_error)?;
         let summary = team_summary_in_tx(conn, self.team_id)
             .await
             .map_err(quota_error)?;

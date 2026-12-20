@@ -13,8 +13,8 @@ use {
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationState,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
 };
 
 use super::{ExtractorError, RequiredPermission};

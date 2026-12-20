@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use async_graphql::{EmptyMutation, EmptySubscription, Schema};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::Value;
 use {
     calendar_events_core::changes::CalendarChangeQueryService,

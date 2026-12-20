@@ -37,7 +37,8 @@ in
 
   Rules:
 
-  - Dots become underscores, in metric names and in tags. `env` is
+  - Dots become underscores, in metric names and in tags. A metric name's
+    `macro.` prefix becomes `rox_`. `env` is
     `deployment_environment`; tag values are unchanged (Datadog lowercases them,
     Mimir doesn't). A span or record without the tag has no such label (Datadog:
     `N/A`).

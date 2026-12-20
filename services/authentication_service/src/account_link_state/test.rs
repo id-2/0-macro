@@ -39,10 +39,7 @@ fn payload_json(token: &str) -> String {
 
 #[test]
 fn payload_round_trips_deterministically() {
-    let payload = state(
-        Some("https://rox.one/app/inbox-link-callback"),
-        NOW + 3_600,
-    );
+    let payload = state(Some("https://rox.one/app/inbox-link-callback"), NOW + 3_600);
 
     let first_token = sign_account_link_state(&payload, &key()).unwrap();
     let second_token = sign_account_link_state(&payload, &key()).unwrap();

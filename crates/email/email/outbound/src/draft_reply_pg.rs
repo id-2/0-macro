@@ -4,8 +4,8 @@ use email_core::draft_reply::{
     CONTEXT_MESSAGES, ClaimedWrite, DraftModelId, DraftReplyOrigin, DraftReplySettings,
     DraftReplyStore, DraftReplyTrigger, ReplyAddress, ReplyThread, ReplyThreadMessage, WriteClaim,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use std::str::FromStr;
 use uuid::Uuid;

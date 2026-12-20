@@ -22,7 +22,6 @@ use std::time::{Duration, Instant};
 
 use ai_toolset::RequestContext;
 use futures::StreamExt;
-use rox_env_var::{env_var, maybe_env_var};
 use rig_agent::agent::{Agent, AgentBuilder, MultiTurnStreamItem};
 use rig_agent::streaming::StreamingPrompt;
 use rig_agent::tool::server::ToolServerHandle;
@@ -31,6 +30,7 @@ use rig_core::http_client::{HttpClientExt, ReqwestClient};
 use rig_core::message::Message;
 use rig_core::providers::{anthropic, gemini, openai};
 use rig_core::streaming::StreamedAssistantContent;
+use rox_env_var::{env_var, maybe_env_var};
 use service_urls::GoogleGenerativeAiApiUrl;
 use tracing::Instrument as _;
 use {ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};
@@ -817,14 +817,17 @@ impl ModelRouter<MeteredHttpClient> {
                     .api_key(api_key)
                     .base_url(&base)
                     .http_client(
-                        MeteredHttpClient::new(http, other.to_owned(), WireProtocol::ChatCompletions)
-                            .with_agent_api_key(),
+                        MeteredHttpClient::new(
+                            http,
+                            other.to_owned(),
+                            WireProtocol::ChatCompletions,
+                        )
+                        .with_agent_api_key(),
                     )
                     .build()?;
-                router.openai_compatible.insert(
-                    other.to_owned(),
-                    Arc::new(client),
-                );
+                router
+                    .openai_compatible
+                    .insert(other.to_owned(), Arc::new(client));
                 router.compatible_bases.insert(other.to_owned(), base);
                 router.rox_fallback_providers.remove(other);
             }

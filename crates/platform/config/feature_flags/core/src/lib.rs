@@ -6,8 +6,8 @@ pub mod fake;
 pub mod polling;
 pub mod rox_account;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashMap, future::Future};
 
 #[cfg(test)]

@@ -125,7 +125,10 @@ struct Team {
     membership_conflict: bool,
 }
 
-pub(crate) async fn lock_billing(conn: &mut PgConnection, team_id: Uuid) -> Result<(), sqlx::Error> {
+pub(crate) async fn lock_billing(
+    conn: &mut PgConnection,
+    team_id: Uuid,
+) -> Result<(), sqlx::Error> {
     // Same transaction-scoped lock as TeamService (including subscription
     // reconciliation and legacy subscription linking). Take it before team.
     sqlx::query!(

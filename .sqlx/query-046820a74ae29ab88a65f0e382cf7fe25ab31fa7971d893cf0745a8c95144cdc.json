@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM extension_grants WHERE install_id = $1 AND capability = 'tasks.write'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "046820a74ae29ab88a65f0e382cf7fe25ab31fa7971d893cf0745a8c95144cdc"
+}

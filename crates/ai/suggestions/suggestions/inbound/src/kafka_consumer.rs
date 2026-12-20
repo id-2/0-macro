@@ -16,16 +16,15 @@ use std::time::Duration;
 
 use entity_kind::EntityType;
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer};
-use rox_event_broker_core::{
-    EventConsumer, RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-    MessageWrapper,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use messages_core::events::{MessageMacroEvent, MessageTopicEvent};
 use messages_core::models::MessageParent;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::{BorrowedMessage, Message};
 use rootcause::Report;
+use rox_event_broker_core::{
+    EventConsumer, MessageWrapper, RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
+};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use tracing::Instrument as _;
 use {
     channels_core::broker_events::ChannelMacroEvent,

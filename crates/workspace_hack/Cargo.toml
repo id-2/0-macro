@@ -59,6 +59,8 @@ digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["m
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "rand_core", "zeroize"] }
 doppleganger = { version = "0.5", default-features = false, features = ["chrono", "uuid"] }
 doppleganger-core = { version = "0.5", default-features = false, features = ["chrono", "uuid"] }
+ed25519 = { version = "2", default-features = false, features = ["alloc", "pkcs8", "std"] }
+ed25519-dalek = { version = "2", features = ["pkcs8"] }
 either = { version = "1", features = ["serde", "use_std"] }
 elliptic-curve = { version = "0.13", default-features = false, features = ["ecdh", "hazmat", "pem", "std"] }
 email_address = { version = "0.2" }
@@ -140,7 +142,7 @@ regex-automata = { version = "0.4" }
 regex-syntax = { version = "0.8" }
 reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", features = ["form", "gzip", "hickory-dns", "json", "multipart", "query", "socks", "stream"] }
 reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
-rsa = { version = "0.9", features = ["getrandom", "sha1"] }
+rsa = { version = "0.9", features = ["getrandom", "sha1", "sha2"] }
 rust-embed-utils = { version = "8", default-features = false, features = ["debug-embed"] }
 rustc-hash = { version = "2" }
 rustix = { version = "1", default-features = false, features = ["event", "mount", "process", "pty", "std", "termios"] }
@@ -156,6 +158,7 @@ serde_json = { version = "1", features = ["alloc", "float_roundtrip", "preserve_
 serde_with = { version = "3", features = ["base64", "json", "schemars_1"] }
 sha1 = { version = "0.10", features = ["oid"] }
 sha2 = { version = "0.10", features = ["oid"] }
+signature = { version = "2", default-features = false, features = ["digest", "rand_core", "std"] }
 simd-adler32 = { version = "0.3" }
 slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["const_new", "serde", "write"] }
@@ -244,6 +247,8 @@ digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["a
 displaydoc = { version = "0.2" }
 doppleganger = { version = "0.5", default-features = false, features = ["chrono", "uuid"] }
 doppleganger-core = { version = "0.5", default-features = false, features = ["chrono", "uuid"] }
+ed25519 = { version = "2", default-features = false, features = ["alloc", "pkcs8", "std"] }
+ed25519-dalek = { version = "2", features = ["pkcs8"] }
 either = { version = "1", features = ["serde", "use_std"] }
 elliptic-curve = { version = "0.13", default-features = false, features = ["ecdh", "hazmat", "pem", "std"] }
 email_address = { version = "0.2" }
@@ -325,7 +330,7 @@ regex-automata = { version = "0.4" }
 regex-syntax = { version = "0.8" }
 reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", features = ["form", "gzip", "hickory-dns", "json", "multipart", "query", "socks", "stream"] }
 reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
-rsa = { version = "0.9", features = ["getrandom", "sha1"] }
+rsa = { version = "0.9", features = ["getrandom", "sha1", "sha2"] }
 rust-embed-utils = { version = "8", default-features = false, features = ["debug-embed"] }
 rustc-hash = { version = "2" }
 rustix = { version = "1", default-features = false, features = ["event", "mount", "process", "pty", "std", "termios"] }
@@ -342,6 +347,7 @@ serde_with = { version = "3", features = ["base64", "json", "schemars_1"] }
 serde_with_macros = { version = "3", default-features = false, features = ["schemars_1"] }
 sha1 = { version = "0.10", features = ["oid"] }
 sha2 = { version = "0.10", features = ["oid"] }
+signature = { version = "2", default-features = false, features = ["digest", "rand_core", "std"] }
 simd-adler32 = { version = "0.3" }
 slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["const_new", "serde", "write"] }

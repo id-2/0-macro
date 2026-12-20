@@ -1,12 +1,11 @@
 use super::*;
 use crate::sponsorship::{
-    ConfirmSponsorshipRequest, RevokeSponsorshipRequest, SponsorshipPauseReason,
-    SponsorshipStatus,
+    ConfirmSponsorshipRequest, RevokeSponsorshipRequest, SponsorshipPauseReason, SponsorshipStatus,
 };
 
 #[tokio::test]
 async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_scope_change_or_revoke()
-{
+ {
     let (service, repo) = service_with_sponsorship(true);
     let created = service
         .create_action(&user_principal(), configuration(false))
@@ -54,11 +53,7 @@ async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_sco
         ));
         assert!(matches!(
             service
-                .revoke_sponsorship(
-                    owner_receipt(id),
-                    req,
-                    RevokeSponsorshipRequest::default()
-                )
+                .revoke_sponsorship(owner_receipt(id), req, RevokeSponsorshipRequest::default())
                 .await
                 .unwrap_err()
                 .downcast_ref::<ActionPolicyError>(),
@@ -77,7 +72,12 @@ async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_sco
         Some(SponsorshipPauseReason::MissingConsent)
     );
 
-    repo.set_membership(Some(Uuid::from_u128(10)), 3, Some(Uuid::from_u128(20)), true);
+    repo.set_membership(
+        Some(Uuid::from_u128(10)),
+        3,
+        Some(Uuid::from_u128(20)),
+        true,
+    );
 
     let confirmed = service
         .confirm_sponsorship(

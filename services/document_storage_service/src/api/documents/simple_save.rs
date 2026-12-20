@@ -22,8 +22,7 @@ use shared_types::{
     response::{GenericErrorResponse, GenericResponse},
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Largest request `simple_save` accepts: a file of up to 100 MiB plus its

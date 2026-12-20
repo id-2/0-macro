@@ -55,9 +55,7 @@ async fn member(pool: &PgPool, label: &str, team: Uuid) -> RoxUserIdStr<'static>
     .execute(pool)
     .await
     .unwrap();
-    RoxUserIdStr::parse_from_str(&user_id)
-        .unwrap()
-        .into_owned()
+    RoxUserIdStr::parse_from_str(&user_id).unwrap().into_owned()
 }
 
 /// `user`'s one-page plan of the Roadmap, staged.

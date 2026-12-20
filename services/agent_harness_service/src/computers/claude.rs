@@ -26,8 +26,7 @@ use {
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 #[cfg(test)]
@@ -58,9 +57,7 @@ impl<Harnesses, Auth> Clone for ClaudeAccessState<Harnesses, Auth> {
     }
 }
 
-impl<Harnesses, Auth> FromRef<ClaudeAccessState<Harnesses, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<Harnesses, Auth> FromRef<ClaudeAccessState<Harnesses, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &ClaudeAccessState<Harnesses, Auth>) -> Self {
         state.authorization_state.clone()
     }

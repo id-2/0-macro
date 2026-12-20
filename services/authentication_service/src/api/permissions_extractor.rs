@@ -10,8 +10,7 @@ use shared_types::response::ErrorResponse;
 use sqlx::PgPool;
 use {
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 use crate::api::context::AuthorizationService;
@@ -35,8 +34,8 @@ where
             RoxAuthorizationExtractor::<AuthorizationService, UserOrInternal>::from_request_parts(
                 parts, state,
             )
-                .await
-                .map_err(IntoResponse::into_response)?;
+            .await
+            .map_err(IntoResponse::into_response)?;
         let db = PgPool::from_ref(state);
         let permissions = rox_db_client::user::get_permissions::get_user_permissions(
             &db,

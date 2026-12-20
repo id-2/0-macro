@@ -13,12 +13,13 @@ import {
 } from '@rox-one/extension-sdk';
 import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { createRoot, type JSX } from 'solid-js';
+import { createRoot, createSignal, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtensionHostContextProvider } from '../context/extension-host-context';
 import {
   CONTRIBUTION_KINDS,
   EVENT_NAME_PATTERN,
+  type ExtensionEntry,
   HOST_EVENT_TOPICS,
   type HostManifest,
 } from '../core/types';
@@ -43,6 +44,13 @@ import { ExtensionChatCard } from '../views/extension-chat-card';
 import { RenderedContribution } from '../views/rendered-contribution';
 import type { BrokerRequest, BrokerResponse, BrokerTransport } from './broker';
 import { createExtensionHost, type ExtensionHost } from './host';
+import { holderKeyFor } from './slots';
+import type { StyleTargetSurface } from './style-slots';
+import {
+  applyTransforms,
+  type TransformOutput,
+  type TransformRow,
+} from './transforms';
 
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
 vi.mock('@app/lib/i18n', () => ({ t: (key: string) => key }));
@@ -101,7 +109,12 @@ const harnesses: Harness[] = [];
 
 function createHarness(
   initial = profileSet('profile-a', [CONTROL_ENABLED]),
-  extra?: { manifests?: HostManifest[] }
+  extra?: {
+    manifests?: HostManifest[];
+    entries?: ExtensionEntry[];
+    surfacesEnabled?: () => boolean;
+    styleSurface?: StyleTargetSurface;
+  }
 ): Harness {
   const spies = createControlSpies();
   const { entries, loadControl } = controlEntries(spies);
@@ -127,7 +140,7 @@ function createHarness(
   return createRoot((dispose) => {
     const host = createExtensionHost({
       enablement: enablement.source,
-      entries,
+      entries: [...entries, ...(extra?.entries ?? [])],
       manifests: [
         CONTROL_MANIFEST,
         THROWING_MANIFEST,
@@ -142,6 +155,8 @@ function createHarness(
       openBeside,
       protectedSurface: () => protectedSurface,
       reportError: errors,
+      surfacesEnabled: extra?.surfacesEnabled,
+      styleSurface: extra?.styleSurface,
     });
     const harness: Harness = {
       host,
@@ -192,7 +207,7 @@ afterEach(async () => {
   }
 });
 
-describe('test.control registers in all nine kinds', () => {
+describe('test.control registers in every contribution kind', () => {
   it('shows manifest rows while the chunk stays cold', async () => {
     const { host, loadControl } = createHarness();
     await settled(host, CONTROL_ID, 'enabled');
@@ -373,6 +388,209 @@ describe('a throwing package is isolated', () => {
     expect(host.health(CONTROL_ID)?.lastErrorCode).toBe('HANDLER_THREW');
     expect(host.stats().liveRegistrations).toBe(0);
     expect(paletteTitles()).not.toContain(CONTROL_TITLE);
+  });
+
+  it('recovers a suspended package at runtime when disabled and re-enabled in effectiveSet without reload', async () => {
+    const { host, spies, enablement } = createHarness();
+    let shouldThrow = true;
+    spies.command.mockImplementation(() => {
+      if (shouldThrow) throw new Error('transient crash budget failure');
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    for (let i = 0; i < 5; i++) {
+      await host.runCommand('test.control/control-command');
+    }
+    await settled(host, CONTROL_ID, 'suspended');
+    expect(host.health(CONTROL_ID)?.errorCount).toBe(5);
+
+    // An unchanged effective-set refresh keeps the suspension lock in place.
+    enablement.setEffectiveSet(profileSet('profile-a', [CONTROL_ENABLED]));
+    await Promise.resolve();
+    expect(host.health(CONTROL_ID)?.state).toBe('suspended');
+
+    // Disabling the package clears the suspension lock and resets error state.
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(host.health(CONTROL_ID)).toMatchObject({
+      state: 'disabled',
+      errorCount: 0,
+    });
+    expect(host.health(CONTROL_ID)?.lastErrorCode).toBeUndefined();
+
+    // Re-enabling activates and runs handlers cleanly at runtime without page reload.
+    shouldThrow = false;
+    spies.command.mockClear();
+    enablement.setEffectiveSet(profileSet('profile-a', [CONTROL_ENABLED]));
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(paletteTitles()).toContain(CONTROL_TITLE);
+
+    await host.runCommand('test.control/control-command');
+    await settled(host, CONTROL_ID, 'active');
+    expect(spies.command).toHaveBeenCalledTimes(1);
+    expect(host.health(CONTROL_ID)?.errorCount).toBe(0);
+  });
+
+  it('recovers a suspended package in place via host.resume(id)', async () => {
+    const { host, spies } = createHarness();
+    let shouldThrow = true;
+    spies.command.mockImplementation(() => {
+      if (shouldThrow) throw new Error('transient crash budget failure');
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    for (let i = 0; i < 5; i++) {
+      await host.runCommand('test.control/control-command');
+    }
+    await settled(host, CONTROL_ID, 'suspended');
+
+    shouldThrow = false;
+    spies.command.mockClear();
+    host.resume(CONTROL_ID);
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.health(CONTROL_ID)).toMatchObject({
+      state: 'enabled',
+      errorCount: 0,
+    });
+    expect(host.health(CONTROL_ID)?.lastErrorCode).toBeUndefined();
+    expect(paletteTitles()).toContain(CONTROL_TITLE);
+
+    await host.runCommand('test.control/control-command');
+    await settled(host, CONTROL_ID, 'active');
+    expect(spies.command).toHaveBeenCalledTimes(1);
+  });
+
+  it('filters contributions by contribution.platforms and enabledParts and updates dynamically on effectiveSet change', async () => {
+    const PARTS_PKG_ID = 'test.parts';
+    const baseCmd = vi.fn();
+    const reportsCmd = vi.fn();
+    const loadParts = vi.fn(async () => ({
+      default: {
+        handlers: {
+          baseCmd,
+          reportsCmd,
+          boardPanel: () => <div data-testid="board-part-panel">board</div>,
+        },
+      },
+    }));
+    const partsManifest: HostManifest = {
+      ...CONTROL_MANIFEST,
+      id: PARTS_PKG_ID,
+      locales: { namespace: 'extTestParts', supported: ['en', 'ru'] },
+      permissions: [],
+      parts: [
+        { id: 'board', titleKey: 'partBoard', enabledByDefault: true },
+        { id: 'reports', titleKey: 'partReports', enabledByDefault: false },
+      ],
+      contributions: [
+        {
+          kind: 'command',
+          id: 'base-cmd',
+          titleKey: 'baseCmdTitle',
+          handler: 'baseCmd',
+        },
+        {
+          kind: 'command',
+          id: 'desktop-only-cmd',
+          platforms: ['desktop'],
+          titleKey: 'desktopCmdTitle',
+          handler: 'desktopOnlyMissingOnWeb',
+        },
+        {
+          kind: 'panel',
+          id: 'board-panel',
+          part: 'board',
+          platforms: ['web'],
+          titleKey: 'boardPanelTitle',
+          placement: 'side-panel',
+          objectTypes: ['document'],
+          handler: 'boardPanel',
+        },
+        {
+          kind: 'command',
+          id: 'reports-cmd',
+          part: 'reports',
+          titleKey: 'reportsCmdTitle',
+          handler: 'reportsCmd',
+        },
+      ],
+    };
+
+    const { host, enablement } = createHarness(
+      profileSet('profile-a', [
+        {
+          id: PARTS_PKG_ID,
+          version: '1.0.0',
+          installId: 'install-parts',
+          grantedCapabilities: [],
+          enabledParts: ['board'],
+        },
+      ]),
+      {
+        manifests: [partsManifest],
+        entries: [{ id: PARTS_PKG_ID, version: '1.0.0', load: loadParts }],
+      }
+    );
+
+    await settled(host, PARTS_PKG_ID, 'enabled');
+    expect(registrationsOf(host, PARTS_PKG_ID)).toMatchObject({
+      command: 1,
+      panel: 1,
+    });
+    expect(paletteTitles()).toContain('extTestParts.baseCmdTitle');
+    expect(paletteTitles()).not.toContain('extTestParts.desktopCmdTitle');
+    expect(paletteTitles()).not.toContain('extTestParts.reportsCmdTitle');
+    expect(host.sidePanelsFor('document').map((r) => r.key)).toEqual([
+      'test.parts/board-panel',
+    ]);
+
+    // Invoking excluded platform or part contributions is a safe no-op and keeps chunk cold.
+    await host.runCommand('test.parts/desktop-only-cmd');
+    await host.runCommand('test.parts/reports-cmd');
+    expect(loadParts).not.toHaveBeenCalled();
+    expect(host.health(PARTS_PKG_ID)?.errorCount).toBe(0);
+
+    // Enabling the `reports` part dynamically registers `reports-cmd` while keeping `desktop-only-cmd` excluded.
+    enablement.setEffectiveSet(
+      profileSet('profile-a', [
+        {
+          id: PARTS_PKG_ID,
+          version: '1.0.0',
+          installId: 'install-parts',
+          grantedCapabilities: [],
+          enabledParts: ['board', 'reports'],
+        },
+      ])
+    );
+    await vi.waitFor(() =>
+      expect(registrationsOf(host, PARTS_PKG_ID)?.command).toBe(2)
+    );
+    expect(paletteTitles()).toContain('extTestParts.reportsCmdTitle');
+    expect(paletteTitles()).not.toContain('extTestParts.desktopCmdTitle');
+
+    await host.runCommand('test.parts/reports-cmd');
+    expect(reportsCmd).toHaveBeenCalledTimes(1);
+    expect(host.health(PARTS_PKG_ID)?.state).toBe('active');
+
+    // Disabling optional parts (`enabledParts: []`) removes part contributions and keeps part-less ones.
+    enablement.setEffectiveSet(
+      profileSet('profile-a', [
+        {
+          id: PARTS_PKG_ID,
+          version: '1.0.0',
+          installId: 'install-parts',
+          grantedCapabilities: [],
+          enabledParts: [],
+        },
+      ])
+    );
+    await vi.waitFor(() => {
+      expect(registrationsOf(host, PARTS_PKG_ID)?.command).toBe(1);
+      expect(registrationsOf(host, PARTS_PKG_ID)?.panel).toBe(0);
+    });
+    expect(host.sidePanelsFor('document')).toEqual([]);
+    expect(await host.loadComponent('test.parts/board-panel')).toBeUndefined();
+
+    await host.runCommand('test.parts/base-cmd');
+    expect(baseCmd).toHaveBeenCalledTimes(1);
   });
 
   it('a component that throws renders the failure card in its own slot', async () => {
@@ -887,5 +1105,328 @@ describe('PackageBroker, settings, openBeside, session.updated, and chat cards',
     expect(both.registrations()).toMatchObject({ command: 1, agentTool: 1 });
     expect(await both.callAgentTool('ping', {})).toEqual({ text: 'pong' });
     await both.deactivate();
+  });
+});
+
+describe('styleSlot and sidebarGroup surfaces', () => {
+  function fakeSurface(initial: Record<string, string> = {}) {
+    const props = new Map(Object.entries(initial));
+    const surface: StyleTargetSurface = {
+      getPropertyValue: (name) => props.get(name) ?? '',
+      setProperty: (name, value) => {
+        props.set(name, value);
+      },
+      removeProperty: (name) => {
+        props.delete(name);
+      },
+    };
+    return { props, surface };
+  }
+
+  const items = [
+    { type: 'agent-session' as const, id: 's1', title: 'S1' },
+    { type: 'agent-session' as const, id: 's2', title: 'S2' },
+  ];
+
+  it('registers both kinds with the flag off but changes nothing on screen', async () => {
+    const { props, surface } = fakeSurface();
+    const { host, loadControl } = createHarness(undefined, {
+      surfacesEnabled: () => false,
+      styleSurface: surface,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(registrationsOf(host, CONTROL_ID)).toMatchObject({
+      styleSlot: 1,
+      sidebarGroup: 1,
+    });
+    expect(props.size).toBe(0);
+    expect(host.appliedStyleSlots()).toEqual([]);
+    expect(await host.sidebarGroupsFor('conversations', items)).toEqual({
+      groups: [],
+      bulkActions: [],
+    });
+    expect(loadControl).not.toHaveBeenCalled();
+  });
+
+  it('writes static tokens with the flag on and restores the prior value on disable', async () => {
+    const { props, surface } = fakeSurface({ '--rox-chat-bg': '#ffffff' });
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+      styleSurface: surface,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(props.get('--rox-chat-bg')).toBe('transparent');
+    expect(host.appliedStyleSlots()).toEqual(['test.control/control-style']);
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(props.get('--rox-chat-bg')).toBe('#ffffff');
+    expect(host.appliedStyleSlots()).toEqual([]);
+    expect(host.stats().liveRegistrations).toBe(0);
+  });
+
+  it('removes a token that did not exist before, and follows the flag', async () => {
+    const { props, surface } = fakeSurface();
+    const [enabled, setEnabled] = createSignal(true);
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: enabled,
+      styleSurface: surface,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(props.get('--rox-chat-bg')).toBe('transparent');
+
+    setEnabled(false);
+    expect(props.has('--rox-chat-bg')).toBe(false);
+    setEnabled(true);
+    expect(props.get('--rox-chat-bg')).toBe('transparent');
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(props.has('--rox-chat-bg')).toBe(false);
+  });
+
+  it('projects sidebar groups through the package and drops them on disable', async () => {
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    const projected = await host.sidebarGroupsFor('conversations', items);
+    expect(projected.groups).toEqual([
+      { id: 'control-group', label: 'Control', itemIds: ['s1', 's2'] },
+    ]);
+    expect((await host.sidebarGroupsFor('tasks', items)).groups).toHaveLength(
+      0
+    );
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(
+      (await host.sidebarGroupsFor('conversations', items)).groups
+    ).toEqual([]);
+    expect(registrationsOf(host, CONTROL_ID)?.sidebarGroup).toBe(0);
+  });
+});
+
+describe('composer sources', () => {
+  it('lists a source by role and returns its checked rows', async () => {
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    const key = `${CONTROL_ID}/control-plus`;
+    expect(host.composerSourcesFor('plus').map((row) => row.key)).toEqual([
+      key,
+    ]);
+    expect(host.composerSourcesFor('mention')).toEqual([]);
+    await expect(
+      host.queryComposerSource(key, { role: 'plus', query: '' })
+    ).resolves.toEqual({
+      ok: true,
+      rows: [
+        { id: 'note', label: 'Note' },
+        {
+          id: 'spec',
+          label: 'Spec',
+          insert: { kind: 'link', href: 'https://example.com/spec' },
+        },
+      ],
+    });
+
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(host.composerSourcesFor('plus')).toEqual([]);
+    expect(registrationsOf(host, CONTROL_ID)?.composerSource).toBe(0);
+  });
+
+  it('lists nothing while the surfaces flag is off', async () => {
+    const { host } = createHarness(undefined, {
+      surfacesEnabled: () => false,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.composerSourcesFor('plus')).toEqual([]);
+    await expect(
+      host.queryComposerSource(`${CONTROL_ID}/control-plus`, {
+        role: 'plus',
+        query: '',
+      })
+    ).resolves.toEqual({ ok: false });
+  });
+});
+
+describe('slot places and content transforms', () => {
+  const TASK_CARD_KEY = `${CONTROL_ID}/control-task-card`;
+  const withHolder = (holders: Record<string, string>) => {
+    const state = profileSet('profile-a', [CONTROL_ENABLED]);
+    if (state.status !== 'ready') throw new Error('ready');
+    return { ...state, set: { ...state.set, slotHolders: holders } };
+  };
+
+  it('looks up the qualified holder first, then the whole place', () => {
+    const holders = {
+      'chat-code-block:sql': 'p.a/sql',
+      'chat-code-block': 'p.b/any',
+    };
+    expect(holderKeyFor(holders, 'chat-code-block', 'sql')).toBe('p.a/sql');
+    expect(holderKeyFor(holders, 'chat-code-block', 'ts')).toBe('p.b/any');
+    expect(holderKeyFor(undefined, 'chat-code-block')).toBeUndefined();
+  });
+
+  it('mounts the holder the service picked, never one the client picks', async () => {
+    const { host, enablement } = createHarness(
+      withHolder({ 'task-card': TASK_CARD_KEY }),
+      { surfacesEnabled: () => true }
+    );
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.slots.holderFor('task-card')?.key).toBe(TASK_CARD_KEY);
+
+    // A holder key naming a package this tab has not registered shows the built-in view.
+    enablement.setEffectiveSet(withHolder({ 'task-card': 'p.other/card' }));
+    await vi.waitFor(() =>
+      expect(host.slots.holderFor('task-card')).toBeUndefined()
+    );
+    // Without a holder entry the place is the host's own.
+    enablement.setEffectiveSet(withHolder({}));
+    await vi.waitFor(() =>
+      expect(host.slots.holderFor('task-card')).toBeUndefined()
+    );
+  });
+
+  it('shows the built-in view while the surfaces flag is off', async () => {
+    const { host } = createHarness(withHolder({ 'task-card': TASK_CARD_KEY }), {
+      surfacesEnabled: () => false,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(registrationsOf(host, CONTROL_ID)?.slot).toBe(1);
+    expect(host.slots.holderFor('task-card')).toBeUndefined();
+    expect(host.slots.transformRowsFor('task-list')).toEqual([]);
+  });
+
+  it('turns off only the slot after five render errors, until a new generation', async () => {
+    const holders = { 'task-card': TASK_CARD_KEY };
+    const { host, enablement, spies } = createHarness(withHolder(holders), {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    for (let i = 0; i < 5; i++) {
+      host.slots.reportSlotError(TASK_CARD_KEY, new Error('render'));
+    }
+    expect(host.slots.isOff(TASK_CARD_KEY)).toBe(true);
+    expect(host.slots.holderFor('task-card')).toBeUndefined();
+    expect(host.health(CONTROL_ID)?.lastErrorCode).toBe('RENDER_THREW');
+    // The package stays live: its command still runs.
+    expect(host.health(CONTROL_ID)?.state).not.toBe('suspended');
+    await host.runCommand(`${CONTROL_ID}/control-command`);
+    expect(spies.command).toHaveBeenCalledTimes(1);
+    // The service's choice does not move.
+    const current = enablement.source.effectiveSet();
+    expect(current.status === 'ready' && current.set.slotHolders).toEqual(
+      holders
+    );
+
+    // A new generation of the package mounts the holder again.
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    enablement.setEffectiveSet(withHolder(holders));
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.slots.isOff(TASK_CARD_KEY)).toBe(false);
+    expect(host.slots.holderFor('task-card')?.key).toBe(TASK_CARD_KEY);
+  });
+
+  it('lists additive rows in key order and none after disable', async () => {
+    const { host, enablement } = createHarness(undefined, {
+      surfacesEnabled: () => true,
+    });
+    await settled(host, CONTROL_ID, 'enabled');
+    expect(host.slots.transformRowsFor('task-list').map((r) => r.key)).toEqual([
+      `${CONTROL_ID}/control-transform`,
+    ]);
+    expect(host.slots.rowsFor('status-bar-item')).toEqual([]);
+    enablement.setEffectiveSet(profileSet('profile-a', []));
+    await settled(host, CONTROL_ID, 'disabled');
+    expect(host.slots.transformRowsFor('task-list')).toEqual([]);
+    expect(host.stats().liveRegistrations).toBe(0);
+  });
+
+  const tasks = [
+    { id: 't1', status: 'todo', priority: 'high' },
+    { id: 't2', status: 'done', priority: 'low' },
+    { id: 't3', status: 'todo', priority: 'low' },
+  ];
+  const transformRow = (
+    packageId: string,
+    ops: TransformRow['contribution']['ops']
+  ): TransformRow => ({
+    key: `${packageId}/t`,
+    packageId,
+    contribution: {
+      kind: 'contentTransform',
+      id: 't',
+      titleKey: 'title',
+      target: 'task-list',
+      ops,
+    },
+  });
+  type Task = (typeof tasks)[number];
+  const apply = (
+    rows: TransformRow[],
+    extra: Partial<Parameters<typeof applyTransforms<Task>>[0]> = {}
+  ) =>
+    applyTransforms<Task>({
+      rows,
+      items: tasks,
+      idOf: (task) => task.id,
+      read: (task, field) => (task as Record<string, unknown>)[field],
+      translate: (_row, key) => key,
+      showHidden: false,
+      onViolation: () => {},
+      ...extra,
+    });
+
+  it('hides, badges and orders without touching the items', () => {
+    const view = apply([
+      transformRow('p.b', [
+        { op: 'sortBy', field: 'priority', descending: true },
+      ]),
+      transformRow('p.a', [
+        { op: 'hideWhere', when: { field: 'status', values: ['done'] } },
+        {
+          op: 'badgeWhere',
+          when: { field: 'priority', values: ['high'] },
+          labelKey: 'hot',
+        },
+      ]),
+    ]);
+    // p.a runs before p.b: key order, not input order.
+    expect(view.items.map((task) => task.id)).toEqual(['t3', 't1']);
+    expect(view.hidden).toEqual([{ packageId: 'p.a', count: 1 }]);
+    expect(view.decoration('t1')?.badges).toEqual(['hot']);
+    expect(tasks).toHaveLength(3);
+
+    const shown = apply(
+      [
+        transformRow('p.a', [
+          { op: 'hideWhere', when: { field: 'status', values: ['done'] } },
+        ]),
+      ],
+      { showHidden: true }
+    );
+    expect(shown.items.map((task) => task.id)).toEqual(['t1', 't2', 't3']);
+    expect(shown.hidden).toEqual([]);
+  });
+
+  it('drops a result with an id outside the input and charges the contribution', () => {
+    const onViolation = vi.fn();
+    const broken = (): TransformOutput => ({
+      ids: ['t1', 'ghost'],
+      hidden: [],
+      decorations: {},
+    });
+    const view = apply(
+      [transformRow('p.a', [{ op: 'groupBy', field: 'status' }])],
+      { onViolation, run: broken }
+    );
+    expect(view.items.map((task) => task.id)).toEqual(['t1', 't2', 't3']);
+    expect(onViolation).toHaveBeenCalledTimes(1);
+    expect(onViolation).toHaveBeenCalledWith('p.a/t');
   });
 });

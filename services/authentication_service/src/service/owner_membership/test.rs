@@ -69,13 +69,12 @@ async fn owner_creation_commits_the_native_event_and_the_provisioning_record(poo
     let team = create(&mut tx, owner, "createdevent").await;
     tx.commit().await.unwrap();
 
-    let event: serde_json::Value = sqlx::query_scalar(
-        "SELECT payload FROM owner_team_event_outbox WHERE team_id = $1",
-    )
-    .bind(team)
-    .fetch_one(&pool)
-    .await
-    .unwrap();
+    let event: serde_json::Value =
+        sqlx::query_scalar("SELECT payload FROM owner_team_event_outbox WHERE team_id = $1")
+            .bind(team)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     let event = serde_json::from_value::<Event<TeamTopicEvent>>(event).unwrap();
     let TeamTopicEvent::Created(event) = event.event else {
         panic!("expected native team.created");
@@ -106,7 +105,8 @@ async fn archive_blocks_hosted_computers_and_capacity_reservations(pool: PgPool)
     .execute(&mut *tx)
     .await
     .unwrap();
-    let reserve = || sqlx::query(
+    let reserve = || {
+        sqlx::query(
         "INSERT INTO computer_reservation
             (id, team_id, host_id, vcpus, memory_gib, disk_gib, catalog_entry, comp_reason,
              name, purchase_key, created_by, extra_items, expires_at)
@@ -116,11 +116,18 @@ async fn archive_blocks_hosted_computers_and_capacity_reservations(pool: PgPool)
     .bind(team)
     .bind(host)
     .bind(computer.to_string())
-    .bind(&profile);
+    .bind(&profile)
+    };
     reserve().execute(&mut *tx).await.unwrap();
-    assert!(matches!(preview(&mut tx, &archive).await, Err(ChangeError::Conflict)));
+    assert!(matches!(
+        preview(&mut tx, &archive).await,
+        Err(ChangeError::Conflict)
+    ));
     sqlx::query("DELETE FROM computer_reservation WHERE id=$1")
-        .bind(computer).execute(&mut *tx).await.unwrap();
+        .bind(computer)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
     sqlx::query(
         "INSERT INTO hosted_runtime
             (id, team_id, host_id, vcpus, memory_gib, disk_gib, catalog_entry, comp_reason,
@@ -129,15 +136,26 @@ async fn archive_blocks_hosted_computers_and_capacity_reservations(pool: PgPool)
     )
     .bind(computer).bind(team).bind(host).bind(computer.to_string()).bind(&profile)
     .execute(&mut *tx).await.unwrap();
-    assert!(matches!(execute(&mut tx, owner, Uuid::now_v7(), &archive).await,
-        Err(ChangeError::Conflict)));
-    assert_eq!(read(&mut tx, json!({"team_id":team})).await.unwrap()["archived"], false);
+    assert!(matches!(
+        execute(&mut tx, owner, Uuid::now_v7(), &archive).await,
+        Err(ChangeError::Conflict)
+    ));
+    assert_eq!(
+        read(&mut tx, json!({"team_id":team})).await.unwrap()["archived"],
+        false
+    );
     sqlx::query("DELETE FROM hosted_runtime WHERE id=$1")
-        .bind(computer).execute(&mut *tx).await.unwrap();
+        .bind(computer)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
     apply(&mut tx, owner, archive).await;
     tx.commit().await.unwrap();
     let err = reserve().execute(&pool).await.unwrap_err();
-    assert_eq!(err.as_database_error().unwrap().constraint(), Some("active_team_for_computer"));
+    assert_eq!(
+        err.as_database_error().unwrap().constraint(),
+        Some("active_team_for_computer")
+    );
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
@@ -280,7 +298,12 @@ async fn invites_are_private_unique_and_application_approval_never_steals_a_memb
     .execute(&mut *db)
     .await
     .unwrap();
-    assert!(add_invited_member(&mut db, first, applicant).await.unwrap().is_some());
+    assert!(
+        add_invited_member(&mut db, first, applicant)
+            .await
+            .unwrap()
+            .is_some()
+    );
     let approve = json!({"action":"review_application","team_id":second,"application_id":application,"approve":true});
     assert!(matches!(
         preview(&mut db, &approve).await,
@@ -433,7 +456,12 @@ async fn departure_releases_capacity_reveals_orphans_and_keeps_usage_with_old_te
     .execute(&mut *db)
     .await
     .unwrap();
-    assert!(add_invited_member(&mut db, team, member).await.unwrap().is_some());
+    assert!(
+        add_invited_member(&mut db, team, member)
+            .await
+            .unwrap()
+            .is_some()
+    );
     let team_doc = Uuid::now_v7();
     let own_doc = Uuid::now_v7();
     sqlx::query!(
@@ -577,11 +605,7 @@ async fn external_membership_is_visible_but_inactive_accounts_cannot_receive_acc
     .execute(&mut *db)
     .await
     .unwrap();
-    assert!(
-        add_invited_member(&mut db, team, candidate)
-            .await
-            .is_err()
-    );
+    assert!(add_invited_member(&mut db, team, candidate).await.is_err());
     sqlx::query!("UPDATE accounts SET status='active' WHERE id=$1", candidate)
         .execute(&mut *db)
         .await
@@ -681,7 +705,12 @@ async fn legacy_moves_close_the_old_seat_without_writing_the_locked_source_team(
     let (member, profile) = person(&mut db).await;
     let first = create(&mut db, owner, "source-team").await;
     let second = create(&mut db, other, "target-team").await;
-    assert!(add_invited_member(&mut db, first, member).await.unwrap().is_some());
+    assert!(
+        add_invited_member(&mut db, first, member)
+            .await
+            .unwrap()
+            .is_some()
+    );
     let rename = json!({"action":"rename_team","team_id":first,"name":"After move"});
     let before = preview(&mut db, &rename).await.unwrap();
     db.commit().await.unwrap();
@@ -815,7 +844,12 @@ async fn concurrent_transfer_blocks_removal_and_role_changes_of_the_new_owner(po
     let (owner, _) = person(&mut db).await;
     let (member, profile) = person(&mut db).await;
     let team = create(&mut db, owner, "transition").await;
-    assert!(add_invited_member(&mut db, team, member).await.unwrap().is_some());
+    assert!(
+        add_invited_member(&mut db, team, member)
+            .await
+            .unwrap()
+            .is_some()
+    );
     db.commit().await.unwrap();
     let mut transfer = pool.begin().await.unwrap();
     apply(

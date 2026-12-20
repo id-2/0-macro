@@ -1,6 +1,6 @@
 use super::*;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use messages_core::ports::{MessageChange, MessageError, MessageEvent, MessageEventPublisher};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use std::sync::{Arc, Mutex};
 

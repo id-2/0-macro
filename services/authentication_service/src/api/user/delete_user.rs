@@ -113,7 +113,12 @@ pub async fn handler(
         }
     };
     for user in &users {
-        if let Err(error) = ctx.user_deletion.as_ref().delete_scheduled_actions(user).await {
+        if let Err(error) = ctx
+            .user_deletion
+            .as_ref()
+            .delete_scheduled_actions(user)
+            .await
+        {
             tracing::warn!(error=?error, %user, "unable to stop scheduled actions during self-delete");
         }
         if let Err(error) = ctx.user_deletion.as_ref().delete_agent_sessions(user).await {

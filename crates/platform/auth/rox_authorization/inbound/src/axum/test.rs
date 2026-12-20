@@ -101,16 +101,13 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         if jwt == SCOPED_JWT {
             let mut credential = rox_authorization_core::models::ValidatedCredential::session(
                 user_context(VALID_USER_ID, None),
             );
-            credential.origin =
-                rox_authorization_core::models::CredentialOrigin::ScopedMacroApiJwt;
+            credential.origin = rox_authorization_core::models::CredentialOrigin::ScopedMacroApiJwt;
             return Ok(credential);
         }
         self.authorize(jwt)
@@ -169,12 +166,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
             "bot-bare" => Ok(bot_authentication(bot_scope, None)),
             "bot-acting" => Ok(bot_authentication(bot_scope, Some(BOT_ACTING_USER_ID))),
             "bot-expired" => Err(Report::new(RoxAuthorizationError::CredentialsExpired)),
-            "bot-forbidden" => Err(Report::new(
-                RoxAuthorizationError::ActingUserNotAuthorized,
-            )),
-            "bot-scope-forbidden" => {
-                Err(Report::new(RoxAuthorizationError::BotScopeNotAuthorized))
-            }
+            "bot-forbidden" => Err(Report::new(RoxAuthorizationError::ActingUserNotAuthorized)),
+            "bot-scope-forbidden" => Err(Report::new(RoxAuthorizationError::BotScopeNotAuthorized)),
             "bot-unavailable" => Err(Report::new(RoxAuthorizationError::Unavailable)),
             _ => Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
         }
@@ -842,10 +835,7 @@ async fn required_extracts_valid_bearer_and_preserves_organization() {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"]["variant"], "user");
-    assert_eq!(
-        body["authorization"]["rox_user_id"],
-        body["rox_user_id"]
-    );
+    assert_eq!(body["authorization"]["rox_user_id"], body["rox_user_id"]);
     assert_eq!(body["authorization"]["user_context"], body["user_context"]);
     assert_eq!(body["rox_user_id"], VALID_USER_ID);
     assert_eq!(body["user_context"]["organization_id"], 42);
@@ -991,10 +981,7 @@ async fn optional_returns_authenticated_output() {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"]["variant"], "user");
-    assert_eq!(
-        body["authorization"]["rox_user_id"],
-        body["rox_user_id"]
-    );
+    assert_eq!(body["authorization"]["rox_user_id"], body["rox_user_id"]);
     assert_eq!(body["authorization"]["user_context"], body["user_context"]);
     assert_eq!(body["rox_user_id"], OPTIONAL_USER_ID);
     assert_eq!(body["user_context"]["user_id"], OPTIONAL_USER_ID);
@@ -1021,10 +1008,7 @@ async fn standard_internal_headers_authorize_matching_claims() {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"]["variant"], "internal");
-    assert_eq!(
-        body["authorization"]["rox_user_id"],
-        body["rox_user_id"]
-    );
+    assert_eq!(body["authorization"]["rox_user_id"], body["rox_user_id"]);
     assert_eq!(body["authorization"]["user_context"], body["user_context"]);
     assert_eq!(body["rox_user_id"], STANDARD_INTERNAL_USER_ID);
     assert_eq!(body["user_context"]["fusion_user_id"], "standard-fusion-id");

@@ -29,13 +29,11 @@ use std::{future::Future, pin::pin, sync::Arc, time::Duration};
 
 use chrono::Utc;
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer, Prefetch};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
-use rox_user_id::user_id::RoxUserIdStr;
 use rdkafka::{Message as _, Offset, TopicPartitionList, consumer::CommitMode};
 use rootcause::Report;
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio::time::MissedTickBehavior;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use tracing::{Instrument as _, field::Empty};

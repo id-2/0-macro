@@ -16,9 +16,9 @@ use crate::{
         GithubInstallationAccessToken, GithubInstallationSetupAction, GithubKey,
         GithubPullRequestDetails, GithubPullRequestLabel, GithubPullRequestReview,
         GithubPullRequestReviewState, GithubPullRequestStatus, GithubPullRequestUser,
-        GithubWebhookEventType, GithubWebhookReceived, InstallationState, RoxTaskId,
-        ResolvedTeamTaskReference, TeamTaskReference, ValidatedGithubWebhookEvent, latest_reviews,
-        sign_installation_state, verify_installation_state,
+        GithubWebhookEventType, GithubWebhookReceived, InstallationState,
+        ResolvedTeamTaskReference, RoxTaskId, TeamTaskReference, ValidatedGithubWebhookEvent,
+        latest_reviews, sign_installation_state, verify_installation_state,
     },
     ports::{
         GithubSyncClient, GithubSyncRealtime, GithubSyncRepo, GithubSyncService,
@@ -1230,11 +1230,9 @@ impl<
             .get_rox_ids_by_github_user_ids(std::slice::from_ref(&github_user_id))
             .await
             .map_err(|error| GithubError::Internal(error.into()))?;
-        let completer_is_state_user = links.get(&github_user_id).is_some_and(|rox_ids| {
-            rox_ids
-                .iter()
-                .any(|id| id == state.rox_user_id.as_ref())
-        });
+        let completer_is_state_user = links
+            .get(&github_user_id)
+            .is_some_and(|rox_ids| rox_ids.iter().any(|id| id == state.rox_user_id.as_ref()));
         if !completer_is_state_user {
             return Err(GithubError::SetupUserNotLinked);
         }

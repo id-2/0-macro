@@ -13,8 +13,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::ActingUser,
+    rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
 };
@@ -50,9 +49,7 @@ impl<R: ActivityReads, Auth> ActivityRouterState<R, Auth> {
     }
 }
 
-impl<R: ActivityReads, Auth> FromRef<ActivityRouterState<R, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<R: ActivityReads, Auth> FromRef<ActivityRouterState<R, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &ActivityRouterState<R, Auth>) -> Self {
         state.authorization.clone()
     }

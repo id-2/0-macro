@@ -1,7 +1,5 @@
 use rox_event_broker_core::access::EventAccess;
-use rox_event_broker_core::access::{
-    Access, AccessError, Audience, EntityRef, EntityType, Stage,
-};
+use rox_event_broker_core::access::{Access, AccessError, Audience, EntityRef, EntityType, Stage};
 use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::json;
 use uuid::Uuid;

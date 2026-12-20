@@ -124,8 +124,7 @@ fn recorded_turns_reads_each_turn_through_the_action() {
         answer(third, "Later."),
     ]
     .join("\n");
-    let other =
-        rox_user_id::user_id::RoxUserIdStr::try_from_email("other@example.com").unwrap();
+    let other = rox_user_id::user_id::RoxUserIdStr::try_from_email("other@example.com").unwrap();
     let entries = agent_fold_core::testing::parse_log_as(session, &log)
         .into_iter()
         .map(|mut entry| {

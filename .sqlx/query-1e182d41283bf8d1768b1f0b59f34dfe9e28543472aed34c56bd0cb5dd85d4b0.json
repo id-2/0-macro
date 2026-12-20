@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, operation_id, version, enabled, enabled_parts, settings,\n                   settings_schema_version, settings_revision, data_version, grants, data_copied,\n                   created_at\n            FROM extension_install_snapshots\n            WHERE install_id = $1\n            ORDER BY id DESC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "operation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "enabled_parts",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 5,
+        "name": "settings",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 6,
+        "name": "settings_schema_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "settings_revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "data_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "grants",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "data_copied",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1e182d41283bf8d1768b1f0b59f34dfe9e28543472aed34c56bd0cb5dd85d4b0"
+}

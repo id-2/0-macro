@@ -11,7 +11,6 @@
 use std::collections::HashMap;
 
 use entity_access_core::models::{EntityAccessReceipt, MemberTeamRole};
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::EntityType;
 use properties_types::api::requests::SetPropertyValue;
 use properties_types::api::{
@@ -23,6 +22,7 @@ use properties_types::service::property_definition::PropertyDefinition;
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
 use properties_types::service::property_option::PropertyOption;
 use properties_types::service::property_value::PropertyValue;
+use rox_user_id::user_id::RoxUserIdStr;
 use system_properties_core::model::SystemPropertyKey;
 use uuid::Uuid;
 

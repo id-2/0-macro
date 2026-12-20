@@ -1,6 +1,6 @@
 use crate::test_support::{fakes::*, lifecycle_fixture::Fixture};
-use rox_user_id::user_id::RoxUserIdStr;
 use passwords_core::{models::*, service::PasswordService};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{Arc, atomic::Ordering};
 
 // A maintenance call must never need either an actor or a service flag identity.

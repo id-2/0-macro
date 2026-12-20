@@ -5,10 +5,10 @@
 use std::time::Duration;
 
 use hosted_runtimes_core::models::PurchaseRefusalCode;
-use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::StatusCode;
 use reqwest::header::HeaderValue;
+use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
+use rox_user_id::user_id::RoxUserIdStr;
 use secretsmanager_client::LocalOrRemoteSecret;
 use team_agents_core::agent_admin::AgentRemovals;
 use team_agents_core::models::TeamAgentError;

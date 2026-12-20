@@ -21,9 +21,9 @@ use connectors_core::models::{
 use connectors_core::ports::{
     ApiConnection, GrantState, Source, SourceConnection, SourceKind, SourceRefusal,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use mcp_toolset::McpServer;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -355,10 +355,7 @@ impl Source<McpServer> for ConnectorSource {
         Ok(ConnectStep::OpenUrl(url))
     }
 
-    async fn redirect_account(
-        &self,
-        state: &str,
-    ) -> Result<Option<RoxUserIdStr<'static>>, Report> {
+    async fn redirect_account(&self, state: &str) -> Result<Option<RoxUserIdStr<'static>>, Report> {
         self.flows
             .peek(state)
             .await?
@@ -503,11 +500,7 @@ impl Source<McpServer> for ConnectorSource {
     /// Delete the grants at the connector, then the rows. Deleting there is
     /// best effort, so a failure never strands the row.
     #[tracing::instrument(skip(self, user), fields(key = %key), err)]
-    async fn remove(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn remove(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         self.remove_revoking(user, key, Revocation::BestEffort)
             .await
             .map(|_| ())
@@ -526,11 +519,7 @@ impl Source<McpServer> for ConnectorSource {
 
     /// As `remove`, but a failed deletion at the connector keeps the rows.
     #[tracing::instrument(skip(self, user), fields(key = %key), err)]
-    async fn close(
-        &self,
-        user: &RoxUserIdStr<'static>,
-        key: &ConnectorKey,
-    ) -> Result<(), Report> {
+    async fn close(&self, user: &RoxUserIdStr<'static>, key: &ConnectorKey) -> Result<(), Report> {
         self.remove_revoking(user, key, Revocation::Required)
             .await
             .map(|_| ())

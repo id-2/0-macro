@@ -15,6 +15,7 @@ import {
 } from '../../components/labels';
 import { ProfilePicker } from '../../components/profile-picker';
 import { StateBadge } from '../../components/state-badge';
+import { TemporaryBadge } from '../../components/temporary-badge';
 import type { ExtensionsTab } from '../../core/route';
 import type { ExtensionsScreen } from '../../primitives/screen';
 import { CatalogResults } from '../shared/catalog-results';
@@ -154,6 +155,10 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                         {view().card.name}
                       </h1>
                       <StateBadge state={view().card.state} />
+                      <TemporaryBadge
+                        packageId={view().card.id}
+                        onKeep={() => screen().setEnabled(view().card.id, true)}
+                      />
                     </div>
                     <PackageBanner card={view().card} />
                     <EnabledSwitch
@@ -171,6 +176,7 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                       language={screen().language()}
                       revoke={screen().revoke}
                       checking={screen().checking()}
+                      suspended={screen().isSuspended(view().card.id)}
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
@@ -180,6 +186,7 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                           'extensions'
                         )
                       }
+                      onResume={() => screen().resume(view().card.id)}
                     />
                     <div class="flex flex-col gap-2">
                       <For each={view().card.secondary}>

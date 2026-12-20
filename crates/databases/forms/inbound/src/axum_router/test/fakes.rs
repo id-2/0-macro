@@ -7,10 +7,10 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{TimeZone, Utc};
 use entity_access_core::ports::EntityAccessService;
-use rox_user_id::lowercased::Lowercase;
-use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use permissions_types::share_permission::{SharePermissionV2, UpdateSharePermissionRequestV2};
 use rootcause::Report;
+use rox_user_id::lowercased::Lowercase;
+use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use uuid::Uuid;
 use {
     entity_access_core::models::AccessError, entity_access_core::models::AccessLevel,
@@ -25,8 +25,7 @@ use {
 use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::models::RoxAuthorizationError,
-    rox_authorization_core::models::ValidatedIdentity,
-    rox_authorization_core::ports::JwtValidator,
+    rox_authorization_core::models::ValidatedIdentity, rox_authorization_core::ports::JwtValidator,
     rox_authorization_core::ports::NoBotAuthorizer,
     rox_authorization_core::ports::NoUserApiKeyAuthorizer,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
@@ -57,10 +56,8 @@ impl JwtValidator for Tokens {
     fn validate_credential(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         let (user_id, agent_id) = match jwt {
             "owner" => (OWNER, None),
             "respondent" => (RESPONDENT, None),

@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.team_id, p.name, p.is_default, p.revision,\n                      (SELECT count(*) FROM extension_installs i\n                       WHERE i.profile_id = p.id AND i.removed_at IS NULL) AS \"installs!\",\n                      (SELECT count(*) FROM extension_installs i\n                       WHERE i.profile_id = p.id AND i.removed_at IS NULL AND i.enabled) AS \"enabled_installs!\",\n                      COALESCE(\n                          s.profile_id IS NOT NULL\n                          OR (p.is_default AND p.user_id IS NOT NULL AND p.user_id = $1\n                              AND NOT EXISTS (SELECT 1 FROM extension_profile_selections WHERE user_id = $1)),\n                          false\n                      ) AS \"selected!\",\n                      tu.team_role::text AS \"role?\"\n               FROM extension_profiles p\n               LEFT JOIN extension_profile_selections s ON s.user_id = $1 AND s.profile_id = p.id\n               LEFT JOIN team_user tu ON tu.user_id = $1 AND tu.team_id = p.team_id\n               WHERE p.deleted_at IS NULL AND (p.user_id = $1 OR tu.user_id IS NOT NULL)\n               ORDER BY p.team_id NULLS FIRST, p.created_at, p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_default",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "installs!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "enabled_installs!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "selected!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "role?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "12bcc7c0cdf0e27d05fe800eda60161d0af98ea990563ae9c4077348ea37c2c3"
+}

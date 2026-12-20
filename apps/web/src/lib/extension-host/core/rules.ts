@@ -33,6 +33,7 @@ export const CODE_KINDS = new Set<Contribution['kind']>([
   'eventHandler',
   'styleSlot',
   'sidebarGroup',
+  'slot',
 ]);
 
 /** Handler name the web module must export for this contribution, if any. */
@@ -49,24 +50,72 @@ export function webHandlerName(contribution: Contribution): string | undefined {
           'objectAction',
           'command',
           'settingsPage',
-          'sidebarGroup'
+          'sidebarGroup',
+          'composerSource'
         ),
       },
       (c) => c.handler
     )
-    .with({ kind: 'styleSlot' }, (c) => c.handler)
+    .with({ kind: P.union('styleSlot', 'slot') }, (c) => c.handler)
     .with(
       {
         kind: P.union(
           'agentTool',
           'backgroundTask',
           'executorAdapter',
-          'beforeToolCallAdvisor'
+          'beforeToolCallAdvisor',
+          'contentTransform',
+          'agentSkill',
+          'agentInstructions',
+          'mcpServer'
         ),
       },
       () => undefined
     )
     .exhaustive();
+}
+
+/** True when a contribution runs on `platform` (empty/omitted inherits package `platforms`). */
+export function isContributionOnPlatform(
+  contribution: Contribution,
+  platform: Platform
+): boolean {
+  return (
+    !contribution.platforms ||
+    contribution.platforms.length === 0 ||
+    contribution.platforms.includes(platform)
+  );
+}
+
+/**
+ * True when a contribution is active under `enabled.enabledParts` on `platform`.
+ * Contributions without `part` run whenever the package is enabled; when
+ * `enabledParts` is `undefined`, every part declared by the manifest is enabled.
+ */
+export function isContributionEnabled(
+  contribution: Contribution,
+  enabled: Pick<EnabledPackage, 'enabledParts'>,
+  platform: Platform
+): boolean {
+  if (!isContributionOnPlatform(contribution, platform)) return false;
+  if (contribution.part === undefined) return true;
+  if (enabled.enabledParts === undefined) return true;
+  return enabled.enabledParts.includes(contribution.part);
+}
+
+export function sameEnabledParts(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined
+): boolean {
+  if (a === undefined && b === undefined) return true;
+  if (a === undefined || b === undefined) return false;
+  const setA = new Set(a);
+  const setB = new Set(b);
+  if (setA.size !== setB.size) return false;
+  for (const part of setA) {
+    if (!setB.has(part)) return false;
+  }
+  return true;
 }
 
 /** Why a package cannot be enabled on this client, or undefined. */
@@ -77,6 +126,7 @@ export function enablementBlocker(
   if (!manifest.platforms.includes(platform)) return 'PLATFORM_UNSUPPORTED';
   const unknownTopic = manifest.contributions.some(
     (c) =>
+      isContributionOnPlatform(c, platform) &&
       c.kind === 'eventHandler' &&
       c.runsOn === 'web' &&
       c.events.some((e) => !isHostEventTopic(e))
@@ -85,12 +135,14 @@ export function enablementBlocker(
   return undefined;
 }
 
-/** Every declared web handler exists in the loaded module. */
+/** Every declared web handler for active contributions exists in the loaded module. */
 export function missingHandlers(
   manifest: HostManifest,
-  module: ExtensionModule
+  module: ExtensionModule,
+  filter?: (contribution: Contribution) => boolean
 ): readonly string[] {
   return manifest.contributions
+    .filter((c) => (filter ? filter(c) : true))
     .map(webHandlerName)
     .filter((name): name is string => name !== undefined)
     .filter((name) => !(name in module.handlers));

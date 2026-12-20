@@ -6,6 +6,7 @@ import {
 } from '@app/features/calendar/types';
 import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
 import type { CalendarOccurrenceQueryRange } from '@queries/calendar/occurrences';
 import {
@@ -101,34 +102,77 @@ export function mapSharedOccurrenceToCalendarEvent(
   };
 }
 
+function calendarShareSettingsQueryOptions(id: string | undefined) {
+  return {
+    queryKey: calendarSharingKeys.settings(id ?? ''),
+    enabled: Boolean(id),
+    staleTime: 15_000,
+    queryFn: () =>
+      throwOnErr(() => calendarSharingClient.getSettings(id ?? '')),
+  };
+}
+
+function incomingCalendarSharesQueryOptions(userId: string | undefined) {
+  return {
+    queryKey: calendarSharingKeys.incoming(userId),
+    enabled: Boolean(userId),
+    staleTime: 15_000,
+    queryFn: async () =>
+      (await throwOnErr(() => calendarSharingClient.listIncomingShares()))
+        .shares,
+  };
+}
+
+function sharedOccurrencesQueryOptions(
+  share: CalendarShare,
+  range: CalendarOccurrenceQueryRange,
+  refetchOnWindowFocus: boolean
+) {
+  return {
+    queryKey: calendarSharingKeys.occurrences(share.id, range.start, range.end),
+    staleTime: 15_000,
+    refetchOnWindowFocus,
+    queryFn: async () => {
+      const result = await throwOnErr(() =>
+        calendarSharingClient.listSharedOccurrences(
+          share.id,
+          range.start,
+          range.end
+        )
+      );
+      return result.occurrences.map((occ) =>
+        mapSharedOccurrenceToCalendarEvent(share, occ)
+      );
+    },
+  };
+}
+
+function publicCalendarFeedQueryOptions(
+  token: string,
+  start: string,
+  end: string
+) {
+  return {
+    queryKey: calendarSharingKeys.publicFeed(token, start, end),
+    enabled: Boolean(token && start && end),
+    retry: false,
+    staleTime: 30_000,
+    queryFn: () =>
+      throwOnErr(() =>
+        calendarSharingClient.getPublicCalendarFeed(token, start, end)
+      ),
+  };
+}
+
 export function useCalendarShareSettingsQuery(
   calendarId: Accessor<string | undefined>
 ) {
-  return useQuery(() => {
-    const id = calendarId();
-    return {
-      queryKey: calendarSharingKeys.settings(id ?? ''),
-      enabled: Boolean(id),
-      staleTime: 15_000,
-      queryFn: () =>
-        throwOnErr(() => calendarSharingClient.getSettings(id ?? '')),
-    };
-  });
+  return useQuery(() => calendarShareSettingsQueryOptions(calendarId()));
 }
 
 export function useIncomingCalendarSharesQuery() {
   const userId = useUserId();
-  return useQuery(() => {
-    const uid = userId();
-    return {
-      queryKey: calendarSharingKeys.incoming(uid),
-      enabled: Boolean(uid),
-      staleTime: 15_000,
-      queryFn: async () =>
-        (await throwOnErr(() => calendarSharingClient.listIncomingShares()))
-          .shares,
-    };
-  });
+  return useQuery(() => incomingCalendarSharesQueryOptions(userId()));
 }
 
 export function useSharedCalendarEvents(options: {
@@ -150,27 +194,9 @@ export function useSharedCalendarEvents(options: {
     const shares = visibleAcceptedShares();
     const refetchFocus = options.refetchOnWindowFocus?.() ?? false;
     return {
-      queries: shares.map((share) => ({
-        queryKey: calendarSharingKeys.occurrences(
-          share.id,
-          current.start,
-          current.end
-        ),
-        staleTime: 15_000,
-        refetchOnWindowFocus: refetchFocus,
-        queryFn: async () => {
-          const result = await throwOnErr(() =>
-            calendarSharingClient.listSharedOccurrences(
-              share.id,
-              current.start,
-              current.end
-            )
-          );
-          return result.occurrences.map((occ) =>
-            mapSharedOccurrenceToCalendarEvent(share, occ)
-          );
-        },
-      })),
+      queries: shares.map((share) =>
+        sharedOccurrencesQueryOptions(share, current, refetchFocus)
+      ),
     };
   });
 
@@ -194,19 +220,9 @@ export function usePublicCalendarFeedQuery(
   start: Accessor<string>,
   end: Accessor<string>
 ) {
-  return useQuery(() => {
-    const tk = token();
-    const s = start();
-    const e = end();
-    return {
-      queryKey: calendarSharingKeys.publicFeed(tk, s, e),
-      enabled: Boolean(tk && s && e),
-      retry: false,
-      staleTime: 30_000,
-      queryFn: () =>
-        throwOnErr(() => calendarSharingClient.getPublicCalendarFeed(tk, s, e)),
-    };
-  });
+  return useQuery(() =>
+    publicCalendarFeedQueryOptions(token(), start(), end())
+  );
 }
 
 export function useCreateCalendarShareMutation(
@@ -222,9 +238,12 @@ export function useCreateCalendarShareMutation(
     onSuccess: () => {
       const id = calendarId();
       if (id) {
-        void queryClient.invalidateQueries({
-          queryKey: calendarSharingKeys.settings(id),
-        });
+        fireAndForget(
+          queryClient.invalidateQueries({
+            queryKey: calendarSharingKeys.settings(id),
+          }),
+          'calendar-share'
+        );
       }
     },
   }));
@@ -242,9 +261,12 @@ export function useUpdateCalendarShareRoleMutation(
     onSuccess: () => {
       const id = calendarId();
       if (id) {
-        void queryClient.invalidateQueries({
-          queryKey: calendarSharingKeys.settings(id),
-        });
+        fireAndForget(
+          queryClient.invalidateQueries({
+            queryKey: calendarSharingKeys.settings(id),
+          }),
+          'calendar-share'
+        );
       }
     },
   }));
@@ -260,16 +282,25 @@ export function useRevokeCalendarShareMutation(
     onSuccess: () => {
       const id = calendarId?.();
       if (id) {
-        void queryClient.invalidateQueries({
-          queryKey: calendarSharingKeys.settings(id),
-        });
+        fireAndForget(
+          queryClient.invalidateQueries({
+            queryKey: calendarSharingKeys.settings(id),
+          }),
+          'calendar-share'
+        );
       }
-      void queryClient.invalidateQueries({
-        queryKey: ['calendar-sharing', 'incoming'],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['calendar-sharing', 'occurrences'],
-      });
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: ['calendar-sharing', 'incoming'],
+        }),
+        'calendar-share'
+      );
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: ['calendar-sharing', 'occurrences'],
+        }),
+        'calendar-share'
+      );
     },
   }));
 }
@@ -280,9 +311,12 @@ export function useAcceptCalendarShareMutation() {
     mutationFn: (shareId: string) =>
       throwOnErr(() => calendarSharingClient.acceptShare(shareId)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['calendar-sharing', 'incoming'],
-      });
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: ['calendar-sharing', 'incoming'],
+        }),
+        'calendar-share'
+      );
     },
   }));
 }
@@ -293,9 +327,12 @@ export function useAcceptCalendarShareByTokenMutation() {
     mutationFn: (token: string) =>
       throwOnErr(() => calendarSharingClient.acceptShareByToken(token)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['calendar-sharing', 'incoming'],
-      });
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: ['calendar-sharing', 'incoming'],
+        }),
+        'calendar-share'
+      );
     },
   }));
 }
@@ -317,9 +354,12 @@ export function useUpsertPublicCalendarLinkMutation(
     onSuccess: () => {
       const id = calendarId();
       if (id) {
-        void queryClient.invalidateQueries({
-          queryKey: calendarSharingKeys.settings(id),
-        });
+        fireAndForget(
+          queryClient.invalidateQueries({
+            queryKey: calendarSharingKeys.settings(id),
+          }),
+          'calendar-share'
+        );
       }
     },
   }));
@@ -338,9 +378,12 @@ export function useRevokePublicCalendarLinkMutation(
     onSuccess: () => {
       const id = calendarId();
       if (id) {
-        void queryClient.invalidateQueries({
-          queryKey: calendarSharingKeys.settings(id),
-        });
+        fireAndForget(
+          queryClient.invalidateQueries({
+            queryKey: calendarSharingKeys.settings(id),
+          }),
+          'calendar-share'
+        );
       }
     },
   }));
@@ -357,9 +400,12 @@ export function useCreateSharedCalendarEventMutation() {
         calendarSharingClient.createSharedEvent(vars.shareId, vars.input)
       ),
     onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['calendar-sharing', 'occurrences', vars.shareId],
-      });
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: ['calendar-sharing', 'occurrences', vars.shareId],
+        }),
+        'calendar-share'
+      );
     },
   }));
 }
@@ -380,9 +426,12 @@ export function useUpdateSharedCalendarEventMutation() {
         )
       ),
     onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['calendar-sharing', 'occurrences', vars.shareId],
-      });
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: ['calendar-sharing', 'occurrences', vars.shareId],
+        }),
+        'calendar-share'
+      );
     },
   }));
 }
@@ -395,9 +444,12 @@ export function useDeleteSharedCalendarEventMutation() {
         calendarSharingClient.deleteSharedEvent(vars.shareId, vars.eventId)
       ),
     onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['calendar-sharing', 'occurrences', vars.shareId],
-      });
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: ['calendar-sharing', 'occurrences', vars.shareId],
+        }),
+        'calendar-share'
+      );
     },
   }));
 }

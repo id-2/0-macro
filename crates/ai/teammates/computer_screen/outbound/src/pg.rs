@@ -662,10 +662,7 @@ impl ScreenRepo for PgScreenRepo {
     }
 
     #[tracing::instrument(skip_all, err)]
-    async fn agent_lease(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-    ) -> Result<Option<Lease>, PgScreenError> {
+    async fn agent_lease(&self, agent: &RoxUserIdStr<'_>) -> Result<Option<Lease>, PgScreenError> {
         // An agent runs on one computer; the oldest lease decides if a
         // second ever appears.
         let row = sqlx::query_as!(

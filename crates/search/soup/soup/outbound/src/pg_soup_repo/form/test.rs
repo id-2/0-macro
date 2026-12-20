@@ -5,9 +5,9 @@ use crate::pg_soup_repo::expanded::dynamic::{
 };
 use filter_ast::Expr;
 use item_filters::ast::form::FormLiteral;
+use pagination_types::{Identify, Query, SimpleSortMethod};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
-use pagination_types::{Identify, Query, SimpleSortMethod};
 
 const ROADMAP: Uuid = Uuid::from_u128(0xdb100000_0000_0000_0000_000000000001);
 const INTAKE: Uuid = Uuid::from_u128(0xdb100000_0000_0000_0000_000000000004);
@@ -37,10 +37,7 @@ fn include() -> Expr<FormLiteral> {
     Expr::val(FormLiteral::Include)
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn a_viewer_lists_the_forms_they_hold_a_grant_on(pool: PgPool) {
     let items = expanded_dynamic_cursor_soup(
         &pool,
@@ -87,10 +84,7 @@ async fn a_viewer_lists_the_forms_they_hold_a_grant_on(pool: PgPool) {
     );
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn forms_stay_out_of_queries_that_do_not_ask_for_them(pool: PgPool) {
     assert!(
         forms(&pool, viewer(), Expr::is_not(include()))
@@ -99,10 +93,7 @@ async fn forms_stay_out_of_queries_that_do_not_ask_for_them(pool: PgPool) {
     );
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn a_poll_is_listed_only_when_the_filter_asks_for_hidden_forms(pool: PgPool) {
     assert_eq!(
         forms(&pool, viewer(), Expr::val(FormLiteral::HiddenInDrive(true))).await,
@@ -110,10 +101,7 @@ async fn a_poll_is_listed_only_when_the_filter_asks_for_hidden_forms(pool: PgPoo
     );
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn trashed_forms_are_listed_only_when_the_filter_asks_for_them(pool: PgPool) {
     assert_eq!(
         forms(&pool, viewer(), Expr::val(FormLiteral::Trashed(true))).await,
@@ -121,10 +109,7 @@ async fn trashed_forms_are_listed_only_when_the_filter_asks_for_them(pool: PgPoo
     );
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn a_folder_lists_the_forms_filed_in_it(pool: PgPool) {
     assert_eq!(
         forms(&pool, viewer(), Expr::val(FormLiteral::ProjectId(PLANNING))).await,
@@ -132,10 +117,7 @@ async fn a_folder_lists_the_forms_filed_in_it(pool: PgPool) {
     );
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn owned_and_shared_forms_split_on_the_owner(pool: PgPool) {
     let owner = Expr::val(FormLiteral::Owner(
         Owner::from_principal_str("macro|viewer@drive.test").unwrap(),
@@ -150,10 +132,7 @@ async fn owned_and_shared_forms_split_on_the_owner(pool: PgPool) {
     );
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn a_public_form_without_a_grant_is_not_listed_even_by_id(pool: PgPool) {
     assert!(
         forms(&pool, viewer(), Expr::val(FormLiteral::Id(OPEN_CALL)))
@@ -184,10 +163,7 @@ async fn a_public_form_without_a_grant_is_not_listed_even_by_id(pool: PgPool) {
     }
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn hydrating_by_id_keeps_the_grant_and_trash_rules(pool: PgPool) {
     let entities = [FEATURE_REQUESTS, LUNCH_POLL, OLD_FORM, OPEN_CALL]
         .map(|id| EntityType::Form.with_entity_string(id.to_string()));
@@ -214,10 +190,7 @@ async fn hydrating_by_id_keeps_the_grant_and_trash_rules(pool: PgPool) {
     assert_eq!(requests.description, "Ask for things");
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn detail_joins_accept_mixed_soup_ids(pool: PgPool) {
     for detail in [
         include_str!("../expanded/dynamic/form_detail.sql"),
@@ -237,10 +210,7 @@ async fn detail_joins_accept_mixed_soup_ids(pool: PgPool) {
     }
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn a_form_named_by_its_database_lists_and_sorts_under_that_name(pool: PgPool) {
     sqlx::query!(
         "UPDATE forms SET name_follows_database = true WHERE id = $1",
@@ -291,10 +261,7 @@ async fn a_form_named_by_its_database_lists_and_sorts_under_that_name(pool: PgPo
     assert_eq!(name_of(&hydrated), "Roadmap");
 }
 
-#[sqlx::test(
-    fixtures("../database/test/drive.sql"),
-    migrator = "ROX_DB_MIGRATIONS"
-)]
+#[sqlx::test(fixtures("../database/test/drive.sql"), migrator = "ROX_DB_MIGRATIONS")]
 async fn a_forms_bin_pages_by_name_under_the_database_name_it_follows(pool: PgPool) {
     use crate::pg_soup_repo::expanded::dynamic::{
         GroupedDynamicCursorArgs, expanded_dynamic_cursor_soup_grouped,

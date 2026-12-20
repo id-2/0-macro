@@ -15,15 +15,13 @@ use super::{
         ValidatedCredential,
     },
     ports::{
-        BotAuthorizer, HarnessAuthorizer, JwtValidator, RoxAuthorizationService,
-        NoHarnessAuthorizer, UserApiKeyAuthorizer,
+        BotAuthorizer, HarnessAuthorizer, JwtValidator, NoHarnessAuthorizer,
+        RoxAuthorizationService, UserApiKeyAuthorizer,
     },
 };
 
 type BotAuthorizationFuture<'a> = Pin<
-    Box<
-        dyn Future<Output = Result<BotAuthentication, Report<RoxAuthorizationError>>> + Send + 'a,
-    >,
+    Box<dyn Future<Output = Result<BotAuthentication, Report<RoxAuthorizationError>>> + Send + 'a>,
 >;
 
 trait DynBotAuthorizer: Send + Sync {

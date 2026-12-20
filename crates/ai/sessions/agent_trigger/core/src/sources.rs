@@ -13,10 +13,10 @@ mod test;
 use super::processing::TriggerInput;
 use super::project_assignment::ProjectTaskAdded;
 use super::task_assignment::TaskAssignment;
-use rox_event_broker_core::{RoxEvent as _, RoxEventCollection};
-use rox_uuid::Uuid;
 use messages_core::events::{MessageMacroEvent, MessageTopicEvent};
 use properties_core::events::{PropertyMacroEvent, PropertyTopicEvent};
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection};
+use rox_uuid::Uuid;
 
 rox_event_broker_core::declare_topics!(MessageTriggerEvents: MessageMacroEvent, PropertyMacroEvent);
 

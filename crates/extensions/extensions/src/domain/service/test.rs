@@ -3,13 +3,15 @@
 
 use chrono::Duration;
 
+use super::Clock as _;
+
 use super::fakes::{
     Harness, REVIEW, change, package, part, person, program, release, release_with_restart, version,
 };
 use crate::domain::models::{
-    Actor, Admission, Application, ApplyOutcome, AuditAction, AuditDecision, ChangeKind,
-    DataAudience, DataRow, ErrorCode, Install, LifecycleError, OperationPhase, Plan, ProfileAccess,
-    ProfileId, ProfileOwner, RestartScope, TeamId, UserId,
+    Actor, ActorKind, Admission, Application, ApplyOutcome, AuditAction, AuditDecision, ChangeKind,
+    ConsentNeed, DataAudience, DataRow, ErrorCode, Install, LifecycleError, OperationPhase, Plan,
+    ProfileAccess, ProfileId, ProfileOwner, RestartScope, TeamId, UserId,
 };
 
 const TASKS: &str = "rox.team-tasks";
@@ -69,6 +71,15 @@ impl Harness {
             })
             .cloned()
             .expect("live install")
+    }
+
+    /// Revoke every live grant of an install, as `RevokeExtensionPermissions` does outside the lifecycle.
+    fn revoke_grants(&self, package_id: &str) {
+        let install = self.install_of(package_id);
+        let mut state = self.store.state.lock().unwrap();
+        for grant in state.grants.entry(install.id).or_default() {
+            grant.revoked = true;
+        }
     }
 
     async fn profile_id(&self, actor: &Actor) -> ProfileId {
@@ -537,7 +548,62 @@ async fn enable_twice_is_unchanged_and_loads_nothing() {
 }
 
 #[tokio::test]
-async fn enable_needing_grants_waits_for_a_persons_consent() {
+async fn install_asking_for_grants_waits_for_consent_and_writes_them() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    assert_eq!(plan.consent, crate::domain::models::ConsentNeed::Required);
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::ConsentMissing)
+    );
+
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
+    let install = h.install_of(TASKS);
+    assert!(
+        h.store
+            .snapshot()
+            .active_grants(install.id)
+            .contains("tasks.read")
+    );
+}
+
+#[tokio::test]
+async fn enable_with_live_grants_needs_no_consent() {
+    let h = Harness::new();
+    let agent = program(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+    applied(
+        &h.run_with_consent(&person(ALICE), ChangeKind::Install, TASKS)
+            .await,
+    );
+
+    let plan = h.plan_one(&agent, ChangeKind::Enable, TASKS).await;
+    assert_eq!(
+        plan.consent,
+        crate::domain::models::ConsentNeed::NotRequired
+    );
+    applied(&h.apply_plan(&agent, &plan).await);
+    assert!(h.install_of(TASKS).enabled);
+}
+
+#[tokio::test]
+async fn enable_after_revoked_grants_waits_for_a_persons_consent() {
     let h = Harness::new();
     let alice = person(ALICE);
     let agent = program(ALICE);
@@ -548,7 +614,8 @@ async fn enable_needing_grants_waits_for_a_persons_consent() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
+    h.revoke_grants(TASKS);
 
     // A program gets confirmation_required with the review id; nothing changes.
     let plan = h.plan_one(&agent, ChangeKind::Enable, TASKS).await;
@@ -643,6 +710,108 @@ async fn enable_of_unknown_part_is_refused() {
     assert!(!h.install_of(TASKS).enabled);
 }
 
+const RAIL: [&str; 6] = [
+    "rox.rail-a",
+    "rox.rail-b",
+    "rox.rail-c",
+    "rox.rail-d",
+    "rox.rail-e",
+    "rox.rail-f",
+];
+
+/// Installs every rail package; each declares one rail panel.
+async fn rail_harness(alice: &Actor) -> Harness {
+    let h = Harness::new();
+    for id in RAIL {
+        h.catalog.publish(release(id, "1.0.0", 1));
+        h.catalog.set_rail_panels(&package(id), 1);
+        applied(&h.run(alice, ChangeKind::Install, id).await);
+    }
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    applied(&h.run(alice, ChangeKind::Install, TASKS).await);
+    h
+}
+
+#[tokio::test]
+async fn enable_past_the_rail_limit_is_refused_and_changes_nothing() {
+    let alice = person(ALICE);
+    let h = rail_harness(&alice).await;
+    for id in &RAIL[..4] {
+        applied(&h.run(&alice, ChangeKind::Enable, id).await);
+    }
+
+    let plan = h.plan_one(&alice, ChangeKind::Enable, RAIL[4]).await;
+    assert_eq!(
+        plan.effect.blocked_by[0].code,
+        ErrorCode::RegistrationSlotTaken
+    );
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::RegistrationSlotTaken)
+    );
+    assert!(!h.install_of(RAIL[4]).enabled);
+    for id in &RAIL[..4] {
+        assert!(h.install_of(id).enabled, "{id} stays on");
+    }
+
+    // A package without rail panels still enables, and so does a re-enable.
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
+    let again = h.run(&alice, ChangeKind::Enable, RAIL[0]).await;
+    assert_eq!(again.application, Application::Applied);
+
+    // Disabling one frees its place.
+    applied(&h.run(&alice, ChangeKind::Disable, RAIL[0]).await);
+    applied(&h.run(&alice, ChangeKind::Enable, RAIL[4]).await);
+}
+
+#[tokio::test]
+async fn one_plan_counts_its_own_enables_against_the_rail_limit() {
+    let alice = person(ALICE);
+    let h = rail_harness(&alice).await;
+    for id in &RAIL[..3] {
+        applied(&h.run(&alice, ChangeKind::Enable, id).await);
+    }
+    let plan = h
+        .service
+        .plan(
+            &alice,
+            None,
+            vec![
+                change(ChangeKind::Enable, RAIL[3]),
+                change(ChangeKind::Enable, RAIL[4]),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(plan.effect.blocked_by.len(), 1);
+    assert_eq!(plan.effect.blocked_by[0].package_id, package(RAIL[4]));
+    assert_eq!(
+        plan.effect.blocked_by[0].code,
+        ErrorCode::RegistrationSlotTaken
+    );
+}
+
+#[tokio::test]
+async fn a_profile_over_the_rail_limit_keeps_every_package_and_refuses_new_ones() {
+    let alice = person(ALICE);
+    let h = rail_harness(&alice).await;
+    // Enabled before the releases declared rail panels.
+    for id in RAIL {
+        h.catalog.set_rail_panels(&package(id), 0);
+        applied(&h.run(&alice, ChangeKind::Enable, id).await);
+        h.catalog.set_rail_panels(&package(id), 1);
+    }
+    for id in RAIL {
+        assert!(h.install_of(id).enabled, "{id} stays on");
+    }
+    applied(&h.run(&alice, ChangeKind::Disable, RAIL[5]).await);
+    let plan = h.plan_one(&alice, ChangeKind::Enable, RAIL[5]).await;
+    assert_eq!(
+        plan.effect.blocked_by[0].code,
+        ErrorCode::RegistrationSlotTaken
+    );
+}
+
 #[tokio::test]
 async fn enable_of_a_release_that_needs_a_reload_reports_restart_pending() {
     let h = Harness::new();
@@ -671,8 +840,8 @@ async fn disable_keeps_data_settings_and_grants_and_stops_listening() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
-    applied(&h.run_with_consent(&alice, ChangeKind::Enable, TASKS).await);
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
     let install = h.install_of(TASKS);
     let profile_id = install.profile_id;
     h.store.put_data(
@@ -859,11 +1028,10 @@ async fn rollback_restores_the_snapshot() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
     let mut enable = change(ChangeKind::Enable, TASKS);
     enable.parts = Some([part("board")].into_iter().collect());
     let plan = h.service.plan(&alice, None, vec![enable]).await.unwrap();
-    h.consent(plan.plan_id, &plan.digest);
     applied(&h.apply_plan(&alice, &plan).await);
     let install = h.install_of(TASKS);
     let original_rows = vec![shared("task:1", serde_json::json!({ "title": "A" }))];
@@ -989,8 +1157,8 @@ async fn remove_tombstones_revokes_grants_and_keeps_data() {
         .unwrap()
         .required
         .insert(package(TASKS), vec!["tasks.read".to_owned()]);
-    h.run(&alice, ChangeKind::Install, TASKS).await;
-    h.run_with_consent(&alice, ChangeKind::Enable, TASKS).await;
+    applied(&h.run_with_consent(&alice, ChangeKind::Install, TASKS).await);
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
     let install = h.install_of(TASKS);
     let rows = vec![shared("task:1", serde_json::json!({ "title": "A" }))];
     h.store
@@ -1018,11 +1186,13 @@ async fn remove_tombstones_revokes_grants_and_keeps_data() {
             .is_empty()
     );
 
-    // Reinstall: a new install id, no grant revives, the data is still there.
-    applied(&h.run(&alice, ChangeKind::Install, TASKS).await);
+    // Reinstall: a new install id, no grant revives so the plan asks again, the data is still there.
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    assert_eq!(plan.consent, crate::domain::models::ConsentNeed::Required);
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
     let again = h.install_of(TASKS);
     assert_ne!(again.id, install.id);
-    assert!(h.store.snapshot().active_grants(again.id).is_empty());
     assert_eq!(
         h.store.snapshot().data[&(install.profile_id, package(TASKS))],
         rows
@@ -1078,4 +1248,285 @@ async fn lost_commit_is_recovered_as_restored() {
     assert_eq!(operation.phase, OperationPhase::Restored);
     assert_eq!(operation.outcome.unwrap().restored, Some(true));
     assert_eq!(h.store.snapshot().profile_facts(), before);
+}
+
+// ---------------------------------------------------------------- temporary enable
+
+impl Harness {
+    /// Install TASKS with its grant written by a person, so a later enable needs no consent.
+    async fn installed_with_grants(&self) {
+        self.catalog.publish(release(TASKS, "1.0.0", 1));
+        self.broker
+            .config
+            .lock()
+            .unwrap()
+            .required
+            .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+        applied(
+            &self
+                .run_with_consent(&person(ALICE), ChangeKind::Install, TASKS)
+                .await,
+        );
+    }
+
+    async fn plan_enable_for(&self, actor: &Actor, ttl: Option<u32>) -> Plan {
+        let mut enable = change(ChangeKind::Enable, TASKS);
+        enable.ttl = ttl;
+        self.service.plan(actor, None, vec![enable]).await.unwrap()
+    }
+
+    fn temporaries(&self) -> Vec<super::temporary::TemporaryEnable> {
+        self.store.snapshot().temporaries
+    }
+}
+
+#[tokio::test]
+async fn an_agent_enables_for_a_time_and_the_expiry_turns_it_back() {
+    let h = Harness::new();
+    let agent = program(ALICE);
+    h.installed_with_grants().await;
+    let before = h.install_of(TASKS);
+    let armed_at = h.clock.now();
+
+    let plan = h.plan_enable_for(&agent, Some(900)).await;
+    assert_eq!(plan.consent, ConsentNeed::NotRequired);
+    applied(&h.apply_plan(&agent, &plan).await);
+    let enabled = h.install_of(TASKS);
+    assert!(enabled.enabled);
+    let [row] = h.temporaries().try_into().unwrap();
+    assert_eq!(row.expires_at, armed_at + Duration::seconds(900));
+    assert_eq!(row.actor_kind, ActorKind::Program);
+    assert_eq!(row.operation_id, plan.plan_id);
+    assert_eq!(row.armed_generation, enabled.generation);
+
+    // Not due yet: nothing changes.
+    h.clock.advance(Duration::seconds(899));
+    assert_eq!(h.service.expire_due().await.unwrap(), 0);
+    assert!(h.install_of(TASKS).enabled);
+
+    h.clock.advance(Duration::seconds(2));
+    assert_eq!(h.service.expire_due().await.unwrap(), 1);
+    let after = h.install_of(TASKS);
+    assert!(!after.enabled);
+    assert_eq!(after.enabled_parts, before.enabled_parts);
+    assert_eq!(after.generation, enabled.generation + 1);
+    assert!(
+        h.host.live_for(after.id).is_empty(),
+        "the generation is unloaded"
+    );
+    let audit = h.store.snapshot().audit;
+    let expire = audit
+        .iter()
+        .find(|entry| entry.action == AuditAction::Expire)
+        .expect("expire row");
+    assert_eq!(expire.operation_id, Some(plan.plan_id));
+    assert_eq!(expire.actor_kind, ActorKind::Program);
+    assert!(h.temporaries()[0].closed_at.is_some());
+
+    // A second pass finds nothing to do.
+    assert_eq!(h.service.expire_due().await.unwrap(), 0);
+    assert_eq!(h.install_of(TASKS).generation, after.generation);
+}
+
+#[tokio::test]
+async fn a_toggle_by_hand_outlives_the_temporary_enable() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let agent = program(ALICE);
+    h.installed_with_grants().await;
+    let plan = h.plan_enable_for(&agent, Some(600)).await;
+    applied(&h.apply_plan(&agent, &plan).await);
+
+    applied(&h.run(&alice, ChangeKind::Disable, TASKS).await);
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
+    let kept = h.install_of(TASKS);
+
+    h.clock.advance(Duration::seconds(601));
+    assert_eq!(h.service.expire_due().await.unwrap(), 0);
+    assert!(h.install_of(TASKS).enabled);
+    assert_eq!(h.install_of(TASKS).generation, kept.generation);
+    assert!(h.temporaries().iter().all(|row| row.closed_at.is_some()));
+}
+
+#[tokio::test]
+async fn ttl_is_for_enable_only_and_at_most_an_hour() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.installed_with_grants().await;
+
+    let plan = h.plan_enable_for(&alice, Some(7200)).await;
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::InvalidInput);
+    let plan = h.plan_enable_for(&alice, Some(0)).await;
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::InvalidInput);
+
+    let mut configure = change(ChangeKind::Configure, TASKS);
+    configure.settings = Some(serde_json::json!({ "columns": 4 }));
+    configure.ttl = Some(60);
+    let plan = h.service.plan(&alice, None, vec![configure]).await.unwrap();
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::InvalidInput);
+
+    // The time to live is part of the digest.
+    let short = h.plan_enable_for(&alice, Some(60)).await;
+    let long = h.plan_enable_for(&alice, Some(61)).await;
+    assert_ne!(short.changes, long.changes);
+}
+
+#[tokio::test]
+async fn extending_a_consented_temporary_enable_needs_consent_again() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let agent = program(ALICE);
+    h.installed_with_grants().await;
+    h.revoke_grants(TASKS);
+
+    // The person consents to a temporary enable that writes the grant again.
+    let plan = h.plan_enable_for(&alice, Some(300)).await;
+    assert_eq!(plan.consent, ConsentNeed::Required);
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
+    assert!(h.temporaries()[0].consent_required);
+
+    // The grant is live now, but extending still asks a person.
+    let extend = h.plan_enable_for(&agent, Some(300)).await;
+    assert_eq!(extend.consent, ConsentNeed::Required);
+    let outcome = h.apply_plan(&agent, &extend).await;
+    assert_eq!(outcome.application, Application::ConfirmationRequired);
+}
+
+#[tokio::test]
+async fn keep_enabled_closes_the_row_for_a_person_and_asks_for_an_agent() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let agent = program(ALICE);
+    h.installed_with_grants().await;
+    let plan = h.plan_enable_for(&agent, Some(300)).await;
+    applied(&h.apply_plan(&agent, &plan).await);
+
+    let keep = h.plan_enable_for(&agent, None).await;
+    assert_eq!(keep.consent, ConsentNeed::Required);
+    let outcome = h.apply_plan(&agent, &keep).await;
+    assert_eq!(outcome.application, Application::ConfirmationRequired);
+    assert!(h.temporaries()[0].closed_at.is_none());
+
+    let keep = h.plan_enable_for(&alice, None).await;
+    assert_eq!(keep.consent, ConsentNeed::NotRequired);
+    h.apply_plan(&alice, &keep).await;
+    assert!(h.temporaries()[0].closed_at.is_some());
+
+    h.clock.advance(Duration::seconds(301));
+    assert_eq!(h.service.expire_due().await.unwrap(), 0);
+    assert!(h.install_of(TASKS).enabled);
+}
+
+mod safe_mode_rules {
+    use std::sync::Mutex;
+
+    use chrono::Utc;
+
+    use crate::domain::models::{ActorKind, PortError, UserId};
+    use crate::domain::safe_mode::{
+        self, EnterSafeMode, ExitRefusal, MAX_SUSPECTS, SafeModeReason, SafeModeRecord,
+        SafeModeStore,
+    };
+
+    #[derive(Default)]
+    struct Store(Mutex<Option<SafeModeRecord>>);
+
+    impl SafeModeStore for Store {
+        async fn active(&self, _: &UserId) -> Result<Option<SafeModeRecord>, PortError> {
+            Ok(self.0.lock().unwrap().clone())
+        }
+        async fn put(&self, record: &SafeModeRecord) -> Result<(), PortError> {
+            *self.0.lock().unwrap() = Some(record.clone());
+            Ok(())
+        }
+        async fn clear(&self, _: &UserId) -> Result<bool, PortError> {
+            Ok(self.0.lock().unwrap().take().is_some())
+        }
+    }
+
+    fn request(reason: SafeModeReason, suspects: &[&str]) -> EnterSafeMode {
+        EnterSafeMode {
+            reason,
+            device_id: Some("device-1".to_owned()),
+            suspects: suspects.iter().map(|id| (*id).to_owned()).collect(),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_enters_as_agent_and_only_a_person_leaves() {
+        let store = Store::default();
+        let user = UserId::new(super::ALICE);
+        let record = safe_mode::enter(
+            &store,
+            &user,
+            ActorKind::Program,
+            request(SafeModeReason::Manual, &[]),
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(record.reason, SafeModeReason::Agent);
+
+        let refused = safe_mode::exit(&store, &user, ActorKind::Program).await;
+        assert!(matches!(
+            refused,
+            Err(Ok(ExitRefusal::ConfirmationRequired))
+        ));
+        assert!(store.0.lock().unwrap().is_some());
+
+        assert!(matches!(
+            safe_mode::exit(&store, &user, ActorKind::Person).await,
+            Ok(true)
+        ));
+        assert!(matches!(
+            safe_mode::exit(&store, &user, ActorKind::Person).await,
+            Ok(false)
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_repeat_keeps_the_first_reason_and_merges_valid_suspects() {
+        let store = Store::default();
+        let user = UserId::new(super::ALICE);
+        let first = safe_mode::enter(
+            &store,
+            &user,
+            ActorKind::Person,
+            request(SafeModeReason::CrashLoop, &["p.a", "not a package id"]),
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(first.suspects, vec!["p.a".to_owned()]);
+
+        let second = safe_mode::enter(
+            &store,
+            &user,
+            ActorKind::Person,
+            request(SafeModeReason::Launch, &["p.b", "p.a"]),
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(second.reason, SafeModeReason::CrashLoop);
+        assert_eq!(second.entered_at, first.entered_at);
+        assert_eq!(second.suspects, vec!["p.a".to_owned(), "p.b".to_owned()]);
+
+        let many: Vec<String> = (0..20).map(|n| format!("p.x{n}")).collect();
+        let capped = safe_mode::entered(
+            &user,
+            ActorKind::Person,
+            EnterSafeMode {
+                reason: SafeModeReason::CrashLoop,
+                device_id: Some("d".repeat(500)),
+                suspects: many,
+            },
+            None,
+            Utc::now(),
+        )
+        .unwrap();
+        assert_eq!(capped.suspects.len(), MAX_SUSPECTS);
+        assert_eq!(capped.device_id, None);
+    }
 }

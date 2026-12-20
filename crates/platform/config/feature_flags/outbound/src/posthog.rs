@@ -5,10 +5,10 @@ use feature_flags_core::FlagSnapshot;
 use feature_flags_core::FlagValue;
 use feature_flags_core::ServiceContext;
 use feature_flags_core::ServiceFeatureFlags;
-use rox_env::Environment;
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::{Client, Url};
 use rootcause::Report;
+use rox_env::Environment;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Deserialize;
 use std::{collections::HashMap, time::Duration};
 

@@ -1,7 +1,7 @@
 {
   "catalogId": "rox",
-  "expiresAt": "2027-01-10T05:57:19Z",
-  "generatedAt": "2026-12-11T05:57:19Z",
+  "expiresAt": "2027-01-15T00:50:29Z",
+  "generatedAt": "2026-12-16T00:50:29Z",
   "packages": [
     {
       "card": {
@@ -28,6 +28,72 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:50a7f3734951b733c384ad3ce69aac59fcdd6b09e2099fc18f6646e33e5294ff",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "435a6a73a6dd943badf8a26353d77d796071f3028139981f075ec7d00b0b9cc3",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:0ad18d8d2eec6ab8c0422ce61574f4c33412900dcacc7e64997d5dd79ad21064",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "435a6a73a6dd943badf8a26353d77d796071f3028139981f075ec7d00b0b9cc3",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -129,6 +195,76 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:938123b3cb6fe6d10eadb458e6cce52e5ec2ad14f807122739a298409290aeb0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "files.write",
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bbe050927722f8854b3689cf1540b300e6d479276da10ae374b4aa3e6cbc81bf",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:2a8de1a265f97a1d7c7ab0c99232a779bd739ea17a3b38be76248b276884785e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "files.write",
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bbe050927722f8854b3689cf1540b300e6d479276da10ae374b4aa3e6cbc81bf",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -242,6 +378,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:b235afad41418cc3a4bacaadb51cdf105636b82a44e1b733be8d30f2d181bf87",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b876e26390f3cadb2752f13c56788fc4047c62f98b339e713f65943dc414200f",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:2d339d25f577741b4ac638c091852f25d78376e58bd99043309501bf83654d1a",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b876e26390f3cadb2752f13c56788fc4047c62f98b339e713f65943dc414200f",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -341,6 +541,68 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3f40df657f46042e6a6047dca3f40ec921d657872ab6f0c930981138e9b9ed14",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:c04869073bad36f1b3d2244216b8de3a3ac6f4f147980eb718ae3074f9b5e155",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -432,6 +694,70 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:a333420d7893efafb754d9bf1a77df06c37d7729d2f9789a291ad4af325488a9",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:c61d82cc766e13a0d55d41e52b08afb08007b7783ea211bd0a50e44cac23f29b",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -539,6 +865,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f130f92b8a07d55794f94269eccad43593d60782b949754c57a7ede3ef362122",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d8bc783fcf4d4b22d35853ea0f24e4749ac416af623df5e35fe4273c3fbadd56",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:89df96b5219757bcb44c2245d5aea8c0ecf204fbd489a5b8365132e68743145a",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d8bc783fcf4d4b22d35853ea0f24e4749ac416af623df5e35fe4273c3fbadd56",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -639,6 +1029,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:80ba674df0c4a133be6a22545642992459f20aa0c034dfbdc54efef49fb50218",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:bedfcf2f8055aef9e869569d7fa38852f3eb4d517ab50198db7afa1ee8f1028f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -732,6 +1186,72 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:d27f36ceed312ee731d401c700026b46eda2be01b5864f05c762ca5e164c8696",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:dea53e067501ae3527163aa9b8d9b6c394761bf8958345e2be8b06dda606c800",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -841,6 +1361,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:c600fcf395466a5b91851745ce2a6c073174b8d159d7a056c7c56c40f7beaf8c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:e4c0fea3bde3f74c35dc925cd12b6a84aeddbbafab1e6a530aab3fed570828b7",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -934,6 +1518,68 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:4a6d5ec51bb9053e873e71d67dd2499c7ef6fa5bec63f2e628e68884b55a2d95",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:813bad271249bb1302dc04cdfe87aa4e022c648175b34977e5c13718154be49f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -1038,6 +1684,69 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:6c785bfadd0e035f17ffa49ee316e136ce4ddc723074ce45342ecd33ad5b54b0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "8e91d5a2aa3eee508dd038587b7e559127d2bc01cd14e865f2872b93b102a633",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:fc73c9f58c33ce19106b7bee4fac49da2a42c8b22473dff4ea2a3b3d9de7d143",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "sessions.read"
+          ],
+          "permissionsSha256": "f393a65330308796ae1e05c89cd326c3eb64a181ea693319cda246140bd66065",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -1130,6 +1839,72 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:ca048cc1d1b5b8471aec40207f8285cc4016d7216ef971b2442e14f835d786a9",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.manage",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "610ebc1ffb42a543f85d3d9fa235b94d815f2c879adb23651963f8db6ac820e6",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:a48cf321e573af4e01279baf867386a312a9240852501eac7fc721997f85dff4",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.manage",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "610ebc1ffb42a543f85d3d9fa235b94d815f2c879adb23651963f8db6ac820e6",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -1239,6 +2014,71 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f18058c782a2ed19ace1a63eb2b151c85aae26569622182f0dae5586940c5a82",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:54b6e9b5471c94a1a7fc8a63d36f0889920398def5271c4d4f87083c84977508",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -1340,6 +2180,71 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:5c8b7addafe58e345f1979213db75bde93e4953abafce8a82527a8d11b2b899a",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:9d0c170f34c07eff73dc90ae6b85e773022f961dec19a53b166280d284dc1120",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -1434,6 +2339,72 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:c959474eb90c04aa77731bf1ba923a256e29f32e26ef08bc8967d7f1dda1b992",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f97a711146fbfcdda5355a33dcddd3b10e4391cc80ff27d28c3f5b53b9db2e16",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -1543,6 +2514,71 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:55b035a6142e6cee17d6aae6af2d74eecc7a0641d1ed1e8e29b6570a1b0860d2",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:11396ec1a23141b62314d8209c776ce8daa48a70c4189a9185e41965692c0ab9",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -1637,6 +2673,71 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:8251e32f12657d8baa7759aba50a7f13441cadcf7739e48071981fa000c55f18",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:eeb71d9c538835555f4c8cfb3dab4f4e0e4659939ea3326866e9ea927e7c5027",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -1745,6 +2846,72 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:9b138b5c56892cf11e880cd224b8d921988797f8982fe163db3ae4f87f2672ee",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "de0996a8e5916ada45fb825cb7c98d88cb24efc48606162ba82d230efb30a368",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:b9ad096bf02e1c9efe70d262ebb3de67e70c6b7e58cff8120e0b1245447704f8",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "de0996a8e5916ada45fb825cb7c98d88cb24efc48606162ba82d230efb30a368",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -1839,6 +3006,74 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:027e7a090206d23649e609ec08d5e1667ed2136e21c1fb5a6e01f2b83aea668d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "catalog.propose",
+            "network.connect",
+            "profile.read",
+            "profile.write"
+          ],
+          "permissionsSha256": "1ebc7ed76600c9035b42693472edcc70312510ca44a563c7d44175ca1c103d6f",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:c0c7af52b5593778ae0d07a0314a114b66c49ead1ded480aac7372af47475f78",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "catalog.propose",
+            "network.connect",
+            "profile.read",
+            "profile.write"
+          ],
+          "permissionsSha256": "1ebc7ed76600c9035b42693472edcc70312510ca44a563c7d44175ca1c103d6f",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -1943,6 +3178,76 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:b34ff4f273cba61140597b61da21368e7718e32258d1a5a71504970aebd03a4f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "14ed3f6fac16202121fefe40df81160034453b83488edd13c95b75280e1c0e76",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:04ea0edeca8be10227a48c1a755a871aadb51376e0a00404accf1a1092454664",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "14ed3f6fac16202121fefe40df81160034453b83488edd13c95b75280e1c0e76",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -2056,6 +3361,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:60231fbd028920b57a285430a1c55a9d3108515808b71a94a3fe2ebd03c7b2b8",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.write",
+            "files.read"
+          ],
+          "permissionsSha256": "98240e7866195bdc67c013cb196f6ad27318fa7c09fe4183cf7ed0d32579dbc5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:b94450b46ab4e2987fd5bfcdba8432fcaeb9b582e4f3b746ff04563fbac7be02",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.write",
+            "files.read"
+          ],
+          "permissionsSha256": "98240e7866195bdc67c013cb196f6ad27318fa7c09fe4183cf7ed0d32579dbc5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -2149,6 +3518,72 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:57a8a52b44f94348cf50bdb3cb6f9e806bfdc933f0a972dc0c3e2a4a2fb4d6cd",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:a1331526fa1e7e76426eb2ac61fbfc423fff70921d4ddbf23c8822a4d9953073",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -2258,6 +3693,72 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f66e6c249020e3bed46571eefc236ae4d49ed0a1321c5259f2e25fa97fe9069b",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:ad00591253836bbe3acb720274bd37633a2ad4c2190717c608592188a10e9f6d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -2353,6 +3854,74 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:7335fa73723d833cd691894549262ae197df34276c6eac01f5db186dd0aa5415",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b49d2d79e9979a098b77540782050a528374a2333cc87903631d0d9c7f3857c4",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:5d1298585ef6ef8ed6ec5ec32915ba4da13bb8adc50bd87506f7f1c93fe7fdd0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b49d2d79e9979a098b77540782050a528374a2333cc87903631d0d9c7f3857c4",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -2464,6 +4033,74 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:20fded4000cf0a9d727a0f9537111fadd5ba4d3e9b25b8149d86a759a9c67706",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.write",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3196b2af1f2c6413bebb8c1995e1ddf4cd133d01880d21cf81d2239f596d0d44",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:1aa87d9af4b419cf6ee242192d37c1947ba197f835572ef958f2e5e7d455a12c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.write",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3196b2af1f2c6413bebb8c1995e1ddf4cd133d01880d21cf81d2239f596d0d44",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -2568,6 +4205,74 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:648d607fcecba9c3819d8f2aa033d45a45f1c27b5e1ffd2d2a25040f888d8906",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "afa527613c2e9abf79046ca38670f74c698dd3edf0a353f57ad13bdb497cc6cd",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:80169e0ee6f6a7e3ffc6d5d2d8d6fe7d0b88d1a6a4e678809248c01698709694",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "afa527613c2e9abf79046ca38670f74c698dd3edf0a353f57ad13bdb497cc6cd",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -2665,6 +4370,92 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:5f8a27879c70b583d46fc7a12734cc879c0d1f7f4a33e58b5739682159c027c4",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [
+            {
+              "contentHash": "sha256:20fded4000cf0a9d727a0f9537111fadd5ba4d3e9b25b8149d86a759a9c67706",
+              "id": "rox.git-worktrees",
+              "resolved": "0.1.3",
+              "version": {
+                "below": "0.2.0",
+                "min": "0.1.0"
+              }
+            }
+          ],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "secrets.use",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c861301cc464946fba2caeebecea04c40462eabd0f13cb42349d9f17ba37ffde",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:daee58d926c0e573e88af782133992b6a242d59790b555c87061caa396a22212",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [
+            {
+              "contentHash": "sha256:20fded4000cf0a9d727a0f9537111fadd5ba4d3e9b25b8149d86a759a9c67706",
+              "id": "rox.git-worktrees",
+              "resolved": "0.1.3",
+              "version": {
+                "below": "0.2.0",
+                "min": "0.1.0"
+              }
+            }
+          ],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "secrets.use",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c861301cc464946fba2caeebecea04c40462eabd0f13cb42349d9f17ba37ffde",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -2794,6 +4585,73 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:4fa8b9ffe6e658f64d5e6af5a3f45a953996fe0bda3f0156645021251b24737e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "secrets.use",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "5ae8547ea74ed2c4db448978ced0142f4a5d8f4fb4961362f964b4e4a0d94e44",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f45e3bd89ece2f2b5dafff0ea4aa2771628d95749ae194467b13c93b85a884fd",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "secrets.use",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "7fbe9a28ebfb95d800349ce5fe1f338b3ea3e397f906180e4c6dd25ce2f094c3",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -2896,6 +4754,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f80a9f018f2ce1a84612c856b9a876586bb4c006c964ad3e86bcf7b4e051337f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:1e26a2db7a70671ae62e05fd08d8e9c10f5092898497c7c1e6e1d85537c83a41",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -2988,6 +4910,74 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:06fa748ede0148aaed22b70dbeea1f3d953e42f1d05fcfbd974024118f89ef60",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "eeea13b67a40f2ce2b100357b2ab4270e9f9c9b678547ba367c5665a22636b87",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:099baba9c11e5d6a3371d1f0a49a40b3d2a464f701d82b053407a97ace63959d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "eeea13b67a40f2ce2b100357b2ab4270e9f9c9b678547ba367c5665a22636b87",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -3099,6 +5089,74 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:18faee45053403386ce0bbab9b6b9dd8170a0bab9bae356fed5e7cec0ec3d91e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "files.read"
+          ],
+          "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:5c6eb22a29a03e4381ef91a909142a17cc20d9914c5352cf2558bf9a0877b737",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "files.read"
+          ],
+          "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -3196,6 +5254,72 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:9f7ce070394a49204cc855566de62e941f60fed809a981b420d4042e4f8b58e8",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "messages.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "2f2571b131d12254e925984e930b3d213449c97dca00441ba3e19740c4ecba64",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:756e5dbabe9ff85b142a330580a4601cae63a3a360c77e0363007d99978fdbb4",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "messages.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "2f2571b131d12254e925984e930b3d213449c97dca00441ba3e19740c4ecba64",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -3305,6 +5429,72 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:accfa68dcf4e723f517b9e846ba09c050477313931ea5bb41a88937fa2748758",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "secrets.use"
+          ],
+          "permissionsSha256": "005c99f31b11079aa2473b798500946111be44ebdc2bc5d4237d49678e7b8e6b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:7cbdb386745c6a0244ef31c39de04b0d0c34106cf72243bab0314ebf699b299d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "secrets.use"
+          ],
+          "permissionsSha256": "005c99f31b11079aa2473b798500946111be44ebdc2bc5d4237d49678e7b8e6b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -3400,6 +5590,78 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3280db936e3764c61c465eeaef67ed2a5f5fb19f3fc527a20f9dcc29e933cea3",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "7e16134798c8308444685b9e12dfe0cdc31fe7549deafaa29eb8bd4e9b3c035c",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f4411b28c0524c1615b34af6bf10a8af803c072ccec26a706dd8a0178797dc73",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "7e16134798c8308444685b9e12dfe0cdc31fe7549deafaa29eb8bd4e9b3c035c",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -3515,6 +5777,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:382d7eb5b516c052a0b13e86010b22d58c889ac2871ea476bd50ff4eaa63635c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "messages.read"
+          ],
+          "permissionsSha256": "f567826f79cc9bdbfedb1590cba5aabe48e79b3cfaceef23d2b1677a0f435c6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:1a4a7bab55d07a1747a96c41c6e114756d599b34f2f935ec4d68a7422bfde57b",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "messages.read"
+          ],
+          "permissionsSha256": "f567826f79cc9bdbfedb1590cba5aabe48e79b3cfaceef23d2b1677a0f435c6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -3615,6 +5941,68 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:e7a6d6cfcefcd56c12d9cc934b96b1517073807f78772c74d8c8ecb70ed811ba",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3edd0744daf07a285e9b5a2eca84719dc009b8dcd7d0c4b408d190d8ef331561",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -3705,6 +6093,74 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:dd7ae9c396d408481ea235d6f2ae3626600e33472469dfa33b3886a4f19eda5a",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "network.connect",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "36275e80686d4b785123ebe4930ab8d7080fced8f82097cf20438d4583824701",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:b424cb3cf38d03525e8211dd686c6f24339fee04ce3271adbcdb301806a3ac36",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "network.connect",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "36275e80686d4b785123ebe4930ab8d7080fced8f82097cf20438d4583824701",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -3816,6 +6272,72 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:420e7d5950a45b41b6d4164942ef18d0f6068d16c5c112676f5382d7c3ca7197",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "69475f7d0cc0dc9e5d39590e1dbc9c944542b255388a573a91be029f74b19bc2",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:2670f650f1453488b2d0cc9d5b5206a1633cc4928d24d1510a51aefdb93bc41c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "69475f7d0cc0dc9e5d39590e1dbc9c944542b255388a573a91be029f74b19bc2",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -3917,6 +6439,68 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:8fc71ec35341794db9be5c85252bc9fe426a1e9c8bf6113aa472f611c1bdcafe",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:350b43530d3185aaa80a4c94d9e96fda1dbe45cfa51822b621a16c47069fb834",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -4008,6 +6592,78 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:4887bf40e372f975d2e414b16b3d405e2d2af58de5722051402a4bde84b4f675",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "documents.write",
+            "messages.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c48fdb4cde65abad3c2c58caabb163e4854a4952802b900d2dbdc2c090588ea0",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:7bf8aed404ba3167fb1605a7ec92f00ff2ab03dbac9499824a47848519d383c5",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "documents.write",
+            "messages.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c48fdb4cde65abad3c2c58caabb163e4854a4952802b900d2dbdc2c090588ea0",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -4123,6 +6779,72 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:5e216a3c022973fa14cbd793d89c555c4dc22834a21330be5831509c06dcafee",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:ad0ccce83fd01adad11b110b19a329ceff0d806e9763ce30891d3cb5cd18a1e8",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -4225,6 +6947,74 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:1b16a3c53c47542daf6b37cf5eb01ef16e84583d7cbb142edf25535b217e7675",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "afd15279e3ecf0c5c79779419698027a5362b4bd3ef899ddc7c1cac33f4bd302",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:234dcab34a3aae82e347236893adf8650f8bad063ae295f46c82a61d78e48824",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "afd15279e3ecf0c5c79779419698027a5362b4bd3ef899ddc7c1cac33f4bd302",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -4316,6 +7106,72 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:ae73006a7e3d934ae39f8e8ee54efc7c470c639c413cec1c8ca504bd745b7f6b",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:763d4593ce15d49677028ef48116c7d671ccc5339ac077b0f469bad8e7fef235",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -4425,6 +7281,72 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:d7775d9a4898d5c847586c536a26b2fd2f79f55348e7fe5af7f4b8591ace5683",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:7d8c486af294696c9763fc1bfcdc6f695394a71207b6040e22e684cbf02470ce",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -4520,6 +7442,74 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:7142a0a7aa89a46eebd5db4c5503dc8f8d2c1f76e9432649a7edb319f4b8cb84",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "tasks.read",
+            "tasks.write"
+          ],
+          "permissionsSha256": "1b545410737ed0e817fa57ffbd4f61a5946b19b64bea63e91756747b92a1df0d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:a58ee163d678500f638e450d2ebd2aba13a9c59cacf0818808f9e9ace1b384ab",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "tasks.read",
+            "tasks.write"
+          ],
+          "permissionsSha256": "1b545410737ed0e817fa57ffbd4f61a5946b19b64bea63e91756747b92a1df0d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -4625,6 +7615,68 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:dae3109e2200f896dbc0d8e893aee545da42a0f4137724da7d64ff1bae69c84c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read"
+          ],
+          "permissionsSha256": "95fb9d8575ccef112fbf46e0b046cbd311a70ddf0b931445c779a2690bb6bd1c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:cb96f098204d635477f470ec6f40bce66b7eb36a9c4e9f5d9f587d505293e620",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read"
+          ],
+          "permissionsSha256": "95fb9d8575ccef112fbf46e0b046cbd311a70ddf0b931445c779a2690bb6bd1c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -4716,6 +7768,74 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:2538594ce0eb6e4a919a298841d807b8339ef7439161f22462bee3f50f60068f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "files.read",
+            "network.connect",
+            "profile.read"
+          ],
+          "permissionsSha256": "6a59782e78497f8bc32e93d264bb52244102a28d0efc681d9b97caef42491660",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:7abab8b59eace8a16e93b62474c832a06bca0fb9fe36d918f627dc1110defd8a",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "files.read",
+            "network.connect",
+            "profile.read"
+          ],
+          "permissionsSha256": "6a59782e78497f8bc32e93d264bb52244102a28d0efc681d9b97caef42491660",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -4827,6 +7947,70 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:7fc07f390838465298b36719a8c56fe182e91df1f1547cb8143389347ddd4131",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "a432f7fa18610486582d807063b073cbf923c91ec6baadc30d6d5fba8a08fc1e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:63459a01a42f54bfd80e4cbda4763635a6a95a44f9491f6c736a08a848a11079",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "a432f7fa18610486582d807063b073cbf923c91ec6baadc30d6d5fba8a08fc1e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -4919,6 +8103,70 @@
         "name": "Rox"
       },
       "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3d0ac54dcbacbae5f1c429e65f4b4d3bd2e73720199e5c6ef42f0ed5f1d01450",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:6a3f48f6be7ddf015840ca0372554b750e28bc0d4c5392ad304d47386f839adb",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
         {
           "compatibility": {
             "rox": {
@@ -5026,6 +8274,72 @@
               "min": "2026.4.28.0"
             },
             "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:9fa1130793fc1ccd25a00904d965063f31af2928cdf13c2b8fa37bcaa25366b2",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "721acabc2c345a0accb7e88d09024f8810ed3a8a6bc3e541c14e4bb7074bb30c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.3"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:477bd9aa0caefe672e4cebad972f8c8b95386657e504f7eb6965148c796d72b7",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-16T00:50:29Z",
+            "evidenceSha256": "87904c91ce9f1e979befabbf50da7a58c3a06e3634d5dfc0c8f80fd150165bf5"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "721acabc2c345a0accb7e88d09024f8810ed3a8a6bc3e541c14e4bb7074bb30c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-16T00:50:29Z",
+          "state": "published",
+          "version": "0.1.2"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
               "below": "0.2.0",
               "min": "0.1.0"
             }
@@ -5096,8 +8410,8 @@
       }
     }
   ],
-  "previousSha256": null,
+  "previousSha256": "5e6350114fba2849f6196e99259acb6017f8eb27dcc3d9cbef3f09b9df1aea53",
   "schemaVersion": 1,
-  "sequence": 1,
+  "sequence": 2,
   "trustDomain": "test"
 }

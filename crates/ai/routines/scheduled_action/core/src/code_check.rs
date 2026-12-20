@@ -2,8 +2,8 @@
 //! before a routine is saved, and the saved task records the version they
 //! checked against.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use routine_program::{CODE_STEPS, RoutineProgram, STEP_CONTEXT};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -311,13 +311,18 @@ fn bounded_step(step: StepProblems) -> StepProblems {
 /// Whether two stored tasks configure the same routine; the SDK they were
 /// checked against is bookkeeping, not configuration.
 pub fn same_task(left: &Value, right: &Value) -> bool {
-    let without_sdk = |task: &Value| match task {
+    without_sdk(left) == without_sdk(right)
+}
+
+/// `task` as its owner configured it: without the SDK its code was last
+/// checked against, which a release changes when the code checks unchanged.
+pub fn without_sdk(task: &Value) -> Value {
+    match task {
         Value::Object(fields) => {
             let mut fields = fields.clone();
             fields.remove("sdk");
             Value::Object(fields)
         }
         other => other.clone(),
-    };
-    without_sdk(left) == without_sdk(right)
+    }
 }

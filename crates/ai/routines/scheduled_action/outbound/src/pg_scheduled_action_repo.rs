@@ -7,9 +7,9 @@ use entity_registry_db_utils::{
     InsertOutcome, NewEntityRecord, OwnedEntityRegistrar, RegisteredEntityType, WriteOutcome,
     delete_entity,
 };
+use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::{Uuid, generate_uuid_v7};
-use model_owner::Owner;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use std::collections::HashMap;

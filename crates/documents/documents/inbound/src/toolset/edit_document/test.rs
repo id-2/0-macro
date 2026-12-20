@@ -19,9 +19,9 @@ use documents_core::response::{
 };
 use entity_kind::Entity;
 use lexical_client::LexicalClient;
+use model_owner::{CreationPrincipal, Owner};
 use rox_sync_service_jwt::DocumentPermissionToken;
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId, user_id::RoxUserIdStr};
-use model_owner::{CreationPrincipal, Owner};
 use shared_types::{document::DocumentBasic, sync_service::SyncServiceVersionID};
 use sync_service_client::SyncServiceClient;
 use uuid::Uuid;

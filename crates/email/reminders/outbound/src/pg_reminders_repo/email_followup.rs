@@ -1,9 +1,9 @@
 use super::PgRemindersRepo;
-use rox_user_id::user_id::RoxUserIdStr;
 use reminders_core::{
     email_followup::{EmailFollowupCommand, EmailFollowupRepo, FollowupRecord, FollowupState},
     models::ReminderError,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Postgres, Transaction, types::Json};
 use std::time::Duration;
 use uuid::Uuid;

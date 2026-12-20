@@ -6,8 +6,8 @@
 
 use std::pin::Pin;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::models::MessageParent;
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument;
 
 use super::error::AgentSessionError;

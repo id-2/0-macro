@@ -1,7 +1,7 @@
 //! Persistence and delivery boundaries. Transactions carry no SQL types inward.
 use super::models::*;
-use rox_user_id::user_id::RoxUserIdStr;
 use permissions_types::{share_permission::access_level::AccessLevel, sharing::SharingFacts};
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// One serialized entity workflow. Dropping it without commit rolls back.

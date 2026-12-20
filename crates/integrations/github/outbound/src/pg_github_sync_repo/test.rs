@@ -4,8 +4,7 @@ use uuid::Uuid;
 
 use crate::pg_github_sync_repo::PgGithubSyncRepo;
 use github_core::models::{
-    GithubAppInstallationSource, GithubKey, RoxTaskId, ResolvedTeamTaskReference,
-    TeamTaskReference,
+    GithubAppInstallationSource, GithubKey, ResolvedTeamTaskReference, RoxTaskId, TeamTaskReference,
 };
 use github_core::ports::GithubSyncRepo;
 

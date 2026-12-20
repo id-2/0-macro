@@ -19,11 +19,11 @@ use entity_access_core::models::{
     OwnerAccessLevel, ViewAccessLevel,
 };
 use entity_access_core::ports::{EntityAccessService, EntityAudienceLookup};
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::{CreationPrincipal, Owner};
 use permissions_types::share_permission::SharePermissionV2;
 use permissions_types::share_permission::team_share::{AuthorizedTeamShareCommand, TeamShareFacts};
 use properties_types::service::property_change_source::PropertyChangeSource;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::document::{ContentType, DocumentBasic, DocumentMetadata, FileType};
 
 use super::content::DocumentContent;

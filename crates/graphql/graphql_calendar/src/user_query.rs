@@ -1,6 +1,6 @@
 use async_graphql::{Context, Object};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     calendar_events_core::models::CalendarOccurrenceCursor,
     calendar_events_core::service::CalendarValidationError,

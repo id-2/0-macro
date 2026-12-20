@@ -17,11 +17,11 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer};
-use rox_event_broker_core::{RoxEventCollection, RoxEventConsumerService};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::{BorrowedMessage, Message as _};
 use rootcause::prelude::{Report, ResultExt as _};
+use rox_event_broker_core::{RoxEventCollection, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use tracing::Instrument as _;
 
 use activity_core::{

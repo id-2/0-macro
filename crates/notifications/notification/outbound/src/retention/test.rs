@@ -1,7 +1,7 @@
 use super::*;
 use chrono::TimeDelta;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use notification_core::models::NotificationState;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::postgres::PgListener;
 use std::collections::HashSet;
 use uuid::Uuid;

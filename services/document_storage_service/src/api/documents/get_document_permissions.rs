@@ -12,8 +12,7 @@ use shared_types::response::GenericErrorResponse;
 use shared_types::version::ApiVersionEnum;
 use sqlx::PgPool;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(serde::Deserialize)]

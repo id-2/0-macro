@@ -34,10 +34,7 @@ pub struct RoxUser {
 }
 
 /// Gets the macro user
-pub async fn get_rox_user(
-    db: &sqlx::Pool<sqlx::Postgres>,
-    id: &str,
-) -> anyhow::Result<RoxUser> {
+pub async fn get_rox_user(db: &sqlx::Pool<sqlx::Postgres>, id: &str) -> anyhow::Result<RoxUser> {
     let id = rox_uuid::string_to_uuid(id)?;
 
     let result = sqlx::query_as!(

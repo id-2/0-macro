@@ -22,8 +22,7 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 use {
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 use {
     saved_views_core::Cursor, saved_views_core::Error, saved_views_core::SavedViewApi,

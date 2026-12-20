@@ -1,9 +1,9 @@
 use async_graphql::{EmptyMutation, EmptySubscription, Object, Schema};
 use chrono::Utc;
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::TaskAssignedMetadata;
 use notification_core::models::UserNotificationRow;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::json;
 
 use super::GraphqlNotification;

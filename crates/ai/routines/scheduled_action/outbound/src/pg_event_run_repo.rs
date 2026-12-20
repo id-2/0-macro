@@ -5,9 +5,9 @@
 
 use chrono::{DateTime, Utc};
 use entity_kind::EntityAppearance;
-use rox_uuid::{Uuid, generate_uuid_v7};
 use model_owner::Owner;
 use rootcause::{Report, bail};
+use rox_uuid::{Uuid, generate_uuid_v7};
 use serde_json::{Value, json};
 use sqlx::types::Json;
 use sqlx::{PgPool, Postgres, Transaction};

@@ -39,11 +39,11 @@ use attention_feed_core::models::{
 };
 use chrono::{DateTime, Days, Utc};
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{
     AgentSessionNotificationRef, CalendarEventReminderMetadata, CrmDiscussionReason,
     GithubPrCheckRunState, InitiativeDiscussionReason, NotifEvent,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::models::{
@@ -413,11 +413,7 @@ fn subject(notification: &FeedNotification, viewer: &RoxUserIdStr<'static>) -> O
 /// The notifications a done of one shown notification acknowledges: it, and
 /// the hidden ones it speaks for. Other hidden notifications, the row's noise,
 /// stay with the row until its last shown notification is done.
-pub fn speaks_for(
-    row: &InboxRow,
-    notification: Uuid,
-    viewer: &RoxUserIdStr<'static>,
-) -> Vec<Uuid> {
+pub fn speaks_for(row: &InboxRow, notification: Uuid, viewer: &RoxUserIdStr<'static>) -> Vec<Uuid> {
     let Some(shown) = row
         .notifications
         .iter()

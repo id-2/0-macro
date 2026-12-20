@@ -71,3 +71,19 @@ pub struct SkillDocumentMetadata {
     /// Whether the document has been deleted.
     pub deleted: bool,
 }
+
+/// A skill an enabled extension package gives the agent: static markdown from
+/// its signed release, never text its code computes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionSkill {
+    /// Derived by the extension platform from the package and contribution ids.
+    pub id: uuid::Uuid,
+    /// The skill name from the manifest.
+    pub name: String,
+    /// The package that gives it, shown beside the name.
+    pub package_id: String,
+    /// When to use the skill.
+    pub description: String,
+    /// The complete instructions.
+    pub markdown: String,
+}

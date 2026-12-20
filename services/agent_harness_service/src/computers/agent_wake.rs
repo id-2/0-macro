@@ -37,8 +37,7 @@ use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument as _;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
 };
 

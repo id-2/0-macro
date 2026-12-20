@@ -263,12 +263,7 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
             .resolve_is_agent(incoming.email, incoming.requested_agent)
             .await?;
         let adopted = port
-            .rekey_unconfirmed_signup(
-                &existing.rox_user_id,
-                incoming,
-                &profile.user_id,
-                is_agent,
-            )
+            .rekey_unconfirmed_signup(&existing.rox_user_id, incoming, &profile.user_id, is_agent)
             .await?;
 
         if !adopted {
@@ -308,8 +303,7 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
         profile_count = existing.profile_count,
         "cleaning up orphaned RoxDB account whose FusionAuth user no longer exists"
     );
-    port.cleanup_orphaned_account(&existing.rox_user_id)
-        .await?;
+    port.cleanup_orphaned_account(&existing.rox_user_id).await?;
     span.record("outcome", "cleaned_up_orphaned_account");
 
     Ok(ExistingAccountResolution::ProceedToCreate {

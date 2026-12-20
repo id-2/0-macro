@@ -71,12 +71,18 @@ struct SigningKeyFile {
 impl CatalogSigningKey {
     /// A fresh key in domain `test`, for one build or one test run.
     pub fn generate_test() -> Self {
+        Self::generate(TrustDomain::Test)
+    }
+
+    /// A fresh key in `trust_domain`. A `production` or `staging` key is created once with
+    /// `cargo x extensions keygen`; its file goes to the secret store, never the repository.
+    pub fn generate(trust_domain: TrustDomain) -> Self {
         let mut seed = [0u8; 32];
         rand::rng().fill_bytes(&mut seed);
 
         Self {
             key: SigningKey::from_bytes(&seed),
-            trust_domain: TrustDomain::Test,
+            trust_domain,
         }
     }
 
@@ -115,7 +121,7 @@ impl CatalogSigningKey {
         };
         let bytes = to_canonical_json(&file)?;
 
-        std::fs::write(path, bytes)
+        write_private(path, &bytes)
             .map_err(|err| CatalogError::Internal(format!("{}: {err}", path.display())))
     }
 
@@ -175,6 +181,20 @@ impl CatalogSigningKey {
             }],
         }
     }
+}
+
+// Writes the key file readable by its owner only.
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    options.open(path)?.write_all(bytes)
 }
 
 /// Refuses a key path inside the repository, so a key is never written or read where `git add`

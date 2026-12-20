@@ -3,8 +3,8 @@
 use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 pub use model_notifications::TeamMemberJoinMethod;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::model::TeamError;

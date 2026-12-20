@@ -90,10 +90,7 @@ fn dms_and_support_channels_pair_nobody_through_the_channel_pass() {
 
     assert_eq!(directory.interaction_writes(None).flatten().count(), 0);
     assert_eq!(
-        directory.relation(
-            &mid("macro|new@example.com"),
-            &mid("macro|support@rox.one")
-        ),
+        directory.relation(&mid("macro|new@example.com"), &mid("macro|support@rox.one")),
         ChannelRelation {
             support_channel: true,
             ..ChannelRelation::default()

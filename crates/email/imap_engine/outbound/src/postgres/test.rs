@@ -745,8 +745,13 @@ async fn large_mailbox_point_reads_and_writes_preserve_unloaded_rows(pool: PgPoo
 async fn sync_loads_draft_metadata_and_retires_only_the_confirmed_frozen_submission(pool: PgPool) {
     schema(&pool).await;
     let link = Uuid::now_v7();
-    sqlx::query!("INSERT INTO email_links (id,rox_id,provider) VALUES ($1,'macro|owner@example.net','IMAP')",link)
-        .execute(&pool).await.unwrap();
+    sqlx::query!(
+        "INSERT INTO email_links (id,rox_id,provider) VALUES ($1,'macro|owner@example.net','IMAP')",
+        link
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     let health = serde_json::to_value(AccountState::default()).unwrap();
     sqlx::query!(
         r#"

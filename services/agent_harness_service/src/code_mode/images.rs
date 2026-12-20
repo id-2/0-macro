@@ -46,11 +46,7 @@ impl ModelImages for StaticFileModelImages {
 
 /// A file shows the model only when the account the execution acted as owns
 /// it and says it is a PNG.
-fn owned_png(
-    file_owner: &str,
-    content_type: &str,
-    owner: &RoxUserIdStr<'_>,
-) -> anyhow::Result<()> {
+fn owned_png(file_owner: &str, content_type: &str, owner: &RoxUserIdStr<'_>) -> anyhow::Result<()> {
     anyhow::ensure!(
         file_owner == owner.as_ref(),
         "the file belongs to someone else"

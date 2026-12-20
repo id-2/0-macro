@@ -66,7 +66,7 @@ function NoTeamState(props: { onOpenTeamSettings: () => void }) {
       {/* Its own boundary: loading the dialog never swaps the panel for the
           skeleton. */}
       <Show when={creatingTeam()}>
-        <Suspense>
+        <Suspense fallback={null}>
           <CreateTeamDialog open onClose={() => setCreatingTeam(false)} />
         </Suspense>
       </Show>

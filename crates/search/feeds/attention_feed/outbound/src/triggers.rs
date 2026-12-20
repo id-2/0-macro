@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::NotifEvent;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_realtime_core::{models::Patch, ports::SoupRealtimeSubscriptionService};
 use tokio::sync::mpsc;
 use {

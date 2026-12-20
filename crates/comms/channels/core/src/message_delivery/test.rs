@@ -6,8 +6,8 @@ use crate::{
     ports::MockChannelRepo,
 };
 use chrono::Utc;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::models::{MessageAttachment, SimpleMention};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::time::Duration;
 use std::{
     collections::HashSet,

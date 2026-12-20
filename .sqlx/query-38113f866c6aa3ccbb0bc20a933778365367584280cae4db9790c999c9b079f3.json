@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT user_id FROM extension_leases\n                   WHERE machine_id = $1 AND resource_key = $2 AND state NOT IN ('released', 'expired', 'failed')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "38113f866c6aa3ccbb0bc20a933778365367584280cae4db9790c999c9b079f3"
+}

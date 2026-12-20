@@ -72,7 +72,6 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
-        rox_config::ConfigLoader::load::<Config>()
-            .context("failed to load convert service config")
+        rox_config::ConfigLoader::load::<Config>().context("failed to load convert service config")
     }
 }

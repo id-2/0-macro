@@ -1,10 +1,10 @@
 use crate::api::search::simple::SearchError;
 use indexmap::IndexMap;
-use rox_user_id::user_id::RoxUserIdStr;
 use name_search::highlight_name;
 use opensearch_client::search::model::SearchGotoContent;
 use opensearch_types::SearchEntityType;
 use properties_types::{EntityReference, EntityType};
+use rox_user_id::user_id::RoxUserIdStr;
 use search_service_core::adapters::SearchAdapters;
 use search_types::SearchHighlight;
 use search_types::document::{

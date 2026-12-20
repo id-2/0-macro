@@ -21,8 +21,7 @@ use uuid::Uuid;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Scheduling service and authentication state.
@@ -514,11 +513,7 @@ pub async fn host_slots<R: Repository, C: Calendars, D: Directory, A: RoxAuthori
     Ok(Json(SlotsResponse {
         slots: s
             .service
-            .host_replacement_slots(
-                user.authorization.user.rox_user_id.as_ref(),
-                id,
-                query.date,
-            )
+            .host_replacement_slots(user.authorization.user.rox_user_id.as_ref(), id, query.date)
             .await?,
     }))
 }

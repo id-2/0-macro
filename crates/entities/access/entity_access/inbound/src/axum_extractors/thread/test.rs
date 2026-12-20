@@ -7,14 +7,13 @@ use axum::{
     http::{Request, StatusCode, header},
     routing::get,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tower::ServiceExt;
 use {
     rox_authorization_core::models::BotActingUserClaims,
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
     rox_authorization_core::models::InternalIdentityClaims,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::ports::RoxAuthorizationService,
@@ -69,10 +68,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

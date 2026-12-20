@@ -5,8 +5,8 @@ use axum::{Json, extract::State};
 use documents_core::adapters::DocumentAdapters;
 use entity_access_core::ports::EntityAccessService;
 use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
-use rox_authorization_core::ports::RoxAuthorizationService;
 use permissions_types::share_permission::access_level::{EditAccessLevel, ViewAccessLevel};
+use rox_authorization_core::ports::RoxAuthorizationService;
 
 use super::DocumentRouterState;
 use documents_core::models::{DocumentError, SetSkillDescriptionRequest, SkillDescriptionBody};

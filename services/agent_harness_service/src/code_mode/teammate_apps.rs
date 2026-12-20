@@ -80,10 +80,7 @@ where
     Egress: AccountMcpExchange + 'static,
     S: McpConnectionsService,
 {
-    async fn apps(
-        &self,
-        user: &RoxUserIdStr<'static>,
-    ) -> Result<Vec<ConnectedApp>, CodeModeError> {
+    async fn apps(&self, user: &RoxUserIdStr<'static>) -> Result<Vec<ConnectedApp>, CodeModeError> {
         let connections = self.connections.connections(user).await.map_err(|error| {
             tracing::error!(?error, "could not read an account's connections");
             CodeModeError::Unavailable

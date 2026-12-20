@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT profile_id, plan_digest, plan FROM extension_operations WHERE operation_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "profile_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "plan_digest",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "plan",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "334d378ebb812d78b1afb8659d46be0524193f18d76e0d2b52c24c0f222d865d"
+}

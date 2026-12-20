@@ -11,10 +11,10 @@ use entity_kind::Entity;
 use entity_registry_core::NonUserOwners;
 use http_body_util::BodyExt;
 use lexical_client::{LexicalClient, parse_markdown::EmbeddingMarkdown};
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId, user_id::RoxUserIdStr};
 use model_owner::{CreationPrincipal, Owner};
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId, user_id::RoxUserIdStr};
 use serde_json::{Value, json};
 use shared_types::{
     document::{DocumentBasic, DocumentMetadata, FileType, response::DocumentResponseMetadata},
@@ -39,8 +39,7 @@ use {
 };
 use {
     rox_authorization_core::models::BotActingUserClaims,
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
     rox_authorization_core::models::InternalIdentityClaims,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::models::RoxUserAuthentication,
@@ -1035,10 +1034,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

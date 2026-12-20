@@ -6,10 +6,10 @@
 
 use std::time::Duration;
 
-use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
-use rox_env_var::env_vars;
 use reqwest::Method;
 use reqwest::header::{HeaderMap, HeaderValue};
+use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
+use rox_env_var::env_vars;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use service_urls::AgentHarnessServiceUrl;

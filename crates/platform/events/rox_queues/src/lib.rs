@@ -15,9 +15,9 @@
 use std::{borrow::Cow, fmt, ops::Deref};
 
 #[doc(hidden)]
-pub use rox_env;
-#[doc(hidden)]
 pub use paste;
+#[doc(hidden)]
+pub use rox_env;
 #[doc(hidden)]
 pub use serde;
 

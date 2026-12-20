@@ -4,9 +4,9 @@
 use std::net::SocketAddr;
 
 use clap::Parser;
+use model_emulator::{ModelEmulator, StartError};
 use rox_entrypoint::RoxEntrypoint;
 use rox_env::Environment;
-use model_emulator::{ModelEmulator, StartError};
 
 /// A scripted stand-in for the Gemini GenerateContent API the assistant's
 /// model router calls. It runs no model.

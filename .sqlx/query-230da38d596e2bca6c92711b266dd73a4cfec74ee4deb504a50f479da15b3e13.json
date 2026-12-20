@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE extension_shared_data SET value = '\"v2\"' WHERE key = 'k'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "230da38d596e2bca6c92711b266dd73a4cfec74ee4deb504a50f479da15b3e13"
+}

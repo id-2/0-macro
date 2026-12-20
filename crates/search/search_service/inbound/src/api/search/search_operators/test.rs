@@ -15,8 +15,8 @@ use super::{
 };
 use crate::api::search::simple::SearchError;
 use crate::api::search::terms::{as_searched, split_operator_terms};
-use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use rootcause::Report;
+use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_service_core::email_search::TagOption;
 use search_service_core::operator_names::{
     InboxAddress, NamedIds, OperatorNameSource, OperatorNamesService, OwnOrganizers, TypedNames,
@@ -937,10 +937,7 @@ impl OperatorNameSource for FixedNames {
         Ok(self.inboxes.clone())
     }
 
-    async fn own_organizers(
-        &self,
-        _: &RoxUserId<Lowercase<'_>>,
-    ) -> Result<OwnOrganizers, Report> {
+    async fn own_organizers(&self, _: &RoxUserId<Lowercase<'_>>) -> Result<OwnOrganizers, Report> {
         Ok(OwnOrganizers::default())
     }
 

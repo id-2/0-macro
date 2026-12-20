@@ -7,9 +7,9 @@ use axum::http::{Request, StatusCode, header};
 use entity_access_core::models::TeamRole;
 use entity_registry_core::NonUserOwners;
 use http_body_util::BodyExt;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::chat::ChatBasic;
 use shared_types::response::StringIDResponse;
 use shared_types::user::UserContext;
@@ -18,8 +18,7 @@ use tower::util::ServiceExt;
 use uuid::Uuid;
 use {
     rox_authorization_core::models::BotActingUserClaims,
-    rox_authorization_core::models::BotAuthentication,
-    rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
     rox_authorization_core::models::InternalIdentityClaims,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::models::RoxUserAuthentication,

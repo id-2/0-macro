@@ -1,8 +1,8 @@
 //! Domain models for channel bot triggers.
 
 use bot_id::BotId;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::events::MessagePostedMetadata;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// The kind of event that triggered a bot.

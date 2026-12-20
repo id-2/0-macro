@@ -9,11 +9,11 @@ use github_pr_notification_types::{
     GithubPrEventAction, GithubPrEventStatus, GithubPrNotificationCommon, GithubPrStatusChanged,
 };
 use github_pull_requests_core::ports::GithubPullRequestService;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::{
     models::{Notification, SendNotificationRequestBuilder},
     service::NotificationIngress,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::{
     models::{

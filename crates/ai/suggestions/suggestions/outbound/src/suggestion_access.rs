@@ -37,11 +37,7 @@ pub struct EntitySuggestionAccess<S> {
 impl<S: EntityAccessService> SuggestionAccess for EntitySuggestionAccess<S> {
     type Err = ItemAccessError;
 
-    async fn can_view(
-        &self,
-        user: &RoxUserIdStr<'_>,
-        target: &Target,
-    ) -> Result<bool, Self::Err> {
+    async fn can_view(&self, user: &RoxUserIdStr<'_>, target: &Target) -> Result<bool, Self::Err> {
         match self
             .access
             .get_access_level(Some(user), &target.entity_id, target.entity_type)

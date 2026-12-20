@@ -12,8 +12,7 @@ use axum::{
 use model_owner::CreationPrincipal;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
     rox_authorization_inbound::RoxAuthorizationState,
 };

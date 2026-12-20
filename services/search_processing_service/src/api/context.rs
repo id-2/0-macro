@@ -16,10 +16,8 @@ use crate::domain::jobs::BackfillJobs;
 use crate::outbound::backfill_control::DynamoBackfillControl;
 
 pub(crate) type AuthorizationService = RoxAuthorizationServiceImpl<NoopMacroAuthJwtValidator>;
-pub(crate) type SpsEventBroker = RoxEventBrokerService<
-    KafkaEventPublisher,
-    rox_event_broker_outbound::spawner::TrackedSpawner,
->;
+pub(crate) type SpsEventBroker =
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::TrackedSpawner>;
 
 #[derive(Clone, FromRef)]
 pub(crate) struct ApiContext {

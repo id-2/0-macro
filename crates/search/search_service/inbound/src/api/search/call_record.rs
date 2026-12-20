@@ -1,8 +1,8 @@
 use indexmap::IndexMap;
 use item_filters::CallStatus;
-use rox_user_id::user_id::RoxUserIdStr;
 use opensearch_client::search::model::{SearchGotoContent, SearchHit};
 use properties_types::{EntityReference, EntityType};
+use rox_user_id::user_id::RoxUserIdStr;
 use search_service_core::adapters::SearchAdapters;
 use search_types::call_record::{
     CallRecordMetadata, CallRecordSearchResponseItem, CallRecordSearchResponseItemWithMetadata,

@@ -1,6 +1,6 @@
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::email_notification_digest::ports::UserExistenceChecker;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// Prompts the user to decide whether a given user exists.
 pub struct InteractiveUserExistenceChecker;

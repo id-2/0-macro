@@ -144,12 +144,10 @@ async fn shared_for_provider(
 /// participant: `leaving` connected it last, `remaining` connected it earlier.
 async fn held_by_a_delegate(db: &PgPool) -> (PgMailboxSync, Uuid, Uuid) {
     let fixture = shared(db).await;
-    sqlx::query!(
-        "DELETE FROM promoted_shared_mailboxes WHERE rox_id = 'macro|shared@example.com'"
-    )
-    .execute(db)
-    .await
-    .unwrap();
+    sqlx::query!("DELETE FROM promoted_shared_mailboxes WHERE rox_id = 'macro|shared@example.com'")
+        .execute(db)
+        .await
+        .unwrap();
     fixture
 }
 

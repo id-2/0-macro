@@ -25,11 +25,11 @@ fn notification_state_query_parameters_are_exact_and_support_unions() {
 use entity_kind::Entity;
 use hmac::{Hmac, Mac};
 use http_body_util::BodyExt;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use pagination_types::{CreatedAt, Paginated, Query};
 use reqwest::StatusCode;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::de::DeserializeOwned;
 use sha2::Sha256;
 use tower::util::ServiceExt;
@@ -83,10 +83,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

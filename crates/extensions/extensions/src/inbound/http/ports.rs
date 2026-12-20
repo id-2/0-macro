@@ -201,6 +201,16 @@ pub trait ExtensionLifecycle: Send + Sync {
         profile: Uuid,
         package: Option<String>,
     ) -> Result<Vec<InstallHealth>, PortError>;
+    /// The caller's safe mode record.
+    async fn safe_mode(&self, caller: &Caller) -> Result<SafeModeState, PortError>;
+    /// Enter safe mode as a person. Idempotent; a repeat merges suspects and keeps the first reason.
+    async fn enter_safe_mode(
+        &self,
+        caller: &Caller,
+        request: SafeModeEnter,
+    ) -> Result<SafeModeState, PortError>;
+    /// Leave safe mode. The router calls it only for a person's session, after the consent dialog.
+    async fn exit_safe_mode(&self, caller: &Caller) -> Result<SafeModeState, PortError>;
 }
 
 /// Authority service (role P4): team roles, grants, revocation and the audit journal.

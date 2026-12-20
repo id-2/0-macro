@@ -31,6 +31,7 @@
 | `macro-call` | `apps/marketing/*`, `services/*` | имена CSS-классов макета звонка и ключ события в образце обработчика записи |
 | `MACRO_SHEET`, `macro-assets`, `macro-at`, `macro-await`, `macro-bundle`, `macro-cef`, `macro-dmg`, `macro-edit`, `macro-editing`, `macro-enabled`, `macro-ios`, `macro-prox`, `macro-shell`, `macro-site`, `macro-static`, `macro-tauri`, `macro-toast`, `macro-video`, `macro_quote` | `apps/*` | имена CSS-классов, префиксы кэша в service worker, ключи SEO-миграции, ветка и инструмент сборки внешнего форка Tauri, переменные сборки и термины про макросы таблиц |
 | `macro_rules`, `MACRO_RULES` | `apps/web/*`, `crates/*`, `rules/*`, `services/*`, `tooling/*`, `vendor/*` | служебное слово Rust для объявления макроса и его упоминания в правилах ast-grep; не имя продукта |
+| `macro_invocation` | `rules/*` | имя узла грамматики tree-sitter-rust, на который ссылаются правила ast-grep; не имя продукта |
 | `macro_export` | `apps/web/*`, `crates/*`, `services/*`, `tooling/*`, `vendor/*` | атрибут Rust, открывающий макрос наружу; не имя продукта |
 | `macro_use` | `crates/*`, `vendor/*` | стандартный атрибут Rust `#[macro_use]` для области видимости макросов; не имя продукта |
 | `macro_db`, `macro_event`, `macro_user` | `tooling/scripts/crate_moves/*` | исторические TOML-манифесты и скрипт разделения крейтов upstream |
@@ -62,6 +63,7 @@
 | `macro-dev` | `infra/openbao/*`, `infra/stacks/*` | имена путей и профилей разработки в OpenBao и в стеке |
 | `macro-alert`, `macro-alerts`, `macro_alerts`, `macro-cache`, `macro-channel`, `macro-ci`, `macro-observability`, `macro-postgres`, `macro-run`, `macro-web`, `macro-2731` | `infra/stacks/*` | имена стеков, контейнеров, дашбордов и правил тревог стендов наблюдения |
 | `macro-boxes` | `nix/hosts/*` | имена правил сетевого экрана для машин MicroVM |
+| `macro_invocation` | `rules/ast-grep/*` | узел грамматики Rust в tree-sitter: вызов макроса языка, к продукту не относится |
 | `macro-chromium`, `macro-display`, `macro-openbox` | `nix/macro-box/*` | имена служб и файлов графической среды MicroVM |
 | `macro-swagger2openapi` | `nix/swagger2openapi/*` | имя пакета в файле блокировки зависимостей |
 | `macro-my` | `packages/sdk-mcp/*` | имя инструмента `macro-my_principal_id` в снимке описания инструментов |

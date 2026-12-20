@@ -183,9 +183,7 @@ impl<Service, Auth> Clone for AgentModelsRouterState<Service, Auth> {
     }
 }
 
-impl<Service, Auth> FromRef<AgentModelsRouterState<Service, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<Service, Auth> FromRef<AgentModelsRouterState<Service, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &AgentModelsRouterState<Service, Auth>) -> Self {
         state.authorization.clone()
     }

@@ -4,11 +4,11 @@
 mod test;
 
 use chrono::{DateTime, Utc};
+use model_owner::Owner;
 use rox_event_broker_core::access::EventAccess;
 use rox_event_broker_core::{Event, RoxEvent, TopicEvent};
 use rox_event_topics::RoxProjectsTopic;
 use rox_user_id::user_id::RoxUserIdStr;
-use model_owner::Owner;
 use serde::{Deserialize, Serialize};
 
 /// Metadata for [`ProjectTopicEvent::Created`].

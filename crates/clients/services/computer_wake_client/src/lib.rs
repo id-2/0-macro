@@ -8,9 +8,9 @@ mod test;
 
 use std::time::Duration;
 
+use reqwest::header::{HeaderMap, HeaderValue};
 use rox_auth::credential::INTERNAL_API_KEY_HEADER;
 use rox_user_id::user_id::RoxUserIdStr;
-use reqwest::header::{HeaderMap, HeaderValue};
 use serde::{Deserialize, Serialize};
 use service_urls::AgentHarnessServiceUrl;
 use url::Url;

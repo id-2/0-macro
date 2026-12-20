@@ -6,13 +6,13 @@ use chrono::{Duration, Utc};
 use email_thread_id::EmailThreadId;
 use http_body_util::BodyExt;
 use item_filters::EntityFilters;
-use rox_user_id::{email::EmailStr, user_id::RoxUserIdStr};
 use model_user::UserContext;
 use pagination_types::{
     CursorVal, CursorWithValAndFilter, Frecency, FrecencyValue, Identify, PaginateOn, Query,
     SimpleSortMethod, SortOn, TypeEraseCursor,
 };
 use rootcause::Report;
+use rox_user_id::{email::EmailStr, user_id::RoxUserIdStr};
 use serde::Serialize;
 use serde_json::json;
 use std::sync::Arc;
@@ -512,9 +512,7 @@ impl entity_access_core::ports::EntityAccessService for MockEntityAccess {
 
     async fn get_access_level(
         &self,
-        _user_id: Option<
-            &rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>,
-        >,
+        _user_id: Option<&rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>>,
         _entity_id: &str,
         _entity_type: entity_access_core::models::EntityType,
     ) -> Result<
@@ -526,9 +524,7 @@ impl entity_access_core::ports::EntityAccessService for MockEntityAccess {
 
     async fn check_access(
         &self,
-        _user_id: Option<
-            &rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>,
-        >,
+        _user_id: Option<&rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>>,
         _entity_id: &str,
         _entity_type: entity_access_core::models::EntityType,
         _required_level: entity_access_core::models::AccessLevel,
@@ -549,9 +545,7 @@ impl entity_access_core::ports::EntityAccessService for MockEntityAccess {
 
     async fn get_entity_permission(
         &self,
-        _user_id: Option<
-            &rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>,
-        >,
+        _user_id: Option<&rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>>,
         _entity_id: &str,
         _entity_type: entity_access_core::models::EntityType,
         _user_org_id: Option<i64>,
@@ -562,9 +556,7 @@ impl entity_access_core::ports::EntityAccessService for MockEntityAccess {
 
     async fn get_crm_entity_permission_with_team(
         &self,
-        _user_id: Option<
-            &rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>,
-        >,
+        _user_id: Option<&rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'_>>>,
         _entity_id: &str,
         _entity_type: entity_access_core::models::EntityType,
     ) -> Result<
@@ -632,10 +624,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

@@ -4,9 +4,9 @@
 //! changed. Running it again changes nothing.
 
 use anyhow::Context as _;
+use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 use sqlx::PgPool;
 
 use crate::pg_cell_store::PgCellStore;

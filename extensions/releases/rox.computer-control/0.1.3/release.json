@@ -1,0 +1,72 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "4c57f2b41ab632aa92569d142766abccfdc057026f92e8c55e2c0a27f8bbbe2e",
+    "size": 8064,
+    "unpackedSize": 24839
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:6c785bfadd0e035f17ffa49ee316e136ce4ddc723074ce45342ecd33ad5b54b0",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extComputerControl.ts",
+      "sha256": "004587264eaabb2ea17ff6e690f4c3193f9f81adbcf73f492780f8a63d3ee9b6",
+      "size": 2359
+    },
+    {
+      "path": "locale/ru/ext-computer-control.json",
+      "sha256": "d2e6404bec898e73e7479de8085416719b2621bcd399af8725dde271e2883469",
+      "size": 3559
+    },
+    {
+      "path": "web/computer-control.test.tsx",
+      "sha256": "423c35ae55f0a55d462af65b6b64100cf889048de7bc991037f34800309b467e",
+      "size": 5147
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "8bdd5264f99dae6c9269383f27cd9957ed54e75146965909ca39ebb93dd2a028",
+      "size": 2020
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "f878e8577df8558704a7af37ae90dcc789d6e8852e78eee5c559a6473874e098",
+      "size": 2884
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "7ce526ce1bc74939861fb0dd24d175a833d0a97d29894b05c4b921a0448b9e23",
+      "size": 4970
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "3cbdcd7bce03cf1f356809f33d9087f1999119371d2e3bf93854d2a9981d0e76",
+      "size": 3900
+    }
+  ],
+  "id": "rox.computer-control",
+  "permissions": [
+    "computer.control",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "8e91d5a2aa3eee508dd038587b7e559127d2bc01cd14e865f2872b93b102a633",
+  "platforms": [
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

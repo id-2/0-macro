@@ -27,10 +27,7 @@ impl AgentDmAuthorizer for Eligibility {
 struct Repo(Arc<AtomicUsize>);
 
 impl AgentDmRepo for Repo {
-    async fn for_user(
-        &self,
-        _: RoxUserIdStr<'static>,
-    ) -> Result<Vec<AgentDm>, ChannelMutationErr> {
+    async fn for_user(&self, _: RoxUserIdStr<'static>) -> Result<Vec<AgentDm>, ChannelMutationErr> {
         unreachable!("creation does not enumerate conversations")
     }
     async fn ensure(
@@ -98,9 +95,7 @@ async fn revoked_persona_access_cannot_restore_or_create_membership() {
         .unwrap();
     eligibility.0.store(false, Ordering::SeqCst);
     assert!(matches!(
-        service
-            .get_or_create(user(), bot_id::ROX_NEW_BOT_ID)
-            .await,
+        service.get_or_create(user(), bot_id::ROX_NEW_BOT_ID).await,
         Err(ChannelMutationErr::Forbidden(_))
     ));
     assert_eq!(repo.0.load(Ordering::SeqCst), 1);

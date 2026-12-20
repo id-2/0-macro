@@ -1,11 +1,19 @@
 import { err, ok } from 'neverthrow';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createExtensionsClient, type ExtensionRequest } from './client';
 import {
   fetchEffectiveSet,
   joinEffectiveSet,
+  mapEffectiveSetDto,
+  refetchAtExpiry,
   selectedPersonalProfile,
+  temporaryEnablesOf,
 } from './effective-set';
+import {
+  EXTENSIONS_EFFECTIVE_CHANNEL,
+  invalidateExtensionState,
+  subscribeExtensionsEffectiveBroadcast,
+} from './queries';
 import type { InstallHealthDto, PermissionDto, ProfileDto } from './types';
 
 function profile(
@@ -167,6 +175,7 @@ describe('fetchEffectiveSet', () => {
             installId: 'i-wp',
             profileId: 'p-me',
             grantedCapabilities: ['sessions.read'],
+            enabledParts: ['reports', 'board'],
           },
           {
             id: 'rox.team-tasks',
@@ -176,10 +185,12 @@ describe('fetchEffectiveSet', () => {
             grantedCapabilities: ['tasks.read', 'tasks.write'],
           },
         ],
+        slotHolders: { 'task-card': 'rox.team-tasks/card' },
       });
     });
     const set = await fetchEffectiveSet(client, 'u1');
     expect(sent.map((r) => r.path)).toEqual(['/effective']);
+    expect(set.slotHolders).toEqual({ 'task-card': 'rox.team-tasks/card' });
     expect(set.identity).toEqual({
       userId: 'u1',
       teamId: 'team-1',
@@ -189,6 +200,8 @@ describe('fetchEffectiveSet', () => {
       'rox.team-tasks',
       'rox.work-progress',
     ]);
+    expect(set.packages[0]?.enabledParts).toBeUndefined();
+    expect(set.packages[1]?.enabledParts).toEqual(['board', 'reports']);
   });
 
   it('falls back to profiles + diagnostics + permissions on 404', async () => {
@@ -236,5 +249,81 @@ describe('fetchEffectiveSet', () => {
       status: 503,
     });
     expect(sent.map((r) => r.path)).toEqual(['/effective']);
+  });
+});
+
+describe('temporary enables in the effective set', () => {
+  const dto = {
+    identity: { userId: 'u1', teamId: null, profileId: 'p1' },
+    packages: [
+      {
+        id: 'rox.a',
+        version: '1.0.0',
+        installId: 'i-a',
+        profileId: 'p1',
+        grantedCapabilities: [],
+        expiresAt: '2026-12-16T10:15:00Z',
+        enabledByAgent: true,
+      },
+      {
+        id: 'rox.b',
+        version: '1.0.0',
+        installId: 'i-b',
+        profileId: 'p1',
+        grantedCapabilities: [],
+      },
+    ],
+  };
+
+  it('keeps the end of each temporary enable next to the set', () => {
+    const set = mapEffectiveSetDto('u1', dto);
+    const temporary = temporaryEnablesOf(set);
+    expect(temporary.get('rox.a')).toEqual({
+      expiresAt: new Date('2026-12-16T10:15:00Z'),
+      byAgent: true,
+    });
+    expect(temporary.has('rox.b')).toBe(false);
+  });
+
+  it('reads the set again one second after the first enable runs out', () => {
+    const set = mapEffectiveSetDto('u1', dto);
+    const now = new Date('2026-12-16T10:00:00Z').getTime();
+    expect(refetchAtExpiry(set, now)).toBe(15 * 60 * 1000 + 1000);
+    expect(refetchAtExpiry(set, now + 60 * 60 * 1000)).toBe(1000);
+    const plain = mapEffectiveSetDto('u1', {
+      ...dto,
+      packages: [dto.packages[1]],
+    });
+    expect(refetchAtExpiry(plain, now)).toBe(false);
+  });
+});
+
+describe('cross-tab BroadcastChannel synchronization', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('broadcasts invalidation on rox:extensions-effective and stops delivering after dispose', async () => {
+    expect(EXTENSIONS_EFFECTIVE_CHANNEL).toBe('rox:extensions-effective');
+    const received = vi.fn();
+    const dispose = subscribeExtensionsEffectiveBroadcast(received);
+
+    await invalidateExtensionState();
+    await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(1));
+
+    // Local non-broadcast invalidation (used on incoming BroadcastChannel events) does not echo.
+    await invalidateExtensionState({ broadcast: false });
+    expect(received).toHaveBeenCalledTimes(1);
+
+    dispose();
+    await invalidateExtensionState();
+    expect(received).toHaveBeenCalledTimes(1);
+  });
+
+  it('degrades safely when BroadcastChannel is undefined', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const dispose = subscribeExtensionsEffectiveBroadcast(() => {});
+    await expect(invalidateExtensionState()).resolves.toBeDefined();
+    expect(() => dispose()).not.toThrow();
   });
 });

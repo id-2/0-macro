@@ -531,9 +531,9 @@ async fn a_full_cap_counts_every_provider_and_says_when_a_place_frees(db: PgPool
     .await
     .unwrap_err();
     match refused {
-        rox_db_client::in_progress_user_link::BeginInboxLinkError::TooManyPending {
-            retry_at,
-        } => assert_eq!(retry_at, oldest.and_utc() + Duration::hours(24)),
+        rox_db_client::in_progress_user_link::BeginInboxLinkError::TooManyPending { retry_at } => {
+            assert_eq!(retry_at, oldest.and_utc() + Duration::hours(24))
+        }
         other => panic!("expected the cap, got {other:?}"),
     }
 }

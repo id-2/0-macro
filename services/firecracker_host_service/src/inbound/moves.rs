@@ -46,8 +46,7 @@ where
         )
         .route("/v1/moves/{computer_id}/adopt", post(adopt::<Operations>))
         .layer(
-            rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_secs(5))
-                .into_inner(),
+            rox_tower_layers::RoxRequestIdAndTracingLayer::new(Duration::from_secs(5)).into_inner(),
         )
         .with_state(service)
 }

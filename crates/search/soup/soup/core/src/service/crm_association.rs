@@ -40,8 +40,8 @@ use item_filters::ast::{
     database_row::DatabaseRowLiteral, document::DocumentLiteral, initiative::InitiativeLiteral,
     project::ProjectLiteral,
 };
-use rox_user_id::email::EmailStr;
 use properties_types::EntityType as PropertyEntityType;
+use rox_user_id::email::EmailStr;
 use std::collections::BTreeSet;
 
 #[cfg(test)]

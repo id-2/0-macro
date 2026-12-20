@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE extension_profiles\n            SET revision = revision + 1, updated_at = now()\n            WHERE id = $1 AND revision = $2 AND deleted_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f932817a772556214e5d7177d707fa806f5c1917d2f8d5f43c39cbf1a4e8110c"
+}

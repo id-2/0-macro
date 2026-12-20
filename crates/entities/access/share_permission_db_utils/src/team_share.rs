@@ -12,8 +12,6 @@ use entity_access_db_utils::team_share::{
     delete_direct, direct_level, replace_project_contributions, upsert_direct,
 };
 use entity_kind::{Entity, EntityType};
-use rox_user_id::cowlike::CowLike;
-use rox_uuid::Uuid;
 use model_owner::{
     Owner,
     team::{OwnerTeamFacts, owner_team},
@@ -26,6 +24,8 @@ use permissions_types::share_permission::{
     },
 };
 use rootcause::prelude::*;
+use rox_user_id::cowlike::CowLike;
+use rox_uuid::Uuid;
 use sqlx::{PgConnection, Postgres, Transaction};
 
 #[cfg(test)]

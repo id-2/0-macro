@@ -10,8 +10,8 @@ use axum::{
     extract::{Path, State},
 };
 use crm_core::{model::CompanyDomainHolder, service::CrmService};
-use rox_authorization_core::ports::RoxAuthorizationService;
 use model_error_response::ErrorResponse;
+use rox_authorization_core::ports::RoxAuthorizationService;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;

@@ -8,10 +8,7 @@ pub trait Repository: Send + Sync {
     /// Item futures that fit alongside the batch's independently held lease connection.
     fn import_capacity(&self) -> std::num::NonZeroUsize;
     /// Current authoritative account classification; missing accounts are not humans.
-    async fn is_human(
-        &self,
-        user: &rox_user_id::user_id::RoxUserIdStr<'_>,
-    ) -> Result<bool, Error>;
+    async fn is_human(&self, user: &rox_user_id::user_id::RoxUserIdStr<'_>) -> Result<bool, Error>;
     /// Current owner/admin role in this team; this fact never implies human admission.
     async fn is_team_admin(
         &self,

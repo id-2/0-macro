@@ -10,9 +10,9 @@
 //! longer runs (`connect`, the original Macro Connect) stay in the table
 //! until replaced; their grants are not revoked.
 
+use rootcause::Report;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use sqlx::PgPool;
 
 #[cfg(test)]

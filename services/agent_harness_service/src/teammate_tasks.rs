@@ -11,15 +11,13 @@
 use document_sub_type::DocumentSubType;
 use documents_core::events::{DocumentMacroEvent, DocumentTopicEvent};
 use kafka_util::{GroupName, InitialOffset, KafkaEventConsumer, consumer_span, record_span_error};
-use rox_event_broker_core::{
-    RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService,
-};
-use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use properties_core::events::{PropertyMacroEvent, PropertyTopicEvent};
 use properties_types::EntityType;
 use properties_types::service::property_value::PropertyValue;
 use rdkafka::consumer::CommitMode;
 use rdkafka::message::BorrowedMessage;
+use rox_event_broker_core::{RoxEvent as _, RoxEventCollection as _, RoxEventConsumerService};
+use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use system_properties_core::model::SystemPropertyKey;
 use team_agents_core::tasks_changed::{
     TaskChange, TaskTeammates, TasksAudience, TasksChangedPushes,

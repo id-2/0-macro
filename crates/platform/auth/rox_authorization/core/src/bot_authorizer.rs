@@ -3,15 +3,15 @@
 #[cfg(test)]
 mod test;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::{
     models::{
         BotActingUserClaims, BotAuthentication, BotAuthorizationOwner, BotScope,
-        BotTokenAuthorization, CredentialOrigin, RoxAuthorizationError, RoxUserAuthentication,
-        ResolvedBotActingUser,
+        BotTokenAuthorization, CredentialOrigin, ResolvedBotActingUser, RoxAuthorizationError,
+        RoxUserAuthentication,
     },
     ports::{BotAuthorizationRepo, BotAuthorizer},
 };
@@ -39,9 +39,7 @@ where
         claims: &BotActingUserClaims,
     ) -> Result<ResolvedBotActingUser, Report<RoxAuthorizationError>> {
         if claims.user_id.is_none() && claims.fusion_user_id.is_none() {
-            return Err(Report::new(
-                RoxAuthorizationError::ActingUserNotAuthorized,
-            ));
+            return Err(Report::new(RoxAuthorizationError::ActingUserNotAuthorized));
         }
 
         let claimed_rox_user_id = claims
@@ -52,9 +50,7 @@ where
             .map_err(|_| Report::new(RoxAuthorizationError::ActingUserNotAuthorized))?;
 
         if token.owner == BotAuthorizationOwner::System {
-            return Err(Report::new(
-                RoxAuthorizationError::ActingUserNotAuthorized,
-            ));
+            return Err(Report::new(RoxAuthorizationError::ActingUserNotAuthorized));
         }
 
         let acting_user = self
@@ -76,15 +72,11 @@ where
             .is_none_or(|claimed| Some(claimed) == acting_user.organization_id);
 
         if !rox_user_id_matches || !fusion_user_id_matches || !organization_id_matches {
-            return Err(Report::new(
-                RoxAuthorizationError::ActingUserNotAuthorized,
-            ));
+            return Err(Report::new(RoxAuthorizationError::ActingUserNotAuthorized));
         }
 
         let authorized = match &token.owner {
-            BotAuthorizationOwner::User { user_id } => {
-                user_id == acting_user.rox_user_id.as_ref()
-            }
+            BotAuthorizationOwner::User { user_id } => user_id == acting_user.rox_user_id.as_ref(),
             BotAuthorizationOwner::Team { team_id } => self
                 .repo
                 .user_has_team(&acting_user.fusion_user_id, *team_id)
@@ -94,9 +86,7 @@ where
         };
 
         if !authorized {
-            return Err(Report::new(
-                RoxAuthorizationError::ActingUserNotAuthorized,
-            ));
+            return Err(Report::new(RoxAuthorizationError::ActingUserNotAuthorized));
         }
 
         Ok(acting_user)

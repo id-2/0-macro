@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { useMessageActionDrawer } from '@channel/Mobile/message-action-drawer-context';
 import { touchHandler } from '@core/directive/touchHandler';
 import type { MessageActions, MessageData } from '@core/messages/types';
@@ -7,7 +8,7 @@ import type { MessageParent } from '@service-storage/messages';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import type { MessageEditor } from '../Channel/create-message-editor';
 import { MessageEditorContent } from '../Channel/InlineMessageEditor';
-import { useMessage } from './context';
+import { useMessage, useMessageActions } from './context';
 import type { ChannelMessageListMeta } from './list-meta';
 import { Message } from './Message';
 import { MaybeSwipeToReplyRow } from './SwipeToReplyRow';
@@ -83,11 +84,15 @@ function MessageContentSlot(props: {
 
 function MessageFooter(props: { messageEditor?: MessageEditor }) {
   const message = useMessage();
+  const actions = useMessageActions();
 
   return (
     <Show when={!isEditingMessage(props.messageEditor, message().id)}>
       <Message.Attachments />
       <Message.Reactions />
+      <Show when={actions?.extensionPlace}>
+        {(place) => <AdditiveSlot slot="chat-message-meta" props={place()} />}
+      </Show>
     </Show>
   );
 }

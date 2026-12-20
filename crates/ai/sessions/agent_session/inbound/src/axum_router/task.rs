@@ -14,8 +14,7 @@ use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use {
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::ActingUser,
+    rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
@@ -81,10 +80,7 @@ pub struct LinkedTaskResponse {
 /// Link a session the caller owns to a task they can view, replacing any earlier link. The
 /// session's pull request, now or later, is linked to the task.
 #[tracing::instrument(skip_all, err(Debug))]
-pub async fn link_agent_session_task<
-    Access: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn link_agent_session_task<Access: EntityAccessService, Auth: RoxAuthorizationService>(
     State(state): State<AgentSessionRouterState<Arc<dyn SessionTasks>, Access, Auth>>,
     caller: RoxAuthorizationExtractor<Auth, ActingUser>,
     Path(session_id): Path<Uuid>,

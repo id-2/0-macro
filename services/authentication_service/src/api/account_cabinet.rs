@@ -49,6 +49,7 @@ use crate::{
         inference_keys::{AccountIdResolver, PgAccountIdResolver},
     },
     service::{
+        account_state::{self, AccountState},
         activation::record_team_created_outbox_in_tx,
         inference_keys::validate_app_header_not_inference_key,
         owner_change::ChangeError,
@@ -510,6 +511,7 @@ pub struct OverviewSnapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub public_bio: Option<String>,
     pub show_rox_email: bool,
+    pub account_state: AccountState,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -785,7 +787,8 @@ where
         Err(err) => return err.into_response(),
     };
 
-    match load_overview_snapshot(&state.db, &caller).await {
+    let flags = state.effective_flags();
+    match load_overview_snapshot(&state.db, &caller, flags).await {
         Ok(snapshot) => json_no_store(StatusCode::OK, snapshot),
         Err(err) => err.into_response(),
     }
@@ -852,7 +855,8 @@ where
         }
     }
 
-    match load_overview_snapshot(&state.db, &caller).await {
+    let flags = state.effective_flags();
+    match load_overview_snapshot(&state.db, &caller, flags).await {
         Ok(snapshot) => {
             let mut resp = json_no_store(StatusCode::OK, snapshot);
             if dry_run {
@@ -1033,21 +1037,25 @@ async fn load_account_provisioning_ops(
 async fn load_overview_snapshot(
     db: &PgPool,
     caller: &AuthenticatedAccount,
+    flags: RoxAccountFlags,
 ) -> Result<OverviewSnapshot, CabinetError> {
-    let account_row = sqlx::query!(
-        r#"SELECT a.status, e.plan_tier AS "plan_tier!", e.source AS "source!",
-                  e.expires_at AS "expires_at?", e.subscription_tier AS "subscription_tier!"
-           FROM accounts a JOIN LATERAL owner_effective_entitlement(a.id, now()) e ON true
-           WHERE a.id = $1"#,
-        caller.account_id,
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|err| CabinetError::internal("failed to load account", err))?
-    .ok_or_else(|| CabinetError::not_found("account_not_found", "account not found"))?;
+    let account_state = account_state::read_account_state(db, caller.account_id, flags)
+        .await
+        .map_err(|err| CabinetError::internal("failed to load account state", err))?
+        .ok_or_else(|| CabinetError::not_found("account_not_found", "account not found"))?;
 
-    let account_status = account_row.status;
-    let plan_tier = account_row.plan_tier;
+    let account_status = account_state.stage.as_str().to_owned();
+    let entitlement = account_state.entitlement.as_ref();
+    let plan_tier = entitlement
+        .map(|value| value.plan_tier.clone())
+        .unwrap_or_else(|| account_state.plan_tier.clone());
+    let plan_source = entitlement
+        .map(|value| value.source.clone())
+        .unwrap_or_else(|| "account".to_owned());
+    let plan_expires_at = entitlement.and_then(|value| value.expires_at);
+    let subscription_tier = entitlement
+        .map(|value| value.subscription_tier.clone())
+        .unwrap_or_else(|| plan_tier.clone());
 
     let handle = load_account_handle(db, caller.account_id).await?;
     let rox_email = if handle.is_empty() {
@@ -1154,9 +1162,9 @@ async fn load_overview_snapshot(
     Ok(OverviewSnapshot {
         account_id: caller.account_id.to_string(),
         plan_tier,
-        plan_source: account_row.source,
-        plan_expires_at: account_row.expires_at,
-        subscription_tier: account_row.subscription_tier,
+        plan_source,
+        plan_expires_at,
+        subscription_tier,
         display_name,
         handle,
         rox_email,
@@ -1170,6 +1178,7 @@ async fn load_overview_snapshot(
         needs_setup,
         public_bio,
         show_rox_email,
+        account_state,
     })
 }
 
@@ -2698,10 +2707,10 @@ async fn load_storage_snapshot(
             r#"SELECT plan_tier AS "plan_tier!" FROM owner_effective_entitlement($1, now())"#,
             caller.account_id,
         )
-            .fetch_optional(db)
-            .await
-            .map_err(|err| CabinetError::internal("failed to read plan_tier", err))?
-            .is_some_and(|tier| tier == "rox_pilot"),
+        .fetch_optional(db)
+        .await
+        .map_err(|err| CabinetError::internal("failed to read plan_tier", err))?
+        .is_some_and(|tier| tier == "rox_pilot"),
     };
 
     let has_physical_pool =
@@ -3453,7 +3462,10 @@ where
             .execute(&mut *tx)
             .await
             {
-                if err.as_database_error().is_some_and(|db| db.is_unique_violation()) {
+                if err
+                    .as_database_error()
+                    .is_some_and(|db| db.is_unique_violation())
+                {
                     return CabinetError::conflict(
                         "applicant_already_in_team",
                         "applicant already belongs to another team",
@@ -3774,13 +3786,13 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
+    use rootcause::Report;
     use rox_authorization_core::models::{
         AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
-    use shared_types::user::UserContext;
-    use rootcause::Report;
     use serde_json::{Value, json};
+    use shared_types::user::UserContext;
     use tower::ServiceExt;
 
     use crate::service::inference_keys::InferenceKeyError;
@@ -3808,10 +3820,7 @@ mod tests {
     }
 
     impl RoxAuthorizationService for TestAuthService {
-        async fn authorize(
-            &self,
-            jwt: &str,
-        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -4452,11 +4461,54 @@ mod tests {
         .await
         .unwrap();
         tx.commit().await.unwrap();
-        let snapshot = load_overview_snapshot(&pool, &caller).await.unwrap();
+        let snapshot = load_overview_snapshot(&pool, &caller, RoxAccountFlags::all_enabled())
+            .await
+            .unwrap();
         assert_eq!(snapshot.plan_tier, "premium");
         assert_eq!(snapshot.plan_source, "manual");
         assert_eq!(snapshot.subscription_tier, "rox_pilot");
         assert!(snapshot.plan_expires_at.is_some());
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn overview_exposes_account_state_with_unknown_resources(pool: PgPool) {
+        let alice = AccountFixture::seed(&pool, "state").await;
+        let mut tx = pool.begin().await.unwrap();
+        account_state::ensure_contract_in_tx(
+            &mut *tx,
+            alice.account_id,
+            account_state::AccountKind::Human,
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+
+        let caller = AuthenticatedAccount {
+            account_id: alice.account_id,
+            user_id: alice.user_id,
+            email: alice.email,
+        };
+        let snapshot = load_overview_snapshot(&pool, &caller, RoxAccountFlags::all_enabled())
+            .await
+            .unwrap();
+        assert_eq!(snapshot.account_state.account_id, alice.account_id);
+        assert!(snapshot.account_state.contract_version >= 1);
+        let mailbox = snapshot
+            .account_state
+            .resources
+            .iter()
+            .find(|resource| resource.resource_kind == "mailbox")
+            .expect("mailbox desired resource");
+        assert_eq!(mailbox.state, account_state::ResourceState::Unknown);
+        assert!(mailbox.reason.is_some());
+        let quota = snapshot
+            .account_state
+            .resources
+            .iter()
+            .find(|resource| resource.resource_kind == "quota")
+            .expect("quota desired resource");
+        assert_eq!(quota.state, account_state::ResourceState::Unknown);
+        assert!(!snapshot.account_state.all_required_ready);
     }
 
     #[tokio::test]
@@ -4842,7 +4894,11 @@ mod tests {
                     "SELECT EXISTS (SELECT FROM pg_stat_activity
                      WHERE datname=current_database() AND wait_event_type='Lock'
                        AND query LIKE '/* cabinet application review */%')",
-                ).fetch_one(&pool).await.unwrap() {
+                )
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+                {
                     break;
                 }
                 tokio::task::yield_now().await;

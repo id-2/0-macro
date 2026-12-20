@@ -3,8 +3,8 @@ pub mod credential;
 pub mod error;
 pub mod headers;
 mod internal_api_key;
-pub mod rox_api_token;
 pub mod middleware;
+pub mod rox_api_token;
 
 pub use constant::SessionCookieScope;
 pub use internal_api_key::InternalApiKey;

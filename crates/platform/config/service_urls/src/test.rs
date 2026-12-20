@@ -599,10 +599,7 @@ fn exported_service_urls_match_local_values() {
 fn exported_service_urls_match_dev_values() {
     let service_urls = ServiceUrls::default_for_environment(rox_env::Environment::Develop);
 
-    assert_eq!(
-        service_urls.app_service_url.as_ref(),
-        "https://dev.rox.one"
-    );
+    assert_eq!(service_urls.app_service_url.as_ref(), "https://dev.rox.one");
     assert_eq!(
         service_urls.auth_service_url.as_ref(),
         "https://dev-gateway.rox.one/auth",

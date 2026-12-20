@@ -22,10 +22,10 @@ mod imap;
 mod inbox;
 mod infra;
 mod lambda;
-mod rox_services;
 mod process;
 mod provider_catalog;
 mod recording_proxy;
+mod rox_services;
 mod stack;
 mod stack_server;
 mod tls;
@@ -44,13 +44,13 @@ pub use gmail_emulator;
 pub use host::raise_open_file_limit;
 pub use imap::ImapLab;
 pub use inbox::{Inbox, Mail, MailAttachment, Provider, ProviderMessage};
-pub use rox_services::{GatewayMessage, HeldRequest, ServiceRequest};
 /// The Outlook emulator's own API, for what the inbox methods do not cover.
 pub use outlook_emulator;
 /// The Redis client [`Stack::redis`] answers with.
 pub use redis;
 /// The error type every harness method returns.
 pub use rootcause::Report;
+pub use rox_services::{GatewayMessage, HeldRequest, ServiceRequest};
 pub use stack::{CalendarSignal, Stack, StackOptions};
 pub use stack_server::serve_stacks;
 pub use user::User;

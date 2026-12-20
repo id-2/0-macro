@@ -8,8 +8,8 @@
 mod test;
 
 use entity_access_core::models::{AdminTeamRole, EntityAccessReceipt};
-use rox_user_id::{email::ReadEmailParts, user_id::RoxUserIdStr};
 use rootcause::{Report, prelude::*};
+use rox_user_id::{email::ReadEmailParts, user_id::RoxUserIdStr};
 
 use super::join_announcement::{AnnounceJoin, AnnounceReport, JoinAnnouncementService};
 

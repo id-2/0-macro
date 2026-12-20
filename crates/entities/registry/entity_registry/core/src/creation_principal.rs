@@ -9,8 +9,8 @@ mod test;
 use std::str::ParseBoolError;
 
 use bot_id::NonSystemBotId;
-use rox_authorization_core::models::{BotAuthentication, BotScope, RoxAuthorization};
 use model_owner::CreationPrincipal;
+use rox_authorization_core::models::{BotAuthentication, BotScope, RoxAuthorization};
 
 /// Whether a creation may be owned by something other than a user.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

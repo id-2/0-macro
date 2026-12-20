@@ -54,9 +54,8 @@ impl AgentVaultService {
                 asked.extend(addressed_to.iter().cloned());
             }
             let present = self.channels.participants(body.channel, &asked).await?;
-            let is_present = |user: &RoxUserIdStr<'_>| {
-                present.iter().any(|seen| seen.as_ref() == user.as_ref())
-            };
+            let is_present =
+                |user: &RoxUserIdStr<'_>| present.iter().any(|seen| seen.as_ref() == user.as_ref());
             // A channel the agent is not in does not exist for it.
             if !is_present(&agent.agent_user_id) {
                 tracing::Span::current().record("outcome", "not_in_channel");

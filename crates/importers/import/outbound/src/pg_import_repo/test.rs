@@ -502,9 +502,7 @@ async fn ledger_actor(pool: &PgPool, label: &str) -> RoxUserIdStr<'static> {
     .execute(pool)
     .await
     .unwrap();
-    RoxUserIdStr::parse_from_str(&user_id)
-        .unwrap()
-        .into_owned()
+    RoxUserIdStr::parse_from_str(&user_id).unwrap().into_owned()
 }
 
 async fn ledger_team(pool: &PgPool, owner: &RoxUserIdStr<'static>) -> Uuid {

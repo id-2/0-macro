@@ -1,8 +1,8 @@
 use crate::models::page::{ContactCursor, ContactPageSize};
 use crate::ports::{ContactListReader, ContactsPageRepository, UserPictureNotifier};
+use rootcause::{Report, report};
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::{Report, report};
 use std::collections::HashSet;
 use tracing::Instrument as _;
 

@@ -6,8 +6,7 @@ use shared_types::document_storage_service_internal::{
     ValidateItemIDsRequest, ValidateItemIDsResponse,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Validates the user has access to the provided list of item ids

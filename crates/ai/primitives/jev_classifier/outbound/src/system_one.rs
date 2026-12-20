@@ -8,8 +8,8 @@
 
 use std::{collections::HashMap, time::Duration};
 
-use rox_env_var::maybe_env_var;
 use reqwest::{Client, StatusCode};
+use rox_env_var::maybe_env_var;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

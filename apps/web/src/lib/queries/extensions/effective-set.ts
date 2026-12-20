@@ -13,20 +13,27 @@ import type {
   EffectiveSet,
   EnabledPackage,
 } from '@app/lib/extension-host/core/types';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { useUserInfoQuery } from '@queries/auth/user-info';
 import { queryOptions, useQuery } from '@tanstack/solid-query';
+import { onCleanup } from 'solid-js';
 import {
   type ExtensionApiError,
   type ExtensionsClient,
   extensionsClient,
 } from './client';
 import { extensionKeys } from './keys';
-import { unwrap } from './queries';
+import {
+  invalidateExtensionState,
+  subscribeExtensionsEffectiveBroadcast,
+  unwrap,
+} from './queries';
 import type {
   EffectiveSetDto,
   InstallHealthDto,
   PermissionDto,
   ProfileDto,
+  SafeModeDto,
 } from './types';
 
 /** Install rows that route: installed, enabled, with an active release. */
@@ -44,6 +51,38 @@ export function selectedPersonalProfile(
   return personal.find((p) => p.selected) ?? personal.find((p) => p.isDefault);
 }
 
+/** A package an enable turned on for a time. */
+export type TemporaryEnable = { expiresAt: Date; byAgent: boolean };
+
+/** Temporary enables of each set the service returned, by package id. */
+const temporaries = new WeakMap<EffectiveSet, Map<string, TemporaryEnable>>();
+
+/** Safe mode record of each set the service returned. */
+const safeModes = new WeakMap<EffectiveSet, SafeModeDto>();
+
+/** The temporary enables of `set`, by package id; empty for a joined set. */
+export function temporaryEnablesOf(
+  set: EffectiveSet | undefined
+): ReadonlyMap<string, TemporaryEnable> {
+  return (set && temporaries.get(set)) ?? new Map();
+}
+
+/**
+ * Milliseconds until the first temporary enable of `set` runs out, so the set
+ * is read again right after; `false` when none runs out.
+ */
+export function refetchAtExpiry(
+  set: EffectiveSet | undefined,
+  now: number
+): number | false {
+  let first: number | undefined;
+  for (const { expiresAt } of temporaryEnablesOf(set).values()) {
+    const at = expiresAt.getTime();
+    if (first === undefined || at < first) first = at;
+  }
+  return first === undefined ? false : Math.max(first - now, 0) + 1000;
+}
+
 /** Maps a `GET /extensions/effective` payload into the host's `EffectiveSet`. */
 export function mapEffectiveSetDto(
   userId: string,
@@ -55,16 +94,38 @@ export function mapEffectiveSetDto(
       version: pkg.version,
       installId: pkg.installId,
       grantedCapabilities: pkg.grantedCapabilities as Capability[],
+      ...(pkg.enabledParts != null
+        ? { enabledParts: [...pkg.enabledParts].sort() }
+        : {}),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
-  return {
+  const set: EffectiveSet = {
     identity: {
       userId: dto.identity.userId || userId,
       teamId: dto.identity.teamId ?? undefined,
       profileId: dto.identity.profileId,
     },
     packages,
+    slotHolders: dto.slotHolders ?? {},
   };
+  const temporary = new Map<string, TemporaryEnable>();
+  for (const pkg of dto.packages) {
+    if (!pkg.expiresAt) continue;
+    temporary.set(pkg.id, {
+      expiresAt: new Date(pkg.expiresAt),
+      byAgent: pkg.enabledByAgent ?? false,
+    });
+  }
+  if (temporary.size > 0) temporaries.set(set, temporary);
+  if (dto.safeMode) safeModes.set(set, dto.safeMode);
+  return set;
+}
+
+/** The caller's safe mode record carried by `set`, if any. */
+export function safeModeOf(
+  set: EffectiveSet | undefined
+): SafeModeDto | undefined {
+  return set && safeModes.get(set);
 }
 
 /** True when `/effective` is absent on the server so the client should fall back. */
@@ -159,6 +220,10 @@ export function effectiveSetQueryOptions(
     queryFn: ({ signal }) => fetchEffectiveSet(client, userId, signal),
     // A failure keeps the last applied set in the host (FE-48).
     retry: 2,
+    // A temporary enable runs out on the server; read the set again then and on focus.
+    refetchInterval: (query: { state: { data?: EffectiveSet } }) =>
+      refetchAtExpiry(query.state.data, Date.now()),
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -171,6 +236,14 @@ export function useExtensionEffectiveSetQuery(
   client: ExtensionsClient = extensionsClient
 ) {
   const user = useUserInfoQuery();
+  onCleanup(
+    subscribeExtensionsEffectiveBroadcast(() => {
+      fireAndForget(
+        invalidateExtensionState({ broadcast: false }),
+        'extensions'
+      );
+    })
+  );
   return useQuery(() => {
     const userId = user.data?.id;
     return {

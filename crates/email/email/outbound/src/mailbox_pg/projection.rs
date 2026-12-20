@@ -67,8 +67,14 @@ impl MailboxProjectionRepository for PgMailboxSync {
         if !active {
             return Err(MailboxError::Stale);
         }
-        let delegates = sqlx::query_scalar!("SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1 AND child_rox_id = $2",link.id,link.rox_id.as_ref())
-            .fetch_all(&self.db).await.map_err(db_error)?;
+        let delegates = sqlx::query_scalar!(
+            "SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1 AND child_rox_id = $2",
+            link.id,
+            link.rox_id.as_ref()
+        )
+        .fetch_all(&self.db)
+        .await
+        .map_err(db_error)?;
         let mut viewers = HashSet::from([link.rox_id.clone()]);
         for delegate in delegates {
             viewers

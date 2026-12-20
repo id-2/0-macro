@@ -1,9 +1,9 @@
 //! Who an inbox is delegated to, read from `rox_user_links` (multi-inbox):
 //! each edge lets its primary read one of its child's inboxes.
 
+use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use rootcause::Report;
 use sqlx::PgPool;
 
 use scheduled_action_core::event_runs::InboxDelegates;

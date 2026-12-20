@@ -7,8 +7,8 @@ use notification_core::models::{Notification, request::NotificationCategory};
 use super::*;
 
 use entity_kind::EntityType;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use pagination_types::CreatedAt;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde::{Deserialize, Serialize};
 use sqlx::{Pool, Postgres};
 

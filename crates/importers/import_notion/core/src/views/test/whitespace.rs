@@ -1,10 +1,10 @@
 //! Filters must retain rows after the importer's text normalization.
 
 use super::*;
-use crate::rox_cells::{ColumnPlan, PeopleMap};
 use crate::model::{
     NotionDataSource, NotionId, NotionPage, NotionParent, NotionPropertyKind, NotionPropertySchema,
 };
+use crate::rox_cells::{ColumnPlan, PeopleMap};
 use databases_types::CellValue;
 use std::collections::HashMap;
 

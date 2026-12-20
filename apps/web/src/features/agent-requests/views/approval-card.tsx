@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui';
@@ -55,6 +56,14 @@ export function AgentApprovalCard(props: {
             </Button>
           </>
         }
+      />
+      {/* Beside the card: a failing package never hides Approve or Decline. */}
+      <AdditiveSlot
+        slot="approval-detail"
+        props={{
+          requestId: props.request.requestId,
+          summary: props.request.purpose,
+        }}
       />
     </div>
   );

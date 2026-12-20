@@ -2,7 +2,7 @@
 //! their own details with the MCP envelope removed.
 
 use crate::fold::{FoldMachineImpl, fold};
-use crate::harness::{self, ToolShape, rox_tools, mcp};
+use crate::harness::{self, ToolShape, mcp, rox_tools};
 use crate::model::{
     Harness, MessagePart, SubagentResult, ToolDetail, ToolName, ToolStatus, UserToolOutcome,
 };

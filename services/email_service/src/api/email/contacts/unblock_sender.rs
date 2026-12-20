@@ -7,8 +7,7 @@ use email_types::service::link::Link;
 use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Request to unblock a sender.

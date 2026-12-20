@@ -1,8 +1,8 @@
 //! Which callers get dynamic multi-term matching on document content, and how
 //! a search's terms match document content.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use opensearch_types::search::documents::{DocumentTermMatching, MIN_TERMS_FOR_DYNAMIC_MATCHING};
+use rox_user_id::user_id::RoxUserIdStr;
 use search_cursor_types::CursorTermMatching;
 
 /// Per-caller rollout of dynamic multi-term matching.

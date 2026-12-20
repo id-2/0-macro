@@ -8,8 +8,8 @@ use axum::{
 use documents_core::adapters::DocumentAdapters;
 use entity_access_core::ports::EntityAccessService;
 use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
-use rox_authorization_core::ports::RoxAuthorizationService;
 use permissions_types::share_permission::access_level::ViewAccessLevel;
+use rox_authorization_core::ports::RoxAuthorizationService;
 
 use super::{DocumentRouterState, Params};
 use document_sub_type::DocumentSubType;

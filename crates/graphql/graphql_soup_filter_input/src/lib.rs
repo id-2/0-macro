@@ -51,10 +51,10 @@ use item_filters::{
         share_source::ShareSource,
     },
 };
-use rox_user_id::{cowlike::CowLike, email::EmailStr, user_id::RoxUserIdStr};
 use model_file_type::FileType;
 use model_owner::Owner;
 use notification_state::graphql::GraphqlNotificationState;
+use rox_user_id::{cowlike::CowLike, email::EmailStr, user_id::RoxUserIdStr};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
@@ -1373,9 +1373,7 @@ impl IntoFilterExpr<CallLiteral> for GraphqlCallLiteral {
         let literal = match self {
             Self::CallId(id) => CallLiteral::CallId(parse_id(id, "callId")?),
             Self::ChannelId(id) => CallLiteral::ChannelId(parse_id(id, "channelId")?),
-            Self::Speaker(speaker) => {
-                CallLiteral::Speaker(parse_rox_user_id(speaker, "speaker")?)
-            }
+            Self::Speaker(speaker) => CallLiteral::Speaker(parse_rox_user_id(speaker, "speaker")?),
             Self::Status(status) => CallLiteral::Status(status.into_model()),
             Self::Attended(attended) => CallLiteral::Attended(attended),
         };

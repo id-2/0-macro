@@ -28,5 +28,5 @@ build-static TARGET=(arch() + "-unknown-linux-musl"):
         bash {{ SCRIPTS }}/package_agent_daemon.sh
     @# Both land at the workspace root, which is not where you ran this from.
     @cd {{ ROOT }} && echo "" \
-        && echo "binary:  $(pwd)/target/{{ TARGET }}/release/macrod" \
+        && echo "binary:  $(pwd)/target/{{ TARGET }}/release/roxd" \
         && echo "tarball: $(pwd)/artifacts/macrod-dev-local.tar.gz"

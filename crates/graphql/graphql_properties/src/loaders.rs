@@ -3,7 +3,6 @@ use std::{collections::HashMap, sync::Arc};
 use async_graphql::dataloader::{DataLoader, HashMapCache, Loader};
 use entity_access_core::ports::EntityAccessService;
 use futures::{StreamExt, stream};
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::model::TagSet;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use properties_types::service::{
@@ -12,6 +11,7 @@ use properties_types::service::{
     property_option::PropertyOption,
 };
 use rootcause::markers::{Cloneable, Dynamic};
+use rox_user_id::user_id::RoxUserIdStr;
 use tracing::Instrument;
 use uuid::Uuid;
 use {

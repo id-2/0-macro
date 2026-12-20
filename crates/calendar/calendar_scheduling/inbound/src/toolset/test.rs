@@ -101,9 +101,7 @@ async fn mutations_require_confirmation_and_execute_without_elicitation() {
         let response = tools
             .try_tool_call(
                 context,
-                RequestContext::new(
-                    serde_json::from_value(json!("macro|owner@rox.one")).unwrap(),
-                ),
+                RequestContext::new(serde_json::from_value(json!("macro|owner@rox.one")).unwrap()),
                 tool,
                 &args,
             )

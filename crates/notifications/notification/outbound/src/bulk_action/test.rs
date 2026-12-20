@@ -1,5 +1,5 @@
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use notification_state::NotificationState;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde_json::json;
 use sqlx::{Pool, Postgres};
 

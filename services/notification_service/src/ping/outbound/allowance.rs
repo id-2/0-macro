@@ -65,10 +65,7 @@ impl<Budget: RateBudgetPort + RateLimitPort> SendAllowance for HourlyAllowance<B
         }))
     }
 
-    async fn take_received(
-        &self,
-        recipient: &RoxUserIdStr<'_>,
-    ) -> Result<bool, rootcause::Report> {
+    async fn take_received(&self, recipient: &RoxUserIdStr<'_>) -> Result<bool, rootcause::Report> {
         let counted = self
             .0
             .check(

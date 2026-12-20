@@ -98,8 +98,7 @@ pub type AdmissionFuture<'a> =
 /// Never substitute the system identity for an unknown or missing caller.
 pub trait AiAdmissionService: Send + Sync + 'static {
     /// Validate new AI work. Denial and validation failure both prevent execution.
-    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature)
-    -> AdmissionFuture<'a>;
+    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a>;
 }
 
 /// Explicitly disabled admission for source-compatible constructors and tests.

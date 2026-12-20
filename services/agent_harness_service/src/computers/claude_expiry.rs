@@ -11,11 +11,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use entity_kind::EntityType;
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{AgentProvider, AgentSignInExpiryMetadata, AgentSignInExpiryStage};
 use notification_core::models::SendNotificationRequestBuilder;
 use notification_core::service::NotificationIngress;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use teams_core::team_repo::TeamRepository;
 use teams_outbound::team_repo::TeamRepositoryImpl;
 use uuid::Uuid;

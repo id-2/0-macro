@@ -1,7 +1,7 @@
 //! Ports (trait contracts) for the user language domain.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::Language;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::models::UserLanguageError;
 

@@ -45,7 +45,7 @@ otelcol.processor.filter "local_logs" {
   output { logs = [otelcol.processor.transform.log_traces.input] }
 }
 
-// A Rust service's JSON log line (macro_entrypoint) carries its span's W3C IDs
+// A Rust service's JSON log line (rox_entrypoint) carries its span's W3C IDs
 // as otel.trace_id and otel.span_id, next to Datadog's half of the trace ID.
 // ECS's FireLens parses the line, so the sidecar sends its fields as the
 // record's attributes; CloudWatch, through Firehose, sends the line itself as

@@ -1,9 +1,9 @@
 //! Database adapter for device registration operations.
 
 use super::repository::DbDeviceType;
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::models::device::DeviceType;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 
 /// Trait for device registration database operations.

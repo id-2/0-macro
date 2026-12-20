@@ -120,6 +120,99 @@ fn evaluate_sponsorship_counts_held_micro_usd_against_the_ceiling() {
     );
 }
 
+/// A routine whose code was checked against `sdk`, as the store holds it.
+fn checked_against(sdk: &str) -> ScheduledAction {
+    let mut action = action();
+    action.task["sdk"] = json!(sdk);
+    action
+}
+
+#[test]
+fn confirmed_consent_survives_an_sdk_release() {
+    let confirmed = checked_against("0.3.0+ctx.a");
+    let record = record_for(&confirmed, 1_000);
+    let owner = confirmed.owner_user().unwrap().clone();
+
+    // A release brings the same code to the next SDK: only `task.sdk` changes,
+    // as the code-upgrade bookkeeping writes it.
+    let mut released = confirmed.clone();
+    released.task["sdk"] = json!("0.4.0+ctx.b");
+
+    let grant = evaluate_sponsorship(&released, Some(&record), &payer(&owner, 0, 0), Utc::now())
+        .expect("the owner changed nothing")
+        .expect("a paid routine gets a grant");
+    assert_eq!(grant.terms_version, record.terms_version);
+}
+
+#[test]
+fn consent_confirmed_before_the_sdk_was_left_out_still_holds_until_the_next_release() {
+    let confirmed = checked_against("0.3.0+ctx.a");
+    let mut record = record_for(&confirmed, 1_000);
+    // The digest as earlier versions computed it, over the whole task.
+    record.scope_digest = legacy_scope_digest(&confirmed);
+    record.terms_digest = compute_terms_digest(
+        &record.scope_digest,
+        &record.payer_user_id,
+        None,
+        0,
+        None,
+        record.term,
+        record.ceiling_micro_usd,
+    );
+    let owner = confirmed.owner_user().unwrap().clone();
+
+    assert!(
+        evaluate_sponsorship(&confirmed, Some(&record), &payer(&owner, 0, 0), Utc::now())
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[test]
+fn consent_confirmed_before_the_sdk_was_left_out_is_lost_on_an_edit_or_the_next_release() {
+    let confirmed = checked_against("0.3.0+ctx.a");
+    let mut record = record_for(&confirmed, 1_000);
+    record.scope_digest = legacy_scope_digest(&confirmed);
+    record.terms_digest = compute_terms_digest(
+        &record.scope_digest,
+        &record.payer_user_id,
+        None,
+        0,
+        None,
+        record.term,
+        record.ceiling_micro_usd,
+    );
+    let owner = confirmed.owner_user().unwrap().clone();
+
+    let mut edited = confirmed.clone();
+    edited.task["user_prompt"] = json!("send it to everyone");
+    let mut released = confirmed.clone();
+    released.task["sdk"] = json!("0.4.0+ctx.b");
+
+    for changed in [edited, released] {
+        assert_eq!(
+            evaluate_sponsorship(&changed, Some(&record), &payer(&owner, 0, 0), Utc::now())
+                .unwrap_err(),
+            SponsorshipPauseReason::ScopeChanged
+        );
+    }
+}
+
+#[test]
+fn an_edited_routine_still_needs_new_consent() {
+    let confirmed = checked_against("0.3.0+ctx.a");
+    let record = record_for(&confirmed, 1_000);
+    let owner = confirmed.owner_user().unwrap().clone();
+
+    let mut edited = confirmed.clone();
+    edited.task["user_prompt"] = json!("send it to everyone");
+
+    assert_eq!(
+        evaluate_sponsorship(&edited, Some(&record), &payer(&owner, 0, 0), Utc::now()).unwrap_err(),
+        SponsorshipPauseReason::ScopeChanged
+    );
+}
+
 #[test]
 fn personal_payer_context_has_no_holds() {
     let owner = RoxUserIdStr::parse_from_str(USER).expect("valid user id");
@@ -134,10 +227,7 @@ fn hold_state_round_trips_database_codes() {
         SponsorshipHoldState::Released,
         SponsorshipHoldState::Forfeited,
     ] {
-        assert_eq!(
-            SponsorshipHoldState::from_db(state.as_db()),
-            Some(state)
-        );
+        assert_eq!(SponsorshipHoldState::from_db(state.as_db()), Some(state));
     }
     assert_eq!(SponsorshipHoldState::from_db("unknown"), None);
 }

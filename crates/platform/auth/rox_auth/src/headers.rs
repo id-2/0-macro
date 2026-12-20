@@ -9,7 +9,7 @@ use cookie::Cookie;
 use rox_env::Environment;
 
 use crate::constant::{
-    ROX_REFRESH_TOKEN_HEADER, ROX_HOST_ACCESS_TOKEN_COOKIE, ROX_HOST_REFRESH_TOKEN_COOKIE,
+    ROX_HOST_ACCESS_TOKEN_COOKIE, ROX_HOST_REFRESH_TOKEN_COOKIE, ROX_REFRESH_TOKEN_HEADER,
     ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope, legacy_access_token_cookie_name,
     legacy_refresh_token_cookie_name,
 };

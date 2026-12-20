@@ -12,10 +12,10 @@ use axum::{
     routing::{delete, get, patch, put},
 };
 use hmac::Hmac;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_error_response::ErrorResponse;
 use pagination_types::{CreatedAt, CursorOptionExt, CursorWithValAndFilter};
 use reqwest::StatusCode;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::Sha256;
 use std::{collections::HashSet, sync::Arc};
@@ -24,8 +24,7 @@ use uuid::Uuid;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
 use notification_core::{
@@ -576,10 +575,7 @@ pub async fn bulk_delete_notifications<S: NotificationReader, Auth: RoxAuthoriza
 ) -> Result<Json<()>, (StatusCode, Json<ErrorResponse<'static>>)> {
     service
         .inner
-        .bulk_delete_user_notifications(
-            user.authorization.user.rox_user_id,
-            &req.notification_ids,
-        )
+        .bulk_delete_user_notifications(user.authorization.user.rox_user_id, &req.notification_ids)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "failed to delete user notifications");

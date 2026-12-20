@@ -66,8 +66,7 @@ fn test_ingress_queue_message_round_trip() {
         const TYPE_NAME: &'static str = "my_notif";
     }
 
-    let recipient =
-        rox_user_id::user_id::RoxUserIdStr::try_from_email("user@example.com").unwrap();
+    let recipient = rox_user_id::user_id::RoxUserIdStr::try_from_email("user@example.com").unwrap();
 
     let request = SendNotificationRequestBuilder {
         notification_entity: EntityType::Document.with_entity_str("doc_1"),

@@ -22,8 +22,7 @@ use {
 };
 use {
     rox_authorization_core::models::CredentialAttribution,
-    rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::ActingUser,
+    rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
     rox_authorization_inbound::is_program_run,
@@ -79,9 +78,7 @@ impl<Access, Auth> FromRef<CodeExecutionRouterState<Access, Auth>> for Arc<Acces
     }
 }
 
-impl<Access, Auth> FromRef<CodeExecutionRouterState<Access, Auth>>
-    for RoxAuthorizationState<Auth>
-{
+impl<Access, Auth> FromRef<CodeExecutionRouterState<Access, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &CodeExecutionRouterState<Access, Auth>) -> Self {
         state.authorization.clone()
     }
@@ -387,10 +384,7 @@ pub async fn list_connected_app_tools<
     request_body = CallConnectedTool,
     responses((status = 200, body = ConnectedToolResult), (status = 400), (status = 403), (status = 404)))]
 /// Call one tool of a connected app as the execution's account.
-pub async fn call_connected_app_tool<
-    Access: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn call_connected_app_tool<Access: EntityAccessService, Auth: RoxAuthorizationService>(
     access: AgentSessionAccessLevelExtractor<EditAccessLevel, Access, Auth>,
     caller: RoxAuthorizationExtractor<Auth, ActingUser>,
     State(state): State<CodeExecutionRouterState<Access, Auth>>,
@@ -417,10 +411,7 @@ pub async fn call_connected_app_tool<
     request_body = connectors_inbound::toolset::DiscoveryRequest,
     responses((status = 200, body = connectors_inbound::toolset::DiscoverConnectorsResponse), (status = 400), (status = 403), (status = 404)))]
 /// Search the connectable app catalog, or inspect one app's tools and connection status.
-pub async fn discover_connected_apps<
-    Access: EntityAccessService,
-    Auth: RoxAuthorizationService,
->(
+pub async fn discover_connected_apps<Access: EntityAccessService, Auth: RoxAuthorizationService>(
     access: AgentSessionAccessLevelExtractor<EditAccessLevel, Access, Auth>,
     caller: RoxAuthorizationExtractor<Auth, ActingUser>,
     State(state): State<CodeExecutionRouterState<Access, Auth>>,

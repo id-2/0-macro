@@ -28,8 +28,6 @@ use entity_access_core::models::{
     AccessLevel, BotId, BotReceiptScope, Entity, EntityAccessAuth, EntityAccessReceipt,
     EntityPermission, EntityType as AccessEntityType, ViewAccessLevel,
 };
-use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventBroker};
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use properties_types::service::property_change_source::{GithubAccount, PropertyChangeSource};
 use properties_types::{
     DataType, EntityType, PropertyOwner,
@@ -45,6 +43,8 @@ use properties_types::{
         property_value::PropertyValue,
     },
 };
+use rox_event_broker_core::{EventBrokerError, RoxEvent, RoxEventBroker};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use system_properties_core::model::{StatusOption, SystemPropertyKey};
@@ -1284,9 +1284,7 @@ fn edit_receipt(entity_id: &str, entity_type: EntityType) -> EditReceipt {
 
 fn edit_receipt_for_user(user_id: &str, entity_id: &str, entity_type: EntityType) -> EditReceipt {
     EditReceipt::dangerously_assert_authenticated_user(
-        RoxUserIdStr::parse_from_str(user_id)
-            .unwrap()
-            .into_owned(),
+        RoxUserIdStr::parse_from_str(user_id).unwrap().into_owned(),
         entity_id,
         canonical_entity_type(entity_type),
     )
@@ -2761,10 +2759,8 @@ async fn test_handle_task_assignee_permissions_grants_permissions() {
         .expect_grant_permissions_to_task()
         .withf(move |user_ids, task_id_param| {
             user_ids.len() == 2
-                && user_ids
-                    .contains(&RoxUserIdStr::parse_from_str("macro|user1@test.com").unwrap())
-                && user_ids
-                    .contains(&RoxUserIdStr::parse_from_str("macro|user2@test.com").unwrap())
+                && user_ids.contains(&RoxUserIdStr::parse_from_str("macro|user1@test.com").unwrap())
+                && user_ids.contains(&RoxUserIdStr::parse_from_str("macro|user2@test.com").unwrap())
                 && task_id_param == task_id.to_string()
         })
         .returning(|_, _| Box::pin(async { Ok(()) }));

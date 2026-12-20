@@ -23,8 +23,7 @@ use {
     ai_chat_inbound::http::router::chat_id_router, ai_chat_inbound::http::router::chat_view_router,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 /// Requires an authenticated acting user before the request proceeds.

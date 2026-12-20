@@ -35,11 +35,7 @@ struct Admission {
 }
 
 impl AiAdmissionService for Admission {
-    fn admit<'a>(
-        &'a self,
-        user: &'a RoxUserIdStr<'_>,
-        feature: AiFeature,
-    ) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         assert_eq!(user, &owner());
         assert_eq!(feature, AiFeature::AgentRepositoryChoice);
         self.calls.fetch_add(1, Ordering::SeqCst);

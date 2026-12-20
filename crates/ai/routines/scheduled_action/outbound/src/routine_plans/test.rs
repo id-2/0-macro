@@ -13,10 +13,7 @@ struct FixedPlan {
 }
 
 impl EntitlementSource for FixedPlan {
-    async fn entitlement(
-        &self,
-        _user: &RoxUserIdStr<'_>,
-    ) -> ai_billing_core::Result<Entitlement> {
+    async fn entitlement(&self, _user: &RoxUserIdStr<'_>) -> ai_billing_core::Result<Entitlement> {
         panic!("routine plan lookup must use user_plan, not the full team-roster entitlement read");
     }
 
@@ -42,10 +39,7 @@ impl EntitlementSource for FixedPlan {
 struct FailingPlans;
 
 impl EntitlementSource for FailingPlans {
-    async fn entitlement(
-        &self,
-        _user: &RoxUserIdStr<'_>,
-    ) -> ai_billing_core::Result<Entitlement> {
+    async fn entitlement(&self, _user: &RoxUserIdStr<'_>) -> ai_billing_core::Result<Entitlement> {
         Err(BillingError::Entitlement(anyhow::anyhow!("db unavailable")))
     }
 

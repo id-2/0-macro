@@ -353,8 +353,7 @@ async fn previews_hydrate_bot_identity_only_for_accessible_sessions() {
         panic!("expected access")
     };
     assert_eq!(data.bot.as_ref().unwrap().name, "Test Agent");
-    let other =
-        rox_user_id::user_id::RoxUserIdStr::try_from_email("other@example.com").unwrap();
+    let other = rox_user_id::user_id::RoxUserIdStr::try_from_email("other@example.com").unwrap();
     assert_eq!(
         fx.service
             .preview_sessions(&other, vec![fx.session])
@@ -393,8 +392,7 @@ async fn previews_resolve_discussion_and_link_access_through_the_view_port() {
         fx.repo.insert_session(discussion_session.clone());
         fx.repo.insert_session(channel_session.clone());
         let collaborator =
-            rox_user_id::user_id::RoxUserIdStr::try_from_email("collaborator@example.com")
-                .unwrap();
+            rox_user_id::user_id::RoxUserIdStr::try_from_email("collaborator@example.com").unwrap();
         let ids = vec![discussion_session.id, channel_session.id, fx.session];
 
         // Without a view port, only materialized grants count.
@@ -1215,10 +1213,7 @@ impl AgentSessionRepo for BlockingPromptLogs {
             .await
     }
 
-    async fn user_agent_defaults(
-        &self,
-        user_id: &RoxUserIdStr<'static>,
-    ) -> Result<AgentDefaults> {
+    async fn user_agent_defaults(&self, user_id: &RoxUserIdStr<'static>) -> Result<AgentDefaults> {
         self.repo.user_agent_defaults(user_id).await
     }
 

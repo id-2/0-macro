@@ -576,10 +576,7 @@ pub async fn provision<Service: AgentMailboxUseCases, Auth: RoxAuthorizationServ
     )
 )]
 #[tracing::instrument(err, skip_all)]
-pub async fn get_existing_mailbox<
-    Service: AgentMailboxUseCases,
-    Auth: RoxAuthorizationService,
->(
+pub async fn get_existing_mailbox<Service: AgentMailboxUseCases, Auth: RoxAuthorizationService>(
     _internal: RoxAuthorizationExtractor<Auth, InternalOnly>,
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
     Path(user_id): Path<String>,
@@ -639,10 +636,7 @@ pub async fn list_existing_messages<
     )
 )]
 #[tracing::instrument(err, skip_all)]
-pub async fn read_existing_message<
-    Service: AgentMailboxUseCases,
-    Auth: RoxAuthorizationService,
->(
+pub async fn read_existing_message<Service: AgentMailboxUseCases, Auth: RoxAuthorizationService>(
     _internal: RoxAuthorizationExtractor<Auth, InternalOnly>,
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
     Path((user_id, message_id)): Path<(String, String)>,

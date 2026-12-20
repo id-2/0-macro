@@ -7,10 +7,10 @@ use ai_billing_outbound::PgUsageReader;
 use entity_access_core::models::EntityType;
 use entity_access_core::models::{EntityAccessReceipt, MemberTeamRole};
 use feature_flags_core::{FeatureFlags, FlagSnapshot, FlagValue};
+use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::Report;
 use sqlx::PgPool;
 
 use team_agents_core::models::TeamAgentError;

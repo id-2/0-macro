@@ -57,6 +57,9 @@ export function ExtensionsSettingsTab() {
             setSearch: (patch) =>
               setSearch((current) => ({ ...current, ...patch })),
             openFirstRun: (id) => {
+              if (extensionHost?.health(id)?.state === 'suspended') {
+                extensionHost.resume(id);
+              }
               if (
                 launchPackageFirstRun(extensionHost, id, {
                   onOpenPanel: () => closeSettings?.(),
@@ -69,6 +72,9 @@ export function ExtensionsSettingsTab() {
             },
             openConnections: () => selectTab('Connected'),
             restart: () => window.location.reload(),
+            isSuspended: (id) =>
+              extensionHost?.health(id)?.state === 'suspended',
+            resume: (id) => extensionHost?.resume(id),
           }}
         />
       </ExtensionsProvider>

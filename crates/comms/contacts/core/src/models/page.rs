@@ -63,9 +63,7 @@ pub struct ContactIdEntry {
 impl ContactIdEntry {
     /// Parse a stored ID without losing its original continuation position.
     pub fn parse(position: String) -> Option<Self> {
-        let user_id = RoxUserIdStr::try_from(position.as_str())
-            .ok()?
-            .into_owned();
+        let user_id = RoxUserIdStr::try_from(position.as_str()).ok()?.into_owned();
         let cursor = ContactCursor::from_position(position)?;
         Some(Self { user_id, cursor })
     }

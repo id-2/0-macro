@@ -21,9 +21,7 @@ use {
     bots_core::models::Agent, bots_core::models::BotOwner, bots_core::ports::BotError,
     bots_core::ports::BotService,
 };
-use {
-    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
-};
+use {rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 

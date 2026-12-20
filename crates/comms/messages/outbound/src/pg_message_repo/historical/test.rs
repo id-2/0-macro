@@ -1,6 +1,6 @@
 use chrono::{DateTime, Duration, Utc};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use message_id::MessageId;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use uuid::Uuid;
 

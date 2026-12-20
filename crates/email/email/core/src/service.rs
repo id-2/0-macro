@@ -44,9 +44,9 @@ use entity_access_core::models::{
 use entity_access_management_core::ports::EntityAccessManagementService;
 use entity_kind::EntityType;
 use frecency_core::ports::FrecencyQueryService;
-use rox_event_broker_core::{RoxEventBroker, NoopMacroEventBroker};
-use rox_user_id::user_id::RoxUserIdStr;
 use pagination_types::{PaginatedCursor, SimpleSortMethod};
+use rox_event_broker_core::{NoopMacroEventBroker, RoxEventBroker};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
@@ -459,8 +459,7 @@ where
         link_id: Option<uuid::Uuid>,
         input: CreateDraftInput,
     ) -> Result<crate::models::SavedUserDraft, EmailErr> {
-        self.save_draft_for_user_impl(rox_id, link_id, input)
-            .await
+        self.save_draft_for_user_impl(rox_id, link_id, input).await
     }
 
     async fn delete_draft_for_user(

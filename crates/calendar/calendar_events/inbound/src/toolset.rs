@@ -33,7 +33,7 @@ use uuid::Uuid;
 use calendar_events_core::{
     copies::{CopyChange, check_copy},
     labels::{CalendarLabels, EventRole},
-    meeting_links::{EventWithMacroCall, RoxCallEventError, MeetingLinkError},
+    meeting_links::{EventWithMacroCall, MeetingLinkError, RoxCallEventError},
     models::{
         CalendarAttendeeInput, CalendarEvent, EventReminderOverride, EventReminders, EventTime,
         OutOfOfficeAutoDeclineMode, OutOfOfficeProperties,

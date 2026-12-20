@@ -1,5 +1,5 @@
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use pagination_types::{CursorVal, Query};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 
 use super::date_ranges::{GraphqlDateBucketRange, GraphqlPropertyBucketingType};
 use super::*;

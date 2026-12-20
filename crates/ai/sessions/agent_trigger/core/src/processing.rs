@@ -3,10 +3,10 @@
 use agent_session_core::error::AgentSessionError;
 use agent_session_core::ports::AgentSessionRepo;
 use channels_core::models::ChannelType;
-use rox_event_broker_core::{EventBrokerError, RoxEvent as _, RoxEventBroker};
-use rox_uuid::Uuid;
 use messages_core::events::MessagePostedMetadata;
 use messages_core::models::MessageParent;
+use rox_event_broker_core::{EventBrokerError, RoxEvent as _, RoxEventBroker};
+use rox_uuid::Uuid;
 
 use super::broker_events::{AgentSessionMacroEvent, AgentTriggerEventName};
 use super::context::{DiscussionReader, discussion_trigger};

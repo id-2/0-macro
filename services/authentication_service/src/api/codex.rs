@@ -15,9 +15,7 @@ use {
     codex_connection_core::ConnectionError, codex_connection_core::ConnectionStatus,
     codex_connection_core::LoginStatus,
 };
-use {
-    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
-};
+use {rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly};
 
 type User = RoxAuthorizationExtractor<AuthorizationService, UserOnly>;
 

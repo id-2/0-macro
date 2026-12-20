@@ -163,11 +163,7 @@ pub async fn copy_handler(env: Env, mut req: Request, document_id: &str) -> Resu
 
         let headers = Headers::new();
         mv_header(og_req.headers(), &headers, AUTHORIZATION)?;
-        mv_header(
-            og_req.headers(),
-            &headers,
-            ROX_INTERNAL_AUTH_KEY_HEADER_KEY,
-        )?;
+        mv_header(og_req.headers(), &headers, ROX_INTERNAL_AUTH_KEY_HEADER_KEY)?;
         mv_header(og_req.headers(), &headers, worker_rs_otel::TRACEPARENT)?;
         ss_req.with_headers(headers);
 

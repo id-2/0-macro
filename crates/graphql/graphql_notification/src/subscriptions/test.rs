@@ -6,10 +6,10 @@ use std::{
 use async_graphql::{EmptyMutation, Object, Schema};
 use chrono::Utc;
 use entity_kind::EntityType;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{
     NotifEvent, RoutineRunFinishedMetadata, RoutineRunOutcome, TaskAssignedMetadata,
 };
+use rox_user_id::user_id::RoxUserIdStr;
 use {
     notification_core::models::NotificationSubscriptionUpdate,
     notification_core::models::UserNotificationRow,

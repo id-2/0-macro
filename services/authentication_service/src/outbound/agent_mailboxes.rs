@@ -5,8 +5,8 @@
 
 use std::time::Duration;
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use service_urls::EmailServiceUrl;
 use team_agents_core::{models::TeamAgentError, ports::AgentMailboxes};
 

@@ -9,21 +9,21 @@ use axum::{
 };
 use chrono::{Duration, Utc};
 use http_body_util::BodyExt;
-use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use tower::ServiceExt;
 use uuid::Uuid;
+use {
+    rate_limit_core::RateLimitCheckResult, rate_limit_core::RateLimitConfig,
+    rate_limit_core::RateLimitExceeded, rate_limit_core::RateLimitKey,
+    rate_limit_core::RateLimitServiceImpl,
+};
 use {
     rox_authorization_core::models::InternalIdentityClaims,
     rox_authorization_core::models::RoxAuthorizationError,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationState,
-};
-use {
-    rate_limit_core::RateLimitCheckResult, rate_limit_core::RateLimitConfig,
-    rate_limit_core::RateLimitExceeded, rate_limit_core::RateLimitKey,
-    rate_limit_core::RateLimitServiceImpl,
 };
 
 use crate::axum_router::dto::{
@@ -56,10 +56,8 @@ impl RoxAuthorizationService for FakeAuthorizationService {
     async fn authorize_identity(
         &self,
         jwt: &str,
-    ) -> Result<
-        rox_authorization_core::models::ValidatedCredential,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
+    {
         self.authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)

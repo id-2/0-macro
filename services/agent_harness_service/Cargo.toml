@@ -48,6 +48,7 @@ agent_loop = { workspace = true, features = ["debug-messages"] }
 agent-client-protocol = { workspace = true }
 agent_tools = { workspace = true }
 ai_toolset = { workspace = true }
+extensions = { workspace = true }
 analytics_client = { workspace = true }
 anyhow = { workspace = true }
 async-stream = { workspace = true }

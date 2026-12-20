@@ -555,12 +555,7 @@ impl<R: MicrosoftGrantRepository, P: MicrosoftIdentityProvider, F: FeatureFlags>
                 .await
                 .map_err(|_| MicrosoftAuthError::Unavailable)?;
             self.repo
-                .complete_link(
-                    &attempt,
-                    &identity,
-                    &envelope,
-                    rox_uuid::generate_uuid_v7(),
-                )
+                .complete_link(&attempt, &identity, &envelope, rox_uuid::generate_uuid_v7())
                 .await?;
             Ok(attempt.return_uri.clone())
         }

@@ -214,10 +214,7 @@ impl Standings {
 }
 
 impl PayerStandings for Standings {
-    async fn standing(
-        &self,
-        payer: &RoxUserIdStr<'_>,
-    ) -> Result<PayerStanding, rootcause::Report> {
+    async fn standing(&self, payer: &RoxUserIdStr<'_>) -> Result<PayerStanding, rootcause::Report> {
         self.reads.lock().unwrap().push(payer.as_ref().to_string());
         self.standings
             .lock()

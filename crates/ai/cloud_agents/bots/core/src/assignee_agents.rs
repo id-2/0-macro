@@ -7,8 +7,8 @@ mod test;
 use std::pin::Pin;
 
 use bot_id::BotId;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_core::{AgentAssignees, AssigneeAgent};
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::models::{BotKind, BotOwner};
 use crate::ports::BotRepo;

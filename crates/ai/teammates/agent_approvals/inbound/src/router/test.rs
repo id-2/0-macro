@@ -4,11 +4,11 @@ use axum::{
     body::{Body, to_bytes},
     http::Request,
 };
+use model_user::UserContext;
+use rootcause::Report;
 use rox_authorization_core::models::InternalIdentityClaims;
 use rox_authorization_core::models::RoxAuthorizationError;
 use rox_authorization_core::models::ValidatedCredential;
-use model_user::UserContext;
-use rootcause::Report;
 use tower::ServiceExt;
 
 /// Tokens name the caller and its credential: `key:<user>` is a user API
@@ -46,10 +46,8 @@ impl RoxAuthorizationService for Authorization {
     async fn authorize_user_api_key(
         &self,
         token: &str,
-    ) -> Result<
-        rox_authorization_core::models::AuthorizedUserApiKey,
-        Report<RoxAuthorizationError>,
-    > {
+    ) -> Result<rox_authorization_core::models::AuthorizedUserApiKey, Report<RoxAuthorizationError>>
+    {
         Ok(rox_authorization_core::models::AuthorizedUserApiKey {
             user_context: self.authorize(token).await?,
             account_manager: None,

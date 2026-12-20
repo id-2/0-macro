@@ -10,10 +10,10 @@
 use feature_flags_core::FeatureFlags;
 use feature_flags_core::FlagSnapshot;
 use feature_flags_core::FlagValue;
-use rox_env::Environment;
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::{Client, StatusCode, Url, header};
 use rootcause::Report;
+use rox_env::Environment;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Deserialize;
 use serde_json::Value;
 use sha1::{Digest as _, Sha1};

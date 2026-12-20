@@ -47,10 +47,10 @@ use item_filters::ast::{
     },
     share_source::ShareSource,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use model_owner::Owner;
 use pagination_types::{Query, SimpleSortMethod};
 use recursion::CollapsibleExt;
+use rox_user_id::user_id::RoxUserIdStr;
 use soup_types::{
     calendar_event::SoupCalendarEvent,
     chat::SoupChat,

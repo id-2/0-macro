@@ -4,11 +4,11 @@ mod test;
 mod bot;
 mod harness;
 mod internal;
-mod rox_authorization;
 mod optional;
 mod policy;
 mod program;
 mod program_json;
+mod rox_authorization;
 mod user;
 mod user_api_key;
 
@@ -21,13 +21,13 @@ use ::axum::{
 };
 use bot_id::BotId;
 use harness_id::HarnessId;
+use model_error_response::ErrorResponse;
+use model_user::UserContext;
+use rootcause::Report;
 use rox_user_id::{
     cowlike::CowLike,
     user_id::{AGENT_EMAIL_DOMAIN, RoxUserIdStr},
 };
-use model_error_response::ErrorResponse;
-use model_user::UserContext;
-use rootcause::Report;
 
 use rox_authorization_core::models::CredentialOrigin;
 use rox_authorization_core::models::RoxAuthorization;
@@ -45,7 +45,6 @@ pub use internal::{
     INTERNAL_MACRO_ORGANIZATION_ID_HEADER, INTERNAL_MACRO_USER_ID_HEADER,
     LEGACY_DSS_INTERNAL_API_KEY_HEADER, LEGACY_DSS_INTERNAL_MACRO_USER_ID_HEADER,
 };
-pub use rox_authorization::RoxAuthorizationExtractor;
 pub use optional::OptionalMacroAuthorizationExtractor;
 pub use policy::{
     AccountHolderOrInternal, ActingUser, ActingUserAuthorization, AnyPrincipal,
@@ -57,6 +56,7 @@ pub use policy::{
 };
 pub use program::{CODE_EXECUTION_HEADER, PROGRAM_SIGN_IN_REFUSAL, is_agent_run, is_program_run};
 pub use program_json::{request_is_program, rewrite_program_json};
+pub use rox_authorization::RoxAuthorizationExtractor;
 pub use user_api_key::USER_API_KEY_HEADER;
 
 /// The authenticated entity responsible for a request.

@@ -3,8 +3,8 @@
 use std::{collections::HashMap, str::FromStr};
 
 use chrono::{DateTime, Duration, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 

@@ -18,16 +18,16 @@ use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD},
 };
 use chrono::{DateTime, Duration, Utc};
-use rox_auth::constant::{
-    ROX_HOST_ACCESS_TOKEN_COOKIE, SessionCookieScope, legacy_access_token_cookie_name,
-};
-use rox_db_client::user::account::{AccountStatus, ensure_account_link_in_tx};
-use rox_env::Environment;
 use p256::{
     EncodedPoint,
     ecdsa::{Signature as P256Signature, VerifyingKey as P256VerifyingKey},
 };
 use rand::RngCore;
+use rox_auth::constant::{
+    ROX_HOST_ACCESS_TOKEN_COOKIE, SessionCookieScope, legacy_access_token_cookie_name,
+};
+use rox_db_client::user::account::{AccountStatus, ensure_account_link_in_tx};
+use rox_env::Environment;
 use rsa::{
     BigUint, RsaPublicKey,
     pkcs1v15::{Signature as RsaSignature, VerifyingKey as RsaVerifyingKey},

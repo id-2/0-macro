@@ -55,9 +55,7 @@ impl BrainAuthenticator for OneAgent {
 
 fn rollout(on: bool) -> BrainRollout {
     let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
-    let creator = RoxUserIdStr::parse_from_str(CREATOR)
-        .unwrap()
-        .into_owned();
+    let creator = RoxUserIdStr::parse_from_str(CREATOR).unwrap().into_owned();
     let mut creators = agent_credentials::FakeAgentCreators::default();
     creators.set(agent, creator.clone());
     let mut flags = FakeFeatureFlags::default();

@@ -118,7 +118,20 @@ const CALLS: &[Call] = &[
     Call {
         id: "web-app",
         name: "Web App",
-        workflow: || CallWebAppCheckMain::new().job().inherit_secrets(),
+        // A called job can't ask for more than its caller has, and the default
+        // token has no pull request or status access: GitHub then refuses to
+        // start the whole run.
+        workflow: || {
+            CallWebAppCheckMain::new()
+                .job()
+                .inherit_secrets()
+                .permissions(Permissions {
+                    contents: Some(Level::Read),
+                    pull_requests: Some(Level::Write),
+                    statuses: Some(Level::Read),
+                    ..Default::default()
+                })
+        },
         paths: None,
         gating: true,
     },
@@ -246,7 +259,7 @@ const CALLS: &[Call] = &[
         gating: true,
     },
     Call {
-        id: "macro-box-vm",
+        id: "rox-box-vm",
         name: "Macro box VM tests",
         workflow: || CallTestMacroBoxVm::new().job(),
         paths: Some(test_macro_box_vm::PATHS),
@@ -260,6 +273,18 @@ const CALLS: &[Call] = &[
         gating: true,
     },
 ];
+
+/// The file names of the workflows `PR CI` calls.
+#[cfg(test)]
+pub(crate) fn called_files() -> Vec<String> {
+    CALLS
+        .iter()
+        .filter_map(|call| {
+            let uses = (call.workflow)().uses;
+            uses.rsplit('/').next().map(str::to_owned)
+        })
+        .collect()
+}
 
 /// Build the workflow.
 pub fn pr_ci() -> Workflow {

@@ -26,8 +26,6 @@ pub use harnessd_protocol::AgentProvider;
 pub use invite_email::{
     ChannelInviteMetadata, ColleagueJoinedMacro, InviteToTeamMetadata, InviteePlan,
 };
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::{email::ReadEmailParts, user_id::RoxUserIdStr};
 use mention_utils::parse::{ParsedXmlText, PlainTextFormatter, XmlFormatter};
 use model_owner::Owner;
 pub use notification_core::models::NotificationTitle;
@@ -35,6 +33,8 @@ pub use password_access_request::PasswordAccessRequestedMetadata;
 pub use ping::{PingAgent, PingMessage, PingMetadata};
 use rootcause::Report;
 use rootcause::report;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::{email::ReadEmailParts, user_id::RoxUserIdStr};
 use serde::{Deserialize, Serialize};
 pub use team_member_joined::{TeamMemberJoinMethod, TeamMemberJoinedMetadata};
 use unicode_segmentation::UnicodeSegmentation;

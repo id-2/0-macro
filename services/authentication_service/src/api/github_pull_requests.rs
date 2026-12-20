@@ -24,8 +24,7 @@ use {
     github_core::models::SetGithubPullRequestStateResponse, github_core::ports::GithubLinkService,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use crate::api::context::{ApiContext, AuthorizationService};
@@ -257,10 +256,7 @@ pub async fn merge_status_handler(
 ) -> Result<Json<MergeGithubPullRequestResponse>, MergeGithubPullRequestError> {
     Ok(Json(
         ctx.github_link_service
-            .read_pull_request_merge_status(
-                &authorization.authorization.user.rox_user_id,
-                request,
-            )
+            .read_pull_request_merge_status(&authorization.authorization.user.rox_user_id, request)
             .await?,
     ))
 }
@@ -291,10 +287,7 @@ pub async fn merge_options_handler(
 ) -> Result<Json<GithubPullRequestMergeOptions>, MergeGithubPullRequestError> {
     Ok(Json(
         ctx.github_link_service
-            .get_pull_request_merge_options(
-                &authorization.authorization.user.rox_user_id,
-                request,
-            )
+            .get_pull_request_merge_options(&authorization.authorization.user.rox_user_id, request)
             .await?,
     ))
 }

@@ -18,14 +18,15 @@ use std::collections::BTreeMap;
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use futures::future::BoxFuture;
+use routine_program::{RoutineProgram, Step};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use routine_program::{RoutineProgram, Step};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
+use crate::code_check::without_sdk;
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
 
@@ -807,10 +808,7 @@ pub fn summarize_actions(task: &Value) -> (Vec<SponsorshipActionSummary>, bool) 
         let summary = SponsorshipActionSummary {
             kind: if paid { "agent" } else { "steps" }.to_owned(),
             title: "Configured task".to_owned(),
-            target: task
-                .get("model")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            target: task.get("model").and_then(Value::as_str).map(str::to_owned),
             paid,
         };
         return (vec![summary], paid);
@@ -925,9 +923,7 @@ pub fn summarize_trigger(trigger: &ActionTrigger) -> SponsorshipTriggerSummary {
                 }
             }
             let parts = match (schedules > 0, event_rules > 0) {
-                (true, true) => format!(
-                    "Schedule + {event_rules} event rule(s)"
-                ),
+                (true, true) => format!("Schedule + {event_rules} event rule(s)"),
                 (true, false) => "Multiple schedule triggers".to_owned(),
                 (false, true) => format!("{event_rules} event rule(s)"),
                 (false, false) => "Multiple triggers".to_owned(),
@@ -958,18 +954,37 @@ fn canonicalize_json(value: &Value) -> Value {
 
 /// Canonical SHA-256 hex digest over job identity, owner, configured actions,
 /// and trigger conditions. Intentionally excludes mutable scheduler bookkeeping
-/// (`enabled`, `claimed`, `next_run_at`, `updated_at`).
+/// (`enabled`, `claimed`, `next_run_at`, `updated_at`) and the SDK the code was
+/// last checked against (`task.sdk`): an SDK release rewrites that field when
+/// the code checks unchanged, and the owner's consent must survive it.
 #[must_use]
 pub fn compute_scope_digest(action: &ScheduledAction) -> String {
+    scope_digest_over(action, &without_sdk(&action.task))
+}
+
+/// The digest consents confirmed before `task.sdk` was left out carry. Such a
+/// consent holds until the next SDK release changes `task.sdk`; its terms rows
+/// are immutable, so it can't be re-stamped. Remove once no confirmed consent
+/// predates the change.
+fn legacy_scope_digest(action: &ScheduledAction) -> String {
+    scope_digest_over(action, &action.task)
+}
+
+fn scope_digest_over(action: &ScheduledAction, task: &Value) -> String {
     let trigger_json = serde_json::to_value(&action.trigger).unwrap_or(Value::Null);
     let payload = json!({
         "job_id": action.id,
         "owner": action.owner.principal_id(),
-        "task": canonicalize_json(&action.task),
+        "task": canonicalize_json(task),
         "trigger": canonicalize_json(&trigger_json),
     });
     let encoded = serde_json::to_vec(&payload).unwrap_or_default();
     hex::encode(Sha256::digest(encoded))
+}
+
+/// Whether a consent confirmed with `scope_digest` covers `action` as it is now.
+fn consent_covers(scope_digest: &str, action: &ScheduledAction) -> bool {
+    scope_digest == compute_scope_digest(action) || scope_digest == legacy_scope_digest(action)
 }
 
 /// Canonical SHA-256 hex digest binding scope, payer, membership generation,
@@ -1010,7 +1025,6 @@ pub fn evaluate_sponsorship(
         return Ok(None);
     }
 
-    let current_scope_digest = compute_scope_digest(action);
     if let Some(record) = latest
         && (record.status == SponsorshipStatus::Revoked || record.revoked_at.is_some())
     {
@@ -1023,7 +1037,7 @@ pub fn evaluate_sponsorship(
     let Some(record) = latest else {
         return Err(SponsorshipPauseReason::MissingConsent);
     };
-    if record.scope_digest != current_scope_digest {
+    if !consent_covers(&record.scope_digest, action) {
         return Err(SponsorshipPauseReason::ScopeChanged);
     }
     if record.status == SponsorshipStatus::Paused {
@@ -1041,7 +1055,8 @@ pub fn evaluate_sponsorship(
     {
         return Err(SponsorshipPauseReason::PayerUnavailable);
     }
-    if record.membership_generation != payer.membership_generation || record.team_id != payer.team_id
+    if record.membership_generation != payer.membership_generation
+        || record.team_id != payer.team_id
     {
         return Err(SponsorshipPauseReason::MembershipChanged);
     }
@@ -1190,12 +1205,12 @@ pub fn build_sponsorship_view(
 
     let current_terms_digest = compute_terms_digest(
         &scope_digest,
-                payer.payer_user_id.as_ref(),
-                payer.payer_account_id,
-                payer.membership_generation,
-                payer.team_id,
-                term,
-                ceiling_micro_usd,
+        payer.payer_user_id.as_ref(),
+        payer.payer_account_id,
+        payer.membership_generation,
+        payer.team_id,
+        term,
+        ceiling_micro_usd,
     );
 
     SponsorshipView {
@@ -1279,10 +1294,7 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
     ) -> BoxFuture<'a, Result<SponsorshipView>>;
 
     /// Pause paid runs when confirmed scope (actions or triggers) changes.
-    fn handle_scope_change<'a>(
-        &'a self,
-        action: &'a ScheduledAction,
-    ) -> BoxFuture<'a, Result<()>>;
+    fn handle_scope_change<'a>(&'a self, action: &'a ScheduledAction) -> BoxFuture<'a, Result<()>>;
 
     /// Atomically reserve a hold for a paid send under the grant's terms.
     fn reserve_paid_send<'a>(
@@ -1346,16 +1358,10 @@ impl ScheduledSponsorshipGate for DisabledSponsorshipGate {
         &'a self,
         action: &'a ScheduledAction,
     ) -> BoxFuture<'a, Result<SponsorshipView>> {
-        let owner = action
-            .owner_user()
-            .cloned()
-            .unwrap_or_else(|_| RoxUserIdStr::parse_from_str("macro|unknown@rox.one").expect("valid fallback"));
-        let view = build_sponsorship_view(
-            action,
-            None,
-            &PayerContext::personal(owner),
-            Utc::now(),
-        );
+        let owner = action.owner_user().cloned().unwrap_or_else(|_| {
+            RoxUserIdStr::parse_from_str("macro|unknown@rox.one").expect("valid fallback")
+        });
+        let view = build_sponsorship_view(action, None, &PayerContext::personal(owner), Utc::now());
         Box::pin(async move { Ok(view) })
     }
 
@@ -1436,11 +1442,7 @@ pub trait SponsorshipRepository: Send + Sync + 'static {
     }
 
     /// Release a held reservation when the send is proven not to have happened.
-    fn release_hold(
-        &self,
-        _hold_id: Uuid,
-        _invocation_id: Uuid,
-    ) -> BoxFuture<'_, Result<()>> {
+    fn release_hold(&self, _hold_id: Uuid, _invocation_id: Uuid) -> BoxFuture<'_, Result<()>> {
         Box::pin(async { anyhow::bail!("hold reservation is not supported") })
     }
 
@@ -1486,7 +1488,8 @@ impl<R: SponsorshipRepository> RepositorySponsorshipGate<R> {
             if requires_paid_sponsorship(live_action) || requires_paid_sponsorship(passed_action) {
                 // Only pause if latest consent isn't already confirmed for the modified live scope.
                 if latest.as_ref().is_none_or(|r| {
-                    r.scope_digest != live_scope_digest || r.status != SponsorshipStatus::Confirmed
+                    !consent_covers(&r.scope_digest, live_action)
+                        || r.status != SponsorshipStatus::Confirmed
                 }) {
                     self.repo
                         .pause_paid_runs(action_id, SponsorshipPauseReason::ScopeChanged)
@@ -1570,13 +1573,19 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
         action: &'a ScheduledAction,
     ) -> BoxFuture<'a, Result<SponsorshipView>> {
         Box::pin(async move {
-            let action_id = action.id.ok_or_else(|| anyhow::anyhow!("persisted action required"))?;
+            let action_id = action
+                .id
+                .ok_or_else(|| anyhow::anyhow!("persisted action required"))?;
             let owner = action.owner_user()?;
             let (persisted, latest) = self.repo.load_latest_for_action(action_id).await?;
             let current = persisted.as_ref().unwrap_or(action);
             let payer = self
                 .repo
-                .resolve_payer_context(owner, Some(action_id), latest.as_ref().map(|r| r.term.starts_at))
+                .resolve_payer_context(
+                    owner,
+                    Some(action_id),
+                    latest.as_ref().map(|r| r.term.starts_at),
+                )
                 .await?;
             Ok(build_sponsorship_view(
                 current,
@@ -1638,12 +1647,12 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
             };
             let terms_digest = compute_terms_digest(
                 &scope_digest,
-            payer.payer_user_id.as_ref(),
-            payer.payer_account_id,
-            payer.membership_generation,
-            payer.team_id,
-            term,
-            request.ceiling_micro_usd,
+                payer.payer_user_id.as_ref(),
+                payer.payer_account_id,
+                payer.membership_generation,
+                payer.team_id,
+                term,
+                request.ceiling_micro_usd,
             );
             let inserted = self
                 .repo
@@ -1694,7 +1703,11 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
             let latest = updated_record.or(latest);
             let payer = self
                 .repo
-                .resolve_payer_context(owner, Some(action_id), latest.as_ref().map(|r| r.term.starts_at))
+                .resolve_payer_context(
+                    owner,
+                    Some(action_id),
+                    latest.as_ref().map(|r| r.term.starts_at),
+                )
                 .await?;
             Ok(build_sponsorship_view(
                 current,
@@ -1759,10 +1772,7 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
         Box::pin(async move { self.repo.forfeit_expired_holds(now, limit).await })
     }
 
-    fn handle_scope_change<'a>(
-        &'a self,
-        action: &'a ScheduledAction,
-    ) -> BoxFuture<'a, Result<()>> {
+    fn handle_scope_change<'a>(&'a self, action: &'a ScheduledAction) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let Some(action_id) = action.id else {
                 return Ok(());
@@ -1778,8 +1788,7 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 }
                 return Ok(());
             };
-            let current_scope_digest = compute_scope_digest(action);
-            if record.scope_digest != current_scope_digest && requires_paid {
+            if !consent_covers(&record.scope_digest, action) && requires_paid {
                 self.repo
                     .pause_paid_runs(action_id, SponsorshipPauseReason::ScopeChanged)
                     .await?;

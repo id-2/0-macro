@@ -1,0 +1,85 @@
+# DO NOT EDIT — regenerate with `cargo x workflows` (from the repository root).
+# Source: tooling/xtask/crates/xtask_workflows/src/workflows/extensions_catalog_renewal.rs
+name: extensions catalog renewal
+on:
+  schedule:
+    - cron: 41 5 * * *
+  workflow_dispatch: {}
+jobs:
+  renew:
+    if: github.ref == 'refs/heads/main'
+    name: Renew the signed extensions catalog
+    runs-on: namespace-profile-linux-small
+    permissions:
+      contents: write
+      pull-requests: write
+    timeout-minutes: 30
+    steps:
+      - name: Checkout # zizmor: ignore[artipacked] the renewal step pushes the renewed catalog to a branch
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          clean: 'false'
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '10000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          sccache: 'false'
+          rust-cache: 'false'
+      - name: Renew and open a pull request
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIGNING_KEY" ]]; then
+            echo "::warning::EXTENSIONS_CATALOG_SIGNING_KEY is not configured; not renewing"
+            exit 0
+          fi
+          key_file="$RUNNER_TEMP/catalog-signing-key.json"
+          trap 'rm -f "$key_file"' EXIT
+          (umask 077 && printf '%s' "$SIGNING_KEY" > "$key_file")
+          cargo run --quiet -p extension_catalog --features cli --bin extension-catalog -- renew --signing-key-file "$key_file" --if-within-days 4
+          rm -f "$key_file"
+          if git diff --quiet -- extensions/index; then
+            exit 0
+          fi
+          branch=extensions/catalog-renewal
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add extensions/index
+          git commit -m "chore(extensions): renew the signed catalog"
+          git push --force origin "$branch"
+          if [[ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]]; then
+            gh pr create --base main --head "$branch" \
+              --title "chore(extensions): renew the signed catalog" \
+              --body "Renewed index.json and revocations.json with the production key. Merge and deploy document_storage_service before the old documents expire."
+          fi
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.EXTENSIONS_CATALOG_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Fail 3 days before the catalog on main expires
+        run: |-
+          set -euo pipefail
+          git switch --detach "$GITHUB_SHA"
+          cargo run --quiet -p extension_catalog --features cli --bin extension-catalog -- expiry --within-days 3
+        shell: bash
+      - name: Post the failure to Macro Alerts
+        if: failure()
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          message="🚨 The extensions catalog on main expires within 3 days or could not be renewed. Merge the open catalog renewal pull request and deploy, or follow docs/runbooks/extensions-catalog-signing.md. $run_url"
+          if [[ -z "$ROX_WEBHOOK_URL" || -z "$ROX_BOT_TOKEN" ]]; then
+            echo 'Configure the Macro Alerts webhook URL and bot token' >&2
+            exit 1
+          fi
+          jq -n --arg content "$message" '{content: $content}' |
+            curl --fail-with-body --silent --show-error --retry 3 \
+              --header 'Content-Type: application/json' \
+              --header "x-macro-channel-bot-token: $ROX_BOT_TOKEN" \
+              --data-binary @- "$ROX_WEBHOOK_URL"
+        shell: bash
+        env:
+          ROX_WEBHOOK_URL: ${{ vars.ROX_BUILD_ALERT_WEBHOOK_URL }}
+          ROX_BOT_TOKEN: ${{ secrets.ROX_BUILD_ALERT_BOT_TOKEN }}

@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use github_pull_requests_core::ports::GithubPullRequestDiffReader;
-use rox_user_id::user_id::RoxUserIdStr;
 use reqwest::StatusCode;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Deserialize;
 use {
     github_pull_requests_core::models::ChangesetRange, github_pull_requests_core::models::GitRef,

@@ -31,8 +31,7 @@ fn limit_defaults_caps_and_rejects_zero() {
 }
 
 fn contact(email: &str, name: Option<&str>) -> Contact {
-    let viewer =
-        rox_user_id::user_id::RoxUserIdStr::try_from_email("viewer@example.com").unwrap();
+    let viewer = rox_user_id::user_id::RoxUserIdStr::try_from_email("viewer@example.com").unwrap();
     let user_id = rox_user_id::user_id::RoxUserIdStr::try_from_email(email).unwrap();
     Contact {
         id: super::super::contact::ContactId::for_viewer(&viewer, &user_id),

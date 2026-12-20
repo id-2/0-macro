@@ -16,7 +16,7 @@ export function LicenseView() {
       <article class="mx-auto flex w-full max-w-md flex-col items-center gap-6 text-center">
         <div
           aria-hidden="true"
-          class="size-16 overflow-hidden rounded-[18px] bg-white shadow-[0_8px_24px_-12px_rgba(35,43,53,0.22)]"
+          class="size-16 overflow-hidden rounded-[18px] bg-surface shadow-[0_8px_24px_-12px_rgba(35,43,53,0.22)]"
         >
           <RoxMark cover class="size-full" />
         </div>

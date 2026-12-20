@@ -4,6 +4,23 @@ import { pickText } from '../core/localized';
 import type { Plan } from '../core/types';
 import { errorText } from './labels';
 
+/** `{ minutes, until }` of the plan's temporary enable, if it has one. */
+export function temporaryEnable(
+  plan: Plan,
+  now: Date
+): { minutes: number; until: string } | undefined {
+  const ttl = plan.changes.find((change) => change.ttl !== undefined)?.ttl;
+  if (ttl === undefined) return undefined;
+  const until = new Date(now.getTime() + ttl * 1000);
+  return {
+    minutes: Math.ceil(ttl / 60),
+    until: until.toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+  };
+}
+
 /** The service's plan in words. The client computes none of it. */
 export function PlanSummary(props: { plan: Plan; language: string }) {
   const effect = () => props.plan.effect;
@@ -69,6 +86,13 @@ export function PlanSummary(props: { plan: Plan; language: string }) {
             </For>
           </ul>
         </section>
+      </Show>
+      <Show when={temporaryEnable(props.plan, new Date())}>
+        {(temporary) => (
+          <p class="text-ink" data-testid="plan-temporary">
+            {t('extensions.planTemporary', temporary())}
+          </p>
+        )}
       </Show>
       <p class="text-ink-muted">{t('extensions.planAffectsSessions')}</p>
       <Show when={effect().agentsAffected > 0}>

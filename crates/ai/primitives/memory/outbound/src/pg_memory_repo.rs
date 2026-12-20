@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod test;
 
+use memory_core::{Memory, MemoryRepo, Result, ports::MemoryRecord};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use memory_core::{Memory, MemoryRepo, Result, ports::MemoryRecord};
 use sqlx::PgPool;
 
 #[derive(Clone)]

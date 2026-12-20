@@ -1,9 +1,9 @@
 use super::*;
 use chrono::Duration;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use notification_core::channel_settings::ChannelNotificationKind::{
     Mention, Reaction, TopLevelMessage,
 };
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::collections::BTreeSet;
 
 const PROJECTS: ChannelSection = ChannelSection::Label {

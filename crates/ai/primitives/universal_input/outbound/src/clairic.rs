@@ -1,8 +1,8 @@
 //! Cloudflare Workers AI typed extraction. Drafts and response bodies are never logged.
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-use rox_env_var::maybe_env_var;
 use reqwest::Client;
+use rox_env_var::maybe_env_var;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use {ai_usage_core::UsageAmount, ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};

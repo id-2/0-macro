@@ -11,9 +11,9 @@ use crate::{
 use entity_access_core::models::EntityAccessReceipt;
 use entity_access_management_core::ports::EntityAccessManagementService;
 use entity_kind::EntityType;
-use rox_event_broker_core::RoxEventBroker;
 use model_owner::Owner;
 use rootcause::{Report, prelude::*};
+use rox_event_broker_core::RoxEventBroker;
 use shared_entity_registry::{OwnedPurgeOutcome, PurgeOwnedEntity};
 
 impl<R: ChatRepo, ToolSetContext, Eam: EntityAccessManagementService, B: RoxEventBroker>

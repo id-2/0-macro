@@ -360,10 +360,7 @@ impl ReviewService {
             actions,
         }
     }
-    async fn owner(
-        &self,
-        session: AgentSessionId,
-    ) -> Result<RoxUserIdStr<'static>, CodeModeError> {
+    async fn owner(&self, session: AgentSessionId) -> Result<RoxUserIdStr<'static>, CodeModeError> {
         let state = self.actions.session(session).await?;
         if state.archived {
             return Err(CodeModeError::Forbidden);

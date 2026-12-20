@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use rox_user_id::user_id::RoxUserIdStr;
 use messages_core::models::SimpleMention;
 use model_owner::Owner;
+use rox_user_id::user_id::RoxUserIdStr;
 use time_tracking_core::events::TimeEntryChange;
 use time_tracking_core::models::TimeEntrySource;
 use uuid::Uuid;
@@ -50,10 +50,6 @@ use {
 };
 use {folder_core::events::ProjectDeletedMetadata, folder_core::events::ProjectTopicEvent};
 use {
-    rox_event_broker_core::Event, rox_event_broker_core::EventBrokerError,
-    rox_event_broker_core::RoxEventCollection as _, rox_event_broker_core::MessageParts,
-};
-use {
     messages_core::events::MessageAttachmentCreatedMetadata,
     messages_core::events::MessageDeletedMetadata, messages_core::events::MessageEventAttachment,
     messages_core::events::MessagePostedMetadata,
@@ -62,6 +58,10 @@ use {
     properties_core::events::EntityPropertiesClearedMetadata,
     properties_core::events::EntityPropertyDeletedMetadata,
     properties_core::events::EntityPropertyUpdatedMetadata,
+};
+use {
+    rox_event_broker_core::Event, rox_event_broker_core::EventBrokerError,
+    rox_event_broker_core::MessageParts, rox_event_broker_core::RoxEventCollection as _,
 };
 
 use super::*;

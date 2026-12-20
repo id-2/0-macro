@@ -20,8 +20,9 @@ use crate::model::TeamRole;
 pub const MAX_APPLICATION_NOTE_CHARS: usize = 500;
 
 /// Lifecycle state of a Team join application (`team_join_applications.status`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[derive(utoipa::ToSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum TeamJoinApplicationStatus {
     /// Awaiting review by a team admin or owner.
@@ -62,8 +63,7 @@ impl TeamJoinApplicationStatus {
 }
 
 /// A persisted Team join application (`team_join_applications`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[derive(utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct TeamJoinApplication {
     /// Application UUID.
     pub id: Uuid,
@@ -87,8 +87,7 @@ pub struct TeamJoinApplication {
 }
 
 /// Result returned when an admin approves a pending Team join application.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[derive(utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct ApproveApplicationResult {
     /// The approved application record.
     pub application: TeamJoinApplication,

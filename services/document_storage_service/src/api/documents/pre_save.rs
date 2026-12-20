@@ -20,8 +20,7 @@ use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
 use futures::stream::StreamExt;
 use shared_types::response::GenericErrorResponse;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
 use shared_types::{

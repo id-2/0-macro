@@ -12,8 +12,7 @@ use serde::Deserialize;
 use shared_types::document::FileType;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::InternalOnly,
-    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use super::{DocumentRouterState, Params};

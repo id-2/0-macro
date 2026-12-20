@@ -1,6 +1,6 @@
 use super::*;
-use rox_event_broker_core::NoopMacroEventBroker;
 use passwords_core::models::{ItemId, TeamId};
+use rox_event_broker_core::NoopMacroEventBroker;
 use uuid::Uuid;
 
 #[test]

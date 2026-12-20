@@ -330,9 +330,12 @@ impl crate::join_notification::TeamJoinOutbox for MockTeamRepository {
         &self,
         claimed: &crate::join_notification::LeasedTeamJoinNotification,
     ) -> Result<bool, TeamError> {
-        Ok(self.join_notifications.lock().unwrap().iter().any(|join| {
-            join.id == claimed.join.id && !join.confirmed && join.recovery.is_some()
-        }))
+        Ok(self
+            .join_notifications
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|join| join.id == claimed.join.id && !join.confirmed && join.recovery.is_some()))
     }
 
     async fn park_unconfirmed(

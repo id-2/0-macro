@@ -395,10 +395,8 @@ impl GenAiProjector {
             }
             SessionUpdate::UsageUpdate(usage) => {
                 if let Some(turn) = &self.turn {
-                    turn.span
-                        .set_u64(attr::ROX_CONTEXT_USED_TOKENS, usage.used);
-                    turn.span
-                        .set_u64(attr::ROX_CONTEXT_SIZE_TOKENS, usage.size);
+                    turn.span.set_u64(attr::ROX_CONTEXT_USED_TOKENS, usage.used);
+                    turn.span.set_u64(attr::ROX_CONTEXT_SIZE_TOKENS, usage.size);
                 }
             }
             // Plans, modes, commands, titles and the user's own echoed

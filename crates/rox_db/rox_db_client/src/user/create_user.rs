@@ -95,17 +95,17 @@ pub async fn create_user(
         .await?;
     }
 
-    // Bind an immutable `account_id` UUID for non-agent human accounts (RX-01).
-    if !is_agent {
-        crate::user::account::ensure_account_link_in_tx(
-            &mut *transaction,
-            rox_user_id,
-            &id,
-            crate::user::account::AccountStatus::Pending,
-            true,
-        )
-        .await?;
-    }
+    // Bind an immutable `account_id` UUID for every profile (RX-01). Agents get
+    // their own immutable account and the same account-state contract.
+    crate::user::account::ensure_account_for_profile_in_tx(
+        &mut *transaction,
+        rox_user_id,
+        &id,
+        crate::user::account::AccountStatus::Pending,
+        true,
+        is_agent,
+    )
+    .await?;
 
     transaction.commit().await?;
 
@@ -144,6 +144,11 @@ pub async fn create_user_profile(
     .fetch_one(&mut *transaction)
     .await?;
 
+    let is_agent = sqlx::query_scalar::<_, bool>(r#"SELECT "isAgent" FROM "User" WHERE id = $1"#)
+        .bind(&user_profile_id)
+        .fetch_one(&mut *transaction)
+        .await?;
+
     for role in roles {
         sqlx::query!(
             r#"
@@ -157,12 +162,13 @@ pub async fn create_user_profile(
         .await?;
     }
 
-    crate::user::account::ensure_account_link_in_tx(
+    crate::user::account::ensure_account_for_profile_in_tx(
         &mut *transaction,
         rox_user_id,
         &user_profile_id,
         crate::user::account::AccountStatus::Pending,
         false,
+        is_agent,
     )
     .await?;
 

@@ -9,8 +9,8 @@ mod test;
 use contacts_core::ports::{
     ContactsBackfillOutboxMessage, ContactsBackfillOutboxRepo, ContactsRepository,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 use std::collections::HashSet;

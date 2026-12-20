@@ -2,9 +2,9 @@
 
 use std::{future::Future, pin::Pin, time::Duration};
 
+use reqwest::{Client, Response, StatusCode, Url, header::HeaderValue};
 use rox_auth::constant::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
 use rox_user_id::user_id::RoxUserIdStr;
-use reqwest::{Client, Response, StatusCode, Url, header::HeaderValue};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use agent_session_core::coding_agents::{

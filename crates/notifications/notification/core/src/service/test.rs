@@ -39,9 +39,9 @@ use crate::service::{
 };
 use chrono::Utc;
 use entity_kind::{Entity, EntityType};
+use rootcause::{Report, report};
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use rootcause::{Report, report};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -922,10 +922,7 @@ impl NotificationRepository for std::sync::Arc<MockRepository> {
             .await
     }
 
-    async fn delete_all_user_notifications(
-        &self,
-        user_id: RoxUserIdStr<'_>,
-    ) -> Result<(), Report> {
+    async fn delete_all_user_notifications(&self, user_id: RoxUserIdStr<'_>) -> Result<(), Report> {
         (**self).delete_all_user_notifications(user_id).await
     }
 

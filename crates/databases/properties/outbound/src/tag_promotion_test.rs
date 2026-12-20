@@ -1,9 +1,9 @@
 //! Integration tests for sharing a personal label with a team.
 
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use properties_types::service::property_option::PropertyOptionValue;
 use properties_types::service::property_value::PropertyValue;
 use properties_types::{DataType, EntityType};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 

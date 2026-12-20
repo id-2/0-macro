@@ -1,8 +1,8 @@
 //! [`ColleagueDirectory`] adapter backed by the contacts directory.
 
 use contacts_core::ports::CorrespondentsService;
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use teams_core::domain_notice::ColleagueDirectory;
 

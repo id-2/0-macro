@@ -2,8 +2,8 @@
 
 use std::ops::Deref;
 
-use rox_event_broker_core::ports::MessageParts;
 use rdkafka::Message;
+use rox_event_broker_core::ports::MessageParts;
 
 /// Owns a Kafka record while exposing its bytes to the broker's domain ports.
 pub struct KafkaMessage<M>(M);

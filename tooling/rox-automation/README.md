@@ -15,7 +15,18 @@ PYTHONPATH=tooling/rox-automation python3 -m rox_automation.server
 For optional remote queue counts, see [Upstash status](../../docs/guides/linear-slack-automation.md#upstash-status).
 SQLite owns dispatch and deduplication. A Redis outage only makes the snapshot expire.
 
-See [docs/guides/linear-slack-automation.md](../../docs/guides/linear-slack-automation.md) for architecture, Linear API contracts (Guides 01–03 + `linear-triage`), environment variables, and operations runbook.
+See [docs/guides/linear-slack-automation.md](../../docs/guides/linear-slack-automation.md) for architecture, Linear API contracts (Guides 01-03 + `linear-triage`), environment variables, and operations runbook.
+
+## Multi-turn worktree agent runner
+
+Set `WORKER_CMD` to `tooling/rox-automation/scripts/run-agent-worker.sh` to delegate isolated worktree execution to a multi-turn coding agent CLI instead of the single-turn JSON completion fallback:
+
+```bash
+WORKER_CMD=tooling/rox-automation/scripts/run-agent-worker.sh
+ROX_WORKER_AGENT_CLI=codex
+```
+
+`run-agent-worker.sh` consumes the worker contract (`WORKTREE_DIR`, `TASK_SPEC_FILE`, `RESULTS_JSON_PATH`, `LINEAR_IDENTIFIER`, `GITHUB_ISSUE_NUMBER`, `BRANCH_NAME`), invokes `ROX_WORKER_AGENT_CLI` inside `WORKTREE_DIR` (`codex` non-interactive `exec --full-auto` by default, or a custom command template supporting `{task_spec_file}`, `{prompt_file}`, `{worktree_dir}`, and `{results_json_path}`), verifies `git status --porcelain` is non-empty, runs `bash scripts/check-old-brand.sh` and `python3 tooling/pii/scan.py --skip-gitleaks --changed` when present, and writes `{"summary": "..."}` to `RESULTS_JSON_PATH`. Before committing or opening a PR, `WorktreeWorker` also rejects any patch path outside valid repository top-level directories or tracked root files and escalates violations to `needs-human`.
 
 ## Self-hosted frontend release adapter
 

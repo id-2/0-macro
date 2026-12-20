@@ -1,8 +1,8 @@
 //! Postgres persistence for message open tracking.
 use chrono::{DateTime, Utc};
 use email_core::read_receipts::{MessageReadReceipt, ReadReceiptRepository, ReadReceiptToken};
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::{Report, prelude::IntoRootcause};
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 

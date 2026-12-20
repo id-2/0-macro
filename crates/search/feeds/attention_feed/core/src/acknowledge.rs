@@ -5,8 +5,8 @@
 //! tells the viewer's other sessions, and returns a receipt that undo
 //! reverses exactly.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::{

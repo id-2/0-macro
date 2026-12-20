@@ -4,8 +4,8 @@
 use super::*;
 use email_core::{models::GetEmailsRequest, ports::NoOpEnqueuer, service::EmailServiceImpl};
 use item_filters::ast::{CrmScope, LiteralTree};
-use rox_event_broker_core::NoopMacroEventBroker;
 use pagination_types::{CursorVal, CursorWithValAndFilter};
+use rox_event_broker_core::NoopMacroEventBroker;
 use {
     crm_core::service::CrmServiceImpl, crm_outbound::companies_repo::CompaniesRepositoryImpl,
     crm_outbound::no_op_resolver::NoOpCompanyMetadataResolver,

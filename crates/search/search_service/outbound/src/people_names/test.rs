@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use contacts_core::models::contact::{Contact, ContactId};
 use contacts_core::models::people::{NamedPeopleQuery, PeopleSearchLimit, PersonMatch};
 use contacts_core::ports::PeopleNamingService;
-use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 use rootcause::Report;
+use rox_user_id::user_id::{RoxUserId, RoxUserIdStr};
 
 use super::ContactsPeopleNames;
 use search_service_core::operator_names::SearchPeopleNames;

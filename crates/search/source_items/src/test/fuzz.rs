@@ -4,8 +4,8 @@
 
 use super::assert_exact;
 use crate::audit;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rand::{Rng, SeedableRng, rngs::StdRng};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::collections::BTreeMap;
 use tokio::sync::watch;

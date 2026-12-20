@@ -2,9 +2,9 @@ use contacts_core::{
     models::{contact::ContactName, page::MAX_CONTACT_PAGE_SIZE},
     ports::ContactNameReader,
 };
-use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use non_empty::NonEmpty;
 use rootcause::{Report, prelude::*};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use std::ops::Deref;
 

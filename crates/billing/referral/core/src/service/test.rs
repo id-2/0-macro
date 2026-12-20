@@ -1,10 +1,10 @@
 use std::ops::Deref;
 
-use rox_user_id::{email::EmailStr, user_id::RoxUserIdStr};
 use notification_core::{
     models::SendNotificationRequest, service::NotificationIngress, service::SendNotificationError,
 };
 use rootcause::Report;
+use rox_user_id::{email::EmailStr, user_id::RoxUserIdStr};
 
 use crate::{
     models::ReferralError,
@@ -69,8 +69,7 @@ fn with_parts(
     }
 }
 
-fn referred() -> rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'static>>
-{
+fn referred() -> rox_user_id::user_id::RoxUserId<rox_user_id::lowercased::Lowercase<'static>> {
     rox_user_id::user_id::RoxUserId::parse_from_str("macro|new@example.com")
         .unwrap()
         .lowercase()

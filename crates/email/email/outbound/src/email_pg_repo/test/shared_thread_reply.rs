@@ -163,12 +163,9 @@ async fn shared_thread_reads_only_the_viewers_reply_drafts(
     let owner_draft = uuid::uuid!("ee000002-0000-0000-0000-000000000002");
     let owner_moved_draft = uuid::uuid!("ee000005-0000-0000-0000-000000000005");
     let reader_inbox = insert_recipient_inbox(&pool).await?;
-    let owner = sqlx::query_scalar!(
-        "SELECT rox_id FROM email_links WHERE id = $1",
-        owner_inbox
-    )
-    .fetch_one(&pool)
-    .await?;
+    let owner = sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", owner_inbox)
+        .fetch_one(&pool)
+        .await?;
     let service = service(pool, GrantsInbox(owner_inbox));
     let reader_reply = service
         .save_draft_for_user_impl(recipient(), Some(reader_inbox), reply_to(parent))

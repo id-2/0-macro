@@ -1,6 +1,5 @@
 use super::*;
 use chrono::{DateTime, Duration, Utc};
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use reminders_core::email_followup::{EmailReminderCondition, service::EmailFollowupService};
 use reminders_core::ports::Clock;
 use reminders_core::{
@@ -8,6 +7,7 @@ use reminders_core::{
     models::{DeliveryOutcome, DueFiring, SweepSummary},
     ports::ReminderDispatch,
 };
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

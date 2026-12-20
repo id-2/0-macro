@@ -5,9 +5,9 @@ use agent_session_core::routines::{
     ValidatedRoutineSession,
 };
 use chrono::Utc;
+use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::generate_uuid_v7;
-use model_owner::Owner;
 use serde_json::json;
 use std::{collections::VecDeque, sync::Mutex};
 use tokio::time::Instant;
@@ -28,8 +28,8 @@ use crate::{
 };
 use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
 use entity_kind::EntityType;
-use rox_uuid::Uuid;
 use routine_program::RoutineProgram;
+use rox_uuid::Uuid;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 const USER: &str = "macro|routine@rox.one";
@@ -1141,7 +1141,11 @@ async fn an_ordinary_step_opens_no_run_and_carries_no_binding() {
         .unwrap();
     runner.cancel(&owner(), &handle).await.unwrap();
 
-    assert!(runner.sessions.prompts.lock().unwrap()[0].sponsorship_binding.is_none());
+    assert!(
+        runner.sessions.prompts.lock().unwrap()[0]
+            .sponsorship_binding
+            .is_none()
+    );
     assert!(runs.opened.lock().unwrap().is_empty());
     assert!(runs.closed.lock().unwrap().is_empty());
 }

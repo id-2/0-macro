@@ -156,6 +156,12 @@ use harness_bindings::{PgHarnessBindings, PgHarnessPresence, RUNTIME_CONNECTION_
 use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
 use kafka_util::{GroupName, KafkaEventConsumer, consumer_span, record_span_error};
 use lexical_client::LexicalClient;
+use model_providers::{
+    CursorModels, InMemoryModels, MacrodModels, PgKnownModels, VisibleHarnessAccess,
+};
+use permission_policy::PgPermissionPolicySource;
+use rdkafka::consumer::CommitMode;
+use rdkafka::message::{BorrowedMessage, Message as _};
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use rox_entrypoint::shutdown_signal;
 use rox_event_broker_core::{
@@ -163,12 +169,6 @@ use rox_event_broker_core::{
 };
 use rox_event_broker_inbound::kafka_event_consumer::KafkaConsumerAdapter;
 use rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher;
-use model_providers::{
-    CursorModels, InMemoryModels, MacrodModels, PgKnownModels, VisibleHarnessAccess,
-};
-use permission_policy::PgPermissionPolicySource;
-use rdkafka::consumer::CommitMode;
-use rdkafka::message::{BorrowedMessage, Message as _};
 use service_urls::{AgentHarnessEgressUrl, ConnectionGatewayUrl, LexicalServiceUrl, McpServiceUrl};
 use service_urls::{StaticFilePublicUrl, StaticFileServiceUrl};
 use sqlx::postgres::PgPoolOptions;
@@ -178,8 +178,7 @@ use {
     agent_changes_core::service::AgentChangesService, agent_changes_core::service::CaptureOnTurnEnd,
 };
 use {
-    agent_egress_outbound::rox_mcp::RoxApiTokenSigner,
-    agent_egress_outbound::rox_mcp::WithMacroMcp,
+    agent_egress_outbound::rox_mcp::RoxApiTokenSigner, agent_egress_outbound::rox_mcp::WithMacroMcp,
 };
 use {
     agent_egress_outbound::tool_approvals::PgToolApprovalSignals,
@@ -223,13 +222,13 @@ use {
     rox_authorization_core::models::InternalAuthConfig,
     rox_authorization_core::service::RoxAuthorizationServiceImpl,
     rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
     rox_authorization_outbound::PgBotAuthorizationRepo,
     rox_authorization_outbound::PgBotAuthorizer,
     rox_authorization_outbound::PgHarnessAuthorizationRepo,
     rox_authorization_outbound::PgHarnessAuthorizer,
     rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
     rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
 };
 
 use runtime_commands::consume_runtime_commands;
@@ -749,6 +748,13 @@ pub async fn run() -> anyhow::Result<()> {
     )
     .await
     .context("failed to build the in-memory agent tool context")?;
+    // The extension platform runs in document storage. Its management tools and the tools of enabled
+    // packages reach this service's agents over the internal link; when it is down, turns go on without them.
+    let extension_link = Arc::new(extensions::outbound::agent_link::AgentLinkClient::new(
+        &service_urls::DocumentStorageServiceUrl::new()?.to_string(),
+        config.document_storage_service_auth_key.clone(),
+    ));
+    let tool_context = tool_context.with_extensions(extension_link.clone());
     let cognition_runtime = agent_harness_service::cognition::build(
         cognition_config,
         pool.clone(),
@@ -1119,7 +1125,12 @@ pub async fn run() -> anyhow::Result<()> {
     let memory_service =
         agent_tools::memory::build_memory_service(pool.clone(), tool_context.clone());
     let mut inmem_engine =
-        RigTurnEngine::new(memory_service, tool_context.clone()).with_gate(owner_tool_gate);
+        RigTurnEngine::new(memory_service, tool_context.clone())
+            .with_gate(owner_tool_gate)
+            .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
+                extension_link.clone(),
+                extension_link,
+            ));
     let gemini_4_key = config.gemini_4_api_key();
     if let Some(key) = gemini_4_key {
         let carbon_enabled =

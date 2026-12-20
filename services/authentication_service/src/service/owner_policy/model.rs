@@ -331,7 +331,8 @@ fn identifier(s: &str) -> bool {
 // Postgres checkpoints only retain microseconds. Compile and store the same
 // bounds that the directory can actually evaluate.
 fn checkpoint_precision(t: Stamp) -> Stamp {
-    DateTime::from_timestamp_micros(t.timestamp_micros()).expect("a chrono timestamp fits in micros")
+    DateTime::from_timestamp_micros(t.timestamp_micros())
+        .expect("a chrono timestamp fits in micros")
 }
 
 fn valid_range(from: Option<Stamp>, until: Option<Stamp>) -> bool {

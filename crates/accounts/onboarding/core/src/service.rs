@@ -110,11 +110,7 @@ where
     }
 
     #[tracing::instrument(skip(self, user), err)]
-    async fn complete(
-        &self,
-        user: RoxUserIdStr<'static>,
-        skipped: bool,
-    ) -> Result<OnboardingRow> {
+    async fn complete(&self, user: RoxUserIdStr<'static>, skipped: bool) -> Result<OnboardingRow> {
         self.repo.complete(&user, skipped).await
     }
 

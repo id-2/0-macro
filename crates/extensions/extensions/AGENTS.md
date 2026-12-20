@@ -21,6 +21,13 @@ audit. Composed by `document_storage_service` (HTTP management API) and
 - `src/domain/{service,lifecycle,ports}.rs`: lifecycle service, pure state
   machine, and ports.
 - `src/domain/authority/`: grants, consents, team policies, and audit journal.
+- `src/compose/dispatch.rs`: the one dispatcher of package `agentTool`
+  handlers. A tool is listed only with a handler and an allow-list entry
+  (`<package>/<tool>`); the rest show as `handler_missing` in health.
+- `src/inbound/agent_link.rs` and `src/outbound/agent_link.rs`: internal HTTP
+  link (`/internal/extensions/agent`, internal key only). Document storage
+  serves it; `agent_harness_service` uses the client. Every caller is a
+  program, and a run is decided again on the server before the handler.
 - `src/outbound/postgres.rs`: lifecycle queries (`extension_profiles`,
   `extension_installs`, `extension_operations`, `extension_*_data`).
 - Sibling crates: `crates/extensions/extension_catalog` (signed index),

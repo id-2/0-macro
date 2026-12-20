@@ -17,14 +17,16 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use calendar_events_core::{
-    ics::{CalendarEventExport, CalendarEventExportAccess, IcsParticipant, IcsPurpose, render_event_ics},
+    ics::{
+        CalendarEventExport, CalendarEventExportAccess, IcsParticipant, IcsPurpose,
+        render_event_ics,
+    },
     models::{
         ActorInboxes, AttendeeResponseStatus, CalendarAttendee, CalendarAttendeeInput,
         CalendarEvent, CalendarEventDraft, CalendarEventOverride, CalendarEventPatch,
-        CalendarEventSource, CalendarEventUpsert, CalendarOccurrence, ConferenceChange,
-        EventStart, EventStatus, EventTime, EventTransparency, EventType, EventVisibility,
-        GuestPolicy, OccurrenceRange, ProviderCalendarTarget, ProviderEventSource,
-        ViewerCapabilities,
+        CalendarEventSource, CalendarEventUpsert, CalendarOccurrence, ConferenceChange, EventStart,
+        EventStatus, EventTime, EventTransparency, EventType, EventVisibility, GuestPolicy,
+        OccurrenceRange, ProviderCalendarTarget, ProviderEventSource, ViewerCapabilities,
     },
     ports::{
         CalendarMutationProvider, CalendarProviderError, CalendarProviderErrorKind,
@@ -172,11 +174,7 @@ impl RoxCalendarProvider {
         Ok(Some((projection, source)))
     }
 
-    async fn notify_external_invitees(
-        &self,
-        event: &CalendarEvent,
-        recipients: Vec<String>,
-    ) {
+    async fn notify_external_invitees(&self, event: &CalendarEvent, recipients: Vec<String>) {
         let Some(sender) = &self.invite_sender else {
             return;
         };
@@ -394,7 +392,8 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             || patch.location.is_some()
             || patch.description.is_some()
         {
-            let recipients = updated_invite_recipients(&previous_attendees, &projection.event.attendees, patch);
+            let recipients =
+                updated_invite_recipients(&previous_attendees, &projection.event.attendees, patch);
             self.notify_external_invitees(&projection.event, recipients)
                 .await;
         }
@@ -816,12 +815,14 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &target.range,
         )?;
 
-        Ok(ProviderRsvpOutcome::Applied(Box::new(CalendarEventUpsert {
-            event: projection.event,
-            source: CalendarEventSource::Rox(source),
-            overrides: projection.overrides,
-            occurrences,
-        })))
+        Ok(ProviderRsvpOutcome::Applied(Box::new(
+            CalendarEventUpsert {
+                event: projection.event,
+                source: CalendarEventSource::Rox(source),
+                overrides: projection.overrides,
+                occurrences,
+            },
+        )))
     }
 
     async fn add_attendees(
@@ -1180,9 +1181,11 @@ fn build_attendees(
         };
         attendees.push(CalendarAttendee {
             email: email.to_string(),
-            display_name: prev
-                .and_then(|p| p.display_name.clone())
-                .or_else(|| is_organizer.then(|| organizer_name.map(str::to_string)).flatten()),
+            display_name: prev.and_then(|p| p.display_name.clone()).or_else(|| {
+                is_organizer
+                    .then(|| organizer_name.map(str::to_string))
+                    .flatten()
+            }),
             response_status: input
                 .response_status
                 .or_else(|| prev.map(|p| p.response_status))
@@ -1223,7 +1226,11 @@ fn apply_patch_to_event(event: &mut CalendarEvent, patch: &CalendarEventPatch) {
         event.conference_provider = None;
     }
     if let Some(inputs) = &patch.attendees {
-        let organizer_email = event.organizer_email.as_deref().unwrap_or_default().to_string();
+        let organizer_email = event
+            .organizer_email
+            .as_deref()
+            .unwrap_or_default()
+            .to_string();
         let organizer_name = event.organizer_name.clone();
         event.attendees = build_attendees(
             inputs,
@@ -1387,7 +1394,10 @@ fn truncate_recurrence_lines(lines: &[String], cutoff: &EventStart) -> Vec<Strin
         .collect()
 }
 
-fn parse_rrule_set(master_time: &EventTime, recurrence_lines: &[String]) -> Result<RRuleSet, CalendarProviderError> {
+fn parse_rrule_set(
+    master_time: &EventTime,
+    recurrence_lines: &[String],
+) -> Result<RRuleSet, CalendarProviderError> {
     let start_line = match master_time {
         EventTime::AllDay { start_date, .. } => {
             format!("DTSTART;VALUE=DATE:{}", start_date.format(COMPACT_DATE))
@@ -1558,25 +1568,29 @@ pub(crate) fn materialize_occurrences(
                 continue;
             }
             if ov.time.overlaps(range) {
-                materialized.entry(key.clone()).or_insert(CalendarOccurrence {
-                    event_id,
-                    occurrence_key: key.clone(),
-                    recurrence_id: Some(key),
-                    time: ov.time.clone(),
-                    is_cancelled: false,
-                });
+                materialized
+                    .entry(key.clone())
+                    .or_insert(CalendarOccurrence {
+                        event_id,
+                        occurrence_key: key.clone(),
+                        recurrence_id: Some(key),
+                        time: ov.time.clone(),
+                        is_cancelled: false,
+                    });
             }
             continue;
         }
         let time = instance_time_from_master(master_time, &start);
         if time.overlaps(range) {
-            materialized.entry(key.clone()).or_insert(CalendarOccurrence {
-                event_id,
-                occurrence_key: key.clone(),
-                recurrence_id: Some(key),
-                time,
-                is_cancelled: false,
-            });
+            materialized
+                .entry(key.clone())
+                .or_insert(CalendarOccurrence {
+                    event_id,
+                    occurrence_key: key.clone(),
+                    recurrence_id: Some(key),
+                    time,
+                    is_cancelled: false,
+                });
         }
     }
 

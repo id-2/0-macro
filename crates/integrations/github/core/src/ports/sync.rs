@@ -7,8 +7,8 @@ use rox_user_id::user_id::RoxUserIdStr;
 use crate::models::{
     AppJwt, EnrichedGithubPullRequest, GithubAppInstallationSource, GithubAuthenticatedUser,
     GithubError, GithubInstallationAccessToken, GithubKey, GithubPullRequestDetails,
-    GithubRepository, GithubSetupAccessToken, GithubUserInstallation, RoxTaskId,
-    PullRequestIndexPage, PullRequestIndexRequest, ResolvedTeamTaskReference, TeamTaskReference,
+    GithubRepository, GithubSetupAccessToken, GithubUserInstallation, PullRequestIndexPage,
+    PullRequestIndexRequest, ResolvedTeamTaskReference, RoxTaskId, TeamTaskReference,
     ValidatedGithubWebhookEvent,
 };
 

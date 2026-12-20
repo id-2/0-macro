@@ -16,7 +16,6 @@ use ai_toolset::{ToolAnnotated, ToolAnnotations};
 use async_trait::async_trait;
 use cowlike::CowLike;
 use entity_kind::{Entity, EntityType};
-use rox_user_id::user_id::RoxUserIdStr;
 use notification_core::{
     models::{
         UserNotificationRow,
@@ -29,6 +28,7 @@ use notification_core::{
 };
 use pagination_types::CreatedAt;
 use rootcause::compat::boxed_error::IntoBoxedError;
+use rox_user_id::user_id::RoxUserIdStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;

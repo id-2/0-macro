@@ -81,4 +81,3 @@ async fn refreshes_origin_main_without_changing_the_users_branch_or_files() {
         "uncommitted work"
     );
 }
-
