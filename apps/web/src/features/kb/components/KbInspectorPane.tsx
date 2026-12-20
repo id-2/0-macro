@@ -6,30 +6,52 @@ import CopyIcon from '@icon/system/regular/copy.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import TagIcon from '@icon/system/regular/tag.svg';
+import type { KbClassifyResponse } from '@service-storage/generated/schemas/kbClassifyResponse';
 import {
   Badge,
   Button,
   EmptyStatePanel,
   Input,
-  Spinner,
   type TabOption,
   Tabs,
 } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import { type KbInspectorTab, useKb } from '../context/KbContext';
 import { formatByteSize } from '../core/kb-uri';
 import {
+  useAddKbReplicantMutation,
+  useClassifyKbRecordMutation,
+  useKbRecordBlobQuery,
+  useRemoveKbReplicantMutation,
   useUpdateKbRecordMutation,
   useUpdateKbRecordTagsMutation,
 } from '../queries/use-kb';
+import { KbClassifyPanel } from './KbClassifyPanel';
+import { KbReplicantsControl } from './KbReplicantsControl';
+import { KbRichPreview } from './KbRichPreview';
 
 export function KbInspectorPane() {
   const kb = useKb();
   const updateRecord = useUpdateKbRecordMutation();
   const updateTags = useUpdateKbRecordTagsMutation();
+  const addReplicant = useAddKbReplicantMutation();
+  const removeReplicant = useRemoveKbReplicantMutation();
+  const classifyRecord = useClassifyKbRecordMutation();
+
+  const blobQuery = useKbRecordBlobQuery(
+    kb.selectedRecordId,
+    () =>
+      kb.inspectorTab() === 'preview' &&
+      Boolean(kb.detailQuery.data?.uploaded)
+  );
+
   const [newTagInput, setNewTagInput] = createSignal('');
   const [tagScope, setTagScope] = createSignal<'user' | 'team'>('user');
+  const [classifyState, setClassifyState] = createSignal<
+    { recordId: string; response: KbClassifyResponse } | undefined
+  >(undefined);
 
   const dateTimeFormatter = () =>
     new Intl.DateTimeFormat(formatLocale(), {
@@ -45,6 +67,12 @@ export function KbInspectorPane() {
     { value: 'tags', label: t('kb.inspectorTabTags') },
   ];
 
+  const isMutating = () =>
+    updateRecord.isPending ||
+    updateTags.isPending ||
+    addReplicant.isPending ||
+    removeReplicant.isPending;
+
   const handleAddTag = async (recordId: string) => {
     const tagName = newTagInput().trim();
     if (!tagName || updateTags.isPending) return;
@@ -54,6 +82,30 @@ export function KbInspectorPane() {
         body: { add: [tagName], scope: tagScope() },
       });
       setNewTagInput('');
+    } catch {
+      toast.failure(t('kb.saveError'));
+    }
+  };
+
+  const handleApplySuggestedTag = async (recordId: string, tagName: string) => {
+    if (updateTags.isPending) return;
+    try {
+      await updateTags.mutateAsync({
+        id: recordId,
+        body: { add: [tagName], scope: tagScope() },
+      });
+      const current = classifyState();
+      if (current && current.recordId === recordId) {
+        setClassifyState({
+          recordId,
+          response: {
+            ...current.response,
+            suggestedTags: current.response.suggestedTags.filter(
+              (item) => item.name.toLowerCase() !== tagName.toLowerCase()
+            ),
+          },
+        });
+      }
     } catch {
       toast.failure(t('kb.saveError'));
     }
@@ -80,6 +132,37 @@ export function KbInspectorPane() {
       await updateRecord.mutateAsync({ id, body });
     } catch {
       toast.failure(t('kb.saveError'));
+    }
+  };
+
+  const handleAddReplicant = async (recordId: string, groupId: string) => {
+    if (addReplicant.isPending) return;
+    try {
+      await addReplicant.mutateAsync({
+        id: recordId,
+        body: { groupId },
+      });
+    } catch {
+      toast.failure(t('kb.saveError'));
+    }
+  };
+
+  const handleRemoveReplicant = async (recordId: string, groupId: string) => {
+    if (removeReplicant.isPending) return;
+    try {
+      await removeReplicant.mutateAsync({ id: recordId, groupId });
+    } catch {
+      toast.failure(t('kb.saveError'));
+    }
+  };
+
+  const handleClassify = async (recordId: string) => {
+    if (classifyRecord.isPending) return;
+    try {
+      const response = await classifyRecord.mutateAsync(recordId);
+      setClassifyState({ recordId, response });
+    } catch {
+      toast.failure(t('kb.loadError'));
     }
   };
 
@@ -113,8 +196,10 @@ export function KbInspectorPane() {
                   <ArrowLeftIcon class="size-4" />
                 </Button>
               </div>
-              <div class="flex flex-1 items-center justify-center p-4">
-                <Spinner />
+              <div class="flex flex-col gap-3 p-4">
+                <Skeleton class="h-10 w-full rounded-md" />
+                <Skeleton class="h-28 w-full rounded-md" />
+                <Skeleton class="h-28 w-full rounded-md" />
               </div>
             </div>
           </Match>
@@ -152,6 +237,12 @@ export function KbInspectorPane() {
                   (g) =>
                     g.kbDatabaseId === detail().kbDatabaseId && !g.isInboxGroup
                 );
+              const activeClassify = () => {
+                const state = classifyState();
+                return state && state.recordId === detail().id
+                  ? state.response
+                  : undefined;
+              };
 
               return (
                 <div class="flex h-full min-h-0 flex-col">
@@ -169,12 +260,23 @@ export function KbInspectorPane() {
                         <ArrowLeftIcon class="size-4" />
                       </Button>
                       <div class="min-w-0">
-                        <h2
-                          class="truncate text-sm font-semibold text-ink"
-                          data-testid="kb-inspector-title"
-                        >
-                          {detail().name}
-                        </h2>
+                        <div class="flex items-center gap-1.5">
+                          <h2
+                            class="truncate text-sm font-semibold text-ink"
+                            data-testid="kb-inspector-title"
+                          >
+                            {detail().name}
+                          </h2>
+                          <Show when={detail().isReplicant}>
+                            <Badge
+                              size="sm"
+                              variant="accent"
+                              data-testid="kb-inspector-replicant-badge"
+                            >
+                              {t('kb.badgeReplicant')}
+                            </Badge>
+                          </Show>
+                        </div>
                         <p
                           class="truncate font-mono text-[11px] text-ink-muted"
                           data-testid="kb-inspector-uri"
@@ -288,7 +390,7 @@ export function KbInspectorPane() {
                                         ? 'primary'
                                         : 'secondary'
                                     }
-                                    disabled={updateRecord.isPending}
+                                    disabled={isMutating()}
                                     data-testid={`kb-file-to-group-${group.projectId}`}
                                     onClick={() =>
                                       fireAndForget(
@@ -308,7 +410,7 @@ export function KbInspectorPane() {
                                 <Button
                                   size="xs"
                                   variant="ghost"
-                                  disabled={updateRecord.isPending}
+                                  disabled={isMutating()}
                                   data-testid="kb-move-to-inbox-btn"
                                   onClick={() =>
                                     fireAndForget(
@@ -325,59 +427,81 @@ export function KbInspectorPane() {
                               </Show>
                             </div>
                           </div>
+
+                          <KbReplicantsControl
+                            databaseId={detail().kbDatabaseId}
+                            primaryGroupId={detail().groupId}
+                            replicantGroupIds={detail().replicantGroupIds ?? []}
+                            groups={kb.bootstrapQuery.data?.groups ?? []}
+                            disabled={isMutating()}
+                            onAddReplicant={(groupId) =>
+                              fireAndForget(
+                                handleAddReplicant(detail().id, groupId),
+                                'kb'
+                              )
+                            }
+                            onRemoveReplicant={(groupId) =>
+                              fireAndForget(
+                                handleRemoveReplicant(detail().id, groupId),
+                                'kb'
+                              )
+                            }
+                            onRevealGroup={(groupId) =>
+                              kb.revealInGroup(groupId, detail().id)
+                            }
+                          />
+
+                          <KbClassifyPanel
+                            suggestedGroups={activeClassify()?.suggestedGroups}
+                            suggestedTags={activeClassify()?.suggestedTags}
+                            hasLoaded={Boolean(activeClassify())}
+                            isClassifying={classifyRecord.isPending}
+                            isMutating={isMutating()}
+                            onRunClassify={() =>
+                              fireAndForget(handleClassify(detail().id), 'kb')
+                            }
+                            onMoveToGroup={(groupId) =>
+                              fireAndForget(
+                                handleUpdateRecord(detail().id, {
+                                  groupId,
+                                  inboxState: 'filed',
+                                }),
+                                'kb'
+                              )
+                            }
+                            onReplicateToGroup={(groupId) =>
+                              fireAndForget(
+                                handleAddReplicant(detail().id, groupId),
+                                'kb'
+                              )
+                            }
+                            onApplyTag={(tagName) =>
+                              fireAndForget(
+                                handleApplySuggestedTag(detail().id, tagName),
+                                'kb'
+                              )
+                            }
+                          />
                         </div>
                       ))
                       .with('preview', () => (
-                        <div
-                          class="flex flex-col gap-3"
-                          data-testid="kb-preview-content"
-                        >
-                          <Show when={detail().emlHeaders}>
-                            {(eml) => (
-                              <div class="rounded-md border border-edge-subtle bg-surface-muted p-2.5">
-                                <dl class="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
-                                  <dt class="text-ink-muted">
-                                    {t('kb.inspectorEmlSubject')}
-                                  </dt>
-                                  <dd class="font-medium text-ink">
-                                    {eml().subject ?? '-'}
-                                  </dd>
-                                  <dt class="text-ink-muted">
-                                    {t('kb.inspectorEmlFrom')}
-                                  </dt>
-                                  <dd class="text-ink">{eml().from ?? '-'}</dd>
-                                  <dt class="text-ink-muted">
-                                    {t('kb.inspectorEmlTo')}
-                                  </dt>
-                                  <dd class="text-ink">{eml().to ?? '-'}</dd>
-                                  <dt class="text-ink-muted">
-                                    {t('kb.inspectorEmlDate')}
-                                  </dt>
-                                  <dd class="text-ink">{eml().date ?? '-'}</dd>
-                                  <dt class="text-ink-muted">
-                                    {t('kb.inspectorEmlMessageId')}
-                                  </dt>
-                                  <dd class="truncate font-mono text-[11px] text-ink-muted">
-                                    {eml().messageId ?? '-'}
-                                  </dd>
-                                </dl>
-                              </div>
-                            )}
-                          </Show>
-
-                          <Show
-                            when={detail().extractedText.trim().length > 0}
-                            fallback={
-                              <p class="text-ink-muted">
-                                {t('kb.inspectorEmptyPreview')}
-                              </p>
-                            }
-                          >
-                            <pre class="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-ink">
-                              {detail().extractedText}
-                            </pre>
-                          </Show>
-                        </div>
+                        <KbRichPreview
+                          recordId={detail().id}
+                          fileName={detail().name}
+                          fileType={detail().fileType}
+                          mimeType={detail().mimeType}
+                          uploaded={detail().uploaded}
+                          extractedText={detail().extractedText}
+                          emlHeaders={detail().emlHeaders}
+                          blobBytes={blobQuery.data ?? null}
+                          blobPending={
+                            Boolean(detail().uploaded) &&
+                            blobQuery.isPending &&
+                            !blobQuery.data
+                          }
+                          blobError={blobQuery.isError}
+                          onOpenKbRecord={(id) => kb.selectRecord(id)}
+                        />
                       ))
                       .with('links', () => (
                         <div

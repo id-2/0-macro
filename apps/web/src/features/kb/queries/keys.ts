@@ -26,4 +26,16 @@ export const kbKeys = createQueryKeys('kb', {
     accountId,
     recordId,
   ],
+  blob: (accountId: string | undefined, recordId: string | undefined) => [
+    accountId,
+    recordId,
+  ],
+  tags: (
+    accountId: string | undefined,
+    databaseId: string | null | undefined
+  ) => [accountId, databaseId ?? null],
+  smartRules: (
+    accountId: string | undefined,
+    databaseId: string | undefined
+  ) => [accountId, databaseId],
 });

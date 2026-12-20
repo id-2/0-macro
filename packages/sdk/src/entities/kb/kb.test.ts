@@ -6,6 +6,7 @@ import { KbDatabase } from './database';
 import { KbGroup } from './group';
 import { KbRecord } from './record';
 import { KbSmartGroup } from './smart-group';
+import { KbSmartRule } from './smart-rule';
 
 function makeStubClient() {
   const client = new RoxClient({
@@ -352,5 +353,214 @@ describe('KB SDK namespace and handles', () => {
     await expect(rox.kb.smartGroup('missing-sg').name()).rejects.toBeInstanceOf(
       RoxNotFoundError,
     );
+  });
+
+  test('wraps database-wide tags, replicants, classify, and smart rules with handle conversion', async () => {
+    const calls: Array<{ op: string; args?: unknown }> = [];
+    const rox = new Rox({ token: 'test-key', webAppUrl: 'https://rox.one' });
+    const now = '2026-12-21T00:00:00Z';
+    const db = rox.kb.database('db-1');
+    const grpPrimary = rox.kb.group('grp-1');
+    const grpReplica = rox.kb.group('grp-2');
+
+    const baseDetail = {
+      id: 'rec-1',
+      uri: 'rox://kb/rec-1',
+      kbDatabaseId: 'db-1',
+      groupId: 'grp-1',
+      groupName: 'Research',
+      replicantGroupIds: ['grp-2'],
+      isReplicant: true,
+      name: 'Spec.pdf',
+      fileType: 'pdf',
+      mimeType: 'application/pdf',
+      uploaded: true,
+      contentLocation: 'kb/blobs/sha256hex',
+      inboxState: 'filed' as const,
+      captureSource: 'upload' as const,
+      sourceUrl: null,
+      sourceMeta: {},
+      emlHeaders: null,
+      byteSize: 1024,
+      contentSha256: 'sha256hex',
+      extractedText: 'Vector search architecture',
+      tags: [],
+      inboundLinks: [],
+      outboundLinks: [],
+      seeAlso: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const ruleDto = {
+      id: 'rule-1',
+      databaseId: 'db-1',
+      name: 'Auto-replicate PDFs',
+      enabled: true,
+      triggerKind: 'on_import' as const,
+      filterQuery: 'type:pdf',
+      actions: [
+        { kind: 'add_tags' as const, tags: ['pdf'] },
+        { kind: 'replicate_to_group' as const, groupId: 'grp-2' },
+      ],
+      createdBy: 'user-1',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    Object.assign(rox._client.storage, {
+      kbListTags: async (args: unknown) => {
+        calls.push({ op: 'kbListTags', args });
+        return {
+          data: {
+            tags: [
+              {
+                optionId: 'opt-1',
+                name: 'architecture',
+                color: '#6366F1',
+                recordCount: 9,
+              },
+            ],
+          },
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbAddReplicant: async (args: unknown) => {
+        calls.push({ op: 'kbAddReplicant', args });
+        return {
+          data: baseDetail,
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbRemoveReplicant: async (args: unknown) => {
+        calls.push({ op: 'kbRemoveReplicant', args });
+        return {
+          data: { ...baseDetail, replicantGroupIds: [], isReplicant: false },
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbClassifyRecord: async (args: unknown) => {
+        calls.push({ op: 'kbClassifyRecord', args });
+        return {
+          data: {
+            recordId: 'rec-1',
+            suggestedGroups: [
+              {
+                groupId: 'grp-2',
+                groupName: 'Secondary Vault',
+                score: 0.93,
+                reasons: ['vector_similarity', 'lexical_overlap'],
+              },
+            ],
+            suggestedTags: [
+              {
+                optionId: 'opt-1',
+                name: 'architecture',
+                color: null,
+                score: 0.88,
+              },
+            ],
+          },
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbListSmartRules: async (args: unknown) => {
+        calls.push({ op: 'kbListSmartRules', args });
+        return {
+          data: { rules: [ruleDto] },
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbCreateSmartRule: async (args: unknown) => {
+        calls.push({ op: 'kbCreateSmartRule', args });
+        return {
+          data: ruleDto,
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbUpdateSmartRule: async (args: unknown) => {
+        calls.push({ op: 'kbUpdateSmartRule', args });
+        return {
+          data: { ...ruleDto, enabled: false },
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbRunSmartRule: async (args: unknown) => {
+        calls.push({ op: 'kbRunSmartRule', args });
+        return {
+          data: {
+            rule: ruleDto,
+            matchedCount: 2,
+            modifiedRecordIds: ['rec-1', 'rec-2'],
+          },
+          response: new Response(null, { status: 200 }),
+        };
+      },
+      kbDeleteSmartRule: async (args: unknown) => {
+        calls.push({ op: 'kbDeleteSmartRule', args });
+        return {
+          data: undefined,
+          response: new Response(null, { status: 200 }),
+        };
+      },
+    });
+
+    const dbTags = await db.tags();
+    expect(dbTags[0]?.recordCount).toBe(9);
+    const allTags = await rox.kb.tags();
+    expect(allTags).toHaveLength(1);
+
+    const rec = rox.kb.record('rec-1');
+    await rec.addReplicant(grpReplica);
+    expect(await rec.isReplicant()).toBe(true);
+    expect(await rec.uploaded()).toBe(true);
+    const repGroups = await rec.replicantGroups();
+    expect(repGroups[0]).toBeInstanceOf(KbGroup);
+    expect(repGroups[0]?.id).toBe('grp-2');
+
+    const classified = await rec.classify();
+    expect(classified.suggestedGroups[0]?.group).toBeInstanceOf(KbGroup);
+    expect(classified.suggestedGroups[0]?.group.id).toBe('grp-2');
+    expect(classified.suggestedTags[0]?.name).toBe('architecture');
+
+    await rec.removeReplicant(grpReplica);
+    expect(await rec.isReplicant()).toBe(false);
+
+    const rule = await rox.kb.createSmartRule(db, {
+      name: 'Auto-replicate PDFs',
+      triggerKind: 'on_import',
+      filterQuery: 'type:pdf',
+      actions: [
+        { kind: 'add_tags', tags: ['pdf'] },
+        { kind: 'replicate_to_group', group: grpReplica },
+        { kind: 'move_to_group', group: grpPrimary },
+      ],
+    });
+    expect(rule).toBeInstanceOf(KbSmartRule);
+
+    const listedRules = await db.smartRules();
+    expect(listedRules[0]).toBeInstanceOf(KbSmartRule);
+
+    await rule.update({ enabled: false });
+    expect(await rule.enabled()).toBe(false);
+
+    const exec = await rule.run();
+    expect(exec.matchedCount).toBe(2);
+    expect(exec.modifiedRecords[0]).toBeInstanceOf(KbRecord);
+
+    await rule.delete();
+
+    expect(calls.map((c) => c.op)).toEqual([
+      'kbListTags',
+      'kbListTags',
+      'kbAddReplicant',
+      'kbClassifyRecord',
+      'kbRemoveReplicant',
+      'kbCreateSmartRule',
+      'kbListSmartRules',
+      'kbUpdateSmartRule',
+      'kbRunSmartRule',
+      'kbDeleteSmartRule',
+    ]);
   });
 });

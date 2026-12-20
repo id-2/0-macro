@@ -5,13 +5,21 @@ import { storageServiceClient } from '@service-storage/client';
 import type { CreateKbDatabaseCommand } from '@service-storage/generated/schemas/createKbDatabaseCommand';
 import type { CreateKbGroupCommand } from '@service-storage/generated/schemas/createKbGroupCommand';
 import type { CreateKbRecordCommand } from '@service-storage/generated/schemas/createKbRecordCommand';
+import type { CreateKbReplicantCommand } from '@service-storage/generated/schemas/createKbReplicantCommand';
+import type { CreateKbSmartRuleCommand } from '@service-storage/generated/schemas/createKbSmartRuleCommand';
 import type { KbBootstrapResponse } from '@service-storage/generated/schemas/kbBootstrapResponse';
+import type { KbClassifyResponse } from '@service-storage/generated/schemas/kbClassifyResponse';
 import type { KbRecordDetail } from '@service-storage/generated/schemas/kbRecordDetail';
+import type { KbRecordSummary } from '@service-storage/generated/schemas/kbRecordSummary';
 import type { KbSearchResult } from '@service-storage/generated/schemas/kbSearchResult';
 import type { KbSmartGroupPredicate } from '@service-storage/generated/schemas/kbSmartGroupPredicate';
+import type { KbSmartRule } from '@service-storage/generated/schemas/kbSmartRule';
+import type { KbSmartRuleRunResult } from '@service-storage/generated/schemas/kbSmartRuleRunResult';
 import type { KbSortField } from '@service-storage/generated/schemas/kbSortField';
+import type { KbTagCount } from '@service-storage/generated/schemas/kbTagCount';
 import type { UpdateKbRecordCommand } from '@service-storage/generated/schemas/updateKbRecordCommand';
 import type { UpdateKbRecordTagsCommand } from '@service-storage/generated/schemas/updateKbRecordTagsCommand';
+import type { UpdateKbSmartRuleCommand } from '@service-storage/generated/schemas/updateKbSmartRuleCommand';
 import type {
   CreateKbSmartGroupPayload,
   KbSearchPayload,
@@ -36,6 +44,13 @@ export function searchKbRecords(
   signal?: AbortSignal
 ): Promise<KbSearchResult> {
   return throwOnErr(() => storageServiceClient.kb.search(body, signal));
+}
+
+/** Capture a KB record payload directly from multi-file upload or drag-drop batches. */
+export function createKbRecord(
+  body: CreateKbRecordCommand
+): Promise<KbRecordSummary> {
+  return throwOnErr(() => storageServiceClient.kb.createRecord(body));
 }
 
 export function invalidateKbAll() {
@@ -252,6 +267,91 @@ export function useKbRecordDetailQuery(recordId: Accessor<string | undefined>) {
   );
 }
 
+function kbRecordBlobQueryOptions(
+  accountId: string | undefined,
+  id: string | undefined,
+  enabled: boolean
+) {
+  return queryOptions<Uint8Array<ArrayBuffer>>({
+    queryKey: kbKeys.blob(accountId, id).queryKey,
+    enabled: enabled && Boolean(accountId) && Boolean(id),
+    queryFn: ({ signal }) => {
+      if (!id) throw new Error('Missing KB record id');
+      return throwOnErr(() =>
+        storageServiceClient.kb.getRecordBlob(id, signal)
+      );
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useKbRecordBlobQuery(
+  recordId: Accessor<string | undefined>,
+  enabled: Accessor<boolean> = () => true
+) {
+  const account = useQueryAccount();
+  return useQuery<Uint8Array<ArrayBuffer>>(() =>
+    kbRecordBlobQueryOptions(account()?.userId, recordId(), enabled())
+  );
+}
+
+function kbTagsQueryOptions(
+  accountId: string | undefined,
+  databaseId: string | null | undefined,
+  enabled: boolean
+) {
+  return queryOptions<KbTagCount[]>({
+    queryKey: kbKeys.tags(accountId, databaseId).queryKey,
+    enabled: enabled && Boolean(accountId),
+    queryFn: async ({ signal }) => {
+      const res = await throwOnErr(() =>
+        storageServiceClient.kb.listTags(databaseId ?? undefined, signal)
+      );
+      return res.tags;
+    },
+    staleTime: 10_000,
+  });
+}
+
+export function useKbTagsQuery(
+  databaseId: Accessor<string | null | undefined>,
+  enabled: Accessor<boolean> = () => true
+) {
+  const account = useQueryAccount();
+  return useQuery<KbTagCount[]>(() =>
+    kbTagsQueryOptions(account()?.userId, databaseId(), enabled())
+  );
+}
+
+function kbSmartRulesQueryOptions(
+  accountId: string | undefined,
+  databaseId: string | undefined,
+  enabled: boolean
+) {
+  return queryOptions<KbSmartRule[]>({
+    queryKey: kbKeys.smartRules(accountId, databaseId).queryKey,
+    enabled: enabled && Boolean(accountId) && Boolean(databaseId),
+    queryFn: async ({ signal }) => {
+      if (!databaseId) throw new Error('Missing KB database id');
+      const res = await throwOnErr(() =>
+        storageServiceClient.kb.listSmartRules(databaseId, signal)
+      );
+      return res.rules;
+    },
+    staleTime: 10_000,
+  });
+}
+
+export function useKbSmartRulesQuery(
+  databaseId: Accessor<string | undefined>,
+  enabled: Accessor<boolean> = () => true
+) {
+  const account = useQueryAccount();
+  return useQuery<KbSmartRule[]>(() =>
+    kbSmartRulesQueryOptions(account()?.userId, databaseId(), enabled())
+  );
+}
+
 export function useCreateKbDatabaseMutation() {
   return useMutation(() => ({
     mutationFn: (body: CreateKbDatabaseCommand) =>
@@ -270,8 +370,7 @@ export function useCreateKbGroupMutation() {
 
 export function useCreateKbRecordMutation() {
   return useMutation(() => ({
-    mutationFn: (body: CreateKbRecordCommand) =>
-      throwOnErr(() => storageServiceClient.kb.createRecord(body)),
+    mutationFn: (body: CreateKbRecordCommand) => createKbRecord(body),
     onSuccess: invalidateKbAll,
   }));
 }
@@ -293,6 +392,33 @@ export function useUpdateKbRecordTagsMutation() {
         storageServiceClient.kb.updateRecordTags(args.id, args.body)
       ),
     onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useAddKbReplicantMutation() {
+  return useMutation(() => ({
+    mutationFn: (args: { id: string; body: CreateKbReplicantCommand }) =>
+      throwOnErr(() =>
+        storageServiceClient.kb.addReplicant(args.id, args.body)
+      ),
+    onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useRemoveKbReplicantMutation() {
+  return useMutation(() => ({
+    mutationFn: (args: { id: string; groupId: string }) =>
+      throwOnErr(() =>
+        storageServiceClient.kb.removeReplicant(args.id, args.groupId)
+      ),
+    onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useClassifyKbRecordMutation() {
+  return useMutation(() => ({
+    mutationFn: (id: string): Promise<KbClassifyResponse> =>
+      throwOnErr(() => storageServiceClient.kb.classifyRecord(id)),
   }));
 }
 
@@ -318,6 +444,40 @@ export function useDeleteKbSmartGroupMutation() {
   return useMutation(() => ({
     mutationFn: (id: string) =>
       throwOnErr(() => storageServiceClient.kb.deleteSmartGroup(id)),
+    onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useCreateKbSmartRuleMutation() {
+  return useMutation(() => ({
+    mutationFn: (body: CreateKbSmartRuleCommand) =>
+      throwOnErr(() => storageServiceClient.kb.createSmartRule(body)),
+    onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useUpdateKbSmartRuleMutation() {
+  return useMutation(() => ({
+    mutationFn: (args: { id: string; body: UpdateKbSmartRuleCommand }) =>
+      throwOnErr(() =>
+        storageServiceClient.kb.updateSmartRule(args.id, args.body)
+      ),
+    onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useDeleteKbSmartRuleMutation() {
+  return useMutation(() => ({
+    mutationFn: (id: string) =>
+      throwOnErr(() => storageServiceClient.kb.deleteSmartRule(id)),
+    onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useRunKbSmartRuleMutation() {
+  return useMutation(() => ({
+    mutationFn: (id: string): Promise<KbSmartRuleRunResult> =>
+      throwOnErr(() => storageServiceClient.kb.runSmartRule(id)),
     onSuccess: invalidateKbAll,
   }));
 }
