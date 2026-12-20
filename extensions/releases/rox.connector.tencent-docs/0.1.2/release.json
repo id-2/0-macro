@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "575ecf2cddd43b50f19f7a7a4ebbf06a0abcb2edf49d6fa87d02dca7ae6658b5",
+    "size": 3513,
+    "unpackedSize": 10116
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:f97a711146fbfcdda5355a33dcddd3b10e4391cc80ff27d28c3f5b53b9db2e16",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extTencentDocs.ts",
+      "sha256": "9cc644de76d5941d90f57263c0f0b9c0b5a8717a91250b9c7305667fec8337b4",
+      "size": 2020
+    },
+    {
+      "path": "locale/ru/ext-tencent-docs.json",
+      "sha256": "cb529fdba2f7dcd99b91fa13f950eec781ecaa64fc306c5db68d354f79563427",
+      "size": 2979
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "e0f82aa0183a0beafdd482e9d81fe473a357411a60d3e955aa368065290294eb",
+      "size": 853
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "65bd9245adf86caf7262f182033ff1dbe9ff33e991b1f54df942ca1b03922fc8",
+      "size": 4264
+    }
+  ],
+  "id": "rox.connector.tencent-docs",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read"
+  ],
+  "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

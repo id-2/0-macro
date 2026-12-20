@@ -61,6 +61,7 @@ fn change(kind: ChangeKind) -> Change {
         parts: None,
         capabilities: None,
         settings: None,
+        ttl: None,
     }
 }
 

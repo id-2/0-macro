@@ -14,7 +14,7 @@
  * - Count != 50 or ID mismatch across any projection
  * - `rox.control-package` or internal libraries leaked into production index
  * - Missing NOTICE / license attribution (and checks B16 clean-room marker)
- * - Broken 2-version pairs (`0.1.0` & `0.1.1`) or placeholder hashes in `--strict` mode
+ * - Broken 2-version pairs (`0.1.2` & `0.1.3`) or placeholder hashes in `--strict` mode
  * - Missing EN/RU i18n keys referenced by any manifest
  *
  * Usage:
@@ -30,7 +30,7 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 export const CONTROL_PACKAGE_ID = 'rox.control-package';
-export const REQUIRED_VERSIONS = ['0.1.0', '0.1.1'];
+export const REQUIRED_VERSIONS = ['0.1.2', '0.1.3'];
 const ZERO_SHA256 = '0'.repeat(64);
 
 /** Canonical mapping of the 50 curated IDs (CONTRACT-v0.1.md §22). */
@@ -301,7 +301,7 @@ export async function verifyCatalog(options) {
       }
     }
 
-    // Version pair check (`0.1.0` and `0.1.1`) + NOTICE check.
+    // Version pair check (`0.1.2` and `0.1.3`) + NOTICE check.
     const noticesFound = [];
     const noticeFileCandidates = [
       path.join(repoDir, 'extensions', entry.roxId, 'NOTICE'),
@@ -632,7 +632,7 @@ function buildValidFixtureTree(rootDir) {
       manifestVersion: '0.1',
       id: entry.roxId,
       publisher: { id: 'rox', name: 'Rox' },
-      version: '0.1.1',
+      version: REQUIRED_VERSIONS[1],
       display: {
         nameKey: 'card_name',
         summaryKey: 'card_summary',
@@ -640,7 +640,7 @@ function buildValidFixtureTree(rootDir) {
       },
       compatibility: {
         rox: { min: '2026.4.28.0', below: '2027.1.0.0' },
-        sdk: { min: '0.1.0', below: '0.2.0' },
+        sdk: { min: '0.2.0', below: '0.3.0' },
       },
       platforms: ['web', 'desktop'],
       locales: { namespace: ns, supported: ['en', 'ru'] },
@@ -785,10 +785,13 @@ async function runSelfTest() {
       throw new Error('Negative control MISSING_NOTICE failed to trigger');
     }
 
-    // 3. Negative control 2: broken version pair (0.1.1 deleted).
+    // 3. Negative control 2: broken version pair (current release deleted).
     const badVer = freshCopy('bad-version');
     fs.rmSync(
-      path.join(badVer.dir, 'extensions/releases/rox.work-progress/0.1.1/release.json')
+      path.join(
+        badVer.dir,
+        `extensions/releases/rox.work-progress/${REQUIRED_VERSIONS[1]}/release.json`
+      )
     );
     const badVerRes = await verifyCatalog({
       repoDir: badVer.dir,

@@ -56,6 +56,7 @@ function getMentionName(item: MentionItem): string {
     return item.data.title;
   if (item.kind === 'externalChat' || item.kind === 'routine')
     return item.data.name;
+  if (item.kind === 'extension') return item.data.label;
   return item.searchText;
 }
 

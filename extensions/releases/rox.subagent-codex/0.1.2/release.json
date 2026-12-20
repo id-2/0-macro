@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "1d2ae11c5c3a907058b0a488e1901749d2c4e6e1c56780e8f045413dd175c517",
+    "size": 4972,
+    "unpackedSize": 15029
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:7d8c486af294696c9763fc1bfcdc6f695394a71207b6040e22e684cbf02470ce",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSubagentCodex.ts",
+      "sha256": "033feb2b266a2a45b4d978a6c1bfbcb02cc6f7a59ac4dc132e4c807a6a5a9244",
+      "size": 3644
+    },
+    {
+      "path": "locale/ru/ext-subagent-codex.json",
+      "sha256": "fe403c090409985deba036ba2e12bd98aaf7994fc42f86fc661703ee320c5b08",
+      "size": 5388
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "07c65881cd496b09cd425c62808b01eb9e758f09024769cada18003ccd278286",
+      "size": 1853
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a74bbff08681155932d4261809d874900b8b54be79b4cc4bddafb35d066066da",
+      "size": 4144
+    }
+  ],
+  "id": "rox.subagent-codex",
+  "permissions": [
+    "agents.delegate",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

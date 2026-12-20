@@ -16,7 +16,7 @@
   },
   "compatibility": {
     "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
-    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
   },
   "platforms": ["web", "desktop"],
   "locales": { "namespace": "extTeamTasks", "supported": ["en", "ru"] },

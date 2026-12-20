@@ -18,6 +18,7 @@ pub mod model;
 pub mod publish;
 pub mod queue;
 pub mod release;
+pub mod renewal;
 pub mod signature;
 pub mod verify;
 

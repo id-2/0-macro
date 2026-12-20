@@ -13,14 +13,6 @@ fn fixture(text: &str) -> Value {
 fn host() -> HostFacts {
     HostFacts {
         rox: RoxVersion::parse("2026.4.28.0").unwrap(),
-        sdk: SemVer::parse("0.1.0").unwrap(),
-        platform: Platform::Web,
-    }
-}
-
-fn host_v02() -> HostFacts {
-    HostFacts {
-        rox: RoxVersion::parse("2026.4.28.0").unwrap(),
         sdk: SemVer::sdk(),
         platform: Platform::Web,
     }
@@ -169,10 +161,14 @@ fn an_empty_range_is_compat_range_empty() {
 #[test]
 fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::SdkTooOld, |value| {
-        *at(value, "/compatibility/sdk/min") = json!("0.1.1")
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.1", "below": "0.3.0" });
     });
     fails_with(ProblemCode::SdkTooNew, |value| {
         *at(value, "/compatibility/sdk") = json!({ "min": "0.0.1", "below": "0.1.0" });
+    });
+    // The range every package shipped before SDK 0.2.0.
+    fails_with(ProblemCode::SdkTooNew, |value| {
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.1.0", "below": "0.2.0" });
     });
     fails_with(ProblemCode::RoxTooOld, |value| {
         *at(value, "/compatibility/rox/min") = json!("2026.5.0.0")
@@ -183,6 +179,50 @@ fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::PlatformUnsupported, |value| {
         *at(value, "/platforms") = json!(["ios"])
     });
+}
+
+#[test]
+fn every_bundled_manifest_fits_the_host_sdk() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let mut paths = vec![root.join("extensions/rox.control-package/rox-extension.json")];
+    for package in std::fs::read_dir(root.join("apps/web/src/extensions")).unwrap() {
+        let dir = package.unwrap().path();
+        for path in [
+            dir.join("rox-extension.json"),
+            dir.join("previous/rox-extension.json"),
+        ] {
+            if path.is_file() {
+                paths.push(path);
+            }
+        }
+    }
+    assert!(paths.len() > 100, "found {} manifests", paths.len());
+    for path in paths {
+        let value: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let manifest = decode_manifest(&value)
+            .unwrap_or_else(|problems| panic!("{}: {problems:?}", path.display()));
+        assert_eq!(
+            check_sdk_fit(&manifest.compatibility.sdk, &SemVer::sdk()),
+            None,
+            "{}",
+            path.display()
+        );
+        for contribution in &manifest.contributions {
+            if let Contribution::Panel {
+                icon: Some(icon), ..
+            }
+            | Contribution::ObjectAction {
+                icon: Some(icon), ..
+            } = contribution
+            {
+                assert!(
+                    ICON_NAMES.contains(&icon.as_str()),
+                    "{}: unknown icon {icon}",
+                    path.display()
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -224,6 +264,71 @@ fn registration_rules() {
     fails_with(ProblemCode::ChatCardUnknownTool, |value| {
         *at(value, "/contributions/3/tool") = json!("missing")
     });
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        let panel = value["contributions"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|c| c["kind"] == "panel")
+            .unwrap();
+        panel["icon"] = json!("not-an-icon");
+    });
+    let mut known = fixture(TEAM_TASKS);
+    for contribution in known["contributions"].as_array_mut().unwrap() {
+        if contribution["kind"] == "panel" {
+            contribution["icon"] = json!("terminal");
+        }
+    }
+    assert_eq!(codes_with(&known, &[]), vec![]);
+}
+
+#[test]
+fn the_icon_names_are_sorted_and_unique() {
+    let mut sorted = ICON_NAMES.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted, ICON_NAMES);
+}
+
+fn rail_panel(id: &str) -> Value {
+    json!({ "kind": "panel", "id": id, "titleKey": "card_name", "placement": "rail", "handler": "taskRunsPanel" })
+}
+
+#[test]
+fn the_rail_holds_four_extension_panels() {
+    let holders: Vec<ExtensionManifest> = ["rox.rail-a", "rox.rail-b", "rox.rail-c", "rox.rail-d"]
+        .into_iter()
+        .map(|id| {
+            other(id, |value| {
+                value["contributions"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(rail_panel("rail"))
+            })
+        })
+        .collect();
+    let add_rail = |value: &mut Value| {
+        value["contributions"]
+            .as_array_mut()
+            .unwrap()
+            .push(rail_panel("rail"))
+    };
+    fails_beside(ProblemCode::RegistrationSlotTaken, &holders, add_rail);
+
+    // Three taken: the fourth fits.
+    let mut fits = fixture(TEAM_TASKS);
+    add_rail(&mut fits);
+    assert_eq!(codes_with(&fits, &holders[..3]), vec![]);
+
+    // A package without a rail panel is never refused for the rail.
+    assert_eq!(codes_with(&fixture(TEAM_TASKS), &holders), vec![]);
+
+    // An update of a package already on the rail keeps its place.
+    let mut previous = fixture(TEAM_TASKS);
+    add_rail(&mut previous);
+    let mut profile = holders.clone();
+    profile.push(decode_manifest(&previous).unwrap());
+    assert_eq!(codes_with(&fits, &profile), vec![]);
 }
 
 #[test]
@@ -435,6 +540,11 @@ fn the_schema_rejects_unknown_members_and_names_the_kinds() {
         "beforeToolCallAdvisor",
         "styleSlot",
         "sidebarGroup",
+        "slot",
+        "contentTransform",
+        "agentSkill",
+        "agentInstructions",
+        "mcpServer",
     ] {
         assert!(
             text.contains(&format!("\"const\":\"{kind}\"")),
@@ -541,7 +651,7 @@ fn v02_contributions_and_capabilities_validate() {
     let (exports, messages) = module_for(&manifest);
     let result = validate(ValidationInput {
         manifest: &v02_manifest,
-        host: &host_v02(),
+        host: &host(),
         exports: &exports,
         messages: &messages,
         profile: &[],
@@ -689,4 +799,300 @@ fn two_dot_package_ids_validate() {
     }
     assert!(PackageId::parse("rox.a.b.c").is_err());
     assert!(PackageId::parse("rox").is_err());
+}
+
+/// A web package with the given contributions and required permissions.
+fn surface_manifest(contributions: Value, permissions: &[&str]) -> Value {
+    json!({
+        "manifestVersion": "0.2",
+        "id": "rox.surface-sample",
+        "publisher": { "id": "rox", "name": "Rox" },
+        "version": "0.2.0",
+        "display": {
+            "nameKey": "card_name",
+            "summaryKey": "card_summary",
+            "descriptionKey": "card_description"
+        },
+        "compatibility": {
+            "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+            "sdk": { "min": "0.2.0", "below": "0.3.0" }
+        },
+        "platforms": ["web"],
+        "locales": { "namespace": "extSurfaceSample", "supported": ["en", "ru"] },
+        "execution": { "kind": "bundled", "web": true, "server": false },
+        "contributions": contributions,
+        "permissions": permissions
+            .iter()
+            .map(|capability| json!({
+                "capability": capability,
+                "reasonKey": "perm_reason",
+                "optional": *capability == "messages.read"
+            }))
+            .collect::<Vec<_>>(),
+        "license": "MIT",
+        "source": { "kind": "original" }
+    })
+}
+
+fn surface_codes(contribution: Value, permissions: &[&str]) -> Vec<ProblemCode> {
+    codes_with(&surface_manifest(json!([contribution]), permissions), &[])
+}
+
+#[test]
+fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
+    let code_block = json!({
+        "kind": "slot", "id": "sql-block", "titleKey": "slot_title",
+        "slot": "chat-code-block", "mode": "exclusive", "qualifiers": ["sql"],
+        "handler": "sqlBlock"
+    });
+    assert_eq!(surface_codes(code_block.clone(), &["messages.read"]), vec![]);
+
+    // The place fixes the mode.
+    let mut additive = code_block.clone();
+    additive["mode"] = json!("additive");
+    assert_eq!(
+        surface_codes(additive, &["messages.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+
+    // A slot without the capabilities of its props is refused.
+    assert_eq!(
+        surface_codes(code_block, &[]),
+        vec![ProblemCode::ToolRequiresUndeclared]
+    );
+
+    // An object slot reads its object types.
+    let badge = json!({
+        "kind": "slot", "id": "row-badge", "titleKey": "slot_title",
+        "slot": "entity-row-badge", "mode": "additive", "objectTypes": ["task"],
+        "handler": "rowBadge"
+    });
+    assert_eq!(surface_codes(badge.clone(), &["tasks.read"]), vec![]);
+    assert_eq!(
+        surface_codes(badge.clone(), &["documents.read"]),
+        vec![ProblemCode::ToolRequiresUndeclared]
+    );
+    let mut untyped = badge;
+    untyped.as_object_mut().unwrap().remove("objectTypes");
+    assert_eq!(surface_codes(untyped, &[]), vec![ProblemCode::SchemaInvalid]);
+
+    // An overlay reads no host data; it takes no qualifiers.
+    let overlay = json!({
+        "kind": "slot", "id": "overlay", "titleKey": "slot_title",
+        "slot": "app-overlay", "mode": "additive", "handler": "overlay"
+    });
+    assert_eq!(surface_codes(overlay.clone(), &[]), vec![]);
+    let mut qualified = overlay;
+    qualified["qualifiers"] = json!(["sql"]);
+    assert_eq!(surface_codes(qualified, &[]), vec![ProblemCode::SchemaInvalid]);
+}
+
+#[test]
+fn every_slot_place_has_a_wire_name_and_a_mode() {
+    for slot in SlotId::ALL {
+        let wire = serde_json::to_value(slot).unwrap();
+        assert_eq!(wire, json!(slot.as_str()));
+        let exclusive = slot.mode() == SlotMode::Exclusive;
+        assert_eq!(
+            exclusive,
+            matches!(
+                slot,
+                SlotId::ChatCodeBlock
+                    | SlotId::DocumentPreview
+                    | SlotId::TaskCard
+                    | SlotId::ToolResultView
+            )
+        );
+    }
+    for target in TransformTarget::ALL {
+        assert_eq!(serde_json::to_value(target).unwrap(), json!(target.as_str()));
+    }
+    assert_eq!(holder_key(SlotId::ChatCodeBlock, Some("sql")), "chat-code-block:sql");
+    assert_eq!(holder_key(SlotId::TaskCard, None), "task-card");
+}
+
+#[test]
+fn a_content_transform_names_only_fields_of_its_target() {
+    let transform = json!({
+        "kind": "contentTransform", "id": "hide-done", "titleKey": "transform_title",
+        "target": "task-list",
+        "ops": [
+            { "op": "hideWhere", "when": { "field": "status", "values": ["done"] } },
+            { "op": "badgeWhere", "when": { "field": "priority", "values": ["high"] }, "labelKey": "badge_hot" },
+            { "op": "relabel", "when": { "field": "status", "values": ["todo"] }, "labelKey": "label_next" },
+            { "op": "sortBy", "field": "dueDate", "descending": true },
+            { "op": "groupBy", "field": "projectId" }
+        ]
+    });
+    assert_eq!(surface_codes(transform.clone(), &["tasks.read"]), vec![]);
+    assert_eq!(
+        surface_codes(transform.clone(), &[]),
+        vec![ProblemCode::ToolRequiresUndeclared]
+    );
+
+    let mut unknown_field = transform.clone();
+    unknown_field["ops"][0]["when"]["field"] = json!("secretNotes");
+    assert_eq!(
+        surface_codes(unknown_field, &["tasks.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+
+    let mut unknown_op = transform.clone();
+    unknown_op["ops"][0]["op"] = json!("runScript");
+    assert_eq!(
+        surface_codes(unknown_op, &["tasks.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+
+    let mut empty = transform;
+    empty["ops"] = json!([]);
+    assert_eq!(
+        surface_codes(empty, &["tasks.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+}
+
+fn agent_codes(contribution: Value) -> Vec<ProblemCode> {
+    let mut manifest = surface_manifest(json!([contribution]), &[]);
+    manifest["remoteMcp"] = json!([{ "connection": "docs", "readTools": ["search"] }]);
+    codes_with(&manifest, &[])
+}
+
+#[test]
+fn agent_context_is_static_text_within_limits() {
+    let skill = json!({
+        "kind": "agentSkill", "id": "work-cost", "titleKey": "skill_title",
+        "name": "Work cost", "description": "Estimate the cost of a task.",
+        "markdown": "# Work cost\nRead the task, then call the tool.",
+        "when": { "providers": ["anthropic"] }
+    });
+    assert_eq!(agent_codes(skill.clone()), vec![]);
+
+    let mut oversized = skill.clone();
+    oversized["markdown"] = json!("x".repeat(MAX_AGENT_SKILL_BYTES + 1));
+    assert_eq!(agent_codes(oversized), vec![ProblemCode::SchemaInvalid]);
+
+    let mut empty = skill.clone();
+    empty["name"] = json!(" ");
+    assert_eq!(agent_codes(empty), vec![ProblemCode::SchemaInvalid]);
+
+    // Text computed by package code is not a manifest shape.
+    let mut computed = skill;
+    computed["handler"] = json!("skillText");
+    assert_eq!(agent_codes(computed), vec![ProblemCode::SchemaInvalid]);
+
+    let instructions = json!({
+        "kind": "agentInstructions", "id": "house-style", "titleKey": "instr_title",
+        "text": "Answer in short sentences."
+    });
+    assert_eq!(agent_codes(instructions.clone()), vec![]);
+    let mut long = instructions;
+    long["text"] = json!("x".repeat(MAX_AGENT_INSTRUCTIONS_BYTES + 1));
+    assert_eq!(agent_codes(long), vec![ProblemCode::SchemaInvalid]);
+}
+
+#[test]
+fn an_mcp_server_is_https_and_names_its_remote_mcp_entry() {
+    let server = json!({
+        "kind": "mcpServer", "id": "docs-mcp", "titleKey": "mcp_title",
+        "url": "https://mcp.example.com/sse", "connection": "docs"
+    });
+    assert_eq!(agent_codes(server.clone()), vec![]);
+    for url in [
+        "http://mcp.example.com/sse",
+        "https://",
+        "https://user@mcp.example.com",
+        "ftp://mcp.example.com",
+        "https://mcp.example.com/a b",
+    ] {
+        let mut plain = server.clone();
+        plain["url"] = json!(url);
+        assert_eq!(agent_codes(plain), vec![ProblemCode::SchemaInvalid], "{url}");
+    }
+    let mut unknown = server;
+    unknown["connection"] = json!("other");
+    assert_eq!(agent_codes(unknown), vec![ProblemCode::SchemaInvalid]);
+}
+
+#[test]
+fn chat_and_app_places_fix_their_mode_and_capabilities() {
+    let place = |slot: &str, mode: &str| {
+        json!({
+            "kind": "slot", "id": "place", "titleKey": "slot_title",
+            "slot": slot, "mode": mode, "handler": "place"
+        })
+    };
+    // Message places read messages; a package without messages.read is refused.
+    for slot in ["chat-message-action", "chat-message-meta"] {
+        assert_eq!(surface_codes(place(slot, "additive"), &["messages.read"]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &[]),
+            vec![ProblemCode::ToolRequiresUndeclared]
+        );
+    }
+    // Session places read sessions.
+    for slot in ["approval-detail", "session-row-status", "session-row-action"] {
+        assert_eq!(surface_codes(place(slot, "additive"), &["sessions.read"]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &[]),
+            vec![ProblemCode::ToolRequiresUndeclared]
+        );
+    }
+    // Home and settings sections read no host data.
+    for slot in ["home-section", "settings-section"] {
+        assert_eq!(surface_codes(place(slot, "additive"), &[]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "exclusive"), &[]),
+            vec![ProblemCode::SchemaInvalid]
+        );
+    }
+    // A tool's result view is exclusive, keyed by tool name.
+    let mut view = place("tool-result-view", "exclusive");
+    view["qualifiers"] = json!(["read-document"]);
+    assert_eq!(surface_codes(view.clone(), &["messages.read"]), vec![]);
+    assert_eq!(
+        surface_codes(place("tool-result-view", "additive"), &["messages.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+    assert_eq!(
+        holder_key(SlotId::ToolResultView, Some("read-document")),
+        "tool-result-view:read-document"
+    );
+    // Message action places take no qualifiers.
+    let mut qualified = place("chat-message-action", "additive");
+    qualified["qualifiers"] = json!(["x1"]);
+    assert_eq!(
+        surface_codes(qualified, &["messages.read"]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+}
+
+#[test]
+fn a_composer_source_names_its_role_and_reads_typed_text_only_when_it_must() {
+    let source = |role: &str| {
+        json!({
+            "kind": "composerSource", "id": "source", "titleKey": "slot_title",
+            "role": role, "handler": "source"
+        })
+    };
+    for role in ["mention", "slash"] {
+        assert_eq!(surface_codes(source(role), &["messages.read"]), vec![]);
+        assert_eq!(
+            surface_codes(source(role), &[]),
+            vec![ProblemCode::ToolRequiresUndeclared]
+        );
+    }
+    for role in ["plus", "banner"] {
+        assert_eq!(surface_codes(source(role), &[]), vec![]);
+    }
+    assert_eq!(
+        surface_codes(source("toolbar"), &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
+    let mut without_handler = source("plus");
+    without_handler.as_object_mut().unwrap().remove("handler");
+    assert_eq!(
+        surface_codes(without_handler, &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 }

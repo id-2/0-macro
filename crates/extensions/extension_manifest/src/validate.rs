@@ -4,13 +4,78 @@
 //! message names and the manifests of the profile.
 
 use crate::capability::CapabilityStatus;
-use crate::contribution::{Contribution, RunsOn, model_tool_name};
+use crate::contribution::{Contribution, PanelPlacement, RunsOn, model_tool_name};
 use crate::decode::decode_manifest;
 use crate::ids::PackageId;
 use crate::manifest::{ExtensionManifest, Platform};
 use crate::problem::{Problem, ProblemCode};
-use crate::version::{RoxVersion, SemVer};
+use crate::version::{RoxVersion, SemVer, SemVerRange};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// Most extension rail panels the enabled packages of one profile hold. The
+/// web host lays them out in a zone of its own, ordered by package id.
+pub const RAIL_PANEL_LIMIT: usize = 4;
+
+/// The icon names a `panel` or `objectAction` may use. The web build maps
+/// each to an icon (`apps/web/scripts/generate-extension-entries.ts`, which
+/// checks it knows exactly these names).
+// icon-names:start
+pub const ICON_NAMES: &[&str] = &[
+    "activity",
+    "archive",
+    "arrow-right-left",
+    "bookmark",
+    "brain",
+    "bug",
+    "calendar",
+    "check",
+    "check-square",
+    "code",
+    "coins",
+    "columns-2",
+    "eye",
+    "eye-off",
+    "file-code",
+    "file-text",
+    "flask-conical",
+    "folder",
+    "folder-tree",
+    "gauge",
+    "git-branch",
+    "git-diff",
+    "git-fork",
+    "git-merge",
+    "git-pull-request",
+    "globe",
+    "hand",
+    "kanban",
+    "languages",
+    "layers",
+    "link",
+    "list-tree",
+    "message-square",
+    "mic",
+    "monitor",
+    "package-search",
+    "palette",
+    "pin",
+    "plug",
+    "repeat",
+    "rotate-ccw",
+    "search",
+    "server",
+    "shield-check",
+    "shield-off",
+    "sparkles",
+    "table",
+    "terminal",
+    "upload",
+    "user-plus",
+    "users",
+    "video",
+    "volume-2",
+];
+// icon-names:end
 
 /// What the running build is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,23 +134,7 @@ pub fn validate(input: ValidationInput<'_>) -> Result<ExtensionManifest, Vec<Pro
 /// `platform_unsupported`. "Too old" means the host is below `min`.
 pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Problem> {
     let mut problems = Vec::new();
-    let sdk = &manifest.compatibility.sdk;
-    if host.sdk < sdk.min {
-        problems.push(Problem::new(
-            ProblemCode::SdkTooOld,
-            "compatibility.sdk.min",
-            format!("needs SDK {} or later; the host has {}", sdk.min, host.sdk),
-        ));
-    } else if host.sdk >= sdk.below {
-        problems.push(Problem::new(
-            ProblemCode::SdkTooNew,
-            "compatibility.sdk.below",
-            format!(
-                "needs an SDK below {}; the host has {}",
-                sdk.below, host.sdk
-            ),
-        ));
-    }
+    problems.extend(check_sdk_fit(&manifest.compatibility.sdk, &host.sdk));
     let rox = &manifest.compatibility.rox;
     if host.rox < rox.min {
         problems.push(Problem::new(
@@ -108,6 +157,28 @@ pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Pro
         ));
     }
     problems
+}
+
+/// The SDK part of step 2: `sdk_too_old` when `host` is below `range.min`,
+/// `sdk_too_new` when it is at or above `range.below`. The service admits
+/// catalog releases with it, because the server knows its SDK but serves
+/// clients of every platform.
+pub fn check_sdk_fit(range: &SemVerRange, host: &SemVer) -> Option<Problem> {
+    if host < &range.min {
+        Some(Problem::new(
+            ProblemCode::SdkTooOld,
+            "compatibility.sdk.min",
+            format!("needs SDK {} or later; the host has {host}", range.min),
+        ))
+    } else if host >= &range.below {
+        Some(Problem::new(
+            ProblemCode::SdkTooNew,
+            "compatibility.sdk.below",
+            format!("needs an SDK below {}; the host has {host}", range.below),
+        ))
+    } else {
+        None
+    }
 }
 
 /// Step 3: `entry_missing` when a module with handlers has no entry row,
@@ -150,7 +221,8 @@ pub fn check_entries(manifest: &ExtensionManifest, exports: &ModuleExports) -> V
 }
 
 /// Step 4: `registration_duplicate_id`, `registration_unknown_part`,
-/// `chat_card_unknown_tool`.
+/// `chat_card_unknown_tool`, and `schema_invalid` for an icon outside
+/// [`ICON_NAMES`].
 pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut seen = BTreeSet::new();
@@ -184,6 +256,22 @@ pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
             ));
         }
     }
+    for (index, contribution) in manifest.contributions.iter().enumerate() {
+        if let Contribution::Panel {
+            icon: Some(icon), ..
+        }
+        | Contribution::ObjectAction {
+            icon: Some(icon), ..
+        } = contribution
+            && !ICON_NAMES.contains(&icon.as_str())
+        {
+            problems.push(Problem::new(
+                ProblemCode::SchemaInvalid,
+                format!("contributions[{index}].icon"),
+                format!("{icon} is not an icon of the shared Rox icon set"),
+            ));
+        }
+    }
     let tools: BTreeSet<_> = manifest.agent_tools().map(|tool| tool.id).collect();
     for (index, contribution) in manifest.contributions.iter().enumerate() {
         if let Contribution::ChatCard { tool, .. } = contribution
@@ -196,10 +284,25 @@ pub fn check_registrations(manifest: &ExtensionManifest) -> Vec<Problem> {
             ));
         }
     }
+    for (index, contribution) in manifest.contributions.iter().enumerate() {
+        if let Contribution::ContentTransform { target, ops, .. } = contribution {
+            for (op_index, op) in ops.iter().enumerate() {
+                for field in op.fields() {
+                    if !target.fields().contains(&field) {
+                        problems.push(Problem::new(
+                            ProblemCode::SchemaInvalid,
+                            format!("contributions[{index}].ops[{op_index}]"),
+                            format!("names a field {} items do not have", target.as_str()),
+                        ));
+                    }
+                }
+            }
+        }
+    }
     problems
 }
 
-/// Step 5: `settings_duplicate_key`, `migrations_not_contiguous`,
+/// Step 5:`settings_duplicate_key`, `migrations_not_contiguous`,
 /// `locale_missing_message`.
 pub fn check_data_and_text(
     manifest: &ExtensionManifest,
@@ -280,13 +383,34 @@ pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
                 ));
             }
         }
+        // A place or list reads host data: its capabilities are required
+        // permissions, so the consent digest names them. A reserved one can
+        // only be optional and counts once declared.
+        for capability in contribution.surface_requirements() {
+            let declared = manifest.permissions.iter().any(|permission| {
+                permission.capability == capability
+                    && (!permission.optional
+                        || capability.status() == CapabilityStatus::Reserved)
+            });
+            if !declared {
+                problems.push(Problem::new(
+                    ProblemCode::ToolRequiresUndeclared,
+                    format!("contributions[{index}]"),
+                    format!(
+                        "reads data that needs the permission {}",
+                        capability.as_str()
+                    ),
+                ));
+            }
+        }
     }
     problems
 }
 
 /// Step 7, over the profile plus the candidate: `dependency_missing`,
 /// `dependency_version_out_of_range`, `dependency_cycle`, `conflict_declared`,
-/// `registration_slot_taken`, `tool_name_collision`.
+/// `registration_slot_taken` (an executor scheme, or a rail panel past
+/// [`RAIL_PANEL_LIMIT`]), `tool_name_collision`.
 pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -> Vec<Problem> {
     let others: Vec<&ExtensionManifest> = profile
         .iter()
@@ -366,6 +490,21 @@ pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -
         }
     }
 
+    // A candidate already in the profile keeps its rail place (update,
+    // rollback); only new rail panels count against the limit.
+    let adding = rail_panels(candidate);
+    let replaces = profile.iter().any(|other| other.id == candidate.id);
+    let held: usize = others.iter().map(|other| rail_panels(other)).sum();
+    if adding > 0 && !replaces && held + adding > RAIL_PANEL_LIMIT {
+        problems.push(Problem::new(
+            ProblemCode::RegistrationSlotTaken,
+            "contributions",
+            format!(
+                "the rail holds at most {RAIL_PANEL_LIMIT} extension panels and {held} are taken"
+            ),
+        ));
+    }
+
     let mut names: BTreeMap<String, &PackageId> = BTreeMap::new();
     for other in &others {
         for tool in other.agent_tools() {
@@ -385,6 +524,23 @@ pub fn check_set(profile: &[ExtensionManifest], candidate: &ExtensionManifest) -
         }
     }
     problems
+}
+
+/// How many `panel` contributions with `placement: rail` a manifest declares.
+pub fn rail_panels(manifest: &ExtensionManifest) -> usize {
+    manifest
+        .contributions
+        .iter()
+        .filter(|contribution| {
+            matches!(
+                contribution,
+                Contribution::Panel {
+                    placement: PanelPlacement::Rail,
+                    ..
+                }
+            )
+        })
+        .count()
 }
 
 fn schemes(manifest: &ExtensionManifest) -> impl Iterator<Item = &str> {

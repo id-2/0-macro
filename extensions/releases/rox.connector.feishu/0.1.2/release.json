@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "559a4236971174502851a5a5771d335a1fcb746049bba4b8df29df1e681eb6d9",
+    "size": 4064,
+    "unpackedSize": 10712
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:9d0c170f34c07eff73dc90ae6b85e773022f961dec19a53b166280d284dc1120",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectorFeishu.ts",
+      "sha256": "7b8e508fb6e49294e8fc2d52e75785e0f7fdf55efde8485dfae22c85ecdf450c",
+      "size": 2766
+    },
+    {
+      "path": "locale/ru/ext-connector-feishu.json",
+      "sha256": "1c067a0b568455a2c25ebe7ef1bb0cc10e5bd2cfc60bc546a9ed5cc61c6a1838",
+      "size": 4211
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "fa551abe142d301e56f4549b8800657a81a3640a22aad4da28379bf3147ad7c9",
+      "size": 725
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "772f9e38a029cdb4cf8411cca59a6846a24feba1a938fe3c64d31fb086d613e7",
+      "size": 3010
+    }
+  ],
+  "id": "rox.connector.feishu",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

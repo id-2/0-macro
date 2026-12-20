@@ -25,6 +25,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => true }));
+// No Posthog provider in tests: flagged surfaces stay off.
+vi.mock('@app/lib/analytics/posthog', () => ({
+  useFeatureFlag: () => () => false,
+}));
+vi.mock('@queries/extensions/effective-set', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useExtensionEffectiveSetQuery: () => ({ data: undefined }),
+}));
 vi.mock('@core/constant/SettingsState', () => ({
   useSettingsState: () => ({
     selectTab: mocks.selectTab,

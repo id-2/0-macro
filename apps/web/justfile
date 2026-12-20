@@ -270,6 +270,14 @@ test-kb-browser *ARGS:
 test-pptx-browser *ARGS: ensure-pptx-engine-wasm ensure-sync-worker
     env -u LD_LIBRARY_PATH bunx playwright test --config tests/engines/pptx/playwright.config.ts {{ARGS}}
 
+# The extensions suite (tests/rox-ext): the 50-package catalog, chains and UI
+# in Chromium against a running local stack (`just run_local --instance
+# rox-plugins` from the repository root, https://localhost:20443/app by
+# default; LOCAL_E2E_BASE_URL overrides it). Pass spec names to narrow the run.
+# Same LD_LIBRARY_PATH caveat as the sign-up browser tests above.
+test-rox-ext-browser *ARGS:
+    env -u LD_LIBRARY_PATH bunx playwright test --config tests/rox-ext/playwright.config.ts {{ARGS}}
+
 # Optimistic mutations through the real worker/WASM cache in Chromium. Same
 # LD_LIBRARY_PATH caveat as the sign-up browser tests above.
 test-functional *ARGS:
@@ -400,6 +408,11 @@ gen-api *SERVICES:
 
 gen-dcs-types:
     bun scripts/generate-dcs-types.ts
+
+# Manifest types and JSON Schema of packages/extension-sdk, from crates/extensions/extension_manifest.
+gen-extension-sdk-types:
+    cargo run -p extension_manifest --features cli --bin export_manifest_types
+    bunx biome format --write {{justfile_directory()}}/../../packages/extension-sdk/src/generated/manifest.ts {{justfile_directory()}}/../../packages/extension-sdk/schema/rox-extension.schema.json
 
 gen-dcs-types-local:
     MODE=local bun scripts/generate-dcs-types.ts

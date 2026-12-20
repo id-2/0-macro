@@ -35,6 +35,7 @@ struct InstallRead {
     enabled: bool,
     removed: bool,
     authority_epoch: i64,
+    expires_at: Option<DateTime<Utc>>,
 }
 
 impl TryFrom<InstallRead> for InstallView {
@@ -56,6 +57,7 @@ impl TryFrom<InstallRead> for InstallView {
             enabled: row.enabled,
             removed: row.removed,
             authority_epoch: row.authority_epoch,
+            expires_at: row.expires_at,
         })
     }
 }
@@ -72,10 +74,14 @@ impl EffectiveInstalls for PgLifecycleStore {
         let row = sqlx::query_as!(
             InstallRead,
             r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.user_id AS owner_user,
-                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch
+                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch,
+                      (SELECT t.expires_at FROM extension_temporary_enables t
+                       WHERE t.install_id = i.id AND t.closed_at IS NULL
+                         AND t.armed_generation = i.generation) AS expires_at
                FROM extension_installs i
                JOIN extension_profiles p ON p.id = i.profile_id
                WHERE i.package_id = $2 AND i.removed_at IS NULL AND p.deleted_at IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM extension_safe_mode s WHERE s.user_id = $1)
                  AND (p.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1)
                       OR p.id = COALESCE(
                           (SELECT profile_id FROM extension_profile_selections WHERE user_id = $1),
@@ -96,7 +102,10 @@ impl EffectiveInstalls for PgLifecycleStore {
         let row = sqlx::query_as!(
             InstallRead,
             r#"SELECT i.id, i.profile_id, i.package_id, i.active_version, p.user_id AS owner_user,
-                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch
+                      p.team_id, i.enabled, (i.removed_at IS NOT NULL) AS "removed!", i.authority_epoch,
+                      (SELECT t.expires_at FROM extension_temporary_enables t
+                       WHERE t.install_id = i.id AND t.closed_at IS NULL
+                         AND t.armed_generation = i.generation) AS expires_at
                FROM extension_installs i
                JOIN extension_profiles p ON p.id = i.profile_id
                WHERE i.id = $1"#,
@@ -106,6 +115,17 @@ impl EffectiveInstalls for PgLifecycleStore {
         .await
         .map_err(unavailable)?;
         row.map(InstallView::try_from).transpose()
+    }
+
+    async fn in_safe_mode(&self, user: &RoxUserIdStr<'_>) -> Result<bool, AuthorityError> {
+        let user_text: &str = user.as_ref();
+        sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM extension_safe_mode WHERE user_id = $1) AS "held!""#,
+            user_text
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(unavailable)
     }
 }
 

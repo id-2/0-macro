@@ -17,6 +17,7 @@ import type {
 } from '../core/types';
 import type { BrokerTransport, PackagePolicy } from '../primitives/broker';
 import type { SplitOpener } from '../primitives/package-host';
+import type { StyleTargetSurface } from '../primitives/style-slots';
 
 /**
  * The effective set of the current identity. The production adapter is
@@ -130,4 +131,12 @@ export type ExtensionHostServices = {
   /** Error report for telemetry. Codes and ids only. */
   reportError?: (error: unknown, tags: Record<string, string>) => void;
   now?: () => number;
+  /**
+   * Whether `styleSlot` tokens and `sidebarGroup` projections reach the
+   * screen (`enableExtensionSurfacesV2`). Off by default: the rows still
+   * register, but nothing on screen changes.
+   */
+  surfacesEnabled?: () => boolean;
+  /** Where `styleSlot` tokens are written; production passes the root element's style. */
+  styleSurface?: StyleTargetSurface;
 };

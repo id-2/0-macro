@@ -145,7 +145,7 @@ describe('rox.ext-catalog-sources web', () => {
 
     const fake = makeFakeHost([]);
     expect(await deleteCatalogSourcesData(fake)).toBe(1);
-    expect((previousRawManifest as { version: string }).version).toBe('0.1.0');
+    expect((previousRawManifest as { version: string }).version).toBe('0.1.2');
     expect(previousModule.handlers).toBeDefined();
   });
 });

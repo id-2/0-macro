@@ -20,7 +20,7 @@ use crate::domain::models::{
 };
 use crate::domain::ports::{
     Activation, AuditSink, Catalog, ChangeReview, ChangeVerdict, Clock, ConsentRedemption,
-    ConsentState, LifecycleStore, PermissionBroker, ReleaseHost,
+    ConsentState, LifecycleStore, PermissionBroker, ReleaseHost, TemporaryEnable,
 };
 use crate::domain::service::ExtensionLifecycle;
 
@@ -49,6 +49,7 @@ pub struct FakeState {
     /// Consent rows: (plan id, digest) -> used.
     pub consents: BTreeMap<(OperationId, String), bool>,
     pub audit: Vec<AuditEntry>,
+    pub temporaries: Vec<TemporaryEnable>,
 }
 
 impl FakeState {
@@ -407,6 +408,75 @@ impl LifecycleStore for FakeStore {
             .cloned()
             .collect())
     }
+
+    async fn open_temporary(
+        &self,
+        tx: &mut FakeTx,
+        install_id: InstallId,
+    ) -> Result<Option<TemporaryEnable>, PortError> {
+        Ok(tx
+            .state
+            .temporaries
+            .iter()
+            .find(|row| row.install_id == install_id && row.closed_at.is_none())
+            .cloned())
+    }
+
+    async fn arm_temporary(&self, tx: &mut FakeTx, row: &TemporaryEnable) -> Result<(), PortError> {
+        for open in &mut tx.state.temporaries {
+            if open.install_id == row.install_id && open.closed_at.is_none() {
+                open.closed_at = Some(row.created_at);
+            }
+        }
+        tx.state.temporaries.push(row.clone());
+        Ok(())
+    }
+
+    async fn close_temporary(
+        &self,
+        tx: &mut FakeTx,
+        id: Uuid,
+        at: DateTime<Utc>,
+    ) -> Result<(), PortError> {
+        for row in &mut tx.state.temporaries {
+            if row.id == id && row.closed_at.is_none() {
+                row.closed_at = Some(at);
+            }
+        }
+        Ok(())
+    }
+
+    async fn due_temporary(
+        &self,
+        tx: &mut FakeTx,
+        now: DateTime<Utc>,
+        limit: u32,
+    ) -> Result<Vec<TemporaryEnable>, PortError> {
+        let mut due: Vec<TemporaryEnable> = tx
+            .state
+            .temporaries
+            .iter()
+            .filter(|row| row.closed_at.is_none() && row.expires_at <= now)
+            .cloned()
+            .collect();
+        due.sort_by_key(|row| row.expires_at);
+        due.truncate(limit as usize);
+        Ok(due)
+    }
+
+    async fn claim_temporary(
+        &self,
+        tx: &mut FakeTx,
+        id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<Option<TemporaryEnable>, PortError> {
+        Ok(tx
+            .state
+            .temporaries
+            .iter()
+            .find(|row| row.id == id && row.closed_at.is_none() && row.expires_at <= now)
+            .cloned())
+    }
 }
 
 /// Catalog contents.
@@ -415,6 +485,8 @@ pub struct CatalogState {
     pub sequence: u64,
     pub releases: BTreeMap<(PackageId, Version), ReleaseFacts>,
     pub current: BTreeMap<PackageId, Version>,
+    /// Rail panels per release; a release not listed declares none.
+    pub rail_panels: BTreeMap<PackageId, u32>,
 }
 
 /// In-memory [`Catalog`].
@@ -450,6 +522,15 @@ impl FakeCatalog {
     pub fn bump_sequence(&self) {
         self.state.lock().unwrap().sequence += 1;
     }
+
+    /// Every release of the package declares `count` rail panels.
+    pub fn set_rail_panels(&self, package_id: &PackageId, count: u32) {
+        self.state
+            .lock()
+            .unwrap()
+            .rail_panels
+            .insert(package_id.clone(), count);
+    }
 }
 
 impl Catalog for FakeCatalog {
@@ -479,6 +560,17 @@ impl Catalog for FakeCatalog {
             .get(&(package_id.clone(), version.clone()))
             .cloned())
     }
+
+    async fn rail_panels(&self, package_id: &PackageId, _: &Version) -> Result<u32, PortError> {
+        Ok(self
+            .state
+            .lock()
+            .unwrap()
+            .rail_panels
+            .get(package_id)
+            .copied()
+            .unwrap_or(0))
+    }
 }
 
 /// Broker configuration.
@@ -488,7 +580,7 @@ pub struct BrokerConfig {
     pub team_access: BTreeMap<(TeamId, UserId), ProfileAccess>,
     /// Packages team policy denies.
     pub denied: BTreeSet<PackageId>,
-    /// Capabilities a package needs before enable.
+    /// Capabilities a package's release requests; install, update, rollback and enable ask for the missing ones.
     pub required: BTreeMap<PackageId, Vec<String>>,
 }
 
@@ -550,10 +642,14 @@ impl PermissionBroker<FakeTx> for FakeBroker {
             .unwrap()
             .denied
             .contains(&review.change.package_id);
+        // As the Postgres broker: a change that loads the package asks for the grants it lacks.
         let consent_required = match review.change.kind {
             ChangeKind::Grant => true,
-            ChangeKind::Enable => self.missing_grants(tx, review.change, review.install),
-            _ => false,
+            ChangeKind::Install
+            | ChangeKind::Update
+            | ChangeKind::Rollback
+            | ChangeKind::Enable => self.missing_grants(tx, review.change, review.install),
+            ChangeKind::Disable | ChangeKind::Remove | ChangeKind::Configure => false,
         };
         Ok(ChangeVerdict {
             denied: denied.then_some(ErrorCode::PolicyDenied),
@@ -584,11 +680,14 @@ impl PermissionBroker<FakeTx> for FakeBroker {
         for (change, install_id, _) in redemption.targets {
             let capabilities = match change.kind {
                 ChangeKind::Grant => change.capabilities.clone().unwrap_or_default(),
-                ChangeKind::Enable => required
+                ChangeKind::Install
+                | ChangeKind::Update
+                | ChangeKind::Rollback
+                | ChangeKind::Enable => required
                     .get(&change.package_id)
                     .cloned()
                     .unwrap_or_default(),
-                _ => Vec::new(),
+                ChangeKind::Disable | ChangeKind::Remove | ChangeKind::Configure => Vec::new(),
             };
             let grants = tx.state.grants.entry(*install_id).or_default();
             for capability in capabilities {
@@ -917,5 +1016,6 @@ pub fn change(kind: ChangeKind, package_id: &str) -> Change {
         parts: None,
         capabilities: None,
         settings: None,
+        ttl: None,
     }
 }

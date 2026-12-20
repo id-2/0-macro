@@ -10,6 +10,10 @@
  */
 
 import { ExtensionChatCard } from '@app/lib/extension-host/views/extension-chat-card';
+import {
+  ExclusiveSlot,
+  toolResultQualifier,
+} from '@app/lib/extension-host/views/extension-slot';
 import { hasToolRenderer } from '@core/component/AI/component/tool/handler';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { isCodeModeSupportCall } from '../../state/code-mode-support';
@@ -24,9 +28,9 @@ import { PresentedReviewPart } from '../../views/PresentedReviewPart';
 import { DisplayResultsToolCall } from './DisplayResultsToolCall';
 import { EditToolCall } from './EditToolCall';
 import { ExchangeToolCall } from './ExchangeToolCall';
-import { RoxToolCall } from './RoxToolCall';
 import { OutputToolCall } from './OutputToolCall';
 import { PathsToolCall } from './PathsToolCall';
+import { RoxToolCall } from './RoxToolCall';
 import { SearchToolCall } from './SearchToolCall';
 import { SubagentToolCall } from './SubagentToolCall';
 import {
@@ -42,6 +46,13 @@ import { UserToolCall } from './UserToolCall';
 function extensionToolName(name: ToolUsePart['name']): string {
   if (name.kind === 'mcp' && name.server === 'macro') return name.tool;
   if (name.kind === 'native' && name.name.startsWith('ext__')) return name.name;
+  return '';
+}
+
+/** The tool name a `tool-result-view` holder is keyed by. */
+function resultViewToolName(name: ToolUsePart['name']): string {
+  if (name.kind === 'mcp') return name.tool;
+  if (name.kind === 'native') return name.name;
   return '';
 }
 
@@ -155,7 +166,38 @@ export function ToolCallPart(props: {
                 error={detail().error}
                 running={status() === 'running'}
                 fallback={
-                  <ExchangeToolCall detail={detail()} common={common()} />
+                  // A package may hold the view of this tool's result; Rox
+                  // tools, user tools (consent) and Passwords never reach
+                  // here, so it replaces only the generic exchange.
+                  <Show
+                    when={toolResultQualifier(
+                      resultViewToolName(props.part.name)
+                    )}
+                    fallback={
+                      <ExchangeToolCall detail={detail()} common={common()} />
+                    }
+                  >
+                    {(qualifier) => (
+                      <ExclusiveSlot
+                        slot="tool-result-view"
+                        qualifier={qualifier()}
+                        props={{
+                          sessionId: props.context.sessionId,
+                          callId: props.part.id,
+                          toolName: qualifier(),
+                          input: detail().input,
+                          output: detail().result ?? detail().output,
+                          error: detail().error ?? undefined,
+                        }}
+                        builtin={() => (
+                          <ExchangeToolCall
+                            detail={detail()}
+                            common={common()}
+                          />
+                        )}
+                      />
+                    )}
+                  </Show>
                 }
               />
             }

@@ -1123,6 +1123,9 @@ pub(crate) struct ApiContext {
     /// Extension runtime host endpoints (`/storage`, `/settings`, `/calls`).
     pub extensions_runtime_state:
         crate::extensions_runtime::ExtensionRuntimeState<AuthorizationService>,
+    /// Internal routes that give the agent harness the extension platform's management service and tool
+    /// decision; authenticated by the internal key only.
+    pub extensions_agent_link: axum::Router,
     pub dictation_state: DssDictationState,
     pub db: PgPool,
     pub readonly_db: ReadOnlyPool,

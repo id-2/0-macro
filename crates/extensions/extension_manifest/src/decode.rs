@@ -4,11 +4,14 @@
 
 use crate::capability::{Capability, ScopeBound};
 use crate::contribution::{
-    BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, EVENTS, MAX_ADVISOR_TIMEOUT_MS,
-    MAX_ALWAYS_LISTED, MAX_TOOL_NAME_LEN, PanelPlacement, RunsOn, model_tool_name,
+    AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, EVENTS,
+    MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
+    MAX_AGENT_SKILL_DESCRIPTION_BYTES, MAX_AGENT_SKILL_NAME_BYTES, MAX_ALWAYS_LISTED,
+    MAX_TOOL_NAME_LEN, PanelPlacement, RunsOn, model_tool_name,
 };
 use crate::manifest::{Execution, ExtensionManifest, Limits, Setting, SourceKind, host_limits};
 use crate::problem::{Problem, ProblemCode};
+use crate::surface::MAX_TRANSFORM_OPS;
 use lazy_regex::regex_captures;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -482,7 +485,91 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                     }
                 }
             }
+            Contribution::Slot {
+                slot,
+                mode,
+                object_types,
+                qualifiers,
+                handler,
+                view,
+                ..
+            } => {
+                if *mode != slot.mode() {
+                    found.schema(
+                        format!("{place}.mode"),
+                        "should be the mode the slot fixes",
+                    );
+                }
+                if handler.is_some() == view.is_some() {
+                    found.schema(&place, "should have exactly one of handler or view");
+                }
+                if slot.takes_object_types() == object_types.is_empty() {
+                    found.schema(
+                        format!("{place}.objectTypes"),
+                        "is required for an object slot and absent for the others",
+                    );
+                }
+                unique(found, &format!("{place}.objectTypes"), object_types.iter());
+                if !slot.takes_qualifiers() && !qualifiers.is_empty() {
+                    found.schema(
+                        format!("{place}.qualifiers"),
+                        "is allowed only for chat-code-block, document-preview and tool-result-view",
+                    );
+                }
+                unique(found, &format!("{place}.qualifiers"), qualifiers.iter());
+            }
+            Contribution::ContentTransform { ops, .. } => {
+                if ops.is_empty() || ops.len() > MAX_TRANSFORM_OPS {
+                    found.schema(
+                        format!("{place}.ops"),
+                        format!("should have 1 to {MAX_TRANSFORM_OPS} entries"),
+                    );
+                }
+            }
+            Contribution::AgentSkill {
+                name,
+                description,
+                markdown,
+                when,
+                ..
+            } => {
+                bounded(found, &format!("{place}.name"), name, MAX_AGENT_SKILL_NAME_BYTES);
+                bounded(
+                    found,
+                    &format!("{place}.description"),
+                    description,
+                    MAX_AGENT_SKILL_DESCRIPTION_BYTES,
+                );
+                bounded(found, &format!("{place}.markdown"), markdown, MAX_AGENT_SKILL_BYTES);
+                check_when(found, &place, when);
+            }
+            Contribution::AgentInstructions { text, when, .. } => {
+                bounded(found, &format!("{place}.text"), text, MAX_AGENT_INSTRUCTIONS_BYTES);
+                check_when(found, &place, when);
+            }
+            Contribution::McpServer {
+                url,
+                connection,
+                when,
+                ..
+            } => {
+                if !is_https_url(url) {
+                    found.schema(format!("{place}.url"), "should be an https address");
+                }
+                if !manifest
+                    .remote_mcp
+                    .iter()
+                    .any(|entry| entry.connection == *connection)
+                {
+                    found.schema(
+                        format!("{place}.connection"),
+                        "should name a remoteMcp entry of this package",
+                    );
+                }
+                check_when(found, &place, when);
+            }
             Contribution::SidebarGroup { .. }
+            | Contribution::ComposerSource { .. }
             | Contribution::Command { .. }
             | Contribution::SettingsPage { .. }
             | Contribution::ExecutorAdapter { .. } => {}
@@ -494,6 +581,33 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
             format!("should set alwaysListed on at most {MAX_ALWAYS_LISTED} tools"),
         );
     }
+}
+
+/// A non-empty text of at most `max` bytes.
+fn bounded(found: &mut Found, place: &str, text: &str, max: usize) {
+    if text.trim().is_empty() || text.len() > max {
+        found.schema(place, format!("should be 1 to {max} bytes"));
+    }
+}
+
+fn check_when(found: &mut Found, place: &str, when: &AgentWhen) {
+    if when.projects.iter().any(|project| project.trim().is_empty()) {
+        found.schema(format!("{place}.when.projects"), "should not hold an empty id");
+    }
+    unique(found, &format!("{place}.when.projects"), when.projects.iter());
+    unique(found, &format!("{place}.when.providers"), when.providers.iter());
+}
+
+/// An absolute `https` address with a host and no user part.
+fn is_https_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    !authority.is_empty()
+        && !authority.contains('@')
+        && url.len() <= 2048
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
 fn check_permissions(found: &mut Found, manifest: &ExtensionManifest) {

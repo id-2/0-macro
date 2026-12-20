@@ -58,6 +58,7 @@ fn plan(revision: u64) -> Plan {
             parts: None,
             capabilities: None,
             settings: None,
+            ttl: None,
         }],
         PlanEffect {
             profile_kind: ProfileKind::Personal,

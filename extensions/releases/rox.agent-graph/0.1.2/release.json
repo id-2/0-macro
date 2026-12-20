@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "65a0ab48930819b38697ab0db2966c9fbcbf94fa987e9bbae5e908f4b02954ae",
+    "size": 4943,
+    "unpackedSize": 15360
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:2d339d25f577741b4ac638c091852f25d78376e58bd99043309501bf83654d1a",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentGraph.ts",
+      "sha256": "35593955bde96238374c3dce00890e3ef99aabc47d2d886c3bcfdfd5105e5128",
+      "size": 3728
+    },
+    {
+      "path": "locale/ru/ext-agent-graph.json",
+      "sha256": "08ec068efa97a361251d9a8556396bb5c94378052805d34932466807792a1a7e",
+      "size": 5656
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "c9a61ba02f3d09ced62fcda66b04993fd6dfdb16e6c6d63cfafeaf0c51f366cf",
+      "size": 2103
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "31ac68707feda9f876a77f1dc2a687d603a666cfe44e671993cd10d48d74a5a0",
+      "size": 3873
+    }
+  ],
+  "id": "rox.agent-graph",
+  "permissions": [
+    "sessions.read",
+    "tasks.read"
+  ],
+  "permissionsSha256": "b876e26390f3cadb2752f13c56788fc4047c62f98b339e713f65943dc414200f",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

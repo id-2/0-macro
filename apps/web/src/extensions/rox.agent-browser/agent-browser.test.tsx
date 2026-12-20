@@ -176,7 +176,7 @@ describe('rox.agent-browser web', () => {
     expect(fake.store.size).toBe(0);
 
     // Verify 0.1.0 previous manifest & module load cleanly
-    expect((previousRawManifest as { version: string }).version).toBe('0.1.0');
+    expect((previousRawManifest as { version: string }).version).toBe('0.1.2');
     expect(previousModule.handlers).toBeDefined();
   });
 });

@@ -5,12 +5,14 @@
 
 import type {
   Capability,
+  ComposerRole,
   ContributionKind,
   CssTokenName,
   ExtensionManifest,
   ObjectType,
   PackageId,
   SidebarTarget,
+  SlotId,
   StyleSlotTarget,
 } from './generated/manifest';
 
@@ -565,7 +567,101 @@ export interface SidebarGroupProjection {
   }[];
 }
 
+/**
+ * The props of each `slot` place: a frozen, read-only snapshot. Places
+ * without host data (`status-bar-item`, `app-overlay`) carry none.
+ */
+export interface SlotPropsMap {
+  readonly 'object-header-badge': { readonly target: ObjectRef };
+  readonly 'entity-row-badge': { readonly target: ObjectRef };
+  readonly 'pane-header-action': { readonly target: ObjectRef };
+  readonly 'pane-inspector-section': { readonly target: ObjectRef };
+  readonly 'chat-message-footer': {
+    readonly sessionId: string;
+    readonly messageId: string;
+    readonly role: 'user' | 'assistant';
+  };
+  readonly 'composer-accessory': { readonly sessionId?: string };
+  readonly 'status-bar-item': Record<string, never>;
+  readonly 'app-overlay': Record<string, never>;
+  readonly 'chat-code-block': {
+    readonly language: string;
+    readonly code: string;
+  };
+  readonly 'document-preview': {
+    readonly target: ObjectRef<'document'>;
+    readonly documentType: string;
+  };
+  readonly 'task-card': { readonly target: ObjectRef<'task'> };
+  readonly 'chat-message-action': MessagePlaceProps;
+  readonly 'chat-message-meta': MessagePlaceProps;
+  readonly 'tool-result-view': {
+    readonly sessionId: string;
+    readonly callId: string;
+    /** The tool name as the qualifier spells it: lower case, `-` for any other character. */
+    readonly toolName: string;
+    readonly input: unknown;
+    readonly output: unknown;
+    readonly error?: string;
+  };
+  /** Shown beside a pending approval. The host keeps the decision buttons. */
+  readonly 'approval-detail': {
+    readonly sessionId?: string;
+    readonly requestId: string;
+    readonly toolName?: string;
+    readonly summary: string;
+  };
+  readonly 'home-section': Record<string, never>;
+  readonly 'settings-section': Record<string, never>;
+  readonly 'session-row-status': SessionRowProps;
+  readonly 'session-row-action': SessionRowProps;
+}
+
+/** One props type for a message in a channel and in agent chat. */
+export interface MessagePlaceProps {
+  readonly conversation: 'channel' | 'agent';
+  /** The channel id or the agent session id. */
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly authorId?: string;
+}
+
+/** A session row in the sidebar. */
+export interface SessionRowProps {
+  readonly sessionId: string;
+  readonly state: string;
+}
+
+/**
+ * One row a `composerSource` returns. The host inserts it: a link stays a
+ * readable Markdown link after the package is gone.
+ */
+export interface ComposerSourceRow {
+  readonly id: string;
+  readonly label: string;
+  readonly detail?: string;
+  /** What the host inserts. A banner row inserts nothing. */
+  readonly insert?:
+    | { readonly kind: 'link'; readonly href: string }
+    | { readonly kind: 'text'; readonly text: string };
+}
+
+/** What a `composerSource` handler receives. */
+export interface ComposerSourceRequest {
+  readonly role: ComposerRole;
+  /** What the user typed after the trigger; empty for `plus` and `banner`. */
+  readonly query: string;
+  readonly sessionId?: string;
+}
+
+/** What a `slot` component receives for its place. */
+export type SlotProps<S extends SlotId = SlotId> = ComponentProps & {
+  readonly slot: S;
+  readonly props: Readonly<SlotPropsMap[S]>;
+};
+
 export type PanelHandler = Component<ComponentProps>;
+export type SlotHandler = Component<SlotProps>;
 export type SettingsPageHandler = Component<ComponentProps>;
 export type ChatCardHandler = Component<ChatCardProps>;
 export type CommandHandler = (host: Host) => void | Promise<void>;
@@ -598,6 +694,11 @@ export type StyleSlotHandler = (
   host: Host,
   context: { readonly slot: StyleSlotTarget }
 ) => Partial<Record<CssTokenName, string>>;
+/** Answers within 300 ms with at most 20 rows, or the menu shows an error row. */
+export type ComposerSourceHandler = (
+  host: Host,
+  request: ComposerSourceRequest
+) => readonly ComposerSourceRow[] | Promise<readonly ComposerSourceRow[]>;
 export type SidebarGroupHandler = (
   host: Host,
   context: {
@@ -618,7 +719,9 @@ export type Handler =
   | MigrationHandler
   | BeforeToolCallAdvisorHandler
   | StyleSlotHandler
-  | SidebarGroupHandler;
+  | SidebarGroupHandler
+  | SlotHandler
+  | ComposerSourceHandler;
 
 /** The handler type a contribution kind takes. */
 export type HandlerFor<C> = C extends { kind: 'panel' }
@@ -643,7 +746,11 @@ export type HandlerFor<C> = C extends { kind: 'panel' }
                     ? StyleSlotHandler
                     : C extends { kind: 'sidebarGroup' }
                       ? SidebarGroupHandler
-                      : Handler;
+                      : C extends { kind: 'slot' }
+                        ? SlotHandler
+                        : C extends { kind: 'composerSource' }
+                          ? ComposerSourceHandler
+                          : Handler;
 
 export type ModuleSide = 'web' | 'server' | 'all';
 
@@ -661,6 +768,8 @@ type WebContributionOf<C> = C extends
   | { kind: 'chatCard'; render: 'component' }
   | { kind: 'styleSlot' }
   | { kind: 'sidebarGroup' }
+  | { kind: 'slot' }
+  | { kind: 'composerSource' }
   | { kind: 'eventHandler'; runsOn: 'web' }
   ? C
   : never;

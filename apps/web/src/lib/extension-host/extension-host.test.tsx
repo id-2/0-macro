@@ -16,6 +16,13 @@ import type {
 import { launchPackageFirstRun, openExtensionPanel } from './extension-host';
 import { HOTKEY_COMMAND_SINK } from './hotkey-command-sink';
 import { createExtensionHost, type ExtensionHost } from './primitives/host';
+import {
+  dropMarks,
+  forgetCutLoads,
+  readBoot,
+  tabSafeMode,
+  withLoadMarks,
+} from './primitives/load-marks';
 import { ExtensionViewPane } from './views/extension-view-pane';
 
 const mocks = vi.hoisted(() => ({
@@ -601,5 +608,75 @@ describe('SidebarRail extension panels', () => {
       }),
       { activate: true, search: {} }
     );
+  });
+});
+
+describe('safe mode load marks', () => {
+  function memoryStore() {
+    const values = new Map<string, string>();
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+    };
+  }
+
+  const loader = (outcome: 'ok' | 'fail' | 'hang'): ExtensionEntry => ({
+    id: 'p.a',
+    version: '1.0.0',
+    load: () =>
+      outcome === 'hang'
+        ? new Promise(() => {})
+        : outcome === 'fail'
+          ? Promise.reject(new Error('chunk failed'))
+          : Promise.resolve({ default: {} as ExtensionModule }),
+  });
+
+  it('turns safe mode on after 3 starts cut while a chunk loaded and names the package', () => {
+    const store = memoryStore();
+    for (const start of [1, 2, 3]) {
+      const boot = readBoot(store);
+      expect(boot.crashLoop).toBe(false);
+      expect(boot.cutLoads).toBe(start - 1);
+      // The start dies while the chunk of p.a loads.
+      void withLoadMarks([loader('hang')], store)[0]?.load();
+    }
+    const fourth = readBoot(store);
+    expect(fourth).toEqual({ cutLoads: 3, suspects: ['p.a'], crashLoop: true });
+    forgetCutLoads(store);
+    expect(readBoot(store).crashLoop).toBe(false);
+  });
+
+  it('does not count starts cut before any chunk, a closed tab or a failed import', async () => {
+    const store = memoryStore();
+    for (const _ of [1, 2, 3, 4]) readBoot(store);
+    expect(readBoot(store).cutLoads).toBe(0);
+
+    void withLoadMarks([loader('hang')], store)[0]?.load();
+    dropMarks(store);
+    expect(readBoot(store).cutLoads).toBe(0);
+
+    await expect(
+      withLoadMarks([loader('fail')], store)[0]?.load()
+    ).rejects.toThrow('chunk failed');
+    expect(readBoot(store).cutLoads).toBe(0);
+  });
+
+  it('a clean chunk load clears the count', async () => {
+    const store = memoryStore();
+    void withLoadMarks([loader('hang')], store)[0]?.load();
+    expect(readBoot(store).cutLoads).toBe(1);
+    await withLoadMarks([loader('ok')], store, (run) => run())[0]?.load();
+    expect(readBoot(store).cutLoads).toBe(0);
+  });
+
+  it('reads ?safe=1 as tab-only safe mode', () => {
+    expect(tabSafeMode('?safe=1')).toBe(true);
+    expect(tabSafeMode('?safe=0&x=1')).toBe(false);
+    expect(tabSafeMode('')).toBe(false);
   });
 });

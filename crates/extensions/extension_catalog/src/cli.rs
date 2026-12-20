@@ -1,6 +1,7 @@
 //! Curator CLI, reached as `cargo x extensions <command>`.
 //!
-//! Six commands: `pack`, `check`, `sign`, `publish`, `revoke`, `verify`. Every finding is one
+//! Commands: `pack`, `check`, `sign`, `publish`, `revoke`, `verify`, and for the production key
+//! `keygen`, `renew`, `expiry` (`cli/renewal.rs`). Every finding is one
 //! line on stderr, `<code>: <message>`. When several findings exist the command reports all of
 //! them and exits with the lowest non-zero code of their classes. No command reads a private key
 //! from the repository, and a command that fails writes nothing.
@@ -26,6 +27,8 @@ use crate::publish::{self, CatalogIdentity, PreviousDocument, PublishInput, Vali
 use crate::release::{self, PackedRelease};
 use crate::signature::{CatalogSigningKey, TrustAnchor, ensure_outside_repository};
 use crate::verify::{self, PreviousIndex, VerifyContext, find_release};
+
+mod renewal;
 
 /// `cargo x extensions`.
 #[derive(Debug, Parser)]
@@ -154,6 +157,50 @@ enum Command {
         /// Last verified index, for the hash chain and history rules.
         #[arg(long)]
         previous: Option<PathBuf>,
+        /// Time to check against, RFC 3339.
+        #[arg(long)]
+        now: Option<String>,
+    },
+    /// Create a `production` or `staging` signing key. The key file goes to `--out` outside the
+    /// repository; the public half is added to `extensions/trust/roots.json`.
+    Keygen {
+        /// Domain of the new key.
+        #[arg(long, value_enum)]
+        trust_domain: DomainArg,
+        /// Key file to create, outside the repository. An existing file is never replaced.
+        #[arg(long)]
+        out: PathBuf,
+        /// Catalog the key signs.
+        #[arg(long, default_value = "rox")]
+        catalog_id: String,
+        /// Start of the key's validity, RFC 3339. Defaults to the clock.
+        #[arg(long)]
+        now: Option<String>,
+    },
+    /// Stamp `index.json` and `revocations.json` again with a new validity period and sign both.
+    Renew {
+        /// Key file outside the repository. A `test` catalog renewed with a `production` key
+        /// moves to `production`.
+        #[arg(long)]
+        signing_key_file: PathBuf,
+        /// Renew only when a document expires within this many days; otherwise change nothing.
+        #[arg(long)]
+        if_within_days: Option<i64>,
+        /// Days until the index expires.
+        #[arg(long, default_value_t = 30)]
+        index_valid_days: i64,
+        /// Days until the revocation list expires.
+        #[arg(long, default_value_t = 7)]
+        revocations_valid_days: i64,
+        /// Time to stamp, RFC 3339.
+        #[arg(long)]
+        now: Option<String>,
+    },
+    /// Fail when `index.json` or `revocations.json` expires within `--within-days`.
+    Expiry {
+        /// Margin in days.
+        #[arg(long, default_value_t = 3)]
+        within_days: i64,
         /// Time to check against, RFC 3339.
         #[arg(long)]
         now: Option<String>,
@@ -359,6 +406,37 @@ fn execute(layout: &Layout, command: Command) -> Result<Vec<CatalogError>, Catal
                 previous.as_deref(),
                 parse_now(now)?,
             )
+        }
+        Command::Keygen {
+            trust_domain,
+            out,
+            catalog_id,
+            now,
+        } => renewal::keygen(
+            layout,
+            trust_domain.into(),
+            &out,
+            &catalog_id,
+            parse_now(now)?,
+        ),
+        Command::Renew {
+            signing_key_file,
+            if_within_days,
+            index_valid_days,
+            revocations_valid_days,
+            now,
+        } => renewal::renew(
+            layout,
+            &signing_key_file,
+            if_within_days.map(TimeDelta::days),
+            Validity {
+                index: TimeDelta::days(index_valid_days),
+                revocations: TimeDelta::days(revocations_valid_days),
+            },
+            parse_now(now)?,
+        ),
+        Command::Expiry { within_days, now } => {
+            renewal::expiry(layout, TimeDelta::days(within_days), parse_now(now)?)
         }
     }
 }
@@ -991,18 +1069,7 @@ fn sign(
         }));
     }
 
-    // A production or staging key must be an active root of this catalog before it signs.
-    if header.trust_domain != TrustDomain::Test {
-        let roots: TrustRoots = from_json(&read(&layout.roots())?, "roots.json")?;
-        let listed = roots.keys.iter().any(|root| {
-            root.key_id == key.key_id()
-                && root.catalog_id == header.catalog_id
-                && root.status == KeyStatus::Active
-        });
-        if !listed {
-            return Err(CatalogError::TrustFailed(TrustFailure::UnknownKey));
-        }
-    }
+    ensure_listed(layout, &key, &header.catalog_id)?;
 
     let envelope = key.sign(
         context_of(document),
@@ -1013,6 +1080,29 @@ fn sign(
     write_if_changed(&layout.signature(document), &to_canonical_json(&envelope)?)?;
 
     Ok(Vec::new())
+}
+
+// A production or staging key must be an active root of this catalog before it signs.
+fn ensure_listed(
+    layout: &Layout,
+    key: &CatalogSigningKey,
+    catalog_id: &str,
+) -> Result<(), CatalogError> {
+    if key.trust_domain() == TrustDomain::Test {
+        return Ok(());
+    }
+
+    let roots: TrustRoots = from_json(&read(&layout.roots())?, "roots.json")?;
+    let listed = roots.keys.iter().any(|root| {
+        root.key_id == key.key_id()
+            && root.catalog_id == catalog_id
+            && root.status == KeyStatus::Active
+    });
+    if listed {
+        Ok(())
+    } else {
+        Err(CatalogError::TrustFailed(TrustFailure::UnknownKey))
+    }
 }
 
 fn verify_documents(

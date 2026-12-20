@@ -13,6 +13,14 @@ import { renderSurface } from '../tests/render-surface';
 
 // The desktop view; the mobile view has its own entry branch.
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
+// No Posthog provider in tests: flagged surfaces stay off.
+vi.mock('@app/lib/analytics/posthog', () => ({
+  useFeatureFlag: () => () => false,
+}));
+vi.mock('@queries/extensions/effective-set', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useExtensionEffectiveSetQuery: () => ({ data: undefined }),
+}));
 
 beforeEach(() => {
   setInterfaceLanguage('en');
