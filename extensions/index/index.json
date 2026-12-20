@@ -1,7 +1,7 @@
 {
   "catalogId": "rox",
-  "expiresAt": "2027-01-15T00:50:29Z",
-  "generatedAt": "2026-12-16T00:50:29Z",
+  "expiresAt": "2027-12-16T01:00:00Z",
+  "generatedAt": "2026-12-16T01:00:00Z",
   "packages": [
     {
       "card": {
@@ -8410,8 +8410,8 @@
       }
     }
   ],
-  "previousSha256": "5e6350114fba2849f6196e99259acb6017f8eb27dcc3d9cbef3f09b9df1aea53",
+  "previousSha256": "8a52e8c66c9f028c9335d1a97468aa13f17c20352d05dab0dc32c1cf83a06025",
   "schemaVersion": 1,
-  "sequence": 2,
-  "trustDomain": "test"
+  "sequence": 3,
+  "trustDomain": "production"
 }
