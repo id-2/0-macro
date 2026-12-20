@@ -18,7 +18,13 @@ use feature_flags_core::FeatureFlags;
 use {ai_billing_core::AiAdmissionService, ai_billing_core::DenyReason};
 use {brain_gateway_core::rejection::REFUSAL_HEADER, brain_gateway_core::rejection::RefusalCode};
 
+use bot_id::BotId;
+use futures::future::BoxFuture;
 use rox_user_id::user_id::RoxUserIdStr;
+use scheduled_action_core::sponsorship::{
+    BindingSigner, ScheduledSponsorshipGate, SponsoredRun, SponsoredRuns, SponsorshipDenied,
+    SponsorshipPauseReason,
+};
 use sqlx::PgPool;
 use user_api_key_outbound::pg_user_api_keys_repo::PgUserApiKeysRepo;
 use uuid::Uuid;
@@ -378,6 +384,209 @@ impl BrainAccess {
             );
         }
         Ok((brain, identity))
+    }
+}
+
+/// The bots an agent teammate's brain serves the runs of: those bound to a
+/// harness on its computer.
+pub(crate) trait AgentBots: Send + Sync + 'static {
+    /// Every bot whose runs `agent`'s brain serves.
+    fn bots_of<'a>(
+        &'a self,
+        agent: &'a RoxUserIdStr<'static>,
+    ) -> BoxFuture<'a, anyhow::Result<Vec<BotId>>>;
+}
+
+/// [`AgentBots`] from the computer the agent runs on (`hosted_runtime`), the
+/// harness on that computer, and the bots bound to the harness. Deleted
+/// harnesses and bots still count: a sponsored run open for one of them
+/// still refuses the agent's unbound calls.
+pub(crate) struct PgAgentBots {
+    pool: PgPool,
+}
+
+impl PgAgentBots {
+    pub(crate) fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+impl AgentBots for PgAgentBots {
+    fn bots_of<'a>(
+        &'a self,
+        agent: &'a RoxUserIdStr<'static>,
+    ) -> BoxFuture<'a, anyhow::Result<Vec<BotId>>> {
+        Box::pin(async move {
+            let bots: Vec<Uuid> = sqlx::query_scalar(
+                r#"SELECT config.bot_id
+                   FROM hosted_runtime computer
+                   JOIN harnesses harness ON harness.computer_id = computer.id
+                   JOIN agent_configs config ON config.harness_id = harness.id
+                   WHERE computer.agent_user_id = $1"#,
+            )
+            .bind(agent.as_ref())
+            .fetch_all(&self.pool)
+            .await?;
+            Ok(bots.into_iter().map(BotId::new_from_uuid).collect())
+        })
+    }
+}
+
+/// Why a brain call was refused for a sponsored scheduled run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BindingRefusal {
+    /// A binding that is forged, expired, another agent's or a closed
+    /// run's, or none while the agent's sponsored run is open: 403.
+    Refused(&'static str),
+    /// The schedule's live consent no longer holds for the run: 403.
+    Denied(SponsorshipPauseReason),
+    /// A lookup failed: 503.
+    Unavailable,
+}
+
+/// A brain call of an agent with an open sponsored run, without a binding.
+const UNBOUND_DURING_SPONSORED_RUN: &str =
+    "this agent is running a sponsored scheduled step: its brain calls must carry that run's binding";
+/// A binding that does not verify, or names another agent's or a closed run.
+const INVALID_BINDING: &str = "the sponsorship binding is not valid for this agent's open run";
+/// A binding on a route that cannot hold and bill a sponsored run's payer.
+const BOUND_ON_UNSPONSORABLE_ROUTE: &str =
+    "a sponsored scheduled run's brain calls are served only on the Anthropic brain route";
+
+/// Open sponsored runs of the bots an agent teammate's brain serves.
+#[derive(Clone)]
+pub(crate) struct SponsoredBrains {
+    pub(crate) runs: Arc<dyn SponsoredRuns>,
+    pub(crate) bots: Arc<dyn AgentBots>,
+}
+
+impl SponsoredBrains {
+    async fn bots(&self, agent: &RoxUserIdStr<'static>) -> Result<Vec<BotId>, BindingRefusal> {
+        self.bots.bots_of(agent).await.map_err(|error| {
+            tracing::error!(error = ?error, "could not read the agent's bots");
+            BindingRefusal::Unavailable
+        })
+    }
+
+    async fn open_run(&self, bots: &[BotId]) -> Result<Option<SponsoredRun>, BindingRefusal> {
+        for bot in bots {
+            let run = self.runs.open_for_bot(*bot).await.map_err(|error| {
+                tracing::error!(error = ?error, "could not read open sponsored runs");
+                BindingRefusal::Unavailable
+            })?;
+            if run.is_some() {
+                return Ok(run);
+            }
+        }
+        Ok(None)
+    }
+
+    /// For brain routes that cannot hold and bill a sponsored run's payer:
+    /// refuses a call carrying a binding, and an unbound call while one of
+    /// the agent's bots has an open sponsored run. Neither falls back to the
+    /// creator.
+    pub(crate) async fn refuse_sponsored(
+        &self,
+        agent: &RoxUserIdStr<'static>,
+        binding: Option<&str>,
+    ) -> Result<(), BindingRefusal> {
+        if binding.is_some() {
+            return Err(BindingRefusal::Refused(BOUND_ON_UNSPONSORABLE_ROUTE));
+        }
+        let bots = self.bots(agent).await?;
+        match self.open_run(&bots).await? {
+            Some(_) => Err(BindingRefusal::Refused(UNBOUND_DURING_SPONSORED_RUN)),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Binds brain calls to the sponsored scheduled runs they belong to, on the
+/// route that holds and bills a sponsored run's payer.
+#[derive(Clone)]
+pub(crate) struct SponsorshipBindings {
+    pub(crate) brains: SponsoredBrains,
+    pub(crate) signer: BindingSigner,
+    /// Re-checks the schedule's live consent, terms and membership, pausing
+    /// it on failure.
+    pub(crate) gate: Arc<dyn ScheduledSponsorshipGate>,
+}
+
+impl SponsorshipBindings {
+    /// The execution identity a call's `binding` proves: the schedule's
+    /// payer under its live grant. `None` for an unbound call of an agent
+    /// with no open sponsored run, which keeps its usual payer. Refused: a
+    /// binding that is forged, expired, another agent's, a closed run's or
+    /// whose schedule's live consent no longer matches the run, and an
+    /// unbound call while the agent's sponsored run is open.
+    pub(crate) async fn bind(
+        &self,
+        caller: &BrainCaller,
+        binding: Option<&str>,
+    ) -> Result<Option<BrainExecutionIdentity>, BindingRefusal> {
+        let Some(binding) = binding else {
+            let bots = self.brains.bots(&caller.user_id).await?;
+            return match self.brains.open_run(&bots).await? {
+                Some(_) => Err(BindingRefusal::Refused(UNBOUND_DURING_SPONSORED_RUN)),
+                None => Ok(None),
+            };
+        };
+        let claims = self
+            .signer
+            .verify(binding)
+            .map_err(|_| BindingRefusal::Refused(INVALID_BINDING))?;
+        if !self.brains.bots(&caller.user_id).await?.contains(&claims.bot_id) {
+            return Err(BindingRefusal::Refused(INVALID_BINDING));
+        }
+        let run = self
+            .brains
+            .runs
+            .get(claims.run_id)
+            .await
+            .map_err(|error| {
+                tracing::error!(error = ?error, "could not read the sponsored run");
+                BindingRefusal::Unavailable
+            })?
+            .ok_or(BindingRefusal::Refused(INVALID_BINDING))?;
+        if run.bot_id != claims.bot_id || run.expires_at <= chrono::Utc::now() {
+            return Err(BindingRefusal::Refused(INVALID_BINDING));
+        }
+        let grant = match self
+            .gate
+            .authorize_queued_action_id(run.scheduled_action_id)
+            .await
+        {
+            Ok(Some(grant)) => grant,
+            Ok(None) => return Err(BindingRefusal::Denied(SponsorshipPauseReason::MissingConsent)),
+            Err(error) => {
+                return Err(match error.downcast_ref::<SponsorshipDenied>() {
+                    Some(denied) => BindingRefusal::Denied(denied.reason),
+                    None => {
+                        tracing::error!(error = ?error, "could not re-check sponsorship consent");
+                        BindingRefusal::Unavailable
+                    }
+                });
+            }
+        };
+        if grant.terms_version != run.terms_version {
+            return Err(BindingRefusal::Denied(SponsorshipPauseReason::ScopeChanged));
+        }
+        if grant.membership_generation != run.membership_generation {
+            return Err(BindingRefusal::Denied(
+                SponsorshipPauseReason::MembershipChanged,
+            ));
+        }
+        if grant.payer_user_id.as_ref() != run.payer {
+            return Err(BindingRefusal::Denied(
+                SponsorshipPauseReason::PayerUnavailable,
+            ));
+        }
+        Ok(Some(BrainExecutionIdentity {
+            initiator: Some(grant.payer_user_id.clone()),
+            terms_version: Some(grant.terms_version),
+            membership_generation: Some(grant.membership_generation),
+            sponsorship: Some(grant),
+        }))
     }
 }
 

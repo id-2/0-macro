@@ -766,6 +766,7 @@ impl<Code: RoutineCode, Sessions: RoutineSessions> RoutineDrafts<Code, Sessions>
                 prompt: brief.prompt,
                 context: None,
                 withhold_content: false,
+                sponsorship_binding: None,
             })
             .await?;
         progress.report(DraftMilestone::Writing);

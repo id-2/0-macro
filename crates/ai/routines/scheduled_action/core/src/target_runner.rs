@@ -13,6 +13,7 @@ use agent_session_core::{
 use anyhow::{Context, Result};
 use bot_id::BotId;
 use bots_core::models::AgentMcpServer;
+use chrono::Utc;
 use routine_program::AgentStep;
 use rox_user_id::user_id::RoxUserIdStr;
 use trigger_context::{TriggerContext, TriggerOrigin};
@@ -20,10 +21,11 @@ use trigger_context::{TriggerContext, TriggerOrigin};
 use super::{
     execution::ExecutionHandle,
     models::{
-        ExecutionResource, ExecutionResourceType, ResolvedTaskTarget, RoutineAppsError,
-        ScheduledAction,
+        ExecutionResource, ExecutionResourceType, MAX_ACTION_TIME, ResolvedTaskTarget,
+        RoutineAppsError, ScheduledAction,
     },
     ports::RoutineAgents,
+    sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
 };
 
 const INITIAL_POLL_DELAY: Duration = Duration::from_secs(1);
@@ -36,11 +38,38 @@ const MAX_STATUS_FAILURES: u8 = 5;
 /// drops in-flight reads on timeout/shutdown, and invokes `cancel` separately.
 pub struct TargetRunner<Sessions> {
     sessions: Arc<Sessions>,
+    sponsored: Option<SponsoredRunBinder>,
+}
+
+/// Where a sponsored step's run is recorded as open, and what signs the
+/// binding its brain calls present.
+struct SponsoredRunBinder {
+    runs: Arc<dyn SponsoredRuns>,
+    signer: BindingSigner,
 }
 
 impl<Sessions> TargetRunner<Sessions> {
+    /// A runner that cannot run sponsored steps: one refuses rather than
+    /// letting its brain calls fall back to another payer.
     pub fn new(sessions: Arc<Sessions>) -> Self {
-        Self { sessions }
+        Self {
+            sessions,
+            sponsored: None,
+        }
+    }
+
+    /// Charge sponsored steps' brain calls to their schedule's payer: each
+    /// such step opens a server-side run record in `runs` for its deadline,
+    /// hands its runtime a binding `signer` mints for that run, and closes
+    /// the record once the step ends or is cancelled.
+    #[must_use]
+    pub fn with_sponsored_runs(
+        mut self,
+        runs: Arc<dyn SponsoredRuns>,
+        signer: BindingSigner,
+    ) -> Self {
+        self.sponsored = Some(SponsoredRunBinder { runs, signer });
+        self
     }
 }
 
@@ -136,6 +165,43 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
             "expected prepared agent session"
         );
         let identity = session_action(owner, handle, bot_id);
+        let Some(binding) = self.open_sponsored_run(handle, bot_id).await? else {
+            return self.deliver(identity, prompt, context, None).await;
+        };
+        let result = self.deliver(identity, prompt, context, Some(binding)).await;
+        // Ended either way: unbound brain calls for this agent go back to
+        // their ordinary payer. A run cut short is closed by `cancel`.
+        self.close_sponsored_run(handle).await;
+        result
+    }
+
+    async fn cancel(&self, owner: &RoxUserIdStr<'static>, handle: &ExecutionHandle) -> Result<()> {
+        // Also stop partially prepared sessions; resource may still be None.
+        let Some(bot_id) = handle.agent else {
+            return Ok(());
+        };
+        let stopped = self
+            .sessions
+            .cancel(session_action(owner, handle, bot_id))
+            .await;
+        // After the stop, so no brain call of the stopped turn outlives its
+        // record; closed even when the stop failed.
+        self.close_sponsored_run(handle).await;
+        stopped?;
+        Ok(())
+    }
+}
+
+impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
+    /// Deliver the step's one prompt, with its payer binding when sponsored,
+    /// and wait for its outcome.
+    async fn deliver(
+        &self,
+        identity: RoutineSessionAction,
+        prompt: String,
+        context: Option<TriggerContext>,
+        sponsorship_binding: Option<SponsorshipBindingToken>,
+    ) -> Result<()> {
         let accepted = self
             .sessions
             .prompt(PromptRoutineSession {
@@ -143,6 +209,7 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
                 prompt,
                 context,
                 withhold_content: false,
+                sponsorship_binding,
             })
             .await?;
         if accepted.action_id != identity.action_id {
@@ -151,19 +218,50 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         self.await_completion(identity).await
     }
 
-    async fn cancel(&self, owner: &RoxUserIdStr<'static>, handle: &ExecutionHandle) -> Result<()> {
-        // Also stop partially prepared sessions; resource may still be None.
-        let Some(bot_id) = handle.agent else {
-            return Ok(());
+    /// Record a sponsored step's run as open until its deadline and mint its
+    /// binding; `None` for a step no sponsorship pays for.
+    async fn open_sponsored_run(
+        &self,
+        handle: &ExecutionHandle,
+        bot_id: BotId,
+    ) -> Result<Option<SponsorshipBindingToken>> {
+        let Some(grant) = &handle.sponsorship else {
+            return Ok(None);
         };
-        self.sessions
-            .cancel(session_action(owner, handle, bot_id))
-            .await?;
-        Ok(())
+        let binder = self
+            .sponsored
+            .as_ref()
+            .context("sponsored routine steps cannot be bound to their payer here")?;
+        let run = SponsoredRun {
+            run_id: handle.session_id,
+            scheduled_action_id: grant.job_id,
+            bot_id,
+            payer: grant.payer_user_id.to_string(),
+            terms_version: grant.terms_version,
+            membership_generation: grant.membership_generation,
+            expires_at: handle
+                .deadline
+                .unwrap_or_else(|| Utc::now() + MAX_ACTION_TIME),
+        };
+        binder
+            .runs
+            .open(&run)
+            .await
+            .context("could not open the sponsored run")?;
+        Ok(Some(binder.signer.mint(&run)))
     }
-}
 
-impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
+    /// Close the sponsored run a step opened, if it is one. A failure leaves
+    /// the record to lapse at its deadline.
+    async fn close_sponsored_run(&self, handle: &ExecutionHandle) {
+        let (Some(binder), Some(_)) = (&self.sponsored, &handle.sponsorship) else {
+            return;
+        };
+        if let Err(error) = binder.runs.close(handle.session_id).await {
+            tracing::warn!(?error, run_id = %handle.session_id, "could not close a sponsored run");
+        }
+    }
+
     async fn await_completion(&self, identity: RoutineSessionAction) -> Result<()> {
         let mut delay = INITIAL_POLL_DELAY;
         let mut failures = 0;

@@ -1007,3 +1007,202 @@ async fn a_program_hands_its_apps_to_the_agent_it_opens_up_front() {
         }]
     );
 }
+
+/// Open and closed sponsored runs, as the gateway's store would hold them.
+#[derive(Default)]
+struct Runs {
+    opened: Mutex<Vec<SponsoredRun>>,
+    closed: Mutex<Vec<Uuid>>,
+}
+
+impl SponsoredRuns for Runs {
+    fn open<'a>(&'a self, run: &'a SponsoredRun) -> futures::future::BoxFuture<'a, Result<()>> {
+        self.opened.lock().unwrap().push(run.clone());
+        Box::pin(async { Ok(()) })
+    }
+    fn close(&self, run_id: Uuid) -> futures::future::BoxFuture<'_, Result<()>> {
+        self.closed.lock().unwrap().push(run_id);
+        Box::pin(async { Ok(()) })
+    }
+    fn open_for_bot(
+        &self,
+        _: BotId,
+    ) -> futures::future::BoxFuture<'_, Result<Option<SponsoredRun>>> {
+        panic!("the runner never looks runs up")
+    }
+    fn get(&self, _: Uuid) -> futures::future::BoxFuture<'_, Result<Option<SponsoredRun>>> {
+        panic!("the runner never looks runs up")
+    }
+}
+
+const BINDING_KEY: &str = "test binding key";
+
+fn sponsored_runner(sessions: Sessions) -> (TargetRunner<Sessions>, Arc<Runs>) {
+    let runs = Arc::new(Runs::default());
+    let runner = runner(sessions)
+        .with_sponsored_runs(Arc::clone(&runs) as _, BindingSigner::new(BINDING_KEY));
+    (runner, runs)
+}
+
+fn grant(action: &ScheduledAction) -> crate::sponsorship::SponsorshipGrant {
+    crate::sponsorship::SponsorshipGrant {
+        job_id: action.id.unwrap(),
+        terms_version: 3,
+        scope_digest: "scope".into(),
+        terms_digest: "terms".into(),
+        configuration_revision: 1,
+        payer_user_id: RoxUserIdStr::parse_from_str("macro|payer@rox.one").unwrap(),
+        payer_account_id: None,
+        membership_generation: 7,
+        team_id: None,
+        ceiling_micro_usd: 5_000_000,
+        term: crate::sponsorship::SponsorshipTerm {
+            starts_at: Utc::now(),
+            ends_at: None,
+        },
+    }
+}
+
+/// A prepared handle of a run its schedule's consented sponsorship pays for.
+async fn sponsored_handle(
+    runner: &TargetRunner<Sessions>,
+    action: &ScheduledAction,
+) -> ExecutionHandle {
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(action, &step(action), &[], &mut handle)
+        .await
+        .unwrap();
+    handle.sponsorship = Some(grant(action));
+    handle.deadline = Some(Utc::now() + chrono::Duration::minutes(10));
+    handle
+}
+
+/// A sponsored step's prompt carries a binding to a run recorded open for
+/// exactly that step, its schedule, payer, terms and membership generation
+/// until its deadline; the record closes once the step ends.
+#[tokio::test]
+async fn a_sponsored_step_binds_its_prompt_to_its_open_run_and_closes_it() {
+    let (runner, runs) = sponsored_runner(Sessions {
+        statuses: Mutex::new([Ok(RoutineActionStatus::Succeeded)].into()),
+        ..Default::default()
+    });
+    let action = action();
+    let handle = sponsored_handle(&runner, &action).await;
+    runner
+        .run(&owner(), &handle, PROMPT.into(), None)
+        .await
+        .unwrap();
+
+    let opened = runs.opened.lock().unwrap().clone();
+    let prompts = runner.sessions.prompts.lock().unwrap();
+    let grant = handle.sponsorship.as_ref().unwrap();
+    assert_eq!(
+        opened,
+        [SponsoredRun {
+            run_id: handle.session_id,
+            scheduled_action_id: action.id.unwrap(),
+            bot_id: prompts[0].action.bot_id,
+            payer: grant.payer_user_id.to_string(),
+            terms_version: 3,
+            membership_generation: 7,
+            expires_at: handle.deadline.unwrap(),
+        }]
+    );
+    let binding = prompts[0]
+        .sponsorship_binding
+        .as_ref()
+        .expect("a sponsored step's prompt carries its binding");
+    let claims = BindingSigner::new(BINDING_KEY)
+        .verify(binding.expose_secret())
+        .unwrap();
+    assert_eq!(claims.run_id, handle.session_id);
+    assert_eq!(claims.bot_id, prompts[0].action.bot_id);
+    assert_eq!(*runs.closed.lock().unwrap(), [handle.session_id]);
+}
+
+/// A step no sponsorship pays for keeps its ordinary payer: no run record,
+/// no binding.
+#[tokio::test]
+async fn an_ordinary_step_opens_no_run_and_carries_no_binding() {
+    let (runner, runs) = sponsored_runner(Sessions {
+        statuses: Mutex::new([Ok(RoutineActionStatus::Succeeded)].into()),
+        ..Default::default()
+    });
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+    runner
+        .run(&owner(), &handle, PROMPT.into(), None)
+        .await
+        .unwrap();
+    runner.cancel(&owner(), &handle).await.unwrap();
+
+    assert!(runner.sessions.prompts.lock().unwrap()[0].sponsorship_binding.is_none());
+    assert!(runs.opened.lock().unwrap().is_empty());
+    assert!(runs.closed.lock().unwrap().is_empty());
+}
+
+/// A refused or failed sponsored step closes its run too, so the agent's
+/// later unbound calls are no longer held to it.
+#[tokio::test]
+async fn a_refused_sponsored_step_still_closes_its_run() {
+    let (runner, runs) = sponsored_runner(Sessions {
+        prompt_error: Some(RoutineSessionError::SponsoredQueueRefused),
+        ..Default::default()
+    });
+    let action = action();
+    let handle = sponsored_handle(&runner, &action).await;
+    let error = runner
+        .run(&owner(), &handle, PROMPT.into(), None)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.downcast_ref::<RoutineSessionError>(),
+        Some(&RoutineSessionError::SponsoredQueueRefused)
+    );
+    assert_eq!(runs.opened.lock().unwrap().len(), 1);
+    assert_eq!(*runs.closed.lock().unwrap(), [handle.session_id]);
+}
+
+/// A step cut short by its deadline or a stop never reaches its own close:
+/// the executor's cancellation stops the session and closes the run.
+#[tokio::test(start_paused = true)]
+async fn cancelling_a_cut_short_sponsored_step_closes_its_run() {
+    let (runner, runs) = sponsored_runner(Sessions::default());
+    let action = action();
+    let handle = sponsored_handle(&runner, &action).await;
+    assert!(
+        tokio::time::timeout(
+            Duration::from_secs(60),
+            runner.run(&owner(), &handle, PROMPT.into(), None),
+        )
+        .await
+        .is_err()
+    );
+    assert!(runs.closed.lock().unwrap().is_empty());
+
+    runner.cancel(&owner(), &handle).await.unwrap();
+    assert_eq!(runner.sessions.stops.lock().unwrap().len(), 1);
+    assert_eq!(*runs.closed.lock().unwrap(), [handle.session_id]);
+}
+
+/// Without a binding store a sponsored step is refused before its prompt:
+/// its brain calls never fall back to the routine's owner.
+#[tokio::test]
+async fn a_sponsored_step_is_refused_where_it_cannot_be_bound() {
+    let runner = runner(Sessions::default());
+    let action = action();
+    let handle = sponsored_handle(&runner, &action).await;
+    assert!(
+        runner
+            .run(&owner(), &handle, PROMPT.into(), None)
+            .await
+            .is_err()
+    );
+    assert!(runner.sessions.prompts.lock().unwrap().is_empty());
+}

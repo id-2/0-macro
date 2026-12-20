@@ -218,6 +218,7 @@ async fn bounded_routine_sessions_enforce_deadlines_without_prompt_replay() {
                 prompt: "run".into(),
                 context: None,
                 withhold_content: false,
+                sponsorship_binding: None,
             })
             .await,
         Err(RoutineSessionError::PromptDeliveryUnknown)
@@ -256,6 +257,10 @@ async fn bounded_routine_sessions_enforce_deadlines_without_prompt_replay() {
 #[derive(Default)]
 struct CountingRoutineSessions {
     prompts: std::sync::atomic::AtomicUsize,
+    /// The binding each prompt reached the inner service with.
+    bindings: std::sync::Mutex<Vec<Option<String>>>,
+    /// Refuse every prompt as one that would have waited in the queue.
+    refuse_queued: bool,
 }
 
 impl RoutineSessions for CountingRoutineSessions {
@@ -281,6 +286,15 @@ impl RoutineSessions for CountingRoutineSessions {
     ) -> Result<RoutinePromptAccepted, RoutineSessionError> {
         self.prompts
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.bindings.lock().unwrap().push(
+            command
+                .sponsorship_binding
+                .as_ref()
+                .map(|binding| binding.expose_secret().to_owned()),
+        );
+        if self.refuse_queued {
+            return Err(RoutineSessionError::SponsoredQueueRefused);
+        }
         Ok(RoutinePromptAccepted {
             action_id: command.action.action_id,
             queued: false,
@@ -317,6 +331,7 @@ async fn oversized_prompt_is_rejected_without_dispatch_or_content_in_error() {
             prompt: huge_prompt,
             context: None,
             withhold_content: false,
+            sponsorship_binding: None,
         })
         .await
         .unwrap_err();
@@ -346,6 +361,7 @@ async fn oversized_prompt_is_rejected_without_dispatch_or_content_in_error() {
                 },
             )),
             withhold_content: false,
+            sponsorship_binding: None,
         })
         .await
         .unwrap_err();
@@ -361,9 +377,59 @@ async fn oversized_prompt_is_rejected_without_dispatch_or_content_in_error() {
             prompt: "normal prompt".into(),
             context: None,
             withhold_content: false,
+            sponsorship_binding: None,
         })
         .await
         .unwrap();
     assert_eq!(accepted.action_id, action.action_id);
     assert_eq!(inner.prompts.load(Ordering::SeqCst), 1);
+}
+
+const BINDING: &str = "v1.run.bot.0.signature-that-must-stay-secret";
+
+fn sponsored_prompt() -> PromptRoutineSession {
+    PromptRoutineSession {
+        action: sample_action(),
+        prompt: "sponsored step".into(),
+        context: None,
+        withhold_content: false,
+        sponsorship_binding: Some(
+            agent_runtime_protocol_core::action::SponsorshipBindingToken::new(BINDING),
+        ),
+    }
+}
+
+/// The bounded wrapper hands a sponsored step's binding to the session
+/// service intact, though its size check serializes the command: the
+/// serialized and debug forms never hold the binding.
+#[tokio::test]
+async fn a_sponsored_prompt_keeps_its_binding_out_of_every_serialized_form() {
+    let inner = Arc::new(CountingRoutineSessions::default());
+    let bounded = BoundedRoutineSessions::new(Arc::clone(&inner));
+    let command = sponsored_prompt();
+
+    let serialized = serde_json::to_string(&command).unwrap();
+    assert!(!serialized.contains(BINDING));
+    assert!(!format!("{command:?}").contains(BINDING));
+    let restored: PromptRoutineSession = serde_json::from_str(&serialized).unwrap();
+    assert!(restored.sponsorship_binding.is_none());
+
+    bounded.prompt(command).await.unwrap();
+    assert_eq!(*inner.bindings.lock().unwrap(), [Some(BINDING.to_owned())]);
+}
+
+/// A sponsored prompt the session service refuses to queue stays refused:
+/// not reported as an uncertain delivery the scheduler must not retry.
+#[tokio::test]
+async fn a_refused_sponsored_prompt_is_reported_as_refused() {
+    let inner = Arc::new(CountingRoutineSessions {
+        refuse_queued: true,
+        ..Default::default()
+    });
+    let bounded = BoundedRoutineSessions::new(Arc::clone(&inner));
+
+    assert_eq!(
+        bounded.prompt(sponsored_prompt()).await,
+        Err(RoutineSessionError::SponsoredQueueRefused)
+    );
 }

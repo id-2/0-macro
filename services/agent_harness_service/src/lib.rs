@@ -1746,13 +1746,25 @@ pub async fn run() -> anyhow::Result<()> {
     let teammate_wakes = teammates::wakes(pool.clone());
     let brain_wakes: Arc<dyn brain_gateway_core::ports::WakeStamps> =
         Arc::new(brain_gateways::LedgerWakes(teammate_wakes.clone()));
+    // Agents' open sponsored scheduled runs: the OpenAI and Gemini brain
+    // routes cannot bill a run's payer, so they refuse those agents' calls;
+    // the Anthropic brain route binds them to the run.
+    let sponsored_brains = anthropic_gateway::brain::SponsoredBrains {
+        runs: Arc::new(scheduled_action_outbound::PgSponsoredRuns::new(
+            pool.clone(),
+        )),
+        bots: Arc::new(anthropic_gateway::brain::PgAgentBots::new(pool.clone())),
+    };
     let openai_brain = brain_gateway_inbound::axum_router::openai_router(
         brain_gateway_core::service::BrainGateway::new(
             brain_gateway_outbound::openai::OpenaiWire::new(
                 brain_gateway_outbound::openai::OPENAI_API_URL,
                 config.openai_api_key.as_ref(),
             )?,
-            brain_gateways::AccessCallers(thinking_access.clone()),
+            brain_gateways::AccessCallers {
+                access: thinking_access.clone(),
+                sponsored: sponsored_brains.clone(),
+            },
             Arc::new(brain_gateways::ScreenNoticeSource(Arc::clone(&screens))),
             recorder.clone(),
             brain_wakes.clone(),
@@ -1771,7 +1783,10 @@ pub async fn run() -> anyhow::Result<()> {
                     .gemini_4_api_key()
                     .map(|key| (gemini_4_host.as_str(), key)),
             )?,
-            brain_gateways::AccessCallers(thinking_access.clone()),
+            brain_gateways::AccessCallers {
+                access: thinking_access.clone(),
+                sponsored: sponsored_brains.clone(),
+            },
             Arc::new(brain_gateways::ScreenNoticeSource(Arc::clone(&screens))),
             recorder.clone(),
             brain_wakes.clone(),
@@ -2465,7 +2480,17 @@ pub async fn run() -> anyhow::Result<()> {
             Arc::new(ai_usage_outbound::pg_usage_repo::PgUsageRepo::new(
                 pool.clone(),
             )),
-        ),
+        )
+        // Verifies the bindings the scheduler mints for its sponsored runs,
+        // against the same run records and live consent.
+        .with_sponsorship_bindings(anthropic_gateway::brain::SponsorshipBindings {
+            brains: anthropic_gateway::brain::SponsoredBrains {
+                runs: Arc::clone(&scheduling_runtime.sponsored_runs),
+                bots: Arc::clone(&sponsored_brains.bots),
+            },
+            signer: scheduling_runtime.binding_signer.clone(),
+            gate: Arc::clone(&scheduling_runtime.sponsorship),
+        }),
     )
     .merge(teammate_routes)
     .merge(speech_gateway::router(speech.clone()))

@@ -19,16 +19,28 @@ use {
     brain_gateway_core::ports::WakeStamps,
 };
 
-use crate::anthropic_gateway::brain::{BrainAccess, BrainRefusal};
+use crate::anthropic_gateway::brain::{
+    BindingRefusal, BrainAccess, BrainRefusal, SponsoredBrains,
+};
 use crate::computers::screen::Screens;
 
-/// Agents checked by [`BrainAccess`].
-pub(crate) struct AccessCallers(pub(crate) BrainAccess);
+/// Agents checked by [`BrainAccess`]. These routes cannot hold and bill a
+/// sponsored scheduled run's payer, so a call carrying a sponsorship binding,
+/// and any call of an agent whose sponsored run is open, is refused before
+/// the provider rather than billed to the agent's creator.
+pub(crate) struct AccessCallers {
+    pub(crate) access: BrainAccess,
+    pub(crate) sponsored: SponsoredBrains,
+}
 
 impl BrainCallers for AccessCallers {
-    async fn authorize(&self, key: &str) -> Result<BrainCaller, CallerRefusal> {
+    async fn authorize(
+        &self,
+        key: &str,
+        sponsorship_binding: Option<&str>,
+    ) -> Result<BrainCaller, CallerRefusal> {
         let brain = self
-            .0
+            .access
             .authorize_key(key)
             .await
             .map_err(|refusal| match refusal {
@@ -39,6 +51,15 @@ impl BrainCallers for AccessCallers {
                 },
                 BrainRefusal::Unavailable => CallerRefusal::Unavailable,
                 BrainRefusal::Held { retry_after } => CallerRefusal::Held { retry_after },
+            })?;
+        self.sponsored
+            .refuse_sponsored(&brain.user_id, sponsorship_binding)
+            .await
+            .map_err(|refusal| match refusal {
+                BindingRefusal::Refused(_) | BindingRefusal::Denied(_) => {
+                    CallerRefusal::SponsorshipRefused
+                }
+                BindingRefusal::Unavailable => CallerRefusal::Unavailable,
             })?;
         Ok(BrainCaller {
             telemetry_id: agent_credentials::telemetry_id(brain.user_id.as_ref()),

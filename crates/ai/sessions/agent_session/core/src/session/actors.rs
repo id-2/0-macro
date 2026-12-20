@@ -746,6 +746,10 @@ where
             tracing::Span::current().record("rpc.system.name", "jsonrpc");
             tracing::Span::current().record("rpc.method", method);
         }
+        // The runtime alone receives a sponsored prompt's payer binding: the
+        // durable log and its realtime viewers get the frame without it.
+        let recorded =
+            agent_runtime_protocol_core::action::without_sponsorship_binding(&message).into_owned();
         let appended = self
             .logs
             .append(AgentSessionLog {
@@ -754,9 +758,9 @@ where
                 content: if agent_runtime_protocol_core::notification::input_from_runtime(&message)
                     .is_some_and(|input| input.system_turn)
                 {
-                    Message::Notification(message.clone())
+                    Message::Notification(recorded)
                 } else {
-                    Message::ToRuntime(message.clone())
+                    Message::ToRuntime(recorded)
                 },
                 logged_at: None,
             })

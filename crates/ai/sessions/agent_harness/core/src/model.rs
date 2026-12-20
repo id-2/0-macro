@@ -728,6 +728,16 @@ pub enum HarnessCommand {
     Reattach,
 }
 
+impl HarnessCommand {
+    /// Whether this delivers a sponsored routine prompt whose payer binding
+    /// exists only in this process's memory: serializing the command (to
+    /// queue or forward it) would silently drop the binding.
+    #[must_use]
+    pub fn carries_sponsorship_binding(&self) -> bool {
+        matches!(self, Self::Deliver(deliver) if deliver.action.sponsorship_binding().is_some())
+    }
+}
+
 /// What executing a command did with it, beyond succeeding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]

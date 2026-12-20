@@ -1396,6 +1396,13 @@ impl AgentSessionRealtime for NoOpRealtime {
 #[derive(Debug, Clone)]
 pub struct ControlEvent {
     /// What the agent was asked to do.
+    ///
+    /// A sponsored routine prompt carries its payer binding here, in memory
+    /// only ([`AgentAction::sponsorship_binding`]). A recipient sends it
+    /// straight to the runtime or refuses it with
+    /// [`SponsoredQueueRefused`](agent_runtime_protocol_core::action::SponsoredQueueRefused);
+    /// it never lets it wait in its queue or forwards it, since neither
+    /// keeps the binding.
     pub action: AgentAction,
     /// The id the caller already speculated this action under, when it minted
     /// one. Adopted as the accepted id so the caller's optimistic entry is

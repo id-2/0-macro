@@ -16,8 +16,11 @@ pub mod pg_routine_template_repo;
 pub mod pg_routine_usage;
 pub mod pg_run_stops;
 pub mod pg_scheduled_action_repo;
+pub mod pg_sponsored_runs;
 pub mod pg_sponsorship_repo;
 pub mod pg_suggestion_repo;
 pub mod routine_plans;
 mod stored_json;
 pub mod tokio_dispatcher;
+
+pub use pg_sponsored_runs::PgSponsoredRuns;

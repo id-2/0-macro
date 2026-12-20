@@ -1347,7 +1347,8 @@ impl IntoResponse for ScheduledActionApiError {
                     StatusCode::SERVICE_UNAVAILABLE,
                     "agent service is unavailable".to_owned(),
                 ),
-                RoutineSessionError::PromptDeliveryUnknown => {
+                RoutineSessionError::PromptDeliveryUnknown
+                | RoutineSessionError::SponsoredQueueRefused => {
                     (StatusCode::SERVICE_UNAVAILABLE, session.to_string())
                 }
                 RoutineSessionError::SessionMismatch => (

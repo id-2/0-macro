@@ -138,3 +138,96 @@ fn hold_state_round_trips_database_codes() {
     }
     assert_eq!(SponsorshipHoldState::from_db("unknown"), None);
 }
+
+fn sponsored_run(expires_at: chrono::DateTime<Utc>) -> SponsoredRun {
+    SponsoredRun {
+        run_id: generate_uuid_v7(),
+        scheduled_action_id: generate_uuid_v7(),
+        bot_id: bot_id::BotId::new_from_uuid(generate_uuid_v7()),
+        payer: USER.to_owned(),
+        terms_version: 7,
+        membership_generation: 5,
+        expires_at,
+    }
+}
+
+#[test]
+fn a_minted_binding_verifies_to_its_run_and_bot_until_the_run_expires() {
+    let signer = BindingSigner::new("binding secret");
+    let run = sponsored_run(Utc::now() + Duration::minutes(5));
+    let token = signer.mint(&run);
+    let exp = chrono::DateTime::from_timestamp(run.expires_at.timestamp(), 0).unwrap();
+
+    let claims = signer
+        .verify_at(token.expose_secret(), exp - Duration::seconds(1))
+        .unwrap();
+    assert_eq!(
+        claims,
+        BindingClaims {
+            run_id: run.run_id,
+            bot_id: run.bot_id,
+            exp,
+        }
+    );
+    // Another replica given the same secret accepts it too.
+    assert_eq!(
+        BindingSigner::new("binding secret")
+            .verify_at(token.expose_secret(), exp - Duration::seconds(1)),
+        Ok(claims)
+    );
+    assert_eq!(
+        signer.verify_at(token.expose_secret(), exp),
+        Err(BindingError::Expired)
+    );
+}
+
+#[test]
+fn a_binding_from_another_secret_or_with_altered_claims_is_refused() {
+    let signer = BindingSigner::new("binding secret");
+    let run = sponsored_run(Utc::now() + Duration::minutes(5));
+    let token = signer.mint(&run);
+
+    assert_eq!(
+        BindingSigner::new("another secret").verify(token.expose_secret()),
+        Err(BindingError::BadSignature)
+    );
+
+    let parts: Vec<&str> = token.expose_secret().split('.').collect();
+    let other_run = generate_uuid_v7().simple().to_string();
+    let other_bot = generate_uuid_v7().simple().to_string();
+    let later = (run.expires_at + Duration::days(1)).timestamp().to_string();
+    for altered in [
+        [parts[0], &other_run, parts[2], parts[3], parts[4]],
+        [parts[0], parts[1], &other_bot, parts[3], parts[4]],
+        [parts[0], parts[1], parts[2], &later, parts[4]],
+        ["v2", parts[1], parts[2], parts[3], parts[4]],
+    ] {
+        assert_eq!(
+            signer.verify(&altered.join(".")),
+            Err(BindingError::BadSignature),
+            "{altered:?}"
+        );
+    }
+}
+
+#[test]
+fn input_that_is_not_a_binding_is_malformed() {
+    let signer = BindingSigner::new("binding secret");
+    let run = sponsored_run(Utc::now() + Duration::minutes(5));
+    let token = signer.mint(&run);
+    let (claims, _) = token.expose_secret().rsplit_once('.').unwrap();
+
+    for input in [
+        String::new(),
+        "   ".to_owned(),
+        "not-a-binding".to_owned(),
+        format!("{claims}.not-hex"),
+        "a".repeat(4096),
+    ] {
+        assert_eq!(
+            signer.verify(&input),
+            Err(BindingError::Malformed),
+            "{input:?}"
+        );
+    }
+}

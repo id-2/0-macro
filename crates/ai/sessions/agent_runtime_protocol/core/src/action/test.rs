@@ -648,3 +648,85 @@ fn a_prompt_that_withholds_content_says_so_in_its_meta_and_survives_the_queue() 
     assert_eq!(restored, private);
     assert!(withholds_content(meta_of(&restored).as_ref()));
 }
+
+const BINDING: &str = "v1.run.bot.0.signature";
+
+fn bound_prompt(withhold_content: bool) -> AgentAction {
+    let mut action = AgentAction::prompt("sponsored step");
+    let AgentAction::Prompt(prompt) = &mut action else {
+        unreachable!()
+    };
+    prompt.withhold_content = withhold_content;
+    prompt.set_sponsorship_binding(Some(SponsorshipBindingToken::new(BINDING)));
+    action
+}
+
+fn prompt_meta(frame: &ToRuntimeMessage) -> Option<serde_json::Map<String, serde_json::Value>> {
+    let ToRuntimeMessage::Acp(AcpMessage(RawJsonRpcMessage::Request(request))) = frame else {
+        panic!("a prompt translates to an ACP request");
+    };
+    let ClientRequest::PromptRequest(parsed) =
+        ClientRequest::parse_message(&request.method, &request.params).unwrap()
+    else {
+        panic!("a prompt translates to PromptRequest");
+    };
+    parsed.meta
+}
+
+#[test]
+fn a_bound_prompt_hands_its_binding_to_the_runtime_and_to_no_record() {
+    let action = bound_prompt(true);
+    let frame = action
+        .to_runtime(&SessionId::new("s"), RequestId::Str("p".into()))
+        .unwrap();
+    let meta = prompt_meta(&frame).unwrap();
+    assert_eq!(meta[SPONSORSHIP_BINDING_META], serde_json::json!(BINDING));
+    assert!(withholds_content(Some(&meta)));
+
+    // The recorded frame keeps every other meta key, not the binding.
+    let recorded = without_sponsorship_binding(&frame);
+    assert!(matches!(recorded, std::borrow::Cow::Owned(_)));
+    assert!(!serde_json::to_string(&*recorded).unwrap().contains(BINDING));
+    assert!(withholds_content(prompt_meta(&recorded).as_ref()));
+
+    // A queued or forwarded copy of the action, and its debug form, carry
+    // none: such a copy reaches the runtime unbound.
+    let persisted = serde_json::to_string(&action).unwrap();
+    assert!(!persisted.contains(BINDING));
+    assert!(!format!("{action:?}").contains(BINDING));
+    let restored: AgentAction = serde_json::from_str(&persisted).unwrap();
+    assert!(restored.sponsorship_binding().is_none());
+    assert_eq!(
+        action
+            .sponsorship_binding()
+            .map(SponsorshipBindingToken::expose_secret),
+        Some(BINDING)
+    );
+}
+
+#[test]
+fn a_binding_alone_leaves_no_meta_in_the_recorded_frame() {
+    let frame = bound_prompt(false)
+        .to_runtime(&SessionId::new("s"), RequestId::Str("p".into()))
+        .unwrap();
+    assert_eq!(
+        prompt_meta(&frame).unwrap()[SPONSORSHIP_BINDING_META],
+        serde_json::json!(BINDING)
+    );
+    let recorded = without_sponsorship_binding(&frame);
+    assert_eq!(prompt_meta(&recorded), None);
+    assert!(!serde_json::to_string(&*recorded).unwrap().contains(BINDING));
+}
+
+#[test]
+fn an_unbound_frame_is_recorded_as_sent() {
+    for action in [AgentAction::prompt("ordinary step"), AgentAction::Stop] {
+        let frame = action
+            .to_runtime(&SessionId::new("s"), RequestId::Str("p".into()))
+            .unwrap();
+        assert!(matches!(
+            without_sponsorship_binding(&frame),
+            std::borrow::Cow::Borrowed(_)
+        ));
+    }
+}
