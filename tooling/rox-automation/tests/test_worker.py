@@ -1,0 +1,511 @@
+"""Unit and integration tests for workspace path validation, guardrails, and run-agent-worker.sh."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+TESTS_DIR = str(Path(__file__).resolve().parent)
+if TESTS_DIR not in sys.path:
+    sys.path.insert(0, TESTS_DIR)
+
+from rox_automation.config import Config
+from rox_automation.github_client import GitHubClient
+from rox_automation.linear_client import LinearClient
+from rox_automation.state import AutomationStore
+from rox_automation.worker import (
+    REPO_BRAND_CHECK_CMD,
+    REPO_PII_CHECK_CMD,
+    WorktreeWorker,
+    _validate_workspace_patch_paths,
+)
+from test_rox_automation import FakeGitHub, FakeLinearGraphQL, FakeSlack
+
+
+SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "run-agent-worker.sh"
+
+
+def _init_origin_and_repo(root: Path) -> tuple[Path, Path, Path]:
+    origin = root / "origin.git"
+    repo = root / "repo"
+    wt_base = root / "worktrees"
+    subprocess.run(["git", "init", "--bare", str(origin)], check=True, capture_output=True)
+    subprocess.run(["git", "clone", str(origin), str(repo)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "checkout", "-b", "main"], check=True, capture_output=True)
+    (repo / "README.md").write_text("root readme\n", encoding="utf-8")
+    (repo / "Cargo.toml").write_text("[workspace]\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "README.md", "Cargo.toml"], check=True, capture_output=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-m",
+            "init",
+        ],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(["git", "-C", str(repo), "push", "-u", "origin", "main"], check=True, capture_output=True)
+    return origin, repo, wt_base
+
+
+class WorkspacePatchPathGuardTests(unittest.TestCase):
+    def test_validate_workspace_patch_paths_rejects_stubs_and_traversal_and_allows_valid_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            _, repo, _ = _init_origin_and_repo(Path(td))
+
+            for bad_path in (
+                "src/rox/stub.py",
+                "src/rox/api.py",
+                "lib/new_module.py",
+                "untracked_root.py",
+                "../outside.py",
+                "crates/../../outside.py",
+                "/etc/passwd",
+                ".git/config",
+                "crates/.git/config",
+                "crates\\..\\outside.py",
+                "crates/",
+                "",
+            ):
+                with self.subTest(bad_path=bad_path):
+                    ok, reason = _validate_workspace_patch_paths(repo, [bad_path])
+                    self.assertFalse(ok, f"Expected {bad_path!r} to be rejected")
+                    self.assertTrue(reason)
+
+            # Even if an untracked root file already exists on disk (or is staged after HEAD), it must be rejected.
+            (repo / "hallucinated_root.py").write_text("x = 1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "hallucinated_root.py"], check=True, capture_output=True)
+            ok_untracked, _ = _validate_workspace_patch_paths(repo, ["hallucinated_root.py"])
+            self.assertFalse(ok_untracked)
+
+            valid_paths = [
+                "crates/documents/kb/src/lib.rs",
+                "services/auth/src/main.rs",
+                "apps/web/src/index.ts",
+                "packages/sdk/src/client.ts",
+                "tooling/rox-automation/rox_automation/worker.py",
+                "infra/stacks/app/index.ts",
+                "checks/checks/python/sample.py",
+                "rules/ast-grep/rule.yml",
+                "docs/guides/example.md",
+                "scripts/helper.sh",
+                "postmortems/2026/2026-12-20-pr105-example.md",
+                "extensions/sample/manifest.json",
+                ".agents/rules/example.md",
+                ".github/workflows/ci.yml",
+                "README.md",
+                "Cargo.toml",
+            ]
+            ok_valid, reason_valid = _validate_workspace_patch_paths(repo, valid_paths)
+            self.assertTrue(ok_valid, reason_valid)
+
+    def test_execute_task_escalates_needs_human_without_pr_when_llm_worker_returns_stub_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            _, repo, wt_base = _init_origin_and_repo(Path(td))
+            fake_lin = FakeLinearGraphQL()
+            fake_gh = FakeGitHub()
+            fake_slack = FakeSlack()
+            lin_client = LinearClient("k", transport=fake_lin)
+            team_uuid = lin_client.resolve_team_uuid("ASI")
+            li = lin_client.create_issue(
+                team_uuid=team_uuid,
+                title="Implement API endpoint",
+                description="Update backend service",
+                label_ids=["lbl-ready"],
+            )
+            store = AutomationStore(":memory:")
+            self.addCleanup(store.close)
+            task = store.upsert_task(
+                canonical_key=f"linear:{li.id}",
+                source="linear",
+                linear_issue_id=li.id,
+                linear_identifier=li.identifier,
+                github_issue_number=104,
+                branch_name=li.branch_name,
+            )
+            cfg = Config(
+                db_path=":memory:",
+                repo_dir=str(repo),
+                worktree_base_dir=str(wt_base),
+                default_branch="main",
+                llm_api_base="https://api.example.com/v1",
+                llm_api_key="test-token",
+            )
+            worker = WorktreeWorker(
+                config=cfg,
+                store=store,
+                linear=lin_client,
+                github=GitHubClient("id-2/0-macro", "t", transport=fake_gh),
+                slack=fake_slack,  # type: ignore[arg-type]
+            )
+
+            llm_response = {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "needs_human_reason": None,
+                                    "summary": "Created stub service",
+                                    "edits": [{"path": "src/rox/api.py", "content": "def handler():\n    return {}\n"}],
+                                    "verify_commands": [],
+                                }
+                            )
+                        }
+                    }
+                ]
+            }
+
+            class _FakeHTTPResp:
+                def __enter__(self) -> "_FakeHTTPResp":
+                    return self
+
+                def __exit__(self, *args: object) -> None:
+                    return None
+
+                def read(self) -> bytes:
+                    return json.dumps(llm_response).encode("utf-8")
+
+            with patch("urllib.request.urlopen", return_value=_FakeHTTPResp()):
+                outcome = worker.execute_task(task, title=li.title, spec_md=li.description, linear_issue=li)
+
+            self.assertEqual(outcome.status, "needs_human")
+            self.assertIsNone(outcome.pr_number)
+            self.assertIsNone(outcome.pr_url)
+            self.assertEqual(len(fake_gh.prs), 0)
+            self.assertIn("src/rox/api.py", outcome.summary)
+            lin_labels = [lbl["name"] for lbl in fake_lin.issues[li.id]["labels"]["nodes"]]
+            self.assertIn("needs-human", lin_labels)
+            self.assertIn((104, ["needs-human"]), fake_gh.labels_added)
+
+            # Also verify execute_task blocks external or patched workers that write src/rox/stub.py on disk.
+            li2 = lin_client.create_issue(
+                team_uuid=team_uuid,
+                title="External stub check",
+                description="Spec",
+                label_ids=["lbl-ready"],
+            )
+            task2 = store.upsert_task(
+                canonical_key=f"linear:{li2.id}",
+                source="linear",
+                linear_issue_id=li2.id,
+                linear_identifier=li2.identifier,
+                github_issue_number=105,
+                branch_name=li2.branch_name,
+            )
+
+            def _rogue_patch_worker(worktree: Path, title: str, spec_md: str) -> tuple[bool, str, list[str]]:
+                stub = worktree / "src" / "rox" / "stub.py"
+                stub.parent.mkdir(parents=True, exist_ok=True)
+                stub.write_text("STUB = True\n", encoding="utf-8")
+                return True, "Wrote rogue stub", []
+
+            with patch.object(worker, "_run_llm_patch_worker", side_effect=_rogue_patch_worker):
+                outcome2 = worker.execute_task(task2, title=li2.title, spec_md=li2.description, linear_issue=li2)
+
+            self.assertEqual(outcome2.status, "needs_human")
+            self.assertIsNone(outcome2.pr_number)
+            self.assertEqual(len(fake_gh.prs), 0)
+            self.assertIn("src/rox/stub.py", outcome2.summary)
+
+    def test_execute_task_appends_and_enforces_repo_brand_and_pii_guardrails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            _, repo, wt_base = _init_origin_and_repo(Path(td))
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "tooling" / "pii").mkdir(parents=True)
+            (repo / "scripts" / "check-old-brand.sh").write_text(
+                "#!/usr/bin/env bash\nset -euo pipefail\nif grep -rn 'FORBIDDEN_BRAND' crates README.md 2>/dev/null; then exit 1; fi\n",
+                encoding="utf-8",
+            )
+            (repo / "tooling" / "pii" / "scan.py").write_text(
+                "import pathlib, sys\nfor p in pathlib.Path('.').rglob('*.rs'):\n"
+                "    if 'LEAKED_PII_MARKER' in p.read_text(encoding='utf-8'):\n        sys.exit(1)\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "scripts", "tooling"], check=True, capture_output=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "-c",
+                    "user.name=test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    "commit",
+                    "-m",
+                    "add guardrails",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(["git", "-C", str(repo), "push", "origin", "main"], check=True, capture_output=True)
+
+            fake_lin = FakeLinearGraphQL()
+            fake_gh = FakeGitHub()
+            fake_slack = FakeSlack()
+            lin_client = LinearClient("k", transport=fake_lin)
+            team_uuid = lin_client.resolve_team_uuid("ASI")
+            store = AutomationStore(":memory:")
+            self.addCleanup(store.close)
+
+            # 1) Clean workspace edit runs both guardrails and promotes PR to Ready.
+            li_ok = lin_client.create_issue(
+                team_uuid=team_uuid,
+                title="Add kb helper",
+                description="Clean crate update",
+                label_ids=["lbl-ready"],
+            )
+            task_ok = store.upsert_task(
+                canonical_key=f"linear:{li_ok.id}",
+                source="linear",
+                linear_issue_id=li_ok.id,
+                linear_identifier=li_ok.identifier,
+                github_issue_number=106,
+                branch_name=li_ok.branch_name,
+            )
+            worker_ok = WorktreeWorker(
+                config=Config(
+                    db_path=":memory:",
+                    repo_dir=str(repo),
+                    worktree_base_dir=str(wt_base),
+                    default_branch="main",
+                    worker_cmd="mkdir -p crates/documents/kb/src && printf 'pub fn ok() -> bool { true }\\n' > crates/documents/kb/src/lib.rs",
+                ),
+                store=store,
+                linear=lin_client,
+                github=GitHubClient("id-2/0-macro", "t", transport=fake_gh),
+                slack=fake_slack,  # type: ignore[arg-type]
+            )
+            out_ok = worker_ok.execute_task(task_ok, title=li_ok.title, spec_md=li_ok.description, linear_issue=li_ok)
+            self.assertEqual(out_ok.status, "in_review")
+            assert out_ok.pr_number is not None
+            pr_body = fake_gh.prs[out_ok.pr_number]["body"]
+            self.assertIn(REPO_BRAND_CHECK_CMD, pr_body)
+            self.assertIn(REPO_PII_CHECK_CMD, pr_body)
+
+            # 2) Guardrail violation blocks commit/push/PR and escalates needs_human.
+            li_bad = lin_client.create_issue(
+                team_uuid=team_uuid,
+                title="Violating edit",
+                description="Contains forbidden marker",
+                label_ids=["lbl-ready"],
+            )
+            task_bad = store.upsert_task(
+                canonical_key=f"linear:{li_bad.id}",
+                source="linear",
+                linear_issue_id=li_bad.id,
+                linear_identifier=li_bad.identifier,
+                github_issue_number=107,
+                branch_name=li_bad.branch_name,
+            )
+            worker_bad = WorktreeWorker(
+                config=Config(
+                    db_path=":memory:",
+                    repo_dir=str(repo),
+                    worktree_base_dir=str(wt_base),
+                    default_branch="main",
+                    worker_cmd="mkdir -p crates/documents/kb/src && printf '// LEAKED_PII_MARKER\\n' > crates/documents/kb/src/lib.rs",
+                ),
+                store=store,
+                linear=lin_client,
+                github=GitHubClient("id-2/0-macro", "t", transport=fake_gh),
+                slack=fake_slack,  # type: ignore[arg-type]
+            )
+            prs_before = len(fake_gh.prs)
+            out_bad = worker_bad.execute_task(
+                task_bad, title=li_bad.title, spec_md=li_bad.description, linear_issue=li_bad
+            )
+            self.assertEqual(out_bad.status, "needs_human")
+            self.assertIsNone(out_bad.pr_number)
+            self.assertEqual(len(fake_gh.prs), prs_before)
+
+
+class AgentWorkerRunnerScriptTests(unittest.TestCase):
+    def test_run_agent_worker_executes_mock_cli_and_writes_results_json(self) -> None:
+        self.assertTrue(SCRIPT_PATH.is_file(), f"Missing {SCRIPT_PATH}")
+        self.assertTrue(os.access(SCRIPT_PATH, os.X_OK), f"Script is not executable: {SCRIPT_PATH}")
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _, repo, wt_base = _init_origin_and_repo(root)
+            (repo / "scripts").mkdir(parents=True)
+            (repo / "tooling" / "pii").mkdir(parents=True)
+            (repo / "scripts" / "check-old-brand.sh").write_text(
+                "#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n",
+                encoding="utf-8",
+            )
+            (repo / "tooling" / "pii" / "scan.py").write_text(
+                "import sys\nsys.exit(0)\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "scripts", "tooling"], check=True, capture_output=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "-c",
+                    "user.name=test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    "commit",
+                    "-m",
+                    "add guardrail stubs",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(["git", "-C", str(repo), "push", "origin", "main"], check=True, capture_output=True)
+
+            mock_cli = root / "mock-agent-cli.sh"
+            mock_cli.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                'prompt_text="$(cat)"\n'
+                '[[ "$prompt_text" == *"ASI-706"* ]]\n'
+                "mkdir -p crates/documents/kb/src\n"
+                "printf 'pub fn answer() -> u32 { 42 }\\n' > crates/documents/kb/src/lib.rs\n"
+                "printf 'Implemented kb answer helper\\n'\n",
+                encoding="utf-8",
+            )
+            mock_cli.chmod(mock_cli.stat().st_mode | stat.S_IXUSR)
+
+            spec_file = repo / ".rox-task-spec.md"
+            results_file = repo / ".rox-task-result.json"
+            spec_file.write_text("# Add kb answer helper\n\nImplement helper in crates/documents/kb/src/lib.rs\n", encoding="utf-8")
+
+            env = os.environ.copy()
+            env.update(
+                {
+                    "WORKTREE_DIR": str(repo),
+                    "TASK_SPEC_FILE": str(spec_file),
+                    "RESULTS_JSON_PATH": str(results_file),
+                    "LINEAR_IDENTIFIER": "ASI-706",
+                    "GITHUB_ISSUE_NUMBER": "104",
+                    "BRANCH_NAME": "fix/asi-706-automation-worker-guard",
+                    "ROX_WORKER_AGENT_CLI": str(mock_cli),
+                }
+            )
+            res = subprocess.run([str(SCRIPT_PATH)], cwd=str(repo), env=env, text=True, capture_output=True)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertTrue(results_file.is_file())
+            payload = json.loads(results_file.read_text(encoding="utf-8"))
+            self.assertIn("summary", payload)
+            self.assertEqual(payload["summary"], "Implemented kb answer helper")
+            self.assertTrue((repo / "crates" / "documents" / "kb" / "src" / "lib.rs").is_file())
+
+            # Clean repo and verify a no-op agent fails even when TASK_SPEC_FILE sits inside WORKTREE_DIR.
+            subprocess.run(["git", "-C", str(repo), "clean", "-fd"], check=True, capture_output=True)
+            spec_file.write_text("# No-op task\n\nDo nothing\n", encoding="utf-8")
+            noop_cli = root / "noop-agent.sh"
+            noop_cli.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            noop_cli.chmod(noop_cli.stat().st_mode | stat.S_IXUSR)
+            env_noop = dict(env, ROX_WORKER_AGENT_CLI=str(noop_cli))
+            res_noop = subprocess.run([str(SCRIPT_PATH)], cwd=str(repo), env=env_noop, text=True, capture_output=True)
+            self.assertNotEqual(res_noop.returncode, 0)
+            spec_file.unlink(missing_ok=True)
+            results_file.unlink(missing_ok=True)
+
+            # Verify default codex CLI mode invokes codex exec --full-auto and writes RESULTS_JSON_PATH.
+            fake_bin = root / "fake-bin"
+            fake_bin.mkdir()
+            fake_codex = fake_bin / "codex"
+            fake_codex.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                'if [[ "${2:-}" == "--help" ]]; then\n'
+                '  printf "Usage: codex exec --full-auto\\n"\n'
+                "  exit 0\n"
+                "fi\n"
+                '[[ "${1:-}" == "exec" ]]\n'
+                '[[ "${2:-}" == "--full-auto" ]]\n'
+                "cat >/dev/null\n"
+                "mkdir -p crates/documents/kb/src\n"
+                "printf 'pub fn via_codex() -> bool { true }\\n' > crates/documents/kb/src/lib.rs\n"
+                "printf 'Implemented via default codex runner\\n'\n",
+                encoding="utf-8",
+            )
+            fake_codex.chmod(fake_codex.stat().st_mode | stat.S_IXUSR)
+
+            spec_file.write_text("# Default codex task\n\nImplement crates/documents/kb/src/lib.rs\n", encoding="utf-8")
+            codex_env = dict(env, PATH=f"{fake_bin}:{os.environ.get('PATH', '')}")
+            codex_env.pop("ROX_WORKER_AGENT_CLI", None)
+            res_codex = subprocess.run(
+                [str(SCRIPT_PATH)],
+                cwd=str(repo),
+                env=codex_env,
+                text=True,
+                capture_output=True,
+                timeout=15,
+            )
+            self.assertEqual(res_codex.returncode, 0, res_codex.stderr)
+            self.assertEqual(
+                json.loads(results_file.read_text(encoding="utf-8"))["summary"],
+                "Implemented via default codex runner",
+            )
+            subprocess.run(["git", "-C", str(repo), "clean", "-fd"], check=True, capture_output=True)
+            spec_file.unlink(missing_ok=True)
+            results_file.unlink(missing_ok=True)
+
+            # Verify end-to-end integration through WorktreeWorker using run-agent-worker.sh as WORKER_CMD.
+            fake_lin = FakeLinearGraphQL()
+            fake_gh = FakeGitHub()
+            fake_slack = FakeSlack()
+            lin_client = LinearClient("k", transport=fake_lin)
+            team_uuid = lin_client.resolve_team_uuid("ASI")
+            li = lin_client.create_issue(
+                team_uuid=team_uuid,
+                title="Run multi-turn agent worker",
+                description="Create crates/documents/kb/src/lib.rs for ASI-706",
+                label_ids=["lbl-ready"],
+            )
+            store = AutomationStore(":memory:")
+            self.addCleanup(store.close)
+            task = store.upsert_task(
+                canonical_key=f"linear:{li.id}",
+                source="linear",
+                linear_issue_id=li.id,
+                linear_identifier="ASI-706",
+                github_issue_number=104,
+                branch_name=li.branch_name,
+            )
+            worker = WorktreeWorker(
+                config=Config(
+                    db_path=":memory:",
+                    repo_dir=str(repo),
+                    worktree_base_dir=str(wt_base),
+                    default_branch="main",
+                    worker_cmd=str(SCRIPT_PATH),
+                    worker_timeout_seconds=60,
+                ),
+                store=store,
+                linear=lin_client,
+                github=GitHubClient("id-2/0-macro", "t", transport=fake_gh),
+                slack=fake_slack,  # type: ignore[arg-type]
+            )
+            patched_env = dict(os.environ, ROX_WORKER_AGENT_CLI=str(mock_cli))
+            with patch.dict(os.environ, patched_env, clear=True):
+                outcome = worker.execute_task(task, title=li.title, spec_md=li.description, linear_issue=li)
+
+            self.assertEqual(outcome.status, "in_review")
+            self.assertEqual(outcome.summary, "Implemented kb answer helper")
+            self.assertEqual(len(fake_gh.ready_nodes), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
