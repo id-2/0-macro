@@ -23,6 +23,16 @@ pub struct DocumentSkillReader<D, A> {
     lexical: Arc<LexicalClient>,
 }
 
+impl<D, A> Clone for DocumentSkillReader<D, A> {
+    fn clone(&self) -> Self {
+        Self {
+            documents: self.documents.clone(),
+            access: self.access.clone(),
+            lexical: self.lexical.clone(),
+        }
+    }
+}
+
 impl<D, A> DocumentSkillReader<D, A> {
     /// Build the adapter from the services shared by document tools.
     pub fn new(documents: Arc<D>, access: Arc<A>, lexical: Arc<LexicalClient>) -> Self {

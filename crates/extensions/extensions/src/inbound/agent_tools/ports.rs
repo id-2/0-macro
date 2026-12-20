@@ -95,7 +95,7 @@ pub mod codes {
 }
 
 /// A refusal or failure from the service, ready for a model to read.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, Serialize, Deserialize)]
 #[error("{code:?}")]
 pub struct ManagementError {
     /// The closed code.
@@ -124,7 +124,7 @@ impl ManagementError {
 // ---------------------------------------------------------------------------
 
 /// Search input.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchQuery {
     /// Free text over name, summary and categories.
     pub query: Option<String>,
@@ -183,7 +183,7 @@ pub enum ReadSection {
 }
 
 /// Read input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadQuery {
     /// Package to read.
     pub package_id: String,
@@ -274,7 +274,7 @@ pub enum InstallFilter {
 }
 
 /// List input.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListQuery {
     /// Profile; `None` is the caller's selected profile.
     pub profile_id: Option<Uuid>,
@@ -311,7 +311,7 @@ pub struct ProfileInstalls {
 }
 
 /// Health input.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HealthQuery {
     /// Profile; `None` is the caller's selected profile.
     pub profile_id: Option<Uuid>,
@@ -416,10 +416,13 @@ pub struct Change {
     /// Setting values for configure, by key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings: Option<BTreeMap<String, SettingValue>>,
+    /// For enable only: seconds until the package turns back off by itself, 1 to 3600.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<u32>,
 }
 
 /// Plan input.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlanRequest {
     /// Profile; `None` is the caller's selected profile.
     pub profile_id: Option<Uuid>,
@@ -472,7 +475,7 @@ pub struct Plan {
 }
 
 /// Apply input: only the plan id and its digest.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApplyRequest {
     /// Plan to apply.
     pub plan_id: Uuid,
@@ -532,7 +535,7 @@ pub enum ApplyOutcome {
 }
 
 /// Revoke input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RevokeRequest {
     /// Caller operation id; the adapter derives it, the model never sends it.
     pub operation_id: Uuid,
@@ -565,7 +568,7 @@ pub struct RevokeOutcome {
 }
 
 /// Delete-data input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeleteDataRequest {
     /// Caller operation id; the adapter derives it.
     pub operation_id: Uuid,
@@ -613,7 +616,7 @@ pub enum ToolHint {
 
 /// One package tool listed for one caller, derived from the install's pinned
 /// release at its current generation. Never stored (section 7, rule 5).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PackageToolRegistration {
     /// User whose effective profile produced this registration.
     pub user_id: RoxUserIdStr<'static>,
@@ -664,6 +667,87 @@ pub struct PackageToolResult {
     /// JSON for the package's `chatCard`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<serde_json::Value>,
+}
+
+// ---------------------------------------------------------------------------
+// Agent context: skills, instructions and MCP servers of enabled packages
+// ---------------------------------------------------------------------------
+
+/// Where a piece of agent context applies. An empty list does not narrow.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentScope {
+    /// Project ids.
+    #[serde(default)]
+    pub projects: Vec<String>,
+    /// Agent providers.
+    #[serde(default)]
+    pub providers: Vec<String>,
+}
+
+impl AgentScope {
+    /// Whether it applies everywhere.
+    #[must_use]
+    pub fn is_always(&self) -> bool {
+        self.projects.is_empty() && self.providers.is_empty()
+    }
+}
+
+/// An `agentSkill` of an enabled package at its pinned release.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageSkill {
+    /// Derived from the package and contribution ids; stable across releases.
+    pub id: Uuid,
+    /// Package id.
+    pub package_id: String,
+    /// Contribution id.
+    pub contribution_id: String,
+    /// Skill name.
+    pub name: String,
+    /// When to use it.
+    pub description: String,
+    /// The complete instructions.
+    pub markdown: String,
+    /// Where it applies.
+    pub scope: AgentScope,
+}
+
+/// An `agentInstructions` text of an enabled package at its pinned release.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageInstructions {
+    /// Package id.
+    pub package_id: String,
+    /// Contribution id.
+    pub contribution_id: String,
+    /// Static text, read after the host instructions.
+    pub text: String,
+    /// Where it applies.
+    pub scope: AgentScope,
+}
+
+/// An `mcpServer` of an enabled package at its pinned release.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageMcpServer {
+    /// Package id.
+    pub package_id: String,
+    /// Contribution id.
+    pub contribution_id: String,
+    /// The `https` address.
+    pub url: String,
+    /// The `remoteMcp` entry whose allow list applies.
+    pub connection: String,
+    /// Where it applies.
+    pub scope: AgentScope,
+}
+
+/// What the enabled packages of the caller's effective profile give the agent.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackageAgentContext {
+    /// Skills, by package id then contribution id.
+    pub skills: Vec<PackageSkill>,
+    /// Instructions, by package id, within the profile budget.
+    pub instructions: Vec<PackageInstructions>,
+    /// MCP servers, by package id.
+    pub mcp_servers: Vec<PackageMcpServer>,
 }
 
 /// The management service port (contract section 6.5). Implemented by
@@ -743,6 +827,48 @@ pub trait ExtensionManagement: Send + Sync + 'static {
         caller: &Caller,
         call: PackageToolCall<'_>,
     ) -> Result<PackageToolResult, ManagementError>;
+
+    /// Skills, instructions and MCP servers of the caller's effective profile:
+    /// enabled installs, the pinned release, enabled parts. Writes nothing. A
+    /// platform without agent context gives none.
+    async fn package_agent_context(
+        &self,
+        caller: &Caller,
+    ) -> Result<PackageAgentContext, ManagementError> {
+        let _ = caller;
+        Ok(PackageAgentContext::default())
+    }
+
+    /// Turn safe mode on or off for the caller (`domain::safe_mode`). On narrows rights and needs no consent;
+    /// off for a [`CallerKind::Program`] answers [`SafeModeOutcome::ConfirmationRequired`] and changes nothing.
+    /// Hosts without the platform answer `host_unavailable`.
+    async fn set_safe_mode(
+        &self,
+        _caller: &Caller,
+        _on: bool,
+    ) -> Result<SafeModeOutcome, ManagementError> {
+        Err(ManagementError::new(
+            codes::HOST_UNAVAILABLE,
+            "Extensions are not available here.",
+        ))
+    }
+}
+
+/// Result of `SetExtensionSafeMode`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum SafeModeOutcome {
+    /// Safe mode is on: no extension runs for the user.
+    On {
+        /// Why it is on: `manual`, `launch`, `crash_loop` or `agent`.
+        reason: String,
+        /// Package ids whose load was cut.
+        suspects: Vec<String>,
+    },
+    /// Safe mode is off.
+    Off,
+    /// Leaving safe mode needs the person: they use the banner in the app. Nothing changed.
+    ConfirmationRequired,
 }
 
 // ---------------------------------------------------------------------------
@@ -750,7 +876,7 @@ pub trait ExtensionManagement: Send + Sync + 'static {
 // ---------------------------------------------------------------------------
 
 /// Class of a tool for the decision.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ToolClass {
     /// Reads only.
     ReadOnly,
@@ -771,7 +897,7 @@ impl From<ToolHint> for ToolClass {
 }
 
 /// Facts of one package tool call. No arguments: they never reach the decision.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageToolFacts {
     /// Session the call runs in, when known.
     pub session_id: Option<Uuid>,
@@ -796,7 +922,7 @@ pub struct PackageToolFacts {
 }
 
 /// `ToolDecision` of section 19.2.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ToolDecision {
     /// Run the handler.
     Run,

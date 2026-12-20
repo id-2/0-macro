@@ -4,10 +4,13 @@
 #[doc(hidden)]
 pub mod test;
 
+use std::sync::Arc;
+
+use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
 
-use crate::model::{SkillContent, SkillError, SkillMatchType, SkillSummary};
-use crate::ports::{SkillLister, SkillReader, SkillSearcher, SkillService};
+use crate::model::{ExtensionSkill, SkillContent, SkillError, SkillMatchType, SkillSummary};
+use crate::ports::{ExtensionSkillSource, SkillLister, SkillReader, SkillSearcher, SkillService};
 
 /// Maximum number of skills returned from a single listing.
 const LIST_LIMIT: u16 = 100;
@@ -21,6 +24,19 @@ pub struct SkillServiceImpl<S, L, R> {
     searcher: S,
     lister: L,
     reader: R,
+    extensions: ExtensionSkills,
+}
+
+/// The second source of skills, when the host composes the extension platform.
+#[derive(Clone, Default)]
+struct ExtensionSkills(Option<Arc<dyn ExtensionSkillSource>>);
+
+impl std::fmt::Debug for ExtensionSkills {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("ExtensionSkills")
+            .field(&self.0.is_some())
+            .finish()
+    }
 }
 
 impl<S, L, R> SkillServiceImpl<S, L, R> {
@@ -30,8 +46,54 @@ impl<S, L, R> SkillServiceImpl<S, L, R> {
             searcher,
             lister,
             reader,
+            extensions: ExtensionSkills::default(),
         }
     }
+
+    /// Also list and read the skills of the user's enabled extension packages.
+    /// A user skill with the same name hides an extension skill.
+    #[must_use]
+    pub fn with_extension_skills(mut self, source: Arc<dyn ExtensionSkillSource>) -> Self {
+        self.extensions = ExtensionSkills(Some(source));
+        self
+    }
+
+    /// The extension skills of `user_id`. A failing source gives none, so the
+    /// agent keeps its own skills.
+    async fn extension_skills(&self, user_id: &RoxUserIdStr<'_>) -> Vec<ExtensionSkill> {
+        let Some(source) = &self.extensions.0 else {
+            return Vec::new();
+        };
+        let user_id = user_id.copied();
+        match source.extension_skills(&user_id).await {
+            Ok(skills) => skills,
+            Err(error) => {
+                tracing::warn!(error = %error, "extension skills are unavailable");
+                Vec::new()
+            }
+        }
+    }
+}
+
+fn extension_summary(skill: &ExtensionSkill) -> SkillSummary {
+    SkillSummary {
+        document_id: skill.id,
+        name: format!("{} ({})", skill.name, skill.package_id),
+        description: Some(skill.description.clone()),
+        updated_at: None,
+    }
+}
+
+/// Extension skills whose name no listed user skill has.
+fn unshadowed<'a>(
+    extension: &'a [ExtensionSkill],
+    user: &'a [SkillSummary],
+) -> impl Iterator<Item = &'a ExtensionSkill> + 'a {
+    extension.iter().filter(move |skill| {
+        !user
+            .iter()
+            .any(|own| own.name.trim().eq_ignore_ascii_case(skill.name.trim()))
+    })
 }
 
 fn sort_most_recently_updated_first(skills: &mut [SkillSummary]) {
@@ -102,6 +164,18 @@ impl<S: SkillSearcher, L: SkillLister, R: SkillReader> SkillService for SkillSer
                 content: skill.render_content(),
             });
         }
+        if let Some(skill) = self
+            .extension_skills(user_id)
+            .await
+            .into_iter()
+            .find(|skill| skill.id == document_id)
+        {
+            return Ok(SkillContent {
+                document_id,
+                name: skill.name,
+                content: skill.markdown,
+            });
+        }
         let receipt = self.reader.authorize(user_id, document_id).await?;
         let document = self.reader.metadata(&receipt).await?;
         if document.deleted
@@ -136,6 +210,12 @@ impl<S: SkillSearcher, L: SkillLister, R: SkillReader> SkillService for SkillSer
             .searcher
             .search_skills_by_name(user_id, query, match_type)
             .await?;
+        let extension = self.extension_skills(user_id).await;
+        let found: Vec<SkillSummary> = unshadowed(&extension, &skills)
+            .filter(|skill| system_skill_name_matches(&skill.name, query, match_type))
+            .map(extension_summary)
+            .collect();
+        skills.extend(found);
 
         // System skills are static, so they are matched here rather than by
         // the search backend.
@@ -156,6 +236,11 @@ impl<S: SkillSearcher, L: SkillLister, R: SkillReader> SkillService for SkillSer
     ) -> Result<Vec<SkillSummary>, SkillError> {
         let mut skills = self.lister.list_skills(user_id, LIST_LIMIT).await?;
         self.describe(&mut skills).await?;
+        let extension = self.extension_skills(user_id).await;
+        let listed: Vec<SkillSummary> = unshadowed(&extension, &skills)
+            .map(extension_summary)
+            .collect();
+        skills.extend(listed);
 
         // System skills are visible to everyone; having no update timestamp,
         // they sort after every user skill.

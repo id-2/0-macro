@@ -849,6 +849,53 @@ pub fn build_skill_tool_context(
     ))
 }
 
+/// The skills of the user's enabled extension packages, as a second source of
+/// `ListSkills` and `ReadSkill`. A skill narrowed by `when` to projects or
+/// providers is left out: a listing has no turn to match it against.
+struct ExtensionPackageSkills(Arc<dyn extensions::inbound::agent_tools::ExtensionManagement>);
+
+impl skills_core::ports::ExtensionSkillSource for ExtensionPackageSkills {
+    fn extension_skills<'a>(
+        &'a self,
+        user_id: &'a RoxUserIdStr<'a>,
+    ) -> std::pin::Pin<
+        Box<
+            dyn Future<
+                    Output = Result<
+                        Vec<skills_core::model::ExtensionSkill>,
+                        skills_core::model::SkillError,
+                    >,
+                > + Send
+                + 'a,
+        >,
+    > {
+        Box::pin(async move {
+            let caller = extensions::inbound::agent_tools::ports::Caller::program(
+                rox_user_id::cowlike::CowLike::into_owned(user_id.clone()),
+                None,
+            );
+            let context = self.0.package_agent_context(&caller).await.map_err(|error| {
+                skills_core::model::SkillError::ListFailed(anyhow::anyhow!(
+                    "extension agent context: {}",
+                    error.code.as_str()
+                ))
+            })?;
+            Ok(context
+                .skills
+                .into_iter()
+                .filter(|skill| skill.scope.is_always())
+                .map(|skill| skills_core::model::ExtensionSkill {
+                    id: skill.id,
+                    name: skill.name,
+                    package_id: skill.package_id,
+                    description: skill.description,
+                    markdown: skill.markdown,
+                })
+                .collect())
+        })
+    }
+}
+
 /// Type alias for the team member listing service used by AI tools.
 pub type ToolTeamService = TeamRepositoryImpl;
 
@@ -2676,6 +2723,10 @@ impl ToolServiceContext {
         mut self,
         management: Arc<dyn extensions::inbound::agent_tools::ExtensionManagement>,
     ) -> Self {
+        let skills = (*self.skill_tool_context.service)
+            .clone()
+            .with_extension_skills(Arc::new(ExtensionPackageSkills(management.clone())));
+        self.skill_tool_context = SkillToolContext::new(skills);
         self.extension_tool_context = ToolExtensionToolContext::new(management);
         self
     }

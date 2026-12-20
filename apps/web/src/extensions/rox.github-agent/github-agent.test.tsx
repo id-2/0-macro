@@ -183,14 +183,14 @@ describe('rox.github-agent web (B04)', () => {
     );
     expect(githubListenerCount()).toBe(0);
 
-    // Rollback 0.1.0 release activates cleanly too.
+    // Rollback release activates cleanly too.
     const prevHost = createTestHost({
       manifest: toWebManifest(prevManifest),
       module: modulePrev,
     });
     await prevHost.activate();
-    expect(prevManifest.version).toBe('0.1.0');
-    expect(manifest.version).toBe('0.1.1');
+    expect(prevManifest.version).toBe('0.1.2');
+    expect(manifest.version).toBe('0.1.3');
     await prevHost.deactivate();
   });
 });

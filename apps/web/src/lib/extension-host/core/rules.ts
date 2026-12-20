@@ -33,6 +33,7 @@ export const CODE_KINDS = new Set<Contribution['kind']>([
   'eventHandler',
   'styleSlot',
   'sidebarGroup',
+  'slot',
 ]);
 
 /** Handler name the web module must export for this contribution, if any. */
@@ -49,19 +50,24 @@ export function webHandlerName(contribution: Contribution): string | undefined {
           'objectAction',
           'command',
           'settingsPage',
-          'sidebarGroup'
+          'sidebarGroup',
+          'composerSource'
         ),
       },
       (c) => c.handler
     )
-    .with({ kind: 'styleSlot' }, (c) => c.handler)
+    .with({ kind: P.union('styleSlot', 'slot') }, (c) => c.handler)
     .with(
       {
         kind: P.union(
           'agentTool',
           'backgroundTask',
           'executorAdapter',
-          'beforeToolCallAdvisor'
+          'beforeToolCallAdvisor',
+          'contentTransform',
+          'agentSkill',
+          'agentInstructions',
+          'mcpServer'
         ),
       },
       () => undefined

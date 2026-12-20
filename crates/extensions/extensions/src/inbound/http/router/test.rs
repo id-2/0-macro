@@ -6,13 +6,13 @@ use axum::{
     http::Request,
 };
 use chrono::Utc;
+use model_user::UserContext;
+use rootcause::Report;
 use rox_authorization_core::models::{
     AuthorizedUserApiKey, CredentialOrigin, InternalIdentityClaims, RoxAuthorizationError,
     ValidatedCredential,
 };
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
-use model_user::UserContext;
-use rootcause::Report;
 use std::{
     collections::{HashMap, HashSet},
     sync::Mutex,
@@ -106,6 +106,7 @@ struct FakeLifecycle {
     consents: Mutex<HashSet<Uuid>>,
     installs: Mutex<HashMap<(Uuid, String), bool>>,
     grants: Arc<Mutex<Vec<(Uuid, PermissionView)>>>,
+    safe: Mutex<Option<SafeModeView>>,
 }
 #[async_trait::async_trait]
 impl ExtensionLifecycle for FakeLifecycle {
@@ -152,19 +153,47 @@ impl ExtensionLifecycle for FakeLifecycle {
     async fn profiles(&self, _: &Caller) -> Result<Vec<ProfileView>, PortError> {
         Ok(vec![])
     }
+    async fn safe_mode(&self, _: &Caller) -> Result<SafeModeState, PortError> {
+        Ok(SafeModeState {
+            safe_mode: self.safe.lock().unwrap().clone(),
+        })
+    }
+    async fn enter_safe_mode(
+        &self,
+        _: &Caller,
+        request: SafeModeEnter,
+    ) -> Result<SafeModeState, PortError> {
+        let mut safe = self.safe.lock().unwrap();
+        let view = safe.get_or_insert_with(|| SafeModeView {
+            reason: request.reason,
+            device_id: request.device_id,
+            suspects: request.suspects,
+            entered_at: chrono::DateTime::UNIX_EPOCH,
+        });
+        Ok(SafeModeState {
+            safe_mode: Some(view.clone()),
+        })
+    }
+    async fn exit_safe_mode(&self, _: &Caller) -> Result<SafeModeState, PortError> {
+        *self.safe.lock().unwrap() = None;
+        Ok(SafeModeState { safe_mode: None })
+    }
     async fn effective(&self, caller: &Caller) -> Result<EffectiveSet, PortError> {
+        let safe = self.safe.lock().unwrap().clone();
         let packages = self
             .installs
             .lock()
             .unwrap()
             .iter()
-            .filter(|(_, enabled)| **enabled)
+            .filter(|(_, enabled)| **enabled && safe.is_none())
             .map(|((profile, package), _)| EffectivePackage {
                 id: package.clone(),
                 version: "1.1.0".into(),
                 install_id: Uuid::from_u128(99),
                 profile_id: *profile,
                 granted_capabilities: vec![],
+                expires_at: None,
+                enabled_by_agent: false,
             })
             .collect();
         Ok(EffectiveSet {
@@ -174,6 +203,8 @@ impl ExtensionLifecycle for FakeLifecycle {
                 profile_id: personal(),
             },
             packages,
+            slot_holders: std::collections::BTreeMap::new(),
+            safe_mode: safe,
         })
     }
     async fn profile_owner(&self, profile: Uuid) -> Result<Option<ProfileOwner>, PortError> {
@@ -1017,4 +1048,53 @@ async fn effective_endpoint_returns_enabled_packages_for_human_and_refuses_progr
         assert_eq!(refused.status, StatusCode::FORBIDDEN, "{program}");
         assert_eq!(refused.body["code"], "forbidden", "{program}");
     }
+
+    // Safe mode empties the set and keeps the install; only a person leaves it.
+    let agent_reason = call(
+        &app,
+        "owner",
+        "POST",
+        "/safe-mode",
+        serde_json::json!({"reason": "agent"}),
+    )
+    .await;
+    assert_eq!(agent_reason.status, StatusCode::BAD_REQUEST);
+    let entered = call(
+        &app,
+        "owner",
+        "POST",
+        "/safe-mode",
+        serde_json::json!({"reason": "crash_loop", "deviceId": "d-1", "suspects": [KNOWN]}),
+    )
+    .await;
+    assert_eq!(entered.status, StatusCode::OK);
+    assert_eq!(entered.body["safeMode"]["reason"], "crash_loop");
+    let empty = call(&app, "owner", "GET", "/effective", serde_json::json!({})).await;
+    assert_eq!(empty.body["packages"], serde_json::json!([]));
+    assert_eq!(empty.body["safeMode"]["suspects"][0], KNOWN);
+    assert!(!lifecycle.installs.lock().unwrap().is_empty());
+    for program in ["api", "agent", "routine"] {
+        let refused = call(
+            &app,
+            program,
+            "POST",
+            "/safe-mode/exit",
+            serde_json::json!({}),
+        )
+        .await;
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{program}");
+        assert_eq!(refused.body["code"], "program_cannot_consent", "{program}");
+    }
+    let left = call(
+        &app,
+        "owner",
+        "POST",
+        "/safe-mode/exit",
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(left.status, StatusCode::OK);
+    let back = call(&app, "owner", "GET", "/effective", serde_json::json!({})).await;
+    assert_eq!(back.body["packages"][0]["id"], KNOWN);
+    assert!(back.body.get("safeMode").is_none());
 }

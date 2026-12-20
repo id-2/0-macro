@@ -483,6 +483,7 @@ async fn a_revoked_grant_never_revives_through_a_reinstall_of_the_same_package()
             enabled: true,
             removed: false,
             authority_epoch: 1,
+            expires_at: None,
         });
     });
 

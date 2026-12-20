@@ -20,6 +20,7 @@ import {
   DictationPanel,
 } from '@app/features/dictation/components/dictation-controls';
 import { createComposerDictation } from '@app/features/dictation/composer-dictation';
+import { ComposerSourceBanner } from '@app/lib/extension-host/views/composer-banner';
 import { InputProvider } from '@channel/Input/context';
 import { Input } from '@channel/Input/Input';
 import type { InputAttachmentData, InputCommands } from '@channel/Input/types';
@@ -28,6 +29,7 @@ import { preloadAgentFold } from '@core/agent-fold/client';
 import { createComposerItemDrop } from '@core/component/AI/primitives/create-composer-item-drop';
 import { buildConfig } from '@core/component/LexicalMarkdown/builder/MarkdownConfigBuilder';
 import { ComposerEditor } from '@core/component/LexicalMarkdown/component/ComposerEditor';
+import { insertExtensionMention } from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/utils/mentionHandlers';
 import {
   type AgentCommandItem,
   TYPE_AGENT_COMMAND_SYMBOL_COMMAND,
@@ -352,6 +354,7 @@ export function AgentInput(props: AgentInputProps) {
         class="flex flex-col gap-1.5"
         classList={{ 'opacity-50': props.readOnly }}
       >
+        <ComposerSourceBanner />
         {/* h-auto beats Surface's size-full so the in-flow controls are not
             clipped over the editor (that was Auto sitting on the placeholder). */}
         <ComposerSurface
@@ -413,8 +416,7 @@ export function AgentInput(props: AgentInputProps) {
                     initialValue={markdown()}
                     disabled={props.readOnly}
                     placeholder={
-                      props.placeholder ??
-                      t('common.agentComposerPlaceholder')
+                      props.placeholder ?? t('common.agentComposerPlaceholder')
                     }
                     autofocus={
                       !props.readOnly &&
@@ -454,6 +456,9 @@ export function AgentInput(props: AgentInputProps) {
                           getEditor={() => editor.lexical.getRootElement()}
                           session
                           disabled={props.disabled || props.readOnly}
+                          insertPackageRow={(item) =>
+                            insertExtensionMention(editor.lexical, item)
+                          }
                         />
                       )}
                     />

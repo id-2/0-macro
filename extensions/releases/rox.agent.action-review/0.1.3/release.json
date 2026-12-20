@@ -1,0 +1,77 @@
+{
+  "archive": {
+    "fileCount": 8,
+    "format": "tar.gz",
+    "sha256": "d284055eceb61a86db7657b36c8a0593324b6a4ddb07a738254503ac6aaade16",
+    "size": 7657,
+    "unpackedSize": 24414
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:80ba674df0c4a133be6a22545642992459f20aa0c034dfbdc54efef49fb50218",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extActionReview.ts",
+      "sha256": "79d3dced4476749b05865befff8b0b37acd2246bf837a0b3354fa8c3f172966d",
+      "size": 3058
+    },
+    {
+      "path": "locale/ru/ext-action-review.json",
+      "sha256": "28c52ada2f8e0a2c3f727827deba9c5fd62f9f58c1a00b941d40065ea2cb7c4b",
+      "size": 5095
+    },
+    {
+      "path": "web/action-review.test.tsx",
+      "sha256": "2b201abfa398b32e5cdbd69cebc8d08bf065cceda8b3a7de769f66209d84b8e1",
+      "size": 5378
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "fd9972a7392a460e01c1d12029128beaa800a6df813d95011946d22c830183b8",
+      "size": 1491
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "bc2abf2b9fc256f2e26b8b1d150ab671a9804a873ce771263ca7d35509960a97",
+      "size": 1119
+    },
+    {
+      "path": "web/refresh.ts",
+      "sha256": "a96d152f0fb72cde03aac3580c1e49c6587581737bc4fcdc7a6bb7bd4389d3c7",
+      "size": 976
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a3c10191a19830a787c6545e1d4edf757ea1c9ef7e6f445ea9d745f830084712",
+      "size": 4129
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "e0c37562a2676bc7fb5e72317e95ac61a7f55cd7462663ebdfe5d21f22f398f3",
+      "size": 3168
+    }
+  ],
+  "id": "rox.agent.action-review",
+  "permissions": [
+    "model.call",
+    "sessions.read"
+  ],
+  "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.3"
+}

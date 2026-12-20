@@ -3,7 +3,11 @@
 use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
 use rox_user_id::user_id::RoxUserIdStr;
 
-use crate::model::{SkillContent, SkillDocumentMetadata, SkillError, SkillMatchType, SkillSummary};
+use futures::future::BoxFuture;
+
+use crate::model::{
+    ExtensionSkill, SkillContent, SkillDocumentMetadata, SkillError, SkillMatchType, SkillSummary,
+};
 
 /// Outbound port: searches the skill documents visible to a user by name.
 ///
@@ -92,4 +96,14 @@ pub trait SkillReader: Send + Sync + 'static {
         &self,
         receipt: EntityAccessReceipt<ViewAccessLevel>,
     ) -> impl Future<Output = Result<String, SkillError>> + Send;
+}
+
+/// Outbound port: the skills the enabled extension packages of the user's
+/// profile give the agent. A disabled or removed package gives none.
+pub trait ExtensionSkillSource: Send + Sync + 'static {
+    /// The extension skills of `user_id`'s effective profile.
+    fn extension_skills<'a>(
+        &'a self,
+        user_id: &'a RoxUserIdStr<'a>,
+    ) -> BoxFuture<'a, Result<Vec<ExtensionSkill>, SkillError>>;
 }

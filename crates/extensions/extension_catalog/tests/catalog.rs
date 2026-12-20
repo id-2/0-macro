@@ -16,6 +16,7 @@ use extension_catalog::model::{
 };
 use extension_catalog::publish::{self, CatalogIdentity, PreviousDocument, PublishInput, Validity};
 use extension_catalog::release;
+use extension_catalog::renewal;
 use extension_catalog::signature::{CatalogSigningKey, TrustAnchor, ensure_outside_repository};
 use extension_catalog::verify::{self, EnableRefusal, PreviousIndex, VerifyContext};
 use extension_catalog::{CatalogError, TrustFailure};
@@ -917,6 +918,245 @@ fn unknown_member_in_the_index_is_refused() {
 
     let result = verify::verify_signed_index(&bytes, &envelope, &test_context(&catalog.anchors));
     assert!(matches!(result, Err(CatalogError::SchemaInvalid(_))));
+}
+
+#[test]
+fn renewed_catalog_verifies_as_the_successor_with_the_same_content() {
+    let catalog = signed_catalog();
+    let later = time("2027-01-05T00:00:00Z");
+    let renewed = renewal::renew(
+        PreviousDocument {
+            bytes: &catalog.index_bytes,
+            document: &catalog.index,
+        },
+        &catalog.list,
+        TrustDomain::Test,
+        later,
+        Validity {
+            index: TimeDelta::days(30),
+            revocations: TimeDelta::days(7),
+        },
+    )
+    .expect("renew");
+
+    assert_eq!(renewed.index.sequence, catalog.index.sequence + 1);
+    assert_eq!(renewed.index.packages, catalog.index.packages);
+    assert_eq!(renewed.index.expires_at, time("2027-02-04T00:00:00Z"));
+    assert_eq!(renewed.revocations.sequence, catalog.list.sequence + 1);
+    assert_eq!(renewed.revocations.expires_at, time("2027-01-12T00:00:00Z"));
+
+    let bytes = extension_catalog::canonical::to_canonical_json(&renewed.index).expect("index");
+    let envelope = catalog.key.sign(
+        SignatureContext::Index,
+        "rox",
+        renewed.index.sequence,
+        &bytes,
+    );
+    let context = VerifyContext {
+        now: later,
+        previous: Some(PreviousIndex {
+            bytes: &catalog.index_bytes,
+            index: &catalog.index,
+        }),
+        ..test_context(&catalog.anchors)
+    };
+    let verified = verify::verify_signed_index(&bytes, &envelope, &context).expect("verify");
+    assert_eq!(verified.sequence, 2);
+}
+
+#[test]
+fn renewal_moves_a_test_catalog_to_production_once_and_never_back() {
+    let catalog = signed_catalog();
+    let validity = Validity {
+        index: TimeDelta::days(30),
+        revocations: TimeDelta::days(7),
+    };
+    let production = renewal::renew(
+        PreviousDocument {
+            bytes: &catalog.index_bytes,
+            document: &catalog.index,
+        },
+        &catalog.list,
+        TrustDomain::Production,
+        time(NOW),
+        validity,
+    )
+    .expect("promote");
+    assert_eq!(production.index.trust_domain, TrustDomain::Production);
+    assert_eq!(production.revocations.trust_domain, TrustDomain::Production);
+
+    let bytes = extension_catalog::canonical::to_canonical_json(&production.index).expect("index");
+    for domain in [TrustDomain::Test, TrustDomain::Staging] {
+        let refused = renewal::renew(
+            PreviousDocument {
+                bytes: &bytes,
+                document: &production.index,
+            },
+            &production.revocations,
+            domain,
+            time(NOW),
+            validity,
+        )
+        .expect_err("domain change after production");
+        assert!(matches!(
+            refused[0],
+            CatalogError::TrustFailed(TrustFailure::WrongDomain { .. })
+        ));
+    }
+}
+
+#[test]
+fn expiring_revocation_list_is_reported_three_days_ahead() {
+    let catalog = signed_catalog();
+    let margin = TimeDelta::days(3);
+
+    // Generated at NOW with 7 days: due from 15 December, expired on 18 December.
+    assert!(
+        renewal::expiring(
+            &catalog.index,
+            &catalog.list,
+            time("2026-12-14T10:00:00Z"),
+            margin
+        )
+        .is_empty()
+    );
+    assert!(!renewal::due(
+        &catalog.index,
+        &catalog.list,
+        time("2026-12-14T10:00:00Z"),
+        margin
+    ));
+
+    let findings = renewal::expiring(
+        &catalog.index,
+        &catalog.list,
+        time("2026-12-15T10:00:00Z"),
+        margin,
+    );
+    assert_eq!(findings.len(), 1);
+    assert!(findings[0].to_string().contains("revocations.json"));
+    assert_eq!(findings[0].exit_code(), 18);
+    assert!(renewal::due(
+        &catalog.index,
+        &catalog.list,
+        time("2026-12-15T10:00:00Z"),
+        margin
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn signing_key_file_is_readable_by_its_owner_only() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let repository = tempfile::tempdir().expect("temp repository");
+    let outside = tempfile::tempdir().expect("temp key directory");
+    let path = outside.path().join("production-key.json");
+    CatalogSigningKey::generate(TrustDomain::Production)
+        .write_key_file(&path, repository.path())
+        .expect("write");
+
+    let mode = std::fs::metadata(&path)
+        .expect("metadata")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
+
+// `cargo x extensions keygen`, `renew`, `verify` and `expiry` against a scratch repository.
+#[cfg(feature = "cli")]
+#[test]
+fn keygen_then_renew_gives_a_production_catalog_that_verifies() {
+    use std::process::ExitCode;
+
+    let catalog = signed_catalog();
+    let repository = tempfile::tempdir().expect("temp repository");
+    let index_dir = repository.path().join("extensions").join("index");
+    std::fs::create_dir_all(&index_dir).expect("mkdir");
+    std::fs::write(index_dir.join("index.json"), &catalog.index_bytes).expect("index");
+    std::fs::write(index_dir.join("revocations.json"), &catalog.list_bytes).expect("list");
+
+    let secrets = tempfile::tempdir().expect("secret directory");
+    let key_file = secrets.path().join("production-key.json");
+    let key_arg = key_file.display().to_string();
+    let run = |args: &[&str]| {
+        extension_catalog::cli::run(
+            repository.path(),
+            args.iter().map(|arg| (*arg).to_owned()).collect(),
+        )
+    };
+
+    // A key inside the repository and a test key are refused; nothing is written.
+    let inside = repository.path().join("key.json").display().to_string();
+    assert_ne!(
+        run(&["keygen", "--trust-domain", "production", "--out", &inside]),
+        ExitCode::SUCCESS
+    );
+    assert_ne!(
+        run(&["keygen", "--trust-domain", "test", "--out", &key_arg]),
+        ExitCode::SUCCESS
+    );
+    assert!(
+        !repository
+            .path()
+            .join("extensions/trust/roots.json")
+            .exists()
+    );
+
+    let keygen = [
+        "keygen",
+        "--trust-domain",
+        "production",
+        "--out",
+        &key_arg,
+        "--now",
+        "2026-12-01T00:00:00Z",
+    ];
+    assert_eq!(run(&keygen), ExitCode::SUCCESS);
+    // The key is never replaced.
+    assert_ne!(run(&keygen), ExitCode::SUCCESS);
+
+    let roots_text = std::fs::read_to_string(repository.path().join("extensions/trust/roots.json"))
+        .expect("roots");
+    let secret = std::fs::read_to_string(&key_file).expect("key");
+    let secret_value: serde_json::Value = serde_json::from_str(&secret).expect("key json");
+    let seed = secret_value["secretKey"].as_str().expect("secretKey");
+    assert!(!roots_text.contains(seed));
+    assert!(roots_text.contains("\"production\""));
+
+    // Not due on 12 December: nothing changes.
+    let renew = [
+        "renew",
+        "--signing-key-file",
+        &key_arg,
+        "--if-within-days",
+        "4",
+    ];
+    let mut not_due = renew.to_vec();
+    not_due.extend(["--now", "2026-12-12T00:00:00Z"]);
+    assert_eq!(run(&not_due), ExitCode::SUCCESS);
+    assert_eq!(
+        std::fs::read(index_dir.join("index.json")).expect("index"),
+        catalog.index_bytes
+    );
+
+    let mut due = renew.to_vec();
+    due.extend(["--now", "2026-12-15T00:00:00Z"]);
+    assert_eq!(run(&due), ExitCode::SUCCESS);
+    assert!(index_dir.join("index.json.sig").exists());
+
+    assert_eq!(
+        run(&["verify", "--now", "2026-12-16T00:00:00Z"]),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(
+        run(&["expiry", "--now", "2026-12-16T00:00:00Z"]),
+        ExitCode::SUCCESS
+    );
+    assert_eq!(
+        run(&["expiry", "--now", "2026-12-20T00:00:00Z"]),
+        ExitCode::from(18)
+    );
 }
 
 // The catalog after one more release of the same package: the next sequence, chained to

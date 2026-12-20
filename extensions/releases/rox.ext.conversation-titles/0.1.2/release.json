@@ -1,0 +1,60 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "bb7f33f210906bbbf9679b1d324684bfa7f96f332490003d37a67595f9559a6a",
+    "size": 4615,
+    "unpackedSize": 14169
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:04ea0edeca8be10227a48c1a755a871aadb51376e0a00404accf1a1092454664",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConversationTitles.ts",
+      "sha256": "cab3b0d6d0e1609012e10fc24d4c8770fb54b2983ad77b57738bc8242b2713ad",
+      "size": 3415
+    },
+    {
+      "path": "locale/ru/ext-conversation-titles.json",
+      "sha256": "dc0c7be7aa6769b8f967ffd29cdc43a5546afc5e3c630055692d10ed0a3b7881",
+      "size": 5002
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "483e55fe8b913d374b93a3c7b8efd29ea99967d0c6ee6e6775631205c27fb763",
+      "size": 1444
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "7cde541d3adfaaa8d05c44f49eb17de11d11a16b35f433a252d3974b9b81afeb",
+      "size": 4308
+    }
+  ],
+  "id": "rox.ext.conversation-titles",
+  "permissions": [
+    "model.call",
+    "sessions.read",
+    "sessions.write"
+  ],
+  "permissionsSha256": "14ed3f6fac16202121fefe40df81160034453b83488edd13c95b75280e1c0e76",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

@@ -2,7 +2,10 @@ use super::{ChangeError, PgConnection, Uuid, Value, json};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 
-#[derive(Default, Deserialize)]
+use crate::service::account_state;
+use crate::service::provisioning::load_provisioning_flags;
+
+#[derive(Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum View {
     #[default]
@@ -12,6 +15,7 @@ enum View {
     Assignments,
     Invitations,
     Usage,
+    AccountStateBackfill,
 }
 
 #[derive(Deserialize)]
@@ -66,7 +70,83 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
             if let (Some(id), [item]) = (q.account_id, items.as_mut_slice()) {
                 item["assignments"] = Value::Array(assignments(conn, id, 10, 0).await?);
             }
+            let flags = load_provisioning_flags();
+            for item in &mut items {
+                let Some(account_id) = item
+                    .get("account_id")
+                    .and_then(Value::as_str)
+                    .and_then(|raw| Uuid::parse_str(raw).ok())
+                else {
+                    continue;
+                };
+                let state = account_state::read_account_state_in(conn, account_id, flags)
+                    .await
+                    .map_err(state_error)?;
+                if let Some(state) = state {
+                    item["state"] = serde_json::to_value(state)
+                        .map_err(|_| ChangeError::Invalid)?;
+                }
+            }
             items
+        }
+        View::AccountStateBackfill
+            if q.account_id.is_none() && q.company_id.is_none() && search.is_none() =>
+        {
+            let latest_run: Option<Value> = sqlx::query_scalar(
+                r#"
+                SELECT jsonb_build_object(
+                    'run_id', id,
+                    'mode', mode,
+                    'status', status,
+                    'cursor', cursor,
+                    'scanned_count', scanned_count,
+                    'linked_count', linked_count,
+                    'created_account_count', created_account_count,
+                    'agent_account_count', agent_account_count,
+                    'classified_count', classified_count,
+                    'unresolved_count', unresolved_count,
+                    'error', error,
+                    'started_at', started_at,
+                    'updated_at', updated_at,
+                    'completed_at', completed_at
+                )
+                FROM account_state_backfill_runs
+                ORDER BY started_at DESC
+                LIMIT 1
+                "#,
+            )
+            .fetch_optional(&mut *conn)
+            .await?;
+            let findings: Vec<Value> = match latest_run
+                .as_ref()
+                .and_then(|run| run.get("run_id"))
+                .and_then(Value::as_str)
+                .and_then(|raw| Uuid::parse_str(raw).ok())
+            {
+                Some(run_id) => {
+                    sqlx::query_scalar(
+                        r#"
+                        SELECT jsonb_build_object(
+                            'seq', seq,
+                            'subject_kind', subject_kind,
+                            'subject_id', subject_id,
+                            'finding', finding,
+                            'detail', detail,
+                            'created_at', created_at
+                        )
+                        FROM account_state_backfill_findings
+                        WHERE run_id = $1
+                        ORDER BY seq ASC
+                        LIMIT 200
+                        "#,
+                    )
+                    .bind(run_id)
+                    .fetch_all(&mut *conn)
+                    .await?
+                }
+                None => Vec::new(),
+            };
+            vec![json!({"latest_run": latest_run, "findings": findings})]
         }
         View::Usage if search.is_none() => usage(conn, &q, size, offset).await?,
         View::Companies if q.account_id.is_none() => sqlx::query_scalar!(
@@ -110,6 +190,13 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     let mut page = json!({"next_offset":next});
     page["items"] = Value::Array(items);
     Ok(page)
+}
+
+fn state_error(error: account_state::AccountStateError) -> ChangeError {
+    match error {
+        account_state::AccountStateError::Database(error) => ChangeError::Database(error),
+        _ => ChangeError::Invalid,
+    }
 }
 
 async fn accounts(

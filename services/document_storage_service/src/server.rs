@@ -1398,6 +1398,11 @@ async fn run_server() -> anyhow::Result<()> {
         )),
     ));
     let extensions_state = extensions_platform.router_state(authorization_state.clone());
+    let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
+        extensions_platform.management(),
+        extensions_platform.tool_decision(),
+        dss_auth_key.as_ref(),
+    );
     let extensions_curator_queue_state =
         extensions::inbound::http::curator_queue::CuratorQueueRouterState {
             queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
@@ -1426,6 +1431,10 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         config.kafka_brokers.as_ref().to_string(),
         consumer_cancellation_token.clone(),
+    ));
+    consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
+        extensions_platform.clone(),
+        consumer_cancellation_token.clone().cancelled_owned(),
     ));
     consumer_tracker.spawn(crate::passwords_cleanup::run(
         passwords_state.service.clone(),
@@ -3539,6 +3548,7 @@ async fn run_server() -> anyhow::Result<()> {
         extensions_curator_queue_state,
         extensions_dictation_state,
         extensions_runtime_state,
+        extensions_agent_link,
         authorization_state: authorization_state.clone(),
         jwt_validation_args,
         dss_auth_key,

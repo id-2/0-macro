@@ -761,7 +761,13 @@ pub struct Change {
     pub capabilities: Option<Vec<String>>,
     /// New settings for `configure`.
     pub settings: Option<serde_json::Value>,
+    /// Seconds an `enable` lasts before it turns back; at most [`MAX_TEMPORARY_ENABLE_SECS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<u32>,
 }
+
+/// Ceiling of [`Change::ttl`]: one hour, the lease ceiling.
+pub const MAX_TEMPORARY_ENABLE_SECS: u32 = 3600;
 
 closed_enum!(
     /// Consequence codes shown in the plan (contract 6.5 `removalConsequences`).
@@ -1175,6 +1181,8 @@ closed_enum!(
         ProfileCreate => "profile_create",
         /// Package data of `(profile_id, package_id)` deleted.
         DeleteData => "delete_data",
+        /// A temporary enable ran out and turned back.
+        Expire => "expire",
     }
 );
 
@@ -1320,16 +1328,17 @@ pub struct ProfileView {
 
 /// Machine names of the eight extension management tools with their effect class,
 /// shared by the journal projection, the SDK-tag snapshot test, and hosts that list them.
-pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 8] = [
+pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 9] = [
     ("SearchExtensions", ai_toolset::ToolKind::ReadOnly),
     ("ReadExtension", ai_toolset::ToolKind::ReadOnly),
     ("ListProfileExtensions", ai_toolset::ToolKind::ReadOnly),
     ("ReadExtensionHealth", ai_toolset::ToolKind::ReadOnly),
-    ("PlanExtensionChange", ai_toolset::ToolKind::ReadOnly),
+    ("PlanExtensionChange", ai_toolset::ToolKind::Additive),
     ("ApplyExtensionChange", ai_toolset::ToolKind::Destructive),
     (
         "RevokeExtensionPermissions",
         ai_toolset::ToolKind::Destructive,
     ),
     ("DeleteExtensionData", ai_toolset::ToolKind::Destructive),
+    ("SetExtensionSafeMode", ai_toolset::ToolKind::Destructive),
 ];

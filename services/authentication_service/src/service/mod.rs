@@ -1,4 +1,5 @@
 pub mod account_lifecycle;
+pub mod account_state;
 pub mod activation;
 pub mod inference_keys;
 pub mod inference_usage;

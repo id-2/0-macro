@@ -15,6 +15,11 @@ RUN apt-get update \
 COPY ./prebuilt/nix-store/ /nix/store/
 COPY --chmod=755 ./prebuilt/${SERVICE_NAME} /app/svc
 
+# The signed extensions catalog. document_storage_service finds /app/extensions
+# from its working directory and verifies it at start; an unsigned or expired
+# catalog is served as an empty one, never a failed start.
+COPY ./extensions /app/extensions
+
 # agent_harness_service spawns `git http-backend` for agent git remotes.
 RUN if [ "$SERVICE_NAME" = "agent_harness_service" ]; then \
     apt-get update \

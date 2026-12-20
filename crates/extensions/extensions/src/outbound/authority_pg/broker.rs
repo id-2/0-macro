@@ -143,7 +143,11 @@ impl PgAuthority {
         let mut asked = Vec::new();
         let mut denied = None;
         match change.kind {
-            ChangeKind::Install | ChangeKind::Update | ChangeKind::Rollback => {
+            // Enable asks too: after a revocation the install has no live grants, and enabling it re-widens.
+            ChangeKind::Install
+            | ChangeKind::Update
+            | ChangeKind::Rollback
+            | ChangeKind::Enable => {
                 for permission in requested {
                     match grant_request(&permission.capability, &permission.scope, audience) {
                         Ok(request) => asked.push(request),
@@ -173,10 +177,7 @@ impl PgAuthority {
                     }
                 }
             }
-            ChangeKind::Enable
-            | ChangeKind::Disable
-            | ChangeKind::Remove
-            | ChangeKind::Configure => {}
+            ChangeKind::Disable | ChangeKind::Remove | ChangeKind::Configure => {}
         }
 
         let live = match review.install {

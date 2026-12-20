@@ -24,18 +24,22 @@ pub mod domain {
     pub mod lifecycle;
     pub mod models;
     pub mod ports;
+    pub mod safe_mode;
     pub mod secrets;
     pub mod service;
+    pub mod slot_holders;
 }
 
 /// Adapters called by other crates: agent tools and the HTTP API.
 pub mod inbound {
+    pub mod agent_link;
     pub mod agent_tools;
     pub mod http;
 }
 
 /// Adapters to Postgres and other crates.
 pub mod outbound {
+    pub mod agent_link;
     pub mod authority_pg;
     pub mod caller_rights_pg;
     pub mod curator_queue_pg;

@@ -84,6 +84,7 @@ mod email_e2e_full_stack;
 mod ensure_daytona_snapshot;
 mod export_ci_telemetry;
 mod export_datadog_observability;
+mod extensions_catalog_renewal;
 mod firecracker_image_rollout;
 mod ios_app_store_publish;
 mod ios_app_store_release;
@@ -108,6 +109,7 @@ mod release_production;
 mod release_sdk;
 mod reusable_deploy_service;
 mod reusable_preview_service;
+mod rox_ext_e2e;
 mod runners;
 mod sdk_check;
 pub mod semantic_diff;
@@ -209,6 +211,11 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         slug: "channels_e2e",
         file_name: "channels_e2e.yml",
         render_yaml: || render_gh_workflow(channels_e2e::channels_e2e)(),
+    },
+    WorkflowFile {
+        slug: "rox_ext_e2e",
+        file_name: "rox_ext_e2e.yml",
+        render_yaml: || render_gh_workflow(rox_ext_e2e::rox_ext_e2e)(),
     },
     WorkflowFile {
         slug: "test_macro_box_vm",
@@ -316,6 +323,13 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         file_name: "cargo_workspace_dependency_check.yml",
         render_yaml: || {
             render_gh_workflow(cargo_workspace_dependency_check::cargo_workspace_dependency_check)()
+        },
+    },
+    WorkflowFile {
+        slug: "extensions_catalog_renewal",
+        file_name: "extensions_catalog_renewal.yml",
+        render_yaml: || {
+            render_gh_workflow(extensions_catalog_renewal::extensions_catalog_renewal)()
         },
     },
     WorkflowFile {

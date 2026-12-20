@@ -489,6 +489,21 @@ checksum = "unchanged-third-party-checksum"
             res2 = run_engine(root, check_only=True)
             self.assertEqual(sum(res2.values()), 0, f"Expected idempotent second pass, got {res2}")
 
+    def test_tree_sitter_node_kinds_in_lint_rules_are_not_renamed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rule = root / "rules" / "ast-grep" / "example.yml"
+            rule.parent.mkdir(parents=True)
+            text = (
+                "rule:\n  any:\n    - kind: macro_invocation\n"
+                "    - kind: macro_definition\n    - kind: macro_rule\n"
+            )
+            rule.write_text(text, encoding="utf-8")
+
+            run_engine(root, check_only=False)
+
+            self.assertEqual(rule.read_text(encoding="utf-8"), text)
+
     def test_deploy_sync_keeps_call_contracts_but_requires_manual_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

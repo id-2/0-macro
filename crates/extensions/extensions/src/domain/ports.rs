@@ -225,9 +225,49 @@ pub trait LifecycleStore: Send + Sync + 'static {
         claimed_before: DateTime<Utc>,
         limit: u32,
     ) -> impl Future<Output = Result<Vec<Operation>, PortError>> + Send;
+
+    /// The open temporary-enable row of an install, if any.
+    fn open_temporary(
+        &self,
+        tx: &mut Self::Tx,
+        install_id: InstallId,
+    ) -> impl Future<Output = Result<Option<TemporaryEnable>, PortError>> + Send;
+
+    /// Close every open row of `row.install_id` at `row.created_at`, then insert `row`.
+    fn arm_temporary(
+        &self,
+        tx: &mut Self::Tx,
+        row: &TemporaryEnable,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Close one row at `at`.
+    fn close_temporary(
+        &self,
+        tx: &mut Self::Tx,
+        id: Uuid,
+        at: DateTime<Utc>,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Open rows whose `expires_at` is at or before `now`, oldest first, at most `limit`. Reads, locks nothing.
+    fn due_temporary(
+        &self,
+        tx: &mut Self::Tx,
+        now: DateTime<Utc>,
+        limit: u32,
+    ) -> impl Future<Output = Result<Vec<TemporaryEnable>, PortError>> + Send;
+
+    /// Lock one open, due row for this transaction. `None` when it is closed, not due, or another
+    /// replica holds it (`FOR UPDATE SKIP LOCKED`).
+    fn claim_temporary(
+        &self,
+        tx: &mut Self::Tx,
+        id: Uuid,
+        now: DateTime<Utc>,
+    ) -> impl Future<Output = Result<Option<TemporaryEnable>, PortError>> + Send;
 }
 
 pub use super::models::PortError;
+pub use super::service::temporary::TemporaryEnable;
 
 /// Package data removal and the plan retention sweep. A separate port so a store that keeps no package data
 /// needs no stub; the Postgres store implements it.
@@ -271,6 +311,17 @@ pub trait Catalog: Send + Sync + 'static {
         package_id: &PackageId,
         version: &Version,
     ) -> impl Future<Output = Result<Option<ReleaseFacts>, PortError>> + Send;
+
+    /// How many `panel` contributions with `placement: rail` a release declares.
+    /// A catalog that does not know answers 0, and the rail limit does not
+    /// count that release.
+    fn rail_panels(
+        &self,
+        _package_id: &PackageId,
+        _version: &Version,
+    ) -> impl Future<Output = Result<u32, PortError>> + Send {
+        std::future::ready(Ok(0))
+    }
 }
 
 /// One activation request of a release's server module.

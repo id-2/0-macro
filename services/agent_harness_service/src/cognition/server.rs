@@ -961,7 +961,15 @@ pub async fn build(
             db.clone(),
             entity_access_service.clone(),
         ),
-        extension_tool_context: agent_tools::ToolExtensionToolContext::unavailable(),
+        extension_tool_context: agent_tools::ToolExtensionToolContext::new(Arc::new(
+            extensions::outbound::agent_link::AgentLinkClient::new(
+                &DocumentStorageServiceUrl::new()?.to_string(),
+                config
+                    .document_storage_service_auth_key
+                    .as_ref()
+                    .to_string(),
+            ),
+        )),
         coding_agent_tool_context: agent_tools::build_coding_agent_tool_context(
             service_urls::AgentHarnessServiceUrl::new()?,
             internal_api_key.clone(),

@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "a0fb339c97790a2e8cc69e7c92a75bc69df3c4130997f40111ac19d01543bdf2",
+    "size": 5010,
+    "unpackedSize": 15667
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:763d4593ce15d49677028ef48116c7d671ccc5339ac077b0f469bad8e7fef235",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSubagentClaudeCode.ts",
+      "sha256": "b31556dccd1179f4acffa0c4de6531f0050ebe8c2bff9c84f3310df1baa12a25",
+      "size": 3911
+    },
+    {
+      "path": "locale/ru/ext-subagent-claude-code.json",
+      "sha256": "0f10bb9ff11d61f4254e720cde391366909ef48c5da9b61325406f64c29a51b8",
+      "size": 5627
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "bd98ede4821c911ee40f993d8b3f70a5456df8429e09e87c3b6a0a542ddfd352",
+      "size": 1831
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "4376d7a5fb765e4666a5815e8140bc174ffc83d0e5f17c81d3697601990b0a07",
+      "size": 4298
+    }
+  ],
+  "id": "rox.subagent-claude-code",
+  "permissions": [
+    "agents.delegate",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.2"
+}

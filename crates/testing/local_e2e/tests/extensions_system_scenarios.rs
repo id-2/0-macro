@@ -1355,7 +1355,7 @@ async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Resu
                 include_control: false,
                 trust_roots_file: None,
             },
-            Utc.with_ymd_and_hms(2026, 12, 12, 0, 0, 0).unwrap(),
+            Utc.with_ymd_and_hms(2026, 12, 17, 0, 0, 0).unwrap(),
         );
         let _ = std::fs::remove_dir_all(&tmp_dir);
         ensure!(
@@ -1389,18 +1389,66 @@ async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Resu
             })
         };
 
+        // The SDK refusals come from real manifests through the verified loader: the signed
+        // `rox.side-chat@0.1.1` declares SDK 0.1.0..0.2.0, and a local control package declares
+        // 0.3.0..0.4.0.
+        let local_dir = std::env::temp_dir().join(format!("rox-s09-local-{}", Uuid::now_v7()));
+        for sub in ["index", "trust", "rox.control-package"] {
+            std::fs::create_dir_all(local_dir.join(sub))?;
+        }
+        for file in [
+            "index/index.json",
+            "index/index.json.sig",
+            "index/revocations.json",
+            "index/revocations.json.sig",
+            "trust/test-trust-root.json",
+        ] {
+            std::fs::copy(repo_ext_dir.join(file), local_dir.join(file))?;
+        }
+        let mut control: serde_json::Value = serde_json::from_slice(&std::fs::read(
+            repo_ext_dir.join("rox.control-package/rox-extension.json"),
+        )?)?;
+        control["compatibility"]["sdk"] = json!({ "min": "0.3.0", "below": "0.4.0" });
+        std::fs::write(
+            local_dir.join("rox.control-package/rox-extension.json"),
+            serde_json::to_vec(&control)?,
+        )?;
+        let loaded = BuiltinCatalog::from_repo_extensions_dir_at(
+            &local_dir,
+            CatalogLoadOptions {
+                allow_test_domain: true,
+                include_control: true,
+                trust_roots_file: None,
+            },
+            Utc.with_ymd_and_hms(2026, 12, 17, 0, 0, 0).unwrap(),
+        );
+        let _ = std::fs::remove_dir_all(&local_dir);
+        let loaded = loaded.context("signed catalog with a local control package loads")?;
+        let loaded_release = |raw_pkg: &str, raw_version: &str| -> Result<BundledRelease> {
+            let package_id = PackageId::parse(raw_pkg)
+                .map_err(|code| anyhow::anyhow!("invalid package id: {code}"))?;
+            let facts = loaded
+                .releases_of(&package_id)
+                .into_iter()
+                .find(|facts| facts.version.as_str() == raw_version)
+                .with_context(|| format!("{raw_pkg}@{raw_version} is loaded"))?
+                .clone();
+            Ok(BundledRelease {
+                facts,
+                current: true,
+            })
+        };
+        let sdk_old = loaded_release("rox.control-package", "0.1.0")?;
+        let sdk_new = loaded_release("rox.side-chat", "0.1.1")?;
+        ensure!(sdk_old.facts.admission == Admission::Incompatible(ErrorCode::SdkTooOld));
+        ensure!(sdk_new.facts.admission == Admission::Incompatible(ErrorCode::SdkTooNew));
+
         let catalog = BuiltinCatalog::new(
             1,
             vec![
                 make_release("rox.agent-graph", Admission::Allowed)?,
-                make_release(
-                    "rox.test-sdk-old",
-                    Admission::Incompatible(ErrorCode::SdkTooOld),
-                )?,
-                make_release(
-                    "rox.test-sdk-new",
-                    Admission::Incompatible(ErrorCode::SdkTooNew),
-                )?,
+                sdk_old,
+                sdk_new,
                 make_release(
                     "rox.test-dep-cycle",
                     Admission::Incompatible(ErrorCode::DependencyCycle),
@@ -1446,8 +1494,8 @@ async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Resu
 
         // Attempt installing each incompatible release -> blocked at plan time & refused at apply time.
         let bad_cases = [
-            ("rox.test-sdk-old", ErrorCode::SdkTooOld),
-            ("rox.test-sdk-new", ErrorCode::SdkTooNew),
+            ("rox.control-package", ErrorCode::SdkTooOld),
+            ("rox.side-chat", ErrorCode::SdkTooNew),
             ("rox.test-dep-cycle", ErrorCode::DependencyCycle),
         ];
         for (raw_pkg, expected) in bad_cases {

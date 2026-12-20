@@ -114,6 +114,12 @@ export function createChannelMessageActions(
     const isDeleted = !!message.deleted_at;
 
     return {
+      extensionPlace: {
+        conversation: 'channel',
+        conversationId: (message.parent ?? options.parent()).id,
+        messageId: message.id,
+        authorId: message.sender_id,
+      },
       onReply: canReply ? (options.onReply ?? emptyReplyHandler) : undefined,
       onReact:
         writable && !isDeleted && message.kind !== 'call_root'

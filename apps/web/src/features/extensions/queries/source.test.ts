@@ -11,6 +11,7 @@ import {
   APP_DEPS,
   createExtensionsSource,
   toDetails,
+  toInstallState,
   toListing,
 } from './source';
 
@@ -23,9 +24,11 @@ function serverCatalogItem(
     nameKey: `${packageId}:name`,
     summaryKey: `${packageId}:summary`,
     publisher: 'rox',
-    latestVersion: '0.1.1',
+    latestVersion: '0.1.3',
     categories: ['agents'],
     installedVersion: null,
+    compatibility: { ok: true, code: null },
+    revoked: false,
     ...overrides,
   };
 }
@@ -53,7 +56,7 @@ describe('extensions source localized display resolution', () => {
 
     const detail: PackageDetailDto = {
       item: serverCatalogItem('rox.agent-graph'),
-      bundledVersions: ['0.1.1', '0.1.0'],
+      bundledVersions: ['0.1.3', '0.1.2'],
       parts: [],
       permissions: [
         {
@@ -154,5 +157,37 @@ describe('extensions source localized display resolution', () => {
     } finally {
       dispose();
     }
+  });
+});
+
+describe('extensions source compatibility', () => {
+  it('takes the listing verdict from the service', () => {
+    const refused = serverCatalogItem('rox.agent-graph', {
+      compatibility: { ok: false, code: 'sdk_too_new' },
+    });
+    expect(toListing(APP_DEPS, refused).compat.ok).toBe(false);
+    expect(
+      toListing(APP_DEPS, serverCatalogItem('rox.agent-graph')).compat.ok
+    ).toBe(true);
+  });
+
+  it('offers an update as compatible only when the service admits the release', () => {
+    const update = (overrides: Partial<CatalogItemDto>) =>
+      toInstallState(
+        serverCatalogItem('rox.agent-graph', {
+          installedVersion: '0.1.2',
+          ...overrides,
+        }),
+        undefined
+      )?.update;
+
+    expect(update({})).toMatchObject({ version: '0.1.3', compatible: true });
+    expect(
+      update({ compatibility: { ok: false, code: 'sdk_too_old' } })
+    ).toMatchObject({ version: '0.1.3', compatible: false });
+    expect(update({ revoked: true })).toMatchObject({
+      version: '0.1.3',
+      compatible: false,
+    });
   });
 });

@@ -190,7 +190,7 @@ describe('rox.read-aloud web', () => {
     expect(Object.values(th.registrations()).every((n) => n === 0)).toBe(true);
 
     expect(await deleteReadAloudData(host)).toBe(1);
-    expect((previousRawManifest as { version: string }).version).toBe('0.1.0');
+    expect((previousRawManifest as { version: string }).version).toBe('0.1.2');
     expect(previousModule.handlers).toBeDefined();
   });
 });

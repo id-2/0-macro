@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import {
   type SettingsTab,
   useSettingsState,
@@ -121,6 +122,7 @@ export function SettingsTabContent(props: {
       </Show>
       <Show when={isCurrentTab('Account')}>
         <Account />
+        <AdditiveSlot slot="settings-section" props={{}} />
       </Show>
       <Show when={isCurrentTab('Email')}>
         <EmailSettings displayOptions={!props.phone} />

@@ -1224,3 +1224,80 @@ async fn gmail_and_outlook_still_refuse_every_other_cross_provider_address(db: P
         );
     }
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn rox_native_mailbox_does_not_consume_free_external_inbox_quota(db: PgPool) {
+    let owner = actor(&db, "rox-quota@example.com").await;
+    sqlx::query(
+        "UPDATE rox_user SET username = 'ada', mailbox_handle_claimed_at = now() WHERE id = $1",
+    )
+    .bind(owner.0)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let rox_link = ensure_rox_mailbox(&db, &owner.0.to_string(), owner.1.clone(), true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        rox_link.provider,
+        email_types::email::service::link::UserProvider::Rox
+    );
+
+    // Native @rox.one mailbox + 1st external Outlook + 2nd external Gmail both fit free quota.
+    let outlook_req = attempt(&db, owner.clone()).await;
+    let outlook_svc = MailboxInitializationService::new(
+        PgMailboxInitialization(db.clone()),
+        Grants(grant(owner.0)),
+    );
+    outlook_svc.initialize(outlook_req).await.unwrap();
+
+    gmail_admission(&db, &owner.1, "second-external@example.com")
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
+         VALUES ($1, $2, $3, 'second-external@example.com', 'GMAIL')",
+    )
+    .bind(Uuid::now_v7())
+    .bind(owner.1.as_ref())
+    .bind(owner.0.to_string())
+    .execute(&db)
+    .await
+    .unwrap();
+
+    // A 3rd external inbox on free tier hits PaymentRequired, while paid tier permits it.
+    assert!(matches!(
+        gmail_admission(&db, &owner.1, "third-external@example.com").await,
+        Err(InitializationError::PaymentRequired)
+    ));
+    let third_outlook_req = attempt(&db, owner.clone()).await;
+    let mut third_grant = grant(owner.0);
+    third_grant.email = "third-outlook@example.com".into();
+    third_grant.mailbox_id = "third-outlook".into();
+    let third_outlook_svc = MailboxInitializationService::new(
+        PgMailboxInitialization(db.clone()),
+        Grants(third_grant.clone()),
+    );
+    assert!(matches!(
+        third_outlook_svc.initialize(third_outlook_req).await,
+        Err(InitializationError::PaymentRequired)
+    ));
+
+    sqlx::query(
+        r#"INSERT INTO "RolesOnUsers" ("userId", "roleId") VALUES ($1, 'professional_subscriber')"#,
+    )
+    .bind(owner.1.as_ref())
+    .execute(&db)
+    .await
+    .unwrap();
+    gmail_admission(&db, &owner.1, "third-external@example.com")
+        .await
+        .unwrap();
+    let paid_outlook_req = attempt(&db, owner.clone()).await;
+    third_outlook_svc
+        .initialize(paid_outlook_req)
+        .await
+        .unwrap();
+}

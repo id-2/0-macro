@@ -9,13 +9,14 @@
  * transcript that let each message decide showed every one of them working.
  */
 
-import { t } from '@app/lib/i18n';
 import {
   createCodeLinkDescriber,
   createCodeLinkOpener,
   linkChangedCode,
 } from '@app/features/changes/code-links';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import { t } from '@app/lib/i18n';
 import { AgentReplyLinks } from '@components/app/split-layout/split-router/agent-reply-links';
 import { useSessionActivity } from '@core/agent-session/session-activity';
 import { useUserId } from '@core/context/user';
@@ -561,6 +562,28 @@ export function Message(props: {
             </Show>
             <Show when={!inFlight() && replySentAt(message())}>
               {(sentAt) => <ReplyFooter sentAt={sentAt()} />}
+            </Show>
+            {/* Package places of a finished reply; one props shape with the
+              channel's message places. */}
+            <Show when={!inFlight()}>
+              <div class="flex min-w-0 flex-wrap items-center gap-1 empty:hidden">
+                <AdditiveSlot
+                  slot="chat-message-meta"
+                  props={{
+                    conversation: 'agent',
+                    conversationId: message().agentSessionId,
+                    messageId: `${message().agentSessionId}:${message().key}`,
+                  }}
+                />
+                <AdditiveSlot
+                  slot="chat-message-action"
+                  props={{
+                    conversation: 'agent',
+                    conversationId: message().agentSessionId,
+                    messageId: `${message().agentSessionId}:${message().key}`,
+                  }}
+                />
+              </div>
             </Show>
           </div>
         </AgentReplyLinks>
