@@ -1,5 +1,5 @@
 import { err, ok } from 'neverthrow';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createExtensionsClient, type ExtensionRequest } from './client';
 import {
   fetchEffectiveSet,
@@ -9,6 +9,11 @@ import {
   selectedPersonalProfile,
   temporaryEnablesOf,
 } from './effective-set';
+import {
+  EXTENSIONS_EFFECTIVE_CHANNEL,
+  invalidateExtensionState,
+  subscribeExtensionsEffectiveBroadcast,
+} from './queries';
 import type { InstallHealthDto, PermissionDto, ProfileDto } from './types';
 
 function profile(
@@ -170,6 +175,7 @@ describe('fetchEffectiveSet', () => {
             installId: 'i-wp',
             profileId: 'p-me',
             grantedCapabilities: ['sessions.read'],
+            enabledParts: ['reports', 'board'],
           },
           {
             id: 'rox.team-tasks',
@@ -194,6 +200,8 @@ describe('fetchEffectiveSet', () => {
       'rox.team-tasks',
       'rox.work-progress',
     ]);
+    expect(set.packages[0]?.enabledParts).toBeUndefined();
+    expect(set.packages[1]?.enabledParts).toEqual(['board', 'reports']);
   });
 
   it('falls back to profiles + diagnostics + permissions on 404', async () => {
@@ -287,5 +295,35 @@ describe('temporary enables in the effective set', () => {
       packages: [dto.packages[1]],
     });
     expect(refetchAtExpiry(plain, now)).toBe(false);
+  });
+});
+
+describe('cross-tab BroadcastChannel synchronization', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('broadcasts invalidation on rox:extensions-effective and stops delivering after dispose', async () => {
+    expect(EXTENSIONS_EFFECTIVE_CHANNEL).toBe('rox:extensions-effective');
+    const received = vi.fn();
+    const dispose = subscribeExtensionsEffectiveBroadcast(received);
+
+    await invalidateExtensionState();
+    await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(1));
+
+    // Local non-broadcast invalidation (used on incoming BroadcastChannel events) does not echo.
+    await invalidateExtensionState({ broadcast: false });
+    expect(received).toHaveBeenCalledTimes(1);
+
+    dispose();
+    await invalidateExtensionState();
+    expect(received).toHaveBeenCalledTimes(1);
+  });
+
+  it('degrades safely when BroadcastChannel is undefined', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const dispose = subscribeExtensionsEffectiveBroadcast(() => {});
+    await expect(invalidateExtensionState()).resolves.toBeDefined();
+    expect(() => dispose()).not.toThrow();
   });
 });

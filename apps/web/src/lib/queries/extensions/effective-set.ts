@@ -13,15 +13,21 @@ import type {
   EffectiveSet,
   EnabledPackage,
 } from '@app/lib/extension-host/core/types';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { useUserInfoQuery } from '@queries/auth/user-info';
 import { queryOptions, useQuery } from '@tanstack/solid-query';
+import { onCleanup } from 'solid-js';
 import {
   type ExtensionApiError,
   type ExtensionsClient,
   extensionsClient,
 } from './client';
 import { extensionKeys } from './keys';
-import { unwrap } from './queries';
+import {
+  invalidateExtensionState,
+  subscribeExtensionsEffectiveBroadcast,
+  unwrap,
+} from './queries';
 import type {
   EffectiveSetDto,
   InstallHealthDto,
@@ -88,6 +94,9 @@ export function mapEffectiveSetDto(
       version: pkg.version,
       installId: pkg.installId,
       grantedCapabilities: pkg.grantedCapabilities as Capability[],
+      ...(pkg.enabledParts != null
+        ? { enabledParts: [...pkg.enabledParts].sort() }
+        : {}),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
   const set: EffectiveSet = {
@@ -227,6 +236,14 @@ export function useExtensionEffectiveSetQuery(
   client: ExtensionsClient = extensionsClient
 ) {
   const user = useUserInfoQuery();
+  onCleanup(
+    subscribeExtensionsEffectiveBroadcast(() => {
+      fireAndForget(
+        invalidateExtensionState({ broadcast: false }),
+        'extensions'
+      );
+    })
+  );
   return useQuery(() => {
     const userId = user.data?.id;
     return {

@@ -62,8 +62,10 @@ export function PackageSections(props: {
   language: string;
   revoke: RevokeFlow;
   checking: boolean;
+  suspended?: boolean;
   onRollback: () => void;
   onRecheck: () => void;
+  onResume?: () => void;
 }) {
   const state = () => props.details.state;
   const installed = () => state()?.installed === true;
@@ -128,7 +130,9 @@ export function PackageSections(props: {
             state={current()}
             language={props.language}
             checking={props.checking}
+            suspended={props.suspended}
             onRecheck={props.onRecheck}
+            onResume={props.onResume}
           />
         )}
       </Show>

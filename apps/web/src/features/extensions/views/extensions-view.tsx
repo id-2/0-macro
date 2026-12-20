@@ -274,6 +274,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                       language={screen().language()}
                       revoke={screen().revoke}
                       checking={screen().checking()}
+                      suspended={screen().isSuspended(view().card.id)}
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
@@ -283,6 +284,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                           'extensions'
                         )
                       }
+                      onResume={() => screen().resume(view().card.id)}
                     />
                     <RevokeConfirm
                       flow={screen().revoke}
