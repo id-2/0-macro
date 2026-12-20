@@ -431,8 +431,9 @@ local generation only. It does not contact providers.
   repeated query values and closed JSON request objects with nested arrays.
   Local component references may follow aliases. JSON bodies also support
   `oneOf`, `anyOf`, object and scalar `allOf`, primitive enums and OpenAPI 3.1
-  `const`. OpenAPI 3.0 uses `nullable`; 3.1 uses `null` types or unions.
-  Constraint siblings of a 3.1 schema reference retain the target's checks.
+  `const`. Unconstrained properties, including schemas with only annotations,
+  accept any JSON value. OpenAPI 3.0 uses `nullable`; 3.1 uses `null` types or
+  unions. Constraint siblings of a 3.1 schema reference retain the target's checks.
   Unknown keywords and unsupported dialect combinations reject that route.
   Traversal is limited to 512 source nodes and depth 16; composition has
   additional limits of 64 alternatives, 2,048 expansions and 4,096 output
