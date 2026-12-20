@@ -881,6 +881,35 @@ describe('OpenAPI adapter generation', () => {
     expect(plan).toThrow('unavailable');
   });
 
+  test('unconstrained properties accept any JSON value inside a closed object', () => {
+    const spec = structuredClone(document);
+    Object.assign(spec.components.schemas.Note.properties, {
+      extra: {},
+      metadata: { description: 'free-form metadata' },
+    });
+    const { adapters, rejected } = generateAdapters([
+      { service: 'notes', document: spec },
+    ]);
+    expect(rejected).toEqual([]);
+    const [adapter] = adapters;
+    expect.assert(adapter);
+    const metadata = { nested: [1, 'x', null, { ok: true }] };
+    expect(
+      JSON.parse(
+        planRequest(adapter, {
+          path: { id: 'one' },
+          body: { extra: false, metadata, text: 'content' },
+        }).body ?? ''
+      )
+    ).toEqual({ extra: false, metadata, text: 'content' });
+    expect(() =>
+      planRequest(adapter, {
+        path: { id: 'one' },
+        body: { metadata, text: 'content', hidden: true },
+      })
+    ).toThrow();
+  });
+
   test('a trusted route accepts local references and escapes path, query and JSON independently', () => {
     const {
       adapters: [adapter],
