@@ -1,5 +1,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import type { OwnerAuditEvent, OwnerAuditFilter, OwnerReason } from './client';
 import {
+  type CommandDraft,
   CommandRunner,
   formatUnknown,
   OwnerEmpty,
@@ -7,9 +9,7 @@ import {
   OwnerLoading,
   useOwnerAdmin,
   useOwnerQuery,
-  type CommandDraft,
 } from './OwnerAdmin';
-import type { OwnerAuditEvent, OwnerAuditFilter, OwnerReason } from './client';
 
 const ACTIONS = [
   'session',
@@ -28,6 +28,8 @@ const ACTIONS = [
   'capacity',
   'supply',
   'allocations',
+  'team_limits',
+  'admins',
 ];
 
 /**
@@ -50,7 +52,10 @@ export function Audit() {
     limit: 100,
   }));
 
-  const head = useOwnerQuery<{ events: OwnerAuditEvent[]; next_before: number | null }>(
+  const head = useOwnerQuery<{
+    events: OwnerAuditEvent[];
+    next_before: number | null;
+  }>(
     () => `audit:${JSON.stringify(filter())}`,
     (ctx) => owner.client().fetchAudit(ctx, filter())
   );
@@ -71,7 +76,8 @@ export function Audit() {
       .client()
       .fetchAudit(request.context, { ...filter(), before_id: cursor })
       .then((page) => {
-        if (request.context.signal.aborted || owner.epoch() !== epochAtStart) return;
+        if (request.context.signal.aborted || owner.epoch() !== epochAtStart)
+          return;
         setPages((current) => [...current, page.events]);
         setNextBefore(page.next_before);
       })
@@ -110,7 +116,9 @@ export function Audit() {
             }}
           >
             <option value="">все</option>
-            <For each={ACTIONS}>{(name) => <option value={name}>{name}</option>}</For>
+            <For each={ACTIONS}>
+              {(name) => <option value={name}>{name}</option>}
+            </For>
           </select>
         </label>
         <label>
@@ -143,7 +151,9 @@ export function Audit() {
           <select
             aria-label="Основание для выгрузки"
             value={reason()}
-            onChange={(event) => setReason(event.currentTarget.value as OwnerReason)}
+            onChange={(event) =>
+              setReason(event.currentTarget.value as OwnerReason)
+            }
           >
             <option value="security_review">security_review</option>
             <option value="incident_response">incident_response</option>
@@ -153,10 +163,15 @@ export function Audit() {
         </label>
       </div>
       <CommandRunner draft={exportDraft} onApplied={resetPaging} />
-      <Show when={!head.loading()} fallback={<OwnerLoading label="Загружаю журнал…" />}>
+      <Show
+        when={!head.loading()}
+        fallback={<OwnerLoading label="Загружаю журнал…" />}
+      >
         <Show
           when={!head.error()}
-          fallback={<OwnerErrorView error={head.error()!} onRetry={resetPaging} />}
+          fallback={
+            <OwnerErrorView error={head.error()!} onRetry={resetPaging} />
+          }
         >
           <Show
             when={events().length > 0}
@@ -205,7 +220,8 @@ function AuditRow(props: { event: OwnerAuditEvent; onChanged: () => void }) {
   const [revoking, setRevoking] = createSignal(false);
   const revokeDraft = createMemo<CommandDraft>(() => ({
     label: 'Отозвать выгрузку',
-    supported: event.action === 'issue_audit_export' && event.command_id !== null,
+    supported:
+      event.action === 'issue_audit_export' && event.command_id !== null,
     unsupportedReason: 'Отзыв возможен только для выпущенных выгрузок',
     command: {
       command_id: '',
@@ -232,7 +248,11 @@ function AuditRow(props: { event: OwnerAuditEvent; onChanged: () => void }) {
             {revoking() ? 'Скрыть' : 'Отозвать…'}
           </button>
           <Show when={revoking()}>
-            <CommandRunner draft={revokeDraft} onApplied={props.onChanged} compact />
+            <CommandRunner
+              draft={revokeDraft}
+              onApplied={props.onChanged}
+              compact
+            />
           </Show>
         </Show>
       </td>

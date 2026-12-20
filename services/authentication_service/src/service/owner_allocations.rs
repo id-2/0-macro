@@ -294,12 +294,12 @@ async fn read_matrix(
 
     let account_rows = sqlx::query(
         "SELECT a.id AS account_id, a.status,
-                h.handle,
+                h.normalized AS handle,
                 (SELECT e.plan_tier FROM owner_effective_entitlement(a.id, now()) e LIMIT 1) AS plan_tier
          FROM accounts a
-         LEFT JOIN account_handles h ON h.account_id = a.id
+         LEFT JOIN handles h ON h.account_id = a.id AND h.state = 'active'
          WHERE ($1::text IS NULL
-                OR COALESCE(h.handle, '') ILIKE '%' || $1 || '%'
+                OR COALESCE(h.normalized, '') ILIKE '%' || $1 || '%'
                 OR a.id::text ILIKE '%' || $1 || '%')
          ORDER BY a.created_at DESC
          LIMIT $2",

@@ -30,7 +30,55 @@ export type OwnerDomain =
   | 'services'
   | 'capacity'
   | 'supply'
-  | 'allocations';
+  | 'allocations'
+  | 'team_limits'
+  | 'admins';
+
+export type TeamLimitSpec = {
+  max_members?: number | null;
+  ai_budget_usd_month?: number | null;
+  ai_ru_limit_window?: number | null;
+  storage_quota_gb?: number | null;
+  max_active_routines?: number | null;
+  max_custom_agents?: number | null;
+  max_mailboxes?: number | null;
+  max_api_keys?: number | null;
+  enabled_apps: string[];
+  fallback_to_free_pool: boolean;
+};
+
+export type TeamLimitRow = {
+  team_id: string;
+  name: string;
+  slug?: string | null;
+  member_count: number;
+  limits: TeamLimitSpec;
+  updated_at?: string | null;
+};
+
+export type TeamLimitsResponse = {
+  teams: TeamLimitRow[];
+  available_apps: string[];
+  generated_at?: string;
+};
+
+export type PlatformAdminRow = {
+  admin_id: string;
+  email: string;
+  account_id?: string | null;
+  role: 'owner' | 'admin';
+  note: string;
+  granted_at: string;
+  revoked_at?: string | null;
+  active: boolean;
+};
+
+export type PlatformAdminsResponse = {
+  admins: PlatformAdminRow[];
+  active_owner_count: number;
+  bootstrap_email: string;
+  generated_at?: string;
+};
 
 export type PoolCapacitySummary = {
   raw_cap: number;
@@ -56,7 +104,13 @@ export type UpstreamSourceRow = {
   hard_cap_rpm?: number | null;
   max_concurrency: number;
   priority: number;
-  status: 'healthy' | 'degraded' | 'cooldown' | 'exhausted' | 'auth_expired' | 'paused';
+  status:
+    | 'healthy'
+    | 'degraded'
+    | 'cooldown'
+    | 'exhausted'
+    | 'auth_expired'
+    | 'paused';
   cooldown_until?: string | null;
   last_429_at?: string | null;
   window_reset_at?: string | null;
@@ -232,7 +286,11 @@ function makeRefCode(prefix = 'OWN'): string {
   return `${prefix}-${Date.now().toString(36).toUpperCase()}`;
 }
 
-function toOwnerError(status: number, body: unknown, fallback: string): OwnerApiError {
+function toOwnerError(
+  status: number,
+  body: unknown,
+  fallback: string
+): OwnerApiError {
   let code = 'unknown';
   let message = fallback;
   if (body && typeof body === 'object') {
@@ -250,7 +308,8 @@ function toOwnerError(status: number, body: unknown, fallback: string): OwnerApi
   // 409 (stale version / duplicate) and 5xx / network failures are safe to
   // retry with the SAME command_id: execute is idempotent per command_id.
   // 4xx (except 409) means the request itself is wrong: do not resend blindly.
-  error.retryable = status === 409 || status === 429 || status >= 500 || status === 0;
+  error.retryable =
+    status === 409 || status === 429 || status >= 500 || status === 0;
   return error;
 }
 
@@ -282,7 +341,11 @@ async function requestJson<T>(
     } catch {
       body = null;
     }
-    throw toOwnerError(response.status, body, `Запрос отклонён (${response.status})`);
+    throw toOwnerError(
+      response.status,
+      body,
+      `Запрос отклонён (${response.status})`
+    );
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -293,7 +356,8 @@ function auditQuery(filter: OwnerAuditFilter): string {
   if (filter.from) params.set('from', filter.from);
   if (filter.until) params.set('until', filter.until);
   if (filter.action) params.set('action', filter.action);
-  if (filter.before_id !== undefined) params.set('before_id', String(filter.before_id));
+  if (filter.before_id !== undefined)
+    params.set('before_id', String(filter.before_id));
   if (filter.limit !== undefined) params.set('limit', String(filter.limit));
   const query = params.toString();
   return query ? `/owner/audit?${query}` : '/owner/audit';
@@ -330,13 +394,19 @@ export type OwnerAdminClient = {
       assertion: OwnerAssertion;
     }
   ) => Promise<OwnerReceipt>;
-  downloadExport: (ctx: OwnerRequestContext, exportId: string) => Promise<unknown>;
+  downloadExport: (
+    ctx: OwnerRequestContext,
+    exportId: string
+  ) => Promise<unknown>;
 };
 
 export function createHttpOwnerAdminClient(): OwnerAdminClient {
   return {
     fetchSession: (ctx) =>
-      requestJson<OwnerSession>('/owner/session', { method: 'GET', signal: ctx.signal }),
+      requestJson<OwnerSession>('/owner/session', {
+        method: 'GET',
+        signal: ctx.signal,
+      }),
     readDomain: (ctx, csrf, domain, query) =>
       requestJson<unknown>('/owner/read', {
         method: 'POST',

@@ -1,20 +1,25 @@
+import { useParams } from '@app/lib/split-router';
 import {
+  type Accessor,
   createContext,
   createEffect,
   createMemo,
   createSignal,
   For,
+  type JSX,
   Match,
   onCleanup,
+  type ParentProps,
   Show,
   Switch,
   untrack,
   useContext,
-  type Accessor,
-  type JSX,
-  type ParentProps,
 } from 'solid-js';
-import { useParams } from '@app/lib/split-router';
+import { Admins } from './Admins';
+import { AllocationsMatrix } from './AllocationsMatrix';
+import { Audit } from './Audit';
+import { Capacity } from './Capacity';
+import type { SupplyDashboard } from './client';
 import {
   createHttpOwnerAdminClient,
   describeOwnerError,
@@ -26,16 +31,17 @@ import {
   type OwnerReceipt,
   type OwnerRequestContext,
 } from './client';
-import { AllocationsMatrix } from './AllocationsMatrix';
-import { Audit } from './Audit';
-import { Capacity } from './Capacity';
 import { Directory } from './Directory';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
 import { Services } from './Services';
-import { formatPoolAmount, overcommitBadgeClass, SupplyPools } from './SupplyPools';
+import {
+  formatPoolAmount,
+  overcommitBadgeClass,
+  SupplyPools,
+} from './SupplyPools';
+import { TeamLimits } from './TeamLimits';
 import { Usage } from './Usage';
-import type { SupplyDashboard } from './client';
 
 // ---------------------------------------------------------------------------
 // Sections. Only the section slug travels in the route; object selection uses
@@ -46,6 +52,8 @@ export const OWNER_SECTIONS = [
   'overview',
   'supply',
   'allocations',
+  'team_limits',
+  'admins',
   'people',
   'companies',
   'teams',
@@ -64,6 +72,8 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   overview: 'Обзор',
   supply: 'Источники и пулы',
   allocations: 'Нарезка лимитов',
+  team_limits: 'Лимиты команд',
+  admins: 'Доступ в админку',
   people: 'Люди',
   companies: 'Компании',
   teams: 'Команды',
@@ -76,7 +86,9 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   audit: 'Журнал',
 };
 
-export function isOwnerSection(value: string | undefined): value is OwnerSection {
+export function isOwnerSection(
+  value: string | undefined
+): value is OwnerSection {
   return (OWNER_SECTIONS as readonly string[]).includes(value ?? '');
 }
 
@@ -127,7 +139,9 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
   const [client] = createSignal<OwnerAdminClient>(
     props.client ?? createHttpOwnerAdminClient()
   );
-  const [admission, setAdmission] = createSignal<OwnerAdmission>({ state: 'loading' });
+  const [admission, setAdmission] = createSignal<OwnerAdmission>({
+    state: 'loading',
+  });
   const [csrf, setCsrf] = createSignal<string | undefined>(undefined);
   const [epoch, setEpoch] = createSignal(1);
   const [section, setSectionState] = createSignal<OwnerSection>(
@@ -187,12 +201,19 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
       .then((session) => {
         if (request.context.signal.aborted || epoch() !== request.epoch) return;
         setCsrf(session.csrf_token);
-        setAdmission({ state: 'admitted', ownerAccountId: session.owner_account_id });
+        setAdmission({
+          state: 'admitted',
+          ownerAccountId: session.owner_account_id,
+        });
       })
       .catch((error: unknown) => {
         if (request.context.signal.aborted || epoch() !== request.epoch) return;
         const described = describeOwnerError(error);
-        setAdmission({ state: 'denied', message: described.message, code: described.code });
+        setAdmission({
+          state: 'denied',
+          message: described.message,
+          code: described.code,
+        });
       })
       .finally(() => request.finish());
   });
@@ -239,7 +260,8 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
 
 export function useOwnerAdmin(): OwnerAdminContextValue {
   const ctx = useContext(OwnerAdminContext);
-  if (!ctx) throw new Error('useOwnerAdmin must be used within OwnerAdminProvider');
+  if (!ctx)
+    throw new Error('useOwnerAdmin must be used within OwnerAdminProvider');
   return ctx;
 }
 
@@ -251,7 +273,9 @@ export function useOwnerAdmin(): OwnerAdminContextValue {
 export type OwnerQueryResult<T> = {
   data: Accessor<T | undefined>;
   loading: Accessor<boolean>;
-  error: Accessor<{ message: string; code: string; retryable: boolean } | undefined>;
+  error: Accessor<
+    { message: string; code: string; retryable: boolean } | undefined
+  >;
   refetch: () => void;
 };
 
@@ -310,14 +334,22 @@ export function useOwnerQuery<T>(
     onCleanup(() => request.abort());
     loader(request.context)
       .then((result) => {
-        if (request.context.signal.aborted || owner.epoch() !== epochAtStart || myRun !== lastRun) {
+        if (
+          request.context.signal.aborted ||
+          owner.epoch() !== epochAtStart ||
+          myRun !== lastRun
+        ) {
           return;
         }
         setData(() => result);
         setError(undefined);
       })
       .catch((failure: unknown) => {
-        if (request.context.signal.aborted || owner.epoch() !== epochAtStart || myRun !== lastRun) {
+        if (
+          request.context.signal.aborted ||
+          owner.epoch() !== epochAtStart ||
+          myRun !== lastRun
+        ) {
           return;
         }
         setData(undefined);
@@ -325,7 +357,8 @@ export function useOwnerQuery<T>(
       })
       .finally(() => {
         request.finish();
-        if (owner.epoch() === epochAtStart && myRun === lastRun) setLoading(false);
+        if (owner.epoch() === epochAtStart && myRun === lastRun)
+          setLoading(false);
       });
   });
 
@@ -357,7 +390,11 @@ export function OwnerErrorView(props: {
     <div role="alert" class="owner-status owner-status-error">
       <div>{props.error.message}</div>
       <Show when={props.onRetry && props.error.retryable}>
-        <button type="button" class="owner-btn" onClick={() => props.onRetry?.()}>
+        <button
+          type="button"
+          class="owner-btn"
+          onClick={() => props.onRetry?.()}
+        >
           Повторить безопасно
         </button>
       </Show>
@@ -383,7 +420,8 @@ export function OwnerUnknown(props: { note?: string; label?: string }) {
 
 export function formatUnknown(value: unknown): JSX.Element {
   if (value === null || value === undefined) return <OwnerUnknown />;
-  if (typeof value === 'number' && !Number.isFinite(value)) return <OwnerUnknown />;
+  if (typeof value === 'number' && !Number.isFinite(value))
+    return <OwnerUnknown />;
   return <>{String(value)}</>;
 }
 
@@ -404,13 +442,19 @@ export type ObjectSplitProps<T> = {
 
 export function ObjectSplit<T>(props: ObjectSplitProps<T>) {
   const indexOf = (key: string | undefined) =>
-    key === undefined ? -1 : props.items.findIndex((item) => props.getKey(item) === key);
+    key === undefined
+      ? -1
+      : props.items.findIndex((item) => props.getKey(item) === key);
 
   const move = (delta: 1 | -1) => {
     if (props.items.length === 0) return;
     const current = indexOf(props.selectedKey);
-    const next = current < 0 ? (delta === 1 ? 0 : props.items.length - 1)
-      : (current + delta + props.items.length) % props.items.length;
+    const next =
+      current < 0
+        ? delta === 1
+          ? 0
+          : props.items.length - 1
+        : (current + delta + props.items.length) % props.items.length;
     props.onSelect(props.getKey(props.items[next]));
   };
 
@@ -422,7 +466,9 @@ export function ObjectSplit<T>(props: ObjectSplitProps<T>) {
       event.preventDefault();
       move(-1);
     } else if (event.key === 'Enter') {
-      const focused = (event.target as HTMLElement | null)?.closest?.('[data-row-key]');
+      const focused = (event.target as HTMLElement | null)?.closest?.(
+        '[data-row-key]'
+      );
       const key = focused?.getAttribute('data-row-key') ?? undefined;
       if (key) {
         event.preventDefault();
@@ -478,7 +524,11 @@ export function ObjectSplit<T>(props: ObjectSplitProps<T>) {
       </div>
       <Show when={selected()}>
         {(item) => (
-          <div role="complementary" aria-label="Карточка объекта" class="owner-card">
+          <div
+            role="complementary"
+            aria-label="Карточка объекта"
+            class="owner-card"
+          >
             <button
               type="button"
               class="owner-btn owner-back"
@@ -506,20 +556,25 @@ export type CommandDraft = {
   unsupportedReason?: string;
 };
 
-export type SignAssertion = (preview: OwnerPreview) => Promise<OwnerAssertion | undefined>;
+export type SignAssertion = (
+  preview: OwnerPreview
+) => Promise<OwnerAssertion | undefined>;
 
-async function webauthnSign(preview: OwnerPreview): Promise<OwnerAssertion | undefined> {
+async function webauthnSign(
+  preview: OwnerPreview
+): Promise<OwnerAssertion | undefined> {
   const credentials = navigator?.credentials;
   if (!credentials || typeof credentials.get !== 'function') return undefined;
-  const challenge = Uint8Array.from(atob(preview.challenge), (c) => c.charCodeAt(0));
-  const allowCredentials: PublicKeyCredentialDescriptor[] = preview.allow_credentials.map(
-    (id) => ({
+  const challenge = Uint8Array.from(atob(preview.challenge), (c) =>
+    c.charCodeAt(0)
+  );
+  const allowCredentials: PublicKeyCredentialDescriptor[] =
+    preview.allow_credentials.map((id) => ({
       type: 'public-key',
       id: Uint8Array.from(atob(id.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
         c.charCodeAt(0)
       ),
-    })
-  );
+    }));
   const result = (await credentials.get({
     publicKey: {
       challenge,
@@ -551,10 +606,20 @@ export function CommandRunner(props: {
 }) {
   const owner = useOwnerAdmin();
   const [phase, setPhase] = createSignal<
-    'idle' | 'previewing' | 'preview' | 'executing' | 'done' | 'failed' | 'unsupported'
+    | 'idle'
+    | 'previewing'
+    | 'preview'
+    | 'executing'
+    | 'done'
+    | 'failed'
+    | 'unsupported'
   >('idle');
-  const [preview, setPreview] = createSignal<OwnerPreview | undefined>(undefined);
-  const [receipt, setReceipt] = createSignal<OwnerReceipt | undefined>(undefined);
+  const [preview, setPreview] = createSignal<OwnerPreview | undefined>(
+    undefined
+  );
+  const [receipt, setReceipt] = createSignal<OwnerReceipt | undefined>(
+    undefined
+  );
   const [failure, setFailure] = createSignal<
     { message: string; code: string; retryable: boolean } | undefined
   >(undefined);
@@ -612,16 +677,19 @@ export function CommandRunner(props: {
     const token = owner.csrf();
     if (!token) {
       setPhase('failed');
-      setFailure({ message: 'Нет допуска владельца', code: 'forbidden', retryable: false });
+      setFailure({
+        message: 'Нет допуска владельца',
+        code: 'forbidden',
+        retryable: false,
+      });
       return;
     }
     owner
       .client()
-      .previewCommand(
-        request.context,
-        token,
-        { ...current.command, command_id: id }
-      )
+      .previewCommand(request.context, token, {
+        ...current.command,
+        command_id: id,
+      })
       .then((result) => {
         if (request.context.signal.aborted) return;
         setPreview(result);
@@ -663,13 +731,20 @@ export function CommandRunner(props: {
     const token = owner.csrf();
     if (!token) {
       setPhase('failed');
-      setFailure({ message: 'Нет допуска владельца', code: 'forbidden', retryable: false });
+      setFailure({
+        message: 'Нет допуска владельца',
+        code: 'forbidden',
+        retryable: false,
+      });
       return;
     }
     owner
       .client()
       .executeCommand(request.context, token, {
-        command: { ...current.command, command_id: commandId() ?? shown.command.command_id },
+        command: {
+          ...current.command,
+          command_id: commandId() ?? shown.command.command_id,
+        },
         preview_id: shown.preview_id,
         version: shown.version,
         assertion,
@@ -701,7 +776,9 @@ export function CommandRunner(props: {
   const draft = createMemo(() => props.draft());
 
   return (
-    <div class={`owner-command ${props.compact ? 'owner-command-compact' : ''}`}>
+    <div
+      class={`owner-command ${props.compact ? 'owner-command-compact' : ''}`}
+    >
       <Show when={phase() === 'idle'}>
         <button
           type="button"
@@ -718,14 +795,16 @@ export function CommandRunner(props: {
       </Show>
       <Show when={phase() === 'unsupported'}>
         <div role="alert" class="owner-status owner-status-error">
-          Действие не поддерживается: {draft().unsupportedReason ?? 'нет исполнителя'}.
-          Ничего не выполнено.
+          Действие не поддерживается:{' '}
+          {draft().unsupportedReason ?? 'нет исполнителя'}. Ничего не выполнено.
         </div>
       </Show>
       <Show when={phase() === 'previewing'}>
         <OwnerLoading label="Считаю предварительный эффект…" />
       </Show>
-      <Show when={(phase() === 'preview' || phase() === 'executing') && preview()}>
+      <Show
+        when={(phase() === 'preview' || phase() === 'executing') && preview()}
+      >
         {(shown) => (
           <div class="owner-preview">
             <div class="owner-preview-title">Предварительный эффект</div>
@@ -794,11 +873,12 @@ export function CommandRunner(props: {
       <Show when={phase() === 'done' && receipt()}>
         {(confirmedReceipt) => (
           <div role="status" class="owner-status owner-status-ok">
-            Применено: команда <code>{confirmedReceipt().command_id}</code>, поколение{' '}
-            {confirmedReceipt().generation}
+            Применено: команда <code>{confirmedReceipt().command_id}</code>,
+            поколение {confirmedReceipt().generation}
             <Show when={confirmedReceipt().result !== undefined}>
               {' '}
-              · результат <code>{JSON.stringify(confirmedReceipt().result)}</code>
+              · результат{' '}
+              <code>{JSON.stringify(confirmedReceipt().result)}</code>
             </Show>
           </div>
         )}
@@ -812,7 +892,11 @@ export function CommandRunner(props: {
                 Повторить безопасно (тот же идентификатор команды)
               </button>
             </Show>
-            <button type="button" class="owner-btn" onClick={resetAfterObjectSwitch}>
+            <button
+              type="button"
+              class="owner-btn"
+              onClick={resetAfterObjectSwitch}
+            >
               Начать заново
             </button>
           </div>
@@ -867,7 +951,11 @@ function TopBar(props: { onSearch: (query: string) => void }) {
       <span class="owner-freshness" aria-live="polite" title="Свежесть данных">
         {owner.freshness() ?? 'свежесть неизвестна'}
       </span>
-      <button type="button" class="owner-btn" onClick={() => owner.closeSession()}>
+      <button
+        type="button"
+        class="owner-btn"
+        onClick={() => owner.closeSession()}
+      >
         Закрыть сессию
       </button>
     </header>
@@ -897,12 +985,16 @@ export function OwnerAdminRoot() {
                 class={`owner-nav-item ${owner.section() === name ? 'owner-nav-active' : ''}`}
                 onClick={() => owner.setSection(name)}
                 onKeyDown={(event) => {
-                  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+                    return;
                   event.preventDefault();
                   const index = OWNER_SECTIONS.indexOf(name);
                   const next =
                     OWNER_SECTIONS[
-                      (index + (event.key === 'ArrowDown' ? 1 : OWNER_SECTIONS.length - 1)) %
+                      (index +
+                        (event.key === 'ArrowDown'
+                          ? 1
+                          : OWNER_SECTIONS.length - 1)) %
                         OWNER_SECTIONS.length
                     ];
                   owner.setSection(next);
@@ -947,11 +1039,35 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'allocations'}>
                 <AllocationsMatrix search={search()} />
               </Match>
-              <Match when={owner.section() === 'people' || owner.section() === 'companies'}>
-                <Directory search={search()} initialTab={owner.section() === 'companies' ? 'companies' : 'people'} />
+              <Match when={owner.section() === 'team_limits'}>
+                <TeamLimits search={search()} />
               </Match>
-              <Match when={owner.section() === 'teams' || owner.section() === 'spaces'}>
-                <Directory search={search()} initialTab="teams" spaces={owner.section() === 'spaces'} />
+              <Match when={owner.section() === 'admins'}>
+                <Admins />
+              </Match>
+              <Match
+                when={
+                  owner.section() === 'people' ||
+                  owner.section() === 'companies'
+                }
+              >
+                <Directory
+                  search={search()}
+                  initialTab={
+                    owner.section() === 'companies' ? 'companies' : 'people'
+                  }
+                />
+              </Match>
+              <Match
+                when={
+                  owner.section() === 'teams' || owner.section() === 'spaces'
+                }
+              >
+                <Directory
+                  search={search()}
+                  initialTab="teams"
+                  spaces={owner.section() === 'spaces'}
+                />
               </Match>
               <Match when={owner.section() === 'keys'}>
                 <Keys search={search()} />
@@ -997,7 +1113,9 @@ function OwnerOverview() {
       <dl class="owner-kv">
         <div>
           <dt>Допуск</dt>
-          <dd>{admission.state === 'admitted' ? 'подтверждён сервером' : '—'}</dd>
+          <dd>
+            {admission.state === 'admitted' ? 'подтверждён сервером' : '—'}
+          </dd>
         </div>
         <div>
           <dt>Учётная запись владельца</dt>
@@ -1027,12 +1145,18 @@ function OwnerOverview() {
                   <Show
                     when={pool.pool_role === 'fallback_free'}
                     fallback={
-                      <span class={overcommitBadgeClass(pool.capacity.overcommit_state)}>
+                      <span
+                        class={overcommitBadgeClass(
+                          pool.capacity.overcommit_state
+                        )}
+                      >
                         {pool.capacity.overcommit_pct}%
                       </span>
                     }
                   >
-                    <span class="owner-badge owner-badge-free">Fallback Pool</span>
+                    <span class="owner-badge owner-badge-free">
+                      Fallback Pool
+                    </span>
                   </Show>
                 </div>
                 <Show
@@ -1045,9 +1169,18 @@ function OwnerOverview() {
                   }
                 >
                   <div class="owner-note">
-                    Остаток: <code>{formatPoolAmount(pool.unit, pool.capacity.remaining)}</code> /{' '}
-                    <code>{formatPoolAmount(pool.unit, pool.capacity.effective_cap)}</code> ·
-                    роздано: <code>{formatPoolAmount(pool.unit, pool.capacity.allocated)}</code>
+                    Остаток:{' '}
+                    <code>
+                      {formatPoolAmount(pool.unit, pool.capacity.remaining)}
+                    </code>{' '}
+                    /{' '}
+                    <code>
+                      {formatPoolAmount(pool.unit, pool.capacity.effective_cap)}
+                    </code>{' '}
+                    · роздано:{' '}
+                    <code>
+                      {formatPoolAmount(pool.unit, pool.capacity.allocated)}
+                    </code>
                   </div>
                 </Show>
                 <div class="owner-row-actions">
@@ -1055,10 +1188,16 @@ function OwnerOverview() {
                     type="button"
                     class="owner-btn"
                     onClick={() =>
-                      owner.setSection(pool.pool_role === 'fallback_free' ? 'supply' : 'allocations')
+                      owner.setSection(
+                        pool.pool_role === 'fallback_free'
+                          ? 'supply'
+                          : 'allocations'
+                      )
                     }
                   >
-                    {pool.pool_role === 'fallback_free' ? 'Настроить пул →' : 'Нарезать лимиты →'}
+                    {pool.pool_role === 'fallback_free'
+                      ? 'Настроить пул →'
+                      : 'Нарезать лимиты →'}
                   </button>
                 </div>
               </div>
@@ -1087,60 +1226,66 @@ export function OwnerAdminRouteView() {
 }
 
 const OWNER_CSS = `
-.owner-admin { font-family: 'Rox Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.45; color: #1a1a1a; background: #fafafa; min-height: 100%; }
-.owner-topbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #e2e2e2; background: #fff; position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
-.owner-brand { font-weight: 700; margin-right: 8px; }
-.owner-search { flex: 1 1 160px; min-width: 120px; padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
-.owner-interval { display: flex; gap: 4px; align-items: center; color: #555; }
-.owner-interval select { font: inherit; padding: 3px 6px; }
-.owner-tz, .owner-freshness { color: #666; white-space: nowrap; }
-.owner-body { display: flex; min-height: 60vh; }
-.owner-nav { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-right: 1px solid #e2e2e2; min-width: 150px; background: #fff; }
-.owner-nav-item { text-align: left; padding: 6px 10px; border: 1px solid transparent; border-radius: 4px; background: none; font: inherit; cursor: pointer; }
-.owner-nav-item:hover { background: #f0f0f0; }
-.owner-nav-item:focus-visible, .owner-btn:focus-visible, .owner-row:focus-visible, .owner-search:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #005fcc; outline-offset: 1px; }
-.owner-nav-active { background: #e8eefc; border-color: #b9cdf5; font-weight: 700; }
-.owner-main { flex: 1; padding: 12px; min-width: 0; }
-.owner-section h2 { font-size: 15px; margin: 0 0 8px; }
-.owner-split { display: flex; gap: 12px; align-items: flex-start; }
-.owner-list { flex: 1 1 45%; min-width: 0; display: flex; flex-direction: column; gap: 4px; max-height: 70vh; overflow: auto; }
-.owner-card { flex: 1 1 55%; min-width: 0; border: 1px solid #e2e2e2; border-radius: 6px; padding: 10px; background: #fff; }
-.owner-row { border: 1px solid #e6e6e6; border-radius: 4px; padding: 6px 8px; background: #fff; cursor: pointer; }
-.owner-row:hover { background: #f4f6fb; }
-.owner-row-selected { border-color: #005fcc; background: #eef3fd; }
-.owner-kv { display: grid; gap: 4px; margin: 0 0 8px; }
+.owner-admin { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.48; color: #0f172a; background: #f8fafc; min-height: 100%; }
+.owner-admin code { font-family: 'Rox Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+.owner-topbar { display: flex; gap: 10px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e2e8f0; background: #fff; position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+.owner-brand { font-weight: 700; letter-spacing: -0.01em; color: #0f172a; margin-right: 8px; }
+.owner-search { flex: 1 1 180px; min-width: 140px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; background: #f8fafc; }
+.owner-search:focus { background: #fff; }
+.owner-interval { display: flex; gap: 6px; align-items: center; color: #475569; }
+.owner-interval select { font: inherit; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+.owner-tz, .owner-freshness { color: #64748b; white-space: nowrap; font-size: 12px; }
+.owner-body { display: flex; min-height: calc(100vh - 52px); }
+.owner-nav { display: flex; flex-direction: column; gap: 3px; padding: 12px 10px; border-right: 1px solid #e2e8f0; min-width: 196px; background: #fff; }
+.owner-nav-item { text-align: left; padding: 7px 11px; border: 1px solid transparent; border-radius: 7px; background: none; font: inherit; color: #334155; cursor: pointer; }
+.owner-nav-item:hover { background: #f1f5f9; color: #0f172a; }
+.owner-nav-item:focus-visible, .owner-btn:focus-visible, .owner-row:focus-visible, .owner-search:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.owner-nav-active { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; font-weight: 600; }
+.owner-main { flex: 1; padding: 18px 20px; min-width: 0; max-width: 1440px; }
+.owner-section h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 10px; color: #0f172a; }
+.owner-section h3 { font-size: 14px; font-weight: 600; margin: 14px 0 8px; color: #1e293b; }
+.owner-split { display: flex; gap: 14px; align-items: flex-start; }
+.owner-list { flex: 1 1 38%; min-width: 240px; display: flex; flex-direction: column; gap: 6px; max-height: 72vh; overflow: auto; }
+.owner-card { flex: 1 1 62%; min-width: 0; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+.owner-row { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 11px; background: #fff; cursor: pointer; }
+.owner-row:hover { background: #f8fafc; border-color: #cbd5e1; }
+.owner-row-selected { border-color: #2563eb; background: #eff6ff; }
+.owner-kv { display: grid; gap: 6px; margin: 0 0 10px; }
 .owner-kv > div { display: grid; grid-template-columns: 180px 1fr; gap: 8px; }
-.owner-kv dt { color: #555; }
+.owner-kv dt { color: #64748b; }
 .owner-kv dd { margin: 0; overflow-wrap: anywhere; }
-.owner-kv code { font-size: 12px; background: #f2f2f2; padding: 0 4px; border-radius: 3px; }
-.owner-status { padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; background: #fff; }
-.owner-status-error { border-color: #d66; background: #fdf1f1; }
-.owner-status-ok { border-color: #4a4; background: #f1faf1; }
-.owner-unknown { color: #888; border-bottom: 1px dotted #999; }
-.owner-note { color: #555; font-size: 12px; }
-.owner-btn { font: inherit; padding: 4px 10px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
-.owner-btn:hover:not(:disabled) { background: #eef2f8; }
+.owner-kv code { font-size: 12px; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+.owner-status { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+.owner-status-error { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+.owner-status-ok { border-color: #86efac; background: #f0fdf4; color: #166534; }
+.owner-unknown { color: #94a3b8; border-bottom: 1px dotted #94a3b8; }
+.owner-note { color: #64748b; font-size: 12px; }
+.owner-btn { font: inherit; font-weight: 500; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #1e293b; cursor: pointer; }
+.owner-btn:hover:not(:disabled) { background: #f1f5f9; }
 .owner-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.owner-btn-primary { background: #0b5bd3; border-color: #0b5bd3; color: #fff; }
-.owner-btn-primary:hover:not(:disabled) { background: #084eae; }
+.owner-btn-primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.owner-btn-primary:hover:not(:disabled) { background: #1e40af; }
 .owner-back { display: none; margin-bottom: 8px; }
-.owner-row-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.owner-preview { border: 1px solid #b9cdf5; background: #f3f6fd; border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
-.owner-preview-title { font-weight: 700; margin-bottom: 6px; }
-.owner-confirm { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; }
-.owner-command { margin-top: 10px; }
-.owner-form { display: grid; gap: 6px; margin: 8px 0; }
-.owner-form label { display: grid; gap: 2px; color: #444; }
-.owner-form input, .owner-form select, .owner-form textarea { font: inherit; padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; }
-.owner-table { border-collapse: collapse; width: 100%; font-size: 12px; }
-.owner-table th, .owner-table td { border: 1px solid #e2e2e2; padding: 4px 6px; text-align: left; vertical-align: top; }
-.owner-table th { background: #f2f4f8; }
-.owner-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.owner-row-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.owner-preview { border: 1px solid #bfdbfe; background: #eff6ff; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.owner-preview-title { font-weight: 600; margin-bottom: 6px; color: #1e3a8a; }
+.owner-confirm { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
+.owner-command { margin-top: 12px; }
+.owner-form { display: grid; gap: 10px; margin: 10px 0; }
+.owner-form label { display: grid; gap: 4px; color: #334155; font-size: 12px; font-weight: 500; }
+.owner-form input, .owner-form select, .owner-form textarea { font: inherit; font-weight: 400; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #0f172a; }
+.owner-table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; border-radius: 8px; overflow: hidden; }
+.owner-table th, .owner-table td { border: 1px solid #e2e8f0; padding: 7px 9px; text-align: left; vertical-align: top; }
+.owner-table th { background: #f8fafc; font-weight: 600; color: #334155; }
+.owner-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .owner-card-head h3 { margin: 0; font-size: 14px; }
-.owner-card-free { border-color: #0f766e; background: #f2fbfa; }
-.owner-pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 10px 0 14px; }
-.owner-form-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.owner-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.owner-card-free { border-color: #0f766e; background: #f0fdfa; }
+.owner-pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0 16px; }
+.owner-form-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.owner-app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 6px; margin-top: 8px; }
+.owner-app-chip { display: flex !important; flex-direction: row; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 7px; background: #f8fafc; cursor: pointer; font-weight: 500; color: #1e293b; }
+.owner-app-chip:hover { background: #eff6ff; border-color: #93c5fd; }
+.owner-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .owner-badge-ok { background: #dcfce7; color: #166534; }
 .owner-badge-warn { background: #fef3c7; color: #92400e; }
 .owner-badge-danger { background: #fee2e2; color: #991b1b; }
@@ -1149,13 +1294,13 @@ const OWNER_CSS = `
   .owner-split-open .owner-list { display: none; }
   .owner-split .owner-card { flex-basis: 100%; }
   .owner-split-open .owner-back { display: inline-block; }
-  .owner-nav { flex-direction: row; overflow-x: auto; min-width: 0; border-right: none; border-bottom: 1px solid #e2e2e2; }
+  .owner-nav { flex-direction: row; overflow-x: auto; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
   .owner-body { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
   .owner-admin * { transition: none !important; animation: none !important; }
 }
 @media screen and (prefers-reduced-motion: no-preference) {
-  .owner-row, .owner-btn { transition: background-color 120ms ease; }
+  .owner-row, .owner-btn, .owner-app-chip { transition: background-color 120ms ease, border-color 120ms ease; }
 }
 `;

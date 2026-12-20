@@ -7,14 +7,18 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Admins } from './Admins';
 import { AllocationsMatrix } from './AllocationsMatrix';
 import type {
   AllocationsMatrixResponse,
   OwnerAdminClient,
+  PlatformAdminsResponse,
   SupplyDashboard,
+  TeamLimitsResponse,
 } from './client';
 import { OwnerAdminProvider } from './OwnerAdmin';
 import { SupplyPools } from './SupplyPools';
+import { TeamLimits } from './TeamLimits';
 
 afterEach(() => {
   cleanup();
@@ -164,6 +168,44 @@ const MATRIX_FIXTURE: AllocationsMatrixResponse = {
   presets: [],
 };
 
+const TEAM_LIMITS_FIXTURE: TeamLimitsResponse = {
+  available_apps: ['mail', 'calendar', 'chats', 'agents', 'storage', 'kb'],
+  teams: [
+    {
+      team_id: '00000000-0000-0000-0000-000000000077',
+      name: 'Core Engineering',
+      member_count: 6,
+      limits: {
+        max_members: 15,
+        ai_budget_usd_month: 250,
+        ai_ru_limit_window: 120,
+        storage_quota_gb: 500,
+        max_active_routines: 20,
+        max_custom_agents: 8,
+        max_mailboxes: 10,
+        max_api_keys: 25,
+        enabled_apps: ['mail', 'calendar', 'chats', 'agents', 'storage', 'kb'],
+        fallback_to_free_pool: true,
+      },
+    },
+  ],
+};
+
+const ADMINS_FIXTURE: PlatformAdminsResponse = {
+  bootstrap_email: 'hi@rox.one',
+  active_owner_count: 1,
+  admins: [
+    {
+      admin_id: '00000000-0000-0000-0000-000000000001',
+      email: 'hi@rox.one',
+      role: 'owner',
+      active: true,
+      note: 'bootstrap owner',
+      granted_at: '2026-12-21T00:00:00Z',
+    },
+  ],
+};
+
 function mockClient(
   overrides: Partial<OwnerAdminClient> = {}
 ): OwnerAdminClient {
@@ -175,6 +217,8 @@ function mockClient(
     readDomain: async (_ctx, _csrf, domain) => {
       if (domain === 'supply') return SUPPLY_FIXTURE;
       if (domain === 'allocations') return MATRIX_FIXTURE;
+      if (domain === 'team_limits') return TEAM_LIMITS_FIXTURE;
+      if (domain === 'admins') return ADMINS_FIXTURE;
       return { items: [], next_offset: null };
     },
     fetchAudit: async () => ({ events: [], next_before: null }),
@@ -256,6 +300,71 @@ describe('AllocationsMatrix', () => {
       expect(screen.getByText(/Выдать буст \+10 RU/)).toBeTruthy();
     });
     fireEvent.click(screen.getByText(/Выдать буст \+10 RU/));
+    await waitFor(() => {
+      expect(previewSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe('TeamLimits', () => {
+  it('renders federated team caps and app toggles and queues save preview', async () => {
+    const previewSpy = vi.fn(mockClient().previewCommand);
+    const client = mockClient({ previewCommand: previewSpy });
+
+    render(() => (
+      <OwnerAdminProvider client={client} initialSection="team_limits">
+        <TeamLimits search="" />
+      </OwnerAdminProvider>
+    ));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', {
+          name: 'Лимиты команд (федеративные пространства)',
+        })
+      ).toBeTruthy();
+      expect(screen.getAllByText('Core Engineering').length).toBeGreaterThan(0);
+      expect(screen.getByText('База знаний')).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByText('Сохранить лимиты для команды «Core Engineering»')
+    );
+    await waitFor(() => {
+      expect(previewSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe('Admins', () => {
+  it('shows hi@rox.one bootstrap owner and queues grant admin preview for a new email', async () => {
+    const previewSpy = vi.fn(mockClient().previewCommand);
+    const client = mockClient({ previewCommand: previewSpy });
+
+    render(() => (
+      <OwnerAdminProvider client={client} initialSection="admins">
+        <Admins />
+      </OwnerAdminProvider>
+    ));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Доступ в админку' })
+      ).toBeTruthy();
+      expect(screen.getByText('bootstrap owner')).toBeTruthy();
+    });
+
+    const input = screen.getByLabelText('Email нового администратора');
+    fireEvent.input(input, { target: { value: 'ops@rox.one' } });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Выдать доступ в админку: ops@rox.one (admin)')
+      ).toBeTruthy();
+    });
+    fireEvent.click(
+      screen.getByText('Выдать доступ в админку: ops@rox.one (admin)')
+    );
     await waitFor(() => {
       expect(previewSpy).toHaveBeenCalledTimes(1);
     });
