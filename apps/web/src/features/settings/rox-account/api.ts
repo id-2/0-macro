@@ -1,6 +1,7 @@
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { platformFetch } from '@core/util/platformFetch';
 import type {
+  AccountQuotasSnapshot,
   AccountScopeKind,
   ContactItem,
   ContactRelationship,
@@ -28,6 +29,9 @@ export type ScopeRequestContext = {
 
 export type RoxAccountClient = {
   fetchOverview: (ctx: ScopeRequestContext) => Promise<OverviewSnapshot>;
+  fetchAccountQuotas?: (
+    ctx: ScopeRequestContext
+  ) => Promise<AccountQuotasSnapshot>;
   retryProvisioning: (ctx: ScopeRequestContext) => Promise<OverviewSnapshot>;
   fetchProfilePrivacy: (
     ctx: ScopeRequestContext
@@ -706,6 +710,26 @@ export function createHttpRoxAccountClient(): RoxAccountClient {
         method: 'GET',
         signal: ctx.signal,
       }),
+    fetchAccountQuotas: async (ctx) => {
+      try {
+        return await fetchJson<AccountQuotasSnapshot>(
+          authUrl('/account/quotas'),
+          {
+            method: 'GET',
+            signal: ctx.signal,
+          }
+        );
+      } catch (err) {
+        if (ctx.signal.aborted) throw err;
+        return {
+          aiPaused: false,
+          freeFallbackEnabled: false,
+          freeFallbackModels: [],
+          anyFallbackActive: false,
+          pools: [],
+        };
+      }
+    },
     retryProvisioning: (ctx) =>
       fetchJson<OverviewSnapshot>(authUrl('/account/provisioning/retry'), {
         method: 'POST',
