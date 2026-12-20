@@ -1,4 +1,5 @@
 import { TaskBoard } from '@app/features/tasks-view/components/task-board';
+import { t } from '@app/lib/i18n';
 import type {
   TaskBoardColumn,
   TaskBoardMove,
@@ -211,10 +212,10 @@ export function ReviewsBoard(props: {
                 {stageDescription(column().id)}
               </TaskBoard.DropOverlay>
               <TaskBoard.Cards
-                itemsLabel="pull requests"
+                itemsLabel={t('reviewsView.itemsLabel')}
                 empty={
                   <p class="px-2 py-6 text-center text-xs text-ink-extra-muted">
-                    No pull requests
+                    {t('reviewsView.noPullRequests')}
                   </p>
                 }
               >

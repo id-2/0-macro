@@ -94,7 +94,25 @@ import tutorials from './ru/tutorials';
 import video from './ru/video';
 import viewMenus from './ru/view-menus';
 
+import reviewsView from './ru/reviews-view';
+import changesView from './ru/changes-view';
+import externalChat from './ru/external-chat';
+import channelsUi from './ru/channels-ui';
+import connectorImport from './ru/connector-import';
+import routineCatalog from './ru/routine-catalog';
+import routinesUi from './ru/routines-ui';
+import channelUi from './ru/channel-ui';
+import agentUi from './ru/agent-ui';
 export default {
+  agentUi,
+  channelUi,
+  routinesUi,
+  routineCatalog,
+  connectorImport,
+  channelsUi,
+  externalChat,
+  changesView,
+  reviewsView,
   accountManager,
   activity,
   agentAssignee,
