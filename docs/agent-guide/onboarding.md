@@ -39,7 +39,7 @@ created keeps the workspace copy. Onboarding reads the team list from the
 server when it opens, in a query of its own keyed by that entry, the account
 and the sign-in (one read, shared with the team step), and the step waits for
 it, so a list cached before the join, or another account's, never shows. If
-that read fails, or the device is offline, the step says **Welcome to Macro**
+that read fails, or the device is offline, the step says **Welcome to Rox**
 with the teammate subtitle, promising neither a team nor a workspace; back
 online, it reads again and corrects itself. A team created or joined on the
 team step joins that list once it succeeds. Signed-out `/app/signup` has no
