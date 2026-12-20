@@ -243,16 +243,16 @@ snapshots:
   : labels:
     - source: 'other => Access::Internal { reason: "everything else" },'
       style: primary
-      start: 244
-      end: 300
+      start: 242
+      end: 298
     - source: access
       style: secondary
-      start: 91
-      end: 97
+      start: 89
+      end: 95
     - source: rox_event_broker::access::EventAccess
       style: secondary
       start: 5
-      end: 44
+      end: 42
     - source: |-
         impl rox_event_broker::access::EventAccess for E {
             type PublicPayload = Self;
@@ -265,7 +265,7 @@ snapshots:
         }
       style: secondary
       start: 0
-      end: 319
+      end: 317
     - source: |-
         fn access(&self) -> Result<Access<'_, Self>, AccessError> {
                 Ok(match self {
@@ -274,9 +274,9 @@ snapshots:
                 })
             }
       style: secondary
-      start: 88
-      end: 317
+      start: 86
+      end: 315
     - source: other
       style: secondary
-      start: 244
-      end: 249
+      start: 242
+      end: 247
