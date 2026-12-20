@@ -103,7 +103,7 @@ export function OnboardingToastStack() {
               <button
                 type="button"
                 onClick={() => dismissOnboardingToast(item.id)}
-                class="absolute inset-x-0 bottom-0 flex w-full items-center gap-3 rounded-2xl border border-ink/10 bg-white/88 px-3.5 py-3 text-left shadow-[0_14px_32px_-16px_rgba(35,43,53,0.24)] backdrop-blur-md transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                class="absolute inset-x-0 bottom-0 flex w-full items-center gap-3 rounded-2xl border border-ink/10 bg-surface/88 px-3.5 py-3 text-left shadow-[0_14px_32px_-16px_rgba(35,43,53,0.24)] backdrop-blur-md transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                   'z-index': String(100 - i()),
                   transform: `translate3d(0, ${y()}px, 0) scale(${scale()})`,

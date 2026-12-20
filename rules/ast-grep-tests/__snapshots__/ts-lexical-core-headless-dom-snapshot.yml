@@ -1,7 +1,12 @@
 id: ts-lexical-core-headless-dom
 snapshots:
-  "class ImageNode extends DecoratorNode {\n  static importDOM() {\n    return { img: () => ({ conversion: (node) => (node instanceof HTMLImageElement ? convert(node) : null), priority: 0 }) };\n  }\n}\n":
-    labels:
+  ? |
+    class ImageNode extends DecoratorNode {
+      static importDOM() {
+        return { img: () => ({ conversion: (node) => (node instanceof HTMLImageElement ? convert(node) : null), priority: 0 }) };
+      }
+    }
+  : labels:
     - source: node instanceof HTMLImageElement
       style: primary
       start: 113
@@ -17,8 +22,15 @@ snapshots:
       style: secondary
       start: 42
       end: 192
-  "class QuoteNode extends ElementNode {\n  createDOM(config) {\n    const element = document.createElement('blockquote');\n    if (element.firstChild instanceof Text) return element;\n    return element;\n  }\n}\n":
-    labels:
+  ? |
+    class QuoteNode extends ElementNode {
+      createDOM(config) {
+        const element = document.createElement('blockquote');
+        if (element.firstChild instanceof Text) return element;
+        return element;
+      }
+    }
+  : labels:
     - source: element.firstChild instanceof Text
       style: primary
       start: 126
@@ -36,8 +48,17 @@ snapshots:
       style: secondary
       start: 40
       end: 201
-  "class TaskListNode extends ListNode {\n  exportDOM(editor) {\n    const output = super.exportDOM(editor);\n    if (output.element instanceof HTMLElement) {\n      output.element.querySelector('.bar')?.remove();\n    }\n    return output;\n  }\n}\n":
-    labels:
+  ? |
+    class TaskListNode extends ListNode {
+      exportDOM(editor) {
+        const output = super.exportDOM(editor);
+        if (output.element instanceof HTMLElement) {
+          output.element.querySelector('.bar')?.remove();
+        }
+        return output;
+      }
+    }
+  : labels:
     - source: output.element instanceof HTMLElement
       style: primary
       start: 112
