@@ -3560,7 +3560,6 @@ export * from './sessionLoadSkillCommandRevisionId';
 export * from './sessionLoadSkillCommandSkillId';
 export * from './sessionLoadSkillCommandSlug';
 export * from './sessionOpenedMetadata';
-export * from './sessionOpenedMetadataModel';
 export * from './sessionRenamedMetadata';
 export * from './sessionSettledMetadata';
 export * from './sessionSettledMetadataLastTurn';

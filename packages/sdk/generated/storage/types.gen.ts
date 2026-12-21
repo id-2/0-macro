@@ -26742,10 +26742,10 @@ export type SessionOpenedMetadata = {
      */
     identity: SessionIdentity;
     /**
-     * Model slug the session runs with. Absent for a personal bot, whose
-     * model Rox chooses.
+     * Model slug the session runs with. Empty for a personal bot, whose model
+     * Rox chooses.
      */
-    model?: string | null;
+    model: string;
 };
 
 /**

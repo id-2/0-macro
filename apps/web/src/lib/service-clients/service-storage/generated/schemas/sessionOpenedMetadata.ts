@@ -5,7 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SessionIdentity } from './sessionIdentity';
-import type { SessionOpenedMetadataModel } from './sessionOpenedMetadataModel';
 
 /**
  * A session was created.
@@ -15,7 +14,7 @@ export interface SessionOpenedMetadata {
   harness: string;
   /** The session. */
   identity: SessionIdentity;
-  /** Model slug the session runs with. Absent for a personal bot, whose
-model Rox chooses. */
-  model?: SessionOpenedMetadataModel;
+  /** Model slug the session runs with. Empty for a personal bot, whose model
+Rox chooses. */
+  model: string;
 }
