@@ -15,6 +15,7 @@ import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
 import bookingPage from './en/booking-page';
+import botProposals from './en/bot-proposals';
 import calendar from './en/calendar';
 import calendarPrompt from './en/calendar-prompt';
 import calls from './en/calls';
@@ -105,6 +106,7 @@ import mailImport from './en/mail-import';
 import markdownEditor from './en/markdown-editor';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
+import myBots from './en/my-bots';
 import nav from './en/nav';
 import notificationsInbox from './en/notifications-inbox';
 import passwords from './en/passwords';
@@ -164,6 +166,7 @@ export default {
   aiUsage,
   appearance,
   bookingPage,
+  botProposals,
   calendar,
   calendarPrompt,
   calls,
@@ -254,6 +257,7 @@ export default {
   markdownEditor,
   messageActions,
   mobile,
+  myBots,
   nav,
   notificationsInbox,
   passwords,
