@@ -735,6 +735,7 @@ impl Modify for StableTags {
         kb_inbound::axum_router::update_smart_group_handler,
         kb_inbound::axum_router::delete_smart_group_handler,
         kb_inbound::axum_router::run_smart_group_handler,
+        kb_inbound::capture_router::capture_source_handler,
         // channel labels
         channel_labels_inbound::axum_router::list_channel_labels_handler,
         channel_labels_inbound::axum_router::preview_smart_tag_handler,
@@ -1716,6 +1717,9 @@ impl Modify for StableTags {
             kb_core::models::CreateKbSmartGroupCommand,
             kb_core::models::UpdateKbSmartGroupCommand,
             kb_inbound::axum_router::RunSmartGroupRequest,
+            kb_core::capture::KbExternalSourceKind,
+            kb_core::capture::CaptureKbSourceCommand,
+            kb_core::capture::CaptureKbSourceResult,
             kb_inbound::axum_router::KbTagsResponse,
         ),
     ),

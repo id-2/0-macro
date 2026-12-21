@@ -4,6 +4,7 @@ import { TOKENS } from '@core/hotkey/tokens';
 import ArrowBendDoubleUpLeft from '@icon/system/regular/arrow-bend-double-up-left.svg';
 import ArrowBendUpLeft from '@icon/system/regular/arrow-bend-up-left.svg';
 import ArrowBendUpRight from '@icon/system/regular/arrow-bend-up-right.svg';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import { Button } from '@ui';
 import { Show } from 'solid-js';
 
@@ -14,14 +15,17 @@ export function MessageActions(props: {
   message: EmailMessage;
   showActions: boolean;
   onReply?: (action: EmailMessageAction) => void;
+  onSaveToKb?: () => void;
   hiddenActions?: EmailMessageAction[];
 }) {
-  const canShowActions = () =>
-    props.showActions &&
+  const hasReplyActions = () =>
     !!props.onReply &&
     !EMAIL_MESSAGE_ACTIONS.every((action) =>
       props.hiddenActions?.includes(action)
     );
+  const hasSaveToKb = () => !props.message.is_draft && !!props.onSaveToKb;
+  const canShowActions = () =>
+    props.showActions && (hasReplyActions() || hasSaveToKb());
   const onChangeReplyType = (action: EmailMessageAction) => () =>
     props.onReply?.(action);
 
@@ -33,7 +37,7 @@ export function MessageActions(props: {
         'opacity-100': canShowActions(),
       }}
     >
-      <Show when={!props.hiddenActions?.includes('reply')}>
+      <Show when={props.onReply && !props.hiddenActions?.includes('reply')}>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -48,7 +52,7 @@ export function MessageActions(props: {
           <ArrowBendUpLeft class="size-3.5" />
         </Button>
       </Show>
-      <Show when={!props.hiddenActions?.includes('reply-all')}>
+      <Show when={props.onReply && !props.hiddenActions?.includes('reply-all')}>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -63,7 +67,7 @@ export function MessageActions(props: {
           <ArrowBendDoubleUpLeft class="size-3.5" />
         </Button>
       </Show>
-      <Show when={!props.hiddenActions?.includes('forward')}>
+      <Show when={props.onReply && !props.hiddenActions?.includes('forward')}>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -76,6 +80,23 @@ export function MessageActions(props: {
           }}
         >
           <ArrowBendUpRight class="size-3.5" />
+        </Button>
+      </Show>
+      <Show when={hasSaveToKb()}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="size-6 p-0"
+          aria-label={t('entityActions.saveToKb')}
+          onClick={(event) => {
+            event.stopPropagation();
+            props.onSaveToKb?.();
+          }}
+          tooltip={{
+            content: t('entityActions.saveToKb'),
+          }}
+        >
+          <BookOpenIcon class="size-3.5" />
         </Button>
       </Show>
     </div>

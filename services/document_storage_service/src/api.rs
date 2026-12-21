@@ -385,7 +385,9 @@ fn api_router(state: ApiContext) -> Router {
         )
         .nest(
             "/kb/v1",
-            kb_inbound::axum_router::kb_router(state.kb_state.clone()),
+            kb_inbound::axum_router::kb_router(state.kb_state.clone()).merge(
+                kb_inbound::capture_router::kb_capture_router(state.kb_capture_state.clone()),
+            ),
         )
         .nest(
             "/skills/v1",

@@ -804,6 +804,13 @@ pub(crate) type DssSkillsRegistryService = SkillsRegistryServiceImpl<PgSkillsReg
 pub(crate) type DssSkillsRegistryState =
     SkillsRegistryRouterState<DssSkillsRegistryService, AuthorizationService>;
 
+/// Type alias for the Knowledge Base external source capture router state.
+pub(crate) type DssKbCaptureState = kb_inbound::capture_router::KbCaptureRouterState<
+    DssKbService,
+    kb_outbound::http_source_fetcher::HttpKbSourceFetcher,
+    AuthorizationService,
+>;
+
 /// Type alias for the account manager service.
 pub(crate) type AccountManagerServiceType = AccountManagerServiceImpl<
     PgAccountManagerRepo,
@@ -1162,6 +1169,7 @@ pub(crate) struct ApiContext {
     pub favorites_state: DssFavoritesState,
     pub kb_state: DssKbState,
     pub skills_registry_state: DssSkillsRegistryState,
+    pub kb_capture_state: DssKbCaptureState,
     pub favorites_service: Arc<FavoritesServiceType>,
     pub favorites_mutation_service: Arc<FavoritesMutationServiceType>,
     pub channel_labels_state: DssChannelLabelsState,
