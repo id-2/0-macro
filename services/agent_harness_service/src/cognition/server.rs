@@ -980,6 +980,7 @@ pub async fn build(
             entity_access_service.clone(),
         ),
         kb_tool_context: agent_tools::build_kb_tool_context(db.clone()),
+        skills_registry_tool_context: agent_tools::build_skills_registry_tool_context(db.clone()),
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: agent_tools::build_team_tool_context(db.clone()),

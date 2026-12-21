@@ -1833,6 +1833,24 @@ pub fn build_kb_tool_context(pool: sqlx::PgPool) -> ToolKbToolContext {
     )))
 }
 
+/// Type alias for the standalone Skills registry service used by AI tools.
+pub type ToolSkillsRegistryService = skills_registry_core::service::SkillsRegistryServiceImpl<
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
+>;
+
+/// Type alias for the standalone Skills registry tool context.
+pub type ToolSkillsRegistryToolContext =
+    skills_registry_inbound::toolset::SkillsRegistryToolContext<ToolSkillsRegistryService>;
+
+/// Build the standalone Skills registry tool context.
+pub fn build_skills_registry_tool_context(pool: sqlx::PgPool) -> ToolSkillsRegistryToolContext {
+    skills_registry_inbound::toolset::SkillsRegistryToolContext::new(Arc::new(
+        skills_registry_core::service::SkillsRegistryServiceImpl::new(
+            skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo::new(pool),
+        ),
+    ))
+}
+
 /// Build the favorites service shared by the favorites tools and soup.
 pub fn build_favorites_service(pool: sqlx::PgPool) -> Arc<ToolFavoritesService> {
     Arc::new(favorites_core::service::FavoritesServiceImpl::new(
@@ -2548,6 +2566,9 @@ pub struct ToolServiceContext {
     pub favorites_tool_context: ToolFavoritesToolContext,
     /// Knowledge Base search, get, capture, tag, and Smart Group execution.
     pub kb_tool_context: ToolKbToolContext,
+    /// Standalone Skills registry (`skills_list`, `skills_read`, `skills_load`, `skills_unload`).
+    #[from_ref(skip)]
+    pub skills_registry_tool_context: ToolSkillsRegistryToolContext,
     /// The Discussion of any item: the same message service the document
     /// tools comment through.
     pub message_tool_context: ToolMessageToolContext,
@@ -2649,6 +2670,15 @@ impl FromRef<ToolServiceContext> for ToolCodingAgentToolContext {
             .coding_agent_tool_context
             .clone()
             .with_acting_session(context.usage_context.agent_session_id)
+    }
+}
+
+impl FromRef<ToolServiceContext> for ToolSkillsRegistryToolContext {
+    fn from_ref(context: &ToolServiceContext) -> Self {
+        context
+            .skills_registry_tool_context
+            .clone()
+            .with_session_id(context.usage_context.agent_session_id)
     }
 }
 

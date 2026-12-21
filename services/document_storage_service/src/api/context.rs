@@ -94,6 +94,11 @@ use {
     kb_outbound::pg_kb_repo::PgKbRepo,
 };
 use {
+    skills_registry_core::service::SkillsRegistryServiceImpl,
+    skills_registry_inbound::axum_router::SkillsRegistryRouterState,
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
+};
+use {
     rox_event_broker_core::RoxEventBrokerService,
     rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
@@ -792,6 +797,13 @@ pub(crate) type DssKbService = KbServiceImpl<PgKbRepo>;
 /// Type alias for the Knowledge Base router state.
 pub(crate) type DssKbState = KbRouterState<DssKbService, AuthorizationService>;
 
+/// Type alias for the standalone Skills registry service.
+pub(crate) type DssSkillsRegistryService = SkillsRegistryServiceImpl<PgSkillsRegistryRepo>;
+
+/// Type alias for the standalone Skills registry router state.
+pub(crate) type DssSkillsRegistryState =
+    SkillsRegistryRouterState<DssSkillsRegistryService, AuthorizationService>;
+
 /// Type alias for the account manager service.
 pub(crate) type AccountManagerServiceType = AccountManagerServiceImpl<
     PgAccountManagerRepo,
@@ -1149,6 +1161,7 @@ pub(crate) struct ApiContext {
     pub graphql_entity_mutation_service: Arc<DssEntityMutationService>,
     pub favorites_state: DssFavoritesState,
     pub kb_state: DssKbState,
+    pub skills_registry_state: DssSkillsRegistryState,
     pub favorites_service: Arc<FavoritesServiceType>,
     pub favorites_mutation_service: Arc<FavoritesMutationServiceType>,
     pub channel_labels_state: DssChannelLabelsState,

@@ -170,6 +170,11 @@ use {
     kb_outbound::pg_kb_repo::PgKbRepo,
 };
 use {
+    skills_registry_core::service::SkillsRegistryServiceImpl,
+    skills_registry_inbound::axum_router::SkillsRegistryRouterState,
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
+};
+use {
     notification_core::service::NotificationReaderService,
     notification_core::service::PlatformArnConfig,
     notification_core::service::SqsNotificationIngress,
@@ -3282,6 +3287,12 @@ async fn run_server() -> anyhow::Result<()> {
         ),
         kb_state: KbRouterState::new(
             Arc::new(KbServiceImpl::new(PgKbRepo::new(db.clone()))),
+            authorization_state.clone(),
+        ),
+        skills_registry_state: SkillsRegistryRouterState::new(
+            Arc::new(SkillsRegistryServiceImpl::new(PgSkillsRegistryRepo::new(
+                db.clone(),
+            ))),
             authorization_state.clone(),
         ),
         favorites_service,

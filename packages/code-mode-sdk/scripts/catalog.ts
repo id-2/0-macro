@@ -51,6 +51,7 @@ export const entityDirectories: readonly string[] = [
   'properties',
   'referrals',
   'saved-views',
+  'skills',
   'spreadsheets',
   'tasks',
   'teams',

@@ -437,6 +437,17 @@ const EXTENSIONS_LINK: SidebarItem = {
   hotkeyToken: TOKENS.sidebar.goTo.extensions,
 };
 
+const SKILLS_LINK: SidebarItem = {
+  id: 'skills',
+  get label() {
+    return t('nav.skills');
+  },
+  href: '/skills',
+  icon: getIconConfig('skill').icon,
+  hotkey: 'k',
+  hotkeyToken: TOKENS.sidebar.goTo.skills,
+};
+
 /**
  * Assemble the ordered sidebar link list: the static links and Notifications
  * plus the flag-gated Recent, Activity, Calls, Reviews, and External entries
@@ -490,8 +501,8 @@ export const buildSidebarLinks = (
 
   if (showExternal) links = [...links, EXTERNAL_LINK];
 
-  // Extensions has no gate: it closes the list for everyone.
-  links = [...links, EXTENSIONS_LINK];
+  // Extensions and Skills have no gate: they close the list for everyone.
+  links = [...links, EXTENSIONS_LINK, SKILLS_LINK];
 
   return links;
 };
