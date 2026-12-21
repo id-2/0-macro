@@ -164,29 +164,31 @@ export function buildSurfacesReportForAgent(
 
 export function PluginGuide() {
   const [section, setSection] = createSignal<GuideSectionTab>('contributions');
-  const [copied, setCopied] = createSignal(false);
+  const [copyStatus, setCopyStatus] = createSignal<
+    'copying' | 'copied' | 'failed'
+  >();
   const effectiveQuery = useExtensionEffectiveSetQuery();
 
   const report = () => buildSurfacesReportForAgent(effectiveQuery.data);
   const holderEntries = () => Object.entries(report().slotHolders);
 
-  const copyForAgent = () => {
-    const serialized = JSON.stringify(report(), null, 2);
-    if (
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard &&
-      typeof navigator.clipboard.writeText === 'function'
-    ) {
-      fireAndForget(
-        (async () => {
-          await navigator.clipboard.writeText(serialized);
-          setCopied(true);
-        })(),
-        'extensions-guide-copy'
-      );
-    } else {
-      setCopied(true);
+  const copyForAgent = async () => {
+    if (copyStatus() === 'copying') return;
+
+    const clipboard = navigator.clipboard;
+    if (typeof clipboard?.writeText !== 'function') {
+      setCopyStatus('failed');
+      return;
     }
+
+    setCopyStatus('copying');
+    try {
+      await clipboard.writeText(JSON.stringify(report(), null, 2));
+    } catch {
+      setCopyStatus('failed');
+      return;
+    }
+    setCopyStatus('copied');
   };
 
   return (
@@ -201,17 +203,37 @@ export function PluginGuide() {
           </h2>
           <p class="text-sm text-ink-muted">{t('extensions.guideSubtitle')}</p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          data-testid="copy-surfaces-for-agent"
-          onClick={copyForAgent}
-        >
-          {copied()
-            ? t('extensions.guideCopiedForAgent')
-            : t('extensions.guideCopyForAgent')}
-        </Button>
+        <div class="flex flex-col items-start gap-1 sm:items-end sm:text-right">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            data-testid="copy-surfaces-for-agent"
+            aria-busy={copyStatus() === 'copying'}
+            onClick={() =>
+              fireAndForget(copyForAgent(), 'extensions-guide-copy')
+            }
+          >
+            {t('extensions.guideCopyForAgent')}
+          </Button>
+          <p
+            role="status"
+            class="text-sm"
+            classList={{
+              'text-failure': copyStatus() === 'failed',
+              'text-ink-muted': copyStatus() !== 'failed',
+            }}
+          >
+            <Switch>
+              <Match when={copyStatus() === 'copied'}>
+                {t('extensions.guideCopiedForAgent')}
+              </Match>
+              <Match when={copyStatus() === 'failed'}>
+                {t('extensions.guideCopyFailed')}
+              </Match>
+            </Switch>
+          </p>
+        </div>
       </div>
 
       <Tabs

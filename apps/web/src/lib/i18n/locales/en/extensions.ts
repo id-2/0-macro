@@ -12,6 +12,7 @@ export default {
     'Single reference of manifest contribution kinds, closed UI slots, capabilities, declarative transforms, events, and safe mode.',
   guideCopyForAgent: 'Copy for agent',
   guideCopiedForAgent: 'Copied for agent',
+  guideCopyFailed: 'Could not copy the report. Try again.',
   guideTabsLabel: 'Plugin Guide sections',
   guideTabContributions: 'Contributions',
   guideTabSlots: 'UI Slots',
