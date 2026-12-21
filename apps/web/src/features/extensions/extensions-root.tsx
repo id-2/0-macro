@@ -1,3 +1,5 @@
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { enableExtensionSurfacesV2 } from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { Show } from 'solid-js';
 import { useExtensions } from './context/extensions-context';
@@ -17,10 +19,12 @@ export function ExtensionsRoot(props: {
   location: ExtensionsLocation;
   host: ExtensionsHost;
 }) {
+  const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
   const screen = createExtensionsScreen(
     useExtensions(),
     props.location,
-    props.host
+    props.host,
+    () => surfacesFlag().enabled
   );
   return (
     <Show
