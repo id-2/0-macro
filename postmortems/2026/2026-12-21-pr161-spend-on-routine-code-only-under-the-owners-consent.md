@@ -18,7 +18,7 @@ paths:
   - "crates/ai/routines/scheduled_action/core/src/code_check.rs"
   - "crates/ai/code_mode/code_execution/outbound/src/deno/check.rs"
   - "packages/code-mode-sdk/scripts/paid.ts"
-severity: high
+severity: user-facing
 source: written
 ---
 
@@ -34,7 +34,7 @@ ever being asked, when the paid call was not written the way the gate expected.
 ## Root cause
 
 The gate decided which steps are paid by searching their text for names such as
-`macro.ai`. A renamed variable, a method taken off its object or an entity
+the AI namespace. A renamed variable, a method taken off its object or an entity
 method that calls AI inside got past it. The gate was also the only check:
 billing admission, which sees every paid call, did not know the caller was a
 routine.
