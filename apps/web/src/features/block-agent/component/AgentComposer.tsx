@@ -64,7 +64,7 @@ import {
 } from '../ui';
 import { OwnerOnlyNotice } from './OwnerOnlyNotice';
 import { PermissionRequest } from './PermissionRequest';
-import { promptActionOf } from './prompt-action';
+import { draftAfterFailedSend, promptActionOf } from './prompt-action';
 import { ToolApprovalRequest } from './ToolApprovalRequest';
 
 export function AgentComposer(props: {
@@ -107,17 +107,20 @@ export function AgentComposer(props: {
   const readOnly = () => viewOnly() || ownerOnly();
 
   // The fold speculates the action the moment it is issued, so success is
-  // observed there; only a refusal needs saying here.
+  // observed there; only a refusal needs saying here. Resolves true when the
+  // action was refused, so the caller can hand back what it carried.
   const act = async (action: AgentAction, failure: string) => {
-    if (action.type === 'stop' ? viewOnly() : readOnly()) return;
+    if (action.type === 'stop' ? viewOnly() : readOnly()) return false;
     try {
       const result = await issue(action);
       // A stopped agent says why in the transcript instead.
-      if (result?.isErr() && !result.error.some(isNoRuntimeAccessError))
-        toast.failure(failure);
+      if (!result?.isErr() || result.error.some(isNoRuntimeAccessError))
+        return false;
     } catch {
-      toast.failure(failure);
+      // Refused below, like an error result.
     }
+    toast.failure(failure);
+    return true;
   };
 
   const stop = () =>
@@ -274,13 +277,14 @@ export function AgentComposer(props: {
   };
   // Attachments ride the prompt action itself, so they take the same path as
   // the text: issued once, speculated by the fold, and queued server-side
-  // behind a running turn with the files still on them.
+  // behind a running turn with the files still on them. Resolves false when
+  // the message was not sent; its text and files are back in the composer.
   const send = async (
     markdown: string,
     attachments: InputAttachmentData[],
     turnOptions?: PromptTurnOptions
-  ) => {
-    if (readOnly() || configuring()) return;
+  ): Promise<boolean> => {
+    if (readOnly() || configuring()) return false;
     const meta = metadata();
     const tiers = speedOption();
     const tier = speed();
@@ -297,14 +301,14 @@ export function AgentComposer(props: {
       } catch {
         persistedDraft.setDraft(markdown);
         toast.failure('The speed setting could not be applied. Please retry.');
-        return;
+        return false;
       } finally {
         setConfiguring(false);
       }
     }
     if (readOnly()) {
       persistedDraft.setDraft(markdown);
-      return;
+      return false;
     }
     // Queued review notes ride this send: taking them here marks them sent
     // before the prompt is issued, so a second Enter cannot post them again
@@ -313,14 +317,24 @@ export function AgentComposer(props: {
     const prompt = [markdown, notes]
       .filter((part) => part.length > 0)
       .join('\n\n');
-    fireAndForget(
-      act(
-        promptActionOf(prompt, attachments, turnOptions),
-        'The message could not be sent'
-      ),
-      'agent-composer'
+    // The box empties at once; only a refusal brings the prompt (notes
+    // included, they were consumed) and its files back, after anything
+    // typed meanwhile.
+    const refused = act(
+      promptActionOf(prompt, attachments, turnOptions),
+      'The message could not be sent'
     );
     attachmentTracker.clearAttachments();
+    if (!(await refused)) return true;
+    persistedDraft.setDraft(
+      draftAfterFailedSend(persistedDraft.draft(), prompt)
+    );
+    const present = new Set(
+      attachmentTracker.attachments().map((attachment) => attachment.id)
+    );
+    for (const attachment of attachments)
+      if (!present.has(attachment.id)) attachmentTracker.addAttachment(attachment);
+    return false;
   };
 
   // Focus plumbing between the input and the queue list above it: Up at the
@@ -441,12 +455,7 @@ export function AgentComposer(props: {
           // into, but not sent from, until the id lands.
           disabled={loadFailed() || pending() || readOnly() || configuring()}
           commands={() => metadata()?.availableCommands ?? []}
-          onSend={(markdown, attachments, turnOptions) =>
-            fireAndForget(
-              send(markdown, attachments, turnOptions),
-              'agent-composer'
-            )
-          }
+          onSend={send}
           turnOptionsSessionId={
             isMacroHarness(session()?.harness) &&
             session()?.ownerId === userId() &&

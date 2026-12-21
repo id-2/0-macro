@@ -71,7 +71,7 @@ export function ChatComposer(props: {
     prompt: string,
     attachments: InputAttachmentData[],
     options?: PromptTurnOptions
-  ) => void;
+  ) => void | Promise<boolean>;
   /** A person or agent picked from the @ menu, by principal id. */
   onMentionUser?: (userId: string) => void;
   session?: AgentInputProps;
@@ -316,7 +316,15 @@ export function ChatComposer(props: {
     editor.controls.clear();
     if (props.session?.turnOptionsSessionId && highEffort()) {
       setHighEffort(false);
-      props.onSend(prompt, attached, { reasoningEffort: 'high' });
+      const sent = props.onSend(prompt, attached, { reasoningEffort: 'high' });
+      // A send that failed gets the one-shot option back with its text.
+      if (sent)
+        fireAndForget(
+          sent.then((ok) => {
+            if (!ok) setHighEffort(true);
+          }),
+          'chat-composer'
+        );
     } else {
       props.onSend(prompt, attached);
     }

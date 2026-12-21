@@ -94,13 +94,14 @@ export interface AgentInputProps {
   /**
    * Receives the composed markdown, including any `<m-document-mention>`
    * tags, and the attachments as they stood when Send was pressed. Either
-   * may be empty, never both.
+   * may be empty, never both. May resolve false when the message was not
+   * sent, so one-shot turn options are offered again.
    */
   onSend: (
     markdown: string,
     attachments: InputAttachmentData[],
     options?: PromptTurnOptions
-  ) => void;
+  ) => void | Promise<boolean>;
   /** An active built-in session whose current model supports the override. */
   turnOptionsSessionId?: string;
   onStop?: () => void;

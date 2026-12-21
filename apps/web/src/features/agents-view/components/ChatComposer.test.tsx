@@ -542,6 +542,20 @@ describe('Chat session input', () => {
     expect(send).toHaveBeenNthCalledWith(2, 'Next message', []);
   });
 
+  it('offers Think harder again when the send fails', async () => {
+    const send = vi.fn().mockResolvedValue(false);
+    render(() => (
+      <ChatSessionInput turnOptionsSessionId="session" onSend={send} />
+    ));
+    type('Fails to send');
+    const effort = screen.getByRole('button', { name: 'Глубже' });
+    fireEvent.click(effort);
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    await vi.waitFor(() =>
+      expect(effort.getAttribute('aria-pressed')).toBe('true')
+    );
+  });
+
   it('restores an unsent session message after the composer remounts', () => {
     localStorage.clear();
     const View = () => {

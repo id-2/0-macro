@@ -545,6 +545,49 @@ it('retains the draft if editing access is revoked while applying speed', async 
   expect(mocks.consumeNotes).not.toHaveBeenCalled();
 });
 
+describe('a message that fails to send', () => {
+  const file = { id: 'file-1', name: 'notes.txt', pending: false };
+
+  it.each([
+    ['refused', () => mocks.issue.mockResolvedValue({ isErr: () => true, error: [] })],
+    ['thrown', () => mocks.issue.mockRejectedValue(new Error('offline'))],
+  ])('comes back with its file when %s', async (_, fail) => {
+    mocks.session = () => ({ canEdit: true });
+    fail();
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await expect(mocks.input?.onSend('Lost?', [file])).resolves.toBe(false);
+    expect(mocks.input?.draft).toBe('Lost?');
+    expect(mocks.input?.attachments?.map((a) => a.id)).toEqual(['file-1']);
+  });
+
+  it('keeps text typed after sending', async () => {
+    mocks.session = () => ({ canEdit: true });
+    let refuse!: () => void;
+    mocks.issue.mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () => resolve({ isErr: () => true, error: [] });
+      })
+    );
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    const sent = mocks.input?.onSend('First', []);
+    mocks.input?.onDraftChange?.('Typed meanwhile');
+    refuse();
+    await sent;
+    expect(mocks.input?.draft).toBe('Typed meanwhile\n\nFirst');
+  });
+
+  it('restores nothing when the send succeeds', async () => {
+    mocks.session = () => ({ canEdit: true });
+    render(() => <AgentComposer />);
+    mocks.input?.onDraftChange?.('');
+    await expect(mocks.input?.onSend('Sent', [file])).resolves.toBe(true);
+    expect(mocks.input?.draft).toBe('');
+    expect(mocks.input?.attachments).toEqual([]);
+  });
+});
+
 it('allows another prompt after a failed turn', () => {
   mocks.session = () => ({ canEdit: true });
   mocks.turn = () => 'failed';
