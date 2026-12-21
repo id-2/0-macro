@@ -32,7 +32,7 @@ const linked = [
 const installed = [
   join(packageRoot, 'node_modules'),
   join(packageRoot, '..', '..', 'node_modules'),
-].find((directory) => existsSync(join(directory, '@macro-inc', 'teammate')));
+].find((directory) => existsSync(join(directory, '@rox-one', 'teammate')));
 const settingsExample = 'agent.example.json';
 const settingsFile = 'agent.json';
 /**
@@ -85,7 +85,7 @@ beforeAll(async () => {
       '',
       '/** Greets someone, as the agent. */',
       'export const hello = async (context: Context, { name }: { readonly name: string }) =>',
-      '  `hello ${name}, from ${context.config.identity.name}`;',
+      "  'hello ' + name + ', from ' + context.config.identity.name;",
       '',
       "export const capability = module({ name: 'hello', summary: 'Says hello.', file: import.meta.path, functions: { hello } });",
     ].join('\n')
@@ -201,7 +201,7 @@ test("the agent's own capabilities are in its catalog beside the package's", asy
   const credentials = join(workspace, 'catalog.env');
   await Bun.write(
     credentials,
-    'ROX_API_KEY="mak_real"\nMACRO_GATEWAY="https://gateway.example.com"\n'
+    'ROX_API_KEY="mak_real"\nROX_GATEWAY="https://gateway.example.com"\n'
   );
   const listed = await cli(
     {
@@ -228,7 +228,7 @@ test('a missing variable, or a credential file it can’t read, exits 78 and say
   const credentials = join(workspace, 'agent.env');
   await Bun.write(
     credentials,
-    'ROX_GATEWAY="https://gateway.example.com"\nMACRO_API_KEY mak_leaked\n'
+    'ROX_GATEWAY="https://gateway.example.com"\nROX_API_KEY mak_leaked\n'
   );
   const malformed = await cli(
     { AGENT_WORKSPACE: workspace, MUPPET_CREDENTIALS_FILE: credentials },
@@ -239,7 +239,7 @@ test('a missing variable, or a credential file it can’t read, exits 78 and say
   expect(malformed.stderr).not.toContain('mak_leaked');
   await Bun.write(
     credentials,
-    'ROX_API_KEY="mak_real"\nMACRO_GATEWAY="https://gateway.example.com"\n'
+    'ROX_API_KEY="mak_real"\nROX_GATEWAY="https://gateway.example.com"\n'
   );
   expect(
     await cli(
