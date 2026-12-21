@@ -2610,6 +2610,20 @@ export type SetGithubPullRequestStateResponse = {
 };
 
 /**
+ * A new size.
+ */
+export type SetTeamBotLimit = {
+    /**
+     * The size in micro-dollars, `null` to remove it.
+     */
+    limitMicros: number | null;
+    /**
+     * Whom it is for; the whole team when absent.
+     */
+    userId?: string;
+};
+
+/**
  * Setup progress, for invite and purchase flows to show.
  */
 export type SetupProgress = {
@@ -3262,6 +3276,48 @@ export type TeamAgents = {
 };
 
 /**
+ * Why a team's limits can't be shown or changed.
+ */
+export type TeamBotLimitErrorCode = 'not_team_admin' | 'person_only' | 'not_in_team' | 'limit_out_of_range' | 'unavailable';
+
+/**
+ * The body of a refusal.
+ */
+export type TeamBotLimitRefused = {
+    /**
+     * The most that can be set, when the size was out of range.
+     */
+    allowedMicros?: number;
+    /**
+     * The reason, for the app.
+     */
+    code: TeamBotLimitErrorCode;
+    /**
+     * The reason, in words.
+     */
+    message: string;
+};
+
+/**
+ * The daily limits for bots of a team's people.
+ */
+export type TeamBotLimits = {
+    /**
+     * The most that can be set for the team.
+     */
+    allowedMicros: number;
+    /**
+     * The size for everyone without one of their own, in micro-dollars;
+     * absent when the admins set none and what Rox allows holds.
+     */
+    limitMicros?: number;
+    /**
+     * The team's people.
+     */
+    members: Array<TeamMemberBotLimit>;
+};
+
+/**
  * Detailed information about a team invite
  */
 export type TeamInviteDetails = {
@@ -3384,6 +3440,25 @@ export type TeamMember = {
      * The user id of the team member
      */
     user_id: string;
+};
+
+/**
+ * One person's daily limit for bots, as their team's admins set it.
+ */
+export type TeamMemberBotLimit = {
+    /**
+     * The most that can be set for them.
+     */
+    allowedMicros: number;
+    /**
+     * The size set for them alone, in micro-dollars; absent when they have
+     * the team's.
+     */
+    limitMicros?: number;
+    /**
+     * The person.
+     */
+    userId: string;
 };
 
 /**
@@ -5722,6 +5797,56 @@ export type ToggleTeamAutoJoinDomainResponses = {
 };
 
 export type ToggleTeamAutoJoinDomainResponse = ToggleTeamAutoJoinDomainResponses[keyof ToggleTeamAutoJoinDomainResponses];
+
+export type GetTeamBotLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/team/bot-limits';
+};
+
+export type GetTeamBotLimitsErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    403: TeamBotLimitRefused;
+    500: TeamBotLimitRefused;
+};
+
+export type GetTeamBotLimitsError = GetTeamBotLimitsErrors[keyof GetTeamBotLimitsErrors];
+
+export type GetTeamBotLimitsResponses = {
+    200: TeamBotLimits;
+};
+
+export type GetTeamBotLimitsResponse = GetTeamBotLimitsResponses[keyof GetTeamBotLimitsResponses];
+
+export type SetTeamBotLimitData = {
+    body: SetTeamBotLimit;
+    path?: never;
+    query?: never;
+    url: '/team/bot-limits';
+};
+
+export type SetTeamBotLimitErrors = {
+    400: TeamBotLimitRefused;
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    403: TeamBotLimitRefused;
+    404: TeamBotLimitRefused;
+    500: TeamBotLimitRefused;
+};
+
+export type SetTeamBotLimitError = SetTeamBotLimitErrors[keyof SetTeamBotLimitErrors];
+
+export type SetTeamBotLimitResponses = {
+    200: TeamBotLimits;
+};
+
+export type SetTeamBotLimitResponse = SetTeamBotLimitResponses[keyof SetTeamBotLimitResponses];
 
 export type ListTeamComputersData = {
     body?: never;

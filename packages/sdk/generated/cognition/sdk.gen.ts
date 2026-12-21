@@ -100,6 +100,35 @@ export class Sdk extends HeyApiClient {
     }
 
     /**
+     * What one of the caller's bots spent by day and by automation.
+     */
+    public getBotSpend<ThrowOnError extends boolean = false>(options: Options<GetBotSpendData, ThrowOnError>): RequestResult<GetBotSpendResponses, GetBotSpendErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<GetBotSpendResponses, GetBotSpendErrors, ThrowOnError>({ url: '/bot-spend/{bot_id}', ...options });
+    }
+
+    /**
+     * List the skills turned on or off for one of the caller's bots.
+     */
+    public listBotSkills<ThrowOnError extends boolean = false>(options: Options<ListBotSkillsData, ThrowOnError>): RequestResult<ListBotSkillsResponses, ListBotSkillsErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotSkillsResponses, ListBotSkillsErrors, ThrowOnError>({ url: '/bots/{bot_id}/skills', ...options });
+    }
+
+    /**
+     * Turn one skill on or off for one of the caller's bots. An agent's program
+     * may only turn skills off.
+     */
+    public setBotSkill<ThrowOnError extends boolean = false>(options: Options<SetBotSkillData, ThrowOnError>): RequestResult<SetBotSkillResponses, SetBotSkillErrors, ThrowOnError> {
+        return (options.client ?? this.client).put<SetBotSkillResponses, SetBotSkillErrors, ThrowOnError>({
+            url: '/bots/{bot_id}/skills/{skill_id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
      * Create a calendar event the user approved in conversation, quoting their approval.
      */
     public createConfirmedCalendarEvent<ThrowOnError extends boolean = false>(options: Options<CreateConfirmedCalendarEventData, ThrowOnError>): RequestResult<CreateConfirmedCalendarEventResponses, CreateConfirmedCalendarEventErrors, ThrowOnError> {
@@ -567,6 +596,55 @@ export class Sdk extends HeyApiClient {
     }
 
     /**
+     * List the caller's general memory and one agent's own memory as entries.
+     */
+    public listMemoryEntries<ThrowOnError extends boolean = false>(options?: Options<ListMemoryEntriesData, ThrowOnError>): RequestResult<ListMemoryEntriesResponses, ListMemoryEntriesErrors, ThrowOnError> {
+        return (options?.client ?? this.client).get<ListMemoryEntriesResponses, ListMemoryEntriesErrors, ThrowOnError>({ url: '/memory/entries', ...options });
+    }
+
+    /**
+     * Save an entry to the calling agent's own memory.
+     *
+     * Only an agent may call this; the entry goes to the agent its credential
+     * signs. Saving content it already remembers returns the existing entry.
+     */
+    public createMemoryEntry<ThrowOnError extends boolean = false>(options: Options<CreateMemoryEntryData, ThrowOnError>): RequestResult<CreateMemoryEntryResponses, CreateMemoryEntryErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<CreateMemoryEntryResponses, CreateMemoryEntryErrors, ThrowOnError>({
+            url: '/memory/entries',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * Delete one entry from an agent's own memory.
+     *
+     * The owner may delete any of their agents' entries, an agent only its own.
+     */
+    public deleteMemoryEntry<ThrowOnError extends boolean = false>(options: Options<DeleteMemoryEntryData, ThrowOnError>): RequestResult<DeleteMemoryEntryResponses, DeleteMemoryEntryErrors, ThrowOnError> {
+        return (options.client ?? this.client).delete<DeleteMemoryEntryResponses, DeleteMemoryEntryErrors, ThrowOnError>({ url: '/memory/entries/{id}', ...options });
+    }
+
+    /**
+     * Replace the content of one entry in an agent's own memory.
+     *
+     * The owner may edit any of their agents' entries, an agent only its own.
+     */
+    public updateMemoryEntry<ThrowOnError extends boolean = false>(options: Options<UpdateMemoryEntryData, ThrowOnError>): RequestResult<UpdateMemoryEntryResponses, UpdateMemoryEntryErrors, ThrowOnError> {
+        return (options.client ?? this.client).patch<UpdateMemoryEntryResponses, UpdateMemoryEntryErrors, ThrowOnError>({
+            url: '/memory/entries/{id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
      * Read the caller's private explicit memory and its revision.
      *
      * Content is newline-separated; edits address one-based lines.
@@ -885,84 +963,6 @@ export class Sdk extends HeyApiClient {
     public searchWeb<ThrowOnError extends boolean = false>(options: Options<SearchWebData, ThrowOnError>): RequestResult<SearchWebResponses, SearchWebErrors, ThrowOnError> {
         return (options.client ?? this.client).post<SearchWebResponses, SearchWebErrors, ThrowOnError>({
             url: '/web/search',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-
-    /**
-     * What one of the caller's bots spent by day and by automation.
-     */
-    public getBotSpend<ThrowOnError extends boolean = false>(options: Options<GetBotSpendData, ThrowOnError>): RequestResult<GetBotSpendResponses, GetBotSpendErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<GetBotSpendResponses, GetBotSpendErrors, ThrowOnError>({ url: '/bot-spend/{bot_id}', ...options });
-    }
-
-    /**
-     * List the skills turned on or off for one of the caller's bots.
-     */
-    public listBotSkills<ThrowOnError extends boolean = false>(options: Options<ListBotSkillsData, ThrowOnError>): RequestResult<ListBotSkillsResponses, ListBotSkillsErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotSkillsResponses, ListBotSkillsErrors, ThrowOnError>({ url: '/bots/{bot_id}/skills', ...options });
-    }
-
-    /**
-     * Turn one skill on or off for one of the caller's bots. An agent's program
-     * may only turn skills off.
-     */
-    public setBotSkill<ThrowOnError extends boolean = false>(options: Options<SetBotSkillData, ThrowOnError>): RequestResult<SetBotSkillResponses, SetBotSkillErrors, ThrowOnError> {
-        return (options.client ?? this.client).put<SetBotSkillResponses, SetBotSkillErrors, ThrowOnError>({
-            url: '/bots/{bot_id}/skills/{skill_id}',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-
-    /**
-     * List the caller's general memory and one agent's own memory as entries.
-     */
-    public listMemoryEntries<ThrowOnError extends boolean = false>(options?: Options<ListMemoryEntriesData, ThrowOnError>): RequestResult<ListMemoryEntriesResponses, ListMemoryEntriesErrors, ThrowOnError> {
-        return (options?.client ?? this.client).get<ListMemoryEntriesResponses, ListMemoryEntriesErrors, ThrowOnError>({ url: '/memory/entries', ...options });
-    }
-
-    /**
-     * Save an entry to the calling agent's own memory.
-     *
-     * Only an agent may call this; the entry goes to the agent its credential
-     * signs. Saving content it already remembers returns the existing entry.
-     */
-    public createMemoryEntry<ThrowOnError extends boolean = false>(options: Options<CreateMemoryEntryData, ThrowOnError>): RequestResult<CreateMemoryEntryResponses, CreateMemoryEntryErrors, ThrowOnError> {
-        return (options.client ?? this.client).post<CreateMemoryEntryResponses, CreateMemoryEntryErrors, ThrowOnError>({
-            url: '/memory/entries',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-
-    /**
-     * Delete one entry from an agent's own memory.
-     *
-     * The owner may delete any of their agents' entries, an agent only its own.
-     */
-    public deleteMemoryEntry<ThrowOnError extends boolean = false>(options: Options<DeleteMemoryEntryData, ThrowOnError>): RequestResult<DeleteMemoryEntryResponses, DeleteMemoryEntryErrors, ThrowOnError> {
-        return (options.client ?? this.client).delete<DeleteMemoryEntryResponses, DeleteMemoryEntryErrors, ThrowOnError>({ url: '/memory/entries/{id}', ...options });
-    }
-
-    /**
-     * Replace the content of one entry in an agent's own memory.
-     *
-     * The owner may edit any of their agents' entries, an agent only its own.
-     */
-    public updateMemoryEntry<ThrowOnError extends boolean = false>(options: Options<UpdateMemoryEntryData, ThrowOnError>): RequestResult<UpdateMemoryEntryResponses, UpdateMemoryEntryErrors, ThrowOnError> {
-        return (options.client ?? this.client).patch<UpdateMemoryEntryResponses, UpdateMemoryEntryErrors, ThrowOnError>({
-            url: '/memory/entries/{id}',
             ...options,
             headers: {
                 'Content-Type': 'application/json',

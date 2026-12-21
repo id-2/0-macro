@@ -18,7 +18,5 @@ export const BlockReason = {
   daily_limit: 'daily_limit',
   bot_cap: 'bot_cap',
   missing_connection: 'missing_connection',
-  needs_login: 'needs_login',
-  plan_limit: 'plan_limit',
   awaiting_dry_run: 'awaiting_dry_run',
 } as const;

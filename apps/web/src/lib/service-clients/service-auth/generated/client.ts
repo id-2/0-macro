@@ -132,6 +132,7 @@ import type {
   SetGithubPullRequestDraftResponse,
   SetGithubPullRequestStateRequest,
   SetGithubPullRequestStateResponse,
+  SetTeamBotLimit,
   SsoLoginParams,
   SsoRequiredResponse,
   StatusUpdate,
@@ -148,6 +149,8 @@ import type {
   TeamAgentMailPage,
   TeamAgentOwnCosts,
   TeamAgents,
+  TeamBotLimitRefused,
+  TeamBotLimits,
   TeamInviteLinkResponse,
   TeamInviteLinkTeam,
   TeamInviteLinkTokenRequest,
@@ -5576,6 +5579,141 @@ export const toggleTeamAutoJoinDomain = async (
     status: res.status,
     headers: res.headers,
   } as toggleTeamAutoJoinDomainResponse;
+};
+
+/**
+ * @summary The daily limits for bots of the team the caller administers.
+ */
+export type getTeamBotLimitsResponse200 = {
+  data: TeamBotLimits;
+  status: 200;
+};
+
+export type getTeamBotLimitsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getTeamBotLimitsResponse403 = {
+  data: TeamBotLimitRefused;
+  status: 403;
+};
+
+export type getTeamBotLimitsResponse500 = {
+  data: TeamBotLimitRefused;
+  status: 500;
+};
+
+export type getTeamBotLimitsResponseSuccess = getTeamBotLimitsResponse200 & {
+  headers: Headers;
+};
+export type getTeamBotLimitsResponseError = (
+  | getTeamBotLimitsResponse401
+  | getTeamBotLimitsResponse403
+  | getTeamBotLimitsResponse500
+) & {
+  headers: Headers;
+};
+
+export type getTeamBotLimitsResponse =
+  | getTeamBotLimitsResponseSuccess
+  | getTeamBotLimitsResponseError;
+
+export const getGetTeamBotLimitsUrl = () => {
+  return `/team/bot-limits`;
+};
+
+export const getTeamBotLimits = async (
+  options?: RequestInit
+): Promise<getTeamBotLimitsResponse> => {
+  const res = await fetch(getGetTeamBotLimitsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTeamBotLimitsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getTeamBotLimitsResponse;
+};
+
+/**
+ * @summary Set or remove the daily limit for bots of a member, or of the whole team.
+ */
+export type setTeamBotLimitResponse200 = {
+  data: TeamBotLimits;
+  status: 200;
+};
+
+export type setTeamBotLimitResponse400 = {
+  data: TeamBotLimitRefused;
+  status: 400;
+};
+
+export type setTeamBotLimitResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type setTeamBotLimitResponse403 = {
+  data: TeamBotLimitRefused;
+  status: 403;
+};
+
+export type setTeamBotLimitResponse404 = {
+  data: TeamBotLimitRefused;
+  status: 404;
+};
+
+export type setTeamBotLimitResponse500 = {
+  data: TeamBotLimitRefused;
+  status: 500;
+};
+
+export type setTeamBotLimitResponseSuccess = setTeamBotLimitResponse200 & {
+  headers: Headers;
+};
+export type setTeamBotLimitResponseError = (
+  | setTeamBotLimitResponse400
+  | setTeamBotLimitResponse401
+  | setTeamBotLimitResponse403
+  | setTeamBotLimitResponse404
+  | setTeamBotLimitResponse500
+) & {
+  headers: Headers;
+};
+
+export type setTeamBotLimitResponse =
+  | setTeamBotLimitResponseSuccess
+  | setTeamBotLimitResponseError;
+
+export const getSetTeamBotLimitUrl = () => {
+  return `/team/bot-limits`;
+};
+
+export const setTeamBotLimit = async (
+  setTeamBotLimit: SetTeamBotLimit,
+  options?: RequestInit
+): Promise<setTeamBotLimitResponse> => {
+  const res = await fetch(getSetTeamBotLimitUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setTeamBotLimit),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setTeamBotLimitResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as setTeamBotLimitResponse;
 };
 
 /**

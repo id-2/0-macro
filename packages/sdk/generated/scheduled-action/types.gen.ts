@@ -266,7 +266,7 @@ export type AttachDraft = {
 /**
  * Why a bot's routine doesn't run although its owner has it on.
  */
-export type BlockReason = 'bot_paused' | 'failures' | 'daily_limit' | 'bot_cap' | 'missing_connection' | 'needs_login' | 'plan_limit' | 'awaiting_dry_run';
+export type BlockReason = 'bot_paused' | 'failures' | 'daily_limit' | 'bot_cap' | 'missing_connection' | 'awaiting_dry_run';
 
 /**
  * A change of a bot's caps: absent leaves a cap as it is, `null` removes it.
@@ -4287,6 +4287,10 @@ export type ExecuteScheduledActionNowErrors = {
      * AI allowance exhausted, or the daily limit for the owner's bots
      */
     402: AiAdmissionErrorBody;
+    /**
+     * It runs a personal bot, and an API key asked
+     */
+    403: string;
     404: string;
     /**
      * Action is already running, or something blocks it

@@ -2189,6 +2189,11 @@ export type executeScheduledActionNowResponse402 = {
   status: 402;
 };
 
+export type executeScheduledActionNowResponse403 = {
+  data: string;
+  status: 403;
+};
+
 export type executeScheduledActionNowResponse404 = {
   data: string;
   status: 404;
@@ -2222,6 +2227,7 @@ export type executeScheduledActionNowResponseError = (
   | executeScheduledActionNowResponse400
   | executeScheduledActionNowResponse401
   | executeScheduledActionNowResponse402
+  | executeScheduledActionNowResponse403
   | executeScheduledActionNowResponse404
   | executeScheduledActionNowResponse409
   | executeScheduledActionNowResponse422

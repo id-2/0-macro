@@ -783,6 +783,8 @@ export class Sdk extends HeyApiClient {
      * Answer a tool call the agent made in a turn somebody other than the
      * session's owner prompted. Approve and deny are the owner's; cancel is
      * anyone's with edit access. Agent runs may deny or cancel, but never approve.
+     * A personal bot's owner approves and denies only in their own signed-in
+     * session: an API key may cancel.
      */
     public answerAgentSessionToolApproval<ThrowOnError extends boolean = false>(options: Options<AnswerAgentSessionToolApprovalData, ThrowOnError>): RequestResult<AnswerAgentSessionToolApprovalResponses, AnswerAgentSessionToolApprovalErrors, ThrowOnError> {
         return (options.client ?? this.client).post<AnswerAgentSessionToolApprovalResponses, AnswerAgentSessionToolApprovalErrors, ThrowOnError>({
@@ -823,6 +825,73 @@ export class Sdk extends HeyApiClient {
                 ...options.headers
             }
         });
+    }
+
+    /**
+     * The standing permissions a personal bot and its automations have.
+     */
+    public listBotActionGrants<ThrowOnError extends boolean = false>(options: Options<ListBotActionGrantsData, ThrowOnError>): RequestResult<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants', ...options });
+    }
+
+    /**
+     * Take a standing permission back, from the bot's next action on.
+     */
+    public revokeBotActionGrant<ThrowOnError extends boolean = false>(options: Options<RevokeBotActionGrantData, ThrowOnError>): RequestResult<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError> {
+        return (options.client ?? this.client).delete<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants/{grant_id}', ...options });
+    }
+
+    /**
+     * The mode of every type of action of a personal bot.
+     */
+    public listBotActionModes<ThrowOnError extends boolean = false>(options: Options<ListBotActionModesData, ThrowOnError>): RequestResult<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-modes', ...options });
+    }
+
+    /**
+     * Choose what a personal bot does about one type of action, from its next
+     * action on. Choosing `do_it` for email, messages or the calendar lets it
+     * reach the owner's own addresses without asking.
+     */
+    public setBotActionMode<ThrowOnError extends boolean = false>(options: Options<SetBotActionModeData, ThrowOnError>): RequestResult<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError> {
+        return (options.client ?? this.client).put<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError>({
+            url: '/bots/{bot_id}/action-modes/{action_type}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * What a personal bot waits for its owner to approve.
+     */
+    public listBotActionRequests<ThrowOnError extends boolean = false>(options: Options<ListBotActionRequestsData, ThrowOnError>): RequestResult<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-requests', ...options });
+    }
+
+    /**
+     * Answer what a personal bot asked. An approval is good for exactly the
+     * content shown, one time, and for 24 hours from when the bot asked.
+     */
+    public answerBotActionRequest<ThrowOnError extends boolean = false>(options: Options<AnswerBotActionRequestData, ThrowOnError>): RequestResult<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError> {
+        return (options.client ?? this.client).post<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError>({
+            url: '/bots/{bot_id}/action-requests/{request_id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
+     * What a personal bot did outside its owner's workspace, newest first, with
+     * the permission or approval that allowed each.
+     */
+    public listBotExternalActions<ThrowOnError extends boolean = false>(options: Options<ListBotExternalActionsData, ThrowOnError>): RequestResult<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError> {
+        return (options.client ?? this.client).get<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError>({ url: '/bots/{bot_id}/external-actions', ...options });
     }
 
     /**
@@ -1032,72 +1101,5 @@ export class Sdk extends HeyApiClient {
      */
     public getAgentVoiceSample<ThrowOnError extends boolean = false>(options: Options<GetAgentVoiceSampleData, ThrowOnError>): RequestResult<GetAgentVoiceSampleResponses, GetAgentVoiceSampleErrors, ThrowOnError> {
         return (options.client ?? this.client).get<GetAgentVoiceSampleResponses, GetAgentVoiceSampleErrors, ThrowOnError>({ url: '/voices/{model}/sample', ...options });
-    }
-
-    /**
-     * The standing permissions a personal bot and its automations have.
-     */
-    public listBotActionGrants<ThrowOnError extends boolean = false>(options: Options<ListBotActionGrantsData, ThrowOnError>): RequestResult<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotActionGrantsResponses, ListBotActionGrantsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants', ...options });
-    }
-
-    /**
-     * Take a standing permission back, from the bot's next action on.
-     */
-    public revokeBotActionGrant<ThrowOnError extends boolean = false>(options: Options<RevokeBotActionGrantData, ThrowOnError>): RequestResult<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError> {
-        return (options.client ?? this.client).delete<RevokeBotActionGrantResponses, RevokeBotActionGrantErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-grants/{grant_id}', ...options });
-    }
-
-    /**
-     * The mode of every type of action of a personal bot.
-     */
-    public listBotActionModes<ThrowOnError extends boolean = false>(options: Options<ListBotActionModesData, ThrowOnError>): RequestResult<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotActionModesResponses, ListBotActionModesErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-modes', ...options });
-    }
-
-    /**
-     * Choose what a personal bot does about one type of action, from its next
-     * action on. Choosing `do_it` for email, messages or the calendar lets it
-     * reach the owner's own addresses without asking.
-     */
-    public setBotActionMode<ThrowOnError extends boolean = false>(options: Options<SetBotActionModeData, ThrowOnError>): RequestResult<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError> {
-        return (options.client ?? this.client).put<SetBotActionModeResponses, SetBotActionModeErrors, ThrowOnError>({
-            url: '/bots/{bot_id}/action-modes/{action_type}',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-
-    /**
-     * What a personal bot waits for its owner to approve.
-     */
-    public listBotActionRequests<ThrowOnError extends boolean = false>(options: Options<ListBotActionRequestsData, ThrowOnError>): RequestResult<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotActionRequestsResponses, ListBotActionRequestsErrors, ThrowOnError>({ url: '/bots/{bot_id}/action-requests', ...options });
-    }
-
-    /**
-     * Answer what a personal bot asked. An approval is good for exactly the
-     * content shown, one time, and for 24 hours from when the bot asked.
-     */
-    public answerBotActionRequest<ThrowOnError extends boolean = false>(options: Options<AnswerBotActionRequestData, ThrowOnError>): RequestResult<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError> {
-        return (options.client ?? this.client).post<AnswerBotActionRequestResponses, AnswerBotActionRequestErrors, ThrowOnError>({
-            url: '/bots/{bot_id}/action-requests/{request_id}',
-            ...options,
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers
-            }
-        });
-    }
-
-    /**
-     * What a personal bot did outside its owner's workspace, newest first, with
-     * the permission or approval that allowed each.
-     */
-    public listBotExternalActions<ThrowOnError extends boolean = false>(options: Options<ListBotExternalActionsData, ThrowOnError>): RequestResult<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError> {
-        return (options.client ?? this.client).get<ListBotExternalActionsResponses, ListBotExternalActionsErrors, ThrowOnError>({ url: '/bots/{bot_id}/external-actions', ...options });
     }
 }

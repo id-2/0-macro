@@ -2131,6 +2131,16 @@
               }
             }
           },
+          "403": {
+            "description": "It runs a personal bot, and an API key asked",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "404": {
             "description": "",
             "content": {
@@ -4911,8 +4921,6 @@
           "daily_limit",
           "bot_cap",
           "missing_connection",
-          "needs_login",
-          "plan_limit",
           "awaiting_dry_run"
         ]
       },
