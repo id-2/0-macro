@@ -131,7 +131,7 @@ function savePrefs(prefs: SidebarPrefs): void {
 
 function createSidebarPrefsStore() {
   const [prefs, setPrefs] = createSignal<SidebarPrefs>(defaultPrefs());
-  onMount(() => setPrefs(loadPrefs()));
+  onMount(() => setPrefs(loadSidebarPrefs()));
 
   function updatePrefs(mutator: (current: SidebarPrefs) => SidebarPrefs): void {
     setPrefs((current) => {
