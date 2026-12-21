@@ -168,6 +168,25 @@ defaults:
   external integrations. This is a dev/self-host stack, not a hardened
   multi-tenant production environment.
 
+### File storage
+
+- Set `LOCAL_S3_ACCESS_KEY_ID` and `LOCAL_S3_SECRET_ACCESS_KEY` for the storage
+  container and for every service that reads or writes files. Without them the
+  services use a test key published in this repository. Never deploy a build
+  that predates these settings: it falls back to that key and loses file access.
+- With the pair set, the services sign file links. Give
+  `document_storage_service`, `agent_harness_service`, `email_service` and
+  `email_pubsub_workers` their CloudFront signer keys, and run
+  `infra/self-hosted/storage_gate.py` with the same keys.
+- The proxy serves `/local-storage/*`: a link with `X-Amz-Signature` goes to the
+  storage with its inner `Host` and no `X-Forwarded-Host`, a link with
+  `Key-Pair-Id` goes to the gate, and anything else gets 403.
+- Call recordings are written by the external call provider. Give it a separate
+  key limited to the recording bucket (`CALL_RECORDING_S3_ACCESS_KEY`,
+  `CALL_RECORDING_S3_SECRET`), and set `CALL_RECORDING_S3_ENDPOINT` to the public
+  origin without a path: the provider signs the whole path, so a prefix breaks
+  the signature.
+
 ## 10. Build and deploy
 
 ### Frontend: an explicit, version-pinned operation
