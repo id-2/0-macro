@@ -1,17 +1,19 @@
-// Web unit tests for `rox.subagent-claude-code`: success, negative, diagnose, cleanup.
+// Web unit tests for `rox.subagent-claude-code`: success, stream/approval/slot, negative, diagnose, cleanup.
 
 import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
+import { createTestHost, ExtensionError } from '@rox-one/extension-sdk/testing';
 import {
-  createTestHost,
-  ExtensionError,
-} from '@rox-one/extension-sdk/testing';
-import { render } from '@solidjs/testing-library';
-import { describe, expect, it } from 'vitest';
+  getExtensionUiKit,
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
+import { fireEvent, render } from '@solidjs/testing-library';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import module from './index';
 import { isValidClaudeExecutable, loadDelegations } from './model';
 import { refreshSubscribers } from './refresh';
 import rawManifest from './rox-extension.json';
-import { DelegationCard } from './views';
+import { DelegationCard, ProviderIconSlot } from './views';
 
 const SESSION = '0190a000-0000-7000-8000-000000000109';
 const manifest = rawManifest as unknown as ExtensionManifest;
@@ -26,11 +28,82 @@ const webManifest: ExtensionManifest = {
   ),
 };
 
+function installMockUiKit() {
+  const base = getExtensionUiKit();
+  const Card = Object.assign(
+    (p: any) => (
+      <div
+        data-sdk="card"
+        data-testid={p['data-testid']}
+        aria-label={p['aria-label']}
+      >
+        {p.children}
+      </div>
+    ),
+    {
+      Header: (p: any) => <div>{p.children}</div>,
+      Body: (p: any) => <div>{p.children}</div>,
+      Footer: (p: any) => <div>{p.children}</div>,
+      Title: (p: any) => <strong>{p.children}</strong>,
+      Description: (p: any) => <p>{p.children}</p>,
+      Metadata: (p: any) => <span>{p.children}</span>,
+      Actions: (p: any) => <div>{p.children}</div>,
+    }
+  );
+  registerExtensionUiKit({
+    ...base,
+    Card,
+    Badge: (p: any) => (
+      <span
+        data-sdk="badge"
+        data-variant={p.variant}
+        data-testid={p['data-testid']}
+        data-provider={p['data-provider']}
+        aria-label={p['aria-label']}
+      >
+        {p.children}
+      </span>
+    ),
+    Button: (p: any) => (
+      <button
+        type="button"
+        data-sdk="button"
+        disabled={p.disabled}
+        data-testid={p['data-testid']}
+        aria-label={p['aria-label']}
+        onClick={p.onClick}
+      >
+        {p.children}
+      </button>
+    ),
+    Tabs: (p: any) => (
+      <div role="tablist" data-sdk="tabs" aria-label={p['aria-label']}>
+        {(p.options ?? []).map((opt: any) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={p.value === opt.value}
+            onClick={() => p.onChange?.(opt.value)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    ),
+    Spinner: () => <span data-sdk="spinner" />,
+    EmptyStatePanel: (p: any) => (
+      <div role="status" data-sdk="empty-state">
+        {p.description}
+      </div>
+    ),
+  });
+}
+
 function fakeHost(
   visible: string[],
   granted: Set<string>,
   exe = 'claude'
-): Host & { reads: string[] } {
+): Host & { reads: string[]; store: Map<string, unknown> } {
   const reads: string[] = [];
   const store = new Map<string, unknown>([
     [`session/${SESSION}/delegations`, ['claude-a', 'claude-b']],
@@ -61,9 +134,10 @@ function fakeHost(
   ]);
   return {
     reads,
+    store,
     context: {
       packageId: 'rox.subagent-claude-code',
-      version: '0.1.1',
+      version: '0.1.3',
       profileId: 'p',
       installId: 'i',
       locale: 'en',
@@ -118,6 +192,9 @@ function fakeHost(
 }
 
 describe('rox.subagent-claude-code web', () => {
+  beforeEach(() => installMockUiKit());
+  afterEach(() => resetExtensionUiKit());
+
   it('success: loads two isolated delegations with distinct answers and renders safely', async () => {
     const host = fakeHost(
       [SESSION],
@@ -142,6 +219,62 @@ describe('rox.subagent-claude-code web', () => {
     );
     expect(card.getByTestId('claude-answer').textContent).toBe('A-1');
     expect(card.container.textContent).not.toContain('STDERR-MARKER');
+    card.unmount();
+  });
+
+  it('success: renders stream log, approval card, pause/cancel controls, and provider-icon slot', async () => {
+    const host = fakeHost(
+      [SESSION],
+      new Set(['sessions.read', 'process.launch'])
+    );
+    const icon = render(() =>
+      ProviderIconSlot({
+        host,
+        slot: 'provider-icon',
+        props: { provider: 'claude-code' },
+      })
+    );
+    expect(icon.getByTestId('claude-provider-icon').textContent).toContain(
+      'CC'
+    );
+    icon.unmount();
+
+    const card = render(() =>
+      DelegationCard({
+        host,
+        callId: 'c-live',
+        result: {
+          delegationId: 'claude-live',
+          actingSessionId: SESSION,
+          product: 'Claude Code',
+          stopReason: 'running',
+          streamEvents: [
+            { seq: 1, kind: 'init', text: 'Session initialized.' },
+          ],
+          pendingApproval: {
+            requestId: 'req-1',
+            toolName: 'write_file',
+            summary: 'Update config.json',
+            risk: 'medium',
+            status: 'pending',
+          },
+        },
+      })
+    );
+    fireEvent.click(card.getByTestId('claude-approve-btn'));
+    await Promise.resolve();
+    expect(host.store.get('approval/claude-live/req-1')).toMatchObject({
+      status: 'approved',
+    });
+    fireEvent.click(card.getByTestId('claude-pause-btn'));
+    await Promise.resolve();
+    expect(host.store.get('control/claude-live')).toMatchObject({
+      paused: true,
+    });
+    fireEvent.click(card.getByRole('tab', { name: 'ui_tab_stream' }));
+    expect(card.getByTestId('claude-stream-log').textContent).toContain(
+      'Session initialized.'
+    );
     card.unmount();
   });
 
@@ -173,6 +306,7 @@ describe('rox.subagent-claude-code web', () => {
       chatCard: 1,
       command: 1,
       settingsPage: 1,
+      slot: 1,
       eventHandler: 1,
     });
     await testHost.deactivate();

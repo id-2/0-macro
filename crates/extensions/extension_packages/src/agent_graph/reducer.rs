@@ -106,16 +106,30 @@ struct LineageState {
     truncated: bool,
 }
 
+fn is_placeholder_label(label: &str) -> bool {
+    label == "Agent Session" || label == "Сессия агента"
+}
+
 impl LineageState {
     fn upsert(&mut self, incoming: GraphNode) {
         if let Some(existing) = self.nodes.get_mut(&incoming.id) {
             if let Some(parent) = incoming.parent_id {
                 existing.parent_id = Some(parent);
             }
-            if !incoming.label.is_empty()
-                && (existing.label == existing.id || incoming.label.len() >= existing.label.len())
-            {
-                existing.label = incoming.label;
+            if !incoming.label.is_empty() && incoming.label != existing.id {
+                let existing_placeholder = is_placeholder_label(&existing.label);
+                let incoming_placeholder = is_placeholder_label(&incoming.label);
+                if incoming_placeholder
+                    && !existing_placeholder
+                    && existing.label != existing.id
+                {
+                    // Preserve real titles over generic placeholder names.
+                } else if existing.label == existing.id
+                    || (existing_placeholder && !incoming_placeholder)
+                    || incoming.label.len() >= existing.label.len()
+                {
+                    existing.label = incoming.label;
+                }
             }
             existing.status = existing.status.merge(incoming.status);
             if incoming.session_id.is_some() {
@@ -306,7 +320,10 @@ pub async fn ingest_server_event<H: Host>(
                 label: s.title.clone(),
                 status,
                 session_id: Some(s.id.clone()),
-                task_id: s.task_id.clone(),
+                task_id: task
+                    .as_ref()
+                    .map(|t| t.id.clone())
+                    .or_else(|| s.task_id.clone()),
                 started_at: if event.name == "session.opened" {
                     Some(event.occurred_at.clone())
                 } else {

@@ -1,10 +1,26 @@
 import { useUserId } from '@core/context/user';
 import { useAgentPreview } from '@queries/agent-session/preview';
+import { Button } from '@ui';
 import { createSignal, Show } from 'solid-js';
 import { useAgentSession } from '../context/AgentSessionContext';
+import {
+  type LocalPortEntry,
+  LocalPortsPopover,
+  type LocalPortsSource,
+} from './LocalPortsPopover';
+
+export type AgentPreviewBannerProps = {
+  localPortsSource?: LocalPortsSource;
+  onOpenPortUrl?: (url: string, entry: LocalPortEntry) => void;
+  onCopyPortUrl?: (
+    url: string,
+    entry: LocalPortEntry
+  ) => Promise<boolean | undefined> | boolean | undefined;
+  onKillPort?: (entry: LocalPortEntry) => Promise<void> | void;
+};
 
 /** Persistent session preview state, independent of transcript/tool-call rendering. */
-export function AgentPreviewBanner() {
+export function AgentPreviewBanner(props: AgentPreviewBannerProps = {}) {
   const { sessionId, session } = useAgentSession();
   const userId = useUserId();
   const preview = useAgentPreview(sessionId);
@@ -92,14 +108,15 @@ export function AgentPreviewBanner() {
         <div class="flex flex-wrap items-center gap-3">
           <span class="text-ink">{label()}</span>
           <Show when={state()?.status === 'ready'}>
-            <button
+            <Button
               type="button"
-              class="text-accent hover:underline disabled:opacity-50"
+              variant="link"
+              size="sm"
               disabled={busy()}
               onClick={open}
             >
               View preview ↗
-            </button>
+            </Button>
           </Show>
           <Show
             when={
@@ -107,15 +124,24 @@ export function AgentPreviewBanner() {
               (state()?.status === 'ready' || state()?.status === 'starting')
             }
           >
-            <button
+            <Button
               type="button"
-              class="text-ink-muted hover:underline disabled:opacity-50"
+              variant="ghost"
+              size="sm"
               disabled={busy()}
               onClick={stop}
             >
               Stop sharing
-            </button>
+            </Button>
           </Show>
+          <div class="ml-auto">
+            <LocalPortsPopover
+              source={props.localPortsSource}
+              onOpenUrl={props.onOpenPortUrl}
+              onCopyUrl={props.onCopyPortUrl}
+              onKill={props.onKillPort}
+            />
+          </div>
         </div>
         <Show when={error()}>
           <p role="alert" class="mt-1 text-ink-muted">

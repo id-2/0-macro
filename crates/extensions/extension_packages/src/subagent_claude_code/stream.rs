@@ -10,9 +10,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::subagent_claude_code::PackageError;
-use crate::subagent_claude_code::host::ProviderCliOutcome;
+use crate::subagent_claude_code::host::{
+    ProviderCliOutcome, ProviderStreamEvent, ProviderStreamKind,
+};
 
 pub const ALLOWED_EXECUTABLES: &[&str] = &["claude", "claude.exe"];
+pub const MAX_STREAM_EVENTS: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -303,4 +306,121 @@ pub fn parse_stream(outcome: &ProviderCliOutcome) -> StreamResult {
             outcome.signal.as_deref(),
         ),
     }
+}
+
+/// Projects `stream-json` lines into bounded, stderr-free stream events for live UI logs.
+/// Raw auth details and child stderr never enter the returned events.
+pub fn parse_stream_events(outcome: &ProviderCliOutcome, base_ms: u64) -> Vec<ProviderStreamEvent> {
+    let mut events = Vec::new();
+    let mut seq = 0u64;
+
+    if outcome.cancelled {
+        events.push(ProviderStreamEvent {
+            seq: 1,
+            kind: ProviderStreamKind::Status,
+            text: "Delegated Claude Code run cancelled.".to_owned(),
+            phase: None,
+            at_ms: base_ms,
+        });
+        return events;
+    }
+
+    if outcome.auth_failed {
+        events.push(ProviderStreamEvent {
+            seq: 1,
+            kind: ProviderStreamKind::Status,
+            text: "Authentication required for Claude Code CLI.".to_owned(),
+            phase: None,
+            at_ms: base_ms,
+        });
+        return events;
+    }
+
+    for line in &outcome.stdout_lines {
+        if events.len() >= MAX_STREAM_EVENTS {
+            break;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(frame) = serde_json::from_str::<Value>(trimmed) else {
+            continue;
+        };
+        if looks_like_auth_failure(&frame) {
+            seq += 1;
+            events.push(ProviderStreamEvent {
+                seq,
+                kind: ProviderStreamKind::Status,
+                text: "Authentication required for Claude Code CLI.".to_owned(),
+                phase: None,
+                at_ms: base_ms,
+            });
+            break;
+        }
+        let kind = frame.get("type").and_then(Value::as_str).unwrap_or("");
+        match kind {
+            "system" => {
+                let subtype = frame.get("subtype").and_then(Value::as_str).unwrap_or("");
+                if subtype == "init" {
+                    seq += 1;
+                    events.push(ProviderStreamEvent {
+                        seq,
+                        kind: ProviderStreamKind::Init,
+                        text: "Claude Code session initialized.".to_owned(),
+                        phase: Some("init".to_owned()),
+                        at_ms: base_ms,
+                    });
+                }
+            }
+            "assistant" => {
+                if let Some(msg) = frame.get("message").and_then(Value::as_str) {
+                    let clean = msg.trim();
+                    if !clean.is_empty() {
+                        seq += 1;
+                        events.push(ProviderStreamEvent {
+                            seq,
+                            kind: ProviderStreamKind::Message,
+                            text: clean.chars().take(1_000).collect(),
+                            phase: None,
+                            at_ms: base_ms,
+                        });
+                    }
+                }
+            }
+            "result" => {
+                let subtype = frame.get("subtype").and_then(Value::as_str).unwrap_or("");
+                let is_error = frame
+                    .get("is_error")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                seq += 1;
+                if subtype == "success" && !is_error {
+                    let text = frame
+                        .get("result")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .unwrap_or("completed");
+                    events.push(ProviderStreamEvent {
+                        seq,
+                        kind: ProviderStreamKind::Result,
+                        text: text.chars().take(1_000).collect(),
+                        phase: Some("result".to_owned()),
+                        at_ms: base_ms,
+                    });
+                } else {
+                    events.push(ProviderStreamEvent {
+                        seq,
+                        kind: ProviderStreamKind::Status,
+                        text: format!("Run ended with status: {subtype}"),
+                        phase: Some("error".to_owned()),
+                        at_ms: base_ms,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    events
 }

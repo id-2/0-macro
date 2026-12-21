@@ -268,6 +268,9 @@ fn cleanup_disable_drains_queue_keeps_markers_and_delete_data_wipes_all() {
                 status: ResumeStatus::Queued,
                 error_code: None,
                 error_detail: None,
+                next_retry_at_ms: None,
+                backoff_ms: None,
+                quota_limited: false,
                 updated_at_ms: 1,
             })
             .unwrap(),
@@ -286,6 +289,9 @@ fn cleanup_disable_drains_queue_keeps_markers_and_delete_data_wipes_all() {
                 status: ResumeStatus::AwaitingDecision,
                 error_code: None,
                 error_detail: None,
+                next_retry_at_ms: None,
+                backoff_ms: None,
+                quota_limited: false,
                 updated_at_ms: 1,
             })
             .unwrap(),
@@ -319,4 +325,61 @@ fn cleanup_disable_drains_queue_keeps_markers_and_delete_data_wipes_all() {
     let deleted = block_on(SessionResume::delete_data(&host)).unwrap();
     assert_eq!(deleted, 2);
     assert!(host.storage.borrow().is_empty());
+}
+
+#[test]
+fn backoff_quota_and_pause_cancel_controls_behave_safely() {
+    assert_eq!(compute_backoff_ms(1, 5_000, 300_000), 5_000);
+    assert_eq!(compute_backoff_ms(3, 5_000, 300_000), 20_000);
+    assert_eq!(compute_backoff_ms(10, 5_000, 30_000), 30_000);
+    assert!(is_quota_error("rate_limit", "HTTP 429 quota exceeded"));
+    assert!(!is_quota_error("timeout", "network reset"));
+
+    let host = FakeHost::new();
+    let marker = ResumeMarker {
+        session_id: "sess-12".to_owned(),
+        title: "Paused task".to_owned(),
+        turn_action_id: "t-pause".to_owned(),
+        attempts: 1,
+        status: ResumeStatus::Queued,
+        error_code: None,
+        error_detail: None,
+        next_retry_at_ms: None,
+        backoff_ms: None,
+        quota_limited: false,
+        updated_at_ms: 1,
+    };
+    block_on(host.storage_set(
+        "marker/sess-12",
+        serde_json::to_value(&marker).unwrap(),
+        None,
+    ))
+    .unwrap();
+    block_on(host.storage_set("queue/sess-12", json!({"sessionId":"sess-12"}), None)).unwrap();
+
+    // Paused queue sends zero prompts while preserving queued items
+    block_on(SessionResume::set_queue_paused(&host, true)).unwrap();
+    let ran = block_on(SessionResume::run_task(
+        &host,
+        TaskRun {
+            contribution_id: "resume-queue".to_owned(),
+            run_id: "r-paused".to_owned(),
+        },
+    ))
+    .unwrap();
+    assert_eq!(ran, 0);
+    assert!(host.sent_prompts.borrow().is_empty());
+
+    // Cancelling marker transitions status to Cancelled and removes queue entry
+    assert!(block_on(SessionResume::cancel_marker(&host, "sess-12")).unwrap());
+    let stored = block_on(host.storage_get("marker/sess-12"))
+        .unwrap()
+        .unwrap();
+    let updated: ResumeMarker = serde_json::from_value(stored.value).unwrap();
+    assert_eq!(updated.status, ResumeStatus::Cancelled);
+    assert!(
+        block_on(host.storage_get("queue/sess-12"))
+            .unwrap()
+            .is_none()
+    );
 }

@@ -295,7 +295,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.interactive-answers',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.interactive-answers'),
   },
   {
@@ -455,7 +455,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.team-tasks',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.team-tasks'),
   },
   {
@@ -485,7 +485,7 @@ export const EXTENSION_ENTRIES: readonly ExtensionEntry[] = [
   },
   {
     id: 'rox.work-cost',
-    version: '0.1.3',
+    version: '0.2.0',
     load: () => import('@app/extensions/rox.work-cost'),
   },
   {

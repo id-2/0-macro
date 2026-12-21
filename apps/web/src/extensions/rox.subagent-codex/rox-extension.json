@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.subagent-codex",
   "publisher": { "id": "rox", "name": "Rox" },
   "version": "0.1.3",
@@ -71,6 +71,15 @@
       "id": "settings",
       "titleKey": "panel_settings",
       "handler": "settingsPage"
+    },
+    {
+      "kind": "slot",
+      "id": "provider-icon",
+      "titleKey": "slot_provider_icon_title",
+      "slot": "provider-icon",
+      "mode": "exclusive",
+      "qualifiers": ["codex", "openai"],
+      "handler": "providerIconSlot"
     },
     {
       "kind": "eventHandler",

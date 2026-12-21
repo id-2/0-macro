@@ -9,7 +9,7 @@
  * zero-DOM fallback.
  */
 
-export type ExtensionUiComponent = ((props: any) => unknown) &
+export type ExtensionUiComponent = (<_T = any>(props: any) => any) &
   Record<string, any>;
 
 export type ExtensionUiNamespace = Record<string, any>;
@@ -70,7 +70,7 @@ export interface ExtensionUiKit {
 
 export type ExtensionUiKitKey = keyof ExtensionUiKit;
 
-function fallbackRender(props: unknown): unknown {
+function fallbackRender(props: unknown): any {
   if (
     typeof props === 'object' &&
     props !== null &&

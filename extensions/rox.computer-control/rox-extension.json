@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.computer-control",
   "publisher": { "id": "rox", "name": "Rox" },
   "version": "0.1.3",

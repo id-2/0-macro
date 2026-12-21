@@ -1,5 +1,5 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.chat-styling",
   "publisher": { "id": "rox", "name": "Rox" },
   "version": "0.1.3",
@@ -41,6 +41,30 @@
       "id": "settings",
       "titleKey": "panel_settings",
       "handler": "settingsPage"
+    },
+    {
+      "kind": "styleSlot",
+      "id": "chat-surface",
+      "titleKey": "style_slot_chat_surface",
+      "slot": "chat-surface",
+      "allowedTokens": [
+        "--rox-chat-bg",
+        "--rox-chat-message-bg",
+        "--rox-chat-message-fg",
+        "--rox-chat-message-border",
+        "--rox-chat-composer-bg",
+        "--rox-chat-composer-focus-ring",
+        "--rox-chat-tool-row-bg",
+        "--rox-chat-tool-row-border",
+        "--rox-chat-tool-row-padding",
+        "--rox-chat-tool-row-gap",
+        "--rox-chat-inline-code-bg",
+        "--rox-chat-inline-code-border",
+        "--rox-chat-work-indicator-accent",
+        "--rox-chat-work-indicator-opacity",
+        "--rox-chat-work-shimmer-duration"
+      ],
+      "handler": "chatSurfaceStyleSlot"
     }
   ],
   "permissions": [],

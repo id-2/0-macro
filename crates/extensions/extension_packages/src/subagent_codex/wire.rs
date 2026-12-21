@@ -11,10 +11,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::subagent_codex::PackageError;
-use crate::subagent_codex::host::ProviderCliOutcome;
+use crate::subagent_codex::host::{
+    ProviderCliOutcome, ProviderStreamEvent, ProviderStreamKind,
+};
 
 /// Fixed argument vector for the `provider-cli` `codex` adapter.
 pub const CODEX_ARGV: &[&str] = &["app-server", "--stdio"];
+pub const MAX_STREAM_EVENTS: usize = 200;
 
 /// Allowed executable basenames for `provider-cli` `codex`.
 pub const ALLOWED_EXECUTABLES: &[&str] = &["codex", "codex.exe"];
@@ -414,4 +417,129 @@ pub fn parse_outcome(outcome: &ProviderCliOutcome) -> WireResult {
             ),
         },
     }
+}
+
+/// Projects `codex app-server --stdio` stdout frames into bounded, stderr-free
+/// stream events. Raw `commentary` text is intentionally omitted so internal
+/// thinking never leaks into the session or stream log.
+pub fn parse_wire_stream_events(
+    outcome: &ProviderCliOutcome,
+    base_ms: u64,
+) -> Vec<ProviderStreamEvent> {
+    let mut events = Vec::new();
+    let mut seq = 0u64;
+
+    if outcome.cancelled {
+        events.push(ProviderStreamEvent {
+            seq: 1,
+            kind: ProviderStreamKind::Status,
+            text: "Delegated Codex run cancelled.".to_owned(),
+            phase: None,
+            at_ms: base_ms,
+        });
+        return events;
+    }
+
+    for raw in &outcome.stdout_frames {
+        if events.len() >= MAX_STREAM_EVENTS {
+            break;
+        }
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(frame) = serde_json::from_str::<Value>(trimmed) else {
+            continue;
+        };
+        if let Some(err) = frame.get("error") {
+            let (_cat, is_auth) = classify_error_code(err);
+            seq += 1;
+            events.push(ProviderStreamEvent {
+                seq,
+                kind: ProviderStreamKind::Status,
+                text: if is_auth {
+                    "Authentication required for Codex CLI.".to_owned()
+                } else {
+                    "Codex app-server reported an error.".to_owned()
+                },
+                phase: Some("error".to_owned()),
+                at_ms: base_ms,
+            });
+            break;
+        }
+        if let Some(id) = frame.get("id").and_then(Value::as_i64) {
+            if id == 1 && frame.get("result").is_some() {
+                seq += 1;
+                events.push(ProviderStreamEvent {
+                    seq,
+                    kind: ProviderStreamKind::Init,
+                    text: "Codex app-server initialized.".to_owned(),
+                    phase: Some("init".to_owned()),
+                    at_ms: base_ms,
+                });
+            } else if id == 2
+                && frame
+                    .get("result")
+                    .and_then(|r| r.get("threadId"))
+                    .and_then(Value::as_str)
+                    .is_some()
+            {
+                seq += 1;
+                events.push(ProviderStreamEvent {
+                    seq,
+                    kind: ProviderStreamKind::Status,
+                    text: "Ephemeral Codex thread started.".to_owned(),
+                    phase: Some("thread-start".to_owned()),
+                    at_ms: base_ms,
+                });
+            }
+            continue;
+        }
+        let method = frame.get("method").and_then(Value::as_str).unwrap_or("");
+        match method {
+            "item/agentMessage" => {
+                let params = frame.get("params").unwrap_or(&Value::Null);
+                let phase = params.get("phase").and_then(Value::as_str);
+                if phase == Some("commentary") {
+                    seq += 1;
+                    events.push(ProviderStreamEvent {
+                        seq,
+                        kind: ProviderStreamKind::Status,
+                        text: "Codex progress update received.".to_owned(),
+                        phase: Some("progress".to_owned()),
+                        at_ms: base_ms,
+                    });
+                } else if phase == Some("final_answer") || phase == Some("partial_answer") || phase.is_none() {
+                    let text = params
+                        .get("text")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .unwrap_or("");
+                    if !text.is_empty() {
+                        seq += 1;
+                        events.push(ProviderStreamEvent {
+                            seq,
+                            kind: ProviderStreamKind::Message,
+                            text: text.chars().take(1_000).collect(),
+                            phase: phase.map(str::to_owned),
+                            at_ms: base_ms,
+                        });
+                    }
+                }
+            }
+            "turn/completed" => {
+                seq += 1;
+                events.push(ProviderStreamEvent {
+                    seq,
+                    kind: ProviderStreamKind::Result,
+                    text: "Codex turn completed.".to_owned(),
+                    phase: Some("completed".to_owned()),
+                    at_ms: base_ms,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    events
 }

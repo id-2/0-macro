@@ -77,6 +77,10 @@ impl BrowserHost for FakeBrowserHost {
                 mime_type: "image/jpeg".to_owned(),
                 jpeg_base64: "/9j/4AAQSkZJRgABAQ==".to_owned(),
                 captured_at_secs: self.now,
+                width: Some(1280),
+                height: Some(720),
+                mime: Some("image/jpeg".to_owned()),
+                data_base64: Some("/9j/4AAQSkZJRgABAQ==".to_owned()),
             },
         ))
     }
@@ -98,6 +102,7 @@ impl BrowserHost for FakeBrowserHost {
             .unwrap_or_else(|| "http://127.0.0.1:8080/test-form".to_owned());
         Ok(BrowserActionOutcome {
             url: url.clone(),
+            title: Some("Test Form".to_owned()),
             output_text: format!("ok:{}", request.action),
             frame: PreviewFrame {
                 sequence: self.frame_seq,
@@ -105,7 +110,19 @@ impl BrowserHost for FakeBrowserHost {
                 mime_type: "image/jpeg".to_owned(),
                 jpeg_base64: "/9j/4AAQSkZJRgABAQ==".to_owned(),
                 captured_at_secs: self.now,
+                width: Some(1280),
+                height: Some(720),
+                mime: Some("image/jpeg".to_owned()),
+                data_base64: Some("/9j/4AAQSkZJRgABAQ==".to_owned()),
             },
+            refs: vec![AccessibilityRef {
+                ref_id: "@e1".to_owned(),
+                role: "textbox".to_owned(),
+                name: "Email".to_owned(),
+                value: self.form_submissions.get("#email").cloned(),
+                focusable: true,
+                disabled: false,
+            }],
         })
     }
     fn capture_preview(&mut self, _browser_session_id: &str) -> Result<PreviewFrame, PackageError> {
@@ -116,6 +133,10 @@ impl BrowserHost for FakeBrowserHost {
             mime_type: "image/jpeg".to_owned(),
             jpeg_base64: "/9j/4AAQSkZJRgABAQ==".to_owned(),
             captured_at_secs: self.now,
+            width: Some(1280),
+            height: Some(720),
+            mime: Some("image/jpeg".to_owned()),
+            data_base64: Some("/9j/4AAQSkZJRgABAQ==".to_owned()),
         })
     }
     fn stop_browser_and_clean(
@@ -149,8 +170,14 @@ fn acceptance_open_fill_form_and_preview_frame() {
         &BrowserActionRequest {
             action: "fill".to_owned(),
             selector: Some("#email".to_owned()),
+            ref_id: Some("@e1".to_owned()),
             value: Some("qa@rox.test".to_owned()),
             url: None,
+            x: None,
+            y: None,
+            delta_x: None,
+            delta_y: None,
+            key: None,
         },
     )
     .expect("fill form");
@@ -184,8 +211,14 @@ fn negative_revoked_control_refuses_next_action_with_zero_cdp_commands() {
         &BrowserActionRequest {
             action: "click".to_owned(),
             selector: Some("#submit".to_owned()),
+            ref_id: None,
             value: None,
             url: None,
+            x: None,
+            y: None,
+            delta_x: None,
+            delta_y: None,
+            key: None,
         },
     )
     .expect_err("must reject after revoke");
@@ -243,4 +276,48 @@ fn cleanup_disable_and_delete_data_and_previous_compat() {
     host.permissions.remove("computer.control");
     let issues = AgentBrowser::diagnose(&host);
     assert!(issues.iter().any(|i| i.code == "missing_computer_control"));
+}
+
+#[test]
+fn unconfigured_backend_returns_executor_unavailable_and_blocks_schemes() {
+    let mut unconfigured = UnconfiguredBrowserHost::new(vec!["127.0.0.1".to_owned()], 1_700_000_000);
+    let err = unconfigured
+        .spawn_browser("rt-local", "http://127.0.0.1:8080")
+        .expect_err("missing backend must fail closed");
+    assert_eq!(err.code, "executor_unavailable");
+
+    for blocked in [
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "data:text/html,hi",
+        "http://169.254.169.254/latest/meta-data",
+        "https://metadata.google.internal/computeMetadata/v1",
+        "http://localhost.evil.example/path",
+        "http://example.com/plain-http",
+    ] {
+        let res = validate_allowed_url(
+            blocked,
+            &[
+                "127.0.0.1".to_owned(),
+                "localhost".to_owned(),
+                "169.254.169.254".to_owned(),
+                "metadata.google.internal".to_owned(),
+                "example.com".to_owned(),
+            ],
+        );
+        assert!(res.is_err(), "expected {blocked} to be blocked");
+    }
+
+    let oversized = PreviewFrame {
+        sequence: 1,
+        url: "http://127.0.0.1:8080".to_owned(),
+        mime_type: "image/png".to_owned(),
+        jpeg_base64: "AQID".to_owned(),
+        captured_at_secs: 1,
+        width: Some(MAX_PREVIEW_LONGEST_SIDE_PX + 1),
+        height: Some(720),
+        mime: Some("image/png".to_owned()),
+        data_base64: Some("AQID".to_owned()),
+    };
+    assert_eq!(oversized.validate_bounds().unwrap_err().code, "output_too_large");
 }

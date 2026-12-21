@@ -1,4 +1,4 @@
-// Web module of `rox.ext.linear` v0.1.1 (D17).
+// Web module of `rox.ext.linear` v0.2 (D17 + cycle/issue/view browser).
 // Adapted from @deepseek-ai/dsh-linear (MIT); notices in extensions/rox.ext.linear/NOTICE.
 
 import {
@@ -11,7 +11,13 @@ import {
 } from '@rox-one/extension-sdk';
 import { diagnoseLinear } from './model';
 import manifest from './rox-extension.json';
-import { LinearIssueCard, LinearSettingsPage } from './views';
+import {
+  clearLinearListeners,
+  LinearBrowserPanel,
+  LinearIssueCard,
+  LinearSettingsPage,
+  notifyLinearRefresh,
+} from './views';
 
 let permUnsub: Dispose | undefined;
 const sessionCache = new Set<string>();
@@ -21,7 +27,7 @@ async function openIssueCommand(host: Host): Promise<void> {
     host.ui.toast('error_consent_revoked');
     return;
   }
-  host.ui.toast('action_open_issue');
+  await host.ui.open('linear-browser');
 }
 
 async function onSessionUpdated(
@@ -34,11 +40,13 @@ async function onSessionUpdated(
   }
   if (typeof event.payload.sessionId === 'string') {
     sessionCache.add(event.payload.sessionId);
+    notifyLinearRefresh();
   }
 }
 
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
+    linearBrowserPanel: LinearBrowserPanel,
     issueCard: LinearIssueCard as Handler,
     openIssueCommand,
     linearSettings: LinearSettingsPage,
@@ -55,6 +63,7 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
     permUnsub?.();
     permUnsub = undefined;
     sessionCache.clear();
+    clearLinearListeners();
   },
   diagnose: diagnoseLinear,
 });

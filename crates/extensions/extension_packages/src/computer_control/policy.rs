@@ -13,14 +13,33 @@ pub const ROX_PROCESS_TREE_OWNER: &str = "rox-process-tree";
 const OS_AUTH_MACOS: &[&str] = &[
     "com.apple.loginwindow",
     "com.apple.SecurityAgent",
+    "com.apple.CoreServicesUIAgent",
     "com.apple.LocalAuthentication.UIAgent",
     "com.apple.ScreenSaver.Engine",
+    "com.apple.screensaver",
+    "com.apple.authenticationservices",
+];
+
+const OS_AUTH_LINUX: &[&str] = &[
+    "org.freedesktop.policykit",
+    "org.gnome.shell.lock",
+    "gdm-session-worker",
+    "sddm-greeter",
 ];
 
 const OS_CONSENT_MACOS: &[&str] = &[
     "com.apple.UserNotificationCenter",
     "com.apple.systempreferences",
     "com.apple.Passwords-Settings.extension",
+];
+
+const OWN_APP_OWNERS: &[&str] = &[
+    ROX_PROCESS_TREE_OWNER,
+    "com.macro.passwords",
+    "com.rox.passwords",
+    "rox-extension-consent",
+    "rox-tool-approval",
+    "com.macro.consent",
 ];
 
 const PASSWORD_MANAGERS_MACOS: &[&str] = &[
@@ -34,6 +53,61 @@ const PASSWORD_MANAGERS_MACOS: &[&str] = &[
     "org.keepassxc.keepassxc",
     "me.proton.pass.electron",
     "com.nordpass.macos.beta",
+];
+
+/// Hard-denied bundle substrings aligned with `roxd::executor::desktop_cua`.
+const DENIED_BUNDLE_SUBSTRINGS: &[&str] = &[
+    "com.macro.passwords",
+    "com.rox.passwords",
+    "com.apple.keychainaccess",
+    "com.apple.passwords",
+    "com.1password",
+    "com.agilebits.onepassword",
+    "com.bitwarden",
+    "org.keepassxc",
+    "com.lastpass",
+    "com.dashlane",
+    "com.apple.loginwindow",
+    "com.apple.securityagent",
+    "com.apple.coreservicesuiagent",
+    "com.apple.screensaver",
+    "com.apple.authenticationservices",
+    "org.freedesktop.policykit",
+    "org.gnome.shell.lock",
+    "gdm-session-worker",
+    "sddm-greeter",
+    "rox-extension-consent",
+    "rox-tool-approval",
+    "com.macro.consent",
+];
+
+/// Hard-denied window title substrings aligned with `roxd::executor::desktop_cua`.
+const DENIED_TITLE_PATTERNS: &[&str] = &[
+    "passwords",
+    "keychain",
+    "1password",
+    "bitwarden",
+    "keepass",
+    "secret vault",
+    "пароли",
+    "login",
+    "log in",
+    "sign in",
+    "lock screen",
+    "screen lock",
+    "touch id",
+    "authenticate",
+    "authorization required",
+    "sudo",
+    "вход в систему",
+    "rox consent",
+    "extension consent",
+    "extension permission",
+    "approve tool",
+    "grant permission",
+    "tool approval",
+    "подтверждение разрешения",
+    "согласие на расширение",
 ];
 
 const OS_AUTH_WINDOWS: &[&str] = &[
@@ -98,16 +172,41 @@ pub struct PolicyDenial {
 
 /// Returns the matching protected-surface rule ID if `owner` is strictly excluded.
 pub fn protected_owner_rule(owner: &str, extra_protected_apps: &[String]) -> Option<&'static str> {
-    if owner == ROX_PROCESS_TREE_OWNER {
+    if OWN_APP_OWNERS
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(owner))
+    {
         return Some("own-app");
     }
-    if OS_AUTH_MACOS.contains(&owner) {
+    if OS_AUTH_MACOS
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(owner))
+    {
         return Some("os-auth-macos");
     }
-    if OS_CONSENT_MACOS.contains(&owner) {
+    if OS_AUTH_LINUX
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(owner))
+    {
+        return Some("os-auth-linux");
+    }
+    if OS_CONSENT_MACOS
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(owner))
+    {
         return Some("os-consent-macos");
     }
-    if PASSWORD_MANAGERS_MACOS.contains(&owner) {
+    let owner_lower = owner.to_ascii_lowercase();
+    if PASSWORD_MANAGERS_MACOS
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(owner))
+        || owner_lower.contains("com.1password")
+        || owner_lower.contains("com.agilebits.onepassword")
+        || owner_lower.contains("com.bitwarden")
+        || owner_lower.contains("org.keepassxc")
+        || owner_lower.contains("com.lastpass")
+        || owner_lower.contains("com.dashlane")
+    {
         return Some("password-managers-macos");
     }
     if OS_AUTH_WINDOWS
@@ -119,9 +218,7 @@ pub fn protected_owner_rule(owner: &str, extra_protected_apps: &[String]) -> Opt
     if OS_CONSENT_WINDOWS
         .iter()
         .any(|p| p.eq_ignore_ascii_case(owner))
-        || owner
-            .to_ascii_lowercase()
-            .starts_with(OS_CONSENT_WINDOWS_AUMID_PREFIX)
+        || owner_lower.starts_with(OS_CONSENT_WINDOWS_AUMID_PREFIX)
     {
         return Some("os-consent-windows");
     }
@@ -136,6 +233,25 @@ pub fn protected_owner_rule(owner: &str, extra_protected_apps: &[String]) -> Opt
         .any(|entry| !entry.is_empty() && entry.eq_ignore_ascii_case(owner))
     {
         return Some("org-extra");
+    }
+    None
+}
+
+/// Evaluate the immutable hard deny-list aligned with `roxd::executor::desktop_cua`.
+///
+/// Returns `Some(rule_id)` when either `app_bundle_id` or `window_title` is forbidden.
+pub fn check_hard_deny_list(app_bundle_id: &str, window_title: &str) -> Option<&'static str> {
+    let bundle_lower = app_bundle_id.to_ascii_lowercase();
+    for denied in DENIED_BUNDLE_SUBSTRINGS {
+        if bundle_lower.contains(denied) {
+            return Some("roxd-hard-deny-bundle");
+        }
+    }
+    let title_lower = window_title.to_ascii_lowercase();
+    for pattern in DENIED_TITLE_PATTERNS {
+        if title_lower.contains(pattern) {
+            return Some("roxd-hard-deny-title");
+        }
     }
     None
 }

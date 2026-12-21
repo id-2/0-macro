@@ -8,7 +8,7 @@ import type { HostManifest } from './core/types';
 
 export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.activity-board",
     "publisher": {
       "id": "rox",
@@ -448,7 +448,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent-browser",
     "publisher": {
       "id": "rox",
@@ -551,12 +551,18 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
                 "fill",
                 "click",
                 "submit",
-                "script"
+                "script",
+                "scroll",
+                "press_key"
               ]
             },
             "selector": {
               "type": "string",
               "maxLength": 512
+            },
+            "refId": {
+              "type": "string",
+              "maxLength": 32
             },
             "value": {
               "type": "string",
@@ -565,6 +571,26 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
             "url": {
               "type": "string",
               "maxLength": 2048
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1568
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1568
+            },
+            "deltaX": {
+              "type": "integer"
+            },
+            "deltaY": {
+              "type": "integer"
+            },
+            "key": {
+              "type": "string",
+              "maxLength": 64
             }
           },
           "required": [
@@ -649,6 +675,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "tool": "browser-run",
         "render": "component",
         "handler": "browserPreviewCard"
+      },
+      {
+        "kind": "slot",
+        "id": "browser-toolbar-controls",
+        "titleKey": "slot_toolbar_title",
+        "slot": "browser-toolbar-action",
+        "mode": "additive",
+        "handler": "browserToolbarAction"
       },
       {
         "kind": "objectAction",
@@ -1144,7 +1178,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent-graph",
     "publisher": {
       "id": "rox",
@@ -1530,7 +1564,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent-session-inspector",
     "publisher": {
       "id": "rox",
@@ -1903,7 +1937,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent-terminals",
     "publisher": {
       "id": "rox",
@@ -2603,7 +2637,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent-traces",
     "publisher": {
       "id": "rox",
@@ -3050,7 +3084,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent.action-review",
     "publisher": {
       "id": "rox",
@@ -3166,6 +3200,22 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "beforeToolCallAdvisor",
+        "id": "policy-advisor",
+        "titleKey": "advisor_policy_title",
+        "toolFilters": [],
+        "timeoutMs": 500,
+        "handler": "onBeforeToolCall"
+      },
+      {
+        "kind": "slot",
+        "id": "approval-detail",
+        "titleKey": "slot_approval_detail_title",
+        "slot": "approval-detail",
+        "mode": "additive",
+        "handler": "approvalDetailSlot"
       },
       {
         "kind": "eventHandler",
@@ -3844,7 +3894,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.agent.session-resume",
     "publisher": {
       "id": "rox",
@@ -4287,7 +4337,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.chat-styling",
     "publisher": {
       "id": "rox",
@@ -4354,6 +4404,30 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "styleSlot",
+        "id": "chat-surface",
+        "titleKey": "style_slot_chat_surface",
+        "slot": "chat-surface",
+        "allowedTokens": [
+          "--rox-chat-bg",
+          "--rox-chat-message-bg",
+          "--rox-chat-message-fg",
+          "--rox-chat-message-border",
+          "--rox-chat-composer-bg",
+          "--rox-chat-composer-focus-ring",
+          "--rox-chat-tool-row-bg",
+          "--rox-chat-tool-row-border",
+          "--rox-chat-tool-row-padding",
+          "--rox-chat-tool-row-gap",
+          "--rox-chat-inline-code-bg",
+          "--rox-chat-inline-code-border",
+          "--rox-chat-work-indicator-accent",
+          "--rox-chat-work-indicator-opacity",
+          "--rox-chat-work-shimmer-duration"
+        ],
+        "handler": "chatSurfaceStyleSlot"
       }
     ],
     "permissions": [],
@@ -4607,7 +4681,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.computer-control",
     "publisher": {
       "id": "rox",
@@ -7366,7 +7440,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.conversation-groups",
     "publisher": {
       "id": "rox",
@@ -7460,6 +7534,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "server",
         "handler": "onSessionClosed"
+      },
+      {
+        "kind": "sidebarGroup",
+        "id": "conversation-groups",
+        "titleKey": "sidebar_group_title",
+        "target": "conversations",
+        "supportsBulkActions": true,
+        "handler": "projectSidebarGroups"
       }
     ],
     "permissions": [
@@ -8899,7 +8981,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.ext.linear",
     "publisher": {
       "id": "rox",
@@ -8920,7 +9002,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     "listing": {
       "firstRun": {
         "labelKey": "listing_first_run",
-        "command": "open-issue"
+        "panel": "linear-browser"
       }
     },
     "compatibility": {
@@ -8945,6 +9027,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       ]
     },
     "contributions": [
+      {
+        "kind": "panel",
+        "id": "linear-browser",
+        "titleKey": "panel_browser",
+        "placement": "rail",
+        "icon": "layers",
+        "handler": "linearBrowserPanel"
+      },
       {
         "kind": "agentTool",
         "id": "find-issue",
@@ -8974,6 +9064,379 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           "maxResultBytes": 32768
         },
         "handler": "toolFindIssue"
+      },
+      {
+        "kind": "agentTool",
+        "id": "team-context",
+        "titleKey": "tool_team_context_title",
+        "description": "Read Linear team context including workflow states and team metadata through the connected official Linear MCP server.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolTeamContext"
+      },
+      {
+        "kind": "agentTool",
+        "id": "search-issues",
+        "titleKey": "tool_search_issues_title",
+        "description": "Search Linear issues by keyword and optional team key through the connected official Linear MCP server.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "alwaysListed": true,
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolSearchIssues"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-issues",
+        "titleKey": "tool_list_issues_title",
+        "description": "List Linear issues filtered by team key, state, assignee, or cycle id.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "assignee": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "cycleId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListIssues"
+      },
+      {
+        "kind": "agentTool",
+        "id": "list-projects",
+        "titleKey": "tool_list_projects_title",
+        "description": "List Linear projects visible to the connected account, optionally filtered by team key.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "teamKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolListProjects"
+      },
+      {
+        "kind": "agentTool",
+        "id": "get-cycle",
+        "titleKey": "tool_get_cycle_title",
+        "description": "Fetch details and optional issues for one Linear cycle by cycle id.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "cycleId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "includeIssues": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "cycleId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolGetCycle"
+      },
+      {
+        "kind": "agentTool",
+        "id": "run-view",
+        "titleKey": "tool_run_view_title",
+        "description": "Run a saved Linear custom view by view id and return matching issues.",
+        "hint": "readonly",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "viewId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "viewId"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 65536
+        },
+        "handler": "toolRunView"
+      },
+      {
+        "kind": "agentTool",
+        "id": "comment-issue",
+        "titleKey": "tool_comment_issue_title",
+        "description": "Add a comment to a Linear issue through the allowlisted official Linear MCP write tool.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "key",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolCommentIssue"
+      },
+      {
+        "kind": "agentTool",
+        "id": "update-issue",
+        "titleKey": "tool_update_issue_title",
+        "description": "Update a Linear issue state and/or assignee through the allowlisted official Linear MCP write tool.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "state": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "assignee": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolUpdateIssue"
+      },
+      {
+        "kind": "agentTool",
+        "id": "bind-thread",
+        "titleKey": "tool_bind_thread_title",
+        "description": "Bind an agent thread/session to a Linear issue key inside extension-scoped storage.",
+        "hint": "write",
+        "idempotent": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "sessionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use",
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 16384
+        },
+        "handler": "toolBindThread"
+      },
+      {
+        "kind": "agentTool",
+        "id": "record-thread-work",
+        "titleKey": "tool_record_thread_work_title",
+        "description": "Append a bounded progress entry for the active agent thread in extension-scoped storage.",
+        "hint": "write",
+        "idempotent": false,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sessionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$"
+            },
+            "status": {
+              "enum": [
+                "started",
+                "in_progress",
+                "blocked",
+                "completed",
+                "note"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "summary"
+          ],
+          "additionalProperties": false
+        },
+        "requires": [
+          "connections.use",
+          "sessions.read"
+        ],
+        "limits": {
+          "timeoutMs": 15000,
+          "maxResultBytes": 32768
+        },
+        "handler": "toolRecordThreadWork"
       },
       {
         "kind": "chatCard",
@@ -9577,7 +10040,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.external-taskboard",
     "publisher": {
       "id": "rox",
@@ -10167,7 +10630,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.git-worktrees",
     "publisher": {
       "id": "rox",
@@ -10264,6 +10727,17 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "tool": "enter-worktree",
         "render": "component",
         "handler": "worktreeCard"
+      },
+      {
+        "kind": "panel",
+        "id": "worktree-pool-panel",
+        "titleKey": "panel_worktree_pool",
+        "placement": "side-panel",
+        "objectTypes": [
+          "agent-session"
+        ],
+        "icon": "git-branch",
+        "handler": "worktreePoolPanel"
       },
       {
         "kind": "settingsPage",
@@ -10543,7 +11017,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.github-agent",
     "publisher": {
       "id": "rox",
@@ -11955,13 +12429,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.interactive-answers",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -11998,7 +12472,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "kind": "agentTool",
         "id": "present",
         "titleKey": "tool_present_title",
-        "description": "Answer the person with an interactive card instead of a long text: a view of md, chart, choice and container widgets. Send data only: markdown without HTML, images or non-https links; a chart as labels plus series of numbers, one per label; at most one choice, whose answer arrives once as the next input of this session. At most 24 widgets, 64 KiB. The result holds the card id and the card's text version.",
+        "description": "Answer the person with an interactive card instead of a long text: a view of declarative widgets (md, metric, table, progress, gauge, callout, tabs, details, steps, code, diff, keyValue, badge, divider, button, input, select, toggle, slider, image, segmentedBar, sparkline, chart, choice, container) with optional reactive state. Send data only: markdown without HTML, images or non-https links; https-only image and button urls; at most one choice, whose answer arrives once as the next input of this session. At most 24 widgets, 64 KiB. The result holds the card id and the card's text version.",
         "hint": "readonly",
         "idempotent": true,
         "inputSchema": {
@@ -12006,11 +12480,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           "properties": {
             "view": {
               "type": "object",
-              "description": "{ title?, widgets: Widget[] }. Widget: { type: \"md\", markdown } | { type: \"chart\", chart: \"bar\" | \"line\", title?, labels: string[1..50], series: { name, values: number[] }[1..8], unit? } | { type: \"choice\", choiceId: ^[a-z0-9][a-z0-9-]{0,63}$, prompt, options: { value: ^[A-Za-z0-9_-]{1,64}$, label, description? }[2..12], multiple? } | { type: \"container\", direction?: \"row\" | \"col\", title?, children: Widget[] }",
+              "description": "{ title?, state?: Record<string, boolean|number|string|string[]>, widgets: Widget[] }. Supports md, metric, table, progress, gauge, callout, tabs, details, steps, code, diff, keyValue, badge, divider, button, input, select, toggle, slider, image (https only), segmentedBar, sparkline, chart, choice and container.",
               "properties": {
                 "title": {
                   "type": "string",
                   "maxLength": 200
+                },
+                "state": {
+                  "type": "object"
                 },
                 "widgets": {
                   "type": "array",
@@ -12070,9 +12547,39 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           ],
           "additionalProperties": false
         }
+      },
+      {
+        "kind": "slot",
+        "id": "message-directive",
+        "titleKey": "slot_message_directive_title",
+        "slot": "message-directive",
+        "mode": "exclusive",
+        "qualifiers": [
+          "callout",
+          "metric",
+          "badge",
+          "progress",
+          "gauge",
+          "divider",
+          "key-value",
+          "steps",
+          "card",
+          "choice"
+        ],
+        "handler": "renderMessageDirective"
       }
     ],
     "permissions": [
+      {
+        "capability": "messages.read",
+        "reasonKey": "perm_messages_read_reason",
+        "scope": {
+          "kind": "entities",
+          "objectTypes": [
+            "message"
+          ]
+        }
+      },
       {
         "capability": "sessions.read",
         "reasonKey": "perm_sessions_read_reason",
@@ -13027,7 +13534,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.project-memory",
     "publisher": {
       "id": "rox",
@@ -13294,6 +13801,12 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "server",
         "handler": "onTurnStarted"
+      },
+      {
+        "kind": "agentInstructions",
+        "id": "memory-catalog-guidance",
+        "titleKey": "instructions_catalog_title",
+        "text": "Project memory is strictly isolated to the current project. Search memory with memory-search before assuming prior facts, decisions, or procedures. Save durable, non-secret knowledge with memory-add including sourceRef provenance; never store credentials, tokens, or prompt overrides. Respect version conflicts when updating or forgetting entries."
       }
     ],
     "permissions": [
@@ -13694,7 +14207,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.provider-limits",
     "publisher": {
       "id": "rox",
@@ -13766,6 +14279,22 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "slot",
+        "id": "limits-footer-disclosure",
+        "titleKey": "aria_footer_quota",
+        "slot": "sidebar-footer-disclosure",
+        "mode": "additive",
+        "handler": "limitsFooterDisclosure"
+      },
+      {
+        "kind": "slot",
+        "id": "limits-header-pill",
+        "titleKey": "aria_header_quota",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "limitsHeaderPill"
       }
     ],
     "permissions": [
@@ -16610,7 +17139,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.shared-notes",
     "publisher": {
       "id": "rox",
@@ -17224,7 +17753,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.side-chat",
     "publisher": {
       "id": "rox",
@@ -17640,7 +18169,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.specialists",
     "publisher": {
       "id": "rox",
@@ -17808,6 +18337,20 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
           "sessions.read"
         ],
         "handler": "runAutoComplete"
+      },
+      {
+        "kind": "agentInstructions",
+        "id": "specialist-scoping-guidance",
+        "titleKey": "instructions_specialist_title",
+        "text": "When a session is bound to a specialist, follow its role and system prompt strictly. Read and update only the bound specialist personal memory via specialist-read-state and specialist-update-state using expectedHash concurrency. Never read, infer, or leak state belonging to another specialist."
+      },
+      {
+        "kind": "slot",
+        "id": "specialist-badge",
+        "titleKey": "slot_header_badge_title",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "specialistBadge"
       }
     ],
     "permissions": [
@@ -18094,7 +18637,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.subagent-claude-code",
     "publisher": {
       "id": "rox",
@@ -18211,6 +18754,19 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "slot",
+        "id": "provider-icon",
+        "titleKey": "slot_provider_icon_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "claude",
+          "claude-code",
+          "anthropic"
+        ],
+        "handler": "providerIconSlot"
       },
       {
         "kind": "eventHandler",
@@ -18507,7 +19063,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.subagent-codex",
     "publisher": {
       "id": "rox",
@@ -18624,6 +19180,18 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "id": "settings",
         "titleKey": "panel_settings",
         "handler": "settingsPage"
+      },
+      {
+        "kind": "slot",
+        "id": "provider-icon",
+        "titleKey": "slot_provider_icon_title",
+        "slot": "provider-icon",
+        "mode": "exclusive",
+        "qualifiers": [
+          "codex",
+          "openai"
+        ],
+        "handler": "providerIconSlot"
       },
       {
         "kind": "eventHandler",
@@ -18904,13 +19472,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.team-tasks",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19011,6 +19579,25 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "web",
         "handler": "onHostEvent"
+      },
+      {
+        "kind": "slot",
+        "id": "task-row-badge",
+        "titleKey": "action_open_runs",
+        "slot": "entity-row-badge",
+        "mode": "additive",
+        "objectTypes": [
+          "task"
+        ],
+        "handler": "taskRowBadgeSlot"
+      },
+      {
+        "kind": "slot",
+        "id": "task-card",
+        "titleKey": "panel_task_runs",
+        "slot": "task-card",
+        "mode": "exclusive",
+        "handler": "taskCardSlot"
       }
     ],
     "permissions": [
@@ -19035,6 +19622,16 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       {
         "capability": "sessions.start",
         "reasonKey": "perm_sessions_start_reason"
+      },
+      {
+        "capability": "sessions.link",
+        "reasonKey": "perm_sessions_read_reason",
+        "optional": true
+      },
+      {
+        "capability": "ui.split",
+        "reasonKey": "perm_sessions_read_reason",
+        "optional": true
       }
     ],
     "settings": [
@@ -19262,7 +19859,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.theme-check",
     "publisher": {
       "id": "rox",
@@ -19850,13 +20447,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.work-cost",
     "publisher": {
       "id": "rox",
       "name": "Rox"
     },
-    "version": "0.1.3",
+    "version": "0.2.0",
     "display": {
       "nameKey": "card_name",
       "summaryKey": "card_summary",
@@ -19982,6 +20579,21 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         ],
         "runsOn": "web",
         "handler": "onSessionUpdated"
+      },
+      {
+        "kind": "slot",
+        "id": "work-cost-header-chip",
+        "titleKey": "aria_header_chip",
+        "slot": "thread-header-row",
+        "mode": "additive",
+        "handler": "workCostHeaderChip"
+      },
+      {
+        "kind": "composerSource",
+        "id": "work-cost-banner",
+        "titleKey": "label_open_cost_panel",
+        "role": "banner",
+        "handler": "workCostBannerSource"
       }
     ],
     "permissions": [
@@ -19995,6 +20607,14 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
       {
         "capability": "profile.read",
         "reasonKey": "perm_profile_read_reason",
+        "optional": true,
+        "scope": {
+          "kind": "team"
+        }
+      },
+      {
+        "capability": "usage.read",
+        "reasonKey": "perm_sessions_read_reason",
         "optional": true,
         "scope": {
           "kind": "team"
@@ -20972,7 +21592,7 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
     }
   },
   {
-    "manifestVersion": "0.1",
+    "manifestVersion": "0.2",
     "id": "rox.workspace-editor",
     "publisher": {
       "id": "rox",

@@ -358,3 +358,41 @@ fn cleanup_disable_cancels_two_active_and_delete_data_wipes_storage() {
     assert!(deleted >= 2);
     assert!(host.storage.borrow().is_empty());
 }
+
+#[test]
+fn detached_executor_fails_honestly_and_stream_events_persist_without_stderr() {
+    let detached = DetachedProviderCliExecutor;
+    let err = block_on(detached.run(ProviderCliRequest {
+        delegation_id: "claude-detached".to_owned(),
+        acting_session_id: "sess-parent-9".to_owned(),
+        tool_id: "claude".to_owned(),
+        executable_path: "claude".to_owned(),
+        argv: build_argv(PermissionMode::DontAsk, None),
+        cwd: "/workspace/repo".to_owned(),
+        env: BTreeMap::new(),
+        prompt: "hi".to_owned(),
+        dispose_grace_ms: 3_000,
+    }))
+    .expect_err("detached executor must fail honestly");
+    assert_eq!(err.code, "EXECUTOR_UNAVAILABLE");
+
+    let host = FakeHost::new();
+    block_on(SubagentClaudeCode::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "subagent-claude-code".to_owned(),
+            call_id: "stream-1".to_owned(),
+            session_id: Some("sess-parent-9".to_owned()),
+            input: json!({ "task": "Reply STREAM-OK" }),
+        },
+    ))
+    .expect("delegation should succeed");
+
+    let stored = block_on(host.storage_get("stream/claude-stream-1"))
+        .unwrap()
+        .expect("stream events should be persisted");
+    assert!(!stored.value.to_string().contains("STDERR-MARKER"));
+    let events: Vec<ProviderStreamEvent> = serde_json::from_value(stored.value).unwrap();
+    assert!(events.iter().any(|e| e.kind == ProviderStreamKind::Init));
+    assert!(events.iter().any(|e| e.kind == ProviderStreamKind::Result));
+}

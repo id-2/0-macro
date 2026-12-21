@@ -8,13 +8,40 @@
 //!   tests without OS Accessibility or Screen Recording access.
 
 use crate::computer_control::policy::{
-    AxNode, DesktopWindow, LeaseMatch, PolicyDenial, Rect, SurfaceOp, evaluate_surface,
-    redact_tree, secure_field_bounds,
+    AxNode, DesktopWindow, LeaseMatch, PolicyDenial, Rect, SurfaceOp, check_hard_deny_list,
+    evaluate_surface, protected_owner_rule, redact_tree, secure_field_bounds,
 };
 use crate::provider_cli::ExecutionMode;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+
+/// Maximum snapshot longest edge in pixels aligned with `roxd`.
+pub const MAX_SNAPSHOT_LONGEST_SIDE_PX: u32 = 1_568;
+/// Maximum raw snapshot payload bytes aligned with `roxd` (256 KiB).
+pub const MAX_SNAPSHOT_BYTES: usize = 262_144;
+
+/// Live window metadata aligned with `roxd::executor::desktop_cua::DesktopWindowInfo`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopWindowInfo {
+    pub window_id: String,
+    pub app_bundle_id: String,
+    pub window_title: String,
+    pub is_focused: bool,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Platform OS permission state aligned with `roxd::executor::desktop_cua::DesktopPermissionStatus`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopPermissionStatus {
+    pub platform_supported: bool,
+    pub accessibility_granted: bool,
+    pub screen_recording_granted: bool,
+    pub detail: String,
+}
 
 /// Typed desktop input actions (no `cua_run_code` arbitrary execution).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +70,10 @@ pub struct WindowCapture {
     pub window_id: String,
     pub width: u32,
     pub height: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mime: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_base64: Option<String>,
     pub blacked_out_rects: Vec<Rect>,
     pub mode: ExecutionMode,
 }
@@ -97,12 +128,25 @@ pub trait DesktopCuaExecutor: Send + Sync {
     fn release_held_inputs(&self, lease_id: &str) -> Result<Vec<HeldInput>, AdapterError>;
 }
 
-/// Real desktop runtime guard when no signed Rox helper is connected.
-#[derive(Debug)]
+/// Real desktop runtime adapter that delegates to an injected native backend
+/// when present and fails closed with [`AdapterError::HelperUnavailable`] when
+/// no backend is configured.
 pub struct RealDesktopCuaExecutor {
     pub platform_ok: bool,
     pub accessibility_ok: bool,
     pub screen_recording_ok: bool,
+    backend: Option<Arc<dyn DesktopCuaExecutor>>,
+}
+
+impl std::fmt::Debug for RealDesktopCuaExecutor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RealDesktopCuaExecutor")
+            .field("platform_ok", &self.platform_ok)
+            .field("accessibility_ok", &self.accessibility_ok)
+            .field("screen_recording_ok", &self.screen_recording_ok)
+            .field("has_backend", &self.backend.is_some())
+            .finish()
+    }
 }
 
 impl Default for RealDesktopCuaExecutor {
@@ -111,7 +155,62 @@ impl Default for RealDesktopCuaExecutor {
             platform_ok: cfg!(any(target_os = "macos", target_os = "windows")),
             accessibility_ok: false,
             screen_recording_ok: false,
+            backend: None,
         }
+    }
+}
+
+impl RealDesktopCuaExecutor {
+    /// Construct a real desktop executor backed by an injected runtime implementation.
+    pub fn from_backend(backend: Arc<dyn DesktopCuaExecutor>) -> Self {
+        let perms_ok = backend.os_permissions_granted();
+        Self {
+            platform_ok: backend.platform_supported(),
+            accessibility_ok: perms_ok,
+            screen_recording_ok: perms_ok,
+            backend: Some(backend),
+        }
+    }
+
+    /// Attach a backend to an existing guard configuration without bypassing checks.
+    pub fn with_backend(mut self, backend: Arc<dyn DesktopCuaExecutor>) -> Self {
+        self.backend = Some(backend);
+        self
+    }
+
+    fn verify_window_allowed(
+        &self,
+        backend: &dyn DesktopCuaExecutor,
+        window_id: &str,
+        op: SurfaceOp,
+        extra_protected: &[String],
+    ) -> Result<DesktopWindow, AdapterError> {
+        if backend.session_locked() {
+            return Err(AdapterError::PolicyDenied(PolicyDenial {
+                code: "SESSION_LOCKED",
+                rule_id: "session-locked",
+            }));
+        }
+        let window = backend
+            .window(window_id)
+            .ok_or(AdapterError::WindowNotFound)?;
+        if let Some(rule_id) = protected_owner_rule(&window.owner, extra_protected)
+            .or_else(|| check_hard_deny_list(&window.owner, &window.title))
+        {
+            return Err(AdapterError::PolicyDenied(PolicyDenial {
+                code: "PROTECTED_SURFACE",
+                rule_id,
+            }));
+        }
+        evaluate_surface(
+            false,
+            &window,
+            LeaseMatch::Active,
+            op,
+            extra_protected,
+        )
+        .map_err(AdapterError::PolicyDenied)?;
+        Ok(window)
     }
 }
 
@@ -121,74 +220,132 @@ impl DesktopCuaExecutor for RealDesktopCuaExecutor {
     }
 
     fn platform_supported(&self) -> bool {
-        self.platform_ok
+        match &self.backend {
+            Some(backend) => self.platform_ok && backend.platform_supported(),
+            None => self.platform_ok,
+        }
     }
 
     fn os_permissions_granted(&self) -> bool {
-        self.accessibility_ok && self.screen_recording_ok
+        let local_ok = self.accessibility_ok && self.screen_recording_ok;
+        match &self.backend {
+            Some(backend) => local_ok && backend.os_permissions_granted(),
+            None => local_ok,
+        }
     }
 
     fn session_locked(&self) -> bool {
-        false
+        self.backend
+            .as_ref()
+            .is_some_and(|backend| backend.session_locked())
     }
 
-    fn window(&self, _window_id: &str) -> Option<DesktopWindow> {
-        None
+    fn window(&self, window_id: &str) -> Option<DesktopWindow> {
+        self.backend
+            .as_ref()
+            .and_then(|backend| backend.window(window_id))
     }
 
     fn all_windows(&self) -> Vec<DesktopWindow> {
-        Vec::new()
+        match &self.backend {
+            Some(backend) => backend
+                .all_windows()
+                .into_iter()
+                .filter(|w| {
+                    protected_owner_rule(&w.owner, &[]).is_none()
+                        && check_hard_deny_list(&w.owner, &w.title).is_none()
+                })
+                .collect(),
+            None => Vec::new(),
+        }
     }
 
     fn observe_tree(
         &self,
-        _lease_id: &str,
-        _window_id: &str,
-        _extra_protected: &[String],
+        lease_id: &str,
+        window_id: &str,
+        extra_protected: &[String],
     ) -> Result<Vec<AxNode>, AdapterError> {
-        if !self.platform_ok {
+        if !self.platform_supported() {
             return Err(AdapterError::UnsupportedPlatform);
         }
         if !self.os_permissions_granted() {
             return Err(AdapterError::OsPermissionMissing);
         }
-        Err(AdapterError::HelperUnavailable)
+        let backend = self
+            .backend
+            .as_deref()
+            .ok_or(AdapterError::HelperUnavailable)?;
+        self.verify_window_allowed(backend, window_id, SurfaceOp::ObserveTree, extra_protected)?;
+        let nodes = backend.observe_tree(lease_id, window_id, extra_protected)?;
+        Ok(redact_tree(&nodes))
     }
 
     fn capture_window(
         &self,
-        _lease_id: &str,
-        _window_id: &str,
-        _max_long_edge: u32,
-        _extra_protected: &[String],
+        lease_id: &str,
+        window_id: &str,
+        max_long_edge: u32,
+        extra_protected: &[String],
     ) -> Result<WindowCapture, AdapterError> {
-        if !self.platform_ok {
+        if !self.platform_supported() {
             return Err(AdapterError::UnsupportedPlatform);
         }
         if !self.os_permissions_granted() {
             return Err(AdapterError::OsPermissionMissing);
         }
-        Err(AdapterError::HelperUnavailable)
+        let backend = self
+            .backend
+            .as_deref()
+            .ok_or(AdapterError::HelperUnavailable)?;
+        self.verify_window_allowed(backend, window_id, SurfaceOp::Capture, extra_protected)?;
+        let clamped_edge = max_long_edge.clamp(1, MAX_SNAPSHOT_LONGEST_SIDE_PX);
+        let mut capture =
+            backend.capture_window(lease_id, window_id, clamped_edge, extra_protected)?;
+        if capture.width > MAX_SNAPSHOT_LONGEST_SIDE_PX
+            || capture.height > MAX_SNAPSHOT_LONGEST_SIDE_PX
+        {
+            return Err(AdapterError::HelperUnavailable);
+        }
+        if let Some(data) = &capture.data_base64 {
+            use base64::Engine as _;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(data)
+                .map_err(|_| AdapterError::HelperUnavailable)?;
+            if bytes.len() > MAX_SNAPSHOT_BYTES {
+                return Err(AdapterError::HelperUnavailable);
+            }
+        }
+        capture.mode = ExecutionMode::RealRuntime;
+        Ok(capture)
     }
 
     fn dispatch_input(
         &self,
-        _lease_id: &str,
-        _window_id: &str,
-        _action: InputAction,
-        _extra_protected: &[String],
+        lease_id: &str,
+        window_id: &str,
+        action: InputAction,
+        extra_protected: &[String],
     ) -> Result<(), AdapterError> {
-        if !self.platform_ok {
+        if !self.platform_supported() {
             return Err(AdapterError::UnsupportedPlatform);
         }
         if !self.os_permissions_granted() {
             return Err(AdapterError::OsPermissionMissing);
         }
-        Err(AdapterError::HelperUnavailable)
+        let backend = self
+            .backend
+            .as_deref()
+            .ok_or(AdapterError::HelperUnavailable)?;
+        self.verify_window_allowed(backend, window_id, SurfaceOp::Input, extra_protected)?;
+        backend.dispatch_input(lease_id, window_id, action, extra_protected)
     }
 
-    fn release_held_inputs(&self, _lease_id: &str) -> Result<Vec<HeldInput>, AdapterError> {
-        Ok(Vec::new())
+    fn release_held_inputs(&self, lease_id: &str) -> Result<Vec<HeldInput>, AdapterError> {
+        match &self.backend {
+            Some(backend) => backend.release_held_inputs(lease_id),
+            None => Ok(Vec::new()),
+        }
     }
 }
 
@@ -412,6 +569,8 @@ impl DesktopCuaExecutor for SimulatedDesktopCuaExecutor {
             window_id: window_id.to_owned(),
             width: clamped_w,
             height: clamped_h,
+            mime: Some("image/png".to_owned()),
+            data_base64: None,
             blacked_out_rects,
             mode: ExecutionMode::Simulated,
         })

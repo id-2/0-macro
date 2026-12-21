@@ -41,6 +41,23 @@ export default {
   ui_revoked_notice:
     'Control was revoked. No further browser actions will run.',
   ui_takeover_notice: 'You took over this browser session.',
+  ui_agent_resumed_notice: 'Agent control resumed for this browser session.',
+  ui_takeover_toggle: 'Human takeover',
+  ui_refs_heading: 'Accessibility refs',
+  ui_refs_empty: 'No interactive accessibility refs reported yet.',
+  ui_navigate_placeholder: 'https://example.com or http://127.0.0.1:8080',
+  ui_fill_placeholder: 'Value to enter for {{ref}}',
+  ui_action_queued: 'Queued {{action}} request.',
+  ui_active_sessions: 'Active browser sessions: {{count}}',
+  ui_no_active_sessions: 'No active browser sessions.',
+  ui_blocked_schemes_hint:
+    'Only https:// and loopback http:// hosts in the allowlist are permitted. file://, chrome://, javascript:, data:, and cloud metadata hosts are always blocked.',
+  slot_toolbar_title: 'Agent Browser controls',
+  state_takeover: 'Takeover',
+  action_navigate: 'Navigate',
+  action_click_ref: 'Click',
+  action_fill_ref: 'Fill',
+  action_release_takeover: 'Release to agent',
   diag_missing_control: 'Browser control permission is not granted.',
   diag_missing_hosts: 'No allowed hosts are configured.',
   error_control_revoked: 'Control was revoked. Open a new session to continue.',
@@ -48,4 +65,7 @@ export default {
   error_browser_missing: 'No Chromium browser was found on this runtime.',
   error_session_not_owned:
     'This browser session belongs to another agent session.',
+  error_action_blocked:
+    'Action blocked while human takeover or revocation is active.',
+  error_executor_unavailable: 'No browser executor backend is configured.',
 };

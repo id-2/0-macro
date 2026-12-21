@@ -6,6 +6,133 @@ use serde_json::{Value, json};
 
 pub const PACKAGE_ID: &str = "rox.agent.action-review";
 pub const VERSION: &str = "0.1.1";
+pub const ADVISOR_RULES_STORAGE_KEY: &str = "advisor/rules";
+pub const DEFAULT_ADVISOR_TIMEOUT_MS: u64 = 500;
+const MAX_RULE_PATTERN_BYTES: usize = 128;
+
+/// Monotonic narrowing rule action. Intentionally has NO allow or override
+/// variant so rules can never weaken host policy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AdvisorRuleAction {
+    Warn,
+    Hold,
+}
+
+/// User-configured monotonic narrowing rule evaluated before tool execution.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdvisorRule {
+    pub id: String,
+    pub tool_pattern: String,
+    pub risk_level: RiskLevel,
+    pub action: AdvisorRuleAction,
+    pub enabled: bool,
+    pub reason: String,
+}
+
+pub fn is_valid_rule(rule: &AdvisorRule) -> bool {
+    let pattern = rule.tool_pattern.trim();
+    if pattern.is_empty()
+        || pattern.len() > MAX_RULE_PATTERN_BYTES
+        || pattern.chars().any(char::is_control)
+    {
+        return false;
+    }
+    if rule.action == AdvisorRuleAction::Hold && rule.reason.trim().is_empty() {
+        return false;
+    }
+    true
+}
+
+pub fn matches_tool_pattern(pattern: &str, tool_name: &str) -> bool {
+    let p = pattern.trim().to_ascii_lowercase();
+    let t = tool_name.trim().to_ascii_lowercase();
+    if p.is_empty() || t.is_empty() {
+        return false;
+    }
+    if p == "*" {
+        return true;
+    }
+    let parts: Vec<&str> = p.split('*').collect();
+    if parts.len() == 1 {
+        return t == p;
+    }
+    let mut remainder = t.as_str();
+    if !parts[0].is_empty() {
+        let Some(rest) = remainder.strip_prefix(parts[0]) else {
+            return false;
+        };
+        remainder = rest;
+    }
+    let last_idx = parts.len() - 1;
+    for part in &parts[1..last_idx] {
+        if part.is_empty() {
+            continue;
+        }
+        let Some(pos) = remainder.find(part) else {
+            return false;
+        };
+        remainder = &remainder[pos + part.len()..];
+    }
+    if !parts[last_idx].is_empty() {
+        return remainder.ends_with(parts[last_idx]);
+    }
+    true
+}
+
+fn risk_rank(level: RiskLevel) -> u8 {
+    match level {
+        RiskLevel::Low => 1,
+        RiskLevel::Medium => 2,
+        RiskLevel::High => 3,
+    }
+}
+
+/// Evaluates enabled advisor rules against `tool_name` (monotonic narrowing only).
+pub fn evaluate_rules(rules: &[AdvisorRule], tool_name: &str) -> Option<AdvisoryOutcome> {
+    let mut highest_warn: Option<(RiskLevel, String)> = None;
+    for rule in rules {
+        if !rule.enabled || !is_valid_rule(rule) {
+            continue;
+        }
+        if !matches_tool_pattern(&rule.tool_pattern, tool_name) {
+            continue;
+        }
+        if rule.action == AdvisorRuleAction::Hold {
+            return Some(AdvisoryOutcome::Hold {
+                code: "action_review/rule-hold".to_owned(),
+                risk: Some(rule.risk_level),
+                reason: rule.reason.trim().to_owned(),
+            });
+        }
+        let replace = match &highest_warn {
+            None => true,
+            Some((prev, _)) => risk_rank(rule.risk_level) > risk_rank(*prev),
+        };
+        if replace {
+            highest_warn = Some((rule.risk_level, rule.reason.trim().to_owned()));
+        }
+    }
+    highest_warn.map(|(risk, reason)| AdvisoryOutcome::Advise {
+        risk,
+        model_decision: ModelDecision::Deny,
+        reason: if reason.is_empty() {
+            None
+        } else {
+            Some(reason)
+        },
+    })
+}
+
+/// Fail-closed advisory outcome used when evaluation times out or errors.
+pub fn fail_closed_outcome(detail: impl Into<String>) -> AdvisoryOutcome {
+    AdvisoryOutcome::Hold {
+        code: "action_review/failed".to_owned(),
+        risk: None,
+        reason: detail.into(),
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageError {
@@ -146,7 +273,10 @@ impl ActionReview {
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
 
-        let (model_decision, risk, reason, advisory) = if !should_review {
+        let rules = Self::load_rules(host).await.unwrap_or_default();
+        let rule_advisory = evaluate_rules(&rules, &pending.tool_name);
+
+        let (mut model_decision, mut risk, mut reason, mut advisory) = if !should_review {
             (None, None, None, AdvisoryOutcome::NoOpinion)
         } else {
             let user_prompt = json!({
@@ -189,11 +319,7 @@ impl ActionReview {
                 }
                 Err(err) => {
                     let outcome = if fail_closed {
-                        AdvisoryOutcome::Hold {
-                            code: "action_review/failed".to_owned(),
-                            risk: None,
-                            reason: err.detail.clone(),
-                        }
+                        fail_closed_outcome(err.detail.clone())
                     } else {
                         AdvisoryOutcome::NoOpinion
                     };
@@ -201,6 +327,43 @@ impl ActionReview {
                 }
             }
         };
+
+        // Monotonic rule narrowing: a matching Hold rule always holds Run -> Prompt,
+        // even if the reviewer model allowed the call or failed open.
+        if let Some(rule_outcome) = rule_advisory {
+            let already_held = matches!(advisory, AdvisoryOutcome::Hold { .. });
+            let no_opinion = matches!(advisory, AdvisoryOutcome::NoOpinion);
+            match rule_outcome {
+                AdvisoryOutcome::Hold {
+                    code,
+                    risk: rule_risk,
+                    reason: rule_reason,
+                } if !already_held => {
+                    model_decision = Some(ModelDecision::Deny);
+                    risk = rule_risk.or(risk);
+                    reason = Some(rule_reason.clone());
+                    advisory = AdvisoryOutcome::Hold {
+                        code,
+                        risk: rule_risk,
+                        reason: rule_reason,
+                    };
+                }
+                AdvisoryOutcome::Advise {
+                    risk: rule_risk,
+                    model_decision: rule_decision,
+                    reason: rule_reason,
+                } if no_opinion => {
+                    risk = Some(rule_risk);
+                    reason = rule_reason.clone();
+                    advisory = AdvisoryOutcome::Advise {
+                        risk: rule_risk,
+                        model_decision: rule_decision,
+                        reason: rule_reason,
+                    };
+                }
+                _ => {}
+            }
+        }
 
         // CRITICAL: intersect with authoritative host policy. Refuse ALWAYS stays Refuse.
         let effective_verdict = combine_with_host_policy(host_verdict, &advisory);
@@ -304,10 +467,43 @@ impl ActionReview {
         host.cancel_inflight_reviews().await
     }
 
+    /// Loads validated monotonic narrowing advisor rules.
+    pub async fn load_rules<H: Host>(host: &H) -> Result<Vec<AdvisorRule>, PackageError> {
+        let Some(stored) = host.storage_get(ADVISOR_RULES_STORAGE_KEY).await? else {
+            return Ok(Vec::new());
+        };
+        let rules: Vec<AdvisorRule> = serde_json::from_value(stored.value).unwrap_or_default();
+        Ok(rules.into_iter().filter(is_valid_rule).collect())
+    }
+
+    /// Saves validated monotonic narrowing advisor rules.
+    pub async fn save_rules<H: Host>(
+        host: &H,
+        rules: &[AdvisorRule],
+    ) -> Result<u64, PackageError> {
+        let mut sanitized = Vec::with_capacity(rules.len());
+        for rule in rules {
+            if !is_valid_rule(rule) {
+                return Err(PackageError::invalid("invalid advisor rule"));
+            }
+            sanitized.push(AdvisorRule {
+                id: rule.id.clone(),
+                tool_pattern: rule.tool_pattern.trim().to_owned(),
+                risk_level: rule.risk_level,
+                action: rule.action,
+                enabled: rule.enabled,
+                reason: rule.reason.trim().to_owned(),
+            });
+        }
+        let val = serde_json::to_value(&sanitized)
+            .map_err(|_| PackageError::invalid("failed to serialize advisor rules"))?;
+        host.storage_set(ADVISOR_RULES_STORAGE_KEY, val, None).await
+    }
+
     /// Wipes all review audit rows on explicit delete-data.
     pub async fn delete_data<H: Host>(host: &H) -> Result<usize, PackageError> {
         let mut deleted = 0;
-        for prefix in ["review/", "session/"] {
+        for prefix in ["review/", "session/", "advisor/"] {
             let keys = host.storage_list(prefix, 10_000).await?;
             for key in keys {
                 host.storage_delete(&key).await?;

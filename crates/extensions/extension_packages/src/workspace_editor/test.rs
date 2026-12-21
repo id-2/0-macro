@@ -1,6 +1,8 @@
 use super::*;
 use crate::executor_adapters::ExecutorErrorCode;
 use crate::executor_adapters::files::FilesConfinement;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use std::fs;
 use std::os::unix::fs::symlink;
 use tempfile::TempDir;
@@ -125,4 +127,123 @@ fn disable_clears_search_cache_and_delete_data_clears_tabs() {
         fs::read_to_string(ws.path().join("one.ts")).unwrap(),
         "export const one = 1;\n"
     );
+}
+
+#[test]
+fn files_lease_contract_list_stat_read_write_rename_mkdir_search() {
+    let ws = TempDir::new().unwrap();
+    let mut editor = WorkspaceEditorService::new(ws.path(), EditorConfig::default()).unwrap();
+
+    let mk = editor
+        .execute_files_lease(
+            FilesLeaseRequest::MakeDir {
+                path: "src".to_owned(),
+            },
+            true,
+            true,
+        )
+        .unwrap();
+    assert_eq!(mk, FilesLeaseResponse::Done);
+
+    let first_write = editor
+        .execute_files_lease(
+            FilesLeaseRequest::Write {
+                path: "src/note.txt".to_owned(),
+                chunk_base64: BASE64.encode(b"hello lease\n"),
+                seq: 0,
+                last: true,
+                if_revision: None,
+            },
+            true,
+            true,
+        )
+        .unwrap();
+    let rev = match first_write {
+        FilesLeaseResponse::Written { revision } => revision,
+        other => panic!("expected Written, got {other:?}"),
+    };
+
+    let stale = editor
+        .execute_files_lease(
+            FilesLeaseRequest::Write {
+                path: "src/note.txt".to_owned(),
+                chunk_base64: BASE64.encode(b"overwrite"),
+                seq: 0,
+                last: true,
+                if_revision: Some("0-0".to_owned()),
+            },
+            true,
+            true,
+        )
+        .unwrap_err();
+    assert_eq!(stale.code, ExecutorErrorCode::RevisionConflict);
+
+    let listed = editor
+        .execute_files_lease(
+            FilesLeaseRequest::List {
+                path: "".to_owned(),
+                depth: 2,
+            },
+            true,
+            true,
+        )
+        .unwrap();
+    match listed {
+        FilesLeaseResponse::Entries { entries } => {
+            assert!(entries.iter().any(|e| e.name == "src/note.txt" && e.revision == rev));
+        }
+        other => panic!("expected Entries, got {other:?}"),
+    }
+
+    let read_res = editor
+        .execute_files_lease(
+            FilesLeaseRequest::Read {
+                path: "src/note.txt".to_owned(),
+                offset: 0,
+                length: 64,
+            },
+            true,
+            true,
+        )
+        .unwrap();
+    match read_res {
+        FilesLeaseResponse::Chunk {
+            data_base64, last, ..
+        } => {
+            assert!(last);
+            assert_eq!(BASE64.decode(data_base64).unwrap(), b"hello lease\n");
+        }
+        other => panic!("expected Chunk, got {other:?}"),
+    }
+
+    let renamed = editor
+        .execute_files_lease(
+            FilesLeaseRequest::Rename {
+                from: "src/note.txt".to_owned(),
+                to: "src/renamed.txt".to_owned(),
+            },
+            true,
+            true,
+        )
+        .unwrap();
+    assert_eq!(renamed, FilesLeaseResponse::Done);
+
+    let hits = editor
+        .execute_files_lease(
+            FilesLeaseRequest::Search {
+                path: "src".to_owned(),
+                query: "hello".to_owned(),
+                max_results: 10,
+            },
+            true,
+            true,
+        )
+        .unwrap();
+    match hits {
+        FilesLeaseResponse::Matches { matches } => {
+            assert_eq!(matches.len(), 1);
+            assert_eq!(matches[0].path, "src/renamed.txt");
+        }
+        other => panic!("expected Matches, got {other:?}"),
+    }
 }

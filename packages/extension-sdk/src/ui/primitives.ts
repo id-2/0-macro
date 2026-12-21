@@ -18,7 +18,7 @@ function createComponentFacade<
     'toast' | 'Skeleton' | 'FileTree' | 'ColorPicker' | 'DiffView' | 'Gantt'
   >,
 >(key: K): ExtensionUiComponent {
-  const dispatch = (props: unknown): unknown => {
+  const dispatch = (props: unknown): any => {
     const impl = getExtensionUiKit()[key];
     return impl(props);
   };
@@ -35,18 +35,41 @@ function createComponentFacade<
       const impl = getExtensionUiKit()[key] as Record<string, unknown>;
       return impl[prop];
     },
-    has(_target, prop) {
+    set(target, prop, value) {
+      if (typeof prop === 'symbol') {
+        return Reflect.set(target, prop, value);
+      }
+      const impl = getExtensionUiKit()[key] as Record<string, unknown>;
+      return Reflect.set(impl, prop, value);
+    },
+    defineProperty(target, prop, descriptor) {
+      if (typeof prop === 'symbol') {
+        return Reflect.defineProperty(target, prop, descriptor);
+      }
+      const impl = getExtensionUiKit()[key] as Record<string, unknown>;
+      return Reflect.defineProperty(impl, prop, descriptor);
+    },
+    has(target, prop) {
+      if (typeof prop === 'symbol') return Reflect.has(target, prop);
       return prop in getExtensionUiKit()[key];
     },
-    ownKeys() {
-      return Reflect.ownKeys(getExtensionUiKit()[key]);
+    ownKeys(target) {
+      return Array.from(
+        new Set([
+          ...Reflect.ownKeys(target),
+          ...Reflect.ownKeys(getExtensionUiKit()[key]),
+        ])
+      );
     },
-    getOwnPropertyDescriptor(_target, prop) {
+    getOwnPropertyDescriptor(target, prop) {
+      if (typeof prop === 'symbol') {
+        return Reflect.getOwnPropertyDescriptor(target, prop);
+      }
       const desc = Object.getOwnPropertyDescriptor(
         getExtensionUiKit()[key],
         prop
       );
-      if (!desc) return undefined;
+      if (!desc) return Reflect.getOwnPropertyDescriptor(target, prop);
       return { ...desc, configurable: true };
     },
   }) as ExtensionUiComponent;
@@ -58,22 +81,47 @@ function createNamespaceFacade<
   return new Proxy(
     {},
     {
-      get(_target, prop) {
-        if (typeof prop === 'symbol') return undefined;
+      get(target, prop) {
+        if (typeof prop === 'symbol') return Reflect.get(target, prop);
         return getExtensionUiKit()[key][prop];
       },
-      has(_target, prop) {
+      set(target, prop, value) {
+        if (typeof prop === 'symbol') {
+          return Reflect.set(target, prop, value);
+        }
+        return Reflect.set(getExtensionUiKit()[key], prop, value);
+      },
+      defineProperty(target, prop, descriptor) {
+        if (typeof prop === 'symbol') {
+          return Reflect.defineProperty(target, prop, descriptor);
+        }
+        return Reflect.defineProperty(
+          getExtensionUiKit()[key],
+          prop,
+          descriptor
+        );
+      },
+      has(target, prop) {
+        if (typeof prop === 'symbol') return Reflect.has(target, prop);
         return prop in getExtensionUiKit()[key];
       },
-      ownKeys() {
-        return Reflect.ownKeys(getExtensionUiKit()[key]);
+      ownKeys(target) {
+        return Array.from(
+          new Set([
+            ...Reflect.ownKeys(target),
+            ...Reflect.ownKeys(getExtensionUiKit()[key]),
+          ])
+        );
       },
-      getOwnPropertyDescriptor(_target, prop) {
+      getOwnPropertyDescriptor(target, prop) {
+        if (typeof prop === 'symbol') {
+          return Reflect.getOwnPropertyDescriptor(target, prop);
+        }
         const desc = Object.getOwnPropertyDescriptor(
           getExtensionUiKit()[key],
           prop
         );
-        if (!desc) return undefined;
+        if (!desc) return Reflect.getOwnPropertyDescriptor(target, prop);
         return { ...desc, configurable: true };
       },
     }

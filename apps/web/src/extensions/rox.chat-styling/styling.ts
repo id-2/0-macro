@@ -3,6 +3,8 @@
 // Settings validation pattern adapted from diip3sh/bb-plugin-beautiful-chat `settings.ts`
 // (MIT, Copyright (c) 2026 Diip3sh).
 
+import type { CssTokenName, Host, SettingValue } from '@rox-one/extension-sdk';
+
 export const COMPOSER_STYLES = ['default', 'raised'] as const;
 export const TOOL_ROW_STYLES = ['surface', 'outline', 'plain'] as const;
 export const WORK_INDICATORS = ['rox', 'grid', 'dots'] as const;
@@ -33,6 +35,36 @@ export const DECLARED_CHAT_SLOTS = [
   'inline-code-border',
   'work-indicator-accent',
 ] as const;
+
+export const CHAT_SURFACE_ALLOWED_TOKENS = [
+  '--rox-chat-bg',
+  '--rox-chat-message-bg',
+  '--rox-chat-message-fg',
+  '--rox-chat-message-border',
+  '--rox-chat-composer-bg',
+  '--rox-chat-composer-focus-ring',
+  '--rox-chat-tool-row-bg',
+  '--rox-chat-tool-row-border',
+  '--rox-chat-tool-row-padding',
+  '--rox-chat-tool-row-gap',
+  '--rox-chat-inline-code-bg',
+  '--rox-chat-inline-code-border',
+  '--rox-chat-work-indicator-accent',
+  '--rox-chat-work-indicator-opacity',
+  '--rox-chat-work-shimmer-duration',
+] as const satisfies readonly CssTokenName[];
+
+export const DEFAULT_CHAT_STYLING_SETTINGS: Readonly<
+  Record<string, SettingValue>
+> = {
+  'user-bubbles': true,
+  composer: 'raised',
+  'tool-rows': 'surface',
+  'compact-work-rows': true,
+  'work-indicator': 'grid',
+  'label-shimmer': true,
+  'code-chips': true,
+};
 
 export type ChatStyleSlot = (typeof DECLARED_CHAT_SLOTS)[number];
 
@@ -133,6 +165,58 @@ export function buildSlotMap(
   return validateSlotMap(map);
 }
 
+export function prefersReducedMotion(): boolean {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.matchMedia !== 'function'
+  ) {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function readChatStylingSettings(host: Host): ChatStylingSettings {
+  return normalizeChatStylingSettings(
+    {
+      'user-bubbles': host.settings.get('user-bubbles'),
+      composer: host.settings.get('composer'),
+      'tool-rows': host.settings.get('tool-rows'),
+      'compact-work-rows': host.settings.get('compact-work-rows'),
+      'work-indicator': host.settings.get('work-indicator'),
+      'label-shimmer': host.settings.get('label-shimmer'),
+      'code-chips': host.settings.get('code-chips'),
+    },
+    prefersReducedMotion()
+  );
+}
+
+/** Builds allowlisted `--rox-chat-*` CSS tokens for the `chat-surface` `styleSlot`. */
+export function buildStyleSlotTokens(
+  settings: ChatStylingSettings
+): Partial<Record<CssTokenName, string>> {
+  const slots = buildSlotMap(settings);
+  return {
+    '--rox-chat-bg': 'transparent',
+    '--rox-chat-message-bg': slots['message-bg'],
+    '--rox-chat-message-fg': slots['message-fg'],
+    '--rox-chat-message-border': slots['message-border'],
+    '--rox-chat-composer-bg': slots['composer-bg'],
+    '--rox-chat-composer-focus-ring': slots['composer-focus-ring'],
+    '--rox-chat-tool-row-bg': slots['tool-row-bg'],
+    '--rox-chat-tool-row-border': slots['tool-row-border'],
+    '--rox-chat-tool-row-padding': settings.compactWorkRows
+      ? '0.25rem 0.5rem'
+      : '0.5rem 0.75rem',
+    '--rox-chat-tool-row-gap': settings.compactWorkRows ? '0.25rem' : '0.5rem',
+    '--rox-chat-inline-code-bg': slots['inline-code-bg'],
+    '--rox-chat-inline-code-border': slots['inline-code-border'],
+    '--rox-chat-work-indicator-accent': slots['work-indicator-accent'],
+    '--rox-chat-work-indicator-opacity':
+      settings.workIndicator === 'dots' ? '0.85' : '1',
+    '--rox-chat-work-shimmer-duration': settings.labelShimmer ? '1.6s' : '0s',
+  };
+}
+
 const APPLIED_ATTRS = [
   'data-rox-chat-styling',
   'data-rox-user-bubbles',
@@ -152,6 +236,11 @@ export class ChatStylingController {
 
   isActive(): boolean {
     return this.active;
+  }
+
+  refresh(settings: ChatStylingSettings): void {
+    if (!this.active || !this.root) return;
+    this.apply(this.root, settings);
   }
 
   apply(
