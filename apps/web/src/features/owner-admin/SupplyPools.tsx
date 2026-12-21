@@ -675,6 +675,13 @@ function SourceForm(props: {
     if (!integerIn(priority(), 0, 1_000_000))
       return 'Приоритет — целое число от 0 до 1 000 000.';
     if (!models().length) return 'Укажите хотя бы один идентификатор модели.';
+    if (
+      props.source?.provider === 'openrouter_free' &&
+      models().some(
+        (model) => !model.endsWith(':free') && model !== 'openrouter/free'
+      )
+    )
+      return 'В ранее настроенном резерве нельзя использовать платные модели.';
     return undefined;
   });
   const draft = createMemo(

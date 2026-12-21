@@ -496,6 +496,48 @@ describe('SupplyPools', () => {
       },
     });
   });
+
+  it('will not admit a paid model when editing a legacy free source', async () => {
+    const previewCommand = vi.fn(mockClient().previewCommand);
+    const dashboard = structuredClone(SUPPLY_FIXTURE);
+    const pool = dashboard.pools.find(
+      (row) => row.pool_kind === 'free_upstream'
+    )!;
+    const source = pool.sources[0];
+    source.provider = 'openrouter_free';
+    source.zero_provider_tariff = true;
+    render(() => (
+      <OwnerAdminProvider
+        client={mockClient({
+          previewCommand,
+          readDomain: async () => dashboard,
+        })}
+        initialSection="supply"
+      >
+        <SupplyPools search="" />
+      </OwnerAdminProvider>
+    ));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Изменить источник ${source.display_name}`,
+      })
+    );
+    const save = screen.getByRole('button', {
+      name: `Сохранить источник «${source.display_name}»`,
+    }) as HTMLButtonElement;
+    const models = screen.getByLabelText('Модели источника');
+    fireEvent.input(models, { target: { value: 'openai/gpt-4o' } });
+    expect(save.disabled).toBe(true);
+    expect(previewCommand).not.toHaveBeenCalled();
+
+    fireEvent.input(models, { target: { value: source.models[0] } });
+    fireEvent.click(save);
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand.mock.calls[0][2].action).toMatchObject({
+      input: { provider: 'openrouter_free', models: source.models },
+    });
+  });
+
   it('requires a zero tariff assertion before binding a free route', async () => {
     const previewCommand = vi.fn(mockClient().previewCommand);
     render(() => (
