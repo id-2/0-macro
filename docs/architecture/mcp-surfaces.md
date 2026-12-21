@@ -269,8 +269,8 @@ the calls, calls that would otherwise succeed and false blocks. It needs
 complete. A false block is a shadow `deny` or `confirm` on a call whose
 `mcp.outcome` is `ok` or missing: enforce would have refused a call that
 succeeded. The rate is over calls with `ok`, plus blocked calls without an
-outcome; an `allow` without an outcome is `unmeasured` and counts toward
-neither the rate nor the call minimum. The report holds operation names
+outcome. A call without an outcome is `unmeasured`: it counts toward
+neither the call minimum nor the window. The report holds operation names
 and counts only.
 
 An environment may switch to `enforce` only when its report meets the gate

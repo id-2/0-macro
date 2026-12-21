@@ -100,12 +100,12 @@ function counts(calls: readonly ShadowCall[]) {
   let falseBlocks = 0;
   let unmeasured = 0;
   for (const call of calls) {
-    // A span without an outcome cannot show the call failed. A deny or
-    // confirm on one counts as a false block; an allow on one is unmeasured
-    // and counts toward neither the rate nor the minimum, so missing
+    // A span without an outcome is unmeasured: it counts toward neither the
+    // call minimum nor the window. It cannot show the call failed either, so
+    // a deny or confirm on one still counts as a false block; missing
     // outcomes only ever count against the gate.
     const blocked = call.decision !== 'allow';
-    if (call.outcome === 'unknown' && !blocked) unmeasured++;
+    if (call.outcome === 'unknown') unmeasured++;
     if (call.outcome !== 'ok' && !(call.outcome === 'unknown' && blocked))
       continue;
     succeeded++;
@@ -151,7 +151,7 @@ export function shadowReport(
   };
   const byOperation = new Map<string, ShadowCall[]>();
   for (const call of calls) {
-    if (call.outcome !== 'unknown' || call.decision !== 'allow') {
+    if (call.outcome !== 'unknown') {
       first = Math.min(first, call.start);
       last = Math.max(last, call.start);
       days.add(Math.floor(call.start / DAY_MS));

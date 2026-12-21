@@ -144,8 +144,18 @@ describe('shadowReport', () => {
       ...calls(1, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, 0),
       ...calls(499, { operation: 'B.read', decision: 'deny', outcome: 'unknown' }, GATE.minDays * DAY),
     ]);
-    expect(blocked).toMatchObject({ succeeded: 500, falseBlocks: 499 });
-    expect(blocked.gate.unmet).toEqual(['falseBlockRate']);
+    expect(blocked).toMatchObject({ succeeded: 500, falseBlocks: 499, unmeasured: 499 });
+    expect(blocked.gate.unmet).toEqual(['calls', 'days', 'falseBlockRate', 'stale']);
+
+    // A blocked call without an outcome cannot complete the minimum or the window.
+    const stretched = measure([
+      ...calls(499, { operation: 'A.read', decision: 'allow', outcome: 'ok' }),
+      ...calls(1, { operation: 'B.read', decision: 'deny', outcome: 'unknown' }, 0).map((call) => ({
+        ...call,
+        start: T0 + GATE.minDays * DAY,
+      })),
+    ]);
+    expect(stretched.gate.unmet).toEqual(['calls', 'days', 'stale']);
 
     const diluted = measure([
       ...calls(49, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY),
