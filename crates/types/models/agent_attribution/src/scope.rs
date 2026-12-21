@@ -473,8 +473,11 @@ impl SessionScope {
         if listed(ANY_WRITE, method, path) {
             return false;
         }
-        if listed(MCP_PRIVILEGED, if method == "HEAD" { "GET" } else { method }, path)
-            && self == Self::Mcp
+        if listed(
+            MCP_PRIVILEGED,
+            if method == "HEAD" { "GET" } else { method },
+            path,
+        ) && self == Self::Mcp
         {
             return false;
         }

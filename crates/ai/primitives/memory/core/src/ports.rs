@@ -103,8 +103,8 @@ pub trait MemoryService: Send + Sync + 'static {
 }
 
 use super::models::{
-    Activity, ExplicitMemory, ImportExplicitMemoryRequest, ImportExplicitMemoryResponse, MemoryEdit,
-    MemoryKind, Piece, StagedPieces,
+    Activity, ExplicitMemory, ImportExplicitMemoryRequest, ImportExplicitMemoryResponse,
+    MemoryEdit, MemoryKind, Piece, StagedPieces,
 };
 use chrono::NaiveDate;
 

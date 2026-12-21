@@ -57,10 +57,16 @@ pub(super) async fn require_active_run<'e>(
     .fetch_one(executor)
     .await
     .db()?;
-    allowed.then_some(()).ok_or(MemoryError::ImportRunUnavailable)
+    allowed
+        .then_some(())
+        .ok_or(MemoryError::ImportRunUnavailable)
 }
 
-async fn lock_explicit(tx: &mut Tx<'_>, user: &RoxUserIdStr<'_>, create: bool) -> Result<StoredMemory> {
+async fn lock_explicit(
+    tx: &mut Tx<'_>,
+    user: &RoxUserIdStr<'_>,
+    create: bool,
+) -> Result<StoredMemory> {
     if create {
         sqlx::query("INSERT INTO memory_explicit (user_id) VALUES ($1) ON CONFLICT DO NOTHING")
             .bind(user.as_ref())
@@ -76,14 +82,21 @@ async fn lock_explicit(tx: &mut Tx<'_>, user: &RoxUserIdStr<'_>, create: bool) -
     .fetch_optional(&mut **tx)
     .await
     .db()?;
-    Ok(row.map_or_else(StoredMemory::default, |(content, revision, anchor, Json(origins))| {
-        StoredMemory {
-            content,
-            revision,
-            // An older process that does not know about origins may have edited this document.
-            origins: if anchor == Some(revision) { origins } else { Vec::new() },
-        }
-    }))
+    Ok(row.map_or_else(
+        StoredMemory::default,
+        |(content, revision, anchor, Json(origins))| {
+            StoredMemory {
+                content,
+                revision,
+                // An older process that does not know about origins may have edited this document.
+                origins: if anchor == Some(revision) {
+                    origins
+                } else {
+                    Vec::new()
+                },
+            }
+        },
+    ))
 }
 
 async fn write_explicit(
@@ -127,7 +140,9 @@ pub(super) async fn save_manual_edit(
         MemoryEdit::Delete { line } => (line, Some("deleted")),
     };
     if let Some(disposition) = disposition
-        && let Ok(index) = current.origins.binary_search_by_key(&line, |origin| origin.line)
+        && let Ok(index) = current
+            .origins
+            .binary_search_by_key(&line, |origin| origin.line)
     {
         let origin = current.origins.remove(index);
         sqlx::query(
@@ -150,7 +165,10 @@ pub(super) async fn save_manual_edit(
     }
     let revision = write_explicit(&mut tx, user, expected, content, &current.origins).await?;
     tx.commit().await.db()?;
-    Ok(ExplicitMemory { content: content.to_owned(), revision })
+    Ok(ExplicitMemory {
+        content: content.to_owned(),
+        revision,
+    })
 }
 
 pub(super) async fn save_import(
@@ -176,7 +194,11 @@ pub(super) async fn save_import(
         let ids: Vec<_> = (0..appended)
             .map(|index| {
                 let id = generate_uuid_v7();
-                current.origins.push(LineOrigin { line: first_line + index, run_id, id });
+                current.origins.push(LineOrigin {
+                    line: first_line + index,
+                    run_id,
+                    id,
+                });
                 id
             })
             .collect();
@@ -243,9 +265,17 @@ pub async fn rollback_onboarding_memory(
         });
         if !line_numbers.is_empty() {
             let mut to_remove = line_numbers.into_iter().peekable();
-            let mut kept = current.content.lines().enumerate().filter_map(|(index, line)| {
-                if to_remove.next_if_eq(&(index + 1)).is_some() { None } else { Some(line) }
-            });
+            let mut kept = current
+                .content
+                .lines()
+                .enumerate()
+                .filter_map(|(index, line)| {
+                    if to_remove.next_if_eq(&(index + 1)).is_some() {
+                        None
+                    } else {
+                        Some(line)
+                    }
+                });
             let mut content = String::with_capacity(current.content.len());
             if let Some(first) = kept.next() {
                 content.push_str(first);
@@ -277,5 +307,8 @@ pub async fn rollback_onboarding_memory(
     .fetch_one(&mut **tx)
     .await
     .db()?;
-    Ok(MemoryRollbackCounts { removed: removed as usize, preserved: preserved as usize })
+    Ok(MemoryRollbackCounts {
+        removed: removed as usize,
+        preserved: preserved as usize,
+    })
 }

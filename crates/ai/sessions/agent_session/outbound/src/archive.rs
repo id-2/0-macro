@@ -162,7 +162,11 @@ fn summary(row: &sqlx::postgres::PgRow) -> Result<ArchiveSummary, sqlx::Error> {
 }
 
 impl ArchiveStore for PgAgentArchives {
-    async fn import(&self, owner: &str, request: ArchiveImportRequest) -> Result<ArchiveImportResponse, ArchiveImportError> {
+    async fn import(
+        &self,
+        owner: &str,
+        request: ArchiveImportRequest,
+    ) -> Result<ArchiveImportResponse, ArchiveImportError> {
         import_archives(&self.0, owner, request.run_id, request.sessions).await
     }
 
@@ -189,7 +193,9 @@ impl ArchiveStore for PgAgentArchives {
             items.push(summary(row)?);
         }
         let next_cursor = if rows.len() > limit {
-            items.last().map(|last| format!("{}~{}", last.updated_at.to_rfc3339(), last.id))
+            items
+                .last()
+                .map(|last| format!("{}~{}", last.updated_at.to_rfc3339(), last.id))
         } else {
             None
         };
@@ -205,15 +211,24 @@ impl ArchiveStore for PgAgentArchives {
         .bind(owner)
         .fetch_optional(&self.0)
         .await?;
-        Ok(row.map(|row| -> Result<_, sqlx::Error> {
-            Ok(ArchiveDetail {
-                summary: summary(&row)?,
-                messages: row.try_get::<Json<Vec<ArchiveMessageInput>>, _>("messages")?.0,
+        Ok(row
+            .map(|row| -> Result<_, sqlx::Error> {
+                Ok(ArchiveDetail {
+                    summary: summary(&row)?,
+                    messages: row
+                        .try_get::<Json<Vec<ArchiveMessageInput>>, _>("messages")?
+                        .0,
+                })
             })
-        }).transpose()?)
+            .transpose()?)
     }
 
-    async fn reserve_continuation(&self, owner: &str, archive: Uuid, session: Uuid) -> anyhow::Result<ArchiveContinuation> {
+    async fn reserve_continuation(
+        &self,
+        owner: &str,
+        archive: Uuid,
+        session: Uuid,
+    ) -> anyhow::Result<ArchiveContinuation> {
         let mut tx = self.0.begin().await?;
         let visible = sqlx::query_scalar::<_, Uuid>(
             "SELECT id FROM byo_agent_session_archive WHERE id = $1 AND owner_id = $2 FOR KEY SHARE",
@@ -232,10 +247,11 @@ impl ArchiveStore for PgAgentArchives {
         .bind(session)
         .fetch_optional(&mut *tx)
         .await?;
-        let live_owner = sqlx::query_scalar::<_, String>("SELECT owner_id FROM agent_session WHERE id = $1")
-            .bind(session)
-            .fetch_optional(&mut *tx)
-            .await?;
+        let live_owner =
+            sqlx::query_scalar::<_, String>("SELECT owner_id FROM agent_session WHERE id = $1")
+                .bind(session)
+                .fetch_optional(&mut *tx)
+                .await?;
         if bound_archive == Some(archive) {
             return Ok(match live_owner.as_deref() {
                 Some(user) if user == owner => ArchiveContinuation::Open,
@@ -262,7 +278,11 @@ impl ArchiveStore for PgAgentArchives {
         })
     }
 
-    async fn context_for_live(&self, owner: &str, live_session: Uuid) -> anyhow::Result<Option<Uuid>> {
+    async fn context_for_live(
+        &self,
+        owner: &str,
+        live_session: Uuid,
+    ) -> anyhow::Result<Option<Uuid>> {
         Ok(sqlx::query_scalar(
             "SELECT a.id FROM byo_agent_session_continuation c
              JOIN byo_agent_session_archive a ON a.id = c.archive_id

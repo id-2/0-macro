@@ -13,9 +13,9 @@ use rmcp::{
     handler::server::ServerHandler,
     model::{
         CacheScope, CallToolResult, ContentBlock, DiscoverResult, GetPromptRequestParams,
-        GetPromptResponse, GetPromptResult, Icon, InitializeRequestParams, InitializeResult, ListPromptsResult,
-        ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage, ProtocolVersion, Role,
-        ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
+        GetPromptResponse, GetPromptResult, Icon, InitializeRequestParams, InitializeResult,
+        ListPromptsResult, ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage,
+        ProtocolVersion, Role, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
     },
 };
 use rox_user_id::user_id::RoxUserIdStr;
@@ -206,7 +206,8 @@ impl<Context> AuthenticatedToolService<Context> {
     }
 
     fn worker_bridge(extensions: &rmcp::model::Extensions) -> bool {
-        extensions.get::<http::request::Parts>()
+        extensions
+            .get::<http::request::Parts>()
             .is_some_and(|parts| parts.extensions.get::<ChatGptWorker>().is_some())
     }
 
@@ -304,7 +305,12 @@ where
     Context: Clone + Send + Sync + MarkdownImageResolver + CalledBy + 'static,
 {
     fn get_info(&self) -> ServerConfig {
-        let mut info = ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_prompts().build());
+        let mut info = ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_prompts()
+                .build(),
+        );
         let base_url = self.item_base_url.trim_end_matches('/');
         info.server_info = rmcp::model::Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"))
             .with_title("Macro")
@@ -399,8 +405,12 @@ where
         Self::authenticated_user_id(&context.extensions)?;
         let mut result = ListPromptsResult::default();
         result.prompts.push(
-            Prompt::new(onboarding::PROMPT_NAME, Some(onboarding::PROMPT_DESCRIPTION), None)
-                .with_title("Set up Rox"),
+            Prompt::new(
+                onboarding::PROMPT_NAME,
+                Some(onboarding::PROMPT_DESCRIPTION),
+                None,
+            )
+            .with_title("Set up Rox"),
         );
         Ok(result)
     }
@@ -414,7 +424,10 @@ where
         if request.name != onboarding::PROMPT_NAME {
             return Err(rmcp::ErrorData::invalid_params("Unknown prompt", None));
         }
-        let mut text = format!("{}\n\nCall rox_onboarding_start and follow its next step.", onboarding_core::agent::ONBOARDING_PROMPT);
+        let mut text = format!(
+            "{}\n\nCall rox_onboarding_start and follow its next step.",
+            onboarding_core::agent::ONBOARDING_PROMPT
+        );
         if let Some(guidance) = self.onboarding_guidance(&context.extensions).await {
             text.push_str("\n\n");
             text.push_str(&guidance);
@@ -434,7 +447,9 @@ where
         } else {
             self.tool_definitions_for(mode)
         };
-        if self.onboarding.is_some() && !matches!(caller(&context.extensions), Ok(ToolCaller::Agent(_))) {
+        if self.onboarding.is_some()
+            && !matches!(caller(&context.extensions), Ok(ToolCaller::Agent(_)))
+        {
             let active = self.onboarding_guidance(&context.extensions).await;
             tools.extend(onboarding::tools(active.as_deref()));
         }
@@ -505,8 +520,14 @@ where
         if let Some(bridge) = &self.onboarding
             && let Some(operation) = onboarding::operation(&request.name)
         {
-            let result = bridge.call(operation, &user_id, &caller, request.arguments).await;
-            let outcome = if result.is_error == Some(true) { ToolCallOutcome::ToolError } else { ToolCallOutcome::Success };
+            let result = bridge
+                .call(operation, &user_id, &caller, request.arguments)
+                .await;
+            let outcome = if result.is_error == Some(true) {
+                ToolCallOutcome::ToolError
+            } else {
+                ToolCallOutcome::Success
+            };
             return (outcome, Ok(result));
         }
 
@@ -595,7 +616,10 @@ where
                     {
                         data.insert("roxOnboarding".into(), serde_json::Value::String(guidance));
                     }
-                    (ToolCallOutcome::Success, Ok(CallToolResult::structured(value)))
+                    (
+                        ToolCallOutcome::Success,
+                        Ok(CallToolResult::structured(value)),
+                    )
                 }
                 // A failed program is a completed execution with a receipt.
                 Err(error) => (

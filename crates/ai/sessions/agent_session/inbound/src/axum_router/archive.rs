@@ -90,8 +90,14 @@ where
             post(import_agent_sessions::<Storage, Opener, Auth, Budget>)
                 .layer(DefaultBodyLimit::max(MAX_ARCHIVE_BODY_BYTES)),
         )
-        .route("/archives", get(list_agent_archives::<Storage, Opener, Auth, Budget>))
-        .route("/archives/{archive_id}", get(get_agent_archive::<Storage, Opener, Auth, Budget>))
+        .route(
+            "/archives",
+            get(list_agent_archives::<Storage, Opener, Auth, Budget>),
+        )
+        .route(
+            "/archives/{archive_id}",
+            get(get_agent_archive::<Storage, Opener, Auth, Budget>),
+        )
         .route(
             "/archives/{archive_id}/continue",
             post(continue_agent_archive::<Storage, Opener, Auth, Budget>)
@@ -130,16 +136,28 @@ impl ArchiveApiError {
     }
 
     fn not_found() -> Self {
-        Self::new(StatusCode::NOT_FOUND, "archive_not_found", "Archive not found")
+        Self::new(
+            StatusCode::NOT_FOUND,
+            "archive_not_found",
+            "Archive not found",
+        )
     }
 
     fn store_error(error: anyhow::Error) -> Self {
         tracing::error!(error = %error, "archive persistence operation failed");
-        Self::new(StatusCode::SERVICE_UNAVAILABLE, "archive_unavailable", "Archive storage unavailable")
+        Self::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "archive_unavailable",
+            "Archive storage unavailable",
+        )
     }
 
     fn conflict() -> Self {
-        Self::new(StatusCode::CONFLICT, "continuation_id_in_use", "Live session ID already in use")
+        Self::new(
+            StatusCode::CONFLICT,
+            "continuation_id_in_use",
+            "Live session ID already in use",
+        )
     }
 }
 
@@ -153,7 +171,9 @@ fn request_body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, Archive
     match payload {
         Ok(Json(body)) => Ok(body),
         Err(error) if error.status() == StatusCode::PAYLOAD_TOO_LARGE => Err(ArchiveApiError::new(
-            StatusCode::PAYLOAD_TOO_LARGE, "archive_payload_too_large", "Archive request body too large",
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "archive_payload_too_large",
+            "Archive request body too large",
         )),
         Err(_) => Err(ArchiveApiError::bad_request("Invalid archive JSON body")),
     }
@@ -166,10 +186,16 @@ fn archive_owner<'a>(
 ) -> Result<&'a str, ArchiveApiError> {
     if user.routine_id.is_none() && user.artifact_id.is_none() {
         let direct = (user.is_human_session()
-            || matches!(user.origin, CredentialOrigin::RoxApiJwt | CredentialOrigin::UserApiKey))
+            || matches!(
+                user.origin,
+                CredentialOrigin::RoxApiJwt | CredentialOrigin::UserApiKey
+            ))
             && !rox_authorization_inbound::is_program_run(user.attribution(), headers);
         let mcp = user.agent_id.is_some()
-            && matches!(user.origin, CredentialOrigin::RoxApiJwt | CredentialOrigin::ScopedMacroApiJwt)
+            && matches!(
+                user.origin,
+                CredentialOrigin::RoxApiJwt | CredentialOrigin::ScopedMacroApiJwt
+            )
             && signed_mcp_scope();
         if direct || mcp {
             return Ok(user.rox_user_id.as_ref());
@@ -185,10 +211,14 @@ fn archive_owner<'a>(
 async fn spend(budget: &impl ArchiveWriteBudget, owner: &str) -> Result<(), ArchiveApiError> {
     budget.spend(owner).await.map_err(|error| match error {
         ArchiveBudgetError::Exceeded => ArchiveApiError::new(
-            StatusCode::TOO_MANY_REQUESTS, "archive_rate_limit", "Archive request limit exceeded",
+            StatusCode::TOO_MANY_REQUESTS,
+            "archive_rate_limit",
+            "Archive request limit exceeded",
         ),
         ArchiveBudgetError::Unavailable => ArchiveApiError::new(
-            StatusCode::SERVICE_UNAVAILABLE, "archive_rate_limit_unavailable", "Archive requests temporarily unavailable",
+            StatusCode::SERVICE_UNAVAILABLE,
+            "archive_rate_limit_unavailable",
+            "Archive requests temporarily unavailable",
         ),
     })
 }
@@ -207,7 +237,12 @@ async fn spend(budget: &impl ArchiveWriteBudget, owner: &str) -> Result<(), Arch
     )
 )]
 /// Import read-only transcripts for the verified caller's onboarding run.
-pub async fn import_agent_sessions<S: ArchiveStore, O: SessionOpener, A: RoxAuthorizationService, B: ArchiveWriteBudget>(
+pub async fn import_agent_sessions<
+    S: ArchiveStore,
+    O: SessionOpener,
+    A: RoxAuthorizationService,
+    B: ArchiveWriteBudget,
+>(
     caller: RoxAuthorizationExtractor<A, UserOnly>,
     State(ArchiveState(state)): State<ArchiveState<S, O, A, B>>,
     headers: HeaderMap,
@@ -216,13 +251,20 @@ pub async fn import_agent_sessions<S: ArchiveStore, O: SessionOpener, A: RoxAuth
     let owner = archive_owner(&caller.authorization, &headers, state.signed_mcp_scope)?;
     spend(&state.budget, owner).await?;
     let request = request_body(payload)?;
-    state.store.import(owner, request).await.map(Json).map_err(|error| match error {
-        ArchiveImportError::Invalid(message) => ArchiveApiError::bad_request(message),
-        ArchiveImportError::InactiveRun => ArchiveApiError::new(
-            StatusCode::CONFLICT, "inactive_onboarding_run", "No active onboarding run",
-        ),
-        ArchiveImportError::Storage(error) => ArchiveApiError::store_error(error),
-    })
+    state
+        .store
+        .import(owner, request)
+        .await
+        .map(Json)
+        .map_err(|error| match error {
+            ArchiveImportError::Invalid(message) => ArchiveApiError::bad_request(message),
+            ArchiveImportError::InactiveRun => ArchiveApiError::new(
+                StatusCode::CONFLICT,
+                "inactive_onboarding_run",
+                "No active onboarding run",
+            ),
+            ArchiveImportError::Storage(error) => ArchiveApiError::store_error(error),
+        })
 }
 
 /// Search and pagination parameters.
@@ -242,7 +284,12 @@ pub struct ArchiveQuery {
     responses((status = 200, body = ArchivePage), (status = 400, body = ArchiveErrorBody))
 )]
 /// List or search the caller's archives without loading any message bodies.
-pub async fn list_agent_archives<S: ArchiveStore, O: SessionOpener, A: RoxAuthorizationService, B: ArchiveWriteBudget>(
+pub async fn list_agent_archives<
+    S: ArchiveStore,
+    O: SessionOpener,
+    A: RoxAuthorizationService,
+    B: ArchiveWriteBudget,
+>(
     caller: RoxAuthorizationExtractor<A, UserOnly>,
     State(ArchiveState(state)): State<ArchiveState<S, O, A, B>>,
     headers: HeaderMap,
@@ -251,7 +298,12 @@ pub async fn list_agent_archives<S: ArchiveStore, O: SessionOpener, A: RoxAuthor
     let owner = archive_owner(&caller.authorization, &headers, state.signed_mcp_scope)?;
     let search = ArchiveSearch::new(query.q, query.before.as_deref(), query.limit.unwrap_or(30))
         .map_err(ArchiveApiError::bad_request)?;
-    state.store.list(owner, search).await.map(Json).map_err(ArchiveApiError::store_error)
+    state
+        .store
+        .list(owner, search)
+        .await
+        .map(Json)
+        .map_err(ArchiveApiError::store_error)
 }
 
 #[utoipa::path(
@@ -263,15 +315,25 @@ pub async fn list_agent_archives<S: ArchiveStore, O: SessionOpener, A: RoxAuthor
     responses((status = 200, body = ArchiveDetail), (status = 404, body = ArchiveErrorBody))
 )]
 /// Read a transcript as plain text for its owner.
-pub async fn get_agent_archive<S: ArchiveStore, O: SessionOpener, A: RoxAuthorizationService, B: ArchiveWriteBudget>(
+pub async fn get_agent_archive<
+    S: ArchiveStore,
+    O: SessionOpener,
+    A: RoxAuthorizationService,
+    B: ArchiveWriteBudget,
+>(
     caller: RoxAuthorizationExtractor<A, UserOnly>,
     State(ArchiveState(state)): State<ArchiveState<S, O, A, B>>,
     Path(archive_id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Result<Json<ArchiveDetail>, ArchiveApiError> {
     let owner = archive_owner(&caller.authorization, &headers, state.signed_mcp_scope)?;
-    state.store.read(owner, archive_id).await
-        .map_err(ArchiveApiError::store_error)?.map(Json).ok_or_else(ArchiveApiError::not_found)
+    state
+        .store
+        .read(owner, archive_id)
+        .await
+        .map_err(ArchiveApiError::store_error)?
+        .map(Json)
+        .ok_or_else(ArchiveApiError::not_found)
 }
 
 /// Client-generated live identity, reused for a retry of the same action.
@@ -304,7 +366,12 @@ pub struct ContinueArchiveResponse {
 )]
 /// Start a separate live session. The only imported context is an owner-only
 /// backlink; transcript text is never used as a prompt or runtime instructions.
-pub async fn continue_agent_archive<S: ArchiveStore, O: SessionOpener, A: RoxAuthorizationService, B: ArchiveWriteBudget>(
+pub async fn continue_agent_archive<
+    S: ArchiveStore,
+    O: SessionOpener,
+    A: RoxAuthorizationService,
+    B: ArchiveWriteBudget,
+>(
     caller: RoxAuthorizationExtractor<A, UserOnly>,
     State(ArchiveState(state)): State<ArchiveState<S, O, A, B>>,
     Path(archive_id): Path<Uuid>,
@@ -314,42 +381,65 @@ pub async fn continue_agent_archive<S: ArchiveStore, O: SessionOpener, A: RoxAut
     if !caller.authorization.is_human_session()
         || rox_authorization_inbound::is_program_run(caller.authorization.attribution(), &headers)
     {
-        return Err(ArchiveApiError::new(StatusCode::FORBIDDEN, "human_required", "Only the archive owner can continue it"));
+        return Err(ArchiveApiError::new(
+            StatusCode::FORBIDDEN,
+            "human_required",
+            "Only the archive owner can continue it",
+        ));
     }
     let owner = caller.authorization.rox_user_id;
     spend(&state.budget, owner.as_ref()).await?;
     let ContinueArchiveRequest { session_id } = request_body(payload)?;
-    let response = Json(ContinueArchiveResponse { archive_id, session_id });
-    match state.store.reserve_continuation(owner.as_ref(), archive_id, session_id).await.map_err(ArchiveApiError::store_error)? {
+    let response = Json(ContinueArchiveResponse {
+        archive_id,
+        session_id,
+    });
+    match state
+        .store
+        .reserve_continuation(owner.as_ref(), archive_id, session_id)
+        .await
+        .map_err(ArchiveApiError::store_error)?
+    {
         ArchiveContinuation::Open => return Ok(response),
         ArchiveContinuation::Missing => return Err(ArchiveApiError::not_found()),
         ArchiveContinuation::Conflict => return Err(ArchiveApiError::conflict()),
         ArchiveContinuation::Reserved => {}
     }
-    let result = state.opener.open_managed_session(OpenManagedSession {
-        billing: Default::default(),
-        id: Some(AgentSessionId::new_from_uuid(session_id)),
-        repo_url: None,
-        repo_branch: None,
-        owner: Owner::User(owner.clone()),
-        prompt: None,
-        profile: None,
-        instructions: None,
-        model: None,
-        source: SessionSource::User,
-        visibility: SessionVisibility::Listed,
-        origin: trigger_context::TriggerOrigin::Requested { by: owner.clone() },
-    }).await;
+    let result = state
+        .opener
+        .open_managed_session(OpenManagedSession {
+            billing: Default::default(),
+            id: Some(AgentSessionId::new_from_uuid(session_id)),
+            repo_url: None,
+            repo_branch: None,
+            owner: Owner::User(owner.clone()),
+            prompt: None,
+            profile: None,
+            instructions: None,
+            model: None,
+            source: SessionSource::User,
+            visibility: SessionVisibility::Listed,
+            origin: trigger_context::TriggerOrigin::Requested { by: owner.clone() },
+        })
+        .await;
     match result {
         Ok(_) => Ok(response),
         Err(AgentSessionError::SessionIdTaken(_)) => {
-            if state.store.context_for_live(owner.as_ref(), session_id).await.map_err(ArchiveApiError::store_error)? == Some(archive_id) {
+            if state
+                .store
+                .context_for_live(owner.as_ref(), session_id)
+                .await
+                .map_err(ArchiveApiError::store_error)?
+                == Some(archive_id)
+            {
                 Ok(response)
             } else {
                 Err(ArchiveApiError::conflict())
             }
         }
-        Err(error) => Err(ArchiveApiError(CreateSessionApiError::from(error).into_response())),
+        Err(error) => Err(ArchiveApiError(
+            CreateSessionApiError::from(error).into_response(),
+        )),
     }
 }
 
@@ -369,14 +459,22 @@ pub struct ArchiveContext {
     responses((status = 200, body = ArchiveContext), (status = 404, body = ArchiveErrorBody))
 )]
 /// Read an archive reference only while both records belong to the caller.
-pub async fn get_agent_session_archive_context<S: ArchiveStore, O: SessionOpener, A: RoxAuthorizationService, B: ArchiveWriteBudget>(
+pub async fn get_agent_session_archive_context<
+    S: ArchiveStore,
+    O: SessionOpener,
+    A: RoxAuthorizationService,
+    B: ArchiveWriteBudget,
+>(
     caller: RoxAuthorizationExtractor<A, UserOnly>,
     State(ArchiveState(state)): State<ArchiveState<S, O, A, B>>,
     Path(session_id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Result<Json<ArchiveContext>, ArchiveApiError> {
     let owner = archive_owner(&caller.authorization, &headers, state.signed_mcp_scope)?;
-    state.store.context_for_live(owner, session_id).await
+    state
+        .store
+        .context_for_live(owner, session_id)
+        .await
         .map_err(ArchiveApiError::store_error)?
         .map(|archive_id| Json(ArchiveContext { archive_id }))
         .ok_or_else(ArchiveApiError::not_found)

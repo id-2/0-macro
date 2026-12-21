@@ -71,7 +71,10 @@ pub(super) enum SourceState {
     Sealed(SnapshotProof),
     Retired(SnapshotProof),
     Thawed(SnapshotProof),
-    RollbackFence { operation_id: Uuid, expires_at_ms: u64 },
+    RollbackFence {
+        operation_id: Uuid,
+        expires_at_ms: u64,
+    },
 }
 
 impl SourceState {
@@ -195,7 +198,10 @@ impl SyncSession {
     }
 
     pub(super) async fn source_blocked(&self) -> Result<bool> {
-        Ok(!self.source_state().await?.writable_at(worker::Date::now().as_millis()))
+        Ok(!self
+            .source_state()
+            .await?
+            .writable_at(worker::Date::now().as_millis()))
     }
 
     async fn store_source(&self, value: SourceState) -> Result<()> {
@@ -373,7 +379,8 @@ impl SyncSession {
         self.store_source(SourceState::RollbackFence {
             operation_id: request.operation_id,
             expires_at_ms: worker::Date::now().as_millis() + ROLLBACK_LEASE_MS,
-        }).await?;
+        })
+        .await?;
         self.close_migration_writers()?;
         Ok(response(204))
     }

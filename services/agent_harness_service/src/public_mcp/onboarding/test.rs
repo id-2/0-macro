@@ -2,11 +2,18 @@ use super::*;
 
 #[test]
 fn live_history_guidance_respects_the_clients_disk_access() {
-    for (capability, expected) in [("cloud", "upload"), ("local", "local ChatGPT or Claude export")] {
-        let status = json!({"run": { "state": "active", "nextStep": "history", "capability": capability }});
+    for (capability, expected) in [
+        ("cloud", "upload"),
+        ("local", "local ChatGPT or Claude export"),
+    ] {
+        let status =
+            json!({"run": { "state": "active", "nextStep": "history", "capability": capability }});
         let instructions = guidance(&status).expect("active history step has instructions");
         assert!(instructions.contains(expected), "{instructions}");
-        assert_eq!(instructions.contains("rox_onboarding_import_sessions"), capability == "local");
+        assert_eq!(
+            instructions.contains("rox_onboarding_import_sessions"),
+            capability == "local"
+        );
     }
 }
 

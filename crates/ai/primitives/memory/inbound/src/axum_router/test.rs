@@ -40,8 +40,9 @@ impl RoxAuthorizationService for FakeAuthorization {
         rox_authorization_core::models::ValidatedCredential,
         Report<RoxAuthorizationError>,
     > {
-        let mut credential =
-            rox_authorization_core::models::ValidatedCredential::session(self.authorize(jwt).await?);
+        let mut credential = rox_authorization_core::models::ValidatedCredential::session(
+            self.authorize(jwt).await?,
+        );
         match jwt {
             "routine" => {
                 credential.origin = CredentialOrigin::ScopedMacroApiJwt;
@@ -148,7 +149,12 @@ impl RateLimitPort for ImportLimit {
         if self.unavailable {
             return Err(Report::new(std::io::Error::other("store unavailable")).into_dynamic());
         }
-        if self.seen_users.lock().unwrap().insert(key.as_bytes().to_vec()) {
+        if self
+            .seen_users
+            .lock()
+            .unwrap()
+            .insert(key.as_bytes().to_vec())
+        {
             Ok(Ok(1))
         } else {
             Ok(Err(rate_limit_core::models::RateLimitExceeded {
@@ -204,7 +210,9 @@ async fn import_rate_limit_is_per_authenticated_caller_and_fails_closed() {
         ("another", StatusCode::OK),
     ] {
         let (status, _) = send_with_limit(
-            &service, memory_import_request(auth, payload.into()), limit.clone(),
+            &service,
+            memory_import_request(auth, payload.into()),
+            limit.clone(),
         )
         .await;
         assert_eq!(status, expected);
@@ -212,7 +220,10 @@ async fn import_rate_limit_is_per_authenticated_caller_and_fails_closed() {
     let (status, _) = send_with_limit(
         &service,
         memory_import_request("valid", payload.into()),
-        ImportLimit { unavailable: true, ..Default::default() },
+        ImportLimit {
+            unavailable: true,
+            ..Default::default()
+        },
     )
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -244,7 +255,11 @@ async fn import_requires_verified_mcp_scope_when_the_jwt_names_an_agent() {
     ] {
         let request = memory_import_request("scoped-agent", payload.into());
         let (status, _) = scope_attribution(
-            Attribution { scope, program: true, ..Default::default() },
+            Attribution {
+                scope,
+                program: true,
+                ..Default::default()
+            },
             send(&service, request),
         )
         .await;

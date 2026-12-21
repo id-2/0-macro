@@ -1027,12 +1027,13 @@ where
             worker_auth,
             super::middleware::validate_bearer,
         ));
-    let mcp_route = Router::new()
-        .nest_service("/mcp", mcp_service)
-        .layer(axum_mw::from_fn_with_state(
-            auth,
-            super::middleware::validate_bearer,
-        ));
+    let mcp_route =
+        Router::new()
+            .nest_service("/mcp", mcp_service)
+            .layer(axum_mw::from_fn_with_state(
+                auth,
+                super::middleware::validate_bearer,
+            ));
 
     mount_at_root_and_prefix(oauth.merge(mcp_route).merge(worker_bridge)).layer(mcp_cors_layer())
 }

@@ -333,12 +333,23 @@ impl UserExecutionCredentials for UserRunCredentials {
         // Same lifetime as session runs: the 30-second deadline plus clock margin.
         let token = match caller {
             ai_toolset::ToolCaller::Agent(_) => {
-                self.signer.mint_for_agent(user, 60, Some(agent.as_uuid()), None, None, correlation).await
+                self.signer
+                    .mint_for_agent(user, 60, Some(agent.as_uuid()), None, None, correlation)
+                    .await
             }
             _ => {
-                self.signer.mint_for_mcp(user, 60, agent.as_uuid(), caller.via().map(str::to_owned), correlation).await
+                self.signer
+                    .mint_for_mcp(
+                        user,
+                        60,
+                        agent.as_uuid(),
+                        caller.via().map(str::to_owned),
+                        correlation,
+                    )
+                    .await
             }
-        }.map_err(|error| {
+        }
+        .map_err(|error| {
             tracing::error!(?error, "could not mint execution credential");
             CodeModeError::Unavailable
         })?;

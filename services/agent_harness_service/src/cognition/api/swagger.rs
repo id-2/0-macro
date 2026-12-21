@@ -1,5 +1,6 @@
 use crate::cognition::api::{
-    agent_onboarding, attachments::get_chats_for_attachment,
+    agent_onboarding,
+    attachments::get_chats_for_attachment,
     chats::{chat_history, chat_history_batch_messages},
     citations, confirmed_actions, connections, database_query, decisions, health,
     preview::get_batch_preview,

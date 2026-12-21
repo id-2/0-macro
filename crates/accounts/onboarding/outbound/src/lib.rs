@@ -3,6 +3,6 @@
 //!
 //! Outbound adapters: Postgres persistence.
 
-pub mod pg_agent_run;
 pub mod chat_export;
+pub mod pg_agent_run;
 pub mod pg_onboarding_repo;

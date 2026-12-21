@@ -39,7 +39,8 @@ pub struct BearerAuth {
     /// Optional standard revocable user-key authorizer.
     pub user_api_keys: Option<std::sync::Arc<dyn crate::domain::user_api_keys::McpUserApiKeys>>,
     /// The onboarding evidence store used after successful authentication.
-    pub connection_evidence: Option<std::sync::Arc<dyn crate::domain::connection_evidence::McpConnectionEvidence>>,
+    pub connection_evidence:
+        Option<std::sync::Arc<dyn crate::domain::connection_evidence::McpConnectionEvidence>>,
     /// The Worker forwards its bearer to the SDK, so only scoped MCP tokens may enter.
     pub require_mcp_scope: bool,
 }
@@ -215,15 +216,18 @@ pub async fn validate_bearer(
             .extensions_mut()
             .insert(ManagedAgentSession(session));
     }
-    let client = if matches!(&jwt_token, JwtToken::RoxAccessToken(_)) || mcp_scope || auth.require_mcp_scope {
+    let client = if matches!(&jwt_token, JwtToken::RoxAccessToken(_))
+        || mcp_scope
+        || auth.require_mcp_scope
+    {
         match auth.clients.issued_client(&token).await {
-                Ok(client) => client,
-                Err(error) => {
-                    tracing::error!(error=?error, "could not read the client an access token was issued to");
-                    let mut response = Response::new(Body::empty());
-                    *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
-                    return response;
-                }
+            Ok(client) => client,
+            Err(error) => {
+                tracing::error!(error=?error, "could not read the client an access token was issued to");
+                let mut response = Response::new(Body::empty());
+                *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+                return response;
+            }
         }
     } else {
         None
@@ -234,21 +238,26 @@ pub async fn validate_bearer(
         return unauthorized_response(&request, Some("invalid_token"));
     }
     let (oauth_client_id, name) = match client {
-        Some(client) => (Some(client.id), if auth.require_mcp_scope { Some("ChatGPT".into()) } else { client.name }),
+        Some(client) => (
+            Some(client.id),
+            if auth.require_mcp_scope {
+                Some("ChatGPT".into())
+            } else {
+                client.name
+            },
+        ),
         None => (None, None),
     };
     let (user_id, auth_method, caller, ids) = match jwt_token {
-        JwtToken::RoxAccessToken(access) => {
-            (
-                access.rox_user_id,
-                McpAuthMethod::OAuth,
-                ToolCaller::McpClient { name },
-                McpCallerIds {
-                    fusionauth_user_id: Some(access.root_rox_id.unwrap_or(access.fusion_user_id)),
-                    oauth_client_id,
-                },
-            )
-        }
+        JwtToken::RoxAccessToken(access) => (
+            access.rox_user_id,
+            McpAuthMethod::OAuth,
+            ToolCaller::McpClient { name },
+            McpCallerIds {
+                fusionauth_user_id: Some(access.root_rox_id.unwrap_or(access.fusion_user_id)),
+                oauth_client_id,
+            },
+        ),
         JwtToken::RoxApiToken(api) if mcp_scope || oauth_client_id.is_some() => (
             api.rox_user_id,
             McpAuthMethod::OAuth,
@@ -285,13 +294,23 @@ pub async fn validate_bearer(
         // Legacy grants still prove connection for the account that owns the
         // grant, but the Worker may not forward an unrestricted credential.
         if let (Some(_), ToolCaller::McpClient { name }) = (&ids.oauth_client_id, &caller) {
-            record_request(&auth, user_id.as_ref(), name.as_deref().unwrap_or("ChatGPT")).await;
+            record_request(
+                &auth,
+                user_id.as_ref(),
+                name.as_deref().unwrap_or("ChatGPT"),
+            )
+            .await;
         }
         return unauthorized_response(&request, Some("invalid_token"));
     }
     match &caller {
         ToolCaller::McpClient { name } => {
-            record_request(&auth, user_id.as_ref(), name.as_deref().unwrap_or("MCP client")).await;
+            record_request(
+                &auth,
+                user_id.as_ref(),
+                name.as_deref().unwrap_or("MCP client"),
+            )
+            .await;
         }
         ToolCaller::ApiKey => record_request(&auth, user_id.as_ref(), "CLI").await,
         ToolCaller::Agent(_) => {}

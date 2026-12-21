@@ -15,7 +15,19 @@ pub const INACTIVITY: TimeDelta = TimeDelta::hours(24);
 pub const ONBOARDING_PROMPT: &str = "Help me set up Rox with the onboarding tools: start or resume setup and follow its next step.\nAsk before importing my data; use only what I approve, and never copy passwords, tokens, or other secrets.";
 
 /// How the user selected or connected their AI client.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize, ToSchema, AsRefStr, EnumString)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Eq,
+    PartialEq,
+    Serialize,
+    Deserialize,
+    ToSchema,
+    AsRefStr,
+    EnumString,
+)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 #[schema(as = AgentOnboardingClient)]
@@ -51,7 +63,9 @@ impl Client {
 }
 
 /// Whether the client can read approved files on the user's machine.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, ToSchema, AsRefStr, EnumString)]
+#[derive(
+    Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, ToSchema, AsRefStr, EnumString,
+)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 #[schema(as = AgentOnboardingCapability)]
@@ -63,7 +77,9 @@ pub enum Capability {
 }
 
 /// State of the user's current enrollment.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, ToSchema, AsRefStr, EnumString)]
+#[derive(
+    Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, ToSchema, AsRefStr, EnumString,
+)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 #[schema(as = AgentOnboardingRunState)]
@@ -79,7 +95,9 @@ pub enum RunState {
 }
 
 /// A setup milestone presented in the window or to the agent.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, ToSchema, AsRefStr, EnumString)]
+#[derive(
+    Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, ToSchema, AsRefStr, EnumString,
+)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 #[schema(as = AgentOnboardingStep)]
@@ -129,7 +147,13 @@ impl From<AdvanceStep> for Step {
     }
 }
 
-const STEPS: [Step; 5] = [Step::Memory, Step::History, Step::Connections, Step::Workspace, Step::Complete];
+const STEPS: [Step; 5] = [
+    Step::Memory,
+    Step::History,
+    Step::Connections,
+    Step::Workspace,
+    Step::Complete,
+];
 
 /// State loaded under the same lock as modifications to the run.
 #[derive(Debug)]
@@ -178,18 +202,38 @@ pub enum RunError {
 
 impl Run {
     /// Create a pending run with a stable client selection.
-    pub fn pending(owner: String, client: Client, capability: Capability, now: DateTime<Utc>) -> Self {
-        Self { owner, client, capability, state: RunState::Waiting, steps: Vec::new(), updated_at: now, rollback_started_at: None }
+    pub fn pending(
+        owner: String,
+        client: Client,
+        capability: Capability,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            owner,
+            client,
+            capability,
+            state: RunState::Waiting,
+            steps: Vec::new(),
+            updated_at: now,
+            rollback_started_at: None,
+        }
     }
 
     /// Whether agent activity has timed out. Completed runs remain visible for rollback.
     pub fn expired(&self, now: DateTime<Utc>) -> bool {
-        matches!(self.state, RunState::Waiting | RunState::Active) && now - self.updated_at >= INACTIVITY
+        matches!(self.state, RunState::Waiting | RunState::Active)
+            && now - self.updated_at >= INACTIVITY
     }
 
     /// Update a pending selection (Rox window) or start after a verified connection (agent).
     /// Returns true when the phase or attribution changed.
-    pub fn start(&mut self, connected: bool, agent: bool, client: Option<Client>, capability: Option<Capability>) -> bool {
+    pub fn start(
+        &mut self,
+        connected: bool,
+        agent: bool,
+        client: Option<Client>,
+        capability: Option<Capability>,
+    ) -> bool {
         if self.state != RunState::Waiting {
             return false;
         }
@@ -225,7 +269,10 @@ impl Run {
         match self.state {
             RunState::Waiting if connected => Some(Step::Prompt),
             RunState::Waiting => Some(Step::Connect),
-            RunState::Active => STEPS.iter().copied().find(|step| !self.steps.contains(step)),
+            RunState::Active => STEPS
+                .iter()
+                .copied()
+                .find(|step| !self.steps.contains(step)),
             RunState::Complete | RunState::RolledBack => None,
         }
     }
@@ -253,10 +300,18 @@ impl Run {
     }
 
     /// Complete or skip the next step. A retry of a completed step is a no-op.
-    pub fn advance(&mut self, owner: &str, step: AdvanceStep, now: DateTime<Utc>) -> Result<bool, RunError> {
+    pub fn advance(
+        &mut self,
+        owner: &str,
+        step: AdvanceStep,
+        now: DateTime<Utc>,
+    ) -> Result<bool, RunError> {
         self.require_owner(owner)?;
         let step = Step::from(step);
-        if self.state == RunState::Complete && self.rollback_started_at.is_none() && self.steps.contains(&step) {
+        if self.state == RunState::Complete
+            && self.rollback_started_at.is_none()
+            && self.steps.contains(&step)
+        {
             return Ok(false);
         }
         self.require_active(owner, now)?;

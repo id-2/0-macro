@@ -1,7 +1,12 @@
 //! Read the signed-in user's live integrations and request a human connection.
 //! No provider redirect, token, or account identifiers leave this boundary.
 
-use axum::{Json, Router, extract::{DefaultBodyLimit, State, rejection::JsonRejection}, http::StatusCode, routing::get};
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, State, rejection::JsonRejection},
+    http::StatusCode,
+    routing::get,
+};
 use connectors_core::models::{ConnectorKey, Status};
 use connectors_core::service::ConnectionManagementService;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -47,10 +52,12 @@ pub struct RequestAgentOnboardingConnections {
 }
 
 pub(super) fn router() -> Router<ApiContext> {
-    Router::new().route(
-        "/onboarding/agent/connections",
-        get(get_agent_onboarding_connections).post(request_agent_onboarding_connections),
-    ).layer(DefaultBodyLimit::max(4096))
+    Router::new()
+        .route(
+            "/onboarding/agent/connections",
+            get(get_agent_onboarding_connections).post(request_agent_onboarding_connections),
+        )
+        .layer(DefaultBodyLimit::max(4096))
 }
 
 fn internal(_: impl std::fmt::Debug) -> AgentOnboardingFailure {
@@ -63,34 +70,60 @@ fn internal(_: impl std::fmt::Debug) -> AgentOnboardingFailure {
 }
 
 fn validated_providers(providers: &[String]) -> Result<Vec<&'static str>, AgentOnboardingFailure> {
-    let invalid = || AgentOnboardingFailure::new(
-        StatusCode::BAD_REQUEST,
-        "invalid_providers",
-        "Choose between one and eight supported provider IDs",
-    );
+    let invalid = || {
+        AgentOnboardingFailure::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_providers",
+            "Choose between one and eight supported provider IDs",
+        )
+    };
     if providers.is_empty() || providers.len() > PROVIDERS.len() {
         return Err(invalid());
     }
-    let ids: BTreeSet<_> = providers.iter().map(|id| {
-        PROVIDERS.iter().find_map(|&(allowed, _)| (allowed == id).then_some(allowed)).ok_or_else(&invalid)
-    }).collect::<Result<_, _>>()?;
+    let ids: BTreeSet<_> = providers
+        .iter()
+        .map(|id| {
+            PROVIDERS
+                .iter()
+                .find_map(|&(allowed, _)| (allowed == id).then_some(allowed))
+                .ok_or_else(&invalid)
+        })
+        .collect::<Result<_, _>>()?;
     Ok(ids.into_iter().collect())
 }
 
 fn wizard_url(origin: &url::Url) -> Option<String> {
-    if !matches!(origin.scheme(), "http" | "https") || origin.host().is_none()
-        || !origin.username().is_empty() || origin.password().is_some()
+    if !matches!(origin.scheme(), "http" | "https")
+        || origin.host().is_none()
+        || !origin.username().is_empty()
+        || origin.password().is_some()
     {
         return None;
     }
-    origin.join("/app/home?agentSetup=1").ok().map(|url| url.into())
+    origin
+        .join("/app/home?agentSetup=1")
+        .ok()
+        .map(|url| url.into())
 }
 
-fn provider_status(id: &'static str, label: &'static str, connected: bool, requested: bool) -> AgentOnboardingProvider {
-    AgentOnboardingProvider { id, label, connected, requested: requested && !connected }
+fn provider_status(
+    id: &'static str,
+    label: &'static str,
+    connected: bool,
+    requested: bool,
+) -> AgentOnboardingProvider {
+    AgentOnboardingProvider {
+        id,
+        label,
+        connected,
+        requested: requested && !connected,
+    }
 }
 
-async fn native_status(db: &sqlx::PgPool, owner: &RoxUserIdStr<'static>) -> Result<(bool, bool, bool, bool, bool), sqlx::Error> {
+async fn native_status(
+    db: &sqlx::PgPool,
+    owner: &RoxUserIdStr<'static>,
+) -> Result<(bool, bool, bool, bool, bool), sqlx::Error> {
     sqlx::query_as(
         r#"WITH links AS (
                SELECT id, provider, grant_generation FROM email_links
@@ -114,28 +147,47 @@ async fn native_status(db: &sqlx::PgPool, owner: &RoxUserIdStr<'static>) -> Resu
     .await
 }
 
-async fn connection_status(state: &ApiContext, owner: &RoxUserIdStr<'static>, requested: &[String], setup_url: String)
-    -> Result<Json<AgentOnboardingConnectionsResponse>, AgentOnboardingFailure>
-{
-    let (native, connectors) = tokio::join!(native_status(&state.db, owner), state.connectors.list(owner));
+async fn connection_status(
+    state: &ApiContext,
+    owner: &RoxUserIdStr<'static>,
+    requested: &[String],
+    setup_url: String,
+) -> Result<Json<AgentOnboardingConnectionsResponse>, AgentOnboardingFailure> {
+    let (native, connectors) = tokio::join!(
+        native_status(&state.db, owner),
+        state.connectors.list(owner)
+    );
     let (gmail, google_calendar, outlook, microsoft_calendar, github) = native.map_err(internal)?;
     let connectors = connectors.map_err(internal)?;
-    let providers = PROVIDERS.into_iter().map(|(id, label)| {
-        let featured = || connectors.iter().any(|connector| {
-            matches!(connector.key(), ConnectorKey::App(app) if app.as_str() == id)
-                && connector.status() == Status::Connected
-        });
-        let connected = match id {
-            "gmail" => gmail,
-            "google_calendar" => google_calendar,
-            "outlook" => outlook,
-            "microsoft_calendar" => microsoft_calendar,
-            "github" => github || featured(),
-            _ => featured(),
-        };
-        provider_status(id, label, connected, requested.iter().any(|value| value == id))
-    }).collect();
-    Ok(Json(AgentOnboardingConnectionsResponse { providers, setup_url }))
+    let providers = PROVIDERS
+        .into_iter()
+        .map(|(id, label)| {
+            let featured = || {
+                connectors.iter().any(|connector| {
+                    matches!(connector.key(), ConnectorKey::App(app) if app.as_str() == id)
+                        && connector.status() == Status::Connected
+                })
+            };
+            let connected = match id {
+                "gmail" => gmail,
+                "google_calendar" => google_calendar,
+                "outlook" => outlook,
+                "microsoft_calendar" => microsoft_calendar,
+                "github" => github || featured(),
+                _ => featured(),
+            };
+            provider_status(
+                id,
+                label,
+                connected,
+                requested.iter().any(|value| value == id),
+            )
+        })
+        .collect();
+    Ok(Json(AgentOnboardingConnectionsResponse {
+        providers,
+        setup_url,
+    }))
 }
 
 fn setup_url() -> Result<String, AgentOnboardingFailure> {
@@ -183,7 +235,11 @@ pub(super) async fn request_agent_onboarding_connections(
         } else {
             StatusCode::BAD_REQUEST
         };
-        AgentOnboardingFailure::new(status, "invalid_connections_request", "Expected a run ID and a list of provider IDs")
+        AgentOnboardingFailure::new(
+            status,
+            "invalid_connections_request",
+            "Expected a run ID and a list of provider IDs",
+        )
     })?;
     let requested = validated_providers(&body.providers)?;
     let url = setup_url()?;

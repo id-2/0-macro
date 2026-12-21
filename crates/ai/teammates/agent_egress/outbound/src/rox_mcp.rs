@@ -343,9 +343,11 @@ impl RoxApiTokenSigner {
             agent_via,
             agent_session_id: None,
             agent_correlation_id: correlation.map(|correlation| correlation.id),
-            agent_scope: Some(correlation
-                .and_then(|correlation| correlation.scope)
-                .unwrap_or(agent_attribution::scope::SessionScope::Mcp)),
+            agent_scope: Some(
+                correlation
+                    .and_then(|correlation| correlation.scope)
+                    .unwrap_or(agent_attribution::scope::SessionScope::Mcp),
+            ),
             routine_id: None,
             routine_run: None,
         };

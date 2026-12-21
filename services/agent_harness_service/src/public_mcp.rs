@@ -124,7 +124,8 @@ pub async fn router(
                 item_base_url.clone(),
                 static_file_base_url.clone(),
                 analytics.clone(),
-            ).with_onboarding(onboarding.clone());
+            )
+            .with_onboarding(onboarding.clone());
             Ok(match &code_mode {
                 Some(code_mode) => service.with_code_mode(code_mode.clone()),
                 None => service,
@@ -281,7 +282,8 @@ async fn build_auth_proxy(
         email_codes: Arc::new(email_codes),
         resources,
         rox_api_tokens: Arc::new(rox_api_tokens),
-    }).with_connection_evidence(connection_evidence);
+    })
+    .with_connection_evidence(connection_evidence);
     Ok((auth_proxy, backfill))
 }
 

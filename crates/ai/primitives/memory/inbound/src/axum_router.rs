@@ -11,8 +11,8 @@ pub use memory_core::models::ImportExplicitMemoryRequest;
 use memory_core::{
     MemoryError, MemoryService,
     models::{
-        ActivityReports, ExplicitMemory, ImportExplicitMemoryResponse, MAX_IMPORT_MEMORY_BODY_BYTES,
-        MemoryEdit,
+        ActivityReports, ExplicitMemory, ImportExplicitMemoryResponse,
+        MAX_IMPORT_MEMORY_BODY_BYTES, MemoryEdit,
     },
 };
 use rate_limit_core::{
@@ -269,12 +269,18 @@ pub async fn import_explicit_memory_handler<
 ) -> Response {
     let principal = user.authorization.user;
     if !can_import_memory(&principal, current_scope()) {
-        return import_error(StatusCode::FORBIDDEN, "credential cannot import onboarding memory");
+        return import_error(
+            StatusCode::FORBIDDEN,
+            "credential cannot import onboarding memory",
+        );
     }
     let Json(request) = match request {
         Ok(request) => request,
         Err(error) if error.status() == StatusCode::PAYLOAD_TOO_LARGE => {
-            return import_error(StatusCode::PAYLOAD_TOO_LARGE, "memory import body is too large");
+            return import_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "memory import body is too large",
+            );
         }
         Err(_) => {
             return import_error(StatusCode::BAD_REQUEST, "invalid memory import request");
@@ -284,21 +290,32 @@ pub async fn import_explicit_memory_handler<
     let key = RateLimitKey::builder(&"byo_memory_import")
         .append(&caller.as_ref())
         .finish();
-    match limiter.check(key, RateLimitConfig::new(6, Duration::from_secs(60))).await {
+    match limiter
+        .check(key, RateLimitConfig::new(6, Duration::from_secs(60)))
+        .await
+    {
         Ok(Ok(_)) => {}
         Ok(Err(exceeded)) => {
-            let retry_after = exceeded.retry_after.as_secs()
+            let retry_after = exceeded
+                .retry_after
+                .as_secs()
                 .saturating_add(u64::from(exceeded.retry_after.subsec_nanos() != 0))
                 .max(1);
             return (
                 [(header::RETRY_AFTER, retry_after.to_string())],
-                import_error(StatusCode::TOO_MANY_REQUESTS, "memory import rate limit exceeded"),
+                import_error(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "memory import rate limit exceeded",
+                ),
             )
                 .into_response();
         }
         Err(_) => {
             tracing::warn!("memory import rate limiter is unavailable");
-            return import_error(StatusCode::SERVICE_UNAVAILABLE, "memory import is temporarily unavailable");
+            return import_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "memory import is temporarily unavailable",
+            );
         }
     }
     match service.import_explicit_memory(caller, &request).await {
@@ -322,7 +339,13 @@ fn can_import_memory(user: &RoxUserAuthentication, scope: Option<SessionScope>) 
 }
 
 fn import_error(status: StatusCode, error: &str) -> Response {
-    (status, Json(MemoryErrorBody { error: error.to_owned() })).into_response()
+    (
+        status,
+        Json(MemoryErrorBody {
+            error: error.to_owned(),
+        }),
+    )
+        .into_response()
 }
 
 /// Read privacy-reviewed professional activity of the caller or a current teammate.

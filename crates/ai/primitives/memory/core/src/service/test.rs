@@ -333,7 +333,13 @@ async fn rejected_preferences_never_write_but_forgetting_is_allowed() {
 }
 
 fn onboarding_service(repo: Repo, judge: Arc<Judge>) -> MemoryServiceImpl<Repo> {
-    MemoryServiceImpl::new(repo, Arc::new(Generator::default()), judge, no_teams(), active())
+    MemoryServiceImpl::new(
+        repo,
+        Arc::new(Generator::default()),
+        judge,
+        no_teams(),
+        active(),
+    )
 }
 
 fn import_user() -> RoxUserIdStr<'static> {
@@ -367,8 +373,15 @@ async fn import_saves_valid_lines_and_never_returns_rejected_input() {
         .into(),
     };
 
-    let result = service.import_explicit_memory(import_user(), &request).await.unwrap();
-    let actual: Vec<_> = result.items.iter().map(|it| (it.index, it.status, it.reason)).collect();
+    let result = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
+    let actual: Vec<_> = result
+        .items
+        .iter()
+        .map(|it| (it.index, it.status, it.reason))
+        .collect();
     assert_eq!(
         actual,
         [
@@ -379,10 +392,16 @@ async fn import_saves_valid_lines_and_never_returns_rejected_input() {
             (4, Duplicate, None),
         ]
     );
-    let repeated = service.import_explicit_memory(import_user(), &request).await.unwrap();
+    let repeated = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
     assert_eq!(repeated.items[1].status, Duplicate);
     let saved = &repo.0.lock().unwrap().explicit;
-    assert_eq!(saved.content, "Works in Europe/Moscow\nPrefers metric units");
+    assert_eq!(
+        saved.content,
+        "Works in Europe/Moscow\nPrefers metric units"
+    );
     assert_eq!(saved.revision, 1);
 }
 
@@ -401,7 +420,9 @@ async fn import_unavailable_privacy_judge_cannot_commit_an_earlier_line() {
         lines: ["Can be approved".into(), "provider failure".into()].into(),
     };
     assert!(matches!(
-        service.import_explicit_memory(import_user(), &request).await,
+        service
+            .import_explicit_memory(import_user(), &request)
+            .await,
         Err(MemoryError::ReviewUnavailable)
     ));
     let saved = &repo.0.lock().unwrap().explicit;
@@ -418,13 +439,26 @@ async fn import_respects_the_document_byte_cap_without_discarding_a_smaller_foll
         run_id: Uuid::now_v7(),
         lines: ["four".into(), "yes".into(), "x".into()].into(),
     };
-    let result = service.import_explicit_memory(import_user(), &request).await.unwrap();
+    let result = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
     assert_eq!(
-        result.items.iter().map(|it| (it.status, it.reason)).collect::<Vec<_>>(),
+        result
+            .items
+            .iter()
+            .map(|it| (it.status, it.reason))
+            .collect::<Vec<_>>(),
         [
-            (MemoryImportStatus::Rejected, Some(MemoryImportReason::Capacity)),
+            (
+                MemoryImportStatus::Rejected,
+                Some(MemoryImportReason::Capacity)
+            ),
             (MemoryImportStatus::Added, None),
-            (MemoryImportStatus::Rejected, Some(MemoryImportReason::Capacity)),
+            (
+                MemoryImportStatus::Rejected,
+                Some(MemoryImportReason::Capacity)
+            ),
         ]
     );
     let saved = &repo.0.lock().unwrap().explicit;
@@ -442,7 +476,10 @@ async fn import_retries_stale_revision_against_concurrent_memory_without_reviewi
         run_id: Uuid::now_v7(),
         lines: ["Prefers Rust".into(), "Uses UTC".into()].into(),
     };
-    let result = service.import_explicit_memory(import_user(), &request).await.unwrap();
+    let result = service
+        .import_explicit_memory(import_user(), &request)
+        .await
+        .unwrap();
     assert_eq!(
         result.items.iter().map(|it| it.status).collect::<Vec<_>>(),
         [MemoryImportStatus::Duplicate, MemoryImportStatus::Added]

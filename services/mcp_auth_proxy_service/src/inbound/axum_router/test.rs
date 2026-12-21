@@ -15,8 +15,8 @@ use crate::domain::ports::UpstreamGrantError;
 use crate::test_support::{
     ATTACKER_CODE_VERIFIER, ATTACKER_REDIRECT_URI, CHATGPT_RESOURCE, EMAIL_ADDRESS, EMAIL_CODE,
     FakeOAuthProvider, GATEWAY_REDIRECT_URI, Harness, LOOPBACK_REDIRECT_URI, SSO_EMAIL_ADDRESS,
-    TRUSTED_REDIRECT_URI, UPSTREAM_REFRESH_TOKEN, VICTIM_CODE_VERIFIER,
-    code_challenge_for, query_param,
+    TRUSTED_REDIRECT_URI, UPSTREAM_REFRESH_TOKEN, VICTIM_CODE_VERIFIER, code_challenge_for,
+    query_param,
 };
 use axum::{Router, routing::get};
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
@@ -754,10 +754,15 @@ async fn email_sign_in_delivers_a_code_the_client_can_redeem() {
     )
     .await;
     assert_eq!(token.status, StatusCode::OK, "{}", token.body);
-    assert_eq!(token.json()["access_token"], "macro-api-token for upstream-access-token via test-client for 900s");
-    assert!(token.json()["refresh_token"].as_str().is_some_and(|handle|
-        !handle.is_empty() && handle != UPSTREAM_REFRESH_TOKEN
-    ));
+    assert_eq!(
+        token.json()["access_token"],
+        "macro-api-token for upstream-access-token via test-client for 900s"
+    );
+    assert!(
+        token.json()["refresh_token"]
+            .as_str()
+            .is_some_and(|handle| !handle.is_empty() && handle != UPSTREAM_REFRESH_TOKEN)
+    );
 }
 
 /// An address on a single sign-on domain goes to its provider, on the same
@@ -1156,12 +1161,11 @@ async fn client_disconnects_by_revoking_its_refresh_token() {
         "expires_in must always be present"
     );
 
-    let handle = exchange.json()["refresh_token"].as_str().unwrap().to_owned();
-    let anonymous = send(
-        &harness,
-        revoke_request(&format!("token={handle}")),
-    )
-    .await;
+    let handle = exchange.json()["refresh_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let anonymous = send(&harness, revoke_request(&format!("token={handle}"))).await;
     assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
     assert_eq!(anonymous.json()["error"], "invalid_client");
 
@@ -1220,7 +1224,10 @@ async fn refresh_over_http(harness: &Harness) -> Response {
     .await;
     assert_eq!(exchange.status, StatusCode::OK);
 
-    let handle = exchange.json()["refresh_token"].as_str().unwrap().to_owned();
+    let handle = exchange.json()["refresh_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     send(
         harness,
         token_request(&format!(

@@ -29,7 +29,8 @@ use std::sync::Arc;
 
 use crate::domain::{
     models::{
-        IssuedAuthorizationCode, PendingAuthorization, RefreshToken, RefreshTokenBinding, RegisteredClient,
+        IssuedAuthorizationCode, PendingAuthorization, RefreshToken, RefreshTokenBinding,
+        RegisteredClient,
     },
     ports::{
         ClientRegistrationStore, GrantRevokedFuture, RefreshTokenBindingFuture,
@@ -267,18 +268,32 @@ where
     }
 
     async fn store_refresh_secret(
-        &self, digest: &str, binding: &RefreshTokenBinding, upstream: &RefreshToken,
+        &self,
+        digest: &str,
+        binding: &RefreshTokenBinding,
+        upstream: &RefreshToken,
     ) -> anyhow::Result<()> {
-        self.postgres.store_refresh_secret(digest, binding, upstream).await
+        self.postgres
+            .store_refresh_secret(digest, binding, upstream)
+            .await
     }
 
     async fn read_refresh_secret(
-        &self, digest: &str, binding: &RefreshTokenBinding, claim: bool,
+        &self,
+        digest: &str,
+        binding: &RefreshTokenBinding,
+        claim: bool,
     ) -> anyhow::Result<Option<RefreshToken>> {
-        self.postgres.read_refresh_secret(digest, binding, claim).await
+        self.postgres
+            .read_refresh_secret(digest, binding, claim)
+            .await
     }
 
-    async fn release_refresh_claim(&self, digest: &str, binding: &RefreshTokenBinding) -> anyhow::Result<()> {
+    async fn release_refresh_claim(
+        &self,
+        digest: &str,
+        binding: &RefreshTokenBinding,
+    ) -> anyhow::Result<()> {
         self.postgres.release_refresh_claim(digest, binding).await
     }
 

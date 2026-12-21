@@ -43,9 +43,18 @@ pub(in crate::cognition) trait RollbackItems: Send + Sync {
 
     /// Atomically remove or preserve items. Publish notifications only once
     /// the outer transaction has committed.
-    async fn rollback(&self, tx: &mut Transaction<'_, Postgres>, owner: &str, run_id: Uuid) -> anyhow::Result<super::workspace::WorkspaceRollback>;
+    async fn rollback(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        owner: &str,
+        run_id: Uuid,
+    ) -> anyhow::Result<super::workspace::WorkspaceRollback>;
 
-    fn notify_committed(&self, owner: &RoxUserAuthentication, rollback: super::workspace::WorkspaceRollback);
+    fn notify_committed(
+        &self,
+        owner: &RoxUserAuthentication,
+        rollback: super::workspace::WorkspaceRollback,
+    );
 }
 
 #[derive(Clone)]
@@ -55,14 +64,22 @@ pub(super) struct OnboardingRoutes {
 }
 
 pub(super) fn router(rollback_items: Arc<dyn RollbackItems>) -> Router<ApiContext> {
-    let mcp_url = service_urls::McpPublicUrl::new().ok().map(|url| format!("{url}/mcp"));
+    let mcp_url = service_urls::McpPublicUrl::new()
+        .ok()
+        .map(|url| format!("{url}/mcp"));
     Router::new()
         .route("/onboarding/agent", get(get_agent_onboarding))
         .route("/onboarding/agent/start", post(start_agent_onboarding))
         .route("/onboarding/agent/advance", post(advance_agent_onboarding))
-        .route("/onboarding/agent/rollback", post(rollback_agent_onboarding))
+        .route(
+            "/onboarding/agent/rollback",
+            post(rollback_agent_onboarding),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        .layer(Extension(OnboardingRoutes { mcp_url, rollback_items }))
+        .layer(Extension(OnboardingRoutes {
+            mcp_url,
+            rollback_items,
+        }))
 }
 
 /// JSON shape polled by the Rox window and read by the external agent.
@@ -125,7 +142,13 @@ pub(super) struct AgentOnboardingFailure(StatusCode, AgentOnboardingError);
 
 impl AgentOnboardingFailure {
     pub(super) fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self(status, AgentOnboardingError { code, message: message.into() })
+        Self(
+            status,
+            AgentOnboardingError {
+                code,
+                message: message.into(),
+            },
+        )
     }
 }
 
@@ -150,16 +173,28 @@ impl From<RepoError> for AgentOnboardingFailure {
             return Self::new(status, code, error.to_string());
         }
         tracing::error!(error = %error, "onboarding database operation failed");
-        Self::new(StatusCode::SERVICE_UNAVAILABLE, "onboarding_unavailable", "Onboarding is temporarily unavailable")
+        Self::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "onboarding_unavailable",
+            "Onboarding is temporarily unavailable",
+        )
     }
 }
 
 fn decode<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, AgentOnboardingFailure> {
     body.map(|Json(body)| body).map_err(|rejection| {
         if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
-            AgentOnboardingFailure::new(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large", "Onboarding request is too large")
+            AgentOnboardingFailure::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "request_too_large",
+                "Onboarding request is too large",
+            )
         } else {
-            AgentOnboardingFailure::new(StatusCode::BAD_REQUEST, "invalid_request", "Invalid onboarding JSON request")
+            AgentOnboardingFailure::new(
+                StatusCode::BAD_REQUEST,
+                "invalid_request",
+                "Invalid onboarding JSON request",
+            )
         }
     })
 }
@@ -177,13 +212,19 @@ fn caller(user: &RoxUserAuthentication) -> Result<OnboardingCaller, AgentOnboard
             return Ok(OnboardingCaller::Window);
         }
         if user.agent_id.is_some()
-            && matches!(user.origin, CredentialOrigin::RoxApiJwt | CredentialOrigin::ScopedMacroApiJwt)
+            && matches!(
+                user.origin,
+                CredentialOrigin::RoxApiJwt | CredentialOrigin::ScopedMacroApiJwt
+            )
             && current_scope() == Some(SessionScope::Mcp)
         {
             return Ok(OnboardingCaller::Mcp);
         }
         if user.agent_id.is_none()
-            && matches!(user.origin, CredentialOrigin::RoxApiJwt | CredentialOrigin::UserApiKey)
+            && matches!(
+                user.origin,
+                CredentialOrigin::RoxApiJwt | CredentialOrigin::UserApiKey
+            )
         {
             return Ok(OnboardingCaller::ExistingRunOnly);
         }
@@ -202,14 +243,34 @@ pub(super) fn agent_owner(user: &RoxUserAuthentication) -> Result<&str, AgentOnb
     Ok(user.rox_user_id.as_ref())
 }
 
-pub(super) async fn enforce_rate_limit(state: &ApiContext, owner: &str, bucket: &'static str, requests_per_hour: u64) -> Result<(), AgentOnboardingFailure> {
+pub(super) async fn enforce_rate_limit(
+    state: &ApiContext,
+    owner: &str,
+    bucket: &'static str,
+    requests_per_hour: u64,
+) -> Result<(), AgentOnboardingFailure> {
     let key = RateLimitKey::builder(&bucket).append(&owner).finish();
-    match state.web_rate_limiter.check_rate_limit(key, RateLimitConfig::new(requests_per_hour, Duration::from_secs(3600))).await {
+    match state
+        .web_rate_limiter
+        .check_rate_limit(
+            key,
+            RateLimitConfig::new(requests_per_hour, Duration::from_secs(3600)),
+        )
+        .await
+    {
         Ok(Ok(_)) => Ok(()),
-        Ok(Err(_)) => Err(AgentOnboardingFailure::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many onboarding requests")),
+        Ok(Err(_)) => Err(AgentOnboardingFailure::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rate_limited",
+            "Too many onboarding requests",
+        )),
         Err(error) => {
             tracing::error!(error = %error, "onboarding admission unavailable");
-            Err(AgentOnboardingFailure::new(StatusCode::SERVICE_UNAVAILABLE, "admission_unavailable", "Onboarding admission is temporarily unavailable"))
+            Err(AgentOnboardingFailure::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "admission_unavailable",
+                "Onboarding admission is temporarily unavailable",
+            ))
         }
     }
 }
@@ -218,10 +279,12 @@ fn response(snapshot: Snapshot, mcp_url: Option<String>) -> Json<AgentOnboarding
     let connected = snapshot.connection.is_some();
     Json(AgentOnboardingStatus {
         mcp_url,
-        connection: snapshot.connection.map(|connection| AgentOnboardingConnection {
-            client_name: connection.client_name,
-            connected_at: connection.connected_at,
-        }),
+        connection: snapshot
+            .connection
+            .map(|connection| AgentOnboardingConnection {
+                client_name: connection.client_name,
+                connected_at: connection.connected_at,
+            }),
         run: snapshot.run.map(|record| {
             let next_step = if record.expired || record.run.rollback_started_at.is_some() {
                 None
@@ -257,8 +320,17 @@ pub(super) async fn get_agent_onboarding(
     user: AgentUser,
 ) -> Result<Json<AgentOnboardingStatus>, AgentOnboardingFailure> {
     let owner = agent_owner(&user.authorization)?;
-    enforce_rate_limit(&state, owner, "agent-onboarding-status", STATUS_LIMIT_PER_HOUR).await?;
-    Ok(response(pg_agent_run::status(&state.db, owner).await?, routes.mcp_url))
+    enforce_rate_limit(
+        &state,
+        owner,
+        "agent-onboarding-status",
+        STATUS_LIMIT_PER_HOUR,
+    )
+    .await?;
+    Ok(response(
+        pg_agent_run::status(&state.db, owner).await?,
+        routes.mcp_url,
+    ))
 }
 
 #[utoipa::path(post, path = "/onboarding/agent/start", tag = "agent-onboarding", operation_id = "start_agent_onboarding", request_body = StartAgentOnboarding, responses(
@@ -285,10 +357,19 @@ pub(super) async fn start_agent_onboarding(
         }
     };
     let owner = authorization.rox_user_id.as_ref();
-    enforce_rate_limit(&state, owner, "agent-onboarding-write", WRITE_LIMIT_PER_HOUR).await?;
+    enforce_rate_limit(
+        &state,
+        owner,
+        "agent-onboarding-write",
+        WRITE_LIMIT_PER_HOUR,
+    )
+    .await?;
     let body = decode(body)?;
     pg_agent_run::start(&state.db, owner, agent, body.client, body.capability).await?;
-    Ok(response(pg_agent_run::status(&state.db, owner).await?, routes.mcp_url))
+    Ok(response(
+        pg_agent_run::status(&state.db, owner).await?,
+        routes.mcp_url,
+    ))
 }
 
 #[utoipa::path(post, path = "/onboarding/agent/advance", tag = "agent-onboarding", operation_id = "advance_agent_onboarding", request_body = AdvanceAgentOnboarding, responses(
@@ -303,10 +384,19 @@ pub(super) async fn advance_agent_onboarding(
     body: Result<Json<AdvanceAgentOnboarding>, JsonRejection>,
 ) -> Result<Json<AgentOnboardingStatus>, AgentOnboardingFailure> {
     let owner = agent_owner(&user.authorization)?;
-    enforce_rate_limit(&state, owner, "agent-onboarding-write", WRITE_LIMIT_PER_HOUR).await?;
+    enforce_rate_limit(
+        &state,
+        owner,
+        "agent-onboarding-write",
+        WRITE_LIMIT_PER_HOUR,
+    )
+    .await?;
     let body = decode(body)?;
     pg_agent_run::advance(&state.db, owner, body.run_id, body.step).await?;
-    Ok(response(pg_agent_run::status(&state.db, owner).await?, routes.mcp_url))
+    Ok(response(
+        pg_agent_run::status(&state.db, owner).await?,
+        routes.mcp_url,
+    ))
 }
 
 #[utoipa::path(post, path = "/onboarding/agent/rollback", tag = "agent-onboarding", operation_id = "rollback_agent_onboarding", request_body = RollbackAgentOnboarding, responses(
@@ -322,32 +412,62 @@ pub(super) async fn rollback_agent_onboarding(
 ) -> Result<Json<AgentOnboardingStatus>, AgentOnboardingFailure> {
     let authorization = &user.authorization;
     if !authorization.is_human_session() {
-        return Err(AgentOnboardingFailure::new(StatusCode::FORBIDDEN, "human_session_required", "Only the account holder can undo an import in Rox"));
+        return Err(AgentOnboardingFailure::new(
+            StatusCode::FORBIDDEN,
+            "human_session_required",
+            "Only the account holder can undo an import in Rox",
+        ));
     }
     let owner = agent_owner(authorization)?;
-    enforce_rate_limit(&state, owner, "agent-onboarding-write", WRITE_LIMIT_PER_HOUR).await?;
+    enforce_rate_limit(
+        &state,
+        owner,
+        "agent-onboarding-write",
+        WRITE_LIMIT_PER_HOUR,
+    )
+    .await?;
     let body = decode(body)?;
     if pg_agent_run::freeze_rollback(&state.db, owner, body.run_id).await? {
         let mut tx = state.db.begin().await.map_err(RepoError::from)?;
         let result = if pg_agent_run::serialize_rollback(&mut tx, owner, body.run_id).await? {
-            routes.rollback_items.prepare(owner, body.run_id).await.map_err(rollback_failure)?;
+            routes
+                .rollback_items
+                .prepare(owner, body.run_id)
+                .await
+                .map_err(rollback_failure)?;
             pg_agent_run::lock_frozen(&mut tx, owner, body.run_id).await?;
-            let result = routes.rollback_items.rollback(&mut tx, owner, body.run_id).await.map_err(rollback_failure)?;
+            let result = routes
+                .rollback_items
+                .rollback(&mut tx, owner, body.run_id)
+                .await
+                .map_err(rollback_failure)?;
             pg_agent_run::finish_rollback(&mut tx, body.run_id, result.preserved).await?;
-            result.verify_commit_deadline(&mut tx).await.map_err(rollback_failure)?;
+            result
+                .verify_commit_deadline(&mut tx)
+                .await
+                .map_err(rollback_failure)?;
             Some(result)
         } else {
             None
         };
         tx.commit().await.map_err(RepoError::from)?;
         if let Some(result) = result {
-            routes.rollback_items.notify_committed(authorization, result);
+            routes
+                .rollback_items
+                .notify_committed(authorization, result);
         }
     }
-    Ok(response(pg_agent_run::status(&state.db, owner).await?, routes.mcp_url))
+    Ok(response(
+        pg_agent_run::status(&state.db, owner).await?,
+        routes.mcp_url,
+    ))
 }
 
 fn rollback_failure(error: anyhow::Error) -> AgentOnboardingFailure {
     tracing::error!(error = %error, "onboarding rollback failed; intake remains frozen");
-    AgentOnboardingFailure::new(StatusCode::SERVICE_UNAVAILABLE, "rollback_unavailable", "Unable to finish undoing this import. Retry in Rox.")
+    AgentOnboardingFailure::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "rollback_unavailable",
+        "Unable to finish undoing this import. Retry in Rox.",
+    )
 }

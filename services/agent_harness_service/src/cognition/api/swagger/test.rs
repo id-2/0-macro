@@ -16,8 +16,16 @@ fn openapi_exports_stable_onboarding_sdk_operations() {
     for (path, method, operation) in [
         ("/onboarding/agent", "get", "get_agent_onboarding"),
         ("/onboarding/agent/start", "post", "start_agent_onboarding"),
-        ("/onboarding/agent/advance", "post", "advance_agent_onboarding"),
-        ("/onboarding/agent/rollback", "post", "rollback_agent_onboarding"),
+        (
+            "/onboarding/agent/advance",
+            "post",
+            "advance_agent_onboarding",
+        ),
+        (
+            "/onboarding/agent/rollback",
+            "post",
+            "rollback_agent_onboarding",
+        ),
     ] {
         assert_eq!(doc["paths"][path][method]["operationId"], operation);
     }

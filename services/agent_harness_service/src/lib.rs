@@ -1124,13 +1124,12 @@ pub async fn run() -> anyhow::Result<()> {
 
     let memory_service =
         agent_tools::memory::build_memory_service(pool.clone(), tool_context.clone());
-    let mut inmem_engine =
-        RigTurnEngine::new(memory_service, tool_context.clone())
-            .with_gate(owner_tool_gate)
-            .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
-                extension_link.clone(),
-                extension_link,
-            ));
+    let mut inmem_engine = RigTurnEngine::new(memory_service, tool_context.clone())
+        .with_gate(owner_tool_gate)
+        .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
+            extension_link.clone(),
+            extension_link,
+        ));
     let gemini_4_key = config.gemini_4_api_key();
     if let Some(key) = gemini_4_key {
         let carbon_enabled =

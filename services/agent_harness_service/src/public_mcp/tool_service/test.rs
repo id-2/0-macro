@@ -722,7 +722,13 @@ mod code_mode {
     #[tokio::test]
     async fn setup_prompt_is_discoverable_and_delivers_the_consent_instructions() {
         let app = app(Arc::new(Runs::default()));
-        let listed = rpc(app.clone(), "owner@example.com", "prompts/list", serde_json::json!({})).await;
+        let listed = rpc(
+            app.clone(),
+            "owner@example.com",
+            "prompts/list",
+            serde_json::json!({}),
+        )
+        .await;
         assert_eq!(listed["result"]["prompts"][0]["name"], "rox-setup");
 
         let prompt = rpc(
@@ -730,10 +736,12 @@ mod code_mode {
             "owner@example.com",
             "prompts/get",
             serde_json::json!({"name": "rox-setup"}),
-        ).await;
+        )
+        .await;
         assert_eq!(prompt["result"]["messages"][0]["role"], "user");
         let content = prompt["result"]["messages"][0]["content"]["text"]
-            .as_str().expect("setup prompt text");
+            .as_str()
+            .expect("setup prompt text");
         assert!(content.contains("rox_onboarding_start"));
         assert!(content.contains("never copy passwords"));
 
@@ -742,7 +750,8 @@ mod code_mode {
             "owner@example.com",
             "prompts/get",
             serde_json::json!({"name": "not-rox-setup"}),
-        ).await;
+        )
+        .await;
         assert_eq!(unknown["error"]["code"], -32602);
     }
 

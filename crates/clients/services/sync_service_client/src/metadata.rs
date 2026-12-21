@@ -13,15 +13,20 @@ impl SyncServiceClient {
         expected_version: &str,
     ) -> Result<bool> {
         let url = format!(
-            "{}/document/{document_id}/migration/rollback-fence", self.url
+            "{}/document/{document_id}/migration/rollback-fence",
+            self.url
         );
-        let status = self.client.post(url)
+        let status = self
+            .client
+            .post(url)
             .json(&serde_json::json!({
                 "operation_id": run_id,
                 "expected_version": expected_version,
             }))
             .timeout(std::time::Duration::from_secs(5))
-            .send().await?.status();
+            .send()
+            .await?
+            .status();
         match status {
             reqwest::StatusCode::NO_CONTENT => Ok(true),
             reqwest::StatusCode::CONFLICT => Ok(false),

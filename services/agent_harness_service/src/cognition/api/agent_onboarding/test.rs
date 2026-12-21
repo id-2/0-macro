@@ -21,13 +21,30 @@ async fn only_personal_sessions_or_signed_mcp_can_start_a_run() {
     user.agent_id = Some(bot_id::ROX_AI_BOT_ID);
     assert_eq!(caller(&user).unwrap_err().0, StatusCode::FORBIDDEN);
     for (scope, should_admit) in [(SessionScope::Generation, false), (SessionScope::Mcp, true)] {
-        scope_attribution(Attribution { scope: Some(scope), ..Default::default() }, async {
-            assert_eq!(caller(&user).ok(), should_admit.then_some(OnboardingCaller::Mcp));
-        }).await;
+        scope_attribution(
+            Attribution {
+                scope: Some(scope),
+                ..Default::default()
+            },
+            async {
+                assert_eq!(
+                    caller(&user).ok(),
+                    should_admit.then_some(OnboardingCaller::Mcp)
+                );
+            },
+        )
+        .await;
     }
 
     user.routine_id = Some(Uuid::nil());
-    scope_attribution(Attribution { scope: Some(SessionScope::Mcp), ..Default::default() }, async {
-        assert_eq!(caller(&user).unwrap_err().0, StatusCode::FORBIDDEN);
-    }).await;
+    scope_attribution(
+        Attribution {
+            scope: Some(SessionScope::Mcp),
+            ..Default::default()
+        },
+        async {
+            assert_eq!(caller(&user).unwrap_err().0, StatusCode::FORBIDDEN);
+        },
+    )
+    .await;
 }

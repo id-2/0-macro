@@ -87,7 +87,9 @@ impl<R: ComposedMemoryRepo> MemoryService for MemoryServiceImpl<R> {
                 .review(user.clone(), MemoryKind::Explicit, &content)
                 .await?;
         }
-        self.repo.save_explicit(&user, revision, &content, edit).await
+        self.repo
+            .save_explicit(&user, revision, &content, edit)
+            .await
     }
 
     #[tracing::instrument(skip_all)]
@@ -110,7 +112,11 @@ impl<R: ComposedMemoryRepo> MemoryService for MemoryServiceImpl<R> {
                 Err(MemoryImportReason::InvalidLine)
             } else {
                 let line = line.trim();
-                match self.judge.review(user.clone(), MemoryKind::Explicit, line).await {
+                match self
+                    .judge
+                    .review(user.clone(), MemoryKind::Explicit, line)
+                    .await
+                {
                     Ok(()) => Ok(line),
                     Err(MemoryError::Rejected(_)) => Err(MemoryImportReason::Privacy),
                     // Never expose a provider's response, and never save unchecked content.
@@ -211,7 +217,11 @@ fn merge_import(
                     }
                 }
             };
-            MemoryImportItem { index, status, reason }
+            MemoryImportItem {
+                index,
+                status,
+                reason,
+            }
         })
         .collect();
     let content = (!accepted.is_empty()).then(|| {

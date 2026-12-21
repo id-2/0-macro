@@ -70,10 +70,26 @@ impl RunRow {
     fn into_run(self) -> Result<Run, RepoError> {
         Ok(Run {
             owner: self.user_id,
-            client: self.client.parse().map_err(|_| RepoError::InvalidRow("client"))?,
-            capability: self.capability.parse().map_err(|_| RepoError::InvalidRow("capability"))?,
-            state: self.state.parse().map_err(|_| RepoError::InvalidRow("state"))?,
-            steps: self.completed_steps.iter().map(|step| step.parse().map_err(|_| RepoError::InvalidRow("completed_steps"))).collect::<Result<_, _>>()?,
+            client: self
+                .client
+                .parse()
+                .map_err(|_| RepoError::InvalidRow("client"))?,
+            capability: self
+                .capability
+                .parse()
+                .map_err(|_| RepoError::InvalidRow("capability"))?,
+            state: self
+                .state
+                .parse()
+                .map_err(|_| RepoError::InvalidRow("state"))?,
+            steps: self
+                .completed_steps
+                .iter()
+                .map(|step| {
+                    step.parse()
+                        .map_err(|_| RepoError::InvalidRow("completed_steps"))
+                })
+                .collect::<Result<_, _>>()?,
             updated_at: self.updated_at,
             rollback_started_at: self.rollback_started_at,
         })
@@ -121,7 +137,13 @@ pub async fn status(pool: &PgPool, owner: &str) -> Result<Snapshot, RepoError> {
     .bind(owner)
     .fetch_one(pool)
     .await?;
-    let connection = r.client_name.zip(r.connected_at).map(|(client_name, connected_at)| Connection { client_name, connected_at });
+    let connection = r
+        .client_name
+        .zip(r.connected_at)
+        .map(|(client_name, connected_at)| Connection {
+            client_name,
+            connected_at,
+        });
     let run = if let Some(id) = r.id {
         let run = RunRow {
             id,
@@ -129,16 +151,21 @@ pub async fn status(pool: &PgPool, owner: &str) -> Result<Snapshot, RepoError> {
             client: r.client.ok_or(RepoError::InvalidRow("client"))?,
             capability: r.capability.ok_or(RepoError::InvalidRow("capability"))?,
             state: r.state.ok_or(RepoError::InvalidRow("state"))?,
-            completed_steps: r.completed_steps.ok_or(RepoError::InvalidRow("completed_steps"))?,
+            completed_steps: r
+                .completed_steps
+                .ok_or(RepoError::InvalidRow("completed_steps"))?,
             updated_at: r.updated_at.ok_or(RepoError::InvalidRow("updated_at"))?,
             rollback_started_at: r.rollback_started_at,
-        }.into_run()?;
+        }
+        .into_run()?;
         Some(RunSnapshot {
             id,
             expired: run.expired(r.read_at),
             run,
             item_counts: r.item_counts.0,
-            preserved_count: r.preserved_count.ok_or(RepoError::InvalidRow("preserved_count"))?,
+            preserved_count: r
+                .preserved_count
+                .ok_or(RepoError::InvalidRow("preserved_count"))?,
         })
     } else {
         None
@@ -148,12 +175,21 @@ pub async fn status(pool: &PgPool, owner: &str) -> Result<Snapshot, RepoError> {
 
 /// Open an enrollment or resume the existing one. Only the person's Rox session
 /// may renew a run past the inactivity limit.
-pub async fn start(pool: &PgPool, owner: &str, agent: bool, client: Option<Client>, capability: Option<Capability>) -> Result<(), RepoError> {
+pub async fn start(
+    pool: &PgPool,
+    owner: &str,
+    agent: bool,
+    client: Option<Client>,
+    capability: Option<Capability>,
+) -> Result<(), RepoError> {
     let mut tx = pool.begin().await?;
     // There may not yet be a row to lock. The account row exists for every
     // admitted principal; its lock serializes creation and binds the owner.
     sqlx::query_scalar::<_, String>("SELECT id FROM \"User\" WHERE id = $1 FOR NO KEY UPDATE")
-        .bind(owner).fetch_optional(&mut *tx).await?.ok_or(RunError::NotFound)?;
+        .bind(owner)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RunError::NotFound)?;
     let existing = sqlx::query_as::<_, RunRow>(
         "SELECT id, user_id, client, capability, state, completed_steps, updated_at, rollback_started_at
          FROM byo_onboarding_run WHERE user_id = $1 AND state <> 'rolled_back' FOR UPDATE",
@@ -161,7 +197,10 @@ pub async fn start(pool: &PgPool, owner: &str, agent: bool, client: Option<Clien
     let connection = sqlx::query_as::<_, Connection>(
         "SELECT client_name, connected_at FROM byo_mcp_connection WHERE user_id = $1
          ORDER BY connected_at DESC, client_name LIMIT 1",
-    ).bind(owner).fetch_optional(&mut *tx).await?;
+    )
+    .bind(owner)
+    .fetch_optional(&mut *tx)
+    .await?;
     let now = database_now(&mut tx).await?;
     match existing {
         Some(row) => {
@@ -182,8 +221,19 @@ pub async fn start(pool: &PgPool, owner: &str, agent: bool, client: Option<Clien
             }
         }
         None => {
-            let client = client.or_else(|| connection.as_ref().map(|connection| Client::from_label(&connection.client_name))).unwrap_or_default();
-            let mut run = Run::pending(owner.to_owned(), client, capability.unwrap_or_else(|| client.default_capability()), now);
+            let client = client
+                .or_else(|| {
+                    connection
+                        .as_ref()
+                        .map(|connection| Client::from_label(&connection.client_name))
+                })
+                .unwrap_or_default();
+            let mut run = Run::pending(
+                owner.to_owned(),
+                client,
+                capability.unwrap_or_else(|| client.default_capability()),
+                now,
+            );
             run.start(connection.is_some(), agent, None, None);
             sqlx::query(
                 "INSERT INTO byo_onboarding_run (id, user_id, client, capability, state, completed_steps, updated_at)
@@ -198,28 +248,47 @@ pub async fn start(pool: &PgPool, owner: &str, agent: bool, client: Option<Clien
 
 /// Check ownership, expiry, and rollback status after locking a run row.
 /// Callers must keep this transaction open through the item and provenance writes.
-pub async fn lock_active(tx: &mut Transaction<'_, Postgres>, owner: &str, id: Uuid) -> Result<(), RepoError> {
+pub async fn lock_active(
+    tx: &mut Transaction<'_, Postgres>,
+    owner: &str,
+    id: Uuid,
+) -> Result<(), RepoError> {
     let run = lock_owned(tx, owner, id).await?;
     run.require_active(owner, database_now(tx).await?)?;
     Ok(())
 }
 
 /// Complete or explicitly skip one milestone atomically.
-pub async fn advance(pool: &PgPool, owner: &str, id: Uuid, step: AdvanceStep) -> Result<(), RepoError> {
+pub async fn advance(
+    pool: &PgPool,
+    owner: &str,
+    id: Uuid,
+    step: AdvanceStep,
+) -> Result<(), RepoError> {
     let mut tx = pool.begin().await?;
     let mut run = lock_owned(&mut tx, owner, id).await?;
     if run.advance(owner, step, database_now(&mut tx).await?)? {
-        if step == AdvanceStep::Complete && sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(SELECT 1 FROM byo_onboarding_chat_export WHERE run_id = $1
+        if step == AdvanceStep::Complete
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS(SELECT 1 FROM byo_onboarding_chat_export WHERE run_id = $1
              AND status IN ('queued', 'processing') AND expires_at > clock_timestamp())",
-        ).bind(id).fetch_one(&mut *tx).await? {
+            )
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?
+        {
             return Err(RunError::UploadInProgress.into());
         }
-        if matches!(step, AdvanceStep::Workspace | AdvanceStep::Complete) && sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(SELECT 1 FROM byo_onboarding_item WHERE run_id = $1
+        if matches!(step, AdvanceStep::Workspace | AdvanceStep::Complete)
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS(SELECT 1 FROM byo_onboarding_item WHERE run_id = $1
              AND kind IN ('overview', 'task', 'table', 'view')
              AND (details->>'phase' = 'reserved' OR details->>'replacement' IS NOT NULL))",
-        ).bind(id).fetch_one(&mut *tx).await? {
+            )
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?
+        {
             return Err(RunError::WorkspaceInProgress.into());
         }
         save(&mut tx, id, &run).await?;
@@ -237,8 +306,12 @@ pub async fn freeze_rollback(pool: &PgPool, owner: &str, id: Uuid) -> Result<boo
         return Ok(false);
     }
     if run.rollback_started_at.is_none() {
-        sqlx::query("UPDATE byo_onboarding_run SET rollback_started_at = clock_timestamp() WHERE id = $1")
-            .bind(id).execute(&mut *tx).await?;
+        sqlx::query(
+            "UPDATE byo_onboarding_run SET rollback_started_at = clock_timestamp() WHERE id = $1",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(true)
@@ -246,7 +319,11 @@ pub async fn freeze_rollback(pool: &PgPool, owner: &str, id: Uuid) -> Result<boo
 
 /// Serialize repeated rollback requests, without holding the run row across
 /// cleanup that may need a separate domain transaction.
-pub async fn serialize_rollback(tx: &mut Transaction<'_, Postgres>, owner: &str, id: Uuid) -> Result<bool, RepoError> {
+pub async fn serialize_rollback(
+    tx: &mut Transaction<'_, Postgres>,
+    owner: &str,
+    id: Uuid,
+) -> Result<bool, RepoError> {
     let acquired = sqlx::query_scalar::<_, bool>(
         "SELECT pg_try_advisory_xact_lock(hashtextextended('byo-onboarding-rollback:' || $1::uuid::text, 0))",
     )
@@ -256,13 +333,23 @@ pub async fn serialize_rollback(tx: &mut Transaction<'_, Postgres>, owner: &str,
     if !acquired {
         return Err(RunError::RollbackInProgress.into());
     }
-    let state = sqlx::query_scalar::<_, String>("SELECT state FROM byo_onboarding_run WHERE id = $1 AND user_id = $2")
-        .bind(id).bind(owner).fetch_optional(&mut **tx).await?.ok_or(RunError::NotFound)?;
+    let state = sqlx::query_scalar::<_, String>(
+        "SELECT state FROM byo_onboarding_run WHERE id = $1 AND user_id = $2",
+    )
+    .bind(id)
+    .bind(owner)
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or(RunError::NotFound)?;
     Ok(state != RunState::RolledBack.as_ref())
 }
 
 /// Reacquire the owner's frozen run before atomic item deletion.
-pub async fn lock_frozen(tx: &mut Transaction<'_, Postgres>, owner: &str, id: Uuid) -> Result<(), RepoError> {
+pub async fn lock_frozen(
+    tx: &mut Transaction<'_, Postgres>,
+    owner: &str,
+    id: Uuid,
+) -> Result<(), RepoError> {
     let run = lock_owned(tx, owner, id).await?;
     if run.state == RunState::RolledBack || run.rollback_started_at.is_none() {
         return Err(RepoError::InvalidRow("rollback_started_at"));
@@ -271,15 +358,24 @@ pub async fn lock_frozen(tx: &mut Transaction<'_, Postgres>, owner: &str, id: Uu
 }
 
 /// Commit final counters together with item removal in the caller's transaction.
-pub async fn finish_rollback(tx: &mut Transaction<'_, Postgres>, id: Uuid, preserved_count: u64) -> Result<(), RepoError> {
-    let preserved_count = i64::try_from(preserved_count).map_err(|_| RepoError::InvalidRow("preserved_count"))?;
+pub async fn finish_rollback(
+    tx: &mut Transaction<'_, Postgres>,
+    id: Uuid,
+    preserved_count: u64,
+) -> Result<(), RepoError> {
+    let preserved_count =
+        i64::try_from(preserved_count).map_err(|_| RepoError::InvalidRow("preserved_count"))?;
     sqlx::query("UPDATE byo_onboarding_run
         SET state = 'rolled_back', preserved_count = $2, updated_at = clock_timestamp() WHERE id = $1")
         .bind(id).bind(preserved_count).execute(&mut **tx).await?;
     Ok(())
 }
 
-async fn lock_owned(tx: &mut Transaction<'_, Postgres>, owner: &str, id: Uuid) -> Result<Run, RepoError> {
+async fn lock_owned(
+    tx: &mut Transaction<'_, Postgres>,
+    owner: &str,
+    id: Uuid,
+) -> Result<Run, RepoError> {
     sqlx::query_as::<_, RunRow>(
         "SELECT id, user_id, client, capability, state, completed_steps, updated_at, rollback_started_at
          FROM byo_onboarding_run WHERE id = $1 AND user_id = $2 FOR UPDATE",
@@ -287,7 +383,9 @@ async fn lock_owned(tx: &mut Transaction<'_, Postgres>, owner: &str, id: Uuid) -
 }
 
 async fn database_now(tx: &mut Transaction<'_, Postgres>) -> Result<DateTime<Utc>, RepoError> {
-    Ok(sqlx::query_scalar("SELECT clock_timestamp()").fetch_one(&mut **tx).await?)
+    Ok(sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&mut **tx)
+        .await?)
 }
 
 fn step_names(run: &Run) -> Vec<&str> {
@@ -295,9 +393,17 @@ fn step_names(run: &Run) -> Vec<&str> {
 }
 
 async fn save(tx: &mut Transaction<'_, Postgres>, id: Uuid, run: &Run) -> Result<(), RepoError> {
-    sqlx::query("UPDATE byo_onboarding_run SET client = $2, capability = $3, state = $4,
-             completed_steps = $5, updated_at = $6 WHERE id = $1")
-        .bind(id).bind(run.client.as_ref()).bind(run.capability.as_ref()).bind(run.state.as_ref())
-        .bind(step_names(run)).bind(run.updated_at).execute(&mut **tx).await?;
+    sqlx::query(
+        "UPDATE byo_onboarding_run SET client = $2, capability = $3, state = $4,
+             completed_steps = $5, updated_at = $6 WHERE id = $1",
+    )
+    .bind(id)
+    .bind(run.client.as_ref())
+    .bind(run.capability.as_ref())
+    .bind(run.state.as_ref())
+    .bind(step_names(run))
+    .bind(run.updated_at)
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }

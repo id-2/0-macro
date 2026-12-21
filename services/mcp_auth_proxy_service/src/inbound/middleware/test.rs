@@ -156,26 +156,50 @@ async fn worker_only_accepts_a_signed_mcp_access_token_bound_to_a_live_grant() {
         require_mcp_scope: true,
     };
     let app = axum::Router::new()
-        .route("/chatgpt-mcp", axum::routing::post(|| async { StatusCode::OK }))
-        .layer(axum::middleware::from_fn_with_state(auth, super::validate_bearer));
+        .route(
+            "/chatgpt-mcp",
+            axum::routing::post(|| async { StatusCode::OK }),
+        )
+        .layer(axum::middleware::from_fn_with_state(
+            auth,
+            super::validate_bearer,
+        ));
 
     let bearer_request = |token: &str| {
         Request::post("/chatgpt-mcp")
             .header(axum::http::header::AUTHORIZATION, format!("Bearer {token}"))
-            .body(Body::empty()).unwrap()
+            .body(Body::empty())
+            .unwrap()
     };
     let scoped = agent_token(Some("mcp"), None);
     assert_ne!(scoped, agent_token(Some("mcp"), None));
     let legacy = agent_token(None, None);
-    assert_eq!(app.clone().oneshot(bearer_request(&scoped)).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        app.clone()
+            .oneshot(bearer_request(&scoped))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
     let binding = RefreshTokenBinding {
         client_id: "client-id".into(),
         grant_id: "grant-id".into(),
     };
     clients.bind(&scoped, &binding).await.unwrap();
     clients.bind(&legacy, &binding).await.unwrap();
-    assert_eq!(app.clone().oneshot(bearer_request(&scoped)).await.unwrap().status(), StatusCode::OK);
-    assert_eq!(app.oneshot(bearer_request(&legacy)).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        app.clone()
+            .oneshot(bearer_request(&scoped))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        app.oneshot(bearer_request(&legacy)).await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 /// A Macro API token leaves the caller's opaque ids for the MCP route's
