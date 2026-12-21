@@ -283,7 +283,9 @@ export function createMailImportSource(
 
 /**
  * Apply one occurrence receipt to an already loaded history row. It never
- * loads, inserts or invalidates history; the terminal full read does that.
+ * loads, inserts or invalidates history. Receipts are unordered, so a row's
+ * job state changes only with a full read (create, control or the terminal
+ * refresh); a receipt updates its occurrence alone.
  */
 export async function updateMailImportHistoryItem(
   client: QueryClient,
@@ -291,24 +293,25 @@ export async function updateMailImportHistoryItem(
   receipt: MailImportItemReceipt,
   isCurrent: () => boolean
 ): Promise<boolean> {
-  if (client.getQueryData(queryKey) === undefined) return isCurrent();
+  const patch = (history: MailImportHistoryData | undefined) => {
+    let changed = false;
+    const pages = history?.pages.map((page) => ({
+      ...page,
+      jobs: page.jobs.map((job) => {
+        const applied =
+          job.id === receipt.jobId && applyMailImportReceipt(job, receipt);
+        if (!applied) return job;
+        changed = true;
+        return { ...applied, state: job.state };
+      }),
+    }));
+    return history && pages && changed ? { ...history, pages } : undefined;
+  };
+  // An unrelated or mismatched receipt must not cancel a history read.
+  if (!patch(client.getQueryData(queryKey))) return isCurrent();
   await client.cancelQueries({ queryKey, exact: true });
   if (!isCurrent()) return false;
-  client.setQueryData<MailImportHistoryData>(queryKey, (previous) =>
-    previous
-      ? {
-          ...previous,
-          pages: previous.pages.map((page) => ({
-            ...page,
-            jobs: page.jobs.map((job) =>
-              job.id === receipt.jobId
-                ? (applyMailImportReceipt(job, receipt) ?? job)
-                : job
-            ),
-          })),
-        }
-      : previous
-  );
+  client.setQueryData<MailImportHistoryData>(queryKey, patch);
   return true;
 }
 

@@ -960,9 +960,9 @@ describe('historical mail uploads', () => {
         queryClient.getQueryData<MailImportHistoryData>(queryKey)!.pages;
       expect(page.nextCursor).toBe('older');
       expect(page.jobs[0]).toBe(unrelated);
+      // A receipt is unordered: only full reads change a history row's state.
       expect(page.jobs[1]).toEqual({
         ...pending,
-        state: 'completed',
         items: [
           {
             ...pending.items[0],
@@ -1005,6 +1005,7 @@ describe('historical mail uploads', () => {
     };
     try {
       client.setQueryData(queryKey, history);
+      const updatedAt = client.getQueryState(queryKey)?.dataUpdatedAt;
       await updateMailImportHistoryItem(
         client,
         queryKey,
@@ -1016,7 +1017,8 @@ describe('historical mail uploads', () => {
         },
         () => true
       );
-      expect(client.getQueryData(queryKey)).toEqual(history);
+      expect(client.getQueryData(queryKey)).toBe(history);
+      expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBe(updatedAt);
     } finally {
       client.clear();
     }
