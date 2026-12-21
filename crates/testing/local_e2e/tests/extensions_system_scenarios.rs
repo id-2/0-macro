@@ -1344,6 +1344,10 @@ async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Resu
             tmp_dir.join("index/index.json.sig"),
         )?;
         std::fs::copy(
+            repo_ext_dir.join("trust/roots.json"),
+            tmp_dir.join("trust/roots.json"),
+        )?;
+        std::fs::copy(
             repo_ext_dir.join("trust/test-trust-root.json"),
             tmp_dir.join("trust/test-trust-root.json"),
         )?;
@@ -1401,6 +1405,7 @@ async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Resu
             "index/index.json.sig",
             "index/revocations.json",
             "index/revocations.json.sig",
+            "trust/roots.json",
             "trust/test-trust-root.json",
         ] {
             std::fs::copy(repo_ext_dir.join(file), local_dir.join(file))?;

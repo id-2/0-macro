@@ -57,6 +57,7 @@ import {
   Switch,
   untrack,
 } from 'solid-js';
+import { createHttpOwnerAdminClient } from '../owner-admin/client';
 import { SettingsSearchTarget } from './components/settings-search-target';
 import { SettingsSidebar } from './components/settings-sidebar';
 import {
@@ -286,6 +287,14 @@ export function SettingsPanel(props: SettingsPanelProps) {
                         onJoinTeam={() => selectRoutedTab('Team Workspace')}
                       />
                       <TeamSidebarAction />
+                      <OwnerConsoleSidebarShortcut
+                        onOpen={() =>
+                          fireAndForget(
+                            splitNavigate('/owner/overview'),
+                            'owner-console'
+                          )
+                        }
+                      />
                     </div>
                   }
                 />
@@ -369,6 +378,41 @@ function SettingsNavigationBar() {
   return (
     <Show when={shell.aside.isCollapsed() || shell.aside.isOverlay()}>
       <ViewShell.TopBar />
+    </Show>
+  );
+}
+
+/**
+ * Visible only to server-admitted platform owners/admins (e.g. hi@rox.one or
+ * accounts granted access via `/app/owner/admins`). Opens `/owner/overview`
+ * natively inside the Rox app without requiring a manual URL.
+ */
+function OwnerConsoleSidebarShortcut(props: { onOpen: () => void }) {
+  const [admitted, setAdmitted] = createSignal(false);
+
+  onMount(() => {
+    const controller = new AbortController();
+    const client = createHttpOwnerAdminClient();
+    client
+      .fetchSession({ signal: controller.signal })
+      .then(() => {
+        if (!controller.signal.aborted) setAdmitted(true);
+      })
+      .catch(() => {
+        // Non-owners receive 401/403; keep the shortcut completely hidden.
+      });
+    return () => controller.abort();
+  });
+
+  return (
+    <Show when={admitted()}>
+      <button
+        type="button"
+        class="w-full rounded-md border border-edge-muted bg-surface-subtle px-2.5 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface"
+        onClick={() => props.onOpen()}
+      >
+        Панель владельца
+      </button>
     </Show>
   );
 }

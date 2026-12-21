@@ -3731,14 +3731,24 @@ mod extensions_wiring_test {
     use extension_catalog::model::TrustDomain;
 
     #[test]
-    fn local_environment_loads_50_signed_packages_and_enables_test_trust_domain() {
-        let catalog = load_extensions_catalog(Environment::Local)
-            .expect("local environment must verify and load 50-package catalog");
-        assert_eq!(catalog.package_count(), 50);
-        assert_eq!(catalog.releases().len(), 100);
+    fn local_and_non_local_environments_load_50_signed_packages() {
+        for env in [
+            Environment::Local,
+            Environment::Develop,
+            Environment::Production,
+        ] {
+            let catalog = load_extensions_catalog(env)
+                .expect("every environment must verify and load the 50-package catalog");
+            assert_eq!(catalog.package_count(), 50);
+            assert_eq!(catalog.releases().len(), 200);
+        }
         assert_eq!(
             curator_accepted_domains(Environment::Local),
             vec![TrustDomain::Production, TrustDomain::Test]
+        );
+        assert_eq!(
+            curator_accepted_domains(Environment::Develop),
+            vec![TrustDomain::Production]
         );
         assert_eq!(
             curator_accepted_domains(Environment::Production),

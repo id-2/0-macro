@@ -147,11 +147,18 @@ export const HOST_MANIFEST_FIELDS = [
 /** Default export of `apps/web/src/extensions/<id>/index.ts`, built by `defineExtension`. */
 export type ExtensionModule = SdkExtensionModule;
 
-/** One row of `entries.generated.ts`. The import specifier is a literal in source. */
+/** One row of `entries.generated.ts` or a dynamically registered runtime entry. */
 export type ExtensionEntry = {
   id: PackageId;
   version: string;
-  load: () => Promise<{ default: ExtensionModule }>;
+  load: (options?: {
+    signal?: AbortSignal;
+  }) => Promise<{ default: ExtensionModule }>;
+};
+
+/** Runtime registration of an external extension release with its manifest. */
+export type RuntimeExtensionEntry = ExtensionEntry & {
+  readonly manifest?: HostManifest;
 };
 
 /** A workspace object reference the host mints. Packages never build one from an id. */

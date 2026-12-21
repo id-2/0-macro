@@ -896,6 +896,9 @@ mod test {
             "index",
         )
         .unwrap();
+        index.trust_domain = TrustDomain::Test;
+        index.generated_at = valid_now() - TimeDelta::days(1);
+        index.expires_at = valid_now() + TimeDelta::days(29);
         change(&mut index);
         let index_bytes = to_canonical_json(&index).unwrap();
         let mut list: RevocationList = from_json(
@@ -903,6 +906,9 @@ mod test {
             "revocations",
         )
         .unwrap();
+        list.trust_domain = TrustDomain::Test;
+        list.generated_at = valid_now() - TimeDelta::days(1);
+        list.expires_at = valid_now() + TimeDelta::days(6);
         revoke(&mut list);
         let list_bytes = to_canonical_json(&list).unwrap();
         for (name, bytes, envelope) in [
@@ -1223,9 +1229,10 @@ mod test {
 
     #[test]
     fn expired_test_catalog_still_loads_locally() {
+        let dir = resigned_catalog(|_| {}, &control_manifest());
         let load = |now| {
             BuiltinCatalog::from_repo_extensions_dir_at(
-                &repo_extensions_dir(),
+                &dir,
                 CatalogLoadOptions {
                     allow_test_domain: true,
                     include_control: false,
@@ -1237,6 +1244,7 @@ mod test {
         };
         let current = load(valid_now());
         let expired = load(expired_now());
+        let _ = std::fs::remove_dir_all(&dir);
         assert!(!expired.releases().is_empty());
         assert_eq!(expired.releases().len(), current.releases().len());
         assert_eq!(expired.package_count(), current.package_count());
@@ -1411,8 +1419,9 @@ mod test {
 
     #[test]
     fn production_mode_refuses_test_signed_index() {
+        let dir = resigned_catalog(|_| {}, &control_manifest());
         let result = BuiltinCatalog::from_repo_extensions_dir_at(
-            &repo_extensions_dir(),
+            &dir,
             CatalogLoadOptions {
                 allow_test_domain: false,
                 include_control: true,
@@ -1420,9 +1429,52 @@ mod test {
             },
             valid_now(),
         );
+        let _ = std::fs::remove_dir_all(&dir);
         assert!(
             result.is_err(),
             "production mode must reject test-only trust root / index"
+        );
+    }
+
+    #[test]
+    fn production_mode_loads_all_50_repo_packages_and_excludes_control() {
+        for now in [valid_now(), Utc::now()] {
+            let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
+                &repo_extensions_dir(),
+                CatalogLoadOptions {
+                    allow_test_domain: false,
+                    include_control: true,
+                    trust_roots_file: None,
+                },
+                now,
+            )
+            .expect("committed production catalog must verify in non-local mode");
+            assert_eq!(catalog.package_count(), 50);
+            assert_eq!(catalog.releases().len(), 200);
+            let control = PackageId::parse("rox.control-package").unwrap();
+            assert!(
+                catalog.current_of(&control).is_none(),
+                "control package must never load when allow_test_domain is false"
+            );
+        }
+
+        let expired = BuiltinCatalog::from_repo_extensions_dir_at(
+            &repo_extensions_dir(),
+            CatalogLoadOptions {
+                allow_test_domain: true,
+                include_control: false,
+                trust_roots_file: None,
+            },
+            expired_now(),
+        );
+        assert!(
+            matches!(
+                expired,
+                Err(CatalogLoadError::Catalog(CatalogError::TrustFailed(
+                    TrustFailure::Expired(_)
+                )))
+            ),
+            "production-signed catalog must still enforce expiry even in local mode"
         );
     }
 
@@ -1449,6 +1501,7 @@ mod test {
             tmp.join("index/index.json.sig"),
         )
         .unwrap();
+        std::fs::copy(dir.join("trust/roots.json"), tmp.join("trust/roots.json")).unwrap();
         std::fs::copy(
             dir.join("trust/test-trust-root.json"),
             tmp.join("trust/test-trust-root.json"),

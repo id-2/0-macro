@@ -8,7 +8,8 @@ Built-in packages under `apps/web/src/extensions/<id>/` import it.
 
 ## Start here
 
-- `src/index.ts`: `Host`, `HostData`, handler types, `defineExtension`, `HandlersOf`.
+- `src/index.ts`: `Host`, `HostData`, handler types, `defineExtension`, `HandlersOf`, and sandbox re-exports.
+- `src/sandbox/`: `exposeWorkerExtension`, `SandboxUiNode`, and the structured-clone worker guest RPC protocol.
 - `src/testing.ts`: `createTestHost`, the in-memory host for package tests.
 - `src/generated/manifest.ts`: manifest types from `crates/extensions/extension_manifest`. Generated; never edit.
 - `schema/rox-extension.schema.json`: the manifest JSON Schema. Generated; never edit.

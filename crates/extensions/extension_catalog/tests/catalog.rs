@@ -11,8 +11,9 @@ use extension_catalog::archive::{self, ArchiveLimits, SourceFile};
 use extension_catalog::digest::{ContentHash, Sha256Hex};
 use extension_catalog::manifest_facts::ManifestFacts;
 use extension_catalog::model::{
-    Advisory, Decision, Index, PackageListing, ReleaseRecord, ReleaseState, Revocation,
-    RevocationAction, RevocationList, RevocationReason, SignatureContext, TrustDomain,
+    Advisory, Decision, Index, KeyStatus, PackageListing, ReleaseRecord, ReleaseState, Revocation,
+    RevocationAction, RevocationList, RevocationReason, SignatureContext, SignatureEnvelope,
+    TrustDomain, TrustRoots,
 };
 use extension_catalog::publish::{self, CatalogIdentity, PreviousDocument, PublishInput, Validity};
 use extension_catalog::release;
@@ -1157,6 +1158,162 @@ fn keygen_then_renew_gives_a_production_catalog_that_verifies() {
         run(&["expiry", "--now", "2026-12-20T00:00:00Z"]),
         ExitCode::from(18)
     );
+}
+
+#[test]
+fn repository_extensions_catalog_verifies_in_production_mode_with_all_50_packages() {
+    let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let ext_dir = repo_root.join("extensions");
+
+    let roots_bytes = std::fs::read(ext_dir.join("trust/roots.json"))
+        .expect("committed extensions/trust/roots.json must exist");
+    let roots: TrustRoots =
+        extension_catalog::canonical::from_json(&roots_bytes, "roots.json").expect("roots.json");
+    let anchors = TrustAnchor::from_roots_file(roots).expect("valid production trust anchors");
+    assert!(
+        anchors.iter().any(|anchor| {
+            anchor.root().trust_domain == TrustDomain::Production
+                && anchor.root().catalog_id == "rox"
+                && anchor.root().status == KeyStatus::Active
+        }),
+        "roots.json must contain an active production root for catalog rox"
+    );
+
+    let now = Utc::now();
+    let context = VerifyContext {
+        anchors: &anchors,
+        accepted_domains: &[TrustDomain::Production],
+        now,
+        min_sequence: 1,
+        previous: None,
+    };
+
+    let index_bytes =
+        std::fs::read(ext_dir.join("index/index.json")).expect("extensions/index/index.json");
+    let index_sig_bytes = std::fs::read(ext_dir.join("index/index.json.sig"))
+        .expect("extensions/index/index.json.sig");
+    let index_sig: SignatureEnvelope =
+        extension_catalog::canonical::from_json(&index_sig_bytes, "index.json.sig")
+            .expect("index.json.sig");
+    let verified_index = verify::verify_signed_index(&index_bytes, &index_sig, &context)
+        .expect("production index must verify cleanly");
+    assert_eq!(verified_index.trust_domain, TrustDomain::Production);
+    assert_eq!(
+        verified_index.packages.len(),
+        50,
+        "expected all 50 first-party packages in production index"
+    );
+    assert!(
+        verified_index
+            .packages
+            .iter()
+            .all(|pkg| pkg.id != "rox.control-package"),
+        "control package must never appear in production index"
+    );
+
+    let rev_bytes = std::fs::read(ext_dir.join("index/revocations.json"))
+        .expect("extensions/index/revocations.json");
+    let rev_sig_bytes = std::fs::read(ext_dir.join("index/revocations.json.sig"))
+        .expect("extensions/index/revocations.json.sig");
+    let rev_sig: SignatureEnvelope =
+        extension_catalog::canonical::from_json(&rev_sig_bytes, "revocations.json.sig")
+            .expect("revocations.json.sig");
+    let verified_revocations =
+        verify::verify_signed_revocations(&rev_bytes, &rev_sig, &verified_index, &context, 1)
+            .expect("production revocations list must verify cleanly");
+    assert_eq!(verified_revocations.trust_domain, TrustDomain::Production);
+
+    let expiring = renewal::expiring(
+        &verified_index,
+        &verified_revocations,
+        now,
+        TimeDelta::days(7),
+    );
+    assert!(
+        expiring.is_empty(),
+        "committed production catalog must not expire within 7 days: {expiring:?}"
+    );
+
+    // Local mode (Production + Test domains with both roots.json and test-trust-root.json)
+    // must also verify the same 50-package catalog cleanly.
+    let mut local_anchors = anchors.clone();
+    let test_root_bytes = std::fs::read(ext_dir.join("trust/test-trust-root.json"))
+        .expect("extensions/trust/test-trust-root.json");
+    let test_root: extension_catalog::model::TrustRoot =
+        extension_catalog::canonical::from_json(&test_root_bytes, "test-trust-root.json")
+            .expect("test-trust-root.json");
+    local_anchors.push(TrustAnchor::from_root(test_root).expect("valid test anchor"));
+    let local_context = VerifyContext {
+        anchors: &local_anchors,
+        accepted_domains: &[TrustDomain::Production, TrustDomain::Test],
+        now,
+        min_sequence: 1,
+        previous: None,
+    };
+    let local_index = verify::verify_signed_index(&index_bytes, &index_sig, &local_context)
+        .expect("local mode must verify production index");
+    assert_eq!(local_index.packages.len(), 50);
+    verify::verify_signed_revocations(&rev_bytes, &rev_sig, &local_index, &local_context, 1)
+        .expect("local mode must verify production revocations");
+
+    // Every published package manifest, listing, and release record must match the verified index.
+    let mut total_releases = 0usize;
+    for package in &verified_index.packages {
+        let manifest_path = repo_root
+            .join("apps/web/src/extensions")
+            .join(&package.id)
+            .join("rox-extension.json");
+        let manifest_bytes = std::fs::read(&manifest_path)
+            .unwrap_or_else(|err| panic!("missing {}: {err}", manifest_path.display()));
+        let facts = ManifestFacts::parse_validated(&manifest_bytes)
+            .unwrap_or_else(|err| panic!("invalid {}: {err}", manifest_path.display()));
+        assert_eq!(facts.id, package.id);
+
+        let listing_path = ext_dir
+            .join("catalog/listings")
+            .join(format!("{}.json", package.id));
+        let listing_bytes = std::fs::read(&listing_path)
+            .unwrap_or_else(|err| panic!("missing {}: {err}", listing_path.display()));
+        let listing: PackageListing =
+            extension_catalog::canonical::from_json(&listing_bytes, "listing").expect("listing");
+        let listing_findings = release::check_listing_against_manifest(&listing, &facts);
+        assert!(
+            listing_findings.is_empty(),
+            "{}: {listing_findings:?}",
+            package.id
+        );
+
+        for entry in &package.releases {
+            total_releases += 1;
+            let record_path = ext_dir
+                .join("releases")
+                .join(&package.id)
+                .join(&entry.version)
+                .join("release.json");
+            let record_bytes = std::fs::read(&record_path)
+                .unwrap_or_else(|err| panic!("missing {}: {err}", record_path.display()));
+            let record: ReleaseRecord =
+                extension_catalog::canonical::from_json(&record_bytes, "release.json")
+                    .expect("release.json");
+            let findings = release::check_index_entry_against_record(entry, &record);
+            assert!(
+                findings.is_empty(),
+                "{}@{}: {findings:?}",
+                package.id,
+                entry.version
+            );
+            if entry.version == facts.version {
+                let record_findings = release::check_record_against_manifest(&record, &facts);
+                assert!(
+                    record_findings.is_empty(),
+                    "{}@{}: {record_findings:?}",
+                    package.id,
+                    entry.version
+                );
+            }
+        }
+    }
+    assert_eq!(total_releases, 200);
 }
 
 // The catalog after one more release of the same package: the next sequence, chained to

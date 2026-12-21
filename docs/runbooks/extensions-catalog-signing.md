@@ -67,10 +67,11 @@ only after the merge and a deploy, because the catalog ships in the image.
 
 ## Delivery to the service
 
-`docker/Dockerfile` and `docker/Dockerfile.prebuilt` copy `extensions/` to
-`/app/extensions`. The service finds it from its working directory `/app`.
-Do not set `EXTENSIONS_CATALOG_DIR` outside local compose: with that variable
-set, a catalog that fails verification stops the service from starting.
+`docker/Dockerfile`, `docker/Dockerfile.prebuilt`, `docker/Dockerfile.rox-node`,
+and `docker/Dockerfile.dev` copy `extensions/` to `/app/extensions`. The service
+finds it from its working directory `/app`. Do not set `EXTENSIONS_CATALOG_DIR`
+outside local compose: with that variable set, a catalog that fails verification
+stops the service from starting.
 
 ## When the alert fires
 

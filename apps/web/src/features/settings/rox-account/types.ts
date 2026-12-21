@@ -48,6 +48,26 @@ export type StoragePersonalSnapshot = {
   trashItemsCount: number;
 };
 
+export type PublicPoolQuotaItem = {
+  familyLabel: string;
+  unit: string;
+  windowKind: string;
+  limitAmount: number;
+  usedAmount: number;
+  remainingAmount: number;
+  resetAt: string | null;
+  fallbackActive: boolean;
+};
+
+/** Safe user-facing quota projection from GET /account/quotas (never leaks upstream details). */
+export type AccountQuotasSnapshot = {
+  aiPaused: boolean;
+  freeFallbackEnabled: boolean;
+  freeFallbackModels: string[];
+  anyFallbackActive: boolean;
+  pools: PublicPoolQuotaItem[];
+};
+
 export type OverviewSnapshot = {
   accountId: string;
   displayName: string;

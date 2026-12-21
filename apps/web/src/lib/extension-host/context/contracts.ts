@@ -14,6 +14,7 @@ import type {
   HostManifest,
   PackageId,
   Platform,
+  RuntimeExtensionEntry,
 } from '../core/types';
 import type { BrokerTransport, PackagePolicy } from '../primitives/broker';
 import type { SplitOpener } from '../primitives/package-host';
@@ -101,6 +102,11 @@ export type ExtensionHostServices = {
   enablement: ExtensionEnablementSource;
   entries: readonly ExtensionEntry[];
   manifests: readonly HostManifest[];
+  /** Optional dynamic resolver for runtime-installed external packages. */
+  resolveEntry?: (
+    id: PackageId,
+    version: string
+  ) => RuntimeExtensionEntry | undefined;
   platform: Platform;
   commands: CommandSink;
   translate: PackageTranslator;
