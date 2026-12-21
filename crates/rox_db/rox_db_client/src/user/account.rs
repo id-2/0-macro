@@ -244,6 +244,7 @@ pub async fn ensure_account_contract_in_tx(
                 r#"{"class":"internal","slot":"default"}"#,
             ),
             ("starter_content", "default", false, r#"{}"#),
+            ("starter_channel", "default", false, r#"{}"#),
         ]
     };
 

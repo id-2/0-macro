@@ -53,7 +53,7 @@ pub(crate) mod signup_policy;
 mod user;
 
 pub use user::stripe::StripePrices;
-mod webhooks;
+pub(crate) mod webhooks;
 
 // Misc
 mod middleware;

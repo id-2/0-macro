@@ -69,5 +69,31 @@ pub async fn handler(
     cookies.add(create_access_token_cookie(&access_token));
     cookies.add(create_refresh_token_cookie(&refresh_token));
 
+    if let Ok(user_id) = rox_auth::middleware::decode_jwt::decode_macro_access_token_allow_expired(
+        &access_token,
+        &ctx.jwt_args,
+    ) {
+        match crate::service::activation::converge_pending_sso_account_if_handle_ready(
+            &ctx.db,
+            user_id.as_ref(),
+        )
+        .await
+        {
+            Ok(Some(outcome)) => {
+                ctx.spawn_provisioning_tick_for_owner(outcome.completed.account_id);
+                if outcome.newly_activated && !outcome.is_agent {
+                    ctx.spawn_post_activation_human_effects(
+                        &outcome.user_profile_id,
+                        &outcome.email,
+                    );
+                }
+            }
+            Ok(None) => {}
+            Err(error) => {
+                tracing::warn!(?error, "unable to auto-converge pending Apple SSO account");
+            }
+        }
+    }
+
     Ok((StatusCode::OK, Json(EmptyResponse::default())).into_response())
 }

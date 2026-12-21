@@ -55,7 +55,7 @@ use tracing::Instrument;
 use upstream_error::UpstreamError;
 
 /// Rox team members added to every new user's support channel.
-const ROX_SUPPORT_EMAILS: [&str; 15] = [
+pub(crate) const ROX_SUPPORT_EMAILS: [&str; 15] = [
     "jacob@rox.one",
     "julia@rox.one",
     "teo@rox.one",
@@ -73,7 +73,7 @@ const ROX_SUPPORT_EMAILS: [&str; 15] = [
     "zhamilya@rox.one",
 ];
 
-fn support_channel_name<T: AsRef<str>>(email: &Email<T>) -> String {
+pub(crate) fn support_channel_name<T: AsRef<str>>(email: &Email<T>) -> String {
     format!("Rox Support x {}", email.local_part())
 }
 
@@ -709,7 +709,7 @@ fn spawn_update_idp_name(
 
 /// Joins the new user to the team whose auto-join domain is their email
 /// domain, in the background.
-fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
+pub(crate) fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
     tokio::spawn({
         let teams_service = ctx.teams_service.clone();
         let user_id = user_id.to_owned();
@@ -922,7 +922,7 @@ async fn initialize_starter_docs_with_retries(
 /// Initializes the experiments for a provided user.
 ///
 /// Returns the number of active experiments the user was enrolled in.
-async fn initialize_user_experiments(
+pub(crate) async fn initialize_user_experiments(
     db: &sqlx::Pool<sqlx::Postgres>,
     user_id: &str,
 ) -> anyhow::Result<usize> {

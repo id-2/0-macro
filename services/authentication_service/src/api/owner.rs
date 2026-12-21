@@ -1343,13 +1343,9 @@ async fn execute(
     } else {
         return Err(Failure::Forbidden);
     };
-    let credential = webauthn::lock_owner_credential_in_tx(
-        conn,
-        owner,
-        &assertion.credential_id,
-        &expected_key,
-    )
-    .await?;
+    let credential =
+        webauthn::lock_owner_credential_in_tx(conn, owner, &assertion.credential_id, &expected_key)
+            .await?;
     let command = &proof.command;
     let digest = command.fingerprint()?;
     let previous = sqlx::query!(

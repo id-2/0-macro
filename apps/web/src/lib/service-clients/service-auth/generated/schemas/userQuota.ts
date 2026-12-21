@@ -11,6 +11,8 @@
 export interface UserQuota {
   /** The user's total number of AI chat messages the user has sent. */
   ai_chat_messages: number;
+  /** Remaining available storage bytes (`max(0, quota_bytes - used_bytes - reserved_bytes)`). */
+  available_bytes?: number;
   /** The user's total number of documents they have created. */
   documents: number;
   /**
@@ -23,4 +25,10 @@ export interface UserQuota {
    * @minimum 0
    */
   max_documents: number;
+  /** Total storage quota in bytes from `storage_accounts` (defaults to 1 TB). */
+  quota_bytes?: number;
+  /** In-flight reserved upload bytes from `storage_accounts`. */
+  reserved_bytes?: number;
+  /** Committed storage usage in bytes from `storage_accounts`. */
+  used_bytes?: number;
 }
