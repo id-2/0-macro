@@ -333,7 +333,7 @@ fn api_router(state: ApiContext) -> Router {
                 authorization_state: state.authorization_state.clone(),
             }),
         )
-        .merge(team_bot_limits::router())
+        .merge(team_bot_limits::router::<crate::api::context::AuthorizationService, _>())
         .merge(hosted_runtimes_inbound::axum_router::team_router(
             computer_router_state(&state),
         ))

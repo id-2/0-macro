@@ -5,22 +5,31 @@
 mod test;
 
 use ai_admission::pg_team_limits::{TeamLimitError, TeamLimits, set_team_limit, team_limits};
-use axum::extract::State;
+use axum::extract::{FromRef, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOnly, is_in_person};
+use rox_authorization_core::ports::RoxAuthorizationService;
+use rox_authorization_inbound::{
+    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly, is_in_person,
+};
 use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
 use utoipa::ToSchema;
 
-use crate::api::context::{ApiContext, AuthorizationService};
-
-type Caller = RoxAuthorizationExtractor<AuthorizationService, UserOnly>;
-
-/// `/team/bot-limits`.
-pub fn router() -> Router<ApiContext> {
-    Router::new().route("/team/bot-limits", get(get_handler).put(put_handler))
+/// `/team/bot-limits`, for a state that has the database and authorization.
+pub fn router<Auth, St>() -> Router<St>
+where
+    Auth: RoxAuthorizationService,
+    St: Clone + Send + Sync + 'static,
+    PgPool: FromRef<St>,
+    RoxAuthorizationState<Auth>: FromRef<St>,
+{
+    Router::new().route(
+        "/team/bot-limits",
+        get(get_handler::<Auth>).put(put_handler::<Auth>),
+    )
 }
 
 /// One person's daily limit for bots, as their team's admins set it.
@@ -164,12 +173,15 @@ impl From<TeamLimitError> for Refusal {
     ),
 )]
 #[tracing::instrument(skip_all)]
-pub async fn get_handler(
-    State(context): State<ApiContext>,
-    caller: Caller,
-) -> Result<Json<TeamBotLimits>, Refusal> {
+pub async fn get_handler<Auth>(
+    State(db): State<PgPool>,
+    caller: RoxAuthorizationExtractor<Auth, UserOnly>,
+) -> Result<Json<TeamBotLimits>, Refusal>
+where
+    Auth: RoxAuthorizationService,
+{
     let admin = &caller.authorization.rox_user_id;
-    Ok(Json(team_limits(&context.db, admin).await?.into()))
+    Ok(Json(team_limits(&db, admin).await?.into()))
 }
 
 /// Set or remove the daily limit for bots of a member, or of the whole team.
@@ -188,12 +200,15 @@ pub async fn get_handler(
     ),
 )]
 #[tracing::instrument(skip_all)]
-pub async fn put_handler(
-    State(context): State<ApiContext>,
+pub async fn put_handler<Auth>(
+    State(db): State<PgPool>,
     headers: HeaderMap,
-    caller: Caller,
+    caller: RoxAuthorizationExtractor<Auth, UserOnly>,
     Json(size): Json<SetTeamBotLimit>,
-) -> Result<Json<TeamBotLimits>, Refusal> {
+) -> Result<Json<TeamBotLimits>, Refusal>
+where
+    Auth: RoxAuthorizationService,
+{
     let user = &caller.authorization;
     if !is_in_person(user, &headers) {
         return Err(Refusal(
@@ -207,6 +222,6 @@ pub async fn put_handler(
     }
     let admin = &user.rox_user_id;
     let member = size.user_id.as_deref();
-    let limits = set_team_limit(&context.db, admin, member, size.limit_micros).await?;
+    let limits = set_team_limit(&db, admin, member, size.limit_micros).await?;
     Ok(Json(limits.into()))
 }
