@@ -13,6 +13,7 @@ paths:
   - "apps/web/src/features/block-canvas/core/json-canvas.test.ts"
   - "apps/web/src/features/block-canvas/core/json-canvas.ts"
   - "apps/web/src/features/block-canvas/core/load-document.ts"
+  - "apps/web/src/features/block-spreadsheet/views/UploadedWorkbook.test.tsx"
   - "apps/web/src/features/block-spreadsheet/views/UploadedWorkbook.tsx"
   - "apps/web/src/features/block-unknown/core/text-preview.test.ts"
   - "apps/web/src/features/block-unknown/core/text-preview.ts"
