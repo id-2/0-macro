@@ -2,6 +2,7 @@
 //! names are camelCase, and the manifest never holds display text: every
 //! `...Key` names a message of the package namespace.
 
+use crate::bot_template::BotTemplate;
 use crate::capability::{Capability, PermissionRequest};
 use crate::contribution::{Contribution, JsonObject};
 use crate::ids::{
@@ -63,6 +64,11 @@ pub struct ExtensionManifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[specta(optional)]
     pub remote_mcp: Vec<RemoteMcpPolicy>,
+    /// Makes the release a bot template: installing it creates a bot of the
+    /// person's own instead of adding a package to a profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = BotTemplate)]
+    pub bot_template: Option<BotTemplate>,
     pub license: SpdxExpression,
     pub source: Source,
 }

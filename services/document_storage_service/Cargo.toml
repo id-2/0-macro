@@ -50,6 +50,8 @@ ai_billing_outbound = { workspace = true, default-features = false, features = [
 extension_catalog = { workspace = true }
 extension_packages = { workspace = true }
 extensions = { workspace = true }
+skills_core = { workspace = true }
+skills_outbound = { workspace = true }
 graphql_passwords = { workspace = true }
 graphql_team_agent_mail = { workspace = true }
 password_events = { workspace = true }
@@ -319,6 +321,7 @@ rox_event_broker_outbound = {workspace = true,  default-features = true}
 rox_event_topics = {workspace = true}
 kafka_util = {workspace = true}
 rdkafka = {workspace = true}
+connectors_core = { workspace = true }
 connectors_outbound = {workspace = true, features = ["rox_env_var", "providers"], default-features = true}
 notification_core = {workspace = true, default-features = false}
 notification_inbox_core = {workspace = true, default-features = false}

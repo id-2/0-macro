@@ -11,6 +11,7 @@ TypeScript through specta. A stateless library: no database, no network.
 
 - `src/manifest.rs`: `ExtensionManifest` and every top-level field.
 - `src/contribution.rs`: `Contribution`, the 14 contribution kinds, `EVENTS`, `model_tool_name`.
+- `src/bot_template.rs`: `BotTemplate`, what a new bot starts with. It has no member for permission modes, memory, logins, history or an enabled automation, so decoding refuses them.
 - `src/capability.rs`: the closed `Capability` vocabulary (34 names, 24 enforced) and `ScopeBound`.
 - `src/decode.rs`: `decode_manifest`, step 1 of validation, plus every single-manifest rule a schema cannot say.
 - `src/validate.rs`: `validate` and steps 2 to 7 (host fit, entries, registrations, data and text, capabilities, set).

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::ports::ErrorCode;
+use crate::domain::bot_template::{BotInstall, BotPart, BotPreview};
 
 /// Most changes one plan may carry.
 pub const MAX_PLAN_CHANGES: usize = 16;
@@ -232,6 +233,52 @@ pub struct CatalogItem {
     pub revocation_reason: Option<String>,
     /// Team policy verdict for the caller (and requested profile, when given).
     pub policy: PolicyVerdict,
+    /// Present for a bot template: installing it makes a bot, not a package of the profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<BotTemplateCard>,
+}
+
+/// What the card of a bot template shows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionBotTemplateCard)]
+pub struct BotTemplateCard {
+    /// Name per language.
+    pub name: BotTemplateText,
+    /// Description per language.
+    pub description: BotTemplateText,
+    /// Avatar as a data URL.
+    pub avatar: String,
+}
+
+/// A text of a bot template in both of its languages.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[schema(as = ExtensionBotTemplateText)]
+pub struct BotTemplateText {
+    /// English.
+    pub en: String,
+    /// Russian.
+    pub ru: String,
+}
+
+impl From<&extension_manifest::LocalizedText> for BotTemplateText {
+    fn from(text: &extension_manifest::LocalizedText) -> Self {
+        Self {
+            en: text.en.clone(),
+            ru: text.ru.clone(),
+        }
+    }
+}
+
+/// Request body of the template update route.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = ExtensionBotUpdateRequest)]
+pub struct BotUpdateRequest {
+    /// The offered template release.
+    pub version: String,
+    /// Parts to take from it. The rest stay as they are, and are not offered again for this release.
+    pub parts: Vec<BotPart>,
 }
 
 /// One page of catalog search.
@@ -380,6 +427,9 @@ pub struct Change {
     /// Seconds an `enable` lasts before it turns back, at most 3600.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ttl: Option<u32>,
+    /// For the `install` of a bot template: the interface language and the person's time zone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<BotInstall>,
 }
 
 /// Request body of the plan route.
@@ -481,6 +531,9 @@ pub struct PlanEffect {
     pub policy_decisions: Vec<String>,
     /// Reasons the plan cannot apply; empty when it can.
     pub blocked_by: Vec<Blocker>,
+    /// The bot apply creates, when the plan installs a bot template.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<BotPreview>,
 }
 
 /// A stored plan. It changes no profile row.
@@ -575,6 +628,9 @@ pub struct ApplyOutcome {
     pub restart: RestartScope,
     /// Active release after the operation, when installed.
     pub active_version: Option<String>,
+    /// The bot the operation created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<Uuid>,
 }
 
 /// Live grant of one install.

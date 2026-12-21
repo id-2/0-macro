@@ -2,6 +2,7 @@
 //! the manifest alone and no host fact. A problem names where it is and what
 //! belongs there, never what the manifest holds.
 
+use crate::bot_template;
 use crate::capability::{Capability, ScopeBound};
 use crate::contribution::{
     AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, EVENTS,
@@ -213,6 +214,9 @@ fn check_shape(manifest: &ExtensionManifest) -> Vec<Problem> {
     check_remote_mcp(&mut found, manifest);
     check_settings(&mut found, manifest);
     check_limits(&mut found, manifest.limits.as_ref());
+    if let Some(template) = &manifest.bot_template {
+        found.0.extend(bot_template::check(manifest, template));
+    }
 
     if manifest.source.kind == SourceKind::Adaptation && manifest.source.upstream.is_none() {
         found.schema("source.upstream", "is required for an adaptation");
@@ -270,7 +274,7 @@ fn check_first_run(
 }
 
 fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
-    if manifest.contributions.is_empty() {
+    if manifest.contributions.is_empty() && manifest.bot_template.is_none() {
         found.schema("contributions", "should have at least 1 entry");
     }
     let (web, server) = match manifest.execution {
@@ -495,10 +499,7 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 ..
             } => {
                 if *mode != slot.mode() {
-                    found.schema(
-                        format!("{place}.mode"),
-                        "should be the mode the slot fixes",
-                    );
+                    found.schema(format!("{place}.mode"), "should be the mode the slot fixes");
                 }
                 if handler.is_some() == view.is_some() {
                     found.schema(&place, "should have exactly one of handler or view");
@@ -533,18 +534,33 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 when,
                 ..
             } => {
-                bounded(found, &format!("{place}.name"), name, MAX_AGENT_SKILL_NAME_BYTES);
+                bounded(
+                    found,
+                    &format!("{place}.name"),
+                    name,
+                    MAX_AGENT_SKILL_NAME_BYTES,
+                );
                 bounded(
                     found,
                     &format!("{place}.description"),
                     description,
                     MAX_AGENT_SKILL_DESCRIPTION_BYTES,
                 );
-                bounded(found, &format!("{place}.markdown"), markdown, MAX_AGENT_SKILL_BYTES);
+                bounded(
+                    found,
+                    &format!("{place}.markdown"),
+                    markdown,
+                    MAX_AGENT_SKILL_BYTES,
+                );
                 check_when(found, &place, when);
             }
             Contribution::AgentInstructions { text, when, .. } => {
-                bounded(found, &format!("{place}.text"), text, MAX_AGENT_INSTRUCTIONS_BYTES);
+                bounded(
+                    found,
+                    &format!("{place}.text"),
+                    text,
+                    MAX_AGENT_INSTRUCTIONS_BYTES,
+                );
                 check_when(found, &place, when);
             }
             Contribution::McpServer {
@@ -591,11 +607,26 @@ fn bounded(found: &mut Found, place: &str, text: &str, max: usize) {
 }
 
 fn check_when(found: &mut Found, place: &str, when: &AgentWhen) {
-    if when.projects.iter().any(|project| project.trim().is_empty()) {
-        found.schema(format!("{place}.when.projects"), "should not hold an empty id");
+    if when
+        .projects
+        .iter()
+        .any(|project| project.trim().is_empty())
+    {
+        found.schema(
+            format!("{place}.when.projects"),
+            "should not hold an empty id",
+        );
     }
-    unique(found, &format!("{place}.when.projects"), when.projects.iter());
-    unique(found, &format!("{place}.when.providers"), when.providers.iter());
+    unique(
+        found,
+        &format!("{place}.when.projects"),
+        when.projects.iter(),
+    );
+    unique(
+        found,
+        &format!("{place}.when.providers"),
+        when.providers.iter(),
+    );
 }
 
 /// An absolute `https` address with a host and no user part.

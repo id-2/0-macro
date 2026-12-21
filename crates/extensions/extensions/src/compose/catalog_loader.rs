@@ -28,7 +28,9 @@ use extension_catalog::model::{
 };
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
-use extension_manifest::{Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit};
+use extension_manifest::{
+    BotTemplate, Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit,
+};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -364,13 +366,29 @@ fn manifest_slot_claims(manifest: &serde_json::Value) -> Vec<SlotClaim> {
 }
 
 /// What [`load_manifest_facts`] reads from one manifest.
-type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl);
+type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl, Option<BotTemplate>);
 
-/// Rail panels, exclusive slot claims and agent context of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
-/// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
+/// The bot template a manifest JSON value carries. One that does not decode is no template, so nothing can be
+/// installed from it.
+fn manifest_bot_template(manifest: &serde_json::Value) -> Option<BotTemplate> {
+    manifest.get("botTemplate")?;
+    extension_manifest::decode_manifest(manifest)
+        .inspect_err(|problems| tracing::error!(?problems, "a bot template does not decode"))
+        .ok()?
+        .bot_template
+}
+
+/// Rail panels, exclusive slot claims, agent context and bot template of each manifest version on disk for
+/// `package_id`: `<id>/rox-extension.json` and `<id>/previous/<version>/rox-extension.json`, or
+/// `catalog/bots/<id>/rox-extension.json` for a bot template. A manifest for another package is skipped.
 fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, ManifestFacts> {
     let package_dir = dir.join(package_id);
-    let mut paths = vec![package_dir.join("rox-extension.json")];
+    let mut paths = vec![
+        package_dir.join("rox-extension.json"),
+        dir.join("catalog/bots")
+            .join(package_id)
+            .join("rox-extension.json"),
+    ];
     if let Ok(entries) = std::fs::read_dir(package_dir.join("previous")) {
         paths.extend(
             entries
@@ -396,6 +414,7 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
                     count_rail_panels(&manifest),
                     manifest_slot_claims(&manifest),
                     AgentContextDecl::of_manifest_value(&manifest),
+                    manifest_bot_template(&manifest),
                 ),
             );
         }
@@ -524,6 +543,7 @@ fn catalog_from_verified(
         let mut rail_panels = BTreeMap::new();
         let mut slot_claims = BTreeMap::new();
         let mut agent_context = BTreeMap::new();
+        let mut bot_templates = BTreeMap::new();
 
         for (idx, entry) in package.releases.iter().enumerate() {
             let version = Version::parse(&entry.version)
@@ -555,10 +575,14 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
-            if let Some((count, claims, agent)) = manifest_rail_panels.get(&entry.version) {
+            if let Some((count, claims, agent, template)) = manifest_rail_panels.get(&entry.version)
+            {
                 rail_panels.insert(version.clone(), *count);
                 slot_claims.insert(version.clone(), claims.clone());
                 agent_context.insert(version.clone(), agent.clone());
+                if let Some(template) = template {
+                    bot_templates.insert(version.clone(), template.clone());
+                }
             }
             dependencies.insert(
                 version.clone(),
@@ -599,6 +623,7 @@ fn catalog_from_verified(
                 rail_panels,
                 slot_claims,
                 agent_context,
+                bot_templates,
             },
         );
     }
@@ -732,6 +757,7 @@ fn load_control_package(
         rail_panels,
         slot_claims,
         agent_context,
+        bot_templates: BTreeMap::new(),
     };
 
     Ok((release, package_id, meta))

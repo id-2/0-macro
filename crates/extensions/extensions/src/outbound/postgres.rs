@@ -12,6 +12,7 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
+use crate::domain::bot_template::BotOrigin;
 use crate::domain::models::{
     ApplyOutcome, DataAudience, DataRow, GrantSnapshot, Install, InstallId, InstallSnapshot,
     InstallState, Operation, OperationId, OperationPhase, PackageId, PartId, Plan, PortError,
@@ -20,6 +21,7 @@ use crate::domain::models::{
 use crate::domain::ports::{LifecycleStore, TemporaryEnable};
 
 mod authority_ports;
+mod bot_origins;
 mod safe_mode;
 mod temporary;
 #[cfg(test)]
@@ -1082,5 +1084,34 @@ impl LifecycleStore for PgLifecycleStore {
         now: DateTime<Utc>,
     ) -> Result<Option<TemporaryEnable>, PortError> {
         temporary::claim(tx, id, now).await
+    }
+
+    async fn insert_bot_origin(&self, tx: &mut PgTx, origin: &BotOrigin) -> Result<(), PortError> {
+        bot_origins::insert(tx, origin).await
+    }
+
+    async fn bot_origins(
+        &self,
+        tx: &mut PgTx,
+        user_id: &UserId,
+    ) -> Result<Vec<BotOrigin>, PortError> {
+        bot_origins::of_user(tx, user_id).await
+    }
+
+    async fn bot_origin(
+        &self,
+        tx: &mut PgTx,
+        user_id: &UserId,
+        bot_id: Uuid,
+    ) -> Result<Option<BotOrigin>, PortError> {
+        bot_origins::lock(tx, user_id, bot_id).await
+    }
+
+    async fn update_bot_origin(&self, tx: &mut PgTx, origin: &BotOrigin) -> Result<(), PortError> {
+        bot_origins::update(tx, origin).await
+    }
+
+    async fn delete_bot_origin(&self, tx: &mut PgTx, bot_id: Uuid) -> Result<(), PortError> {
+        bot_origins::delete(tx, bot_id).await
     }
 }

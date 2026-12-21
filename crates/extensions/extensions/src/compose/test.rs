@@ -43,6 +43,8 @@ use crate::inbound::http::model::CatalogQuery;
 use crate::inbound::http::ports::{Caller as HttpCaller, ExtensionLifecycle as HttpLifecyclePort};
 use crate::outbound::authority_pg::{ConsentCheck, PgAuthority, Redemption};
 
+mod bots;
+
 const ALICE: &str = "macro|alice@example.com";
 const BOB: &str = "macro|bob@example.com";
 const PKG_TASKS: &str = "rox.team-tasks";
@@ -245,6 +247,7 @@ async fn plan_consent_apply_install_and_enable(
                 capabilities: None,
                 settings: None,
                 ttl: None,
+                bot: None,
             }],
         )
         .await
@@ -277,6 +280,7 @@ async fn plan_consent_apply_install_and_enable(
                 capabilities: None,
                 settings: None,
                 ttl: None,
+                bot: None,
             }],
         )
         .await
@@ -384,6 +388,7 @@ async fn setup_grant_plan_with_consent(
                 capabilities: Some(vec!["tasks.read".to_owned()]),
                 settings: None,
                 ttl: None,
+                bot: None,
             }],
         )
         .await
@@ -1876,7 +1881,11 @@ mod dispatch_and_narrowing {
             })
             .collect();
         let context = profile_agent_context(installs.iter().map(|install| (install, &decl)));
-        let kept: usize = context.instructions.iter().map(|item| item.text.len()).sum();
+        let kept: usize = context
+            .instructions
+            .iter()
+            .map(|item| item.text.len())
+            .sum();
         assert_eq!(context.instructions.len(), 4);
         assert!(kept <= extension_manifest::MAX_PROFILE_INSTRUCTIONS_BYTES);
     }

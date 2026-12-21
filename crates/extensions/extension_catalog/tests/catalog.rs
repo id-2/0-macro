@@ -1160,6 +1160,61 @@ fn keygen_then_renew_gives_a_production_catalog_that_verifies() {
     );
 }
 
+// `cargo x extensions pack` and `check` over a scratch repository that holds one bot template.
+#[cfg(feature = "cli")]
+#[test]
+fn check_admits_a_bot_template_and_refuses_one_that_decides_for_its_owner() {
+    use std::process::ExitCode;
+
+    let id = "rox.bots.inbox";
+    let template = include_str!("../../extension_manifest/fixtures/rox.bots.inbox.json");
+    let listing = LISTING
+        .replace("rox.team-tasks", id)
+        .replace("\"work\"", "\"email\"");
+    let repository = tempfile::tempdir().expect("temp repository");
+    let write = |path: &str, text: &str| {
+        let path = repository.path().join(path);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(path, text).expect("write");
+    };
+    let run = |command: &str| {
+        extension_catalog::cli::run(
+            repository.path(),
+            vec![command.to_owned(), "--all".to_owned()],
+        )
+    };
+    let manifest_path = format!("extensions/catalog/bots/{id}/rox-extension.json");
+    let listing_path = format!("extensions/catalog/listings/{id}.json");
+    write(&manifest_path, template);
+    write(&listing_path, &listing);
+    write("extensions/locales/en/ext-bots-inbox.json", "{}");
+    write("extensions/locales/ru/ext-bots-inbox.json", "{}");
+
+    assert_eq!(run("pack"), ExitCode::SUCCESS);
+    assert_eq!(run("check"), ExitCode::SUCCESS);
+
+    let edited = |pointer: &str, member: &str, value: serde_json::Value| {
+        let mut manifest: serde_json::Value = serde_json::from_str(template).expect("template");
+        manifest.pointer_mut(pointer).expect("place")[member] = value;
+        manifest.to_string()
+    };
+    for refused in [
+        edited(
+            "/botTemplate",
+            "permissionModes",
+            serde_json::json!({ "email.send": "allow" }),
+        ),
+        edited("/botTemplate/automations/0", "enabled", true.into()),
+    ] {
+        write(&manifest_path, &refused);
+        assert_eq!(run("check"), ExitCode::from(10));
+    }
+
+    write(&manifest_path, template);
+    write(&listing_path, &listing.replace("\"email\"", "\"work\""));
+    assert_eq!(run("check"), ExitCode::from(10));
+}
+
 #[test]
 fn repository_extensions_catalog_verifies_in_production_mode_with_all_50_packages() {
     let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");

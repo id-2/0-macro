@@ -17,6 +17,7 @@ use crate::domain::authority::model::{
     PolicyEffect, TeamPolicy,
 };
 use crate::domain::authority::ports::{AuthorityStore, PlanReader};
+use crate::domain::bot_template::TemplateBot;
 use crate::domain::models::{
     self, Actor, ActorKind, Admission, Application as DomainApplication, ChangeKind as DomainKind,
     ConsentNeed, ErrorCode as DomainCode, InstallState, LifecycleError, OperationId, PackageId,
@@ -26,12 +27,13 @@ use crate::domain::safe_mode::{self, EnterSafeMode, ExitRefusal, SafeModeStore};
 use crate::domain::slot_holders::slot_holders;
 use crate::inbound::http::model::{
     AUDIT_PAGE_DEFAULT, AUDIT_PAGE_MAX, Application, ApplyOutcome, ApplyRequest, AuditEntry,
-    AuditPage, AuditQuery, BlastRadius, Blocker, CatalogItem, CatalogPage, CatalogQuery, Change,
-    ChangeKind, CompatibilityVerdict, ConsentReceipt, ConsentRequirement, EffectiveIdentity,
-    EffectivePackage, EffectiveSet, HealthStatus, InstallHealth, LeaseCounts, PackageDetail,
-    PartView, PermissionDelta, PermissionRequirement, PermissionView, Plan, PlanEffect,
-    PolicyVerdict, ProfileKind, ProfileView, RegistrationCounts, ReleaseSummary, RestartScope,
-    RevokeOutcome, RevokeRequest, SafeModeEnter, SafeModeState, UpdateAvailability,
+    AuditPage, AuditQuery, BlastRadius, Blocker, BotTemplateCard, BotUpdateRequest, CatalogItem,
+    CatalogPage, CatalogQuery, Change, ChangeKind, CompatibilityVerdict, ConsentReceipt,
+    ConsentRequirement, EffectiveIdentity, EffectivePackage, EffectiveSet, HealthStatus,
+    InstallHealth, LeaseCounts, PackageDetail, PartView, PermissionDelta, PermissionRequirement,
+    PermissionView, Plan, PlanEffect, PolicyVerdict, ProfileKind, ProfileView, RegistrationCounts,
+    ReleaseSummary, RestartScope, RevokeOutcome, RevokeRequest, SafeModeEnter, SafeModeState,
+    UpdateAvailability,
 };
 use crate::inbound::http::ports::{
     Caller, ErrorCode, ExtensionAuthority, ExtensionLifecycle, PortError, ProfileOwner, TeamRole,
@@ -137,6 +139,7 @@ fn domain_change(change: Change) -> Result<models::Change, PortError> {
         capabilities: change.capabilities,
         settings: change.settings,
         ttl: change.ttl,
+        bot: change.bot,
     })
 }
 
@@ -152,6 +155,7 @@ fn wire_change(change: &models::Change) -> Result<Change, PortError> {
         capabilities: change.capabilities.clone(),
         settings: change.settings.clone(),
         ttl: change.ttl,
+        bot: change.bot.clone(),
     })
 }
 
@@ -240,6 +244,7 @@ fn wire_plan(plan: &models::Plan) -> Result<Plan, PortError> {
                     package_id: blocked.package_id.as_str().to_owned(),
                 })
                 .collect(),
+            bot: plan.effect.bot.clone(),
         },
         consent: match plan.consent {
             ConsentNeed::Required => ConsentRequirement::Required,
@@ -407,6 +412,14 @@ fn catalog_item(
             None
         },
         policy,
+        bot: platform
+            .catalog()
+            .bot_template_of(&facts.package_id, &current.version)
+            .map(|template| BotTemplateCard {
+                name: (&template.name).into(),
+                description: (&template.description).into(),
+                avatar: template.avatar.as_str().to_owned(),
+            }),
     }
 }
 
@@ -896,6 +909,33 @@ impl ExtensionLifecycle for HttpLifecycle {
         }
     }
 
+    async fn template_bots(&self, caller: &Caller) -> Result<Vec<TemplateBot>, PortError> {
+        self.platform
+            .lifecycle()
+            .template_bots(&actor(&caller.user_id, ActorKind::Person))
+            .await
+            .map_err(lifecycle_failure)
+    }
+
+    async fn update_template_bot(
+        &self,
+        caller: &Caller,
+        bot: Uuid,
+        request: BotUpdateRequest,
+    ) -> Result<(), PortError> {
+        let version = Version::parse(&request.version).map_err(PortError::from)?;
+        self.platform
+            .lifecycle()
+            .update_template_bot(
+                &actor(&caller.user_id, ActorKind::Person),
+                bot,
+                &version,
+                &request.parts.into_iter().collect(),
+            )
+            .await
+            .map_err(lifecycle_failure)
+    }
+
     async fn profile_owner(&self, profile: Uuid) -> Result<Option<ProfileOwner>, PortError> {
         let row = sqlx::query!(
             r#"SELECT user_id, team_id FROM extension_profiles WHERE id = $1 AND deleted_at IS NULL"#,
@@ -1021,6 +1061,7 @@ impl ExtensionLifecycle for HttpLifecycle {
             restored: outcome.restored,
             restart: restart(outcome.restart_scope),
             active_version,
+            bot_id: outcome.bot_id,
         })
     }
 

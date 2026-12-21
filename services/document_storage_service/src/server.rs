@@ -13,7 +13,11 @@ use crate::{
         self, CalEventTypeContentNamesKey, CalWebhookSecretKey, Config, Environment,
         MetaAccessToken, MetaPixelId, MetaTestEventCode,
     },
-    db_pools, outbound,
+    db_pools,
+    outbound::{
+        self,
+        bot_template_installer::{AutomationsUnavailable, BotServicesInstaller},
+    },
     service::{self, s3::S3},
 };
 use analytics_client::{AnalyticsClient, AnalyticsClientConfig, MetaConfig};
@@ -1390,13 +1394,25 @@ async fn run_server() -> anyhow::Result<()> {
     };
     // Extension management API (R3 + M4B v0.2): lifecycle, authority, curator draft queue, dictation adapter.
     let extensions_catalog = load_extensions_catalog(config.environment)?;
-    let extensions_platform = Arc::new(extensions::compose::Platform::postgres(
-        db.clone(),
-        extensions_catalog,
-        Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
+    let extensions_platform = Arc::new(
+        extensions::compose::Platform::postgres(
             db.clone(),
-        )),
-    ));
+            extensions_catalog,
+            Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
+                db.clone(),
+            )),
+        )
+        .with_bot_templates(Arc::new(BotServicesInstaller::new(
+            bots_service.clone(),
+            Arc::new(skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(
+                db.clone(),
+            )),
+            connectors
+                .as_ref()
+                .map(|composed| composed.connectors.clone()),
+            Arc::new(AutomationsUnavailable),
+        ))),
+    );
     let extensions_state = extensions_platform.router_state(authorization_state.clone());
     let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
         extensions_platform.management(),
@@ -1890,17 +1906,19 @@ async fn run_server() -> anyhow::Result<()> {
     )
     .with_macro_event_broker(rox_event_broker.clone());
 
+    let agent_direct_messages: Arc<dyn channels_core::agent_dm::AgentDirectMessages> =
+        Arc::new(channels_core::agent_dm::AgentDmService::new(
+            channels_repo.clone(),
+            bots_core::service::BotServiceDmAuthorizer(bots_service.clone()),
+            SpawnedChannelEventDispatcher::new(channel_side_effects.clone()),
+        ));
     let channels_service = Arc::new(
         ChannelServiceImpl::with_dependencies(
-            channels_repo.clone(),
+            channels_repo,
             SpawnedChannelEventDispatcher::new(channel_side_effects.clone()),
             PgChannelReferenceSharePermissions::new(db.clone(), entity_access_service.clone()),
         )
-        .with_agent_direct_messages(Arc::new(channels_core::agent_dm::AgentDmService::new(
-            channels_repo,
-            outbound::agent_dm_authorizer::BotServiceDmAuthorizer(bots_service.clone()),
-            SpawnedChannelEventDispatcher::new(channel_side_effects.clone()),
-        )))
+        .with_agent_direct_messages(agent_direct_messages.clone())
         .with_comment_parent_access(Arc::new(
             channels_outbound::entity_access_comment_parents::EntityAccessCommentParents::new(
                 entity_access_service.clone(),
@@ -2522,6 +2540,11 @@ async fn run_server() -> anyhow::Result<()> {
     );
 
     let favorites_service = Arc::new(FavoritesServiceImpl::new(PgFavoritesRepo::new(db.clone())));
+    let default_bots = Arc::new(bots_core::default_bot::DefaultBotSetup::new(
+        bots_service.clone(),
+        agent_direct_messages,
+        favorites_service.clone(),
+    ));
 
     // REST and GraphQL lists share this reader. CRM email eligibility must
     // observe committed withdrawals/exclusions immediately; only that preview
@@ -3613,6 +3636,7 @@ async fn run_server() -> anyhow::Result<()> {
         annotation_service,
         bots_state: bots_inbound::axum_router::BotsRouterState::new(
             bots_service.clone(),
+            default_bots,
             (*entity_access_service).clone(),
             authorization_state.clone(),
         ),

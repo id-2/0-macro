@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use extension_manifest::BotTemplate;
 use rox_authorization_inbound::RoxAuthorizationState;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
@@ -33,6 +34,7 @@ use crate::domain::authority::model_call::{InFlightRegistry, ModelBackend, Model
 use crate::domain::authority::ports::{
     AdapterAvailability, CallerRights, InFlightCalls, ListenerRegistry,
 };
+use crate::domain::bot_template::BotTemplateInstaller;
 use crate::domain::models::{ErrorCode, InstallId, PackageId, ReleaseFacts, Settings, Version};
 use crate::domain::ports::{Activation, Catalog, Clock, PortError, ReleaseHost, SystemClock};
 use crate::domain::service::ExtensionLifecycle;
@@ -85,7 +87,7 @@ pub struct BundledRelease {
 }
 
 /// Package-level metadata loaded from a verified catalog index.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PackageCatalogMeta {
     /// Publisher identifier from the verified index.
     pub publisher_id: String,
@@ -104,6 +106,8 @@ pub struct PackageCatalogMeta {
     pub slot_claims: BTreeMap<Version, Vec<SlotClaim>>,
     /// Skills, instructions and MCP servers each release version gives the agent, from its manifest.
     pub agent_context: BTreeMap<Version, agent_context::AgentContextDecl>,
+    /// The bot template of each release version that is one.
+    pub bot_templates: BTreeMap<Version, BotTemplate>,
 }
 
 /// The releases this build carries, with the verified index sequence they came from.
@@ -227,6 +231,18 @@ impl BuiltinCatalog {
             .and_then(|meta| meta.agent_context.get(version))
     }
 
+    /// The bot template `(package_id, version)` carries, if it is one.
+    #[must_use]
+    pub fn bot_template_of(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Option<&BotTemplate> {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.bot_templates.get(version))
+    }
+
     /// Every bundled release.
     #[must_use]
     pub fn releases(&self) -> &[BundledRelease] {
@@ -293,6 +309,14 @@ impl Catalog for BuiltinCatalog {
         version: &Version,
     ) -> Result<u32, PortError> {
         Ok(self.rail_panels_of(package_id, version))
+    }
+
+    async fn bot_template(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Result<Option<BotTemplate>, PortError> {
+        Ok(self.bot_template_of(package_id, version).cloned())
     }
 }
 
@@ -392,6 +416,23 @@ impl CallerRights for NoCallerRights {
     }
 }
 
+fn lifecycle(
+    store: &PgLifecycleStore,
+    catalog: &BuiltinCatalog,
+    authority: &PgAuthority,
+    host: BuiltinHost,
+    clock: &Arc<dyn Clock>,
+) -> PgLifecycle {
+    ExtensionLifecycle::new(
+        store.clone(),
+        catalog.clone(),
+        authority.clone(),
+        authority.clone(),
+        host,
+        SharedClock(Arc::clone(clock)),
+    )
+}
+
 /// Every port of the platform over one pool.
 pub struct Platform {
     pool: PgPool,
@@ -412,6 +453,22 @@ impl Platform {
         Self::postgres_with_clock(pool, catalog, rights, Arc::new(SystemClock))
     }
 
+    /// Install bot templates through `bots`. Without it every template install is refused.
+    #[must_use]
+    pub fn with_bot_templates(mut self, bots: Arc<dyn BotTemplateInstaller>) -> Self {
+        self.lifecycle = Arc::new(
+            lifecycle(
+                &self.store,
+                &self.catalog,
+                &self.authority,
+                BuiltinHost::with_in_flight(Arc::clone(&self.in_flight)),
+                &self.clock,
+            )
+            .with_bot_templates(bots),
+        );
+        self
+    }
+
     /// Compose the platform with an explicit clock (used by tests that advance time across TTL windows).
     #[must_use]
     pub fn postgres_with_clock(
@@ -424,13 +481,12 @@ impl Platform {
         let authority = PgAuthority::new(pool.clone());
         let in_flight = Arc::new(InFlightRegistry::new());
         let host = BuiltinHost::with_in_flight(Arc::clone(&in_flight));
-        let lifecycle = Arc::new(ExtensionLifecycle::new(
-            store.clone(),
-            catalog.clone(),
-            authority.clone(),
-            authority.clone(),
+        let lifecycle = Arc::new(lifecycle(
+            &store,
+            &catalog,
+            &authority,
             host.clone(),
-            SharedClock(Arc::clone(&clock)),
+            &clock,
         ));
         let reads = Arc::new(store.clone());
         let consent = Arc::new(ConsentService::new(ConsentPorts {
