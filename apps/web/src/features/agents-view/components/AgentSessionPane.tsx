@@ -32,6 +32,7 @@ import {
 } from '@app/features/changes/changes';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
 import { SessionAgentRuntime } from '@app/features/runtime-sharing/views/SessionAgentRuntime';
+import { requestAgentDetail } from '@app/features/settings/agentSettingsState';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { interfaceLanguage } from '@app/lib/i18n';
@@ -482,7 +483,12 @@ function SessionContent(props: {
                           <AgentComposer
                             autofocus={!searchTarget()}
                             input={ChatSessionInput}
-                            onOpenAgentSettings={() => openSettings('Agents')}
+                            onOpenAgentSettings={() => {
+                              // The editor opens on this agent when the viewer manages it.
+                              const botId = session()?.botId;
+                              if (botId) requestAgentDetail(botId);
+                              openSettings('Agents');
+                            }}
                           />
                         </Show>
                       </div>

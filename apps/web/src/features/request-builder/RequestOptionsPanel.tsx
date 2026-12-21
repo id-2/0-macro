@@ -9,7 +9,7 @@ import { interfaceLanguage } from '@app/lib/i18n';
 import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import X from '@icon/system/regular/x.svg';
 import { Button, Checkbox, TextField } from '@ui';
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, For, onMount, Show } from 'solid-js';
 import {
   type CompiledRequest,
   REQUEST_OUTPUT_FORMATS,
@@ -174,11 +174,16 @@ export function RequestOptionsPanel(props: {
   options: RequestOptions;
   onChange: (patch: Partial<RequestOptions>) => void;
   request: CompiledRequest;
+  /** Offer keeping the options for this chat's next messages. */
+  canKeep: boolean;
   disabled?: boolean;
   onClose: () => void;
   onAddContext?: () => void;
   onOpenAgentSettings?: () => void;
 }) {
+  let instructions: HTMLTextAreaElement | undefined;
+  // Opening moves focus into the panel, which sits before its trigger.
+  onMount(() => instructions?.focus({ preventScroll: true }));
   return (
     <section
       data-composer-controls
@@ -215,6 +220,7 @@ export function RequestOptionsPanel(props: {
         disabled={props.disabled}
       >
         <TextField.TextArea
+          ref={instructions}
           aria-label={text('Instructions', 'Инструкции')}
           placeholder={text(
             'Extra instructions for this message',
@@ -262,19 +268,21 @@ export function RequestOptionsPanel(props: {
           </Button>
         </Show>
       </div>
-      <Checkbox
-        checked={props.options.keep}
-        onChange={(keep: boolean) => props.onChange({ keep })}
-        disabled={props.disabled}
-      >
-        <Checkbox.Control />
-        <Checkbox.Label class="text-sm">
-          {text(
-            'Use for next messages in this chat',
-            'Использовать для следующих сообщений в этом чате'
-          )}
-        </Checkbox.Label>
-      </Checkbox>
+      <Show when={props.canKeep}>
+        <Checkbox
+          checked={props.options.keep}
+          onChange={(keep: boolean) => props.onChange({ keep })}
+          disabled={props.disabled}
+        >
+          <Checkbox.Control />
+          <Checkbox.Label class="text-sm">
+            {text(
+              'Use for next messages in this chat',
+              'Использовать для следующих сообщений в этом чате'
+            )}
+          </Checkbox.Label>
+        </Checkbox>
+      </Show>
       <p class="text-xs text-ink-muted">
         {text(
           'Options are added to the message as text. The agent is asked to follow them; its permissions, tools and budget stay the same.',

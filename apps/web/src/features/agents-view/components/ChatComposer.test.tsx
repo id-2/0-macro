@@ -1520,7 +1520,7 @@ describe('request options', () => {
 
   it('keeps options for the next messages of this chat only when asked', () => {
     const send = vi.fn();
-    render(() => <NewChat onSend={send} />);
+    render(() => <ChatSessionInput sessionId="kept" onSend={send} />);
     openOptions();
     chooseTable();
     fireEvent.click(
@@ -1532,8 +1532,36 @@ describe('request options', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
     type('Second');
     fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
-    expect(send).toHaveBeenNthCalledWith(1, `First\n\n${tableLine}`, [file]);
-    expect(send).toHaveBeenNthCalledWith(2, `Second\n\n${tableLine}`, [file]);
+    expect(send).toHaveBeenNthCalledWith(1, `First\n\n${tableLine}`, []);
+    expect(send).toHaveBeenNthCalledWith(2, `Second\n\n${tableLine}`, []);
+  });
+
+  it('offers no keeping in a new chat, whose every send starts another chat', () => {
+    render(() => <NewChat onSend={vi.fn()} />);
+    openOptions();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('shares one chat’s options between composers open on it', () => {
+    const send = vi.fn();
+    render(() => (
+      <>
+        <ChatSessionInput sessionId="shared" onSend={vi.fn()} />
+        {/* The editor mock types into the composer built last. */}
+        <ChatSessionInput sessionId="shared" onSend={send} />
+      </>
+    ));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Параметры' })[0]);
+    chooseTable();
+    expect(
+      screen.getByRole('list', { name: 'Параметры сообщения' }).textContent
+    ).toContain('Таблица');
+    type('Compare plans');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Отправить' })[1]);
+    expect(send).toHaveBeenCalledWith(`Compare plans\n\n${tableLine}`, []);
+    expect(screen.queryByRole('list', { name: 'Параметры сообщения' })).toBe(
+      null
+    );
   });
 
   it('queues a configured message behind a running turn with its options', () => {
@@ -1601,7 +1629,10 @@ describe('request options', () => {
     fireEvent.focusIn(screen.getByTestId('editor'));
     openOptions();
     const panel = screen.getByRole('region', { name: 'Параметры' });
-    expect(panel.closest('[hidden]')).toBeNull();
+    const drawer = panel.parentElement;
+    expect(drawer?.getAttribute('aria-hidden')).toBe('false');
     expect(panel.closest('[data-agent-composer]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть параметры' }));
+    expect(drawer?.hasAttribute('hidden')).toBe(true);
   });
 });

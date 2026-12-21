@@ -188,6 +188,11 @@ export function ChatComposer(props: {
   );
   const requestOptions = createRequestOptionsDraft(() => props.optionsKey);
   const [optionsOpen, setOptionsOpen] = createSignal(false);
+  // The editor's own export, which Send reads; the preview must match it.
+  const [exported, setExported] = createSignal(props.draft);
+  // A new chat's composer starts a new chat with every send, so options for
+  // "the next messages in this chat" exist only in an open session.
+  const keepsOptions = () => !!props.session;
   // A composer folded away takes its open Options panel with it.
   createEffect(() => {
     if (collapsed()) setOptionsOpen(false);
@@ -226,9 +231,13 @@ export function ChatComposer(props: {
       <RequestOptionsPanel
         options={requestOptions.options()}
         onChange={requestOptions.update}
-        request={compileRequest(props.draft.trim(), attachments())}
+        request={compileRequest(exported().trim(), attachments())}
+        canKeep={keepsOptions()}
         disabled={disabled()}
-        onClose={() => setOptionsOpen(false)}
+        onClose={() => {
+          setOptionsOpen(false);
+          editor.controls.focus();
+        }}
         onAddContext={() => openTypeahead('library')}
         onOpenAgentSettings={props.onOpenAgentSettings}
       />
@@ -241,6 +250,7 @@ export function ChatComposer(props: {
   let hostMarkdown: string | undefined;
   let editorConnected = false;
   const reportDraft = (markdown: string) => {
+    setExported(markdown);
     if (!editorConnected || markdown === hostMarkdown) return;
     hostMarkdown = undefined;
     props.onDraftChange(markdown);
@@ -341,6 +351,7 @@ export function ChatComposer(props: {
         if (sending || draft === editor.controls.getMarkdown()) return;
         editor.controls.setMarkdown(draft);
         hostMarkdown = editor.controls.getMarkdown();
+        setExported(hostMarkdown);
         placeCaretAfterDraft();
       }
     )
@@ -382,9 +393,11 @@ export function ChatComposer(props: {
     props.onDraftChange('');
     sending = false;
     editor.controls.clear();
+    setExported('');
     // One-message options end with this send; a failed send hands the
     // compiled text back to the draft, so they come back inside it.
-    if (!requestOptions.options().keep) requestOptions.clear();
+    if (!keepsOptions() || !requestOptions.options().keep)
+      requestOptions.clear();
     if (request.turnOptions) {
       setHighEffort(false);
       const sent = props.onSend(

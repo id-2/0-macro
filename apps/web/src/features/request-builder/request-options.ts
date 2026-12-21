@@ -90,9 +90,10 @@ export function requestOptionsBlock(
  * options. With no options and no extra effort it returns the input as-is,
  * so an ordinary send is unchanged.
  *
- * A prompt that already ends with the options' text is not given it twice:
- * a failed send puts the compiled message back in the box, and options kept
- * for the next messages would otherwise repeat on the retry.
+ * A prompt that already contains the options' text is not given it twice:
+ * a failed send puts the compiled message (and any review notes sent after
+ * it) back in the box, and options kept for the next messages would
+ * otherwise repeat on the retry.
  */
 export function compileRequestOptions(
   options: RequestOptions,
@@ -105,7 +106,7 @@ export function compileRequestOptions(
 ): CompiledRequest {
   const block = requestOptionsBlock(options, input.language);
   const prompt =
-    !block || input.prompt === block || input.prompt.endsWith(`\n\n${block}`)
+    !block || input.prompt.includes(block)
       ? input.prompt
       : input.prompt
         ? `${input.prompt}\n\n${block}`

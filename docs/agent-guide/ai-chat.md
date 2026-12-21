@@ -2744,12 +2744,13 @@ to the message as text. **Add context** opens the `@` menu. Opening or closing
 the panel keeps the typed text and attachments.
 The preview shows exactly what Send delivers, as text and as the JSON action;
 a closed panel lists active options as chips whose × removes them. Options
-apply to one message and clear after it is sent, unless **Use for next
-messages in this chat** is on. Each chat keeps its own options beside its
-draft, so they survive a reload and never follow you to another chat. A
-message sent while the agent works joins the queue with its options already in
-the text. Options never change the session's model, effort, or the agent's
-permissions, tools, or budget; **Open agent settings** opens the agent editor.
+apply to one message and clear after it is sent; in an open session, **Use for
+next messages in this chat** keeps them. Each chat keeps its own options beside
+its draft, so they survive a reload, never follow you to another chat, and are
+removed on logout. A message sent while the agent works joins the queue with
+its options already in the text. Options never change the session's model,
+effort, or the agent's permissions, tools, or budget; **Open agent settings**
+opens the agent editor on the current agent when you manage it.
 
 ## Reading skills
 

@@ -61,6 +61,7 @@ import {
   selectConfigOption,
 } from '../../block-agent/state/session-config';
 import { requestOptionsKey } from '../../request-builder/request-options-draft';
+import { requestAgentDetail } from '../../settings/agentSettingsState';
 import { createChatUsage } from '../../usage/chat-usage';
 import { ChatComposer } from '../components/ChatComposer';
 import type { SelectorDefaultsState } from '../components/unified-model-selector/root';
@@ -1185,7 +1186,12 @@ export function NewChatPage(props: {
       }
       onSend={send}
       optionsKey={optionsKey()}
-      onOpenAgentSettings={() => openSettings('Agents')}
+      onOpenAgentSettings={() => {
+        // The editor opens on the selected agent when the viewer manages it.
+        const botId = selected()?.botId;
+        if (botId) requestAgentDetail(botId);
+        openSettings('Agents');
+      }}
       onMentionUser={selectMentionedAgent}
       modelName={catalogModelLabel(
         composerModelOverride(),

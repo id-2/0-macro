@@ -2,17 +2,21 @@
  * The Options panel's choices for one composer, kept beside its unsent text.
  *
  * Each chat keys its own options, the way it keys its draft, so they never
- * follow the person into another chat. Without a key they live only as long
- * as the composer. A key that arrives after the composer mounts (a session
- * whose create is still on the wire) takes over the options already chosen.
+ * follow the person into another chat. Every composer mounted on one key (the
+ * Agents page and the phone list's composer) shares one copy, so a send from
+ * either clears them for both. Without a key they live only as long as the
+ * composer. A key that arrives after the composer mounts (a session whose
+ * create is still on the wire) takes over the options already chosen.
+ * Explicit logout removes them with the other composer drafts.
  */
 
+import { createSharedDrafts } from '@channel/Input/shared-draft';
 import { createPersistenceKey } from '@queries/persistence';
 import {
   type Accessor,
-  createEffect,
+  createMemo,
   createSignal,
-  on,
+  type Signal,
   untrack,
 } from 'solid-js';
 import {
@@ -22,7 +26,10 @@ import {
   type RequestOptions,
 } from './request-options';
 
-/** The storage key for the options of one chat's composer. */
+/**
+ * The storage key for the options of one chat's composer. Logout clears every
+ * key under `request-options:` (`clearComposerStorage`).
+ */
 export function requestOptionsKey(scope: string) {
   return createPersistenceKey(`request-options:${scope}`, 0);
 }
@@ -31,8 +38,7 @@ function isEmpty(options: RequestOptions) {
   return !hasRequestOptions(options) && !options.keep;
 }
 
-function readOptions(key: string | undefined): RequestOptions {
-  if (!key) return EMPTY_REQUEST_OPTIONS;
+function readOptions(key: string): RequestOptions {
   try {
     const raw = localStorage.getItem(key);
     if (raw == null) return EMPTY_REQUEST_OPTIONS;
@@ -63,38 +69,35 @@ function writeOptions(key: string | undefined, options: RequestOptions) {
   }
 }
 
+const holdOptions = createSharedDrafts<Signal<RequestOptions>>();
+
 export function createRequestOptionsDraft(key: Accessor<string | undefined>) {
-  let currentKey = untrack(key);
-  const [options, setOptionsSignal] = createSignal(readOptions(currentKey));
+  const unkeyed = createSignal(EMPTY_REQUEST_OPTIONS);
+  let shown: Signal<RequestOptions> = unkeyed;
+  const held = createMemo(() => {
+    const next = key();
+    const previous = shown;
+    shown = next
+      ? holdOptions(next, () => createSignal(readOptions(next)))
+      : unkeyed;
+    const chosen = untrack(previous[0]);
+    if (previous === unkeyed && shown !== unkeyed && !isEmpty(chosen)) {
+      shown[1](chosen);
+      writeOptions(next, chosen);
+    }
+    return shown;
+  });
 
   const setOptions = (next: RequestOptions) => {
-    setOptionsSignal(next);
-    writeOptions(currentKey, next);
+    untrack(held)[1](next);
+    writeOptions(untrack(key), next);
   };
 
-  createEffect(
-    on(
-      key,
-      (next) => {
-        if (next === currentKey) return;
-        const previous = currentKey;
-        currentKey = next;
-        const chosen = untrack(options);
-        if (!previous && next && !isEmpty(chosen)) {
-          writeOptions(next, chosen);
-          return;
-        }
-        setOptionsSignal(readOptions(next));
-      },
-      { defer: true }
-    )
-  );
-
   return {
-    options,
+    options: () => held()[0](),
     setOptions,
     update: (patch: Partial<RequestOptions>) =>
-      setOptions({ ...untrack(options), ...patch }),
+      setOptions({ ...untrack(() => held()[0]()), ...patch }),
     clear: () => setOptions(EMPTY_REQUEST_OPTIONS),
   };
 }

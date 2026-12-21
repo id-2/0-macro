@@ -70,11 +70,14 @@ describe('compileRequestOptions', () => {
     );
   });
 
-  it('does not repeat options a restored message already ends with', () => {
+  it('does not repeat options a restored message already contains', () => {
     const once = compile({ format: 'table' }, 'Compare plans').prompt;
     expect(compile({ format: 'table' }, once).prompt).toBe(once);
     expect(compile({ format: 'table' }, `New text\n\n${once}`).prompt).toBe(
       `New text\n\n${once}`
+    );
+    expect(compile({ format: 'table' }, `${once}\n\nReview notes`).prompt).toBe(
+      `${once}\n\nReview notes`
     );
   });
 
