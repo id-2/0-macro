@@ -27856,6 +27856,95 @@
         }
       }
     },
+    "/kb/v1/capture": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Fetch a web page, feed, X post, YouTube video, arXiv paper, Reddit thread, or inline\nTelegram export and store every unique item as a Markdown Knowledge Base record.",
+        "operationId": "kb_capture_source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureKbSourceCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureKbSourceResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/kb/v1/databases": {
       "post": {
         "tags": ["kb"],
@@ -27903,6 +27992,67 @@
             }
           },
           "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/databases/{id}/smart-rules": {
+      "get": {
+        "tags": ["kb"],
+        "summary": "List Smart Rules configured on a Knowledge Base database.",
+        "operationId": "kb_list_smart_rules",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "KB Database ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSmartRulesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "",
             "content": {
               "application/json": {
@@ -28157,6 +28307,329 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbRecordDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/records/{id}/blob": {
+      "get": {
+        "tags": ["kb"],
+        "summary": "Stream or download the raw content-addressed file blob for a Knowledge Base record.",
+        "operationId": "kb_get_record_blob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document ID or canonical rox://kb/<id> URI",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "description": "Force attachment Content-Disposition when true",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw file bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/records/{id}/classify": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Compute ranked destination Group and Tag auto-filing suggestions for a Knowledge Base record.",
+        "operationId": "kb_classify_record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document ID or canonical rox://kb/<id> URI",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbClassifyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/records/{id}/replicants": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Replicate a Knowledge Base record into an additional Group in the same KB database.",
+        "operationId": "kb_add_replicant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKbReplicantCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbRecordDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/records/{id}/replicants/{group_id}": {
+      "delete": {
+        "tags": ["kb"],
+        "summary": "Remove a secondary Replicant Group membership from a Knowledge Base record.",
+        "operationId": "kb_remove_replicant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "description": "Replicant Group Project ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -28638,6 +29111,327 @@
             }
           },
           "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/smart-rules": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Create an automated Smart Rule on a Knowledge Base database.",
+        "operationId": "kb_create_smart_rule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKbSmartRuleCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSmartRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/smart-rules/{id}": {
+      "delete": {
+        "tags": ["kb"],
+        "summary": "Delete a Knowledge Base Smart Rule.",
+        "operationId": "kb_delete_smart_rule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Smart Rule ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "default": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["kb"],
+        "summary": "Update an existing Knowledge Base Smart Rule.",
+        "operationId": "kb_update_smart_rule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Smart Rule ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKbSmartRuleCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSmartRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/smart-rules/{id}/run": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Manually execute a Knowledge Base Smart Rule across all matching records in its database.",
+        "operationId": "kb_run_smart_rule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Smart Rule ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSmartRuleRunResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/tags": {
+      "get": {
+        "tags": ["kb"],
+        "summary": "List all tags applied across accessible Knowledge Base records (optionally scoped to a database) with counts.",
+        "operationId": "kb_list_tags",
+        "parameters": [
+          {
+            "name": "databaseId",
+            "in": "query",
+            "description": "Optional KB database UUID filter",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbTagCountsResponse"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "",
             "content": {
               "application/json": {
@@ -45823,6 +46617,82 @@
           }
         }
       },
+      "CaptureKbSourceCommand": {
+        "type": "object",
+        "description": "Request body for `POST /kb/v1/capture`.",
+        "required": ["kind"],
+        "properties": {
+          "databaseId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Target KB database ID (defaults to the caller's Universal Inbox database)."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Target Group `\"Project\".\"id\"` (if omitted, records land in `inbox` state)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KbExternalSourceKind",
+            "description": "Source to read from."
+          },
+          "payload": {
+            "type": ["string", "null"],
+            "description": "Inline Telegram export JSON (`telegram_export` only)."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra tag names applied to every captured record."
+          },
+          "transcriptUrl": {
+            "type": ["string", "null"],
+            "description": "Optional timed-text transcript URL (`youtube` only)."
+          },
+          "url": {
+            "type": ["string", "null"],
+            "description": "Public `http(s)` URL of the page, feed, post, video, paper, or thread (all kinds except `telegram_export`)."
+          }
+        }
+      },
+      "CaptureKbSourceResult": {
+        "type": "object",
+        "description": "Response body for `POST /kb/v1/capture`.",
+        "required": [
+          "records",
+          "fetchedCount",
+          "duplicateCount",
+          "truncatedCount"
+        ],
+        "properties": {
+          "duplicateCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items dropped because their body duplicated an earlier item.",
+            "minimum": 0
+          },
+          "fetchedCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items the source returned before de-duplication and the item cap.",
+            "minimum": 0
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbRecordSummary"
+            },
+            "description": "Records created, in source order."
+          },
+          "truncatedCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items dropped because the source returned more than [`MAX_CAPTURE_ITEMS`].",
+            "minimum": 0
+          }
+        }
+      },
       "CaptureProjectTemplateRequest": {
         "type": "object",
         "description": "Time zone for calendar-day capture.",
@@ -50023,6 +50893,17 @@
           }
         }
       },
+      "CreateKbReplicantCommand": {
+        "type": "object",
+        "description": "Command to replicate a KB record into another Group inside the same KB database.",
+        "required": ["groupId"],
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "description": "Target Group `\"Project\".\"id\"` within the record's KB database."
+          }
+        }
+      },
       "CreateKbSmartGroupCommand": {
         "type": "object",
         "description": "Command to create a KB Smart Group in `saved_view`.",
@@ -50053,6 +50934,46 @@
           "sortDirection": {
             "$ref": "#/components/schemas/KbSortDirection",
             "description": "Sort direction."
+          }
+        }
+      },
+      "CreateKbSmartRuleCommand": {
+        "type": "object",
+        "description": "Command to create an automated KB Smart Rule inside a KB database.",
+        "required": ["databaseId", "name", "triggerKind", "actions"],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbSmartRuleAction"
+            },
+            "description": "Actions executed on matching records."
+          },
+          "databaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target KB database UUID."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the rule is active for automatic triggers (`true` by default)."
+          },
+          "filterQuery": {
+            "type": "string",
+            "description": "Filter query expression matching records in `database_id`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name for the Smart Rule."
+          },
+          "scheduleIntervalMinutes": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Minutes between runs; required for `scheduled` and rejected otherwise."
+          },
+          "triggerKind": {
+            "$ref": "#/components/schemas/KbSmartRuleTrigger",
+            "description": "Lifecycle trigger (`on_import`, `on_tag`, `scheduled`, or `manual`)."
           }
         }
       },
@@ -67108,6 +68029,83 @@
           }
         }
       },
+      "KbClassifyGroupSuggestion": {
+        "type": "object",
+        "description": "A candidate destination Group ranked by KB Classify.",
+        "required": ["groupId", "groupName", "score", "reasons"],
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "description": "Candidate Group `\"Project\".\"id\"`."
+          },
+          "groupName": {
+            "type": "string",
+            "description": "Candidate Group display name."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Signals contributing to this recommendation (`vector_similarity`, `lexical_overlap`, `tag_overlap`, `group_name_match`)."
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "description": "Similarity / confidence score in `0.0..=1.0`."
+          }
+        }
+      },
+      "KbClassifyResponse": {
+        "type": "object",
+        "description": "Ranked auto-filing recommendations returned by `POST /kb/v1/records/{id}/classify`.",
+        "required": ["recordId", "suggestedGroups", "suggestedTags"],
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "description": "Classified record ID."
+          },
+          "suggestedGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbClassifyGroupSuggestion"
+            },
+            "description": "Top ranked destination Groups in the record's KB database."
+          },
+          "suggestedTags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbClassifyTagSuggestion"
+            },
+            "description": "Top ranked Tags not yet applied to the record."
+          }
+        }
+      },
+      "KbClassifyTagSuggestion": {
+        "type": "object",
+        "description": "A candidate Tag ranked by KB Classify.",
+        "required": ["name", "score"],
+        "properties": {
+          "color": {
+            "type": ["string", "null"],
+            "description": "Optional hex color."
+          },
+          "name": {
+            "type": "string",
+            "description": "Tag display name."
+          },
+          "optionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Existing `property_options.id`, when present in an accessible Tag Set."
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "description": "Similarity / confidence score in `0.0..=1.0`."
+          }
+        }
+      },
       "KbDatabase": {
         "type": "object",
         "description": "A Knowledge Base container backed by a root `\"Project\"`.",
@@ -67163,6 +68161,19 @@
           }
         }
       },
+      "KbExternalSourceKind": {
+        "type": "string",
+        "description": "External knowledge source a capture request reads from.",
+        "enum": [
+          "web_page",
+          "feed",
+          "x_post",
+          "youtube",
+          "arxiv",
+          "reddit",
+          "telegram_export"
+        ]
+      },
       "KbGroup": {
         "type": "object",
         "description": "A nested Group folder inside a Knowledge Base, backed by `\"Project\"`.",
@@ -67209,7 +68220,7 @@
           "recordCount": {
             "type": "integer",
             "format": "int64",
-            "description": "Count of non-deleted KB records currently filed in this group."
+            "description": "Count of non-deleted KB records currently filed or replicated in this group."
           },
           "updatedAt": {
             "type": "string",
@@ -67276,6 +68287,10 @@
             "$ref": "#/components/schemas/CaptureSource",
             "description": "Capture source."
           },
+          "contentLocation": {
+            "type": ["string", "null"],
+            "description": "Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true."
+          },
           "contentSha256": {
             "type": ["string", "null"],
             "description": "SHA-256 hex digest of captured bytes/text."
@@ -67306,11 +68321,11 @@
           },
           "groupId": {
             "type": ["string", "null"],
-            "description": "Group `\"Project\".\"id\"` if filed."
+            "description": "Primary Group `\"Project\".\"id\"` if filed."
           },
           "groupName": {
             "type": ["string", "null"],
-            "description": "Group name if filed."
+            "description": "Primary Group name if filed."
           },
           "id": {
             "type": "string",
@@ -67327,10 +68342,18 @@
             "$ref": "#/components/schemas/InboxState",
             "description": "Inbox triage state."
           },
+          "isReplicant": {
+            "type": "boolean",
+            "description": "True when this record has one or more Replicant group memberships."
+          },
           "kbDatabaseId": {
             "type": "string",
             "format": "uuid",
             "description": "Owning KB database ID."
+          },
+          "mimeType": {
+            "type": ["string", "null"],
+            "description": "Detected or supplied MIME type."
           },
           "name": {
             "type": "string",
@@ -67342,6 +68365,13 @@
               "$ref": "#/components/schemas/KbLink"
             },
             "description": "Accessible entities referenced by this record."
+          },
+          "replicantGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Secondary Group `\"Project\".\"id\"`s where this record is replicated."
           },
           "seeAlso": {
             "type": "array",
@@ -67368,6 +68398,10 @@
             "type": "string",
             "format": "date-time",
             "description": "Last update timestamp."
+          },
+          "uploaded": {
+            "type": "boolean",
+            "description": "True when the raw file blob is stored in object storage and retrievable via `/blob`."
           },
           "uri": {
             "type": "string",
@@ -67403,6 +68437,10 @@
             "$ref": "#/components/schemas/CaptureSource",
             "description": "Capture source."
           },
+          "contentLocation": {
+            "type": ["string", "null"],
+            "description": "Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -67414,11 +68452,11 @@
           },
           "groupId": {
             "type": ["string", "null"],
-            "description": "Current Group `\"Project\".\"id\"` when filed or scoped."
+            "description": "Current primary Group `\"Project\".\"id\"` when filed."
           },
           "groupName": {
             "type": ["string", "null"],
-            "description": "Current Group name."
+            "description": "Current primary Group name."
           },
           "id": {
             "type": "string",
@@ -67428,10 +68466,18 @@
             "$ref": "#/components/schemas/InboxState",
             "description": "Inbox triage state."
           },
+          "isReplicant": {
+            "type": "boolean",
+            "description": "True when this record has one or more Replicant group memberships."
+          },
           "kbDatabaseId": {
             "type": "string",
             "format": "uuid",
             "description": "Owning KB database ID."
+          },
+          "mimeType": {
+            "type": ["string", "null"],
+            "description": "Detected or supplied MIME type (`application/pdf`, `image/png`, `text/markdown`, etc.)."
           },
           "name": {
             "type": "string",
@@ -67441,6 +68487,13 @@
             "type": "number",
             "format": "double",
             "description": "Deterministic relevance score in `0.0..=1.0`."
+          },
+          "replicantGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Secondary Group `\"Project\".\"id\"`s where this record is replicated."
           },
           "snippet": {
             "type": "string",
@@ -67461,6 +68514,10 @@
             "type": "string",
             "format": "date-time",
             "description": "Last update timestamp."
+          },
+          "uploaded": {
+            "type": "boolean",
+            "description": "True when the raw file blob is stored in object storage and retrievable via `/blob`."
           },
           "uri": {
             "type": "string",
@@ -67795,6 +68852,213 @@
           }
         }
       },
+      "KbSmartRule": {
+        "type": "object",
+        "description": "A persisted Smart Rule automating tagging, replication, and filing inside a KB database.",
+        "required": [
+          "id",
+          "databaseId",
+          "name",
+          "enabled",
+          "triggerKind",
+          "filterQuery",
+          "actions",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbSmartRuleAction"
+            },
+            "description": "Ordered actions executed when a record matches `filter_query`."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "Creator user ID."
+          },
+          "databaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning `kb_databases.id`."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule."
+          },
+          "filterQuery": {
+            "type": "string",
+            "description": "Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`kb_smart_rules.id` (UUIDv7)."
+          },
+          "lastRunAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When a `scheduled` rule last ran."
+          },
+          "name": {
+            "type": "string",
+            "description": "Rule display name."
+          },
+          "nextRunAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When an enabled `scheduled` rule runs next."
+          },
+          "scheduleIntervalMinutes": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Minutes between runs of a `scheduled` rule; `None` for every other trigger."
+          },
+          "triggerKind": {
+            "$ref": "#/components/schemas/KbSmartRuleTrigger",
+            "description": "Trigger event."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update timestamp."
+          }
+        }
+      },
+      "KbSmartRuleAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Apply one or more tags to the matching record.",
+            "required": ["tags", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["add_tags"]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Tag names to add."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Replicate the matching record into an additional Group in the same database.",
+            "required": ["groupId", "kind"],
+            "properties": {
+              "groupId": {
+                "type": "string",
+                "description": "Target Group `\"Project\".\"id\"`."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["replicate_to_group"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Move the matching record into a primary Group in the database (`filed`).",
+            "required": ["groupId", "kind"],
+            "properties": {
+              "groupId": {
+                "type": "string",
+                "description": "Target Group `\"Project\".\"id\"`."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["move_to_group"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it.",
+            "required": ["routineId", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["run_routine"]
+              },
+              "routineId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Routine (scheduled action) ID."
+              }
+            }
+          }
+        ],
+        "description": "An automated action executed by a KB Smart Rule on matching records."
+      },
+      "KbSmartRuleRunResult": {
+        "type": "object",
+        "description": "Execution summary returned after manually running a KB Smart Rule.",
+        "required": ["rule", "matchedCount", "modifiedRecordIds"],
+        "properties": {
+          "failedRoutineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Routines this run could not start; the record actions still applied."
+          },
+          "matchedCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of accessible records in the database that matched `filter_query`."
+          },
+          "modifiedRecordIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of records on which rule actions were applied."
+          },
+          "rule": {
+            "$ref": "#/components/schemas/KbSmartRule",
+            "description": "Executed Smart Rule definition."
+          },
+          "startedRoutineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Routines this run started through `run_routine` actions."
+          }
+        }
+      },
+      "KbSmartRuleTrigger": {
+        "type": "string",
+        "description": "Trigger lifecycle event for a KB Smart Rule.",
+        "enum": ["on_import", "on_tag", "scheduled", "manual"]
+      },
+      "KbSmartRulesResponse": {
+        "type": "object",
+        "description": "Response wrapper for listing Smart Rules on a KB database (`GET /kb/v1/databases/{id}/smart-rules`).",
+        "required": ["rules"],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbSmartRule"
+            },
+            "description": "Smart Rules configured on the database."
+          }
+        }
+      },
       "KbSortDirection": {
         "type": "string",
         "description": "Sort direction for KB search and Smart Group execution.",
@@ -67822,6 +69086,45 @@
             "type": "string",
             "format": "uuid",
             "description": "`property_options.id`."
+          }
+        }
+      },
+      "KbTagCount": {
+        "type": "object",
+        "description": "Database-wide tag entry with live record count for sidebar navigation.",
+        "required": ["optionId", "name", "recordCount"],
+        "properties": {
+          "color": {
+            "type": ["string", "null"],
+            "description": "Optional hex color (`#RRGGBB`)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable tag name."
+          },
+          "optionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Representative `property_options.id`."
+          },
+          "recordCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of accessible non-deleted KB records carrying this tag in scope."
+          }
+        }
+      },
+      "KbTagCountsResponse": {
+        "type": "object",
+        "description": "Response wrapper for database-wide tag listing (`GET /kb/v1/tags`).",
+        "required": ["tags"],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbTagCount"
+            },
+            "description": "Tags applied across accessible KB records with live counts."
           }
         }
       },
@@ -89088,6 +90391,47 @@
               {
                 "$ref": "#/components/schemas/KbSortDirection",
                 "description": "Optional sort direction."
+              }
+            ]
+          }
+        }
+      },
+      "UpdateKbSmartRuleCommand": {
+        "type": "object",
+        "description": "Command to update an existing KB Smart Rule.",
+        "properties": {
+          "actions": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/KbSmartRuleAction"
+            },
+            "description": "Optional replacement action list."
+          },
+          "enabled": {
+            "type": ["boolean", "null"],
+            "description": "Optional enabled toggle."
+          },
+          "filterQuery": {
+            "type": ["string", "null"],
+            "description": "Optional replacement filter query."
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "Optional replacement display name."
+          },
+          "scheduleIntervalMinutes": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Optional replacement run interval for a `scheduled` rule."
+          },
+          "triggerKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/KbSmartRuleTrigger",
+                "description": "Optional replacement trigger kind."
               }
             ]
           }

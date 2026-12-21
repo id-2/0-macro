@@ -1852,7 +1852,7 @@ async fn run_server() -> anyhow::Result<()> {
         authorization_state.clone(),
     );
     let task_dedup_service: Arc<dyn TaskDuplicateDetection> = Arc::new(TaskDedupService::new(
-        TextEmbedding3Small::new(openai_api_key),
+        TextEmbedding3Small::new(openai_api_key.clone()),
         PgTaskVectorDb::new(db.clone()),
         CohereReranker::new(cohere_api_key),
         Arc::new(AgentDuplicateJudge::new(
@@ -2202,9 +2202,30 @@ async fn run_server() -> anyhow::Result<()> {
             document_ai_usage,
         ));
     // The file-document routes read and write what the matching AI tools do.
+    let s3_raw_client = rox_aws_config::s3_client().await;
+    let kb_service = Arc::new(KbServiceImpl::with_adapters(
+        PgKbRepo::new(db.clone()),
+        kb_outbound::s3_blob_store::S3KbBlobStore::new(
+            s3_raw_client.clone(),
+            config.document_storage_bucket.to_string(),
+        ),
+        kb_outbound::model_embedder::ModelKbEmbedder::new(TextEmbedding3Small::new(
+            openai_api_key.clone(),
+        )),
+        kb_outbound::routine_runner::RoutineServiceKbRunner::new(
+            routines_outbound::RoutineClient::new(
+                service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
+                config.internal_api_key.as_ref(),
+            )?,
+        ),
+    ));
+    consumer_tracker.spawn(crate::kb_smart_rules::run(
+        kb_service.clone(),
+        consumer_cancellation_token.clone(),
+    ));
     let document_files = Arc::new(documents_outbound::s3_document_files::S3DocumentFiles::new(
         db.clone(),
-        rox_aws_config::s3_client().await,
+        s3_raw_client,
         config.document_storage_bucket.to_string(),
     ));
     let word_documents = Arc::new(documents_core::word_document::WordDocumentService::new(
@@ -3280,7 +3301,6 @@ async fn run_server() -> anyhow::Result<()> {
         ),
     ));
     // The KB REST routes and the external source capture route write through one service.
-    let kb_service = Arc::new(KbServiceImpl::new(PgKbRepo::new(db.clone())));
     let kb_source_fetcher = kb_outbound::http_source_fetcher::HttpKbSourceFetcher::new()
         .context("failed to build the knowledge base capture HTTP client")?;
     let api_context = ApiContext {

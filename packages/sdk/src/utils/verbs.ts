@@ -281,7 +281,8 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       listWebhooks whatsappChats
       getCallParticipants getLiveCalls listCrmRecordPipelineEntries listHarnessDirectory listHarnessResidents listSavedViewDefinitions pageInitiatives
       listTaskTemplates listProjectTemplates listTimeEntries listCrmSharedMailboxes listCrmTrash
-      listPlannedSessions listTaskPlannedSessions skillsV1List skillsV1ListBindings
+      listPlannedSessions listTaskPlannedSessions kbListTags kbListSmartRules
+      skillsV1List skillsV1ListBindings
     `,
     searched: `
       searchContacts taskSimilaritySearchHandler passwordsAgentSearch kbSearch
@@ -291,7 +292,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       previewCrmEmailRules validateCrmEmailRules previewCrmMerge
       previewCrmMailboxRemoval
       queryCrmPipelineRows queryDatabases postItemsSoupAst
-      calculateSpreadsheet
+      calculateSpreadsheet kbClassifyRecord
     `,
     checked: `
       inferDatabaseColumnType validateWebhook validateDocumentPermissionsToken
@@ -307,7 +308,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       createTaskHandler externalChatAdd createForm createHarnessPairing createInitiative
       entityMessageCreate createProjectHandler createUserApiKey createWebhook
       createSavedViewDefinition createSpreadsheet createPresentation saveDatabaseQuery startCall
-      createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate kbCreateDatabase kbCreateGroup kbCreateRecord kbCreateSmartGroup
+      createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate kbCreateDatabase kbCreateGroup kbCreateRecord kbCreateSmartGroup kbCreateSmartRule
       skillsV1Create
     `,
     edited: `
@@ -326,7 +327,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       patchWebhook
       setDatabaseAppearance setDocumentAppearance setFormAppearance setInitiativeAppearance
       applyCanvasEdits editCanvasWithAi editCrmPipeline editPresentation editSpreadsheet editSpreadsheetWithAi editWordDocument patchAgent addCrmContactEmail removeCrmContactEmail setCrmContactEmail addCrmCompanyDomain removeCrmCompanyDomain updateCrmPipelineEntries updateSavedViewDefinition setSavedViewAppearance writeDocumentMarkdown
-      updateTaskTemplate updateProjectTemplate updateTimeEntry commitCrmMerge kbUpdateRecord kbUpdateSmartGroup
+      updateTaskTemplate updateProjectTemplate updateTimeEntry commitCrmMerge kbUpdateRecord kbUpdateSmartGroup kbUpdateSmartRule
       skillsV1Update skillsV1Toggle
     `,
     renamed: 'renameChannelLabel renameCrmPipeline',
@@ -337,16 +338,18 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       externalChatRemove deleteDatabaseWebhook deleteSelfHarness deleteHarness deleteInitiative
       entityMessageDeleteMessage entityMessageDeleteThread deleteProjectHandler
       permanentlyDeleteProject deleteUserApiKey deleteWebhook
-      deleteSavedViewDefinition kbDeleteSmartGroup skillsV1DeleteBinding
+      deleteSavedViewDefinition kbDeleteSmartGroup kbDeleteSmartRule
+      skillsV1DeleteBinding
       deleteTaskTemplate deleteProjectTemplate deleteTimeEntry deletePlannedSession
     `,
     removed: `
       removeBotFromChannelByBot removeParticipants removeFavoriteByEntity removePinHandler
-      removeCrmPipelineEntries removeCrmMailboxRecords skillsV1UnloadSessionSkill
+      removeCrmPipelineEntries removeCrmMailboxRecords kbRemoveReplicant
     `,
     added: `
       addChannelBot addParticipants addFavorite addPinHandler
-      addCrmPipelineEntries logTime logPlannedSession skillsV1LoadSessionSkill
+      addCrmPipelineEntries logTime logPlannedSession kbAddReplicant
+      skillsV1UnloadSessionSkill skillsV1LoadSessionSkill
     `,
     blocked: 'blockCrmDomain',
     unblocked: 'unblockCrmDomain',
@@ -400,7 +403,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     `,
     labeled: 'setChannelLabel kbUpdateRecordTags',
     marked: 'setEmailFollowup externalChatRead',
-    ran: 'claimAccountManagerToken startTimer kbRunSmartGroup',
+    ran: 'claimAccountManagerToken startTimer kbRunSmartGroup kbRunSmartRule',
     stopped: 'stopTimer',
     scheduled: 'planTime',
     moved: 'updatePlannedSession',

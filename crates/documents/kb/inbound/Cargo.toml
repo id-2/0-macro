@@ -26,6 +26,7 @@ uuid = { workspace = true, features = ["serde", "v7"] }
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 
 [dev-dependencies]
+kb_core = { workspace = true, features = ["testing"] }
 anyhow = { workspace = true }
 chrono = { workspace = true }
 http-body-util = { workspace = true }

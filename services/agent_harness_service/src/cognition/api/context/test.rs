@@ -328,6 +328,14 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())
         .build();
     let s3_client = aws_sdk_s3::Client::from_conf(s3_config);
+    let kb_tool_context = agent_tools::build_kb_tool_context(
+        pool.clone(),
+        s3_client.clone(),
+        "test-bucket".to_string(),
+        "test-openai-key".to_string(),
+        "test-internal-key",
+    )
+    .expect("kb tool context");
     let s3_upload_adapter = documents_outbound::s3_upload_url::S3UploadUrlAdapter::new(
         s3_client,
         "test-bucket",
@@ -659,7 +667,7 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
             favorites_service,
             entity_access_service.clone(),
         ),
-        kb_tool_context: agent_tools::build_kb_tool_context(pool.clone()),
+        kb_tool_context,
         skill_tool_context: agent_tools::build_skill_tool_context(
             &skills_registry_tool_context,
             &document_tool_context,

@@ -7,10 +7,12 @@
 import type { CaptureSource } from './captureSource';
 import type { InboxState } from './inboxState';
 import type { KbLink } from './kbLink';
+import type { KbRecordDetailContentLocation } from './kbRecordDetailContentLocation';
 import type { KbRecordDetailContentSha256 } from './kbRecordDetailContentSha256';
 import type { KbRecordDetailEmlHeaders } from './kbRecordDetailEmlHeaders';
 import type { KbRecordDetailGroupId } from './kbRecordDetailGroupId';
 import type { KbRecordDetailGroupName } from './kbRecordDetailGroupName';
+import type { KbRecordDetailMimeType } from './kbRecordDetailMimeType';
 import type { KbRecordDetailSourceUrl } from './kbRecordDetailSourceUrl';
 import type { KbSeeAlsoItem } from './kbSeeAlsoItem';
 import type { KbTag } from './kbTag';
@@ -23,6 +25,8 @@ export interface KbRecordDetail {
   byteSize: number;
   /** Capture source. */
   captureSource: CaptureSource;
+  /** Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true. */
+  contentLocation?: KbRecordDetailContentLocation;
   /** SHA-256 hex digest of captured bytes/text. */
   contentSha256?: KbRecordDetailContentSha256;
   /** Creation timestamp. */
@@ -32,9 +36,9 @@ export interface KbRecordDetail {
   extractedText: string;
   /** Normalized file type. */
   fileType: string;
-  /** Group `"Project"."id"` if filed. */
+  /** Primary Group `"Project"."id"` if filed. */
   groupId?: KbRecordDetailGroupId;
-  /** Group name if filed. */
+  /** Primary Group name if filed. */
   groupName?: KbRecordDetailGroupName;
   /** `"Document"."id"`. */
   id: string;
@@ -42,12 +46,18 @@ export interface KbRecordDetail {
   inboundLinks: KbLink[];
   /** Inbox triage state. */
   inboxState: InboxState;
+  /** True when this record has one or more Replicant group memberships. */
+  isReplicant?: boolean;
   /** Owning KB database ID. */
   kbDatabaseId: string;
+  /** Detected or supplied MIME type. */
+  mimeType?: KbRecordDetailMimeType;
   /** Title / filename. */
   name: string;
   /** Accessible entities referenced by this record. */
   outboundLinks: KbLink[];
+  /** Secondary Group `"Project"."id"`s where this record is replicated. */
+  replicantGroupIds?: string[];
   /** Top 10 ranked related KB records. */
   seeAlso: KbSeeAlsoItem[];
   /** Structured provenance metadata (`png` dimensions, clipper metadata, etc.). */
@@ -58,6 +68,8 @@ export interface KbRecordDetail {
   tags: KbTag[];
   /** Last update timestamp. */
   updatedAt: string;
+  /** True when the raw file blob is stored in object storage and retrievable via `/blob`. */
+  uploaded?: boolean;
   /** Canonical `rox://kb/<id>` URI. */
   uri: string;
 }

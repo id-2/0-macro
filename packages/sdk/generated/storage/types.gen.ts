@@ -3926,6 +3926,62 @@ export type CanvasUnavailable = {
 };
 
 /**
+ * Request body for `POST /kb/v1/capture`.
+ */
+export type CaptureKbSourceCommand = {
+    /**
+     * Target KB database ID (defaults to the caller's Universal Inbox database).
+     */
+    databaseId?: string | null;
+    /**
+     * Target Group `"Project"."id"` (if omitted, records land in `inbox` state).
+     */
+    groupId?: string | null;
+    /**
+     * Source to read from.
+     */
+    kind: KbExternalSourceKind;
+    /**
+     * Inline Telegram export JSON (`telegram_export` only).
+     */
+    payload?: string | null;
+    /**
+     * Extra tag names applied to every captured record.
+     */
+    tags?: Array<string>;
+    /**
+     * Optional timed-text transcript URL (`youtube` only).
+     */
+    transcriptUrl?: string | null;
+    /**
+     * Public `http(s)` URL of the page, feed, post, video, paper, or thread (all kinds except `telegram_export`).
+     */
+    url?: string | null;
+};
+
+/**
+ * Response body for `POST /kb/v1/capture`.
+ */
+export type CaptureKbSourceResult = {
+    /**
+     * Items dropped because their body duplicated an earlier item.
+     */
+    duplicateCount: number;
+    /**
+     * Items the source returned before de-duplication and the item cap.
+     */
+    fetchedCount: number;
+    /**
+     * Records created, in source order.
+     */
+    records: Array<KbRecordSummary>;
+    /**
+     * Items dropped because the source returned more than [`MAX_CAPTURE_ITEMS`].
+     */
+    truncatedCount: number;
+};
+
+/**
  * Time zone for calendar-day capture.
  */
 export type CaptureProjectTemplateRequest = {
@@ -6761,6 +6817,16 @@ export type CreateKbRecordCommand = {
 };
 
 /**
+ * Command to replicate a KB record into another Group inside the same KB database.
+ */
+export type CreateKbReplicantCommand = {
+    /**
+     * Target Group `"Project"."id"` within the record's KB database.
+     */
+    groupId: string;
+};
+
+/**
  * Command to create a KB Smart Group in `saved_view`.
  */
 export type CreateKbSmartGroupCommand = {
@@ -6788,6 +6854,40 @@ export type CreateKbSmartGroupCommand = {
      * Sort direction.
      */
     sortDirection?: KbSortDirection;
+};
+
+/**
+ * Command to create an automated KB Smart Rule inside a KB database.
+ */
+export type CreateKbSmartRuleCommand = {
+    /**
+     * Actions executed on matching records.
+     */
+    actions: Array<KbSmartRuleAction>;
+    /**
+     * Target KB database UUID.
+     */
+    databaseId: string;
+    /**
+     * Whether the rule is active for automatic triggers (`true` by default).
+     */
+    enabled?: boolean;
+    /**
+     * Filter query expression matching records in `database_id`.
+     */
+    filterQuery?: string;
+    /**
+     * Display name for the Smart Rule.
+     */
+    name: string;
+    /**
+     * Minutes between runs; required for `scheduled` and rejected otherwise.
+     */
+    scheduleIntervalMinutes?: number | null;
+    /**
+     * Lifecycle trigger (`on_import`, `on_tag`, `scheduled`, or `manual`).
+     */
+    triggerKind: KbSmartRuleTrigger;
 };
 
 /**
@@ -17554,6 +17654,68 @@ export type KbBootstrapResponse = {
 };
 
 /**
+ * A candidate destination Group ranked by KB Classify.
+ */
+export type KbClassifyGroupSuggestion = {
+    /**
+     * Candidate Group `"Project"."id"`.
+     */
+    groupId: string;
+    /**
+     * Candidate Group display name.
+     */
+    groupName: string;
+    /**
+     * Signals contributing to this recommendation (`vector_similarity`, `lexical_overlap`, `tag_overlap`, `group_name_match`).
+     */
+    reasons: Array<string>;
+    /**
+     * Similarity / confidence score in `0.0..=1.0`.
+     */
+    score: number;
+};
+
+/**
+ * Ranked auto-filing recommendations returned by `POST /kb/v1/records/{id}/classify`.
+ */
+export type KbClassifyResponse = {
+    /**
+     * Classified record ID.
+     */
+    recordId: string;
+    /**
+     * Top ranked destination Groups in the record's KB database.
+     */
+    suggestedGroups: Array<KbClassifyGroupSuggestion>;
+    /**
+     * Top ranked Tags not yet applied to the record.
+     */
+    suggestedTags: Array<KbClassifyTagSuggestion>;
+};
+
+/**
+ * A candidate Tag ranked by KB Classify.
+ */
+export type KbClassifyTagSuggestion = {
+    /**
+     * Optional hex color.
+     */
+    color?: string | null;
+    /**
+     * Tag display name.
+     */
+    name: string;
+    /**
+     * Existing `property_options.id`, when present in an accessible Tag Set.
+     */
+    optionId?: string | null;
+    /**
+     * Similarity / confidence score in `0.0..=1.0`.
+     */
+    score: number;
+};
+
+/**
  * A Knowledge Base container backed by a root `"Project"`.
  */
 export type KbDatabase = {
@@ -17596,6 +17758,11 @@ export type KbDatabase = {
 };
 
 /**
+ * External knowledge source a capture request reads from.
+ */
+export type KbExternalSourceKind = 'web_page' | 'feed' | 'x_post' | 'youtube' | 'arxiv' | 'reddit' | 'telegram_export';
+
+/**
  * A nested Group folder inside a Knowledge Base, backed by `"Project"`.
  */
 export type KbGroup = {
@@ -17628,7 +17795,7 @@ export type KbGroup = {
      */
     projectId: string;
     /**
-     * Count of non-deleted KB records currently filed in this group.
+     * Count of non-deleted KB records currently filed or replicated in this group.
      */
     recordCount: number;
     /**
@@ -17676,6 +17843,10 @@ export type KbRecordDetail = {
      */
     captureSource: CaptureSource;
     /**
+     * Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true.
+     */
+    contentLocation?: string | null;
+    /**
      * SHA-256 hex digest of captured bytes/text.
      */
     contentSha256?: string | null;
@@ -17693,11 +17864,11 @@ export type KbRecordDetail = {
      */
     fileType: string;
     /**
-     * Group `"Project"."id"` if filed.
+     * Primary Group `"Project"."id"` if filed.
      */
     groupId?: string | null;
     /**
-     * Group name if filed.
+     * Primary Group name if filed.
      */
     groupName?: string | null;
     /**
@@ -17713,9 +17884,17 @@ export type KbRecordDetail = {
      */
     inboxState: InboxState;
     /**
+     * True when this record has one or more Replicant group memberships.
+     */
+    isReplicant?: boolean;
+    /**
      * Owning KB database ID.
      */
     kbDatabaseId: string;
+    /**
+     * Detected or supplied MIME type.
+     */
+    mimeType?: string | null;
     /**
      * Title / filename.
      */
@@ -17724,6 +17903,10 @@ export type KbRecordDetail = {
      * Accessible entities referenced by this record.
      */
     outboundLinks: Array<KbLink>;
+    /**
+     * Secondary Group `"Project"."id"`s where this record is replicated.
+     */
+    replicantGroupIds?: Array<string>;
     /**
      * Top 10 ranked related KB records.
      */
@@ -17745,6 +17928,10 @@ export type KbRecordDetail = {
      */
     updatedAt: string;
     /**
+     * True when the raw file blob is stored in object storage and retrievable via `/blob`.
+     */
+    uploaded?: boolean;
+    /**
      * Canonical `rox://kb/<id>` URI.
      */
     uri: string;
@@ -17763,6 +17950,10 @@ export type KbRecordSummary = {
      */
     captureSource: CaptureSource;
     /**
+     * Content-addressed blob location (`kb/blobs/<sha256>`) when `uploaded` is true.
+     */
+    contentLocation?: string | null;
+    /**
      * Creation timestamp.
      */
     createdAt: string;
@@ -17771,11 +17962,11 @@ export type KbRecordSummary = {
      */
     fileType: string;
     /**
-     * Current Group `"Project"."id"` when filed or scoped.
+     * Current primary Group `"Project"."id"` when filed.
      */
     groupId?: string | null;
     /**
-     * Current Group name.
+     * Current primary Group name.
      */
     groupName?: string | null;
     /**
@@ -17787,9 +17978,17 @@ export type KbRecordSummary = {
      */
     inboxState: InboxState;
     /**
+     * True when this record has one or more Replicant group memberships.
+     */
+    isReplicant?: boolean;
+    /**
      * Owning KB database ID.
      */
     kbDatabaseId: string;
+    /**
+     * Detected or supplied MIME type (`application/pdf`, `image/png`, `text/markdown`, etc.).
+     */
+    mimeType?: string | null;
     /**
      * Record title / filename.
      */
@@ -17798,6 +17997,10 @@ export type KbRecordSummary = {
      * Deterministic relevance score in `0.0..=1.0`.
      */
     rank: number;
+    /**
+     * Secondary Group `"Project"."id"`s where this record is replicated.
+     */
+    replicantGroupIds?: Array<string>;
     /**
      * Short preview snippet from extracted text.
      */
@@ -17814,6 +18017,10 @@ export type KbRecordSummary = {
      * Last update timestamp.
      */
     updatedAt: string;
+    /**
+     * True when the raw file blob is stored in object storage and retrievable via `/blob`.
+     */
+    uploaded?: boolean;
     /**
      * Canonical item link (`rox://kb/<id>`).
      */
@@ -18047,6 +18254,134 @@ export type KbSmartGroupRunResult = {
 };
 
 /**
+ * A persisted Smart Rule automating tagging, replication, and filing inside a KB database.
+ */
+export type KbSmartRule = {
+    /**
+     * Ordered actions executed when a record matches `filter_query`.
+     */
+    actions: Array<KbSmartRuleAction>;
+    /**
+     * Creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Creator user ID.
+     */
+    createdBy: string;
+    /**
+     * Owning `kb_databases.id`.
+     */
+    databaseId: string;
+    /**
+     * Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.
+     */
+    enabled: boolean;
+    /**
+     * Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).
+     */
+    filterQuery: string;
+    /**
+     * `kb_smart_rules.id` (UUIDv7).
+     */
+    id: string;
+    /**
+     * When a `scheduled` rule last ran.
+     */
+    lastRunAt?: string | null;
+    /**
+     * Rule display name.
+     */
+    name: string;
+    /**
+     * When an enabled `scheduled` rule runs next.
+     */
+    nextRunAt?: string | null;
+    /**
+     * Minutes between runs of a `scheduled` rule; `None` for every other trigger.
+     */
+    scheduleIntervalMinutes?: number | null;
+    /**
+     * Trigger event.
+     */
+    triggerKind: KbSmartRuleTrigger;
+    /**
+     * Last update timestamp.
+     */
+    updatedAt: string;
+};
+
+/**
+ * An automated action executed by a KB Smart Rule on matching records.
+ */
+export type KbSmartRuleAction = {
+    kind: 'add_tags';
+    /**
+     * Tag names to add.
+     */
+    tags: Array<string>;
+} | {
+    /**
+     * Target Group `"Project"."id"`.
+     */
+    groupId: string;
+    kind: 'replicate_to_group';
+} | {
+    /**
+     * Target Group `"Project"."id"`.
+     */
+    groupId: string;
+    kind: 'move_to_group';
+} | {
+    kind: 'run_routine';
+    /**
+     * Routine (scheduled action) ID.
+     */
+    routineId: string;
+};
+
+/**
+ * Execution summary returned after manually running a KB Smart Rule.
+ */
+export type KbSmartRuleRunResult = {
+    /**
+     * Routines this run could not start; the record actions still applied.
+     */
+    failedRoutineIds?: Array<string>;
+    /**
+     * Count of accessible records in the database that matched `filter_query`.
+     */
+    matchedCount: number;
+    /**
+     * IDs of records on which rule actions were applied.
+     */
+    modifiedRecordIds: Array<string>;
+    /**
+     * Executed Smart Rule definition.
+     */
+    rule: KbSmartRule;
+    /**
+     * Routines this run started through `run_routine` actions.
+     */
+    startedRoutineIds?: Array<string>;
+};
+
+/**
+ * Trigger lifecycle event for a KB Smart Rule.
+ */
+export type KbSmartRuleTrigger = 'on_import' | 'on_tag' | 'scheduled' | 'manual';
+
+/**
+ * Response wrapper for listing Smart Rules on a KB database (`GET /kb/v1/databases/{id}/smart-rules`).
+ */
+export type KbSmartRulesResponse = {
+    /**
+     * Smart Rules configured on the database.
+     */
+    rules: Array<KbSmartRule>;
+};
+
+/**
  * Sort direction for KB search and Smart Group execution.
  */
 export type KbSortDirection = 'asc' | 'desc';
@@ -18072,6 +18407,38 @@ export type KbTag = {
      * `property_options.id`.
      */
     optionId: string;
+};
+
+/**
+ * Database-wide tag entry with live record count for sidebar navigation.
+ */
+export type KbTagCount = {
+    /**
+     * Optional hex color (`#RRGGBB`).
+     */
+    color?: string | null;
+    /**
+     * Human-readable tag name.
+     */
+    name: string;
+    /**
+     * Representative `property_options.id`.
+     */
+    optionId: string;
+    /**
+     * Number of accessible non-deleted KB records carrying this tag in scope.
+     */
+    recordCount: number;
+};
+
+/**
+ * Response wrapper for database-wide tag listing (`GET /kb/v1/tags`).
+ */
+export type KbTagCountsResponse = {
+    /**
+     * Tags applied across accessible KB records with live counts.
+     */
+    tags: Array<KbTagCount>;
 };
 
 /**
@@ -31817,6 +32184,33 @@ export type UpdateKbSmartGroupCommand = {
 };
 
 /**
+ * Command to update an existing KB Smart Rule.
+ */
+export type UpdateKbSmartRuleCommand = {
+    /**
+     * Optional replacement action list.
+     */
+    actions?: Array<KbSmartRuleAction> | null;
+    /**
+     * Optional enabled toggle.
+     */
+    enabled?: boolean | null;
+    /**
+     * Optional replacement filter query.
+     */
+    filterQuery?: string | null;
+    /**
+     * Optional replacement display name.
+     */
+    name?: string | null;
+    /**
+     * Optional replacement run interval for a `scheduled` rule.
+     */
+    scheduleIntervalMinutes?: number | null;
+    triggerKind?: null | KbSmartRuleTrigger;
+};
+
+/**
  * Changes to a meeting's title or scheduled time; omitted values stay unchanged.
  */
 export type UpdateMeetingRequest = {
@@ -44905,6 +45299,30 @@ export type KbBootstrapResponses = {
 
 export type KbBootstrapResponse2 = KbBootstrapResponses[keyof KbBootstrapResponses];
 
+export type KbCaptureSourceData = {
+    body: CaptureKbSourceCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/capture';
+};
+
+export type KbCaptureSourceErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    422: ErrorResponse;
+    500: ErrorResponse;
+    502: ErrorResponse;
+};
+
+export type KbCaptureSourceError = KbCaptureSourceErrors[keyof KbCaptureSourceErrors];
+
+export type KbCaptureSourceResponses = {
+    200: CaptureKbSourceResult;
+};
+
+export type KbCaptureSourceResponse = KbCaptureSourceResponses[keyof KbCaptureSourceResponses];
+
 export type KbCreateDatabaseData = {
     body: CreateKbDatabaseCommand;
     path?: never;
@@ -44926,6 +45344,32 @@ export type KbCreateDatabaseResponses = {
 };
 
 export type KbCreateDatabaseResponse = KbCreateDatabaseResponses[keyof KbCreateDatabaseResponses];
+
+export type KbListSmartRulesData = {
+    body?: never;
+    path: {
+        /**
+         * KB Database ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/databases/{id}/smart-rules';
+};
+
+export type KbListSmartRulesErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbListSmartRulesError = KbListSmartRulesErrors[keyof KbListSmartRulesErrors];
+
+export type KbListSmartRulesResponses = {
+    200: KbSmartRulesResponse;
+};
+
+export type KbListSmartRulesResponse = KbListSmartRulesResponses[keyof KbListSmartRulesResponses];
 
 export type KbCreateGroupData = {
     body: CreateKbGroupCommand;
@@ -45024,6 +45468,127 @@ export type KbUpdateRecordResponses = {
 };
 
 export type KbUpdateRecordResponse = KbUpdateRecordResponses[keyof KbUpdateRecordResponses];
+
+export type KbGetRecordBlobData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID or canonical rox://kb/<id> URI
+         */
+        id: string;
+    };
+    query?: {
+        /**
+         * Force attachment Content-Disposition when true
+         */
+        download?: boolean;
+    };
+    url: '/kb/v1/records/{id}/blob';
+};
+
+export type KbGetRecordBlobErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbGetRecordBlobError = KbGetRecordBlobErrors[keyof KbGetRecordBlobErrors];
+
+export type KbGetRecordBlobResponses = {
+    /**
+     * Raw file bytes
+     */
+    200: Array<number>;
+};
+
+export type KbGetRecordBlobResponse = KbGetRecordBlobResponses[keyof KbGetRecordBlobResponses];
+
+export type KbClassifyRecordData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID or canonical rox://kb/<id> URI
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}/classify';
+};
+
+export type KbClassifyRecordErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbClassifyRecordError = KbClassifyRecordErrors[keyof KbClassifyRecordErrors];
+
+export type KbClassifyRecordResponses = {
+    200: KbClassifyResponse;
+};
+
+export type KbClassifyRecordResponse = KbClassifyRecordResponses[keyof KbClassifyRecordResponses];
+
+export type KbAddReplicantData = {
+    body: CreateKbReplicantCommand;
+    path: {
+        /**
+         * Document ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}/replicants';
+};
+
+export type KbAddReplicantErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbAddReplicantError = KbAddReplicantErrors[keyof KbAddReplicantErrors];
+
+export type KbAddReplicantResponses = {
+    200: KbRecordDetail;
+};
+
+export type KbAddReplicantResponse = KbAddReplicantResponses[keyof KbAddReplicantResponses];
+
+export type KbRemoveReplicantData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID
+         */
+        id: string;
+        /**
+         * Replicant Group Project ID
+         */
+        group_id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}/replicants/{group_id}';
+};
+
+export type KbRemoveReplicantErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbRemoveReplicantError = KbRemoveReplicantErrors[keyof KbRemoveReplicantErrors];
+
+export type KbRemoveReplicantResponses = {
+    200: KbRecordDetail;
+};
+
+export type KbRemoveReplicantResponse = KbRemoveReplicantResponses[keyof KbRemoveReplicantResponses];
 
 export type KbUpdateRecordTagsData = {
     body: UpdateKbRecordTagsCommand;
@@ -45174,6 +45739,130 @@ export type KbRunSmartGroupResponses = {
 };
 
 export type KbRunSmartGroupResponse = KbRunSmartGroupResponses[keyof KbRunSmartGroupResponses];
+
+export type KbCreateSmartRuleData = {
+    body: CreateKbSmartRuleCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/smart-rules';
+};
+
+export type KbCreateSmartRuleErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbCreateSmartRuleError = KbCreateSmartRuleErrors[keyof KbCreateSmartRuleErrors];
+
+export type KbCreateSmartRuleResponses = {
+    200: KbSmartRule;
+};
+
+export type KbCreateSmartRuleResponse = KbCreateSmartRuleResponses[keyof KbCreateSmartRuleResponses];
+
+export type KbDeleteSmartRuleData = {
+    body?: never;
+    path: {
+        /**
+         * Smart Rule ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-rules/{id}';
+};
+
+export type KbDeleteSmartRuleErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbDeleteSmartRuleError = KbDeleteSmartRuleErrors[keyof KbDeleteSmartRuleErrors];
+
+export type KbDeleteSmartRuleResponses = {
+    200: unknown;
+};
+
+export type KbUpdateSmartRuleData = {
+    body: UpdateKbSmartRuleCommand;
+    path: {
+        /**
+         * Smart Rule ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-rules/{id}';
+};
+
+export type KbUpdateSmartRuleErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbUpdateSmartRuleError = KbUpdateSmartRuleErrors[keyof KbUpdateSmartRuleErrors];
+
+export type KbUpdateSmartRuleResponses = {
+    200: KbSmartRule;
+};
+
+export type KbUpdateSmartRuleResponse = KbUpdateSmartRuleResponses[keyof KbUpdateSmartRuleResponses];
+
+export type KbRunSmartRuleData = {
+    body?: never;
+    path: {
+        /**
+         * Smart Rule ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-rules/{id}/run';
+};
+
+export type KbRunSmartRuleErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbRunSmartRuleError = KbRunSmartRuleErrors[keyof KbRunSmartRuleErrors];
+
+export type KbRunSmartRuleResponses = {
+    200: KbSmartRuleRunResult;
+};
+
+export type KbRunSmartRuleResponse = KbRunSmartRuleResponses[keyof KbRunSmartRuleResponses];
+
+export type KbListTagsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional KB database UUID filter
+         */
+        databaseId?: string;
+    };
+    url: '/kb/v1/tags';
+};
+
+export type KbListTagsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbListTagsError = KbListTagsErrors[keyof KbListTagsErrors];
+
+export type KbListTagsResponses = {
+    200: KbTagCountsResponse;
+};
+
+export type KbListTagsResponse = KbListTagsResponses[keyof KbListTagsResponses];
 
 export type MessageTimelineData = {
     body?: never;

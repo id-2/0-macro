@@ -53,6 +53,18 @@ fn dss_registers_all_database_webhook_operations_and_schemas() {
 }
 
 #[test]
+fn dss_registers_all_kb_operations_and_schemas() {
+    let dss = dss_spec();
+    let kb = serde_json::to_value(kb_inbound::axum_router::KbApi::openapi()).unwrap();
+    for (path, operations) in kb["paths"].as_object().unwrap() {
+        assert_eq!(&dss["paths"][path], operations, "{path}");
+    }
+    for (name, schema) in kb["components"]["schemas"].as_object().unwrap() {
+        assert_eq!(&dss["components"]["schemas"][name], schema, "{name}");
+    }
+}
+
+#[test]
 fn email_policy_schemas_reject_unknown_fields_like_the_handlers() {
     use crm_core::email_rules::EmailInclusionRule;
     use serde_json::json;

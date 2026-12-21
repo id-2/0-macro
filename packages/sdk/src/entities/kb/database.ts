@@ -7,6 +7,12 @@ import { Project } from '../projects/project';
 import type { Team } from '../teams/team';
 import { User } from '../users/user';
 import { KbGroup } from './group';
+import {
+  CREATE_SMART_RULE_KEYS,
+  type CreateKbSmartRuleOptions,
+  KbSmartRule,
+  serializeSmartRuleActions,
+} from './smart-rule';
 
 /** Options for creating a KB database. */
 export interface CreateKbDatabaseOptions {
@@ -26,6 +32,18 @@ export interface CreateKbGroupOptions {
   parentGroup?: KbGroup;
   /** Optional icon identifier. */
   icon?: string;
+}
+
+/** Database-wide tag entry with live record count. */
+export interface KbTagSummary {
+  /** Representative Tag option UUID. */
+  optionId: string;
+  /** Tag display name. */
+  name: string;
+  /** Optional hex color (`#RRGGBB`). */
+  color?: string | null;
+  /** Live count of accessible records carrying this tag. */
+  recordCount: number;
 }
 
 const CREATE_GROUP_KEYS: Record<keyof CreateKbGroupOptions, true> = {
@@ -110,5 +128,60 @@ export class KbDatabase extends RoxEntity<KbDatabaseDto> {
       }),
     );
     return KbGroup.fromDto(this.client, dto);
+  }
+
+  /**
+   * List all tags applied across accessible records in this database with live counts.
+   *
+   * @readonly
+   */
+  async tags(): Promise<KbTagSummary[]> {
+    const res = unwrap(
+      await this.client.storage.kbListTags({
+        query: { databaseId: this.id },
+      }),
+    );
+    return res.tags;
+  }
+
+  /**
+   * List automated Smart Rules configured on this Knowledge Base database.
+   *
+   * @readonly
+   */
+  async smartRules(): Promise<KbSmartRule[]> {
+    const res = unwrap(
+      await this.client.storage.kbListSmartRules({
+        path: { id: this.id },
+      }),
+    );
+    return res.rules.map((dto) => KbSmartRule.fromDto(this.client, dto));
+  }
+
+  /**
+   * Create an automated Smart Rule on this Knowledge Base database.
+   *
+   * @write
+   */
+  async createSmartRule(opts: CreateKbSmartRuleOptions): Promise<KbSmartRule> {
+    rejectUnknownOptions(
+      'KbDatabase.createSmartRule',
+      opts,
+      CREATE_SMART_RULE_KEYS,
+    );
+    const dto = unwrap(
+      await this.client.storage.kbCreateSmartRule({
+        body: {
+          databaseId: this.id,
+          name: opts.name,
+          enabled: opts.enabled ?? true,
+          triggerKind: opts.triggerKind,
+          scheduleIntervalMinutes: opts.scheduleIntervalMinutes ?? null,
+          filterQuery: opts.filterQuery ?? '',
+          actions: serializeSmartRuleActions(opts.actions),
+        },
+      }),
+    );
+    return KbSmartRule.fromDto(this.client, dto);
   }
 }

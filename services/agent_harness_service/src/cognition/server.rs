@@ -316,6 +316,13 @@ pub async fn build(
         s3_client.clone(),
         config.document_storage_bucket.to_string(),
     );
+    let kb_tool_context = agent_tools::build_kb_tool_context(
+        db.clone(),
+        s3_client.clone(),
+        config.document_storage_bucket.to_string(),
+        config.openai_api_key.to_string(),
+        &internal_api_key,
+    )?;
     let s3_upload_adapter = S3UploadUrlAdapter::new(
         s3_client,
         config.document_storage_bucket.to_string(),
@@ -980,7 +987,7 @@ pub async fn build(
             favorites_service,
             entity_access_service.clone(),
         ),
-        kb_tool_context: agent_tools::build_kb_tool_context(db.clone()),
+        kb_tool_context,
         skill_tool_context: agent_tools::build_skill_tool_context(
             &skills_registry_tool_context,
             &document_tool_context,

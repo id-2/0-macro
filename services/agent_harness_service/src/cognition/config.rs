@@ -24,6 +24,7 @@ env_vars!(
     pub struct DocumentPermissionJwt;
     /// Comma-separated Kafka bootstrap servers for the macro event broker.
     pub struct KafkaBrokers;
+    pub struct OpenaiApiKey;
 );
 
 maybe_env_vars!(
@@ -160,6 +161,8 @@ pub struct Config {
     pub document_permission_jwt: DocumentPermissionJwt,
     /// Comma-separated Kafka bootstrap servers for the macro event broker.
     pub kafka_brokers: KafkaBrokers,
+    /// OpenAI key the Knowledge Base tools embed records and queries with.
+    pub openai_api_key: OpenaiApiKey,
     /// Lets a team-scoped bot with no acting user own the chats it creates.
     pub enable_non_user_owners: EnableNonUserOwners,
 }
@@ -345,6 +348,7 @@ impl Config {
             ai_editing_worker_url: AiEditingWorkerUrl::unwrap_new().to_string(),
             document_permission_jwt: DocumentPermissionJwt::Comptime("DOCUMENT_PERMISSION_JWT"),
             kafka_brokers: KafkaBrokers::Comptime("localhost:9092"),
+            openai_api_key: OpenaiApiKey::Comptime(""),
             enable_non_user_owners: EnableNonUserOwners::Unset,
         }
     }

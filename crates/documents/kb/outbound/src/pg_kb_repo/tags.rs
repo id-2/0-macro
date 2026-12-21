@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-use kb_core::models::{KbError, KbTag, TagScope, UpdateKbRecordTagsCommand};
+use kb_core::models::{KbError, KbTag, KbTagCount, TagScope, UpdateKbRecordTagsCommand};
 
 const TAG_PALETTE: [&str; 6] = [
     "#6366F1", "#0EA5E9", "#10B981", "#F59E0B", "#EC4899", "#8B5CF6",
@@ -518,4 +518,116 @@ pub async fn apply_tags_tx(
     }
 
     fetch_document_tags_tx(tx, user_id, document_id).await
+}
+
+#[derive(sqlx::FromRow)]
+struct TagCountRow {
+    option_id: Uuid,
+    name: String,
+    color: Option<String>,
+    record_count: i64,
+}
+
+impl super::PgKbRepo {
+    /// List all caller-visible tags applied across accessible KB records (optionally scoped to a database).
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
+    pub(super) async fn list_tags_impl(
+        &self,
+        user_id: &str,
+        database_id: Option<Uuid>,
+    ) -> Result<Vec<KbTagCount>, KbError> {
+        let rows = sqlx::query_as::<_, TagCountRow>(
+            r#"
+            WITH caller_sources AS (
+                SELECT $1::text AS source_id
+                UNION ALL
+                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+                UNION ALL
+                SELECT cp.channel_id::text FROM comms_channel_participants cp
+                WHERE cp.user_id = $1 AND cp.left_at IS NULL
+            )
+            SELECT
+                (ARRAY_AGG(po.id ORDER BY pd.team_id NULLS LAST, po.id ASC))[1] AS option_id,
+                (ARRAY_AGG(po.string_value ORDER BY pd.team_id NULLS LAST, po.id ASC))[1] AS name,
+                (ARRAY_AGG(po.color ORDER BY pd.team_id NULLS LAST, po.id ASC))[1] AS color,
+                COUNT(DISTINCT d.id)::bigint AS record_count
+            FROM kb_record_meta rm
+            JOIN "Document" d ON d.id = rm.document_id AND d."deletedAt" IS NULL
+            LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
+            JOIN entity_properties ep
+              ON ep.entity_id = d.id
+             AND ep.entity_type = 'DOCUMENT'::property_entity_type
+            CROSS JOIN LATERAL jsonb_array_elements_text(
+                CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
+            ) AS opt_id(val)
+            JOIN property_definitions pd
+              ON pd.id = ep.property_definition_id
+             AND pd.data_type = 'TAG'::property_data_type
+            JOIN property_options po
+              ON po.id::text = opt_id.val
+             AND po.property_definition_id = pd.id
+             AND po.string_value IS NOT NULL
+             AND btrim(po.string_value) <> ''
+            WHERE ($2::uuid IS NULL OR rm.kb_database_id = $2)
+              AND (
+                  (pd.team_id IS NULL AND pd.user_id = $1)
+                  OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+              )
+              AND (
+                  d.owner = $1
+                  OR EXISTS (
+                      SELECT 1 FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'document' AND ea.entity_id::text = d.id
+                  )
+                  OR (
+                      d."projectId" IS NOT NULL
+                      AND (
+                          (p.id IS NOT NULL AND p."userId" = $1)
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                          )
+                      )
+                  )
+                  OR EXISTS (
+                      SELECT 1
+                      FROM kb_record_groups rg
+                      LEFT JOIN "Project" rp ON rp.id = rg.group_id AND rp."deletedAt" IS NULL
+                      WHERE rg.record_id = d.id
+                        AND rg.is_primary = FALSE
+                        AND (
+                            (rp.id IS NOT NULL AND rp."userId" = $1)
+                            OR EXISTS (
+                                SELECT 1 FROM entity_access ea
+                                JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                WHERE ea.entity_type = 'project' AND ea.entity_id::text = rg.group_id
+                            )
+                        )
+                  )
+              )
+            GROUP BY lower(btrim(po.string_value))
+            ORDER BY COUNT(DISTINCT d.id) DESC, lower(btrim((ARRAY_AGG(po.string_value ORDER BY pd.team_id NULLS LAST, po.id ASC))[1])) ASC
+            "#,
+        )
+        .bind(user_id)
+        .bind(database_id)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(anyhow::Error::from)?;
+
+        Ok(rows
+            .into_iter()
+            .map(|r| KbTagCount {
+                option_id: r.option_id,
+                name: r.name,
+                color: r.color,
+                record_count: r.record_count,
+            })
+            .collect())
+    }
 }

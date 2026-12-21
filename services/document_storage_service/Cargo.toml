@@ -306,7 +306,8 @@ harnesses_inbound = {workspace = true,  default-features = true}
 harnesses_outbound = {workspace = true, features = ["schema"], default-features = true}
 kb_core = { workspace = true }
 kb_inbound = { workspace = true }
-kb_outbound = { workspace = true, features = ["postgres"] }
+kb_outbound = { workspace = true, features = ["postgres", "routines", "s3"] }
+routines_outbound = { workspace = true, default-features = false }
 skills_registry_core = { workspace = true }
 skills_registry_inbound = { workspace = true }
 skills_registry_outbound = { workspace = true, features = ["postgres"] }

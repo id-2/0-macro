@@ -6,6 +6,6 @@
  */
 
 /**
- * Current Group name.
+ * Current primary Group name.
  */
 export type KbRecordSummaryGroupName = string | null;

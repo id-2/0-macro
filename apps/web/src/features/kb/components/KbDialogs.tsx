@@ -1,10 +1,20 @@
+import { useSchedulesQuery } from '@app/features/routines/queries/schedules';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import type { InboxState } from '@service-storage/generated/schemas/inboxState';
 import { Button, Dialog, Input } from '@ui';
-import { createEffect, createSignal, For, Match, Switch } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+} from 'solid-js';
 import { useKb } from '../context/KbContext';
 import { parseCommaList } from '../core/file-capture';
 import {
@@ -17,8 +27,14 @@ import {
   useCreateKbGroupMutation,
   useCreateKbRecordMutation,
   useCreateKbSmartGroupMutation,
+  useCreateKbSmartRuleMutation,
+  useDeleteKbSmartRuleMutation,
+  useKbSmartRulesQuery,
+  useRunKbSmartRuleMutation,
   useUpdateKbSmartGroupMutation,
+  useUpdateKbSmartRuleMutation,
 } from '../queries/use-kb';
+import { KbSmartRulesManager } from './KbSmartRulesManager';
 
 export function KbDialogs() {
   const kb = useKb();
@@ -29,6 +45,33 @@ export function KbDialogs() {
   const captureSource = useCaptureKbSourceMutation();
   const createSmartGroup = useCreateKbSmartGroupMutation();
   const updateSmartGroup = useUpdateKbSmartGroupMutation();
+  const createSmartRule = useCreateKbSmartRuleMutation();
+  const updateSmartRule = useUpdateKbSmartRuleMutation();
+  const deleteSmartRule = useDeleteKbSmartRuleMutation();
+  const runSmartRule = useRunKbSmartRuleMutation();
+
+  const smartRulesDatabaseId = () => {
+    const state = kb.dialog();
+    return state.kind === 'smart-rules' ? state.databaseId : undefined;
+  };
+  const smartRulesQuery = useKbSmartRulesQuery(
+    smartRulesDatabaseId,
+    () => kb.dialog().kind === 'smart-rules'
+  );
+  // A rule starts its routine as the rule's creator, so offer only the
+  // caller's own routines.
+  const userId = useUserId();
+  const schedulesQuery = useSchedulesQuery(
+    () => kb.dialog().kind === 'smart-rules',
+    false
+  );
+  const ownedRoutines = createMemo(() =>
+    (schedulesQuery.data ?? []).flatMap((schedule) =>
+      schedule.id && schedule.owner === userId()
+        ? [{ id: schedule.id, name: schedule.name }]
+        : []
+    )
+  );
 
   const [dbName, setDbName] = createSignal('');
   const [dbDesc, setDbDesc] = createSignal('');
@@ -50,7 +93,9 @@ export function KbDialogs() {
 
   createEffect(() => {
     const state = kb.dialog();
-    if (state.kind === 'new-smart-group') {
+    if (state.kind === 'new-group') {
+      setGroupName('');
+    } else if (state.kind === 'new-smart-group') {
       setSgName('');
       setSgQuery('');
       setSgTags('');
@@ -91,13 +136,20 @@ export function KbDialogs() {
     }
   };
 
-  const submitCreateGroup = async (databaseId: string) => {
+  const submitCreateGroup = async (
+    databaseId: string,
+    parentGroupId?: string
+  ) => {
     const name = groupName().trim();
     if (!name || submitting()) return;
     const activeDialog = kb.dialog();
     setSubmitting(true);
     try {
-      const created = await createGroup.mutateAsync({ databaseId, name });
+      const created = await createGroup.mutateAsync({
+        databaseId,
+        name,
+        parentGroupId: parentGroupId ?? null,
+      });
       if (kb.dialog() === activeDialog) {
         kb.selectScope({
           kind: 'group',
@@ -278,6 +330,12 @@ export function KbDialogs() {
     }
   };
 
+  const isSmartRuleMutating = () =>
+    createSmartRule.isPending ||
+    updateSmartRule.isPending ||
+    deleteSmartRule.isPending ||
+    runSmartRule.isPending;
+
   return (
     <Dialog
       open={kb.dialog().kind !== 'closed'}
@@ -285,7 +343,7 @@ export function KbDialogs() {
         if (!open) close();
       }}
     >
-      <div class="w-full max-w-md rounded-xl border border-edge bg-surface p-5 shadow-lg">
+      <div class="w-full max-w-lg rounded-xl border border-edge bg-surface p-5 shadow-lg">
         <Switch>
           <Match when={kb.dialog().kind === 'new-database'}>
             <form
@@ -339,12 +397,39 @@ export function KbDialogs() {
                 e.preventDefault();
                 const current = kb.dialog();
                 if (current.kind !== 'new-group') return;
-                fireAndForget(submitCreateGroup(current.databaseId), 'kb');
+                fireAndForget(
+                  submitCreateGroup(current.databaseId, current.parentGroupId),
+                  'kb'
+                );
               }}
             >
               <h2 class="text-sm font-semibold text-ink">
-                {t('kb.dialogCreateGroupTitle')}
+                {(() => {
+                  const current = kb.dialog();
+                  return current.kind === 'new-group' && current.parentGroupId
+                    ? t('kb.dialogCreateSubgroupTitle')
+                    : t('kb.dialogCreateGroupTitle');
+                })()}
               </h2>
+              <Show
+                when={(() => {
+                  const current = kb.dialog();
+                  return current.kind === 'new-group'
+                    ? current.parentGroupName
+                    : undefined;
+                })()}
+              >
+                {(parentName) => (
+                  <p
+                    class="text-xs text-ink-muted"
+                    data-testid="kb-dialog-parent-group"
+                  >
+                    {t('kb.dialogParentGroupSelected', {
+                      group: parentName(),
+                    })}
+                  </p>
+                )}
+              </Show>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogGroupNameLabel')}
                 <Input
@@ -556,6 +641,97 @@ export function KbDialogs() {
                 </Button>
               </div>
             </form>
+          </Match>
+
+          <Match when={kb.dialog().kind === 'smart-rules'}>
+            {(() => {
+              const current = () => {
+                const state = kb.dialog();
+                return state.kind === 'smart-rules' ? state : undefined;
+              };
+              const databaseName = () => {
+                const dbId = current()?.databaseId;
+                if (!dbId) return undefined;
+                return kb.bootstrapQuery.data?.databases.find(
+                  (db) => db.id === dbId
+                )?.name;
+              };
+
+              return (
+                <Show when={current()}>
+                  {(state) => (
+                    <KbSmartRulesManager
+                      databaseId={state().databaseId}
+                      databaseName={databaseName()}
+                      rules={smartRulesQuery.data ?? []}
+                      groups={kb.bootstrapQuery.data?.groups ?? []}
+                      routines={ownedRoutines()}
+                      isLoading={
+                        smartRulesQuery.isPending && !smartRulesQuery.data
+                      }
+                      isMutating={isSmartRuleMutating()}
+                      onClose={close}
+                      onCreateRule={async (draft) => {
+                        try {
+                          await createSmartRule.mutateAsync({
+                            databaseId: draft.databaseId,
+                            name: draft.name,
+                            enabled: draft.enabled,
+                            triggerKind: draft.triggerKind,
+                            scheduleIntervalMinutes:
+                              draft.scheduleIntervalMinutes,
+                            filterQuery: draft.filterQuery,
+                            actions: draft.actions,
+                          });
+                        } catch {
+                          toast.failure(t('kb.saveError'));
+                        }
+                      }}
+                      onToggleRule={async (ruleId, enabled) => {
+                        try {
+                          await updateSmartRule.mutateAsync({
+                            id: ruleId,
+                            body: { enabled },
+                          });
+                        } catch {
+                          toast.failure(t('kb.saveError'));
+                        }
+                      }}
+                      onRunRule={async (ruleId) => {
+                        try {
+                          const result = await runSmartRule.mutateAsync(ruleId);
+                          toast.success(
+                            t('kb.smartRuleRunToast', {
+                              count: result.matchedCount,
+                              matched: result.matchedCount,
+                              modified: result.modifiedRecordIds.length,
+                            })
+                          );
+                          const failedRoutines =
+                            result.failedRoutineIds?.length ?? 0;
+                          if (failedRoutines > 0) {
+                            toast.failure(
+                              t('kb.smartRuleRoutineFailedToast', {
+                                count: failedRoutines,
+                              })
+                            );
+                          }
+                        } catch {
+                          toast.failure(t('kb.saveError'));
+                        }
+                      }}
+                      onDeleteRule={async (ruleId) => {
+                        try {
+                          await deleteSmartRule.mutateAsync(ruleId);
+                        } catch {
+                          toast.failure(t('kb.saveError'));
+                        }
+                      }}
+                    />
+                  )}
+                </Show>
+              );
+            })()}
           </Match>
         </Switch>
       </div>

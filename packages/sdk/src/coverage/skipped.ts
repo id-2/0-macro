@@ -466,6 +466,8 @@ export const storageExcluded = [
   'getDocumentViewsHandler',
   // Image bytes for the web app's `<img>` tags on a pull request page.
   'getGithubPullRequestImage',
+  // Raw file bytes for the web app's inline PDF/image preview and download link.
+  'kbGetRecordBlob',
   'getHistoryHandler',
   'getInstructionsHandler',
   'getItemsSoup',
@@ -611,6 +613,8 @@ export const storageBacklog = [
   'extensionsSafeModeEnter',
   'extensionsSafeModeExit',
   'extensionsUpdate',
+  // Knowledge Base capture of an external source (web page, feed, post, video) into records.
+  'kbCaptureSource',
 ] as const satisfies readonly (keyof StorageSdk)[];
 
 export const unfurlExcluded = [
