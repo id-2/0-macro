@@ -71,11 +71,14 @@ export function shadowCall(span: unknown): ShadowCall | undefined {
 function counts(calls: readonly ShadowCall[]) {
   let succeeded = 0;
   let falseBlocks = 0;
+  let unmeasured = 0;
   for (const call of calls) {
     // A span without an outcome cannot show the call failed. A deny or
-    // confirm on one counts as a false block; an allow on one adds nothing,
-    // so missing outcomes only ever count against the gate.
+    // confirm on one counts as a false block; an allow on one is unmeasured
+    // and counts toward neither the rate nor the minimum, so missing
+    // outcomes only ever count against the gate.
     const blocked = call.decision !== 'allow';
+    if (call.outcome === 'unknown' && !blocked) unmeasured++;
     if (call.outcome !== 'ok' && !(call.outcome === 'unknown' && blocked))
       continue;
     succeeded++;
@@ -83,6 +86,7 @@ function counts(calls: readonly ShadowCall[]) {
   }
   return {
     calls: calls.length,
+    unmeasured,
     succeeded,
     falseBlocks,
     falseBlockRate: succeeded ? falseBlocks / succeeded : null,
@@ -94,9 +98,14 @@ function counts(calls: readonly ShadowCall[]) {
  * otherwise succeed: enforce would have refused it. The rate is over those
  * calls. The window is the time between the first and last shadow call, so
  * a mode switched on mid-query does not count as observed; `activeDays`
- * shows how many UTC days in it had calls.
+ * shows how many UTC days in it had calls. The last call must be within a
+ * day of `now`, so the measured profile revision is the deployed one.
  */
-export function shadowReport(environment: string, calls: readonly ShadowCall[]) {
+export function shadowReport(
+  environment: string,
+  calls: readonly ShadowCall[],
+  now = Date.now()
+) {
   let first = Number.POSITIVE_INFINITY;
   let last = Number.NEGATIVE_INFINITY;
   const profiles: Record<string, number> = {};
@@ -122,7 +131,7 @@ export function shadowReport(environment: string, calls: readonly ShadowCall[]) 
 
   const total = counts(calls);
   const unmet = [
-    ...(total.calls < GATE.minCalls ? ['calls'] : []),
+    ...(total.calls - total.unmeasured < GATE.minCalls ? ['calls'] : []),
     ...(span < GATE.minDays ? ['days'] : []),
     ...(total.falseBlockRate === null ||
     total.falseBlockRate > GATE.maxFalseBlockRate
@@ -130,6 +139,7 @@ export function shadowReport(environment: string, calls: readonly ShadowCall[]) 
       : []),
     // One revision of the profiles enforce will use decided every call.
     ...(profiles.none || Object.keys(profiles).length > 1 ? ['profiles'] : []),
+    ...(calls.length && now - last > DAY_MS ? ['stale'] : []),
   ];
   return {
     version: 1,
@@ -201,13 +211,14 @@ export async function searchSpans(
       keys,
       send
     );
-    // A timed-out or warned page may hold only part of the window.
+    // A timed-out, warned or malformed page may hold only part of the window.
     if (
-      (page.meta?.status !== undefined && page.meta.status !== 'done') ||
-      page.meta?.warnings?.length
+      page.meta?.status !== 'done' ||
+      page.meta.warnings?.length ||
+      !Array.isArray(page.data)
     )
       throw new Error('Datadog span search returned an incomplete page');
-    for (const span of page.data ?? []) spans.push(span.attributes);
+    for (const span of page.data) spans.push(span.attributes);
     cursor = page.meta?.page?.after;
     if (cursor !== undefined) {
       if (seen.has(cursor))

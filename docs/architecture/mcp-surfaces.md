@@ -265,19 +265,23 @@ decision × outcome counts. Setup tools and `people_read` have no
 `services/mcp_chatgpt_service` runs the query over the last 14 days by
 default and prints JSON: counts by decision and outcome, and per operation
 the calls, calls that would otherwise succeed and false blocks. It needs
-`DD_API_KEY` and `DD_APP_KEY`, and fails on a timed-out or warned search
-page. A false block is a shadow `deny` or `confirm` on a call whose
+`DD_API_KEY` and `DD_APP_KEY`, and fails on a search page that is not
+complete. A false block is a shadow `deny` or `confirm` on a call whose
 `mcp.outcome` is `ok` or missing: enforce would have refused a call that
 succeeded. The rate is over calls with `ok`, plus blocked calls without an
-outcome. The report holds operation names and counts only.
+outcome; an `allow` without an outcome is `unmeasured` and counts toward
+neither the rate nor the call minimum. The report holds operation names
+and counts only.
 
 An environment may switch to `enforce` only when its report meets the gate
 (`gate.met`, exit status 0): at most 1% false blocks, at least 7 days
-between the first and last shadow call, at least 500 calls, and every call
-decided by one revision of the `EFFECT_POLICY_PROFILES` that enforce will
-use. Without profiles, shadow cannot predict profile denials; after a
-profile change, start a new window with `--since`. Below 500 calls, extend
-the window. Record the report on the change that enables enforce.
+between the first and last shadow call, at least 500 measured calls, every
+call decided by one revision of `EFFECT_POLICY_PROFILES`, and the last call
+less than a day old. Without profiles, shadow cannot predict profile
+denials; after a profile change, start a new window with `--since`. Below
+500 calls, extend the window. Enforce then changes only
+`EFFECT_POLICY_MODE` and keeps the measured profiles. Record the report on
+the change that enables enforce.
 
 The report is evidence for review, not proof:
 

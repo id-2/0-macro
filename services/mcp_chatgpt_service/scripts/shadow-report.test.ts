@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   GATE,
   type ShadowCall,
@@ -66,6 +66,13 @@ describe('shadowCall', () => {
 });
 
 describe('shadowReport', () => {
+  // Every window below ends by T0 + 7 days; the report is read right after.
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(T0 + GATE.minDays * DAY + 1000);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   test('a false block is a deny or confirm on a call that would otherwise succeed, rated over those calls', () => {
     const report = shadowReport('development', [
       ...calls(6, { operation: 'Document.permission', decision: 'allow', outcome: 'ok' }),
@@ -89,6 +96,7 @@ describe('shadowReport', () => {
       {
         operation: 'Team.list',
         calls: 3,
+        unmeasured: 0,
         succeeded: 2,
         falseBlocks: 2,
         falseBlockRate: 1,
@@ -97,6 +105,7 @@ describe('shadowReport', () => {
       {
         operation: 'Document.delete',
         calls: 2,
+        unmeasured: 0,
         succeeded: 1,
         falseBlocks: 1,
         falseBlockRate: 1,
@@ -105,6 +114,7 @@ describe('shadowReport', () => {
       {
         operation: 'Document.permission',
         calls: 6,
+        unmeasured: 0,
         succeeded: 6,
         falseBlocks: 0,
         falseBlockRate: 0,
@@ -127,7 +137,24 @@ describe('shadowReport', () => {
       ...calls(450, { operation: 'A.read', decision: 'allow', outcome: 'unknown' }),
     ]);
     expect(diluted).toMatchObject({ succeeded: 50, falseBlocks: 1, falseBlockRate: 0.02 });
-    expect(diluted.gate.unmet).toEqual(['falseBlockRate']);
+    expect(diluted.gate.unmet).toEqual(['calls', 'falseBlockRate']);
+
+    const padded = shadowReport('production', [
+      ...calls(1, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, 0),
+      ...calls(499, { operation: 'A.read', decision: 'allow', outcome: 'unknown' }, GATE.minDays * DAY),
+    ]);
+    expect(padded).toMatchObject({ calls: 500, unmeasured: 499, falseBlockRate: 0 });
+    expect(padded.gate.unmet).toEqual(['calls']);
+  });
+
+  test('a window that ended more than a day ago does not measure the deployed profiles', () => {
+    const window = [
+      ...calls(500, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY),
+    ];
+    expect(shadowReport('production', window).gate.met).toBe(true);
+    expect(
+      shadowReport('production', window, T0 + (GATE.minDays + 2) * DAY).gate.unmet
+    ).toEqual(['stale']);
   });
 
   test('the gate is met at its bounds: 500 calls over 7 days with 1% false blocks', () => {
@@ -176,8 +203,8 @@ describe('searchSpans', () => {
     const bodies: unknown[] = [];
     const headers: Headers[] = [];
     const pages = [
-      { data: [{ attributes: { n: 1 } }, { attributes: { n: 2 } }], meta: { page: { after: 'next' } } },
-      { data: [{ attributes: { n: 3 } }], meta: { page: {} } },
+      { data: [{ attributes: { n: 1 } }, { attributes: { n: 2 } }], meta: { status: 'done', page: { after: 'next' } } },
+      { data: [{ attributes: { n: 3 } }], meta: { status: 'done', page: {} } },
     ];
     const spans = await searchSpans(
       shadowQuery('development'),
@@ -212,19 +239,22 @@ describe('searchSpans', () => {
     ]);
   });
 
-  test('a timed-out or warned page fails the search instead of undercounting', async () => {
-    for (const meta of [{ status: 'timeout' }, { status: 'done', warnings: [{ code: 'x' }] }])
+  test('a timed-out, warned or malformed page fails the search instead of undercounting', async () => {
+    for (const page of [
+      { data: [{ attributes: {} }], meta: { status: 'timeout' } },
+      { data: [{ attributes: {} }], meta: { status: 'done', warnings: [{ code: 'x' }] } },
+      { data: [{ attributes: {} }] },
+      { meta: { status: 'done' } },
+    ])
       await expect(
-        searchSpans('q', 'a', 'b', KEYS, async () =>
-          Response.json({ data: [{ attributes: {} }], meta })
-        )
+        searchSpans('q', 'a', 'b', KEYS, async () => Response.json(page))
       ).rejects.toThrow('incomplete page');
   });
 
   test('a repeated cursor stops the search instead of looping', async () => {
     await expect(
       searchSpans('q', 'a', 'b', KEYS, async () =>
-        Response.json({ data: [], meta: { page: { after: 'same' } } })
+        Response.json({ data: [], meta: { status: 'done', page: { after: 'same' } } })
       )
     ).rejects.toThrow('repeated a page cursor');
   });
