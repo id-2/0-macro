@@ -43,13 +43,7 @@ crate's financial usage and never recomputes cost. Layers: [`core`](core/AGENTS.
   made for. Code's calls are stamped by `for_requests` from the credential, so
   a handler that records in a spawned task spawns it in
   `agent_correlation::context::capture`.
-- `for_bot_sessions` stamps `bot_id` on what a user-owned bot's agent session
-  spends. While the session carries out a routine run, billable usage becomes
-  `BotBackground` with the run's routine: it has the owner's daily limit for
-  bots instead of the allowance, so it is never counted. A host that records
-  sessions' usage wraps its recorder in it, inside `for_requests`. `bot_id`
-  has no foreign key: a deleted bot's spend stays in its owner's totals. Read
-  bots' spend with `BotSpendReader`.
+- Personal bots: [rules](../../../docs/architecture/personal-bots.md).
 - `PgUsageRepo::insert_usage` announces counted rows on the `ai_usage_changed`
   NOTIFY channel (`outbound/usage_changes.rs`) for live usage meters, off the
   insert path and at most once a second per seat (trailing); a failed

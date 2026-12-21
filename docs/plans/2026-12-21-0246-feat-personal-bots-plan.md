@@ -311,7 +311,7 @@ flowchart TB
 - Модели: `crates/comms/ai_chat/core/src/models/model_access.rs` (`openai/gpt-6-luna`), `apps/web/src/lib/core/component/AI/constant/model.ts`.
 - Витрина расширений: `docs/architecture/rox-extensions-adr.md`, `crates/extensions/extension_manifest/src/manifest.rs`, `extensions/catalog/listings`, `apps/web/src/features/extensions`.
 - Браузер: `crates/extensions/extension_packages/src/agent_browser/impls.rs` (`BrowserHost`), `apps/web/src/extensions/rox.agent-browser/rox-extension.json`, `docs/design/agent-screen.md`, `docs/design/agent-teammates-captcha.md`.
-- Связанные планы: `docs/plans/2026-12-20-feat-owner-supply-pools-and-quota-matrix-plan.md`, `docs/plans/2026-12-20-zero-macro-audit-and-execution-plan.md`, `docs/plans/2026-12-16-0304-feat-bb-style-plugin-surfaces-plan.md`.
+- Связанные планы: `docs/plans/2026-12-20-feat-owner-supply-pools-and-quota-matrix-plan.md`, `docs/plans/2026-12-16-0304-feat-bb-style-plugin-surfaces-plan.md`.
 - Dots: https://help.openai.com/en/articles/20001530-getting-started-with-your-dot, https://www.datacamp.com/blog/openai-dots, https://dots101.com/guides/scheduled-tasks/
 - Grok Bot: https://www.grokbotwiki.com/guides/grok-bot-marketplace-templates, https://squad.so/resources/grok-bot-directory, https://continuumcode.ai/guides/grok-bot-limits/, https://continuumcode.ai/guides/grok-bot-routines/
 - Cloudflare Browser Run: https://developers.cloudflare.com/browser-run/features/human-in-the-loop/, https://developers.cloudflare.com/browser-run/features/live-view/, https://developers.cloudflare.com/browser-run/features/guardrails/, https://developers.cloudflare.com/browser-run/limits/

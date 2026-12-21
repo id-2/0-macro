@@ -1,0 +1,165 @@
+# Personal bots
+
+The rules the server and the app keep for a person's own bots, by the code that
+keeps them. What a bot is for its owner: [bots guide](../guides/bots.md). Which
+skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
+
+## The bot itself
+
+`crates/ai/cloud_agents/bots`
+
+- A personal bot is an agent a user owns on the built-in runtime
+  (`models::is_personal_agent`). The `agent_configs_set_kind` trigger stores it
+  in `agent_configs.kind` and copies it to `bots.personal`; never write either.
+- A personal bot runs on `PERSONAL_BOT_MODEL`, whatever its row says.
+  `Agent.default_model` is `None` for it: runtimes read `Agent::run_model`, and
+  nothing sent to a client may name that model. `PUT` ignores a model or
+  runtime for one, `PATCH` refuses it.
+- An owner's personal bots have distinct handles, ignoring case, and at most
+  `MAX_PERSONAL_BOTS` can be created. Every write that adds one or changes its
+  handle goes through `pg_bots_repo/personal_bots.rs`, which holds a lock on
+  the owner until it commits.
+- Only the owner in person changes a personal bot. A route or tool that changes
+  a bot asks `proposals::BotChangeGate::hold_for_owner` first; `BotService`
+  itself checks no caller. A program (`is_program_run`, and every bot, harness
+  or internal credential and AI tool call) gets a proposal and a 403 or a tool
+  error that says so. Team agents, and private agents on other runtimes, are
+  never held back.
+- A proposal applies only while its object has the version it was made against
+  (`bots.updated_at` for an edit). Applying takes the same checks as the
+  owner's own change; the limit and the handle are checked then, not before.
+- An approved skill or routine change goes through the domain that owns it, as
+  the owner in person (`outbound/src/approved_changes.rs`), so it meets the same
+  plan limit, dry run and connection rules as a tap in the app. A route that
+  refuses a program such a change answers 403 with `BotChangeProposed`.
+- `KeyedPersonalBots` creates a bot under an id its caller chose, for installs
+  that are repeated. Never take that id from a request.
+- A program may pause a bot; only its owner resumes or deletes it. Anything
+  with an effect outside the bot's own chat checks `lifecycle::BotPauses::is_paused`
+  right before it acts, which is also true of a deleted bot.
+- Deleting a user's own agent soft-deletes it and opens a `bot_deletions` row in
+  one transaction; document storage then stops its runs, archives its chats and
+  runs each `BotCleanupStep`, again every minute until all succeeded. A domain
+  that stores something for a bot adds its step in
+  `services/document_storage_service/src/bot_changes.rs`.
+- `DefaultBots::ensure_default_bot` runs at signup and on `POST /bots/default`.
+  The `default_bots` row, not the bot, says it was given: a deleted one stays
+  deleted, and a chat unpinned after it finished stays unpinned.
+- What a personal bot does goes by its owner's action modes (`core/src/action_modes.rs`).
+  Types of action, the fixed list left to the owner and the decision are
+  `ai_toolset::action_policy`; a new tool or SDK write needs an entry there
+  (`agent_harness_service`'s `action_modes` tests fail without one) or it is
+  asked about every time. Tools ask in `agent_inmem`'s `OwnerApprovalGate`, code
+  in `agent_correlation_inbound::propagate`, before the handler.
+- A host that serves documents gives its action modes the bots' skill sets
+  (`with_turned_off_skills`), or a bot opens a skill turned off for it by its id.
+- Never cache modes or grants: a revoked grant stops the next action. An approval
+  is for one digest, one time, 24 hours. `Permit`s must pass `begin`, which
+  records the action first.
+- Only a person's own session widens a mode, revokes a grant or approves.
+- What the profile shows its owner, the bot can read: a new setting goes into
+  `ListAgents` (`core/src/personal_settings.rs`) or gets an SDK method. The
+  model never does.
+- No browser runtime is connected. The browser tools of `rox.agent-browser` stay
+  unlisted until one is attached to the platform's `ToolDispatcher`, and logins
+  are stored only when document storage has `BOT_BROWSER_LOGIN_KMS_KEY_ID`.
+
+## Its automations
+
+`crates/ai/routines/scheduled_action`
+
+- `enabled` is only what the owner wants. A personal bot's routine runs when it
+  is on and `block_reasons` is empty: change those through `BotRoutines`, never
+  by switching the routine off. Every poll, claim and event query checks both.
+- Every paid run passes one gate, `BotLimitGate`: a personal bot's routine is
+  held to its owner's daily limit (no consent, `enabled` never touched), any
+  other to its sponsorship. Never call the sponsorship gate around it. What a
+  bot's run may spend is `scheduled_action_run.reserved_micros`, set under a
+  lock on the owner; add a way to start a bot's run only through the gate.
+- A personal bot's routine is saved off and awaiting a dry run, whoever saves
+  it, and again whenever its steps or trigger change. A person's own successful
+  trial of the current definition (`DefinitionDigest`) lifts that; a program's
+  never does. In a dry run every outside action becomes a draft.
+- A program may create a personal bot's routine and switch it off. All it
+  leaves to the owner goes through `needs_owner` in
+  `core/src/service/bot_binding.rs`.
+- A bot's run that needs its owner's approval ends its turn and waits
+  (`waiting_runs`): it holds its routine's slot without a process, goes on in
+  the same session once answered, and expires without counting as a failure.
+- A bot's own initiative (`initiative`) isn't a routine. What it can't do is
+  decided by its toolset (`READ_TOOLS` in the harness's
+  `scheduling/initiative.rs`), never by action modes: add only tools that read.
+- Before a run does something outside Macro, call `RunLog::record_external_action`:
+  a repeat of that firing then fails instead of doing it twice.
+
+## Its turns
+
+`crates/ai/sessions/agent_inmem`
+
+- A personal bot's calls, native and remote, also go by its owner's action modes
+  (`outbound/src/approval_gate/bots.rs`). Its questions are held with nobody as the
+  requester, so they take no standing approval; what its code was refused is asked
+  about after `ExecuteCode` ends (`ProgramApprovals`).
+- A personal bot is told about itself before every turn (`domain::bot_context`, read by
+  `agent_harness_service`'s `bot_turn_context`). What its owner may change any time rides on
+  the request that first saw it, as documentation does; only its owner, the fixed rules and
+  the memories are in the system prompt. Its turns get no opening line. Never put a model
+  name, a secret or a link to a live screen there, and escape every name somebody typed.
+
+## What it spends
+
+`crates/billing/ai_usage`
+
+- `for_bot_sessions` stamps `bot_id` on what a user-owned bot's agent session
+  spends. While the session carries out a routine run, billable usage becomes
+  `BotBackground` with the run's routine: it has the owner's daily limit for
+  bots instead of the allowance, so it is never counted. A host that records
+  sessions' usage wraps its recorder in it, inside `for_requests`. `bot_id`
+  has no foreign key: a deleted bot's spend stays in its owner's totals. Read
+  bots' spend with `BotSpendReader`.
+
+## Its code's requests
+
+`crates/platform/telemetry/agent_correlation`
+
+- `PersonalBot` is not a list: `propagate` asks `CorrelationState::program_actions`
+  (the owner's action modes) before the handler, and a service without it only
+  reads for such a credential. An allowed external action runs unscoped with
+  `context::owner_allowed()` set; anything else keeps the scope.
+
+## Bot templates
+
+`crates/extensions/extensions`
+
+A release with `botTemplate` in its manifest never becomes an install row.
+Applying its `install` plan creates a bot of the person's own through
+`BotTemplateInstaller` (`src/domain/bot_template.rs`) and records it in
+`bot_template_origin`; each new plan makes another copy.
+
+- The plan always needs consent, and `apply` refuses a program with
+  `program_cannot_consent` even when the consent row exists.
+- The bot is written in the bot service's own transaction, so a run that did
+  not commit deletes it: `apply` at once, `recover` after a crash. Both use the
+  operation id as the bot id.
+- The origin keeps a digest per part. A part whose digest no longer matches was
+  changed by the owner and is never preselected; a listed automation the bot
+  lacks was deleted and is never offered again.
+
+- `src/bot_template.rs`: `BotTemplate`, what a new bot starts with. It has no member for permission modes, memory, logins, history or an enabled automation, so decoding refuses them.
+
+- `BOT_BROWSER_LOGIN_KMS_KEY_ID` (optional) seals the logins of bots' browsers.
+  Unset, none is stored (`src/bot_browsers.rs`).
+
+## The web app
+
+`apps/web/src/features/agents-view`
+
+- `views/agents-sidebar/my-bots-section.tsx` + `core/my-bots.ts`: the viewer's
+  personal bots and external agents. Chat's circles share both; a bot's
+  profile is `features/bot-profile`.
+- A personal bot (`personal`) has no `default_model`: Rox chooses it. Never show
+  or send one.
+
+- `components/rail/bot-pin-strip.tsx` + `primitives/my-bots.ts`: the viewer's
+  personal bots above the lists. `useMyBots` also gives a viewer without a bot
+  their first one; the Agents workspace shares it.
