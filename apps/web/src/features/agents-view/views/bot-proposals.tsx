@@ -19,18 +19,20 @@ import {
 type OutdatedProposal = { proposal: BotProposal; current: BotEdit };
 
 /**
- * The changes waiting for the user in a bot's direct chat. Renders nothing for
- * any other channel, and while there are none.
+ * The changes to a bot that wait for its owner, with the answer to each.
+ * `empty:hidden`: takes no room while there are none.
  */
-export function BotProposals(props: { channelId: string }) {
-  const conversations = useAgentConversations(() => props.channelId);
-  const conversation = () =>
-    queryReadyGate(conversations) ? conversations.data[0] : undefined;
-  const working = () =>
-    conversation()?.turns.some(
-      (turn) => turn.state === 'queued' || turn.state === 'running'
-    ) ?? false;
-  const proposals = useBotProposals(() => conversation()?.botId, working);
+export function BotProposalList(props: {
+  botId: string | undefined;
+  /** The bot's chat, whose controls an answer may change. */
+  channelId?: string;
+  /** Whether the bot is at work, which is when it proposes something. */
+  working?: boolean;
+}) {
+  const proposals = useBotProposals(
+    () => props.botId,
+    () => props.working ?? false
+  );
 
   // The server closes an outdated proposal, so it leaves the list; the user
   // still has to see why nothing was applied.
@@ -59,34 +61,59 @@ export function BotProposals(props: { channelId: string }) {
     );
 
   const waiting = () => (queryReadyGate(proposals) ? proposals.data : []);
-  const shown = () => waiting().length > 0 || state.outdated.length > 0;
 
   return (
-    <Show when={shown()}>
-      <div class="flex max-h-1/2 shrink-0 flex-col items-center overflow-y-auto px-4 py-3">
-        <div class="macro-message-width grid gap-3">
-          <For each={state.outdated}>
-            {(outdated) => (
-              <OutdatedProposalCard
-                proposal={outdated.proposal}
-                current={outdated.current}
-                onDismiss={() => dismiss(outdated.proposal.id)}
-              />
-            )}
-          </For>
-          <For each={waiting()}>
-            {(proposal) => (
-              <BotProposalCard
-                proposal={proposal}
-                answering={answering.isPending}
-                refusal={state.refusals[proposal.id]}
-                onApply={() => answer(proposal, 'apply')}
-                onReject={() => answer(proposal, 'reject')}
-              />
-            )}
-          </For>
+    <div class="grid min-w-0 gap-3 empty:hidden">
+      <For each={state.outdated}>
+        {(outdated) => (
+          <OutdatedProposalCard
+            proposal={outdated.proposal}
+            current={outdated.current}
+            onDismiss={() => dismiss(outdated.proposal.id)}
+          />
+        )}
+      </For>
+      <For each={waiting()}>
+        {(proposal) => (
+          <BotProposalCard
+            proposal={proposal}
+            answering={answering.isPending}
+            refusal={state.refusals[proposal.id]}
+            onApply={() => answer(proposal, 'apply')}
+            onReject={() => answer(proposal, 'reject')}
+          />
+        )}
+      </For>
+    </div>
+  );
+}
+
+/**
+ * The changes waiting for the user in a bot's direct chat. Renders nothing for
+ * any other channel.
+ */
+export function BotProposals(props: { channelId: string }) {
+  const conversations = useAgentConversations(() => props.channelId);
+  const conversation = () =>
+    queryReadyGate(conversations) ? conversations.data[0] : undefined;
+  const working = () =>
+    conversation()?.turns.some(
+      (turn) => turn.state === 'queued' || turn.state === 'running'
+    ) ?? false;
+
+  return (
+    <Show when={conversation()?.botId}>
+      {(botId) => (
+        <div class="pointer-events-auto flex max-h-[calc(var(--dvh,1dvh)*40)] shrink-0 flex-col items-center overflow-y-auto px-4 has-[section]:py-3">
+          <div class="macro-message-width">
+            <BotProposalList
+              botId={botId()}
+              channelId={props.channelId}
+              working={working()}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </Show>
   );
 }

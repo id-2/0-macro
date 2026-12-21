@@ -1,4 +1,5 @@
 import { CollapsibleSection, ViewSidebar } from '@app/components/view-shell';
+import { useOpenBotProfile } from '@app/features/bot-profile/open-bot-profile';
 import {
   BotAvatar,
   botLabel,
@@ -9,13 +10,20 @@ import {
 } from '@app/features/channels-view/primitives/my-bots';
 import { formatLocale, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
+import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import { Key } from '@solid-primitives/keyed';
 import { Button, pressHandlers } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, createSignal, Match, Show, Switch } from 'solid-js';
 import { type MyBot, matchBots } from '../../core/my-bots';
 
-function BotRow(props: { bot: MyBot; active: boolean; onOpen: () => void }) {
+function BotRow(props: {
+  bot: MyBot;
+  active: boolean;
+  onOpen: () => void;
+  /** Absent for an agent that has no profile. */
+  onOpenProfile?: () => void;
+}) {
   return (
     <ViewSidebar.Item
       as="div"
@@ -41,6 +49,19 @@ function BotRow(props: { bot: MyBot; active: boolean; onOpen: () => void }) {
           {props.bot.paused ? t('myBots.paused') : `@${props.bot.handle}`}
         </span>
       </span>
+      <Show when={props.onOpenProfile}>
+        {(openProfile) => (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="relative shrink-0"
+            aria-label={t('botProfile.open', { name: props.bot.name })}
+            onClick={() => openProfile()()}
+          >
+            <SlidersIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />
+          </Button>
+        )}
+      </Show>
     </ViewSidebar.Item>
   );
 }
@@ -72,6 +93,8 @@ function BotGroup(props: {
   busy?: boolean;
   isActive: (bot: MyBot) => boolean;
   onOpen: (bot: MyBot) => void;
+  /** Absent for agents that have no profile. */
+  onOpenProfile?: (bot: MyBot) => void;
   /** Shown in place of the rows: loading, being created, or failed. */
   status?: 'loading' | 'creating' | 'failed';
   onRetry?: () => void;
@@ -104,6 +127,10 @@ function BotGroup(props: {
                     bot={bot()}
                     active={props.isActive(bot())}
                     onOpen={() => props.onOpen(bot())}
+                    onOpenProfile={
+                      props.onOpenProfile &&
+                      (() => props.onOpenProfile?.(bot()))
+                    }
                   />
                 )}
               </Key>
@@ -131,7 +158,8 @@ function BotGroup(props: {
 
 /**
  * The viewer's own bots at the top of the Agents workspace, and below them
- * their private agents that run outside Rox. A row opens the chat with it.
+ * their private agents that run outside Rox. A row opens the chat with it, and
+ * a bot's button its profile.
  */
 export function MyBotsSection(props: {
   search: string;
@@ -141,6 +169,7 @@ export function MyBotsSection(props: {
 }) {
   const mine = useMyBots();
   const open = useOpenBotChat(mine.chatId, (id) => props.onOpenChannel(id));
+  const openProfile = useOpenBotProfile();
   const bots = createMemo(() => matchBots(mine.bots(), props.search));
   const external = createMemo(() =>
     matchBots(mine.externalAgents(), props.search)
@@ -167,6 +196,7 @@ export function MyBotsSection(props: {
           busy={status() === 'loading' || status() === 'creating'}
           isActive={isActive}
           onOpen={openBot}
+          onOpenProfile={(bot) => openProfile(bot.id)}
           onRetry={() => fireAndForget(mine.retry(), 'agents-view.my-bots')}
         />
       </Show>

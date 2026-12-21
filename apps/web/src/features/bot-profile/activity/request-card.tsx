@@ -1,0 +1,94 @@
+import { formatLocale, t } from '@app/lib/i18n';
+import { Button } from '@ui';
+import { For, Show } from 'solid-js';
+import { type ActionRequest, contentRows, timeLeft } from '../core/activity';
+
+function expiryText(expiresAt: string, now: number): string | undefined {
+  const left = timeLeft(expiresAt, now);
+  if (!left) return undefined;
+  const when = new Intl.RelativeTimeFormat(formatLocale()).format(
+    left.value,
+    left.unit
+  );
+  return t('botProfile.requestExpires', { when });
+}
+
+/** Something the bot asks to do, with all of its content, for the owner to
+ *  approve or reject while there is time. */
+export function RequestCard(props: {
+  request: ActionRequest;
+  /** The current time, which moves the expiry along. */
+  now: number;
+  answering: boolean;
+  onApprove(): void;
+  onDeny(): void;
+}) {
+  const expiry = () => expiryText(props.request.expiresAt, props.now);
+  const answerable = () => !!expiry() && !props.answering;
+  const title = () =>
+    props.request.actionType
+      ? t(`botProfile.action_${props.request.actionType}`)
+      : props.request.summary;
+
+  return (
+    <article
+      aria-label={title()}
+      class="grid min-w-0 gap-3 rounded-xl border border-edge bg-surface px-4 py-3"
+      data-action-request={props.request.id}
+    >
+      <div class="grid min-w-0 gap-1">
+        <h3 class="text-sm font-medium break-words text-ink">{title()}</h3>
+        <Show when={props.request.recipients.length > 0}>
+          <p class="text-sm break-words text-ink">
+            {t('botProfile.requestTo', {
+              recipients: props.request.recipients.join(', '),
+            })}
+          </p>
+        </Show>
+        <p class="text-sm text-ink-muted" role="status">
+          {expiry() ?? t('botProfile.requestExpired')}
+        </p>
+      </div>
+      <section
+        aria-label={t('botProfile.requestContent')}
+        // It scrolls, so the keyboard has to reach it.
+        tabIndex={0}
+        class="grid max-h-80 min-w-0 content-start gap-2 overflow-y-auto rounded-lg border border-edge-muted px-3 py-2 outline-none focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <span class="text-xs text-ink-muted">
+          {t('botProfile.requestContent')}
+        </span>
+        <dl class="grid min-w-0 gap-2">
+          <For each={contentRows(props.request.content)}>
+            {(row) => (
+              <div class="grid min-w-0 gap-0.5">
+                <dt class="text-xs break-words text-ink-muted">{row.field}</dt>
+                <dd class="text-sm break-words whitespace-pre-wrap text-ink">
+                  {row.text}
+                </dd>
+              </div>
+            )}
+          </For>
+        </dl>
+      </section>
+      <div class="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={!answerable()}
+          onClick={() => props.onApprove()}
+        >
+          {t('botProfile.approve')}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!answerable()}
+          onClick={() => props.onDeny()}
+        >
+          {t('botProfile.deny')}
+        </Button>
+      </div>
+    </article>
+  );
+}

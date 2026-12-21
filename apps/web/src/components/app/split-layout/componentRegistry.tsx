@@ -45,6 +45,10 @@ const KbRouteView = lazyNamed(
   () => import('@app/features/kb/route-views'),
   'KbRouteView'
 );
+const BotProfileRouteView = lazyNamed(
+  () => import('@app/features/bot-profile/route-views'),
+  'BotProfileRouteView'
+);
 const ExtensionsRouteView = lazyNamed(
   () => import('@app/features/extensions/route-views'),
   'ExtensionsRouteView'
@@ -338,6 +342,11 @@ registerComponent(
 registerComponent(
   'kb',
   (params) => <KbRouteView {...params} />,
+  () => composableLayout()
+);
+registerComponent(
+  'bot-profile',
+  () => <BotProfileRouteView />,
   () => composableLayout()
 );
 registerComponent(

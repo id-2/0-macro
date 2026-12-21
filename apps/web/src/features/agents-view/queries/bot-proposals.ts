@@ -79,18 +79,20 @@ async function answerProposal({
 
 /** Apply or reject a proposal, then read the bots it may have changed. */
 export function useAnswerBotProposal(
-  channelId: Accessor<string>,
+  channelId: Accessor<string | undefined>,
   onOutcome: (answered: ProposalAnswer, outcome: ProposalOutcome) => void
 ) {
   return useMutation(() => ({
     mutationFn: answerProposal,
     onSuccess: async (outcome: ProposalOutcome, answered: ProposalAnswer) => {
+      const chat = channelId();
       onOutcome(answered, outcome);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: BOT_PROPOSALS_KEY }),
-        queryClient.invalidateQueries({
-          queryKey: agentConversationsKey(channelId()),
-        }),
+        chat &&
+          queryClient.invalidateQueries({
+            queryKey: agentConversationsKey(chat),
+          }),
         invalidateAgents(),
       ]);
     },

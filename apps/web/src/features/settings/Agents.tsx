@@ -5,6 +5,7 @@ import {
   isMacroHarness,
 } from '@app/features/agents-view/core/agent-kind';
 import { AGENTS_TOUR } from '@app/features/agents-view/tour';
+import { useOpenBotProfile } from '@app/features/bot-profile/open-bot-profile';
 import { t } from '@app/lib/i18n';
 import { useSplitBackInterceptor } from '@components/app/split-layout/back-interceptor';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
@@ -219,6 +220,12 @@ export function Agents(props: {
   };
   const [editingAgent, setEditingAgent] = createSignal<AgentWithHarnessId>();
   const [deletingAgent, setDeletingAgent] = createSignal<AgentWithHarnessId>();
+  const openBotProfile = useOpenBotProfile();
+  // A personal bot is changed, paused and deleted in its own profile.
+  const editAgent = (agent: AgentWithHarnessId) => {
+    if (agent.personal) openBotProfile(agent.bot.id, 'settings');
+    else setEditingAgent(agent);
+  };
   const channelDirectory = useChannelDirectory();
   const currentUserId = useUserId();
   const agentsQuery = useAgentsQuery();
@@ -368,7 +375,7 @@ export function Agents(props: {
       );
       if (agent?.editable && agent.persistedAgent) {
         setCreating(false);
-        setEditingAgent(agent.persistedAgent);
+        editAgent(agent.persistedAgent);
       }
       consumeAgentSettingsRequest(request.id);
     })
@@ -484,11 +491,14 @@ export function Agents(props: {
                       messagePending={agentDm?.pending()}
                       onEdit={
                         agent.editable && agent.persistedAgent
-                          ? () => setEditingAgent(agent.persistedAgent)
+                          ? () =>
+                              agent.persistedAgent &&
+                              editAgent(agent.persistedAgent)
                           : undefined
                       }
                       onDelete={
                         agent.persistedAgent &&
+                        !agent.persistedAgent.personal &&
                         canDeleteAgent(agent.persistedAgent)
                           ? () => setDeletingAgent(agent.persistedAgent)
                           : undefined
@@ -921,11 +931,10 @@ function AgentEditorPage(props: {
   const [share, setShare] = createSignal<AgentShare>(
     props.agent?.bot.owner?.type === 'team' ? 'Team' : 'Private'
   );
-  // A private agent that runs in Rox is a personal bot, whose model Rox
-  // chooses. A saved one also stays in Rox.
+  // A private agent that runs in Rox becomes a personal bot, whose model Rox
+  // chooses.
   const isPersonalBot = () =>
     share() === 'Private' && isMacroHarness(harnessId());
-  const staysInRox = () => isPersonalBot() && props.agent?.personal === true;
   const connections = useConnectors();
   const [mcp, setMcp] = createSignal<AgentMcpServers>(
     props.agent?.mcp ?? { scope: 'owner_connections' }
@@ -1531,124 +1540,123 @@ function AgentEditorPage(props: {
                 />
               </AgentFormSection>
 
-              <Show when={!staysInRox()} fallback={unusedKeyNotice()}>
-                <AgentFormSection
-                  title={t('settingsAgents.whereItRuns')}
-                  description={t('settingsAgents.whereItRunsDescription')}
-                >
-                  {/* A fieldset is min-content wide by default; a long option would widen the phone form. */}
-                  <fieldset class="flex min-w-0 flex-col gap-2">
-                    <legend class="sr-only">
-                      {t('settingsAgents.whereItRuns')}
-                    </legend>
-                    <WhereItRunsOption
-                      value="in-memory"
-                      title={t('settingsAgents.inMacro').replace(
-                        /\bMacro\b/g,
-                        displayName
-                      )}
-                      description={t(
-                        'settingsAgents.inMacroDescription'
-                      ).replace(/\bMacro\b/g, displayName)}
-                      icon={<RoxMark />}
-                      checked={harnessId() === IN_MEMORY_HARNESS.id}
-                      onSelect={() => handleHarnessChange(IN_MEMORY_HARNESS.id)}
-                    >
-                      <Show when={!isPersonalBot()}>
-                        <div class="flex flex-col gap-3">
-                          {modelField()}
-                          {apiKeyField()}
-                        </div>
-                      </Show>
-                    </WhereItRunsOption>
-                    <WhereItRunsOption
-                      value="cursor"
-                      title={t('settingsAgents.inCursor')}
-                      description={
-                        cursorHarness()
-                          ? t('settingsAgents.inCursorDescription')
-                          : t('settingsAgents.inCursorConnectFirst')
-                      }
-                      icon={<CursorIcon />}
-                      checked={harnessId() === 'cursor'}
-                      disabled={!cursorHarness()}
-                      action={
-                        <Show when={!cursorHarness()}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            class="text-ink"
-                            aria-label={t('settingsAgents.connectCursor')}
-                            disabled={busy()}
-                            onClick={() => setSetup('cursor')}
-                          >
-                            {t('settingsAgents.connect')}
-                          </Button>
-                        </Show>
-                      }
-                      onSelect={() => handleHarnessChange('cursor')}
-                    >
-                      {modelField()}
-                    </WhereItRunsOption>
-                    <WhereItRunsOption
-                      value="harness"
-                      title={t('settingsAgents.onYourMachine')}
-                      description={t('settingsAgents.onYourMachineDescription')}
-                      icon={<TerminalIcon />}
-                      checked={roxdHarnesses().some(
-                        (harness) => harness.id === harnessId()
-                      )}
-                      disabled={roxdHarnesses().length === 0}
-                      action={
-                        <Show when={roxdHarnesses().length === 0}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            class="text-ink"
-                            aria-label={t('settingsAgents.setUpYourMachine')}
-                            disabled={busy()}
-                            onClick={() => setSetup('pairing')}
-                          >
-                            {t('settingsAgents.setUp')}
-                          </Button>
-                        </Show>
-                      }
-                      onSelect={() => {
-                        const first = roxdHarnesses()[0];
-                        if (first) handleHarnessChange(first.id);
-                      }}
-                    >
-                      <div class="grid grid-cols-1 gap-3 @min-[440px]:grid-cols-[repeat(2,minmax(0,280px))]">
-                        <div class="flex min-w-0 flex-col gap-1.5">
-                          <span class="text-xs font-medium text-ink-muted">
-                            {t('settingsAgents.machine')}
-                          </span>
-                          <SettingsSelect
-                            label={t('settingsAgents.machine')}
-                            options={roxdHarnesses()}
-                            value={harnessId()}
-                            onChange={handleHarnessChange}
-                          />
-                        </div>
-                        {modelPicker()}
+              <AgentFormSection
+                title={t('settingsAgents.whereItRuns')}
+                description={t('settingsAgents.whereItRunsDescription')}
+              >
+                {/* A fieldset is min-content wide by default; a long option would widen the phone form. */}
+                <fieldset class="flex min-w-0 flex-col gap-2">
+                  <legend class="sr-only">
+                    {t('settingsAgents.whereItRuns')}
+                  </legend>
+                  <WhereItRunsOption
+                    value="in-memory"
+                    title={t('settingsAgents.inMacro').replace(
+                      /\bMacro\b/g,
+                      displayName
+                    )}
+                    description={t('settingsAgents.inMacroDescription').replace(
+                      /\bMacro\b/g,
+                      displayName
+                    )}
+                    icon={<RoxMark />}
+                    checked={harnessId() === IN_MEMORY_HARNESS.id}
+                    onSelect={() => handleHarnessChange(IN_MEMORY_HARNESS.id)}
+                  >
+                    <Show when={!isPersonalBot()}>
+                      <div class="flex flex-col gap-3">
+                        {modelField()}
+                        {apiKeyField()}
                       </div>
-                    </WhereItRunsOption>
-                    <ComputerWhereItRuns
-                      computers={computerHarnesses()}
-                      harnessId={harnessId()}
-                      checked={computerHarnesses().some(
-                        (harness) => harness.id === harnessId()
-                      )}
-                      busy={busy()}
-                      modelPicker={modelPicker()}
-                      onSelect={handleHarnessChange}
-                    />
-                  </fieldset>
-                  {unusedKeyNotice()}
-                </AgentFormSection>
-              </Show>
+                    </Show>
+                  </WhereItRunsOption>
+                  <WhereItRunsOption
+                    value="cursor"
+                    title={t('settingsAgents.inCursor')}
+                    description={
+                      cursorHarness()
+                        ? t('settingsAgents.inCursorDescription')
+                        : t('settingsAgents.inCursorConnectFirst')
+                    }
+                    icon={<CursorIcon />}
+                    checked={harnessId() === 'cursor'}
+                    disabled={!cursorHarness()}
+                    action={
+                      <Show when={!cursorHarness()}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          class="text-ink"
+                          aria-label={t('settingsAgents.connectCursor')}
+                          disabled={busy()}
+                          onClick={() => setSetup('cursor')}
+                        >
+                          {t('settingsAgents.connect')}
+                        </Button>
+                      </Show>
+                    }
+                    onSelect={() => handleHarnessChange('cursor')}
+                  >
+                    {modelField()}
+                  </WhereItRunsOption>
+                  <WhereItRunsOption
+                    value="harness"
+                    title={t('settingsAgents.onYourMachine')}
+                    description={t('settingsAgents.onYourMachineDescription')}
+                    icon={<TerminalIcon />}
+                    checked={roxdHarnesses().some(
+                      (harness) => harness.id === harnessId()
+                    )}
+                    disabled={roxdHarnesses().length === 0}
+                    action={
+                      <Show when={roxdHarnesses().length === 0}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          class="text-ink"
+                          aria-label={t('settingsAgents.setUpYourMachine')}
+                          disabled={busy()}
+                          onClick={() => setSetup('pairing')}
+                        >
+                          {t('settingsAgents.setUp')}
+                        </Button>
+                      </Show>
+                    }
+                    onSelect={() => {
+                      const first = roxdHarnesses()[0];
+                      if (first) handleHarnessChange(first.id);
+                    }}
+                  >
+                    <div class="grid grid-cols-1 gap-3 @min-[440px]:grid-cols-[repeat(2,minmax(0,280px))]">
+                      <div class="flex min-w-0 flex-col gap-1.5">
+                        <span class="text-xs font-medium text-ink-muted">
+                          {t('settingsAgents.machine')}
+                        </span>
+                        <SettingsSelect
+                          label={t('settingsAgents.machine')}
+                          options={roxdHarnesses()}
+                          value={harnessId()}
+                          onChange={handleHarnessChange}
+                        />
+                      </div>
+                      {modelPicker()}
+                    </div>
+                  </WhereItRunsOption>
+                  <ComputerWhereItRuns
+                    computers={computerHarnesses()}
+                    harnessId={harnessId()}
+                    checked={computerHarnesses().some(
+                      (harness) => harness.id === harnessId()
+                    )}
+                    busy={busy()}
+                    modelPicker={modelPicker()}
+                    onSelect={handleHarnessChange}
+                  />
+                </fieldset>
+                {unusedKeyNotice()}
+              </AgentFormSection>
 
               <AgentFormSection
                 title={t('settingsAgents.whoCanUseIt')}

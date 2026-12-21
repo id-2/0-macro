@@ -1,0 +1,155 @@
+import type { ActionType } from './permissions';
+
+/** Something the bot asked its owner to approve. */
+export type ActionRequest = {
+  id: string;
+  sessionId: string;
+  /** Absent for an action of no known type. */
+  actionType?: ActionType | null;
+  /** One line saying what it does. */
+  summary: string;
+  recipients: string[];
+  /** Exactly what would be done. */
+  content: Record<string, unknown>;
+  status: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+/** What the bot did outside its owner's workspace. */
+export type ExternalAction = {
+  id: string;
+  sessionId: string;
+  summary: string;
+  outcome: 'executed' | 'draft';
+  /** The standing permission that allowed it. */
+  grantId?: string | null;
+  /** The owner's approval that allowed it. */
+  requestId?: string | null;
+  createdAt: string;
+};
+
+export type WorkState = 'waiting' | 'running' | 'finished' | 'failed';
+
+/** One conversation or automation run of the bot. */
+export type WorkSession = {
+  id: string;
+  title: string;
+  state: WorkState;
+  /** Whether an automation started it. */
+  scheduled: boolean;
+  updatedAt: string;
+};
+
+export type WorkItem = WorkSession & { actions: ExternalAction[] };
+
+/** One step of a piece of work, in the words of its session. */
+export type WorkStep = {
+  id: string;
+  label: string;
+  status: 'running' | 'completed' | 'failed' | 'interrupted';
+};
+
+export type Work = {
+  waiting: WorkItem[];
+  running: WorkItem[];
+  finished: WorkItem[];
+};
+
+/**
+ * The bot's work: what waits for the owner, what it is doing and what it
+ * finished, newest first. A session whose request is shown for an answer
+ * isn't listed as waiting too. An action from a session that isn't listed
+ * stands for it, so nothing the bot sent goes missing.
+ */
+export function groupWork(input: {
+  sessions: readonly WorkSession[];
+  requests: readonly ActionRequest[];
+  actions: readonly ExternalAction[];
+}): Work {
+  const actionsBySession = new Map<string, ExternalAction[]>();
+  for (const action of input.actions) {
+    const known = actionsBySession.get(action.sessionId);
+    if (known) known.push(action);
+    else actionsBySession.set(action.sessionId, [action]);
+  }
+
+  const listed = new Set(input.sessions.map((session) => session.id));
+  const items: WorkItem[] = input.sessions.map((session) => ({
+    ...session,
+    actions: actionsBySession.get(session.id) ?? [],
+  }));
+  for (const [id, actions] of actionsBySession) {
+    const latest = actions[0];
+    if (listed.has(id) || !latest) continue;
+    items.push({
+      id,
+      title: latest.summary,
+      state: 'finished',
+      scheduled: false,
+      updatedAt: latest.createdAt,
+      actions,
+    });
+  }
+  items.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+
+  const asking = new Set(input.requests.map((request) => request.sessionId));
+  return {
+    waiting: items.filter(
+      (item) => item.state === 'waiting' && !asking.has(item.id)
+    ),
+    running: items.filter((item) => item.state === 'running'),
+    finished: items.filter(
+      (item) => item.state === 'finished' || item.state === 'failed'
+    ),
+  };
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/** How long a request can still be answered; nothing once it ran out. */
+export function timeLeft(
+  expiresAt: string,
+  now: number
+): { value: number; unit: 'hour' | 'minute' } | undefined {
+  const left = Date.parse(expiresAt) - now;
+  if (!(left > 0)) return undefined;
+  if (left >= HOUR_MS)
+    return { value: Math.floor(left / HOUR_MS), unit: 'hour' };
+  return { value: Math.max(1, Math.floor(left / MINUTE_MS)), unit: 'minute' };
+}
+
+export type ContentRow = { field: string; text: string };
+
+/**
+ * All of an action's content, one row per field, so the owner approves what
+ * they read. Nested objects become dotted fields; a list of plain values
+ * takes a line per value, and any other list stays JSON.
+ */
+export function contentRows(
+  content: Record<string, unknown>,
+  prefix = ''
+): ContentRow[] {
+  return Object.entries(content).flatMap(([key, value]) => {
+    const field = `${prefix}${key}`;
+    if (isRecord(value) && Object.keys(value).length > 0)
+      return contentRows(value, `${field}.`);
+    return [{ field, text: valueText(value) }];
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function valueText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((item) => typeof item !== 'object')
+  )
+    return value.map(String).join('\n');
+  return JSON.stringify(value, null, 2) ?? '';
+}

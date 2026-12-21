@@ -5,6 +5,7 @@ import {
 } from '@app/features/agent-conversations/agent-conversation-message';
 import { AgentConversationsProvider } from '@app/features/agent-conversations/agent-conversations-provider';
 import { AgentDmComposer } from '@app/features/agent-dms/agent-dm-composer';
+import { BotProposals } from '@app/features/agents-view/views/bot-proposals';
 import {
   ChannelNotificationList,
   createChannelNotificationGutter,
@@ -66,11 +67,6 @@ import {
   extractUserMentions,
   trimEdgeUserMentions,
 } from '@core/util/taskExtraction';
-import {
-  buildMentionMarkdownString,
-  markdownToPlainText,
-} from '@rox-one/lexical-core';
-import { Telemetry } from '@rox-one/observability';
 import { MessageNotificationIndexContext } from '@notifications/components/MarkMessageNotifications';
 import { recordChannelViewWhenIdle } from '@queries/channel/activity';
 import { queryClient } from '@queries/client';
@@ -95,6 +91,11 @@ import {
 } from '@queries/messages/timeline';
 import { timelineEntryKey } from '@queries/messages/timeline-entries';
 import { usePostTypingUpdateMutation } from '@queries/messages/typing';
+import {
+  buildMentionMarkdownString,
+  markdownToPlainText,
+} from '@rox-one/lexical-core';
+import { Telemetry } from '@rox-one/observability';
 import { ChannelTypeEnum } from '@service-storage/client';
 import { Skeleton } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
@@ -1406,6 +1407,11 @@ export function Channel(props: ChannelProps) {
                               }
                             />
                           </Suspense>
+                          <Show when={channel()?.agentDm}>
+                            <Suspense fallback={null}>
+                              <BotProposals channelId={props.channelId} />
+                            </Suspense>
+                          </Show>
                         </Show>
                         <ChannelInputContainer
                           class={

@@ -1,0 +1,541 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+import { BotProposalCard } from '@app/features/agents-view/components/bot-proposal-card';
+import type { BotProposal } from '@app/features/agents-view/core/bot-proposal';
+import {
+  chooseSelectOption,
+  selectOptions,
+} from '@app/features/settings/tests/select-helpers';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@solidjs/testing-library';
+import { createSignal, Show } from 'solid-js';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import type { ActionRequest } from './core/activity';
+import { BOT, createFakeService, renderProfile } from './tests/render-profile';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+  // A closing dialog restores the scroll position, which jsdom can't do.
+  vi.stubGlobal('scrollTo', () => undefined);
+});
+afterEach(cleanup);
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+  vi.unstubAllGlobals();
+});
+
+const HOUR_MS = 3_600_000;
+
+function request(id: string, expiresInMs: number): ActionRequest {
+  return {
+    id,
+    sessionId: `session-${id}`,
+    actionType: 'send_email',
+    summary: 'Send email to ann@example.com',
+    recipients: ['ann@example.com'],
+    content: { subject: 'Invoice', body: 'Please pay by Friday.' },
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  };
+}
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+
+describe('settings', () => {
+  it('saves instructions that a reload still shows', async () => {
+    const service = createFakeService();
+    const first = renderProfile(service, 'settings');
+    const form = screen.getByRole('form', { name: 'Instructions' });
+    const save = within(form).getByRole<HTMLButtonElement>('button', {
+      name: 'Save',
+    });
+    expect(save.disabled).toBe(true);
+
+    fireEvent.input(screen.getByLabelText('Instructions text'), {
+      target: { value: 'Sort my mail and answer nobody.' },
+    });
+    fireEvent.click(save);
+    await waitFor(() => expect(save.disabled).toBe(true));
+
+    first.unmount();
+    renderProfile(service, 'settings');
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>('Instructions text').value
+    ).toBe('Sort my mail and answer nobody.');
+  });
+
+  it('keeps what was typed when saving fails', async () => {
+    const service = createFakeService();
+    renderProfile(service, 'settings');
+    fireEvent.input(screen.getByLabelText('Instructions text'), {
+      target: { value: 'New text' },
+    });
+    service.refuseNext(500);
+    const form = screen.getByRole('form', { name: 'Instructions' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(await within(form).findByRole('alert')).toBeTruthy();
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>('Instructions text').value
+    ).toBe('New text');
+    expect(service.stored().bot?.instructions).toBe('Sort my mail.');
+  });
+
+  it('saves the name and a handle the server accepts', async () => {
+    const service = createFakeService();
+    renderProfile(service, 'settings');
+    const form = screen.getByRole('form', { name: 'Name and picture' });
+    fireEvent.input(within(form).getByLabelText('Name'), {
+      target: { value: 'Почта' },
+    });
+    fireEvent.input(within(form).getByLabelText('Handle'), {
+      target: { value: '@My Mail' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(service.stored().bot).toMatchObject({
+        name: 'Почта',
+        handle: 'my-mail',
+      })
+    );
+  });
+
+  it('keeps a mode chosen for a type of action after a reload', async () => {
+    const service = createFakeService({
+      modes: [
+        { actionType: 'read', mode: 'do_it' },
+        { actionType: 'send_email', mode: 'ask_first' },
+      ],
+    });
+    const first = renderProfile(service, 'settings');
+    const mode = () => button(/^Mode: Send email/);
+    expect(selectOptions(mode()).getAllByRole('option')).toHaveLength(4);
+    chooseSelectOption(mode(), 'Leave it to me');
+    await waitFor(() =>
+      expect(service.stored().modes).toEqual([
+        { actionType: 'read', mode: 'do_it' },
+        { actionType: 'send_email', mode: 'hand_over' },
+      ])
+    );
+
+    first.unmount();
+    renderProfile(service, 'settings');
+    expect(mode().textContent).toContain('Leave it to me');
+  });
+
+  it('goes back to the saved mode when the change is refused', async () => {
+    const service = createFakeService({
+      modes: [{ actionType: 'send_email', mode: 'ask_first' }],
+    });
+    renderProfile(service, 'settings');
+    service.refuseNext(403);
+    const mode = button(/^Mode: Send email/);
+    chooseSelectOption(mode, 'Do it');
+
+    await waitFor(() => expect(mode.textContent).toContain('Ask me first'));
+  });
+
+  it('lists what is always handed over without a way to change it', () => {
+    renderProfile(createFakeService(), 'settings');
+    const heading = screen.getByRole('heading', { name: 'Always left to you' });
+    const section = heading.closest('section');
+    if (!section) throw new Error('No section around the heading');
+
+    expect(within(section).getByText('Paying')).toBeTruthy();
+    expect(within(section).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('switches one skill off for the bot', async () => {
+    const service = createFakeService({
+      skills: [
+        { id: 'a', name: 'Invoices', builtIn: false, enabled: true },
+        { id: 'b', name: 'Travel', builtIn: false, enabled: true },
+      ],
+    });
+    renderProfile(service, 'settings');
+    fireEvent.click(screen.getByRole('switch', { name: 'Invoices' }));
+
+    await waitFor(() =>
+      expect(service.stored().skills.map((skill) => skill.enabled)).toEqual([
+        false,
+        true,
+      ])
+    );
+  });
+
+  it('takes back one standing permission', async () => {
+    const service = createFakeService({
+      grants: [
+        {
+          id: 'g1',
+          actionType: 'send_email',
+          recipients: [],
+          grantedAt: '2026-12-20T10:00:00Z',
+        },
+        {
+          id: 'g2',
+          actionType: 'send_message',
+          recipients: ['#sales'],
+          automation: { name: 'Digest' },
+          grantedAt: '2026-12-20T10:00:00Z',
+        },
+      ],
+    });
+    renderProfile(service, 'settings');
+    fireEvent.click(button('Revoke: Send email'));
+
+    await waitFor(() =>
+      expect(service.stored().grants.map((grant) => grant.id)).toEqual(['g2'])
+    );
+  });
+
+  it('offers no choice of model', () => {
+    renderProfile(createFakeService(), 'settings');
+    expect(screen.queryByLabelText(/model/i)).toBeNull();
+    expect(screen.queryByText(/model/i)).toBeNull();
+  });
+});
+
+describe('pausing and deleting', () => {
+  it('shows the pause on every tab until the bot is resumed', async () => {
+    const service = createFakeService();
+    renderProfile(service, 'settings');
+    fireEvent.click(button('Pause'));
+    await screen.findByText('Mail helper is paused');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Memory' }));
+    const notice = screen
+      .getByText('Mail helper is paused')
+      .closest<HTMLElement>('[role="status"]');
+    if (!notice) throw new Error('No pause notice');
+    fireEvent.click(within(notice).getByRole('button', { name: 'Resume' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Mail helper is paused')).toBeNull()
+    );
+    expect(service.stored().bot?.pausedAt).toBeUndefined();
+  });
+
+  it('counts what is deleted with the bot before deleting it', async () => {
+    const service = createFakeService({
+      automations: 3,
+      memory: {
+        shared: { revision: 1, entries: [{ line: 1, content: 'Shared' }] },
+        own: [
+          { id: 'm1', content: 'One', updatedAt: '2026-12-20T10:00:00Z' },
+          { id: 'm2', content: 'Two', updatedAt: '2026-12-20T10:00:00Z' },
+        ],
+      },
+    });
+    const { deleted } = renderProfile(service, 'settings');
+    fireEvent.click(button('Delete'));
+    const dialog = await screen.findByRole('dialog');
+    const counts = within(dialog)
+      .getAllByRole('listitem')
+      .map((item) => Number.parseInt(item.textContent ?? '', 10));
+    expect(counts).toEqual([3, 0, 2]);
+    expect(service.stored().bot).toBeDefined();
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete the bot' })
+    );
+    await waitFor(() => expect(deleted).toEqual(['Mail helper']));
+  });
+
+  it('stays to finish a deletion that left something behind', async () => {
+    const service = createFakeService();
+    const { deleted } = renderProfile(service, 'settings');
+    service.leaveNextDeletionUnfinished();
+    fireEvent.click(button('Delete'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete the bot' })
+    );
+
+    const finish = await screen.findByRole('button', {
+      name: 'Finish deleting',
+    });
+    expect(service.stored().bot).toBeUndefined();
+    expect(deleted).toEqual([]);
+
+    fireEvent.click(finish);
+    await waitFor(() => expect(deleted).toEqual(['Mail helper']));
+  });
+
+  it('says so when the bot is not one of the viewer’s', () => {
+    renderProfile(createFakeService({ bot: undefined }));
+    expect(screen.getByText('This bot is not here')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+});
+
+describe('activity', () => {
+  it('puts what waits first, with all of its content, and sends the answer', async () => {
+    const service = createFakeService({
+      requests: [request('r1', 5 * HOUR_MS + 60_000)],
+      sessions: [
+        {
+          id: 'done',
+          title: 'Weekly digest',
+          state: 'finished',
+          scheduled: true,
+          updatedAt: '2026-12-21T09:00:00Z',
+        },
+        {
+          id: 'now',
+          title: 'Sorting mail',
+          state: 'running',
+          scheduled: false,
+          updatedAt: '2026-12-21T08:00:00Z',
+        },
+      ],
+    });
+    renderProfile(service);
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    ).toEqual(['Waiting for you', 'In progress', 'Finished']);
+
+    const card = screen.getByRole('article');
+    expect(within(card).getByText('Please pay by Friday.')).toBeTruthy();
+    expect(within(card).getByText('Invoice')).toBeTruthy();
+    expect(within(card).getByRole('status').textContent).toContain('5 hours');
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.queryByRole('article')).toBeNull());
+    expect(service.answers).toEqual([['r1', 'approve']]);
+  });
+
+  it('does not let a request be answered after it ran out', () => {
+    const service = createFakeService({ requests: [request('r1', -1)] });
+    renderProfile(service);
+    const card = screen.getByRole('article');
+    for (const name of ['Approve', 'Reject'])
+      expect(
+        within(card).getByRole<HTMLButtonElement>('button', { name }).disabled
+      ).toBe(true);
+  });
+
+  it('opens a piece of work to its steps', () => {
+    const service = createFakeService({
+      sessions: [
+        {
+          id: 'done',
+          title: 'Weekly digest',
+          state: 'finished',
+          scheduled: false,
+          updatedAt: '2026-12-21T09:00:00Z',
+        },
+      ],
+      steps: {
+        done: [
+          { id: '1', label: 'Searched mail', status: 'completed' },
+          { id: '2', label: 'Sent a message', status: 'failed' },
+        ],
+      },
+    });
+    const { openedSessions } = renderProfile(service);
+    const row = button(/Weekly digest/);
+    expect(screen.queryByText('Searched mail')).toBeNull();
+
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    const steps = screen.getByRole('region', { name: 'Steps' });
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(2);
+
+    fireEvent.click(button('Open conversation'));
+    expect(openedSessions).toEqual(['done']);
+  });
+
+  it('offers another try when the work could not be read', async () => {
+    const service = createFakeService();
+    service.setDown(true);
+    renderProfile(service);
+    expect(screen.queryByText('Nothing yet')).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
+    expect(await screen.findByText('Nothing yet')).toBeTruthy();
+  });
+});
+
+describe('memory', () => {
+  const memory = {
+    shared: {
+      revision: 4,
+      entries: [
+        { line: 1, content: 'Lives in Tbilisi' },
+        { line: 2, content: 'Prefers short answers' },
+      ],
+    },
+    own: [
+      {
+        id: 'm1',
+        content: 'Invoices come on Mondays',
+        updatedAt: '2026-12-20T10:00:00Z',
+        sourceSessionId: 'session-7',
+      },
+      {
+        id: 'm2',
+        content: 'Ann is the accountant',
+        updatedAt: '2026-12-20T10:00:00Z',
+      },
+    ],
+  };
+
+  it('shows both memories, each entry with where it came from', () => {
+    const { openedSessions } = renderProfile(
+      createFakeService({ memory }),
+      'memory'
+    );
+    const entry = (text: string) => {
+      const row = screen.getByText(text).closest('li');
+      if (!row) throw new Error(`No entry for ${text}`);
+      return within(row);
+    };
+    expect(entry('Lives in Tbilisi').getByText('Shared memory')).toBeTruthy();
+    expect(
+      entry('Ann is the accountant').getByText('Saved by the bot')
+    ).toBeTruthy();
+
+    fireEvent.click(
+      entry('Invoices come on Mondays').getByRole('button', {
+        name: 'From a conversation',
+      })
+    );
+    expect(openedSessions).toEqual(['session-7']);
+  });
+
+  it('edits one entry of the bot and leaves the rest', async () => {
+    const service = createFakeService({ memory });
+    renderProfile(service, 'memory');
+    fireEvent.click(button('Edit: Invoices come on Mondays'));
+    fireEvent.input(screen.getByLabelText('Memory text'), {
+      target: { value: 'Invoices come\non Fridays' },
+    });
+    fireEvent.click(button('Save'));
+
+    expect(await screen.findByText('Invoices come on Fridays')).toBeTruthy();
+    expect(service.stored().memory.shared).toEqual(memory.shared);
+    expect(service.stored().memory.own[1]).toEqual(memory.own[1]);
+  });
+
+  it('deletes one shared line', async () => {
+    const service = createFakeService({ memory });
+    renderProfile(service, 'memory');
+    fireEvent.click(button('Delete: Lives in Tbilisi'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() =>
+      expect(service.stored().memory.shared.entries).toEqual([
+        { line: 1, content: 'Prefers short answers' },
+      ])
+    );
+    expect(service.stored().memory.own).toEqual(memory.own);
+  });
+
+  it('never writes over a shared line that changed while it was edited', async () => {
+    const service = createFakeService({ memory });
+    renderProfile(service, 'memory');
+    fireEvent.click(button('Edit: Prefers short answers'));
+    fireEvent.input(screen.getByLabelText('Memory text'), {
+      target: { value: 'Prefers long answers' },
+    });
+    const changed = {
+      revision: 5,
+      entries: [
+        { line: 1, content: 'Lives in Tbilisi' },
+        { line: 2, content: 'Allergic to nuts' },
+      ],
+    };
+    service.update({ memory: { ...memory, shared: changed } });
+    fireEvent.click(button('Save'));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(service.stored().memory.shared).toEqual(changed);
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>('Memory text').value
+    ).toBe('Prefers long answers');
+  });
+});
+
+describe('connections', () => {
+  it('does not limit the bot to no apps at all', async () => {
+    const service = createFakeService();
+    renderProfile(service, 'connections');
+    const form = screen.getByRole('form', { name: 'Apps' });
+    fireEvent.click(
+      within(form).getByRole('radio', { name: 'Only the apps I choose' })
+    );
+    const save = within(form).getByRole<HTMLButtonElement>('button', {
+      name: 'Save',
+    });
+    expect(save.disabled).toBe(true);
+
+    fireEvent.click(button('Pick Linear'));
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(service.stored().bot?.apps).toEqual({
+        scope: 'selected',
+        servers: [{ app_slug: 'linear', server_name: 'Linear' }],
+      })
+    );
+  });
+});
+
+describe('a proposed change', () => {
+  it('shows the old text beside the new one and applies the new one', () => {
+    const proposal: BotProposal = {
+      id: 'p1',
+      bot_id: BOT.id,
+      change: { kind: 'edit_bot', instructions: 'Sort mail and tasks.' },
+      previous: { instructions: BOT.instructions },
+    };
+    const [instructions, setInstructions] = createSignal(BOT.instructions);
+    const [waiting, setWaiting] = createSignal(true);
+    render(() => (
+      <>
+        <output>{instructions()}</output>
+        <Show when={waiting()}>
+          <BotProposalCard
+            proposal={proposal}
+            answering={false}
+            onApply={() => {
+              if (proposal.change.kind !== 'edit_bot') return;
+              setInstructions(proposal.change.instructions ?? '');
+              setWaiting(false);
+            }}
+            onReject={() => setWaiting(false)}
+          />
+        </Show>
+      </>
+    ));
+    const card = within(
+      screen.getByRole('region', { name: 'Change this bot' })
+    );
+    expect(card.getByText('Sort my mail.')).toBeTruthy();
+    expect(card.getByText('Sort mail and tasks.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Sort my mail.');
+
+    fireEvent.click(card.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('status').textContent).toBe('Sort mail and tasks.');
+  });
+});

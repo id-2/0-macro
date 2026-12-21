@@ -301,6 +301,12 @@ vi.mock('@app/features/agent-dms/open-agent-dm', () => ({
   useOpenAgentDm: () => ({ open: vi.fn(), pending: () => false }),
 }));
 
+const openedProfiles = vi.hoisted((): (string | undefined)[][] => []);
+vi.mock('@app/features/bot-profile/open-bot-profile', () => ({
+  useOpenBotProfile: () => (botId: string, tab?: string) =>
+    openedProfiles.push([botId, tab]),
+}));
+
 const connectorMocks = vi.hoisted(() => ({
   connected: [] as string[],
   connect: vi.fn(),
@@ -1362,7 +1368,8 @@ describe('Agents', () => {
     ).toBeTruthy();
   });
 
-  it('edits a personal bot without a model or runtime choice', async () => {
+  it('edits and deletes a personal bot in its profile, not in the agent form', () => {
+    openedProfiles.length = 0;
     agentMocks.query.data = [
       {
         bot: {
@@ -1386,28 +1393,19 @@ describe('Agents', () => {
     ];
 
     render(() => <Agents {...agentsPageProps} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Assistant' }));
-    const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
-    expect(within(dialog).queryByLabelText('Default model')).toBeNull();
     expect(
-      within(dialog).queryByRole('radio', { name: 'In Cursor' })
+      screen.queryByRole('button', { name: 'Delete Assistant' })
     ).toBeNull();
 
-    fireEvent.input(within(dialog).getByLabelText('Name'), {
-      target: { value: 'Помощник' },
-    });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Save changes' })
-    );
-    await waitFor(() =>
-      expect(agentMocks.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: 'Помощник',
-          handle: 'assistant',
-          harness: 'in-memory',
-        })
-      )
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Assistant' }));
+    expect(openedProfiles).toEqual([['agent-1', 'settings']]);
+    expect(
+      screen.queryByRole('region', { name: /^(New|Edit) agent$/ })
+    ).toBeNull();
+
+    // An agent's user card asks for its editor the same way.
+    requestAgentDetail('agent-1');
+    expect(openedProfiles).toHaveLength(2);
   });
 
   it('persists creation through the agents API', async () => {

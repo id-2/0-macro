@@ -15,6 +15,7 @@ import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
 import bookingPage from './en/booking-page';
+import botProfile from './en/bot-profile';
 import botProposals from './en/bot-proposals';
 import calendar from './en/calendar';
 import calendarPrompt from './en/calendar-prompt';
@@ -166,6 +167,7 @@ export default {
   aiUsage,
   appearance,
   bookingPage,
+  botProfile,
   botProposals,
   calendar,
   calendarPrompt,
