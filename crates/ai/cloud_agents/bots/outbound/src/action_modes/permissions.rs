@@ -14,7 +14,7 @@ use bots_core::action_modes::{
 use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::{
-    dry_run::{DraftedAction, RoutinePermissions},
+    dry_run::{DraftDetails, DraftedAction, RoutinePermissions},
     waiting_runs::{AskedAction, OwnerAnswer, OwnerAnswers},
 };
 use uuid::Uuid;
@@ -64,6 +64,14 @@ impl<Repo: ActionModesRepo> RoutinePermissions for RoutineActionModes<Repo> {
                     .action_type
                     .map(|action_type| action_type.as_str().to_owned()),
                 summary: draft.summary,
+                details: DraftDetails {
+                    special: draft
+                        .details
+                        .special
+                        .map(|special| special.as_str().to_owned()),
+                    tool: draft.details.tool,
+                    subject: draft.details.subject,
+                },
                 recipients: draft.recipients,
                 content: draft.content,
             })
