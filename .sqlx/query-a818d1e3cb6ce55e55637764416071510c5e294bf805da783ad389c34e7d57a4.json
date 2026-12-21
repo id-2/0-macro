@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT user_profile_id, rox_user_id\n        FROM account_user_links\n        WHERE account_id = $1\n        ORDER BY is_primary DESC, created_at ASC\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_profile_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "rox_user_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "a818d1e3cb6ce55e55637764416071510c5e294bf805da783ad389c34e7d57a4"
+}

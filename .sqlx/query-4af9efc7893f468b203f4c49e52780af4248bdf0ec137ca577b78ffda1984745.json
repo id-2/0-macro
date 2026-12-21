@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO email_threads (\n            id, provider_id, link_id, inbox_visible, is_read,\n            latest_inbound_message_ts, latest_non_spam_message_ts, has_received_mail\n        )\n        VALUES ($1, $2, $3, true, false, $4, $4, true)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4af9efc7893f468b203f4c49e52780af4248bdf0ec137ca577b78ffda1984745"
+}

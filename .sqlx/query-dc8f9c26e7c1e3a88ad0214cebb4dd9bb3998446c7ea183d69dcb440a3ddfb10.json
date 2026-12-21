@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, install_id, profile_id, package_id, expires_at, revert_enabled, revert_parts,\n                  armed_generation, operation_id, armed_by, actor_kind, consent_required, created_at, closed_at\n           FROM extension_temporary_enables\n           WHERE closed_at IS NULL AND expires_at <= $1\n           ORDER BY expires_at\n           LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "install_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "profile_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "revert_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "revert_parts",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 7,
+        "name": "armed_generation",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "operation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "armed_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "actor_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "consent_required",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "closed_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "dc8f9c26e7c1e3a88ad0214cebb4dd9bb3998446c7ea183d69dcb440a3ddfb10"
+}

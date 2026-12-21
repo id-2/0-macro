@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_temporary_enables (\n               id, install_id, profile_id, package_id, expires_at, revert_enabled, revert_parts,\n               armed_generation, operation_id, armed_by, actor_kind, consent_required, created_at)\n           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Bool",
+        "TextArray",
+        "Int8",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bfd9c8535d7768eb2922d14f53e28f6344cc8d310c294ce47da5b697543ccd07"
+}
