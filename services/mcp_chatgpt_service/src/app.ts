@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
@@ -36,7 +37,7 @@ import {
   purgeTarget,
   type Receipt,
 } from './approval';
-import { type Bindings, type Config, parseConfig } from './config';
+import { type Bindings, type Config, type Profile, parseConfig } from './config';
 import {
   keyBytes,
   PersonTokenError,
@@ -124,6 +125,21 @@ export function handlerFor(env: Bindings) {
 }
 
 const MAX_VIEWERS = 1000;
+
+/**
+ * A short digest naming which profiles decided a call, so a shadow
+ * measurement covers one revision. Approval keys are left out; bearer
+ * hashes are digests already.
+ */
+function profilesRevision(profiles: ReadonlyMap<string, Profile>) {
+  const shape = [...profiles.values()].map((profile) => [
+    profile.bearerHash,
+    profile.operations,
+    profile.effects ?? null,
+    profile.approval?.channel ?? null,
+  ]);
+  return createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 12);
+}
 
 async function bearerKey(token: string) {
   const digest = await crypto.subtle.digest(
@@ -233,6 +249,7 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
 
   const mode = config.EFFECT_POLICY_MODE;
   const profiles = mode === 'off' ? undefined : config.EFFECT_POLICY_PROFILES;
+  const revision = profiles ? profilesRevision(profiles) : 'none';
   const viewers = new Map<string, Promise<string>>();
   const bridgeUrl = `${config.AUTHORIZATION_SERVER_URL.replace(/\/+$/, '')}/chatgpt-mcp`;
 
@@ -268,6 +285,9 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
     span.setAttr('mcp.policy.version', '2');
     span.setAttr('mcp.policy.decision', decision);
     span.setAttr('mcp.policy.reason', reason);
+    // Without profiles shadow cannot predict profile denials; a measurement
+    // for enforce needs the profiles enforce will use.
+    span.setAttr('mcp.policy.profiles', revision);
     if (effects.length) span.setAttr('mcp.policy.effects', effects.join(','));
   }
 
@@ -490,14 +510,23 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
       if (Object.hasOwn(SETUP_TOOLS, request.params.name))
         return withToolSpan(async (span) => {
           span.setAttr('mcp.tool', request.params.name);
-          if (mode === 'enforce' && !profiles?.get(await bearerKey(token))?.operations.includes(request.params.name))
-            return refuse(span, 'profile');
+          const listed = profiles?.get(await bearerKey(token))?.operations.includes(request.params.name);
+          if (mode === 'enforce' && !listed) return refuse(span, 'profile');
+          // Shadow predicts what enforce does: setup tools run when listed.
           if (mode === 'shadow')
-            record(span, { decision: 'deny', reason: 'unmapped', effects: [] });
+            record(span, {
+              decision: listed ? 'allow' : 'deny',
+              reason: profiles ? 'profile' : 'unmapped',
+              effects: [],
+            });
           const result = await bridge(token, 'tools/call', request.params);
-          if (!result || typeof result !== 'object')
+          if (!result || typeof result !== 'object') {
+            span.setAttr('mcp.outcome', 'forbidden');
             return errorResult(new OperationError('forbidden', 'Sign in to Rox again.'));
-          return (await personTokens(token).conceal(result)) as OperationResult;
+          }
+          const concealed = (await personTokens(token).conceal(result)) as OperationResult;
+          span.setAttr('mcp.outcome', 'isError' in result && result.isError ? 'error' : 'ok');
+          return concealed;
         });
       if (request.params.name === PEOPLE_TOOL)
         return withToolSpan(async (span) => {

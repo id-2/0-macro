@@ -1,0 +1,299 @@
+/**
+ * Shadow policy measurement: how often a shadow `deny` or `confirm` falls on
+ * a tool call that would otherwise succeed, from the Worker's exported
+ * `mcp_chatgpt.tool_call` spans in Datadog.
+ *
+ *   bun run shadow-report <dev|prod> [--since <ISO>] [--until <ISO>]
+ *
+ * Needs DD_API_KEY and DD_APP_KEY in the environment; DD_SITE defaults to
+ * us5.datadoghq.com. Prints JSON with counts and operation names only (spans
+ * carry no identifiers or arguments) and exits 0 only when the enforce gate
+ * is met.
+ */
+import { setTimeout as sleep } from 'node:timers/promises';
+import { unstable_readConfig as readConfig } from 'wrangler';
+
+/** A Worker environment may switch to `enforce` only past these bounds. */
+export const GATE = { maxFalseBlockRate: 0.01, minCalls: 500, minDays: 7 };
+
+const DAY_MS = 86_400_000;
+/** Default lookback: wide enough to hold 7 days between first and last call. */
+const LOOKBACK_DAYS = 14;
+const PAGE_LIMIT = 1000;
+const REQUEST_TIMEOUT_MS = 60_000;
+const RATE_LIMIT_RETRIES = 5;
+const DECISIONS = ['allow', 'confirm', 'deny'] as const;
+type Decision = (typeof DECISIONS)[number];
+
+export type ShadowCall = {
+  /** Epoch milliseconds. */
+  start: number;
+  /** The SDK operation, or the tool name for tools without one. */
+  operation: string;
+  decision: Decision;
+  /** `mcp.outcome`; `unknown` when the span has none. */
+  outcome: string;
+  /** `mcp.policy.profiles`: the profile revision that decided, or `none`. */
+  profiles: string;
+};
+
+/** Span search query for one deployment environment's shadow decisions. */
+export function shadowQuery(environment: string) {
+  return `service:mcp-chatgpt-worker env:${environment} resource_name:mcp_chatgpt.tool_call @mcp.policy.mode:shadow`;
+}
+
+function dig(value: unknown, path: string): unknown {
+  for (const key of path.split('.')) {
+    if (typeof value !== 'object' || value === null) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
+/** A span event's attributes as a shadow call, or undefined if it is none. */
+export function shadowCall(span: unknown): ShadowCall | undefined {
+  const custom = dig(span, 'custom');
+  const decision = dig(custom, 'mcp.policy.decision');
+  const start = Date.parse(String(dig(span, 'start_timestamp')));
+  if (!DECISIONS.includes(decision as Decision) || Number.isNaN(start))
+    return undefined;
+  const operation = dig(custom, 'mcp.operation') ?? dig(custom, 'mcp.tool');
+  const outcome = dig(custom, 'mcp.outcome');
+  return {
+    start,
+    operation: typeof operation === 'string' ? operation : 'unknown',
+    decision: decision as Decision,
+    outcome: typeof outcome === 'string' ? outcome : 'unknown',
+    profiles: String(dig(custom, 'mcp.policy.profiles') ?? 'none'),
+  };
+}
+
+function counts(calls: readonly ShadowCall[]) {
+  let succeeded = 0;
+  let falseBlocks = 0;
+  for (const call of calls) {
+    // A span without an outcome cannot show the call failed. A deny or
+    // confirm on one counts as a false block; an allow on one adds nothing,
+    // so missing outcomes only ever count against the gate.
+    const blocked = call.decision !== 'allow';
+    if (call.outcome !== 'ok' && !(call.outcome === 'unknown' && blocked))
+      continue;
+    succeeded++;
+    if (blocked) falseBlocks++;
+  }
+  return {
+    calls: calls.length,
+    succeeded,
+    falseBlocks,
+    falseBlockRate: succeeded ? falseBlocks / succeeded : null,
+  };
+}
+
+/**
+ * A false block is a shadow `deny` or `confirm` on a call that would
+ * otherwise succeed: enforce would have refused it. The rate is over those
+ * calls. The window is the time between the first and last shadow call, so
+ * a mode switched on mid-query does not count as observed; `activeDays`
+ * shows how many UTC days in it had calls.
+ */
+export function shadowReport(environment: string, calls: readonly ShadowCall[]) {
+  let first = Number.POSITIVE_INFINITY;
+  let last = Number.NEGATIVE_INFINITY;
+  const profiles: Record<string, number> = {};
+  const days = new Set<number>();
+  const outcomes: Record<Decision, Record<string, number>> = {
+    allow: {},
+    confirm: {},
+    deny: {},
+  };
+  const byOperation = new Map<string, ShadowCall[]>();
+  for (const call of calls) {
+    first = Math.min(first, call.start);
+    last = Math.max(last, call.start);
+    days.add(Math.floor(call.start / DAY_MS));
+    profiles[call.profiles] = (profiles[call.profiles] ?? 0) + 1;
+    const row = outcomes[call.decision];
+    row[call.outcome] = (row[call.outcome] ?? 0) + 1;
+    const group = byOperation.get(call.operation);
+    if (group) group.push(call);
+    else byOperation.set(call.operation, [call]);
+  }
+  const span = calls.length ? (last - first) / DAY_MS : 0;
+
+  const total = counts(calls);
+  const unmet = [
+    ...(total.calls < GATE.minCalls ? ['calls'] : []),
+    ...(span < GATE.minDays ? ['days'] : []),
+    ...(total.falseBlockRate === null ||
+    total.falseBlockRate > GATE.maxFalseBlockRate
+      ? ['falseBlockRate']
+      : []),
+    // One revision of the profiles enforce will use decided every call.
+    ...(profiles.none || Object.keys(profiles).length > 1 ? ['profiles'] : []),
+  ];
+  return {
+    version: 1,
+    environment,
+    query: shadowQuery(environment),
+    window: {
+      first: calls.length ? new Date(first).toISOString() : null,
+      last: calls.length ? new Date(last).toISOString() : null,
+      // Rounded down, so a window short of the gate never prints as long enough.
+      days: Math.floor(span * 100) / 100,
+      activeDays: days.size,
+    },
+    ...total,
+    profiles,
+    outcomes,
+    operations: [...byOperation]
+      .map(([operation, group]) => ({
+        operation,
+        ...counts(group),
+        decisions: Object.fromEntries(
+          DECISIONS.map((decision) => [
+            decision,
+            group.filter((call) => call.decision === decision).length,
+          ])
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          b.falseBlocks - a.falseBlocks ||
+          b.calls - a.calls ||
+          a.operation.localeCompare(b.operation)
+      ),
+    gate: { ...GATE, met: unmet.length === 0, unmet },
+  };
+}
+
+type Keys = { apiKey: string; appKey: string; site: string };
+type Send = (url: string, init: RequestInit) => Promise<Response>;
+type Page = {
+  data?: { attributes?: unknown }[];
+  meta?: { page?: { after?: string }; status?: string; warnings?: unknown[] };
+};
+
+/** Every span matching `query` in the window, oldest first. */
+export async function searchSpans(
+  query: string,
+  since: string,
+  until: string,
+  keys: Keys,
+  send: Send = fetch
+) {
+  const spans: unknown[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const body = JSON.stringify({
+      data: {
+        type: 'search_request',
+        attributes: {
+          filter: { query, from: since, to: until },
+          page: { limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) },
+          sort: 'timestamp',
+        },
+      },
+    });
+    const page = await post(
+      `https://api.${keys.site}/api/v2/spans/events/search`,
+      body,
+      keys,
+      send
+    );
+    // A timed-out or warned page may hold only part of the window.
+    if (
+      (page.meta?.status !== undefined && page.meta.status !== 'done') ||
+      page.meta?.warnings?.length
+    )
+      throw new Error('Datadog span search returned an incomplete page');
+    for (const span of page.data ?? []) spans.push(span.attributes);
+    cursor = page.meta?.page?.after;
+    if (cursor !== undefined) {
+      if (seen.has(cursor))
+        throw new Error('Datadog span search repeated a page cursor');
+      seen.add(cursor);
+    }
+  } while (cursor);
+  return spans;
+}
+
+async function post(
+  url: string,
+  body: string,
+  keys: Keys,
+  send: Send
+): Promise<Page> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await send(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'dd-api-key': keys.apiKey,
+        'dd-application-key': keys.appKey,
+      },
+      body,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (response.ok) {
+      try {
+        return (await response.json()) as Page;
+      } catch {
+        // Discard parsing details; they can quote the response body.
+        throw new Error('Datadog span search returned invalid JSON');
+      }
+    }
+    if (response.status !== 429 || attempt === RATE_LIMIT_RETRIES)
+      throw new Error(`Datadog span search failed: HTTP ${response.status}`);
+    const reset = Number(
+      response.headers.get('x-ratelimit-reset') ??
+        response.headers.get('retry-after')
+    );
+    const seconds = (Number.isFinite(reset) && reset > 0 ? reset : 1) + 1;
+    console.error(`Datadog rate limit; retrying in ${seconds}s`);
+    await sleep(seconds * 1000);
+  }
+}
+
+function option(args: string[], name: string) {
+  const index = args.indexOf(name);
+  if (index === -1) return undefined;
+  const value = args[index + 1];
+  if (value === undefined || Number.isNaN(Date.parse(value)))
+    throw new Error(`${name} expects an ISO timestamp`);
+  return new Date(value).toISOString();
+}
+
+async function main(args: string[]) {
+  const [env, ...rest] = args;
+  if (env !== 'dev' && env !== 'prod')
+    throw new Error(
+      'Usage: shadow-report <dev|prod> [--since <ISO>] [--until <ISO>]'
+    );
+  for (let i = 0; i < rest.length; i += 2)
+    if (rest[i] !== '--since' && rest[i] !== '--until')
+      throw new Error(`Unknown argument ${rest[i]}`);
+  const apiKey = process.env.DD_API_KEY;
+  const appKey = process.env.DD_APP_KEY;
+  if (!apiKey || !appKey)
+    throw new Error('Needs DD_API_KEY and DD_APP_KEY in the environment');
+  const until = option(rest, '--until') ?? new Date().toISOString();
+  const since =
+    option(rest, '--since') ??
+    new Date(Date.parse(until) - LOOKBACK_DAYS * DAY_MS).toISOString();
+
+  const environment = readConfig({ env }).vars.ENVIRONMENT;
+  if (typeof environment !== 'string')
+    throw new Error(`wrangler.jsonc has no ENVIRONMENT for ${env}`);
+  const spans = await searchSpans(shadowQuery(environment), since, until, {
+    apiKey,
+    appKey,
+    site: process.env.DD_SITE ?? 'us5.datadoghq.com',
+  });
+  const calls = spans.flatMap((span) => shadowCall(span) ?? []);
+  const report = shadowReport(environment, calls);
+  console.log(JSON.stringify({ ...report, since, until }, null, 2));
+  if (!report.gate.met) process.exitCode = 1;
+}
+
+if (import.meta.main) await main(process.argv.slice(2));
