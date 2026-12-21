@@ -12,9 +12,18 @@ export type Effect = {
     | 'access.request'
     | 'access.revokeDirect'
     | 'access.setDirect'
+    | 'agent.list'
+    | 'agent.readSettings'
+    | 'calendar.readBookingSettings'
+    | 'call.readActive'
+    | 'call.readMeetingLinks'
+    | 'channel.readLabels'
     | 'comment.publish'
     | 'company.readContacts'
     | 'contact.readPhones'
+    | 'crm.readEmailPrivacy'
+    | 'crm.readSettings'
+    | 'database.list'
     | 'database.readColumnCasts'
     | 'database.readRowHistory'
     | 'database.readViewPositions'
@@ -30,22 +39,34 @@ export type Effect = {
     | 'document.save'
     | 'document.shareWithChannel'
     | 'document.trash'
+    | 'email.readFilters'
     | 'email.readInvitations'
+    | 'email.readOperationStatus'
     | 'email.readReceipts'
+    | 'email.readSettings'
     | 'email.send'
     | 'externalChat.readAttachments'
     | 'externalChat.readDelivery'
+    | 'harness.list'
+    | 'initiative.list'
     | 'initiative.readDescription'
     | 'message.publish'
+    | 'notification.readSettings'
     | 'routine.readHistory'
+    | 'routine.readLimits'
+    | 'routine.readTemplate'
     | 'session.readAutoArchive'
+    | 'session.readPreferences'
     | 'session.readPullRequests'
     | 'session.readQueue'
     | 'spreadsheet.calculate'
     | 'spreadsheet.read'
     | 'task.readBranchName'
     | 'task.readPullRequests'
-    | 'team.invite';
+    | 'team.invite'
+    | 'team.read'
+    | 'time.readTimer'
+    | 'user.readSelf';
   when?:
     | 'opts.permanent = true'
     | 'opts.permanent absent or false'
@@ -82,7 +103,8 @@ export function conditionFor(name: string, options: unknown) {
 
 // Exhaustive so that introducing an effect requires an explicit policy.
 // Require confirmation for contact details, pending prompts, file links,
-// mail tracking or invitations and historical values even on read routes.
+// meeting invitation tokens, mail filters, tracking or invitations and
+// historical values even on read routes.
 const DECISIONS = {
   'access.cancelRequest': 'confirm',
   'access.readDirect': 'allow',
@@ -93,9 +115,18 @@ const DECISIONS = {
   'access.request': 'confirm',
   'access.revokeDirect': 'confirm',
   'access.setDirect': 'confirm',
+  'agent.list': 'allow',
+  'agent.readSettings': 'allow',
+  'calendar.readBookingSettings': 'allow',
+  'call.readActive': 'allow',
+  'call.readMeetingLinks': 'confirm',
+  'channel.readLabels': 'allow',
   'comment.publish': 'confirm',
   'company.readContacts': 'confirm',
   'contact.readPhones': 'confirm',
+  'crm.readEmailPrivacy': 'allow',
+  'crm.readSettings': 'allow',
+  'database.list': 'allow',
   'database.readColumnCasts': 'allow',
   'database.readRowHistory': 'confirm',
   'database.readViewPositions': 'allow',
@@ -111,15 +142,24 @@ const DECISIONS = {
   'document.save': 'confirm',
   'document.shareWithChannel': 'confirm',
   'document.trash': 'allow',
+  'email.readFilters': 'confirm',
   'email.readInvitations': 'confirm',
+  'email.readOperationStatus': 'allow',
   'email.readReceipts': 'confirm',
+  'email.readSettings': 'allow',
   'email.send': 'confirm',
   'externalChat.readAttachments': 'confirm',
   'externalChat.readDelivery': 'allow',
+  'harness.list': 'allow',
+  'initiative.list': 'allow',
   'initiative.readDescription': 'allow',
   'message.publish': 'confirm',
+  'notification.readSettings': 'allow',
   'routine.readHistory': 'confirm',
+  'routine.readLimits': 'allow',
+  'routine.readTemplate': 'allow',
   'session.readAutoArchive': 'allow',
+  'session.readPreferences': 'allow',
   'session.readPullRequests': 'allow',
   'session.readQueue': 'confirm',
   'spreadsheet.calculate': 'allow',
@@ -127,6 +167,9 @@ const DECISIONS = {
   'task.readBranchName': 'allow',
   'task.readPullRequests': 'allow',
   'team.invite': 'confirm',
+  'team.read': 'allow',
+  'time.readTimer': 'allow',
+  'user.readSelf': 'allow',
 } satisfies Record<Effect['kind'], 'allow' | 'confirm'>;
 
 export type PolicyAssessment = {
