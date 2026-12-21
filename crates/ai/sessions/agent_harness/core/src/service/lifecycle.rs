@@ -185,7 +185,7 @@ where
         action_id: AgentActionId,
         prompt: String,
         actor: Option<RoxUserIdStr<'static>>,
-        prompter: agent_session_core::model::PrompterKind,
+        principal: agent_session_core::control::ControlPrincipal,
     ) -> agent_session_core::error::Result<()> {
         self.execute(
             id,
@@ -193,7 +193,8 @@ where
                 action_id,
                 prompt,
                 actor,
-                prompter,
+                prompter: principal.prompter(),
+                direct_user: principal.is_direct_user(),
             },
         )
         .await

@@ -33,7 +33,10 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { uploadFile } from '@core/util/upload';
 import { useAgentCapabilitiesQuery } from '@queries/agents/capabilities';
-import type { AgentAction } from '@service-agent-harness/generated/schemas';
+import type {
+  AgentAction,
+  PromptTurnOptions,
+} from '@service-agent-harness/generated/schemas';
 import { isNoRuntimeAccessError } from '@service-agent-harness/no-runtime-access';
 import { type Component, createMemo, createSignal, For, Show } from 'solid-js';
 import { useAgentSession } from '../context/AgentSessionContext';
@@ -258,12 +261,22 @@ export function AgentComposer(props: {
   // Attachments ride the prompt action itself, so they take the same path as
   // the text: issued once, speculated by the fold, and queued server-side
   // behind a running turn with the files still on them.
-  const send = async (markdown: string, attachments: InputAttachmentData[]) => {
+  const send = async (
+    markdown: string,
+    attachments: InputAttachmentData[],
+    turnOptions?: PromptTurnOptions
+  ) => {
     if (readOnly() || configuring()) return;
     const meta = metadata();
     const tiers = speedOption();
     const tier = speed();
-    if (meta?.model && tiers && tier && tiers.option.currentValue !== tier) {
+    if (
+      !turnOptions &&
+      meta?.model &&
+      tiers &&
+      tier &&
+      tiers.option.currentValue !== tier
+    ) {
       setConfiguring(true);
       try {
         await selectModel(meta.model, { configId: tiers.id, value: tier });
@@ -287,7 +300,10 @@ export function AgentComposer(props: {
       .filter((part) => part.length > 0)
       .join('\n\n');
     fireAndForget(
-      act(promptActionOf(prompt, attachments), 'The message could not be sent'),
+      act(
+        promptActionOf(prompt, attachments, turnOptions),
+        'The message could not be sent'
+      ),
       'agent-composer'
     );
     attachmentTracker.clearAttachments();
@@ -402,8 +418,18 @@ export function AgentComposer(props: {
         // into, but not sent from, until the id lands.
         disabled={loadFailed() || pending() || readOnly() || configuring()}
         commands={() => metadata()?.availableCommands ?? []}
-        onSend={(markdown, attachments) =>
-          fireAndForget(send(markdown, attachments), 'agent-composer')
+        onSend={(markdown, attachments, turnOptions) =>
+          fireAndForget(
+            send(markdown, attachments, turnOptions),
+            'agent-composer'
+          )
+        }
+        turnOptionsSessionId={
+          isMacroHarness(session()?.harness) &&
+          session()?.ownerId === userId() &&
+          effort()?.options.some((choice) => choice.value === 'high')
+            ? sessionId()
+            : undefined
         }
         onEnterEmpty={steerTopRow()}
         onStop={() =>

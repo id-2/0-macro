@@ -55,7 +55,7 @@ impl AgentSessionNotificationRecipient for Controls {
         _: AgentActionId,
         _: String,
         _: Option<RoxUserIdStr<'static>>,
-        _: agent_session_core::model::PrompterKind,
+        _: agent_session_core::control::ControlPrincipal,
     ) -> SessionResult<()> {
         unreachable!()
     }

@@ -164,7 +164,7 @@ impl AgentSessionNotificationRecipient for Controls {
         _: AgentActionId,
         _: String,
         _: Option<RoxUserIdStr<'static>>,
-        _: crate::model::PrompterKind,
+        _: crate::control::ControlPrincipal,
     ) -> SessionResult<()> {
         panic!("not a routine capability")
     }
@@ -582,17 +582,27 @@ fn sponsored_prompt(action: RoutineSessionAction) -> PromptRoutineSession {
 #[tokio::test]
 async fn a_sponsored_prompt_hands_its_binding_to_the_runtime_action() {
     let fx = Fixture::new(true);
-    let accepted = fx.service.prompt(sponsored_prompt(fx.action())).await.unwrap();
+    let accepted = fx
+        .service
+        .prompt(sponsored_prompt(fx.action()))
+        .await
+        .unwrap();
     assert!(!accepted.queued);
     let events = fx.controls.events.lock().unwrap();
     let AgentAction::Prompt(prompt) = &events[0].action else {
         panic!("a routine step sends a prompt");
     };
     assert_eq!(
-        prompt.sponsorship_binding().map(SponsorshipBindingToken::expose_secret),
+        prompt
+            .sponsorship_binding()
+            .map(SponsorshipBindingToken::expose_secret),
         Some(BINDING)
     );
-    assert!(!serde_json::to_string(&events[0].action).unwrap().contains(BINDING));
+    assert!(
+        !serde_json::to_string(&events[0].action)
+            .unwrap()
+            .contains(BINDING)
+    );
     assert!(fx.controls.removed.lock().unwrap().is_empty());
 }
 

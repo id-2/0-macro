@@ -21,6 +21,12 @@ pub enum ControlPrincipal {
 }
 
 impl ControlPrincipal {
+    /// Whether the user is acting directly, not through a program or runtime.
+    #[must_use]
+    pub fn is_direct_user(&self) -> bool {
+        matches!(self, Self::User)
+    }
+
     /// Whose words a prompt from this principal are: a program's, or a
     /// person's (a runtime forwards a person's).
     #[must_use]
@@ -73,7 +79,7 @@ impl ControlEvent {
             return Err(AgentSessionError::Forbidden);
         }
 
-        if !matches!(principal, ControlPrincipal::User)
+        if !principal.is_direct_user()
             && matches!(
                 action,
                 AgentAction::RespondToPermission(_) | AgentAction::RespondElicitation(_)
@@ -82,6 +88,11 @@ impl ControlEvent {
             return Err(AgentSessionError::Forbidden);
         }
 
+        if !principal.is_direct_user()
+            && matches!(&action, AgentAction::Prompt(prompt) if prompt.turn_options.is_some())
+        {
+            return Err(AgentSessionError::Forbidden);
+        }
         let client = principal.admit_client(client)?;
         let prompter = principal.prompter();
         let actor = match principal {

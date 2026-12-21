@@ -633,10 +633,17 @@ where
                 prompt,
                 actor,
                 prompter,
+                direct_user,
             } => {
                 queue_result(
-                    self.queues
-                        .edit_prompt(session_id, action_id, prompt, actor, prompter),
+                    self.queues.edit_prompt(
+                        session_id,
+                        action_id,
+                        prompt,
+                        actor,
+                        prompter,
+                        direct_user,
+                    ),
                     session_id,
                 )?;
                 self.persist_or_rollback(session_id).await?;

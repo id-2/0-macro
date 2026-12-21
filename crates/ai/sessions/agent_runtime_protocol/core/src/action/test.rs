@@ -649,6 +649,54 @@ fn a_prompt_that_withholds_content_says_so_in_its_meta_and_survives_the_queue() 
     assert!(withholds_content(meta_of(&restored).as_ref()));
 }
 
+#[test]
+fn scoped_prompt_options_survive_the_queue_and_are_absent_from_the_next_prompt() {
+    let params = serde_json::json!({"type":"prompt","prompt":"first","turnOptions":{"reasoningEffort":"high"}});
+    let action: AgentAction = serde_json::from_value(params.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&action).unwrap(), params);
+    let session = SessionId::new("s");
+    let first = action
+        .to_runtime(&session, RequestId::Str("1".into()))
+        .unwrap();
+    let second = AgentAction::prompt("second")
+        .to_runtime(&session, RequestId::Str("2".into()))
+        .unwrap();
+    assert_eq!(
+        prompt_meta(&first).unwrap()["roxTurnOptions"],
+        serde_json::json!({"reasoningEffort":"high"}),
+    );
+    assert!(prompt_meta(&second).is_none());
+
+    for unsupported in [
+        serde_json::json!({"reasoningEffort":"max"}),
+        serde_json::json!({"reasoningEffort":"high","providerOptions":{}}),
+        serde_json::json!({"reasoningEffort":"high","payer":"another-owner"}),
+    ] {
+        assert!(
+            serde_json::from_value::<AgentAction>(serde_json::json!({
+                "type":"prompt", "prompt":"deny", "turnOptions": unsupported,
+            }))
+            .is_err()
+        );
+    }
+}
+
+#[test]
+fn a_scoped_prompt_cannot_reach_the_runtime_with_a_sponsor_binding() {
+    let mut action = bound_prompt(false);
+    let AgentAction::Prompt(prompt) = &mut action else {
+        unreachable!()
+    };
+    prompt.turn_options = Some(PromptTurnOptions {
+        reasoning_effort: PromptReasoningEffort::High,
+    });
+    assert!(
+        action
+            .to_runtime(&SessionId::new("s"), RequestId::Str("a".into()))
+            .is_err()
+    );
+}
+
 const BINDING: &str = "v1.run.bot.0.signature";
 
 fn bound_prompt(withhold_content: bool) -> AgentAction {

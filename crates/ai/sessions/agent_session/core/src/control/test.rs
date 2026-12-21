@@ -73,6 +73,49 @@ fn programs_cannot_answer_either_interaction_kind() {
 }
 
 #[test]
+fn forwarded_owner_is_attributed_as_a_user_but_is_not_a_direct_editor() {
+    let principal = ControlPrincipal::Runtime(Some(user()));
+    assert_eq!(principal.prompter(), PrompterKind::User);
+    assert!(!principal.is_direct_user());
+    assert!(!ControlPrincipal::Program.is_direct_user());
+    assert!(ControlPrincipal::User.is_direct_user());
+}
+
+#[test]
+fn programs_and_forwarding_runtimes_cannot_set_one_turn_options() {
+    let action: AgentAction = serde_json::from_value(serde_json::json!({
+        "type": "prompt", "prompt": "Think carefully", "turnOptions": {"reasoningEffort": "high"},
+    }))
+    .unwrap();
+    for principal in [
+        ControlPrincipal::Program,
+        ControlPrincipal::Runtime(Some(user())),
+    ] {
+        assert!(matches!(
+            ControlEvent::authorized(
+                action.clone(),
+                None,
+                None,
+                None,
+                principal,
+                access(AccessLevel::Owner)
+            ),
+            Err(AgentSessionError::Forbidden)
+        ));
+    }
+    let control = ControlEvent::authorized(
+        action,
+        None,
+        None,
+        None,
+        ControlPrincipal::User,
+        access(AccessLevel::Owner),
+    )
+    .unwrap();
+    assert_eq!(control.actor, Some(user()));
+}
+
+#[test]
 fn programs_can_still_stop_a_session() {
     let action = serde_json::from_value(serde_json::json!({ "type": "stop" })).unwrap();
 

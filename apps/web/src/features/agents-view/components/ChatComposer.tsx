@@ -27,6 +27,7 @@ import { useTouchOutsideToDismissKeyboard } from '@core/mobile/useTouchOutsideTo
 import { fireAndForget } from '@core/util/fireAndForget';
 import { handleFileFolderDrop } from '@core/util/upload';
 import { $insertReferencedPaste } from '@rox-one/lexical-core';
+import type { PromptTurnOptions } from '@service-agent-harness/generated/schemas';
 import { makeEventListener } from '@solid-primitives/event-listener';
 import { createResizeObserver } from '@solid-primitives/resize-observer';
 import { Button, ComposerSurface, SendButton } from '@ui';
@@ -66,7 +67,11 @@ export function ChatComposer(props: {
   supportsImages?: boolean | null;
   modelName?: string;
   selector: JSX.Element;
-  onSend: (prompt: string, attachments: InputAttachmentData[]) => void;
+  onSend: (
+    prompt: string,
+    attachments: InputAttachmentData[],
+    options?: PromptTurnOptions
+  ) => void;
   /** A person or agent picked from the @ menu, by principal id. */
   onMentionUser?: (userId: string) => void;
   session?: AgentInputProps;
@@ -134,6 +139,33 @@ export function ChatComposer(props: {
     controlsOpen() ? undefined : container
   );
   const disabled = () => !!props.blockedReason || props.session?.disabled;
+  const [highEffort, setHighEffort] = createSignal(false);
+  createEffect(
+    on(
+      () => props.session?.turnOptionsSessionId,
+      () => setHighEffort(false)
+    )
+  );
+  const turnOptionsControl = () => (
+    <Show when={props.session?.turnOptionsSessionId}>
+      <Button
+        type="button"
+        aria-pressed={highEffort()}
+        tooltip={
+          interfaceLanguage() === 'en'
+            ? 'Use high reasoning for this message only. Session settings stay the same.'
+            : 'Усиленное рассуждение только для этого сообщения. Настройки диалога не меняются.'
+        }
+        variant={highEffort() ? 'secondary' : 'ghost'}
+        size="sm"
+        class="shrink-0"
+        disabled={disabled()}
+        onClick={() => setHighEffort((selected) => !selected)}
+      >
+        {interfaceLanguage() === 'en' ? 'Think harder' : 'Глубже'}
+      </Button>
+    </Show>
+  );
   // The editor reports a host draft back as its own export, which can differ
   // (a code block loses trailing blank lines). Passing that on would rewrite
   // the draft under another composer showing it while someone types there.
@@ -282,7 +314,12 @@ export function ChatComposer(props: {
     props.onDraftChange('');
     sending = false;
     editor.controls.clear();
-    props.onSend(prompt, attached);
+    if (props.session?.turnOptionsSessionId && highEffort()) {
+      setHighEffort(false);
+      props.onSend(prompt, attached, { reasoningEffort: 'high' });
+    } else {
+      props.onSend(prompt, attached);
+    }
   };
 
   const focusEditor = (event: Event) => {
@@ -616,7 +653,7 @@ export function ChatComposer(props: {
                             {props.drawer}
                           </div>
                         </Show>
-                        <div class="flex min-w-0 max-w-full items-center gap-2">
+                        <div class="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
                           <div
                             class={
                               collapsed() || (isTouchDevice() && !hasFocused())
@@ -625,6 +662,7 @@ export function ChatComposer(props: {
                             }
                           >
                             <div class="min-w-0">{props.selector}</div>
+                            {turnOptionsControl()}
                             <DictationButton
                               dictation={dictation}
                               disabled={disabled()}
@@ -670,8 +708,9 @@ export function ChatComposer(props: {
             <MobileComposerControls>
               {/* File pickers and portaled menus must survive focus leaving the editor. */}
               <Show when={props.onAttachFiles}>{attachControl()}</Show>
-              <div class="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
+              <div class="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
                 <div class="min-w-0">{props.selector}</div>
+                {turnOptionsControl()}
                 <DictationButton dictation={dictation} disabled={disabled()} />
                 {sendControl()}
               </div>
