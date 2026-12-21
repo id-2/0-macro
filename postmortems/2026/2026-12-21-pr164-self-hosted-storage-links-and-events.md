@@ -1,24 +1,34 @@
 ---
 pr: 164
-title: "fix(storage): sign self-hosted links, use stack storage key, and forward upload events"
+title: "fix(storage): sign self-hosted file links and forward upload events"
 date: 2026-12-21
 area: "storage"
 crates:
   - "rox_aws_config"
   - "document_storage_service"
 paths:
+  - "crates/aws/rox_aws_config/AGENTS.md"
   - "crates/aws/rox_aws_config/src/lib.rs"
+  - "crates/aws/rox_aws_config/src/test.rs"
   - "crates/documents/documents/outbound/src/signing_mode.rs"
+  - "docs/guides/production-rox-one.md"
+  - "infra/self-hosted/AGENTS.md"
+  - "infra/self-hosted/CLAUDE.md"
+  - "infra/self-hosted/notification.toml"
+  - "infra/self-hosted/storage-routes.caddy"
+  - "infra/self-hosted/storage_events.py"
+  - "infra/self-hosted/storage_gate.py"
+  - "infra/self-hosted/test_storage_events.py"
+  - "infra/self-hosted/test_storage_gate.py"
   - "services/document_storage_service/src/config.rs"
   - "services/document_storage_service/src/server.rs"
   - "services/document_storage_service/src/service/cloudfront.rs"
-  - "infra/self-hosted/storage_events.py"
-  - "infra/self-hosted/storage_gate.py"
+  - "tooling/just/check.just"
 severity: user-facing
 source: written
 ---
 
-# fix(storage): sign self-hosted links, use stack storage key, and forward upload events
+# fix(storage): sign self-hosted file links and forward upload events
 
 [#164](https://github.com/id-2/0-macro/pull/164).
 
