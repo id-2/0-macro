@@ -1,3 +1,4 @@
+import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
 import { AgentChangesProvider } from '@app/features/changes/agent-session-changes';
 import {
   ChangesHandoff,
@@ -7,6 +8,7 @@ import {
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import {
   usePaneContext,
   useSplitRouter,
@@ -29,7 +31,6 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import type { NotificationSource } from '@notifications/notification-source';
 import type { AgentSessionResponse } from '@service-agent-harness/generated/schemas';
 import { isSessionArchived } from '@service-agent-harness/session-archive';
-import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
 import { useSearchParams } from '@solidjs/router';
 import { EmptyStatePanel } from '@ui';
 import {
@@ -242,6 +243,16 @@ function AgentBlockContent(props: {
               session={session}
               title={() => metadata()?.title ?? undefined}
             />
+            <div class="empty:hidden">
+              <Show when={sessionId()}>
+                {(id) => (
+                  <AdditiveSlot
+                    slot="thread-header-row"
+                    props={{ conversation: 'agent', conversationId: id() }}
+                  />
+                )}
+              </Show>
+            </div>
             <AgentPreviewBanner />
             <LiveArchiveContext
               sessionId={sessionId()}

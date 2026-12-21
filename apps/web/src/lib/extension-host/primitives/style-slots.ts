@@ -12,6 +12,83 @@
  */
 
 export const CSS_TOKEN_NAME_PATTERN = /^--rox-(chat|ext)-[a-z0-9-]{1,48}$/;
+export const THEME_TOKEN_NAME_PATTERN = /^--rox-[a-z0-9-]{1,64}$/;
+
+export type ThemeAppearance = 'light' | 'dark';
+
+export interface ThemeRegistration {
+  readonly key: string;
+  readonly packageId: string;
+  readonly id: string;
+  readonly labelKey: string;
+  readonly appearance: ThemeAppearance;
+  readonly tokens: Readonly<Record<string, string>>;
+}
+
+export function isValidThemeTokenName(name: string): boolean {
+  return THEME_TOKEN_NAME_PATTERN.test(name);
+}
+
+/**
+ * Reversible token applier for `theme` contributions (ready for W0-E's theme
+ * service). Accepts any validated `--rox-*` token name with a safe CSS value.
+ */
+export function createThemeSlotManager(surface: StyleTargetSurface) {
+  const active = new Map<string, Map<string, string>>();
+
+  const revert = (key: string) => {
+    const snapshots = active.get(key);
+    if (!snapshots) return;
+    active.delete(key);
+    for (const [token, previous] of snapshots) {
+      if (previous === '') {
+        surface.removeProperty(token);
+      } else {
+        surface.setProperty(token, previous);
+      }
+    }
+  };
+
+  return {
+    apply(theme: ThemeRegistration): AppliedStyleSlot {
+      if (active.has(theme.key)) revert(theme.key);
+      const snapshots = new Map<string, string>();
+      const appliedTokens: string[] = [];
+
+      for (const [name, value] of Object.entries(theme.tokens)) {
+        if (!isValidThemeTokenName(name)) {
+          throw new Error(`Disallowed theme token name: ${name}`);
+        }
+        if (!isSafeCssTokenValue(value)) {
+          throw new Error(`Unsafe theme token value for ${name}`);
+        }
+      }
+
+      for (const [name, value] of Object.entries(theme.tokens)) {
+        snapshots.set(name, surface.getPropertyValue(name));
+        surface.setProperty(name, value.trim());
+        appliedTokens.push(name);
+      }
+
+      active.set(theme.key, snapshots);
+      let disposed = false;
+      return {
+        key: theme.key,
+        slot: 'theme',
+        appliedTokens,
+        dispose: () => {
+          if (disposed) return;
+          disposed = true;
+          revert(theme.key);
+        },
+      };
+    },
+    activeKeys: () => [...active.keys()],
+    disposeAll: () => {
+      for (const key of [...active.keys()]) revert(key);
+    },
+  };
+}
 
 export interface StyleTargetSurface {
   getPropertyValue(name: string): string;

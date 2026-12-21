@@ -5,15 +5,18 @@ import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Dropdown, Tabs, TextField } from '@ui';
 import { createEffect, For, Match, Show, Suspense, Switch } from 'solid-js';
 import { EditorialCollections } from '../components/editorial-collections';
+import { EnterSafeModeButton } from '../components/enter-safe-mode-button';
 import {
   actionLabel,
   actionName,
   errorText,
   secondaryLabel,
 } from '../components/labels';
+import { PlacesSwitcher } from '../components/places-switcher';
 import { ProfilePicker } from '../components/profile-picker';
 import { StateBadge } from '../components/state-badge';
 import { TemporaryBadge } from '../components/temporary-badge';
+import { ThemeSelector } from '../components/theme-selector';
 import type { ExtensionsTab } from '../core/route';
 import type { ExtensionsScreen } from '../primitives/screen';
 import { CatalogResults } from './shared/catalog-results';
@@ -135,6 +138,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
             selectedId={screen().profile.selected()?.id}
             onSelect={(id) => screen().profile.select(id)}
           />
+          <EnterSafeModeButton />
           <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
             <TextField
               class="w-64 max-w-full"
@@ -286,6 +290,11 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                       revoke={screen().revoke}
                       checking={screen().checking()}
                       suspended={screen().isSuspended(view().card.id)}
+                      contributionToggles={screen().contributionToggles()}
+                      busyContributionId={screen().busyContributionId()}
+                      onToggleContribution={(id, disabled) =>
+                        screen().setContributionToggle(id, disabled)
+                      }
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
@@ -311,10 +320,34 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
               profiles={screen().profile.profiles()}
               selectedId={screen().profile.selected()?.id}
               inUseId={undefined}
+              packs={screen().packs()}
+              busyPackId={screen().busyPackId()}
               onManage={(id) => {
                 screen().profile.select(id);
                 screen().setTab('installed');
               }}
+              onInstallPack={(packId) => screen().installPack(packId)}
+              themeSlot={
+                <ThemeSelector
+                  active={screen().activeTheme()}
+                  options={[]}
+                  busy={screen().busyTheme()}
+                  onSelect={(option) =>
+                    screen().setActiveTheme({
+                      packageId: option.packageId,
+                      themeId: option.themeId,
+                      tokens: option.tokens,
+                    })
+                  }
+                  onReset={() =>
+                    screen().setActiveTheme({
+                      packageId: null,
+                      themeId: null,
+                      tokens: screen().activeTheme()?.tokens ?? {},
+                    })
+                  }
+                />
+              }
             />
           </Match>
           <Match when={tab() === 'guide'}>
@@ -333,6 +366,15 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
               <EditorialCollections
                 selected={screen().collection()}
                 onSelect={(id) => screen().setCollection(id)}
+              />
+            </Show>
+            <Show when={tab() === 'installed'}>
+              <PlacesSwitcher
+                entries={screen().slotHolders()}
+                busyKey={screen().busySlotKey()}
+                onChange={(slotId, qualifier, choice) =>
+                  screen().setSlotHolder(slotId, qualifier, choice)
+                }
               />
             </Show>
             <CatalogResults

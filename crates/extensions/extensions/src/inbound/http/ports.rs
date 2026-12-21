@@ -211,6 +211,82 @@ pub trait ExtensionLifecycle: Send + Sync {
     ) -> Result<SafeModeState, PortError>;
     /// Leave safe mode. The router calls it only for a person's session, after the consent dialog.
     async fn exit_safe_mode(&self, caller: &Caller) -> Result<SafeModeState, PortError>;
+    /// List exclusive slot holders and human overrides for `profile` (U14).
+    async fn slot_holders(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+    ) -> Result<Vec<SlotHolderEntry>, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// Save one human exclusive-slot override for `profile` (U14).
+    async fn set_slot_holder(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+        _request: SetSlotHolderRequest,
+    ) -> Result<SlotHolderEntry, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// Record a contribution health or timing report for `profile` (U17).
+    async fn record_health_report(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+        _report: HealthReportInput,
+    ) -> Result<(), PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// List curated extension packs available in this catalog (U19).
+    async fn packs(&self, _caller: &Caller) -> Result<Vec<PackView>, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// Build an atomic install and reverse rollback plan for a pack (U19).
+    async fn plan_pack(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+        _request: PackPlanRequest,
+    ) -> Result<PackPlanView, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// Read the active theme selected for `profile` (U20).
+    async fn active_theme(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+    ) -> Result<Option<ActiveThemeView>, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// Validate (WCAG `>= 4.5:1`) and persist or clear the active theme for `profile` (U20).
+    async fn set_active_theme(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+        _request: SetActiveThemeRequest,
+    ) -> Result<Option<ActiveThemeView>, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// List per-contribution disable flags for one installed package (U26).
+    async fn contribution_toggles(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+        _package: &str,
+    ) -> Result<Vec<ContributionToggleView>, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
+    /// Persist the disable toggle for one contribution of an installed package (U26).
+    async fn set_contribution_toggle(
+        &self,
+        _caller: &Caller,
+        _profile: Uuid,
+        _package: &str,
+        _contribution: &str,
+        _disabled: bool,
+    ) -> Result<ContributionToggleView, PortError> {
+        Err(ErrorCode::HostUnavailable.into())
+    }
 }
 
 /// Authority service (role P4): team roles, grants, revocation and the audit journal.

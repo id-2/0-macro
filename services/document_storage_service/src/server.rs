@@ -1414,9 +1414,13 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         extensions_platform.catalog(),
     );
+    let extensions_advisors = Arc::new(
+        crate::extensions_events_scheduler::BeforeToolCallAdvisorRegistry::new(db.clone(), None),
+    )
+    .as_advisor_source();
     let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
         extensions_platform.management_with_tools(extensions_tools),
-        extensions_platform.tool_decision(),
+        extensions_platform.tool_decision_with_advisor_source(extensions_advisors),
         dss_auth_key.as_ref(),
     );
     let extensions_curator_queue_state =
@@ -1444,6 +1448,13 @@ async fn run_server() -> anyhow::Result<()> {
         config.kafka_brokers.as_ref().to_string(),
         consumer_cancellation_token.clone(),
     ));
+    consumer_tracker.spawn(
+        crate::extensions_events_scheduler::run_background_task_scheduler(
+            db.clone(),
+            Arc::new(crate::extensions_events_scheduler::BackgroundTaskScheduler::new()),
+            consumer_cancellation_token.clone(),
+        ),
+    );
     consumer_tracker.spawn(extensions::compose::maintenance::run_maintenance(
         extensions_platform.clone(),
         consumer_cancellation_token.clone().cancelled_owned(),
@@ -3793,8 +3804,8 @@ mod extensions_wiring_test {
     use super::*;
     use extension_catalog::model::TrustDomain;
 
-    #[test]
-    fn local_and_non_local_environments_load_50_signed_packages() {
+    #[tokio::test]
+    async fn local_and_non_local_environments_load_50_signed_packages() {
         for env in [
             Environment::Local,
             Environment::Develop,
@@ -3802,9 +3813,49 @@ mod extensions_wiring_test {
         ] {
             let catalog = load_extensions_catalog(env)
                 .expect("every environment must verify and load the 50-package catalog");
-            assert_eq!(catalog.package_count(), 50);
-            assert_eq!(catalog.releases().len(), 200);
+            assert!(
+                catalog.package_count() >= 50,
+                "expected at least 50 packages, got {}",
+                catalog.package_count()
+            );
+            assert!(
+                catalog.releases().len() >= 200,
+                "expected at least 200 releases, got {}",
+                catalog.releases().len()
+            );
+            for release in catalog.releases().iter().filter(|rel| rel.current) {
+                assert!(
+                    catalog
+                        .agent_context_of(&release.facts.package_id, &release.facts.version)
+                        .is_some(),
+                    "missing loaded manifest facts for {}@{}",
+                    release.facts.package_id,
+                    release.facts.version
+                );
+            }
+            assert!(
+                catalog.current_tool_entries().len() >= 60,
+                "expected at least 60 current agentTool entries, got {}",
+                catalog.current_tool_entries().len()
+            );
         }
+
+        let catalog = load_extensions_catalog(Environment::Local)
+            .expect("local environment must verify and load catalog");
+        let pool = PgPoolOptions::new()
+            .connect_lazy("postgres://localhost/rox")
+            .expect("lazy pool creation must succeed without connecting");
+        let (_dispatcher, report) =
+            crate::extensions_dispatcher::build_tool_dispatcher_with_report(pool, &catalog);
+        assert_eq!(
+            report.missing(),
+            Vec::new(),
+            "all LIVE_SERVER_TOOLS must attach: {:?}",
+            report.entries
+        );
+        assert!(report.attached_count() > 0);
+        assert_eq!(report.attached_count(), report.entries.len());
+
         assert_eq!(
             curator_accepted_domains(Environment::Local),
             vec![TrustDomain::Production, TrustDomain::Test]

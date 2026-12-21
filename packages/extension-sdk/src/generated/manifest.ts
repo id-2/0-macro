@@ -249,7 +249,8 @@ export type ContributionKind =
   | 'composerSource'
   | 'agentSkill'
   | 'agentInstructions'
-  | 'mcpServer';
+  | 'mcpServer'
+  | 'theme';
 
 /**
  *  One declared extension point entry, addressed as `<package id>/<id>`.
@@ -278,6 +279,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -287,6 +289,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -328,6 +331,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       events?: never;
@@ -336,6 +340,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -375,6 +380,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -384,6 +390,7 @@ export type Contribution_Deserialize =
       icon?: never;
       idempotent?: never;
       inputSchema?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -424,6 +431,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -434,6 +442,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -478,6 +487,7 @@ export type Contribution_Deserialize =
     } & {
       allowedTokens?: never;
       alwaysListed?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -488,6 +498,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -528,6 +539,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -537,6 +549,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -589,12 +602,14 @@ export type Contribution_Deserialize =
     } & {
       allowedTokens?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
       icon?: never;
       keywordKeys?: never;
+      labelKey?: never;
       markdown?: never;
       mode?: never;
       name?: never;
@@ -632,6 +647,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -641,6 +657,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -682,6 +699,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -692,6 +710,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -738,6 +757,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -748,6 +768,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -794,6 +815,7 @@ export type Contribution_Deserialize =
     } & {
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -804,6 +826,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -844,6 +867,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -854,6 +878,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -907,6 +932,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -917,6 +943,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       name?: never;
@@ -956,6 +983,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -967,6 +995,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1010,6 +1039,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1020,6 +1050,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1065,6 +1096,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       destructive?: never;
       events?: never;
@@ -1075,6 +1107,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       mode?: never;
       objectTypes?: never;
@@ -1114,6 +1147,7 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1125,6 +1159,7 @@ export type Contribution_Deserialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1167,6 +1202,58 @@ export type Contribution_Deserialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      labelKey?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      view?: never;
+    })
+  /**  A reversible light or dark theme supplying `--rox-*` CSS custom properties. */
+  | ({
+      kind: 'theme';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      labelKey: MessageKey;
+      appearance: ThemeAppearance;
+      tokens: { [key in string]: string };
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -1198,10 +1285,12 @@ export type Contribution_Deserialize =
       target?: never;
       text?: never;
       timeoutMs?: never;
-      tokens?: never;
+      titleKey?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     });
 
 /**
@@ -1231,6 +1320,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1240,6 +1330,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1281,6 +1372,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       events?: never;
@@ -1289,6 +1381,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1328,6 +1421,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1337,6 +1431,7 @@ export type Contribution_Serialize =
       icon?: never;
       idempotent?: never;
       inputSchema?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1377,6 +1472,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1387,6 +1483,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1431,6 +1528,7 @@ export type Contribution_Serialize =
     } & {
       allowedTokens?: never;
       alwaysListed?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1441,6 +1539,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1481,6 +1580,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1490,6 +1590,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1542,12 +1643,14 @@ export type Contribution_Serialize =
     } & {
       allowedTokens?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       destructive?: never;
       events?: never;
       everySeconds?: never;
       icon?: never;
       keywordKeys?: never;
+      labelKey?: never;
       markdown?: never;
       mode?: never;
       name?: never;
@@ -1585,6 +1688,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1594,6 +1698,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1635,6 +1740,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1645,6 +1751,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1691,6 +1798,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1701,6 +1809,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1747,6 +1856,7 @@ export type Contribution_Serialize =
     } & {
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1757,6 +1867,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1797,6 +1908,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1807,6 +1919,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1860,6 +1973,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1870,6 +1984,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       name?: never;
@@ -1909,6 +2024,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1920,6 +2036,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -1963,6 +2080,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -1973,6 +2091,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -2018,6 +2137,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       destructive?: never;
       events?: never;
@@ -2028,6 +2148,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       mode?: never;
       objectTypes?: never;
@@ -2067,6 +2188,7 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
       connection?: never;
       description?: never;
       destructive?: never;
@@ -2078,6 +2200,7 @@ export type Contribution_Serialize =
       idempotent?: never;
       inputSchema?: never;
       keywordKeys?: never;
+      labelKey?: never;
       limits?: never;
       markdown?: never;
       mode?: never;
@@ -2120,6 +2243,58 @@ export type Contribution_Serialize =
       allowedTokens?: never;
       alwaysListed?: never;
       answerSchema?: never;
+      appearance?: never;
+      description?: never;
+      destructive?: never;
+      events?: never;
+      everySeconds?: never;
+      handler?: never;
+      hint?: never;
+      icon?: never;
+      idempotent?: never;
+      inputSchema?: never;
+      keywordKeys?: never;
+      labelKey?: never;
+      limits?: never;
+      markdown?: never;
+      mode?: never;
+      name?: never;
+      objectTypes?: never;
+      openWorld?: never;
+      ops?: never;
+      outputSchema?: never;
+      placement?: never;
+      qualifiers?: never;
+      render?: never;
+      requires?: never;
+      role?: never;
+      runsOn?: never;
+      scheme?: never;
+      selection?: never;
+      slot?: never;
+      supportsBulkActions?: never;
+      target?: never;
+      text?: never;
+      timeoutMs?: never;
+      tokens?: never;
+      tool?: never;
+      toolFilters?: never;
+      view?: never;
+    })
+  /**  A reversible light or dark theme supplying `--rox-*` CSS custom properties. */
+  | ({
+      kind: 'theme';
+      id: LocalId;
+      part?: LocalId;
+      platforms?: Platform[];
+      labelKey: MessageKey;
+      appearance: ThemeAppearance;
+      tokens: { [key in string]: string };
+    } & {
+      allowedTokens?: never;
+      alwaysListed?: never;
+      answerSchema?: never;
+      connection?: never;
       description?: never;
       destructive?: never;
       events?: never;
@@ -2151,10 +2326,12 @@ export type Contribution_Serialize =
       target?: never;
       text?: never;
       timeoutMs?: never;
-      tokens?: never;
+      titleKey?: never;
       tool?: never;
       toolFilters?: never;
+      url?: never;
       view?: never;
+      when?: never;
     });
 
 /**
@@ -3338,7 +3515,23 @@ export type SlotId =
   /**  A status mark in a session row of the sidebar. */
   | 'session-row-status'
   /**  A button in a session row of the sidebar. */
-  | 'session-row-action';
+  | 'session-row-action'
+  /**  The renderer of a standalone `::name{attr="val"}` message directive, per directive name. */
+  | 'message-directive'
+  /**  The renderer of a unified diff view. */
+  | 'diff-renderer'
+  /**  An action control in the preview/browser toolbar. */
+  | 'browser-toolbar-action'
+  /**  The renderer of a pending approval or interaction, per interaction kind. */
+  | 'pending-interaction'
+  /**  A disclosure section in the outer sidebar footer. */
+  | 'sidebar-footer-disclosure'
+  /**  The icon of an AI provider, per provider id. */
+  | 'provider-icon'
+  /**  An additive row strip in an agent or channel thread header. */
+  | 'thread-header-row'
+  /**  An additive menu control beside the composer Send button. */
+  | 'composer-send-menu';
 
 /**  Whether many packages fill a place side by side or one holds it. */
 export type SlotMode =
@@ -3439,6 +3632,9 @@ export type TagNode_Serialize = {
   /**  The narrower tags under this one. */
   children?: TagNode_Serialize[];
 };
+
+/**  Appearance polarity of a `theme` contribution. */
+export type ThemeAppearance = 'light' | 'dark';
 
 /**  One event of a timeline. */
 export type TimelineEvent = TimelineEvent_Serialize | TimelineEvent_Deserialize;

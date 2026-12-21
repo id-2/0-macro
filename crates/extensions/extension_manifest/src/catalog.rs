@@ -157,7 +157,7 @@ pub struct SafeModeCatalogSurface {
     pub summary: String,
 }
 
-const ALL_CONTRIBUTION_KINDS: [ContributionKind; 18] = [
+const ALL_CONTRIBUTION_KINDS: [ContributionKind; 19] = [
     ContributionKind::Panel,
     ContributionKind::ObjectAction,
     ContributionKind::Command,
@@ -176,6 +176,7 @@ const ALL_CONTRIBUTION_KINDS: [ContributionKind; 18] = [
     ContributionKind::AgentSkill,
     ContributionKind::AgentInstructions,
     ContributionKind::McpServer,
+    ContributionKind::Theme,
 ];
 
 const ALL_COMPOSER_ROLES: [ComposerRole; 4] = [
@@ -304,7 +305,7 @@ fn contribution_surface(kind: ContributionKind) -> ContributionKindSurface {
         ),
         ContributionKind::Slot => (
             "web",
-            "Mounts a component or view in one of 19 closed host UI places (additive or exclusive).",
+            "Mounts a component or view in one of 27 closed host UI places (additive or exclusive).",
             &["id", "titleKey", "slot", "mode", "handler | view"][..],
             "Exclusive slots render the built-in view while loading or after a render throw; 5 throws in 60s disable that contribution.",
             r##"{"kind":"slot","id":"sql-block","titleKey":"sqlRenderer","slot":"chat-code-block","mode":"exclusive","qualifiers":["sql"],"handler":"SqlCodeBlock"}"##,
@@ -343,6 +344,13 @@ fn contribution_surface(kind: ContributionKind) -> ContributionKindSurface {
             &["id", "titleKey", "url", "connection"][..],
             "Requires HTTPS and an enabled connection grant; disconnected servers are skipped.",
             r##"{"kind":"mcpServer","id":"docs-mcp","titleKey":"docsServer","url":"https://mcp.example.com/sse","connection":"docs"}"##,
+        ),
+        ContributionKind::Theme => (
+            "web",
+            "Reversible light or dark theme supplying validated --rox-* CSS custom properties.",
+            &["id", "labelKey", "appearance", "tokens"][..],
+            "Disabling the package restores every modified --rox-* token to its prior value.",
+            r##"{"kind":"theme","id":"slate-dark","labelKey":"slateDark","appearance":"dark","tokens":{"--rox-bg-page":"#0f172a"}}"##,
         ),
     };
     ContributionKindSurface {
@@ -388,7 +396,7 @@ fn slot_surface(id: SlotId) -> SlotSurface {
             "{ language: string, code: string }",
         ),
         SlotId::DocumentPreview => (
-            "Exclusive preview renderer for documents and files, optionally narrowed by documentType qualifier.",
+            "Exclusive preview renderer for documents and files (fileOpener semantics), narrowed by normalized extension or type qualifiers such as sqlite, parquet, jsonl, sql, docx, or pdf.",
             "{ target: ObjectRef<'document'>, documentType: string }",
         ),
         SlotId::TaskCard => (
@@ -420,6 +428,38 @@ fn slot_surface(id: SlotId) -> SlotSurface {
         SlotId::SessionRowAction => (
             "Trailing action on an agent session row in the sidebar.",
             "{ sessionId: string, state: string }",
+        ),
+        SlotId::MessageDirective => (
+            "Exclusive renderer for standalone ::name{attr=\"val\"} directive lines in Markdown messages, narrowed by directive name qualifier.",
+            "{ name: string, attrs: Record<string, string>, raw: string }",
+        ),
+        SlotId::DiffRenderer => (
+            "Exclusive renderer for unified diffs in DiffView.",
+            "{ path: string, patch: string, diffStyle: 'split' | 'unified' }",
+        ),
+        SlotId::BrowserToolbarAction => (
+            "Additive action control in the inline preview and browser toolbar.",
+            "{ targetUrl?: string, blockId?: string }",
+        ),
+        SlotId::PendingInteraction => (
+            "Exclusive renderer beside a pending approval or interaction, narrowed by interaction kind qualifier; host keeps Approve and Deny controls.",
+            "{ sessionId?: string, requestId: string, kind: string, toolName?: string, summary: string }",
+        ),
+        SlotId::SidebarFooterDisclosure => (
+            "Additive disclosure control in the outer sidebar-next footer.",
+            "{}",
+        ),
+        SlotId::ProviderIcon => (
+            "Exclusive icon renderer for an AI provider, narrowed by provider id qualifier.",
+            "{ provider: string, model?: string, class?: string }",
+        ),
+        SlotId::ThreadHeaderRow => (
+            "Additive header strip beneath an agent or channel SplitHeader.",
+            "{ conversation: 'agent' | 'channel', conversationId: string }",
+        ),
+        SlotId::ComposerSendMenu => (
+            "Additive menu control beside the Send button in agent and channel composers.",
+            "{ sessionId?: string, conversation: 'agent' | 'channel' }",
         ),
     };
     let mode = id.mode();
@@ -478,7 +518,7 @@ fn capability_summary(capability: Capability) -> &'static str {
             "Inspect, test, toggle, or disconnect connections without reading secrets."
         }
         Capability::SecretsUse => {
-            "Not served yet: the host has no secret store for opaque references, so calls refuse with capability_unavailable."
+            "Opaque-reference credential injection on allowlisted target hosts; raw secret bytes never leave the host."
         }
         Capability::CatalogPropose => {
             "Stage verified external catalog drafts into the curator review queue."
@@ -497,13 +537,9 @@ fn capability_summary(capability: Capability) -> &'static str {
 }
 
 /// Build the canonical extension surface catalog.
-/// The status the catalog advertises. `secrets.use` is enforced by the manifest
-/// rules, but no host serves it yet, so the catalog shows it as reserved.
+/// The status the catalog advertises for each capability.
 fn advertised_status(capability: Capability) -> CapabilityStatus {
-    match capability {
-        Capability::SecretsUse => CapabilityStatus::Reserved,
-        other => other.status(),
-    }
+    capability.status()
 }
 
 pub fn surface_catalog() -> SurfaceCatalog {

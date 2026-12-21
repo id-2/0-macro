@@ -8,6 +8,8 @@ import { useProjectSavedViews } from '@app/features/projects/context/project-sav
 import { ProjectSavedViewsList } from '@app/features/projects/views/project-saved-views';
 import { SidebarRoutineSuggestions } from '@app/features/routine-suggestions/routine-suggestions';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { ExtensionSidebarGroups } from '@app/lib/extension-host/views/sidebar-groups';
 import { t } from '@app/lib/i18n';
 import { useNavigate } from '@app/lib/split-router';
 import { tasksTimeRoute } from '@app/routes/routes';
@@ -24,6 +26,7 @@ import ClockIcon from '@icon/system/regular/clock.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import { useFavoritesData } from '@queries/favorites/favorites';
+import type { ObjectRef } from '@rox-one/extension-sdk';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
 import { createMemo, For, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -117,6 +120,18 @@ function TaskFavorites(props: {
       )
       .sort((left, right) => left.sortOrder - right.sortOrder)
   );
+  const extensionHost = useOptionalExtensionHost();
+  const taskRefs = createMemo<readonly ObjectRef[] | undefined>(() => {
+    if (!extensionHost) return undefined;
+    return favorites().map((favorite) => ({
+      type: 'task',
+      id: favorite.entityId,
+      title: '',
+    }));
+  });
+  const favoritesById = createMemo(
+    () => new Map(favorites().map((favorite) => [favorite.entityId, favorite]))
+  );
   const openFavorite = (
     favorite: Favorite,
     fallbackName: string,
@@ -149,6 +164,18 @@ function TaskFavorites(props: {
         </CollapsibleSection.Header>
         <CollapsibleSection.Content>
           <ViewSidebar.Nav aria-label="Favorite tasks">
+            <ExtensionSidebarGroups
+              target="tasks"
+              refs={taskRefs}
+              rowOf={(id) => favoritesById().get(id)}
+              renderRows={(grouped) => (
+                <For each={grouped}>
+                  {(favorite) => (
+                    <FavoriteRow favorite={favorite} onOpen={openFavorite} />
+                  )}
+                </For>
+              )}
+            />
             <For each={favorites()}>
               {(favorite) => (
                 <FavoriteRow favorite={favorite} onOpen={openFavorite} />

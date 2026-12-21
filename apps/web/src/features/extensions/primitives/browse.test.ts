@@ -20,6 +20,7 @@ it('holds back the catalog search on a direct guide visit and runs it on Browse'
           });
           return {
             data: () => undefined,
+            loading: () => false,
             failure: () => undefined,
             retry() {},
           };

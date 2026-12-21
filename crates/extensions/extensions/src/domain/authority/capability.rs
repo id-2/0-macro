@@ -206,10 +206,10 @@ impl Capability {
             | Self::SecretsUse
             | Self::CatalogPropose
             | Self::DictationTranscribe
-            | Self::UiSplit => CapabilityStatus::Enforced,
+            | Self::UiSplit
+            | Self::MessagesRead => CapabilityStatus::Enforced,
             Self::FilesRead | Self::FilesWrite | Self::ProcessLaunch => CapabilityStatus::Executor,
-            Self::MessagesRead
-            | Self::NetworkPublish
+            Self::NetworkPublish
             | Self::ComputerControl
             | Self::ProfileRead
             | Self::ProfileWrite

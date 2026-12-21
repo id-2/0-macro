@@ -16,6 +16,8 @@ import {
   RemoveTeamAgentDialog,
   RemoveTeamAgentMenuItem,
 } from '@app/features/settings/views/remove-team-agent';
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { ExtensionSidebarGroups } from '@app/lib/extension-host/views/sidebar-groups';
 import { formatLocale, t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import { useChannelDirectory } from '@core/context/channels';
@@ -36,6 +38,7 @@ import {
   useAgentTeammatesEnabled,
   useCurrentTeamAgents,
 } from '@queries/team-agents/current-team-agents';
+import type { ObjectRef } from '@rox-one/extension-sdk';
 import type { TeamAgent } from '@service-auth/team-agents';
 import { Key } from '@solid-primitives/keyed';
 import { cn, Dropdown, pressHandlers } from '@ui';
@@ -421,6 +424,18 @@ export function TeammateAgentsSection(props: TeammateAgentsSectionProps) {
   const loading = () => sectionState() === 'loading';
   const failed = () => sectionState() === 'failed';
 
+  const extensionHost = useOptionalExtensionHost();
+  const teammateRefs = createMemo<readonly ObjectRef[] | undefined>(() => {
+    if (!extensionHost) return undefined;
+    return matching().map((row) => ({
+      type: 'agent-session',
+      id: row.agent.userId,
+      title: row.agent.name,
+    }));
+  });
+  const teammatesById = createMemo(
+    () => new Map(matching().map((row) => [row.agent.userId, row]))
+  );
   const openRow = (row: TeammateRow) => {
     if (row.dm) props.onOpenChannel(row.dm.channelId);
     else props.onOpenTeammate(row.agent.userId);
@@ -481,6 +496,29 @@ export function TeammateAgentsSection(props: TeammateAgentsSectionProps) {
                 />
               )}
             </For>
+            <ExtensionSidebarGroups
+              target="agents"
+              refs={teammateRefs}
+              rowOf={(id) => teammatesById().get(id)}
+              renderRows={(grouped) => (
+                <For each={grouped}>
+                  {(row) => (
+                    <TeammateAgentRow
+                      row={row}
+                      active={
+                        !!row.dm && props.activeChannelId === row.dm?.channelId
+                      }
+                      onOpen={() => openRow(row)}
+                      onRemove={
+                        isAdmin(row.agent.teamId)
+                          ? () => setToRemove(row.agent)
+                          : undefined
+                      }
+                    />
+                  )}
+                </For>
+              )}
+            />
             <Switch>
               <Match when={loading()}>
                 <TeammateSkeleton />

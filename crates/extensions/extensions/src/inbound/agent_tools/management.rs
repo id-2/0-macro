@@ -19,9 +19,10 @@ use uuid::Uuid;
 
 use super::ports::{
     ApplyOutcome, ApplyRequest, Caller, Change, DeleteDataOutcome, DeleteDataRequest,
-    ExtensionManagement, HealthQuery, HealthReport, InstallFilter, ListQuery, ManagementError,
-    PackageDetails, Plan, PlanRequest, ProfileInstalls, ReadQuery, ReadSection, RevokeOutcome,
-    RevokeRequest, SafeModeOutcome, SearchQuery, SearchResult, SurfacesQuery, SurfacesReport,
+    DraftExtensionOutcome, DraftExtensionRequest, ExtensionManagement, HealthQuery, HealthReport,
+    InstallFilter, ListQuery, ManagementError, PackageDetails, Plan, PlanRequest, ProfileInstalls,
+    ReadQuery, ReadSection, RevokeOutcome, RevokeRequest, SafeModeOutcome, SearchQuery,
+    SearchResult, SurfacesQuery, SurfacesReport,
 };
 
 /// What the management tools need: the service port and the session the
@@ -623,7 +624,57 @@ impl AsyncTool<ExtensionAgentToolContext> for SetExtensionSafeMode {
     }
 }
 
-/// The ten management tools, registered once in `ai_tools`.
+/// Create a personal declarative-only extension draft for preview (U18).
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(
+    title = "DraftExtension",
+    description = "Create a temporary declarative-only extension draft (at most 5 active drafts per user, up to 24 hours TTL). Rejects bundled code or handler fields and requires explicit preview consent from the user."
+)]
+pub struct DraftExtension {
+    /// Declarative-only manifest JSON.
+    #[schemars(description = "Manifest JSON with execution.kind set to declarative and no handler fields")]
+    pub manifest: serde_json::Value,
+    /// Optional lifetime in hours (1 to 24).
+    #[schemars(description = "Draft lifetime in hours (1 to 24; defaults to 24)")]
+    #[serde(default)]
+    pub ttl_hours: Option<i64>,
+    /// Explicit preview consent.
+    #[schemars(description = "true when the user consented to preview this declarative draft")]
+    pub preview_consent: bool,
+}
+
+impl ToolAnnotated for DraftExtension {
+    const ANNOTATIONS: ToolAnnotations = ToolAnnotations::additive("Draft extension");
+}
+
+#[async_trait]
+impl AsyncTool<ExtensionAgentToolContext> for DraftExtension {
+    type Output = DraftExtensionOutcome;
+
+    #[tracing::instrument(skip_all, err)]
+    async fn call(
+        &self,
+        context: ServiceContext<ExtensionAgentToolContext>,
+        request: RequestContext,
+    ) -> ToolResult<Self::Output> {
+        let caller = context.caller(&request);
+        context
+            .management
+            .draft(
+                &caller,
+                DraftExtensionRequest {
+                    manifest: self.manifest.clone(),
+                    ttl_hours: self.ttl_hours,
+                    preview_consent: self.preview_consent,
+                },
+            )
+            .await
+            .map_err(tool_error)
+    }
+}
+
+/// The eleven management tools, registered once in `ai_tools`.
 pub fn management_toolset() -> AsyncToolCollection<ExtensionAgentToolContext> {
     AsyncToolCollection::new()
         .add_tool::<SearchExtensions, ExtensionAgentToolContext>()
@@ -636,8 +687,9 @@ pub fn management_toolset() -> AsyncToolCollection<ExtensionAgentToolContext> {
         .add_tool::<RevokeExtensionPermissions, ExtensionAgentToolContext>()
         .add_tool::<DeleteExtensionData, ExtensionAgentToolContext>()
         .add_tool::<SetExtensionSafeMode, ExtensionAgentToolContext>()
+        .add_tool::<DraftExtension, ExtensionAgentToolContext>()
 }
 
-/// Machine names of the ten tools with their effect class, for the
+/// Machine names of the eleven tools with their effect class, for the
 /// SDK-tag snapshot test and for hosts that list them.
 pub use crate::domain::models::MANAGEMENT_TOOLS;

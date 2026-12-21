@@ -842,10 +842,104 @@ pub fn build_skill_tool_context(
     ))
 }
 
+/// Whether an extension agent-context scope applies to the supplied turn context.
+///
+/// An empty `projects` or `providers` list does not narrow that axis. When a list is
+/// non-empty, the corresponding turn value must be present and match an entry.
+#[must_use]
+pub fn agent_scope_matches(
+    scope: &extensions::inbound::agent_tools::ports::AgentScope,
+    project_id: Option<&str>,
+    provider: Option<&str>,
+) -> bool {
+    let project_ok = scope.projects.is_empty()
+        || project_id.is_some_and(|project| {
+            scope
+                .projects
+                .iter()
+                .any(|allowed| allowed == project)
+        });
+    let provider_ok = scope.providers.is_empty()
+        || provider.is_some_and(|current| {
+            scope
+                .providers
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(current))
+        });
+    project_ok && provider_ok
+}
+
 /// The skills of the user's enabled extension packages, as a second source of
-/// `ListSkills` and `ReadSkill`. A skill narrowed by `when` to projects or
-/// providers is left out: a listing has no turn to match it against.
-struct ExtensionPackageSkills(Arc<dyn extensions::inbound::agent_tools::ExtensionManagement>);
+/// `ListSkills` and `ReadSkill`. When turn context (`project_id`, `provider`) is
+/// supplied, skills narrowed by `when` are evaluated against it; otherwise only
+/// unconditional skills are returned.
+struct ExtensionPackageSkills {
+    management: Arc<dyn extensions::inbound::agent_tools::ExtensionManagement>,
+    project_id: Option<String>,
+    provider: Option<String>,
+}
+
+impl ExtensionPackageSkills {
+    fn new(management: Arc<dyn extensions::inbound::agent_tools::ExtensionManagement>) -> Self {
+        Self {
+            management,
+            project_id: None,
+            provider: None,
+        }
+    }
+
+    fn with_turn_context(
+        management: Arc<dyn extensions::inbound::agent_tools::ExtensionManagement>,
+        project_id: Option<String>,
+        provider: Option<String>,
+    ) -> Self {
+        Self {
+            management,
+            project_id,
+            provider,
+        }
+    }
+
+    async fn load_for(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        project_id: Option<&str>,
+        provider: Option<&str>,
+    ) -> Result<Vec<skills_core::model::ExtensionSkill>, skills_core::model::SkillError> {
+        let caller = extensions::inbound::agent_tools::ports::Caller::program(
+            rox_user_id::cowlike::CowLike::into_owned(user_id.clone()),
+            None,
+        );
+        let context = self
+            .management
+            .package_agent_context(&caller)
+            .await
+            .map_err(|error| {
+                skills_core::model::SkillError::ListFailed(anyhow::anyhow!(
+                    "extension agent context: {}",
+                    error.code.as_str()
+                ))
+            })?;
+        Ok(context
+            .skills
+            .into_iter()
+            .filter(|skill| {
+                if project_id.is_none() && provider.is_none() {
+                    skill.scope.is_always()
+                } else {
+                    agent_scope_matches(&skill.scope, project_id, provider)
+                }
+            })
+            .map(|skill| skills_core::model::ExtensionSkill {
+                id: skill.id,
+                name: skill.name,
+                package_id: skill.package_id,
+                description: skill.description,
+                markdown: skill.markdown,
+            })
+            .collect())
+    }
+}
 
 impl skills_core::ports::ExtensionSkillSource for ExtensionPackageSkills {
     fn extension_skills<'a>(
@@ -863,32 +957,8 @@ impl skills_core::ports::ExtensionSkillSource for ExtensionPackageSkills {
         >,
     > {
         Box::pin(async move {
-            let caller = extensions::inbound::agent_tools::ports::Caller::program(
-                rox_user_id::cowlike::CowLike::into_owned(user_id.clone()),
-                None,
-            );
-            let context = self
-                .0
-                .package_agent_context(&caller)
+            self.load_for(user_id, self.project_id.as_deref(), self.provider.as_deref())
                 .await
-                .map_err(|error| {
-                    skills_core::model::SkillError::ListFailed(anyhow::anyhow!(
-                        "extension agent context: {}",
-                        error.code.as_str()
-                    ))
-                })?;
-            Ok(context
-                .skills
-                .into_iter()
-                .filter(|skill| skill.scope.is_always())
-                .map(|skill| skills_core::model::ExtensionSkill {
-                    id: skill.id,
-                    name: skill.name,
-                    package_id: skill.package_id,
-                    description: skill.description,
-                    markdown: skill.markdown,
-                })
-                .collect())
         })
     }
 }
@@ -2779,9 +2849,32 @@ impl ToolServiceContext {
     ) -> Self {
         let skills = (*self.skill_tool_context.service)
             .clone()
-            .with_extension_skills(Arc::new(ExtensionPackageSkills(management.clone())));
+            .with_extension_skills(Arc::new(ExtensionPackageSkills::new(management.clone())));
         self.skill_tool_context = SkillToolContext::new(skills);
         self.extension_tool_context = ToolExtensionToolContext::new(management);
+        self
+    }
+
+    /// Evaluate `when.{projects,providers}` filters on extension package skills
+    /// for a specific turn without changing `extension_skills(user_id)` defaults.
+    #[must_use]
+    pub fn with_extension_turn_context(
+        mut self,
+        project_id: Option<String>,
+        provider: Option<String>,
+    ) -> Self {
+        if project_id.is_none() && provider.is_none() {
+            return self;
+        }
+        let management = self.extension_tool_context.management.clone();
+        let skills = (*self.skill_tool_context.service)
+            .clone()
+            .with_extension_skills(Arc::new(ExtensionPackageSkills::with_turn_context(
+                management,
+                project_id,
+                provider,
+            )));
+        self.skill_tool_context = SkillToolContext::new(skills);
         self
     }
 }

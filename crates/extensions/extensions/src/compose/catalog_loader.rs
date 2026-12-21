@@ -28,7 +28,9 @@ use extension_catalog::model::{
 };
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
-use extension_manifest::{Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit};
+use extension_manifest::{
+    Compatibility, ExtensionManifest, ProblemCode, SemVer, SemVerRange, Setting, check_sdk_fit,
+};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -38,7 +40,7 @@ use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
 use crate::domain::authority::ids::TeamId;
 use crate::domain::models::{
-    Admission, ErrorCode, PackageId, ReleaseFacts, RequestedPermission, Version,
+    Admission, ErrorCode, PackageId, PartId, ReleaseFacts, RequestedPermission, Version,
 };
 use crate::domain::slot_holders::{SlotClaim, slot_claims};
 
@@ -283,7 +285,7 @@ fn default_scope_for_capability(package_id: &str, capability: Capability) -> Opt
             object: ObjectKind::AgentSession,
             ids: BTreeSet::new(),
         },
-        Capability::MessagesWrite => Scope::Entities {
+        Capability::MessagesRead | Capability::MessagesWrite => Scope::Entities {
             object: ObjectKind::Channel,
             ids: BTreeSet::new(),
         },
@@ -301,8 +303,7 @@ fn default_scope_for_capability(package_id: &str, capability: Capability) -> Opt
             operations: BTreeSet::new(),
         },
         Capability::CatalogPropose => Scope::CuratorQueue,
-        Capability::MessagesRead
-        | Capability::FilesRead
+        Capability::FilesRead
         | Capability::FilesWrite
         | Capability::NetworkPublish
         | Capability::ProcessLaunch
@@ -371,14 +372,71 @@ fn manifest_tool_entries(manifest: &serde_json::Value) -> Vec<ToolEntry> {
         .unwrap_or_default()
 }
 
-/// What [`load_manifest_facts`] reads from one manifest.
-type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl, Vec<ToolEntry>);
+/// Default settings object collected from every setting declaration in `manifest`.
+fn extract_default_settings(manifest: &ExtensionManifest) -> serde_json::Value {
+    let mut defaults = serde_json::Map::new();
+    for setting in &manifest.settings {
+        let (key, value) = match setting {
+            Setting::Boolean { key, default, .. } => {
+                (key.as_str(), serde_json::Value::Bool(*default))
+            }
+            Setting::String { key, default, .. } => {
+                (key.as_str(), serde_json::Value::String(default.clone()))
+            }
+            Setting::Number { key, default, .. } => {
+                let Some(num) = serde_json::Number::from_f64(*default) else {
+                    continue;
+                };
+                (key.as_str(), serde_json::Value::Number(num))
+            }
+            Setting::Enum { key, default, .. } => (
+                key.as_str(),
+                serde_json::Value::String(default.as_str().to_owned()),
+            ),
+            Setting::Json { key, default, .. } => (key.as_str(), default.clone()),
+        };
+        defaults.insert(key.to_owned(), value);
+    }
+    serde_json::Value::Object(defaults)
+}
 
-/// Rail panels, exclusive slot claims and agent context of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
-/// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
+/// What [`load_manifest_facts`] reads from one manifest.
+struct ManifestFacts {
+    rail_panels: u32,
+    slot_claims: Vec<SlotClaim>,
+    agent_context: AgentContextDecl,
+    tool_entries: Vec<ToolEntry>,
+    data_version: u32,
+    settings_schema_version: u32,
+    default_settings: serde_json::Value,
+    parts: BTreeSet<PartId>,
+}
+
+/// Rail panels, slot claims, agent context, agent tools, and release metadata of each manifest
+/// version on disk for `package_id`: `<id>/rox-extension.json` (falling back to
+/// `<parent>/apps/web/src/extensions/<id>/rox-extension.json` in dev checkouts) and
+/// `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
 fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, ManifestFacts> {
     let package_dir = dir.join(package_id);
-    let mut paths = vec![package_dir.join("rox-extension.json")];
+    let primary_manifest = package_dir.join("rox-extension.json");
+    let mut paths = Vec::new();
+    if primary_manifest.is_file() {
+        paths.push(primary_manifest);
+    } else if let Some(dev_manifest) = dir
+        .parent()
+        .map(|parent| {
+            parent
+                .join("apps")
+                .join("web")
+                .join("src")
+                .join("extensions")
+                .join(package_id)
+                .join("rox-extension.json")
+        })
+        .filter(|path| path.is_file())
+    {
+        paths.push(dev_manifest);
+    }
     if let Ok(entries) = std::fs::read_dir(package_dir.join("previous")) {
         paths.extend(
             entries
@@ -386,7 +444,7 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
                 .map(|entry| entry.path().join("rox-extension.json")),
         );
     }
-    let mut counts = BTreeMap::new();
+    let mut facts_by_version = BTreeMap::new();
     for path in paths {
         let Ok(bytes) = std::fs::read(&path) else {
             continue;
@@ -397,19 +455,42 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
         if manifest.get("id").and_then(serde_json::Value::as_str) != Some(package_id) {
             continue;
         }
-        if let Some(version) = manifest.get("version").and_then(serde_json::Value::as_str) {
-            counts.insert(
-                version.to_owned(),
-                (
-                    count_rail_panels(&manifest),
-                    manifest_slot_claims(&manifest),
-                    AgentContextDecl::of_manifest_value(&manifest),
-                    manifest_tool_entries(&manifest),
-                ),
-            );
-        }
+        let Some(version) = manifest.get("version").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let facts = match extension_manifest::decode_manifest(&manifest) {
+            Ok(decoded) => {
+                let parts = decoded
+                    .parts
+                    .iter()
+                    .filter_map(|part| PartId::parse(part.id.as_str()).ok())
+                    .collect();
+                ManifestFacts {
+                    rail_panels: count_rail_panels(&manifest),
+                    slot_claims: slot_claims(&decoded),
+                    agent_context: AgentContextDecl::of_manifest_value(&manifest),
+                    tool_entries: tool_entries(&decoded),
+                    data_version: decoded.data_version,
+                    // ExtensionManifest does not define a settingsSchemaVersion field yet.
+                    settings_schema_version: 1,
+                    default_settings: extract_default_settings(&decoded),
+                    parts,
+                }
+            }
+            Err(_) => ManifestFacts {
+                rail_panels: count_rail_panels(&manifest),
+                slot_claims: Vec::new(),
+                agent_context: AgentContextDecl::of_manifest_value(&manifest),
+                tool_entries: Vec::new(),
+                data_version: 1,
+                settings_schema_version: 1,
+                default_settings: serde_json::json!({}),
+                parts: BTreeSet::new(),
+            },
+        };
+        facts_by_version.insert(version.to_owned(), facts);
     }
-    counts
+    facts_by_version
 }
 
 /// Convert declared capability strings into valid `RequestedPermission` entries for install plans.
@@ -565,12 +646,21 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
-            if let Some((count, claims, agent, tools)) = manifest_rail_panels.get(&entry.version) {
-                rail_panels.insert(version.clone(), *count);
-                slot_claims.insert(version.clone(), claims.clone());
-                agent_context.insert(version.clone(), agent.clone());
-                tool_entries_by_version.insert(version.clone(), tools.clone());
-            }
+            let (data_version, settings_schema_version, default_settings, parts) =
+                if let Some(facts) = manifest_rail_panels.get(&entry.version) {
+                    rail_panels.insert(version.clone(), facts.rail_panels);
+                    slot_claims.insert(version.clone(), facts.slot_claims.clone());
+                    agent_context.insert(version.clone(), facts.agent_context.clone());
+                    tool_entries_by_version.insert(version.clone(), facts.tool_entries.clone());
+                    (
+                        facts.data_version,
+                        facts.settings_schema_version,
+                        facts.default_settings.clone(),
+                        facts.parts.clone(),
+                    )
+                } else {
+                    (1, 1, serde_json::json!({}), BTreeSet::new())
+                };
             dependencies.insert(
                 version.clone(),
                 entry
@@ -585,10 +675,10 @@ fn catalog_from_verified(
                     package_id: package_id.clone(),
                     version,
                     admission,
-                    data_version: 1,
-                    settings_schema_version: 1,
-                    default_settings: serde_json::json!({}),
-                    parts: BTreeSet::new(),
+                    data_version,
+                    settings_schema_version,
+                    default_settings,
+                    parts,
                     restart: None,
                     requested_permissions,
                     published_at: Some(entry.published_at),

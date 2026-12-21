@@ -67,7 +67,15 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: false,
-        handlers: &["terminalAdapter", "onSessionClosed"],
+        handlers: &[
+            "terminalAdapter",
+            "toolTerminalOpen",
+            "toolTerminalSend",
+            "toolTerminalRead",
+            "toolTerminalSignal",
+            "toolTerminalClose",
+            "toolTerminalList",
+        ],
     },
     ServerEntry {
         package_id: "rox.agent-traces",
@@ -169,7 +177,7 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["onSessionClosed"],
+        handlers: &["onSessionClosed", "migrateToV1"],
     },
     ServerEntry {
         package_id: "rox.ext-catalog-sources",
@@ -275,7 +283,7 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: false,
-        handlers: &["filesAdapter"],
+        handlers: &["filesAdapter", "runUploadGc"],
     },
     ServerEntry {
         package_id: "rox.office-readonly",
@@ -329,7 +337,7 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolGlossaryLookup"],
+        handlers: &["toolGlossaryLookup", "migrateToV1"],
     },
     ServerEntry {
         package_id: "rox.session-environment",
@@ -369,7 +377,12 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolNotesRead", "toolNotesPropose", "toolNotesResolve"],
+        handlers: &[
+            "toolNotesRead",
+            "toolNotesPropose",
+            "toolNotesResolve",
+            "migrateToV1",
+        ],
     },
     ServerEntry {
         package_id: "rox.side-chat",
@@ -390,6 +403,7 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
             "toolUpdateState",
             "onSessionOpened",
             "runAutoComplete",
+            "migrateToV1",
         ],
     },
     ServerEntry {
@@ -444,7 +458,7 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: false,
-        handlers: &["filesAdapter"],
+        handlers: &["toolWorkspaceFiles", "workspaceFilesAdapter"],
     },
 ];
 

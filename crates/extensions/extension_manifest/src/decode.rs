@@ -513,7 +513,7 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 if !slot.takes_qualifiers() && !qualifiers.is_empty() {
                     found.schema(
                         format!("{place}.qualifiers"),
-                        "is allowed only for chat-code-block, document-preview and tool-result-view",
+                        "is allowed only for chat-code-block, document-preview, tool-result-view, message-directive, pending-interaction and provider-icon",
                     );
                 }
                 unique(found, &format!("{place}.qualifiers"), qualifiers.iter());
@@ -572,7 +572,8 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
             | Contribution::ComposerSource { .. }
             | Contribution::Command { .. }
             | Contribution::SettingsPage { .. }
-            | Contribution::ExecutorAdapter { .. } => {}
+            | Contribution::ExecutorAdapter { .. }
+            | Contribution::Theme { .. } => {}
         }
     }
     if always_listed > MAX_ALWAYS_LISTED {

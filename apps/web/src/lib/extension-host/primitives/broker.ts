@@ -316,8 +316,22 @@ export function createBrokeredData(
   }) => {
     authorizeData(scope, 'sessions.setTask');
     refuseIdentityArguments([request]);
-    // The base route links only (`LinkTaskRequest.task_id` is required).
-    if (request.taskId === null) throw new HostCallError('host_unavailable');
+    // The base agent-harness route links only (`LinkTaskRequest.task_id` is required);
+    // unlink (`taskId: null`) routes through the extensions broker `/calls` endpoint.
+    if (request.taskId === null) {
+      await send(transport, {
+        service: 'extensions',
+        method: 'POST',
+        path: `${packagePath(context)}/calls`,
+        body: {
+          installId: context.installId,
+          method: 'sessions.setTask',
+          args: [request],
+        },
+        signal: context.signal,
+      });
+      return;
+    }
     await send(transport, {
       service: 'agent-harness',
       method: 'PUT',

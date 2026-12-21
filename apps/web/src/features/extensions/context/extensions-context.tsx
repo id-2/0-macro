@@ -6,14 +6,18 @@ import {
   useContext,
 } from 'solid-js';
 import type {
+  ActiveTheme,
   ApplyOutcome,
   Change,
+  ContributionToggle,
   ExtensionDetails,
   ExtensionFailure,
+  ExtensionPack,
   ExtensionPlatform,
   ExtensionSummary,
   Plan,
   ProfileList,
+  SlotHolderEntry,
 } from '../core/types';
 
 export type ExtensionResult<T> = Promise<Result<T, ExtensionFailure>>;
@@ -67,6 +71,33 @@ export type ExtensionsSource = {
     operationId: string
   ): ExtensionResult<void>;
   checkHealth(profileId: string, packageId: string): ExtensionResult<void>;
+  slotHolders?(profileId: string): ExtensionResult<SlotHolderEntry[]>;
+  setSlotHolder?(
+    profileId: string,
+    slotId: string,
+    qualifier: string,
+    choice: string
+  ): ExtensionResult<SlotHolderEntry>;
+  packs?(): ExtensionResult<ExtensionPack[]>;
+  activeTheme?(profileId: string): ExtensionResult<ActiveTheme | null>;
+  setActiveTheme?(
+    profileId: string,
+    input: {
+      packageId: string | null;
+      themeId: string | null;
+      tokens: Record<string, string>;
+    }
+  ): ExtensionResult<ActiveTheme | null>;
+  contributionToggles?(
+    profileId: string,
+    packageId: string
+  ): ExtensionResult<ContributionToggle[]>;
+  setContributionToggle?(
+    profileId: string,
+    packageId: string,
+    contributionId: string,
+    disabled: boolean
+  ): ExtensionResult<ContributionToggle>;
 };
 
 export type ExtensionsCapabilities = {

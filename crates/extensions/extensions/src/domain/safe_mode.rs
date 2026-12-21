@@ -207,3 +207,52 @@ pub async fn exit<S: SafeModeStore>(
     may_exit(kind).map_err(Ok)?;
     store.clear(user).await.map_err(Err)
 }
+
+/// Detect whether launch arguments or `ROX_SAFE_MODE` ask to start in safe mode.
+#[must_use]
+pub fn is_launch_safe_mode(args: impl IntoIterator<Item = String>, env_value: Option<&str>) -> bool {
+    let env_enabled = env_value.is_some_and(|raw| {
+        let trimmed = raw.trim();
+        trimmed == "1" || trimmed.eq_ignore_ascii_case("true")
+    });
+    if env_enabled {
+        return true;
+    }
+    args.into_iter().any(|arg| arg == "--safe-mode")
+}
+
+/// Build the suspect list remaining after removing one package id.
+#[must_use]
+pub fn remove_suspect(suspects: &[String], package_id: &str) -> Vec<String> {
+    suspects
+        .iter()
+        .filter(|candidate| candidate.as_str() != package_id)
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn launch_safe_mode_detects_flag_and_env() {
+        assert!(!is_launch_safe_mode(vec!["macro".to_owned()], None));
+        assert!(!is_launch_safe_mode(vec!["macro".to_owned()], Some("0")));
+        assert!(is_launch_safe_mode(
+            vec!["macro".to_owned(), "--safe-mode".to_owned()],
+            None
+        ));
+        assert!(is_launch_safe_mode(vec!["macro".to_owned()], Some("1")));
+        assert!(is_launch_safe_mode(vec!["macro".to_owned()], Some("TRUE")));
+    }
+
+    #[test]
+    fn remove_suspect_drops_only_target_package() {
+        let remaining = remove_suspect(
+            &["rox.alpha".to_owned(), "rox.beta".to_owned()],
+            "rox.alpha",
+        );
+        assert_eq!(remaining, vec!["rox.beta".to_owned()]);
+    }
+}

@@ -61,6 +61,17 @@ import {
   type PlatformSupport,
   type ProfileList,
 } from '../core/types';
+import {
+  applyExtensionThemeTokens,
+  clearExtensionThemeTokens,
+  fetchActiveTheme,
+  fetchContributionToggles,
+  fetchPacks,
+  fetchSlotHolders,
+  saveActiveTheme,
+  saveContributionToggle,
+  saveSlotHolder,
+} from './governance';
 
 /** Codes after which the same request may succeed. */
 const RETRYABLE = new Set([
@@ -291,11 +302,37 @@ export function toInstallState(
       live && live.restartPending !== 'none'
         ? { reason: live.restartPending }
         : null,
-    health: {
-      status: live?.status ?? 'ok',
-      code: live?.lastError?.code ?? live?.lastOperation?.code ?? undefined,
-      checkedAt: live?.lastError?.at,
-    },
+    health: (() => {
+      const extended = live as
+        | (InstallHealthDto & {
+            savedState?: string;
+            activationState?: string;
+            activationMs?: number | null;
+            chunkBytes?: number | null;
+            lastCrashReport?: {
+              contributionId: string;
+              errorMessage: string;
+              occurredAt: string;
+            } | null;
+            dependencyEdges?: {
+              toPackage: string;
+              optional: boolean;
+              satisfied: boolean;
+            }[];
+          })
+        | undefined;
+      return {
+        status: live?.status ?? 'ok',
+        savedState: extended?.savedState,
+        activationState: extended?.activationState,
+        activationMs: extended?.activationMs ?? undefined,
+        chunkBytes: extended?.chunkBytes ?? undefined,
+        lastCrashReport: extended?.lastCrashReport ?? undefined,
+        dependencyEdges: extended?.dependencyEdges,
+        code: live?.lastError?.code ?? live?.lastOperation?.code ?? undefined,
+        checkedAt: live?.lastError?.at,
+      };
+    })(),
     update:
       activeVersion !== null && activeVersion !== item.latestVersion
         ? {
@@ -596,6 +633,48 @@ export function createExtensionsSource(
         () => undefined
       );
       await invalidateExtensionState({ broadcast: false });
+      return result;
+    },
+    slotHolders: (profileId) =>
+      settle(fetchSlotHolders(profileId), (value) => value),
+    async setSlotHolder(profileId, slotId, qualifier, choice) {
+      const result = await settle(
+        saveSlotHolder(profileId, slotId, qualifier, choice),
+        (value) => value
+      );
+      await invalidateExtensionState({ broadcast: result.isOk() });
+      return result;
+    },
+    packs: () => settle(fetchPacks(), (value) => value),
+    activeTheme: (profileId) =>
+      settle(fetchActiveTheme(profileId), (value) => value),
+    async setActiveTheme(profileId, input) {
+      const result = await settle(
+        saveActiveTheme(profileId, input),
+        (value) => value
+      );
+      if (result.isOk()) {
+        if (result.value) {
+          applyExtensionThemeTokens(result.value.tokens);
+        } else {
+          clearExtensionThemeTokens(Object.keys(input.tokens));
+        }
+      }
+      return result;
+    },
+    contributionToggles: (profileId, packageId) =>
+      settle(fetchContributionToggles(profileId, packageId), (value) => value),
+    async setContributionToggle(
+      profileId,
+      packageId,
+      contributionId,
+      disabled
+    ) {
+      const result = await settle(
+        saveContributionToggle(profileId, packageId, contributionId, disabled),
+        (value) => value
+      );
+      await invalidateExtensionState({ broadcast: result.isOk() });
       return result;
     },
   };

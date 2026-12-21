@@ -64,9 +64,9 @@ test.describe
         const apiIds = catalogPage.items.map((item) => item.packageId);
         const uniqueApiIds = new Set(apiIds);
 
-        // Must contain exactly 50 unique curated packages, excluding control package.
-        expect(uniqueApiIds.size).toBe(50);
-        expect(catalogPage.total).toBe(50);
+        // Derive expected count from CATALOG_50 so catalog additions stay synchronized.
+        expect(uniqueApiIds.size).toBe(CATALOG_50.length);
+        expect(catalogPage.total).toBe(CATALOG_50.length);
         expect(uniqueApiIds.has(CONTROL_PACKAGE_ID)).toBe(false);
 
         const expectedIds = new Set(CATALOG_50.map((entry) => entry.roxId));
@@ -93,7 +93,8 @@ test.describe
         await expect(results).toBeVisible();
 
         const tileCount = await ada.page.getByTestId('extension-tile').count();
-        expect(tileCount).toBe(50);
+        // Keep UI tile count tied to CATALOG_50 instead of a literal count.
+        expect(tileCount).toBe(CATALOG_50.length);
 
         // Verify zero requests needed external marketplace hosts.
         expect(

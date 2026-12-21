@@ -1,3 +1,4 @@
+import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import type { BlockTool } from '@components/app/block-tool';
 import { BlockToolbar } from '@components/app/block-toolbar';
 import {
@@ -48,7 +49,7 @@ export function markdownHeaderMenu(
 export function MarkdownHeader(props: {
   collaborationStatus: Accessor<SyncSourceStatus | undefined>;
 }) {
-  const { documentId } = useMarkdownDocument();
+  const { documentId, kind } = useMarkdownDocument();
   const { displayName } = useMarkdownName();
   const { fileOperations, actions, openShare } = useMarkdownDocumentTools();
   const headerEntity = useMarkdownHeaderEntity();
@@ -56,14 +57,40 @@ export function MarkdownHeader(props: {
   return (
     <>
       <SplitHeaderLeft>
-        <BlockItemSplitLabel
-          name={displayName}
-          icon={
-            <Show when={headerEntity()}>
-              {(entity) => <MarkdownAppearanceIcon entity={entity()} />}
-            </Show>
+        <Show
+          when={kind() === 'task'}
+          fallback={
+            <BlockItemSplitLabel
+              name={displayName}
+              icon={
+                <Show when={headerEntity()}>
+                  {(entity) => <MarkdownAppearanceIcon entity={entity()} />}
+                </Show>
+              }
+            />
           }
-        />
+        >
+          <ExclusiveSlot
+            slot="task-card"
+            props={{
+              target: {
+                type: 'task',
+                id: documentId(),
+                title: displayName() ?? '',
+              },
+            }}
+            builtin={() => (
+              <BlockItemSplitLabel
+                name={displayName}
+                icon={
+                  <Show when={headerEntity()}>
+                    {(entity) => <MarkdownAppearanceIcon entity={entity()} />}
+                  </Show>
+                }
+              />
+            )}
+          />
+        </Show>
         <SkillBadge />
       </SplitHeaderLeft>
 

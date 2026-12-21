@@ -91,7 +91,7 @@ export function createSlotRuntime(input: {
         .rows('slot')
         .filter(
           (row) =>
-            row.contribution.slot === slot &&
+            (row.contribution.slot as string) === slot &&
             row.contribution.mode === 'additive' &&
             (objectType === undefined ||
               (row.contribution.objectTypes ?? []).includes(objectType)) &&

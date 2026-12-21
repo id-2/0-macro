@@ -771,12 +771,12 @@ describe('PackageBroker, settings, openBeside, session.updated, and chat cards',
     expect(requests).toHaveLength(1);
   });
 
-  it('allows sessions.setTask when tasks.write is granted and refuses unlink null with host_unavailable', async () => {
+  it('allows sessions.setTask when tasks.write is granted and routes unlink null through broker /calls', async () => {
     const { host, requests, setTransportHandler } = createHarness(
       profileSet('profile-a', [
         {
           ...CONTROL_ENABLED,
-          grantedCapabilities: ['tasks.read', 'tasks.write'],
+          grantedCapabilities: ['tasks.read', 'tasks.write', 'sessions.link'],
         },
       ])
     );
@@ -784,7 +784,7 @@ describe('PackageBroker, settings, openBeside, session.updated, and chat cards',
     await host.ensureActive(CONTROL_ID, 'onCommand:control-command');
     const pkgHost = host.packageHost(CONTROL_ID)!;
 
-    setTransportHandler(() => ({ status: 200, body: {} }));
+    setTransportHandler(() => ({ status: 200, body: { value: { ok: true } } }));
     await pkgHost.data.sessions.setTask({ sessionId: 's-1', taskId: 't-9' });
     expect(requests[0]).toMatchObject({
       service: 'agent-harness',
@@ -793,10 +793,16 @@ describe('PackageBroker, settings, openBeside, session.updated, and chat cards',
       body: { taskId: 't-9' },
     });
 
-    await expect(
-      pkgHost.data.sessions.setTask({ sessionId: 's-1', taskId: null })
-    ).rejects.toMatchObject({ code: 'host_unavailable' });
-    expect(requests).toHaveLength(1);
+    await pkgHost.data.sessions.setTask({ sessionId: 's-1', taskId: null });
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toMatchObject({
+      method: 'POST',
+      path: expect.stringContaining('/calls'),
+      body: {
+        method: 'sessions.setTask',
+        args: [{ sessionId: 's-1', taskId: null }],
+      },
+    });
   });
 
   it('supports Host.storage CRUD, Host.ui.openBeside, and Host.settings.set with cleanup', async () => {

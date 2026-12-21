@@ -67,7 +67,8 @@ export function webHandlerName(contribution: Contribution): string | undefined {
           'contentTransform',
           'agentSkill',
           'agentInstructions',
-          'mcpServer'
+          'mcpServer',
+          'theme'
         ),
       },
       () => undefined

@@ -36,6 +36,7 @@ import { invalidateExtensionState } from '@queries/extensions/queries';
 import { Telemetry } from '@rox-one/observability';
 import {
   type Accessor,
+  createEffect,
   createSignal,
   onCleanup,
   type ParentProps,
@@ -48,7 +49,7 @@ import type {
   SessionUpdateFeed,
 } from './context/contracts';
 import { ExtensionHostContextProvider } from './context/extension-host-context';
-import type { ObjectRef } from './core/types';
+import type { ObjectRef, ObjectType } from './core/types';
 import { EXTENSION_ENTRIES } from './entries.generated';
 import { HOTKEY_COMMAND_SINK } from './hotkey-command-sink';
 import { EXTENSION_MANIFESTS } from './manifests.generated';
@@ -58,6 +59,7 @@ import type {
   BrokerTransport,
   PackagePolicy,
 } from './primitives/broker';
+import { createExtensionHmrController } from './primitives/hmr';
 import { createExtensionHost, type ExtensionHost } from './primitives/host';
 import { HostCallError } from './primitives/host-call-error';
 import {
@@ -69,6 +71,7 @@ import {
   withLoadMarks,
 } from './primitives/load-marks';
 import { bindBuiltInWorkerEntry } from './sandbox/built-in-worker';
+import { initExtensionUiKit } from './ui-kit-bridge';
 import { AdditiveSlot } from './views/extension-slot';
 import { SafeModeBanner } from './views/safe-mode-banner';
 
@@ -261,6 +264,28 @@ function splitContentForRef(ref: ObjectRef): SplitContent | undefined {
   }
 }
 
+function objectRefForSplitContent(
+  content: SplitContent | undefined
+): { type: ObjectType; id: string } | undefined {
+  if (!content || !content.id) return undefined;
+  switch (content.type) {
+    case 'agent':
+      return { type: 'agent-session', id: content.id };
+    case 'task':
+      return { type: 'task', id: content.id };
+    case 'md':
+      return { type: 'document', id: content.id };
+    case 'project':
+      return { type: 'project', id: content.id };
+    case 'channel':
+      return { type: 'channel', id: content.id };
+    case 'email':
+      return { type: 'email-thread', id: content.id };
+    default:
+      return undefined;
+  }
+}
+
 export function openExtensionPanel(
   packageId: string,
   contributionId: string
@@ -378,6 +403,8 @@ export function ExtensionHostProvider(
   }>
 ) {
   const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
+  // Register native @ui and composite views for @rox-one/extension-sdk/ui before any extension mounts.
+  initExtensionUiKit();
   // Read before any chunk loads: marks that survived the last start are cut loads.
   const boot = readBoot(localStorage);
   const [tabSafe, setTabSafe] = createSignal(
@@ -419,6 +446,29 @@ export function ExtensionHostProvider(
     styleSurface: document.documentElement.style,
   });
   onCleanup(() => fireAndForget(host.dispose(), 'extension-host'));
+  const hmr = createExtensionHmrController(host);
+  onCleanup(() => hmr.dispose());
+  let lastOpenedKey: string | undefined;
+  createEffect(() => {
+    const manager = globalSplitManager();
+    if (!manager) return;
+    const activeId =
+      typeof manager.activeSplitId === 'function'
+        ? manager.activeSplitId()
+        : undefined;
+    const activeContent = activeId
+      ? manager.splits().find((split) => split.id === activeId)?.content
+      : undefined;
+    const ref = objectRefForSplitContent(activeContent);
+    if (!ref) {
+      lastOpenedKey = undefined;
+      return;
+    }
+    const key = `${ref.type}:${ref.id}`;
+    if (key === lastOpenedKey) return;
+    lastOpenedKey = key;
+    host.emit('object.opened', { type: ref.type, id: ref.id });
+  });
   return (
     <ExtensionHostContextProvider host={host}>
       {props.children}
@@ -432,6 +482,37 @@ export function ExtensionHostProvider(
         record={enablement.record()}
         tabOnly={tabSafe()}
         onExitTab={() => setTabSafe(false)}
+        onDisableSuspectAndExit={async (packageId) => {
+          const profilesResult = await extensionsClient.profiles();
+          if (profilesResult.isErr()) {
+            throw new Error(profilesResult.error.code);
+          }
+          const profile =
+            profilesResult.value.find((p) => p.kind === 'personal') ??
+            profilesResult.value[0];
+          if (!profile) throw new Error('not_found');
+          const planResult = await extensionsClient.plan(profile.profileId, [
+            { kind: 'disable', packageId },
+          ]);
+          if (planResult.isErr()) throw new Error(planResult.error.code);
+          const { planId, digest } = planResult.value;
+          const consentResult = await extensionsClient.consent(
+            profile.profileId,
+            planId,
+            digest
+          );
+          if (consentResult.isErr()) throw new Error(consentResult.error.code);
+          const applyResult = await extensionsClient.apply(
+            'disable',
+            profile.profileId,
+            packageId,
+            { planId, digest }
+          );
+          if (applyResult.isErr()) throw new Error(applyResult.error.code);
+          const exitResult = await extensionsClient.exitSafeMode();
+          if (exitResult.isErr()) throw new Error(exitResult.error.code);
+          await enablement.refetch();
+        }}
         onExit={async () => {
           const result = await extensionsClient.exitSafeMode();
           if (result.isErr()) throw new Error(result.error.code);

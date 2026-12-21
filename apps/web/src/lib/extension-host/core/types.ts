@@ -57,6 +57,7 @@ export const CONTRIBUTION_KINDS = [
   'agentSkill',
   'agentInstructions',
   'mcpServer',
+  'theme',
 ] as const satisfies readonly SdkContributionKind[];
 
 export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];

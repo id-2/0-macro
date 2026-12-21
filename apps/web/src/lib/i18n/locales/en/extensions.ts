@@ -235,4 +235,50 @@ export default {
   error_unreachable: 'No answer from Rox',
   error_invalid_response: 'Unexpected answer from Rox',
   error_unknown: 'Something went wrong',
+
+  safeModeEnter: 'Enter safe mode',
+  safeModeEnterTitle: 'Turn off all extensions?',
+  safeModeEnterBody:
+    'Safe mode disables every extension across your sessions until you turn it off from the banner. Your extension settings stay saved.',
+  safeModeEnterConfirm: 'Enter safe mode',
+  safeModeEnterFailed: 'Could not enter safe mode',
+  safeModeDisableSuspectAndExit: 'Disable {{id}} & exit',
+
+  placesTitle: 'Places',
+  placesSubtitle:
+    'Choose which extension owns each shared exclusive place in this profile.',
+  placesWinner: 'Active: {{name}}',
+  placesChoiceAuto: 'Automatic (default)',
+  placesChoiceBuiltin: 'Built-in view',
+  placesChoiceLabel: 'Holder for {{slot}}',
+  placesResetAuto: 'Reset to auto',
+
+  healthSavedState: 'Saved state',
+  healthActivationState: 'Activation state',
+  healthWaitingDependency: 'Waiting for dependency',
+  healthActivationMs: 'Activation time',
+  healthDurationMs: '{{ms}} ms',
+  healthChunkBytes: 'Chunk size',
+  healthBytes: '{{bytes}} B',
+  healthCrashReport: 'Last crash in {{contribution}}',
+  healthDependencyEdges: 'Dependency status',
+  healthDependencySatisfied: 'Ready',
+  healthDependencyMissing: 'Missing or off',
+
+  sectionContributions: 'Contributions',
+  contributionsHint:
+    'Disable individual contributions while keeping the extension installed. Choices persist across updates.',
+  contributionToggleLabel: 'Toggle contribution {{id}}',
+
+  packsTitle: 'Packs',
+  packsSubtitle:
+    'Install curated extension bundles together with automatic rollback if any step fails.',
+  packsInstall: 'Install pack',
+
+  themeTitle: 'Active theme',
+  themeSubtitle:
+    'Pick one WCAG-checked theme for this profile. Only one extension theme runs at a time.',
+  themeBuiltin: 'Built-in theme',
+  themeActiveBadge: 'Active',
+  themeReset: 'Reset to built-in',
 };

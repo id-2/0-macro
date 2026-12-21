@@ -1,4 +1,4 @@
-//! Extension point kinds (9 v0.1 + 5 v0.2 + 3 agent context = 17). A contribution is data;
+//! Extension point kinds (9 v0.1 + 5 v0.2 + 3 agent context + theme = 19). A contribution is data;
 //! its code loads on activation, and the host registers it from this
 //! declaration alone.
 //!
@@ -397,6 +397,51 @@ pub enum Contribution {
         #[specta(optional)]
         when: AgentWhen,
     },
+    /// A reversible light or dark theme supplying `--rox-*` CSS custom properties.
+    #[serde(rename_all = "camelCase")]
+    Theme {
+        id: LocalId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = LocalId)]
+        part: Option<LocalId>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[specta(optional)]
+        platforms: Vec<Platform>,
+        label_key: MessageKey,
+        appearance: ThemeAppearance,
+        tokens: BTreeMap<String, String>,
+    },
+}
+
+/// Appearance polarity of a `theme` contribution.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    JsonSchema,
+    Type,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum ThemeAppearance {
+    Light,
+    Dark,
+}
+
+/// Typed representation of a `theme` contribution.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ThemeContribution {
+    pub id: LocalId,
+    pub label_key: MessageKey,
+    pub appearance: ThemeAppearance,
+    pub tokens: BTreeMap<String, String>,
 }
 
 /// Where an agent contribution applies. An empty list does not narrow.
@@ -509,6 +554,7 @@ pub enum ContributionKind {
     AgentSkill,
     AgentInstructions,
     McpServer,
+    Theme,
 }
 
 /// Target surface for a reversible `styleSlot` contribution.
@@ -695,7 +741,8 @@ impl Contribution {
             | Self::ComposerSource { id, .. }
             | Self::AgentSkill { id, .. }
             | Self::AgentInstructions { id, .. }
-            | Self::McpServer { id, .. } => id,
+            | Self::McpServer { id, .. }
+            | Self::Theme { id, .. } => id,
         }
     }
 
@@ -719,7 +766,8 @@ impl Contribution {
             | Self::ComposerSource { part, .. }
             | Self::AgentSkill { part, .. }
             | Self::AgentInstructions { part, .. }
-            | Self::McpServer { part, .. } => part.as_ref(),
+            | Self::McpServer { part, .. }
+            | Self::Theme { part, .. } => part.as_ref(),
         }
     }
 
@@ -743,7 +791,8 @@ impl Contribution {
             | Self::ComposerSource { platforms, .. }
             | Self::AgentSkill { platforms, .. }
             | Self::AgentInstructions { platforms, .. }
-            | Self::McpServer { platforms, .. } => platforms,
+            | Self::McpServer { platforms, .. }
+            | Self::Theme { platforms, .. } => platforms,
         }
     }
 
@@ -768,6 +817,7 @@ impl Contribution {
             Self::AgentSkill { .. } => ContributionKind::AgentSkill,
             Self::AgentInstructions { .. } => ContributionKind::AgentInstructions,
             Self::McpServer { .. } => ContributionKind::McpServer,
+            Self::Theme { .. } => ContributionKind::Theme,
         }
     }
 
@@ -781,7 +831,8 @@ impl Contribution {
             Self::ContentTransform { .. }
             | Self::AgentSkill { .. }
             | Self::AgentInstructions { .. }
-            | Self::McpServer { .. } => None,
+            | Self::McpServer { .. }
+            | Self::Theme { .. } => None,
             Self::ObjectAction { handler, .. }
             | Self::Command { handler, .. }
             | Self::SettingsPage { handler, .. }
@@ -866,6 +917,25 @@ impl Contribution {
         }
     }
 
+    /// The typed theme fields, when this is a theme contribution.
+    pub fn as_theme(&self) -> Option<ThemeContribution> {
+        match self {
+            Self::Theme {
+                id,
+                label_key,
+                appearance,
+                tokens,
+                ..
+            } => Some(ThemeContribution {
+                id: id.clone(),
+                label_key: label_key.clone(),
+                appearance: *appearance,
+                tokens: tokens.clone(),
+            }),
+            _ => None,
+        }
+    }
+
     /// The message keys the contribution names.
     pub fn message_keys(&self) -> Vec<&MessageKey> {
         match self {
@@ -886,7 +956,11 @@ impl Contribution {
             | Self::ComposerSource { title_key, .. }
             | Self::AgentSkill { title_key, .. }
             | Self::AgentInstructions { title_key, .. }
-            | Self::McpServer { title_key, .. } => vec![title_key],
+            | Self::McpServer { title_key, .. }
+            | Self::Theme {
+                label_key: title_key,
+                ..
+            } => vec![title_key],
             Self::ContentTransform { title_key, ops, .. } => std::iter::once(title_key)
                 .chain(ops.iter().filter_map(TransformOp::label_key))
                 .collect(),

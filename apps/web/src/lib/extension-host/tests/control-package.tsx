@@ -3,11 +3,11 @@
  * `CONTRIBUTION_KINDS`; `test.throwing` fails in `activate`. Neither
  * is one of the shipped packages, and no host file names them.
  */
-import { createSignal } from 'solid-js';
 import type {
   ComposerSourceRequest,
   ComposerSourceRow,
 } from '@rox-one/extension-sdk';
+import { createSignal } from 'solid-js';
 import { vi } from 'vitest';
 import type {
   CommandRow,
@@ -208,6 +208,16 @@ export const CONTROL_MANIFEST: HostManifest = {
       titleKey: 'mcpTitle',
       url: 'https://mcp.example.com/sse',
       connection: 'control-mcp',
+    },
+    {
+      kind: 'theme',
+      id: 'control-theme',
+      labelKey: 'themeLabel',
+      appearance: 'dark',
+      tokens: {
+        '--bg-canvas': '#111111',
+        '--text-primary': '#f5f5f5',
+      },
     },
   ],
 };

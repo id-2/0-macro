@@ -204,6 +204,7 @@ impl ExtensionLifecycle for FakeLifecycle {
             },
             packages,
             slot_holders: std::collections::BTreeMap::new(),
+            disabled_contributions: std::collections::BTreeMap::new(),
             safe_mode: safe,
         })
     }
@@ -365,6 +366,12 @@ impl ExtensionLifecycle for FakeLifecycle {
                 install_id: Uuid::from_u128(99),
                 package_id: package.clone(),
                 state: "installed".into(),
+                saved_state: "installed".into(),
+                activation_state: if *enabled {
+                    "active".into()
+                } else {
+                    "disabled".into()
+                },
                 enabled: *enabled,
                 restart_pending: RestartScope::None,
                 active_version: Some("1.1.0".into()),
@@ -372,6 +379,10 @@ impl ExtensionLifecycle for FakeLifecycle {
                 status: HealthStatus::Ok,
                 last_operation: None,
                 last_error: None,
+                activation_ms: None,
+                chunk_bytes: None,
+                last_crash_report: None,
+                dependency_edges: Vec::new(),
                 registrations: RegistrationCounts::default(),
                 leases: LeaseCounts::default(),
                 available_update: None,

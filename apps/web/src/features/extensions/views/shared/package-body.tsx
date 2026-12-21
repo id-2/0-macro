@@ -7,6 +7,7 @@ import { Show } from 'solid-js';
 import { errorText } from '../../components/labels';
 import {
   Capabilities,
+  ContributionToggles,
   Dependencies,
   Diagnostics,
   Section,
@@ -16,7 +17,7 @@ import {
 } from '../../components/package-sections';
 import { PermissionList } from '../../components/permission-list';
 import type { ExtensionCardModel, PermissionRow } from '../../core/card-model';
-import type { ExtensionDetails } from '../../core/types';
+import type { ContributionToggle, ExtensionDetails } from '../../core/types';
 import type { RevokeFlow } from '../../primitives/revoke';
 
 /**
@@ -63,6 +64,9 @@ export function PackageSections(props: {
   revoke: RevokeFlow;
   checking: boolean;
   suspended?: boolean;
+  contributionToggles?: ContributionToggle[];
+  busyContributionId?: string;
+  onToggleContribution?: (contributionId: string, disabled: boolean) => void;
   onRollback: () => void;
   onRecheck: () => void;
   onResume?: () => void;
@@ -110,6 +114,21 @@ export function PackageSections(props: {
         <Section id="settings" title={t('extensions.sectionSettings')}>
           <ExtensionSettingsPages packageId={props.details.listing.id} />
         </Section>
+      </Show>
+      <Show
+        when={
+          installed() &&
+          props.onToggleContribution &&
+          (props.contributionToggles ?? []).length > 0
+        }
+      >
+        <ContributionToggles
+          toggles={props.contributionToggles ?? []}
+          busyId={props.busyContributionId}
+          onToggle={(id, disabled) =>
+            props.onToggleContribution?.(id, disabled)
+          }
+        />
       </Show>
       <Dependencies listing={props.details.listing} language={props.language} />
       <VersionList

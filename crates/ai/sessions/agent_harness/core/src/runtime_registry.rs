@@ -20,11 +20,17 @@ use std::time::Duration;
 
 use agent_client_protocol::schema::v1::SessionId;
 
+use agent_runtime_protocol_core::connection::{
+    CachedLeaseInventory, ExecutorServerError, ExecutorServerHandler, PendingExecutorHandler,
+};
 use agent_runtime_protocol_core::credential::PresentedCredential;
-use agent_runtime_protocol_core::ports::{Transport, TransportReceiver, TransportSender};
+use agent_runtime_protocol_core::ports::{
+    Transport, TransportError, TransportReceiver, TransportSender,
+};
 use agent_runtime_protocol_core::schema::executor::{
-    ExecutorCapabilities, ExecutorCapability, ExecutorErrorCode, ExecutorRequest,
-    ExecutorRequestPayload, LeaseChannelAddress, LeaseKey, MAX_EXECUTOR_MESSAGE_BYTES,
+    ExecutorCapabilities, ExecutorCapability, ExecutorErrorCode, ExecutorEvent, ExecutorRequest,
+    ExecutorRequestPayload, ExecutorResponse, LeaseChannelAddress, LeaseKey,
+    MAX_EXECUTOR_MESSAGE_BYTES,
 };
 use agent_runtime_protocol_core::schema::v0::{ToRuntimeMessage, ToServerMessage};
 use agent_session_core::connection::{
@@ -34,7 +40,7 @@ use agent_session_core::model::AgentSessionId;
 use bot_id::BotId;
 use dashmap::DashMap;
 use harness_id::HarnessId;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 use tracing::Instrument as _;
 
@@ -89,9 +95,15 @@ pub enum ExecutorChannelError {
     /// Serialized request exceeds [`MAX_EXECUTOR_MESSAGE_BYTES`].
     #[error("executor message exceeds wire size limit")]
     MessageTooLarge,
-    /// Underlying transport send failed.
+    /// Underlying transport send failed or disconnected before a response arrived.
     #[error("runtime transport closed while sending executor message")]
     TransportClosed,
+    /// Request deadline elapsed before a correlated response arrived.
+    #[error("timed out waiting for executor response")]
+    Timeout,
+    /// Another in-flight request already uses the same `request_id`.
+    #[error("duplicate in-flight executor request id")]
+    DuplicateRequest,
 }
 
 impl ExecutorChannelError {
@@ -99,10 +111,12 @@ impl ExecutorChannelError {
     #[must_use]
     pub const fn error_code(&self) -> ExecutorErrorCode {
         match self {
-            Self::NotConnected(_) | Self::TransportClosed => ExecutorErrorCode::HostUnavailable,
+            Self::NotConnected(_) | Self::TransportClosed | Self::Timeout => {
+                ExecutorErrorCode::HostUnavailable
+            }
             Self::CapabilityUnavailable => ExecutorErrorCode::ExecutorUnavailable,
             Self::ChannelStale => ExecutorErrorCode::LeaseStale,
-            Self::MessageTooLarge => ExecutorErrorCode::InvalidInput,
+            Self::MessageTooLarge | Self::DuplicateRequest => ExecutorErrorCode::InvalidInput,
         }
     }
 }
@@ -131,6 +145,32 @@ where
     }
 }
 
+/// Intercepts executor responses and events before they reach the ACP session
+/// router so session-independent executor traffic never pollutes transcripts.
+struct ExecutorInterceptReceiver<R> {
+    inner: R,
+    handler: Arc<PendingExecutorHandler>,
+}
+
+impl<R> TransportReceiver<ToServerMessage> for ExecutorInterceptReceiver<R>
+where
+    R: TransportReceiver<ToServerMessage>,
+{
+    async fn recv(&mut self) -> Result<Option<ToServerMessage>, TransportError> {
+        loop {
+            match self.inner.recv().await? {
+                Some(ToServerMessage::ExecutorResponse(response)) => {
+                    self.handler.handle_response(*response).await;
+                }
+                Some(ToServerMessage::ExecutorEvent(event)) => {
+                    self.handler.handle_event(*event).await;
+                }
+                other => return Ok(other),
+            }
+        }
+    }
+}
+
 impl<Sender: Clone> Clone for ListedConnection<Sender> {
     fn clone(&self) -> Self {
         Self {
@@ -147,6 +187,10 @@ pub struct RuntimeRegistry<Sender> {
     connections: DashMap<HarnessId, ListedConnection<Sender>>,
     /// Active lease channels indexed by `(lease_id, generation)` -> `(HarnessId, RuntimeConnectionId)`.
     lease_channels: DashMap<LeaseKey, (HarnessId, RuntimeConnectionId)>,
+    /// Shared executor handler correlating responses, tracking inventory, and fanning out events.
+    executor_handler: Arc<PendingExecutorHandler>,
+    /// Owning connection for each in-flight executor `request_id` so disconnects drop only stale waiters.
+    pending_request_owners: DashMap<String, RuntimeConnectionId>,
     presence: Option<Arc<dyn HarnessPresence>>,
     live_sessions: Option<mpsc::UnboundedSender<LiveRuntimeSessions>>,
 }
@@ -156,6 +200,8 @@ impl<Sender> Default for RuntimeRegistry<Sender> {
         Self {
             connections: DashMap::new(),
             lease_channels: DashMap::new(),
+            executor_handler: Arc::new(PendingExecutorHandler::default()),
+            pending_request_owners: DashMap::new(),
             presence: None,
             live_sessions: None,
         }
@@ -184,6 +230,7 @@ where
             lease_channels: DashMap::new(),
             presence: Some(presence),
             live_sessions: Some(live_sessions),
+            ..Self::default()
         })
     }
 
@@ -259,6 +306,105 @@ where
     /// Release a lease channel binding from the in-memory routing table.
     pub fn unbind_lease_channel(&self, key: &LeaseKey) {
         self.lease_channels.remove(key);
+    }
+
+    /// Subscribe to asynchronous [`ExecutorEvent`] frames from all connected runtimes.
+    #[must_use]
+    pub fn subscribe_executor_events(&self) -> broadcast::Receiver<ExecutorEvent> {
+        self.executor_handler.subscribe_events()
+    }
+
+    /// Last lease inventory reported by `harness`, if any.
+    #[must_use]
+    pub fn lease_inventory(&self, harness: HarnessId) -> Option<CachedLeaseInventory> {
+        self.executor_handler.lease_inventory(&harness.to_string())
+    }
+
+    /// Number of currently pending in-flight executor RPC waiters.
+    #[must_use]
+    pub fn pending_executor_count(&self) -> usize {
+        self.executor_handler.pending_count()
+    }
+
+    /// Send an [`ExecutorRequest`] and await its correlated [`ExecutorResponse`]
+    /// up to `timeout`, cleaning up pending entries on send error, timeout, or disconnect.
+    ///
+    /// If `request.channel.runtime_connection_id` is empty, it is pinned to the
+    /// currently connected runtime connection for `harness`.
+    pub async fn request_executor(
+        &self,
+        harness: HarnessId,
+        mut request: ExecutorRequest,
+        timeout: Duration,
+    ) -> Result<ExecutorResponse, ExecutorChannelError> {
+        let entry = self
+            .connections
+            .get(&harness)
+            .map(|e| e.clone())
+            .ok_or(ExecutorChannelError::NotConnected(harness))?;
+
+        if request.channel.runtime_connection_id.is_empty() {
+            request.channel.runtime_connection_id = entry.id.to_string();
+        }
+        if entry.id.to_string() != request.channel.runtime_connection_id
+            || harness.to_string() != request.channel.harness_id
+        {
+            return Err(ExecutorChannelError::ChannelStale);
+        }
+
+        if !entry.accepts.executor.supports_payload(&request.payload) {
+            return Err(ExecutorChannelError::CapabilityUnavailable);
+        }
+
+        let wire_len = serde_json::to_vec(&ToRuntimeMessage::ExecutorRequest(Box::new(
+            request.clone(),
+        )))
+        .map_err(|_| ExecutorChannelError::MessageTooLarge)?
+        .len();
+        if wire_len > MAX_EXECUTOR_MESSAGE_BYTES {
+            return Err(ExecutorChannelError::MessageTooLarge);
+        }
+
+        let request_id = request.request_id.clone();
+        let rx = self
+            .executor_handler
+            .register(request_id.clone())
+            .map_err(|err| match err {
+                ExecutorServerError::DuplicateRequest => ExecutorChannelError::DuplicateRequest,
+                ExecutorServerError::Timeout => ExecutorChannelError::Timeout,
+                ExecutorServerError::Closed => ExecutorChannelError::TransportClosed,
+            })?;
+        self.pending_request_owners
+            .insert(request_id.clone(), entry.id);
+
+        let is_stop = matches!(request.payload, ExecutorRequestPayload::LeaseStop { .. });
+        let lease_key = request.channel.lease_key();
+
+        if entry
+            .executor_tx
+            .send(ToRuntimeMessage::ExecutorRequest(Box::new(request)))
+            .await
+            .is_err()
+        {
+            self.pending_request_owners.remove(&request_id);
+            self.executor_handler.cancel(&request_id);
+            return Err(ExecutorChannelError::TransportClosed);
+        }
+
+        if is_stop {
+            self.lease_channels.remove(&lease_key);
+        }
+
+        let result = self
+            .executor_handler
+            .await_response(&request_id, rx, timeout)
+            .await;
+        self.pending_request_owners.remove(&request_id);
+        result.map_err(|err| match err {
+            ExecutorServerError::Timeout => ExecutorChannelError::Timeout,
+            ExecutorServerError::Closed => ExecutorChannelError::TransportClosed,
+            ExecutorServerError::DuplicateRequest => ExecutorChannelError::DuplicateRequest,
+        })
     }
 
     /// Send a session-independent [`ExecutorRequest`] on a bound lease channel.
@@ -351,7 +497,11 @@ where
     {
         let (sender, receiver) = carrier.split();
         let executor_tx = sender.clone();
-        let connection = RuntimeConnection::connect(ReassembledTransport(sender, receiver));
+        let intercepted = ExecutorInterceptReceiver {
+            inner: receiver,
+            handler: Arc::clone(&self.executor_handler),
+        };
+        let connection = RuntimeConnection::connect(ReassembledTransport(sender, intercepted));
         let listed = ListedConnection {
             id: connection.id(),
             connection,
@@ -388,10 +538,21 @@ where
         self.watch_for_close(harness, listed, connected_write);
     }
 
-    /// Drop every lease channel binding associated with a closed or displaced connection.
+    /// Drop every lease channel binding and pending executor RPC waiter
+    /// associated with a closed or displaced connection.
     fn evict_connection_leases(&self, connection_id: RuntimeConnectionId) {
         self.lease_channels
             .retain(|_, (_, bound_conn)| *bound_conn != connection_id);
+        let stale_requests: Vec<String> = self
+            .pending_request_owners
+            .iter()
+            .filter(|entry| *entry.value() == connection_id)
+            .map(|entry| entry.key().clone())
+            .collect();
+        for request_id in &stale_requests {
+            self.pending_request_owners.remove(request_id);
+        }
+        self.executor_handler.cancel_many(stale_requests);
     }
 
     /// Tell presence which connections this process still holds.
@@ -642,5 +803,176 @@ where
         self.bindings
             .sessions_on_harness(harness, acp_sessions)
             .await
+    }
+}
+
+#[cfg(test)]
+mod executor_bridge_tests {
+    use super::*;
+    use agent_runtime_protocol_core::schema::executor::{
+        ExecutorEventPayload, ExecutorResponsePayload,
+    };
+
+    struct LoopbackTransport {
+        tx: mpsc::UnboundedSender<ToRuntimeMessage>,
+        rx: mpsc::UnboundedReceiver<ToServerMessage>,
+    }
+
+    impl Transport<ToRuntimeMessage, ToServerMessage> for LoopbackTransport {
+        type Sender = mpsc::UnboundedSender<ToRuntimeMessage>;
+        type Receiver = mpsc::UnboundedReceiver<ToServerMessage>;
+
+        fn split(self) -> (Self::Sender, Self::Receiver) {
+            (self.tx, self.rx)
+        }
+    }
+
+    fn loopback_pair() -> (
+        LoopbackTransport,
+        mpsc::UnboundedReceiver<ToRuntimeMessage>,
+        mpsc::UnboundedSender<ToServerMessage>,
+    ) {
+        let (to_runtime_tx, to_runtime_rx) = mpsc::unbounded_channel();
+        let (to_server_tx, to_server_rx) = mpsc::unbounded_channel();
+        (
+            LoopbackTransport {
+                tx: to_runtime_tx,
+                rx: to_server_rx,
+            },
+            to_runtime_rx,
+            to_server_tx,
+        )
+    }
+
+    #[tokio::test]
+    async fn request_executor_correlates_without_leaking_to_acp() {
+        let registry = RuntimeRegistry::new();
+        let (transport, mut from_server, to_server) = loopback_pair();
+        let accepts = RuntimeAccepts {
+            agents_changed: false,
+            executor: ExecutorCapabilities::from_header_tokens(["leases", "files"]),
+        };
+        registry.attach_accepting(HarnessId::TEST_A, transport, accepts);
+        let conn_id = registry
+            .connection_of(HarnessId::TEST_A)
+            .expect("connected");
+
+        let responder = tokio::spawn(async move {
+            let Some(ToRuntimeMessage::ExecutorRequest(req)) = from_server.recv().await else {
+                panic!("expected executor request");
+            };
+            to_server
+                .send(ToServerMessage::ExecutorEvent(Box::new(ExecutorEvent {
+                    channel: req.channel.clone(),
+                    seq: 0,
+                    payload: ExecutorEventPayload::LeaseInventoryPush {
+                        boot_id: "boot-reg".to_owned(),
+                        leases: Vec::new(),
+                    },
+                })))
+                .expect("event sends");
+            to_server
+                .send(ToServerMessage::ExecutorResponse(Box::new(
+                    ExecutorResponse {
+                        request_id: req.request_id,
+                        channel: req.channel,
+                        payload: ExecutorResponsePayload::LeaseInventory {
+                            boot_id: "boot-reg".to_owned(),
+                            leases: Vec::new(),
+                        },
+                    },
+                )))
+                .expect("response sends");
+        });
+
+        let mut events = registry.subscribe_executor_events();
+        let req = ExecutorRequest {
+            request_id: "req-reg-1".to_owned(),
+            channel: LeaseChannelAddress::new(
+                "lease-1",
+                1,
+                HarnessId::TEST_A.to_string(),
+                conn_id.to_string(),
+            ),
+            payload: ExecutorRequestPayload::LeaseInventoryRequest,
+        };
+        let resp = registry
+            .request_executor(HarnessId::TEST_A, req, Duration::from_secs(1))
+            .await
+            .expect("response received");
+        assert!(matches!(
+            resp.payload,
+            ExecutorResponsePayload::LeaseInventory { ref boot_id, .. } if boot_id == "boot-reg"
+        ));
+        let evt = tokio::time::timeout(Duration::from_secs(1), events.recv())
+            .await
+            .expect("event arrives")
+            .expect("broadcast open");
+        assert!(matches!(
+            evt.payload,
+            ExecutorEventPayload::LeaseInventoryPush { .. }
+        ));
+        assert_eq!(registry.pending_executor_count(), 0);
+        assert_eq!(
+            registry
+                .lease_inventory(HarnessId::TEST_A)
+                .expect("inventory cached")
+                .boot_id,
+            "boot-reg"
+        );
+        responder.await.expect("responder done");
+    }
+
+    #[tokio::test]
+    async fn request_executor_cleans_up_on_timeout_and_redial() {
+        let registry = RuntimeRegistry::new();
+        let (transport, _from_server, _to_server) = loopback_pair();
+        let accepts = RuntimeAccepts {
+            agents_changed: false,
+            executor: ExecutorCapabilities::from_header_tokens(["leases"]),
+        };
+        registry.attach_accepting(HarnessId::TEST_A, transport, accepts);
+
+        let timeout_req = ExecutorRequest {
+            request_id: "req-timeout".to_owned(),
+            channel: LeaseChannelAddress::new("lease-1", 1, HarnessId::TEST_A.to_string(), ""),
+            payload: ExecutorRequestPayload::LeaseInventoryRequest,
+        };
+        let err = registry
+            .request_executor(HarnessId::TEST_A, timeout_req, Duration::from_millis(20))
+            .await
+            .expect_err("must time out");
+        assert_eq!(err, ExecutorChannelError::Timeout);
+        assert_eq!(registry.pending_executor_count(), 0);
+        assert!(registry.pending_request_owners.is_empty());
+
+        let (transport2, _from_server2, _to_server2) = loopback_pair();
+        let wait_reg = Arc::clone(&registry);
+        let waiter = tokio::spawn(async move {
+            wait_reg
+                .request_executor(
+                    HarnessId::TEST_A,
+                    ExecutorRequest {
+                        request_id: "req-displaced".to_owned(),
+                        channel: LeaseChannelAddress::new(
+                            "lease-1",
+                            1,
+                            HarnessId::TEST_A.to_string(),
+                            "",
+                        ),
+                        payload: ExecutorRequestPayload::LeaseInventoryRequest,
+                    },
+                    Duration::from_secs(2),
+                )
+                .await
+        });
+        while registry.pending_executor_count() == 0 {
+            tokio::task::yield_now().await;
+        }
+        registry.attach_accepting(HarnessId::TEST_A, transport2, accepts);
+        let err = waiter.await.expect("task completes").expect_err("displaced");
+        assert_eq!(err, ExecutorChannelError::TransportClosed);
+        assert_eq!(registry.pending_executor_count(), 0);
+        assert!(registry.pending_request_owners.is_empty());
     }
 }
