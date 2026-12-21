@@ -1,0 +1,53 @@
+import { Match, Switch } from 'solid-js';
+import { CalendarSettings } from '../../../calendar/calendar-settings';
+import { CrmSettings } from '../../../crm/crm-settings';
+import { RoxMailboxSettings } from '../../email-rox-mailbox';
+import { EmailSettings } from '../../email-settings';
+import { SettingsPage } from '../../primitives';
+import { getVisibleSubTabs } from '../hub-config';
+import { SettingsHubTabs } from '../SettingsHubTabs';
+
+type CommunicationsHubViewProps = {
+  subTab: string;
+  onSubTabChange: (subTab: string) => void;
+  phone?: boolean;
+};
+
+/** Hub 6 · Почта, календарь и CRM: Аккаунты · Почта и подписи · Ящик Rox · Календарь · CRM и исключения. */
+export function CommunicationsHubView(props: CommunicationsHubViewProps) {
+  const tabs = () => getVisibleSubTabs('communications');
+
+  return (
+    <div class="flex h-full min-h-0 flex-col bg-panel">
+      <SettingsHubTabs
+        tabs={tabs()}
+        active={props.subTab}
+        onSelect={props.onSubTabChange}
+      />
+      <div class="min-h-0 flex-1 overflow-hidden">
+        <Switch fallback={<EmailSettings displayOptions={!props.phone} />}>
+          <Match when={props.subTab === 'accounts'}>
+            <EmailSettings displayOptions={!props.phone} />
+          </Match>
+          <Match when={props.subTab === 'mail'}>
+            <EmailSettings displayOptions={!props.phone} />
+          </Match>
+          <Match when={props.subTab === 'rox-mail'}>
+            <SettingsPage
+              title="Ящик Rox"
+              description="Встроенный адрес Rox по умолчанию, папки, правила обработки и пересылка."
+            >
+              <RoxMailboxSettings />
+            </SettingsPage>
+          </Match>
+          <Match when={props.subTab === 'calendar'}>
+            <CalendarSettings />
+          </Match>
+          <Match when={props.subTab === 'crm'}>
+            <CrmSettings />
+          </Match>
+        </Switch>
+      </div>
+    </div>
+  );
+}

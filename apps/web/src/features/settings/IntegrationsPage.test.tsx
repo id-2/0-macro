@@ -40,13 +40,11 @@ afterEach(() => {
   setRuntimesAvailable(true);
 });
 
-it('returns local-agent setup to Integrations without opening the Agents settings route', () => {
+it('opens the Machines hub via openSettings under Variant C instead of inline Harness', () => {
   render(() => <IntegrationsPage />);
   fireEvent.click(screen.getByRole('button', { name: 'Set up local agents' }));
-  expect(screen.getByRole('heading', { name: 'Machines' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Integrations' }));
+  expect(openSettings).toHaveBeenCalledWith('Harness');
   expect(screen.getByRole('heading', { name: 'Integrations' })).toBeTruthy();
-  expect(openSettings).not.toHaveBeenCalled();
 });
 
 it('hides local-agent setup when the runtime tab is unavailable', () => {

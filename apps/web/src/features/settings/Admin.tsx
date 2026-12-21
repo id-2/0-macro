@@ -31,10 +31,19 @@ function DebugSettingRow(props: { setting: DebugSettingDef }) {
 }
 
 export function Admin() {
-  const hasActiveSettings = () => Object.keys(debugSettings()).length > 0;
   const soupFilterPersistenceFlag = useFeatureFlag(enableSoupFilterPersistence);
   const [shouldPersistSoupFilters, setShouldPersistSoupFilters] =
     useSoupFilterPersistence();
+  const hasActiveSettings = () =>
+    Object.keys(debugSettings()).length > 0 ||
+    (soupFilterPersistenceFlag().enabled && shouldPersistSoupFilters());
+
+  const handleResetAll = () => {
+    clearAllDebugSettings();
+    if (soupFilterPersistenceFlag().enabled && shouldPersistSoupFilters()) {
+      setShouldPersistSoupFilters(false);
+    }
+  };
 
   return (
     <SettingsPage
@@ -45,7 +54,7 @@ export function Admin() {
           variant="secondary"
           size="sm"
           disabled={!hasActiveSettings()}
-          onClick={clearAllDebugSettings}
+          onClick={handleResetAll}
         >
           Reset all
         </Button>

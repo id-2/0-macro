@@ -1,4 +1,3 @@
-import { displayName } from '@core/constant/brand';
 import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
 import {
   type AgentKind,
@@ -12,7 +11,9 @@ import {
   catalogModelLabel,
   modelLabel,
 } from '@core/component/AI/constant/model-label';
+import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
+import { displayName } from '@core/constant/brand';
 import { ENABLE_AGENT_DMS } from '@core/constant/featureFlags';
 import {
   MACRO_AGENT_BOT_ID,
@@ -23,7 +24,6 @@ import { MACRO_NEW_BOT_ID } from '@core/constant/macroNew';
 import { useChannelsContext } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { RoxMark } from '@core/component/RoxMark';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import ChatIcon from '@icon/system/regular/chat-circle.svg';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
@@ -1661,8 +1661,8 @@ function AgentEditorPage(props: {
                       <Show when={share() === 'Team'}>
                         <p class="mt-3 border-t border-edge-muted pt-3 text-xs text-ink-extra-muted">
                           Connections are personal. Teammates who use this agent
-                          connect these apps under Agents → Connections; the
-                          indicators here show only your own.
+                          connect these apps under Integrations; the indicators
+                          here show only your own.
                         </p>
                       </Show>
                     </AdvancedGroup>

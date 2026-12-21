@@ -57,7 +57,7 @@ export function AiGrantActions(props: {
                 disabled={props.authPending || props.connectBusy}
               />
             }
-            items={[reconnectItem(), disconnectItem()]}
+            items={[disconnectItem()]}
           />
         ))
         .with('connected', () => (

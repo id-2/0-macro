@@ -204,8 +204,8 @@ function MemberRow(props: {
           <Show
             when={props.canEditPlan}
             fallback={
-              <span class="text-xs text-ink-muted capitalize">
-                {memberPlan(props.member)}
+              <span class="text-xs text-ink-muted">
+                {memberPlan(props.member) === 'max' ? 'Max' : 'Pro'}
               </span>
             }
           >

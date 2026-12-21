@@ -2,25 +2,59 @@ import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { useLogout } from '@core/auth/logout';
 import { UserIcon } from '@core/component/UserIcon';
-import { enableMacroComputers } from '@core/constant/featureFlags';
-import { useSettingsTabs } from '@core/constant/settingsTabsConfig';
+import {
+  enableMacroComputers,
+  enableRoxSettingsVariantC,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
+import {
+  type SettingsTabGroup,
+  useSettingsTabs,
+} from '@core/constant/settingsTabsConfig';
 import { useEmail, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
-import { Show, Suspense } from 'solid-js';
+import { createSignal, Show, Suspense } from 'solid-js';
 import { useMobileSettings } from './context/mobile-settings';
 import { MobileSettingsSheet } from './MobileSettingsSheet';
 import { SettingsTabContent } from './SettingsTabContent';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
+import {
+  hubSubTabToLegacyTab,
+  resolveHubTarget,
+  SETTINGS_HUB_ITEMS,
+  type SettingsHubId,
+} from './variant-c/hub-config';
+import { SettingsHubContent } from './variant-c/SettingsHubContent';
 
 export function MobileSettings() {
   const settings = useMobileSettings();
   const macroComputers = useFeatureFlag(enableMacroComputers);
   // Always mounted on phones; read the providers only once settings open.
   const outlook = useOutlookAvailable(settings.open);
+  const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
+  const [subTabOverride, setSubTabOverride] = createSignal<{
+    hub: SettingsHubId;
+    subTab: string;
+  }>();
   const { groups, searchGroups } = useSettingsTabs();
   const navGroups = useTeamSettingsGroups(groups);
+  const displayGroups = (): SettingsTabGroup[] => {
+    if (!variantCEnabled()) return navGroups();
+    return [
+      {
+        label: t('settingsNav.settings'),
+        items: SETTINGS_HUB_ITEMS.map((hub) => ({
+          tab: hub.defaultTab,
+          label: hub.label,
+          englishLabel: hub.englishLabel,
+          icon: hub.icon,
+          keywords: [hub.englishLabel],
+        })),
+      },
+    ];
+  };
   const userId = useUserId();
   const email = useEmail();
   const name = useOwnUserName();
@@ -38,7 +72,7 @@ export function MobileSettings() {
     <MobileSettingsSheet
       open={settings.open()}
       page={settings.page()}
-      groups={navGroups()}
+      groups={displayGroups()}
       searchGroups={searchGroups()}
       emailRowStyle={false}
       outlook={outlook()}
@@ -59,11 +93,39 @@ export function MobileSettings() {
         </Suspense>
       }
       onClose={settings.close}
-      onNavigate={settings.selectPage}
+      onNavigate={(nextPage) => {
+        setSubTabOverride(undefined);
+        settings.selectPage(nextPage);
+      }}
       onLogout={() => {
         fireAndForget(logout(), 'logout');
       }}
-      renderPage={(page) => <SettingsTabContent tab={page} phone />}
+      renderPage={(page) => (
+        <Show
+          when={variantCEnabled()}
+          fallback={<SettingsTabContent tab={page} phone />}
+        >
+          {(() => {
+            const target = () => {
+              const base = resolveHubTarget(page);
+              const override = subTabOverride();
+              return override && override.hub === base.hub ? override : base;
+            };
+            return (
+              <SettingsHubContent
+                hub={target().hub}
+                subTab={target().subTab}
+                onSubTabChange={(nextSubTab) => {
+                  const hub = target().hub;
+                  setSubTabOverride({ hub, subTab: nextSubTab });
+                  settings.selectPage(hubSubTabToLegacyTab(hub, nextSubTab));
+                }}
+                phone
+              />
+            );
+          })()}
+        </Show>
+      )}
     />
   );
 }

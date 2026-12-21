@@ -47,7 +47,7 @@ export function SlackChannelImportFlow(props: {
       title="Import channels without history"
       description="Copy public channel names and matching teammates into Rox. Messages stay in Slack; channels do not sync."
       onBack={props.onBack}
-      backLabel="Connections"
+      backLabel="Integrations"
     >
       <Show
         when={props.connected || authorized()}

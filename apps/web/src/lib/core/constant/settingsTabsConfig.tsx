@@ -35,6 +35,8 @@ import {
   desktopApp,
   ENABLE_APP_STORE_QR_CODE,
   ENABLE_EMAIL,
+  enableRoxSettingsVariantC,
+  isFeatureEnabled,
 } from './featureFlags';
 import { PERMISSION_IDS } from './permissions';
 import type { SettingsTab } from './SettingsState';
@@ -336,6 +338,10 @@ SETTINGS_SLUG_TO_TAB.set('connections', 'Connected');
 SETTINGS_SLUG_TO_TAB.set('agent-connections', 'Connected');
 // Team connections (Slack export, GitHub App) moved into Integrations.
 SETTINGS_SLUG_TO_TAB.set('team-connections', 'Connected');
+// Variant C flat hub aliases.
+SETTINGS_SLUG_TO_TAB.set('communications', 'Email');
+SETTINGS_SLUG_TO_TAB.set('ai', 'Agents');
+SETTINGS_SLUG_TO_TAB.set('integrations', 'Connected');
 
 /** The URL slug for a settings tab (e.g. `Connected` → `connections`). */
 export const settingsTabToSlug = (tab: SettingsTab): string =>
@@ -398,9 +404,10 @@ export const useSettingsTabAvailable = () => {
       case 'Agents':
         return true;
       // Touch hides the Agents sidebar that lists Routines on desktop, so
-      // phones and tablets reach the list here, beside Agents.
+      // phones and tablets reach the list here. Under Variant C, Routines
+      // lives in AI Studio on all platforms.
       case 'Routines':
-        return isTouchDevice();
+        return isTouchDevice() || isFeatureEnabled(enableRoxSettingsVariantC);
       case 'Bots':
         return true;
       case 'Mobile':

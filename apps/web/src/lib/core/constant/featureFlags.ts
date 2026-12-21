@@ -1065,3 +1065,9 @@ export const enableRoxOverhaulFeed = defineFlag({
   env: 'ENABLE_ROX_OVERHAUL_FEED',
   default: true,
 });
+
+/** Settings Variant C: flat 8-hub navigation with internal tabs and backward-compatible URL redirects. */
+export const enableRoxSettingsVariantC = defineFlag({
+  env: 'ENABLE_ROX_SETTINGS_VARIANT_C',
+  default: true,
+});

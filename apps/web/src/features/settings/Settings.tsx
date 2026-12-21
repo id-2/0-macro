@@ -12,7 +12,11 @@ import {
 import { MobileTopEdgeFade } from '@components/app/mobile/MobileEdgeFade';
 import { PillTabs } from '@components/app/mobile/PillTabs';
 import { SplitPanel } from '@components/app/split-panel';
-import { enableMacroComputers } from '@core/constant/featureFlags';
+import {
+  enableMacroComputers,
+  enableRoxSettingsVariantC,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import {
   type SettingsTab,
   useSettingsState,
@@ -55,6 +59,15 @@ import {
 import { SettingsTabContent } from './SettingsTabContent';
 import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
+import {
+  getHubItem,
+  hubSubTabToLegacyTab,
+  resolveHubTarget,
+  SETTINGS_HUB_ITEMS,
+  type SettingsHubId,
+} from './variant-c/hub-config';
+import { SettingsHubContent } from './variant-c/SettingsHubContent';
+import { SettingsSidebarV2 } from './variant-c/SettingsSidebarV2';
 
 export function SettingsPanelComponentWrapper() {
   const params = useParams<{ tab?: string }>();
@@ -107,7 +120,13 @@ type SettingsPanelProps = {
 export function SettingsPanel(props: SettingsPanelProps) {
   const { closeSettings, activeTabId, selectTab } = useSettingsState();
   const splitNavigate = useSplitNavigate();
-  const { groups, searchGroups } = useSettingsTabs();
+  const { groups, searchGroups, isAvailable } = useSettingsTabs();
+  const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
+  const [searchParams] = useSearchParams();
+  const [hubSubTabOverride, setHubSubTabOverride] = createSignal<{
+    hub: SettingsHubId;
+    subTab: string;
+  }>();
   const navGroups = useTeamSettingsGroups(groups);
   // Hotkeys and touch pills follow the visible nav, which hides team pages
   // from people without a team.
@@ -116,6 +135,15 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const macroComputers = useFeatureFlag(enableMacroComputers);
 
   const activeNavigationTab = activeTabId;
+  const activeHubTarget = createMemo(() => {
+    const legacyTab = activeTabId() ?? 'Account';
+    const rawSubTab = searchParams.tab;
+    const querySubTab = typeof rawSubTab === 'string' ? rawSubTab : undefined;
+    const base = resolveHubTarget(legacyTab, querySubTab);
+    const override = hubSubTabOverride();
+    if (override && override.hub === base.hub) return override;
+    return base;
+  });
 
   const [searchQuery, setSearchQuery] = createSignal('');
   const [searchSelection, setSearchSelection] =
@@ -161,6 +189,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   const selectRoutedTab = (tab: SettingsTab) => {
     setSearchSelection(undefined);
+    setHubSubTabOverride(undefined);
     selectTab(tab, (next) => {
       fireAndForget(
         splitNavigate(`/settings/${settingsTabToSlug(next)}`),
@@ -169,8 +198,39 @@ export function SettingsPanel(props: SettingsPanelProps) {
     });
   };
 
+  const selectVariantCHub = (
+    hub: SettingsHubId,
+    tab: SettingsTab,
+    subTab: string
+  ) => {
+    setSearchSelection(undefined);
+    setHubSubTabOverride({ hub, subTab });
+    selectTab(tab, (next) => {
+      const slug =
+        hub === 'admin'
+          ? 'admin'
+          : (getHubItem(hub)?.slug ?? settingsTabToSlug(next));
+      const query = hub === 'admin' ? '' : `?tab=${encodeURIComponent(subTab)}`;
+      fireAndForget(splitNavigate(`/settings/${slug}${query}`), 'settings');
+    });
+  };
+
+  const handleVariantCSubTab = (subTab: string) => {
+    const hub = activeHubTarget().hub;
+    const legacyTab = hubSubTabToLegacyTab(hub, subTab);
+    selectVariantCHub(hub, legacyTab, subTab);
+  };
+
   // Helper to navigate to a tab by index
   function navigateToTabIndex(index: number): boolean {
+    if (variantCEnabled()) {
+      const hub = SETTINGS_HUB_ITEMS[index];
+      if (hub) {
+        selectVariantCHub(hub.id, hub.defaultTab, hub.defaultSubTab);
+        return true;
+      }
+      return false;
+    }
     const tabs = navTabs();
     if (index >= 0 && index < tabs.length) {
       const tab = tabs[index];
@@ -215,7 +275,16 @@ export function SettingsPanel(props: SettingsPanelProps) {
             searchSelection()?.tab === tab() ? searchSelection() : undefined
           }
         >
-          <SettingsTabContent tab={tab()} />
+          <Show
+            when={variantCEnabled()}
+            fallback={<SettingsTabContent tab={tab()} />}
+          >
+            <SettingsHubContent
+              hub={activeHubTarget().hub}
+              subTab={activeHubTarget().subTab}
+              onSubTabChange={handleVariantCSubTab}
+            />
+          </Show>
         </SettingsSearchTarget>
       )}
     </Show>
@@ -239,25 +308,49 @@ export function SettingsPanel(props: SettingsPanelProps) {
             main={{ preferredWidth: 960 }}
           >
             <ViewShell.Aside>
-              <SettingsSidebar
-                groups={navGroups()}
-                results={searchResults()}
-                selectedResultId={
-                  searchSelection()?.tab === activeTabId()
-                    ? searchSelection()?.id
-                    : undefined
+              <Show
+                when={variantCEnabled()}
+                fallback={
+                  <SettingsSidebar
+                    groups={navGroups()}
+                    results={searchResults()}
+                    selectedResultId={
+                      searchSelection()?.tab === activeTabId()
+                        ? searchSelection()?.id
+                        : undefined
+                    }
+                    onSelectResult={(result) => {
+                      selectRoutedTab(result.tab);
+                      setSearchSelection({ ...result });
+                    }}
+                    searchable={!isTouchDevice()}
+                    searchQuery={searchQuery()}
+                    onSearchQueryChange={setSearchQuery}
+                    isItemActive={isItemActive}
+                    onSelect={selectRoutedTab}
+                    action={<TeamSidebarAction />}
+                  />
                 }
-                onSelectResult={(result) => {
-                  selectRoutedTab(result.tab);
-                  setSearchSelection({ ...result });
-                }}
-                searchable={!isTouchDevice()}
-                searchQuery={searchQuery()}
-                onSearchQueryChange={setSearchQuery}
-                isItemActive={isItemActive}
-                onSelect={selectRoutedTab}
-                action={<TeamSidebarAction />}
-              />
+              >
+                <SettingsSidebarV2
+                  activeHub={activeHubTarget().hub}
+                  results={searchResults()}
+                  selectedResultId={
+                    searchSelection()?.tab === activeTabId()
+                      ? searchSelection()?.id
+                      : undefined
+                  }
+                  onSelectResult={(result) => {
+                    setSearchSelection({ ...result });
+                  }}
+                  searchable={!isTouchDevice()}
+                  searchQuery={searchQuery()}
+                  onSearchQueryChange={setSearchQuery}
+                  onSelectHub={selectVariantCHub}
+                  showAdmin={isAvailable('Admin')}
+                  action={<TeamSidebarAction />}
+                />
+              </Show>
             </ViewShell.Aside>
             <ViewShell.Main class="relative">
               <SettingsMainContent

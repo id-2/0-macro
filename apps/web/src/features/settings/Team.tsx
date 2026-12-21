@@ -619,11 +619,14 @@ export function InviteToTeamDialog(props: {
             >
               <Show
                 when={inviteToTeamMutation.isPending}
-                fallback={
-                  invites().length > 1
-                    ? `Send ${invites().length} invites`
-                    : 'Send invite'
-                }
+                fallback={(() => {
+                  const nonEmptyCount = invites().filter((v) =>
+                    v.trim()
+                  ).length;
+                  return nonEmptyCount > 1
+                    ? `Send ${nonEmptyCount} invites`
+                    : 'Send invite';
+                })()}
               >
                 <SpinnerIcon class="size-4 animate-spin" />
               </Show>
