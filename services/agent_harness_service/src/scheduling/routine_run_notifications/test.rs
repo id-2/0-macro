@@ -142,12 +142,12 @@ async fn an_automation_that_stopped_says_why_in_its_owners_language() {
         (
             Wording::English,
             "Morning brief stopped after 3 failed runs in a row. Last error: the mailbox is \
-             away. Fix it, then switch the automation on again.",
+             away. Fix it, then resume the automation.",
         ),
         (
             Wording::Russian,
             "Автоматизация «Morning brief» остановлена: 3 неудачных запуска подряд. Последняя \
-             ошибка: the mailbox is away. Устраните причину и включите автоматизацию снова.",
+             ошибка: the mailbox is away. Устраните причину и возобновите автоматизацию.",
         ),
     ] {
         let ingress = Arc::new(CapturingIngress::default());

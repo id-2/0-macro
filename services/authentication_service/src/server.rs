@@ -616,10 +616,6 @@ async fn run_server() -> anyhow::Result<()> {
             redis: redis_client,
         },
     };
-    let user_language_service = Arc::new(UserLanguageServiceImpl::new(PgUserLanguageRepo::new(
-        db.clone(),
-    )));
-
     // Invites that turn into teammates and referrals that sign up earn the
     // inviter AI credit (or more free allowance).
     let invite_rewards = crate::outbound::invite_rewards::BillingInviteRewards::new(
@@ -1119,6 +1115,11 @@ async fn run_server() -> anyhow::Result<()> {
         favorites_service.clone(),
     ));
     let bots = Arc::new(bots);
+    let user_language_service =
+        Arc::new(crate::service::default_bot::LanguageNamesDefaultBot::new(
+            UserLanguageServiceImpl::new(PgUserLanguageRepo::new(db.clone())),
+            bots.clone(),
+        ));
 
     let channel_service = Arc::new(channel_service);
 

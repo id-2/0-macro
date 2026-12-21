@@ -200,7 +200,10 @@ pub(crate) type ReferralServiceType =
 
 pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
-pub(crate) type UserLanguageServiceType = UserLanguageServiceImpl<PgUserLanguageRepo>;
+pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
+    UserLanguageServiceImpl<PgUserLanguageRepo>,
+    BotsServiceType,
+>;
 pub(crate) type SystemStatusServiceType =
     SystemStatusServiceImpl<PgSystemStatusRepo, ConnectionGatewayStatusBroadcaster>;
 

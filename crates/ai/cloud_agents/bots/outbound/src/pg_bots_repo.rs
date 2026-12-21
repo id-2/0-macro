@@ -524,6 +524,14 @@ impl BotRepo for PgBotsRepo {
         self.complete_default_bot_inner(user_id).await
     }
 
+    async fn rename_untouched_default_bot(
+        &self,
+        user_id: &RoxUserIdStr<'static>,
+        name: &str,
+    ) -> Result<Option<(BotId, DateTime<Utc>)>, Self::Err> {
+        self.rename_untouched_default_bot_inner(user_id, name).await
+    }
+
     async fn update_agent(
         &self,
         bot_id: BotId,

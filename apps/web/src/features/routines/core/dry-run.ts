@@ -6,6 +6,9 @@ export type DraftedAction = {
   type?: string;
   /** What it would do, in one line. */
   summary: string;
+  /** What to say of it besides its type and recipients: what it does when that
+   *  is narrower, the connected app's tool it uses, and what it is about. */
+  about?: { special?: string; tool?: string; subject?: string };
   recipients: readonly string[];
   /** What it would have sent, as words where it has any. */
   text?: string;

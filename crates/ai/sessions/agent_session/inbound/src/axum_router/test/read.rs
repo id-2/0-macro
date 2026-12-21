@@ -12,6 +12,10 @@ async fn view_router() -> Router {
 async fn view_router_with_log(log: Vec<agent_session_core::model::AgentSessionLog>) -> Router {
     let repo = InMemoryAgentSessionRepo::new();
     repo.extend_log(log);
+    view_router_over(repo).await
+}
+/// Serves one session of [`BotId::TEST_A`] on the model `codex`, kept in `repo`.
+async fn view_router_over(repo: InMemoryAgentSessionRepo) -> Router {
     repo.create(CreateAgentSessionParams {
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
@@ -72,10 +76,9 @@ async fn invalid_credentials_cannot_read_saved_session() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
-#[tokio::test]
-async fn detached_session_returns_saved_metadata() {
-    let response = view_router()
-        .await
+/// The saved session as its route answers it.
+async fn detail(router: Router) -> serde_json::Value {
+    let response = router
         .oneshot(
             Request::builder()
                 .uri(format!("/{}", AgentSessionId::TEST_A))
@@ -92,8 +95,24 @@ async fn detached_session_returns_saved_metadata() {
     let body = axum::body::to_bytes(response.into_body(), 8192)
         .await
         .unwrap();
-    let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    serde_json::from_slice(&body).unwrap()
+}
+#[tokio::test]
+async fn detached_session_returns_saved_metadata() {
+    let value = detail(view_router().await).await;
     assert_eq!(value["id"], AgentSessionId::TEST_A.to_string());
+    assert_eq!(value["model"], "codex");
+}
+#[tokio::test]
+async fn a_personal_bots_session_names_no_model() {
+    let repo = InMemoryAgentSessionRepo::new();
+    repo.make_personal(
+        BotId::TEST_A,
+        RoxUserIdStr::try_from(OWNER.to_owned()).unwrap(),
+    );
+    let value = detail(view_router_over(repo).await).await;
+    assert_eq!(value["id"], AgentSessionId::TEST_A.to_string());
+    assert!(!value.to_string().contains("\"model\""), "{value}");
 }
 #[tokio::test]
 async fn folded_log_serves_the_folded_conversation() {

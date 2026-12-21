@@ -7,7 +7,7 @@ import {
   timeLeft,
   type WorkSession,
 } from '../core/activity';
-import { actionTitle } from './action-words';
+import { actionTitle, fieldLabel } from './action-words';
 
 function expiryText(expiresAt: string, now: number): string | undefined {
   const left = timeLeft(expiresAt, now);
@@ -85,7 +85,9 @@ export function RequestCard(props: {
           <For each={contentRows(props.request.content)}>
             {(row) => (
               <div class="grid min-w-0 gap-0.5">
-                <dt class="text-xs break-words text-ink-muted">{row.field}</dt>
+                <dt class="text-xs break-words text-ink-muted">
+                  {fieldLabel(row.path, props.request)}
+                </dt>
                 <dd class="text-sm break-words whitespace-pre-wrap text-ink">
                   {row.text}
                 </dd>

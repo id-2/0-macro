@@ -1,4 +1,5 @@
 import accountManager from './en/account-manager';
+import actionFields from './en/action-fields';
 import activity from './en/activity';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
@@ -173,6 +174,7 @@ export default {
   changesView,
   reviewsView,
   accountManager,
+  actionFields,
   activity,
   agentAssignee,
   agentAutoArchive,
