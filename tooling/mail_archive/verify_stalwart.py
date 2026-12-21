@@ -54,6 +54,11 @@ class Fixture:
         transfer.write_private(self.credentials, {
             "username": "fixture@example.invalid", "password": self.password,
         })
+        self.other_password = secrets.token_urlsafe(32)
+        self.other_credentials = root / "other-credentials.json"
+        transfer.write_private(self.other_credentials, {
+            "username": "other@example.invalid", "password": self.other_password,
+        })
         transfer.write_private(root / "config.json", {
             "@type": "RocksDb", "path": str(root / "data"),
         })
@@ -198,6 +203,11 @@ class Fixture:
                 "credentials": {"0": {"@type": "Password", "secret": self.password}},
                 "roles": {"@type": "User"},
             })
+            self.other_account = self.create("Account", {
+                "@type": "User", "name": "other", "domainId": domain,
+                "credentials": {"0": {"@type": "Password", "secret": self.other_password}},
+                "roles": {"@type": "User"},
+            })
             self.create("NetworkListener", {
                 "name": "fixture-http", "bind": {f"127.0.0.1:{self.port}": True},
                 "protocol": "http", "useTls": False, "implicitTls": False,
@@ -247,6 +257,7 @@ def exercise(fixture):
     db, journal, plan_file = root / "archive.db", root / "journal.db", root / "plan.json"
     imported = archive.ingest(source, db, "live-fixture")
     require(imported["ok"] and imported["new"] == 3, "source_ingest_failed")
+    source.rename(root / "offline-source")
     mapping = {row["key"]: {
         "sha256": row["sha256"], "size": row["size"],
         "mailboxes": ["Alpha/Sub", "Beta"] if i == 0 else ["Beta"],
@@ -262,9 +273,15 @@ def exercise(fixture):
         transfer.make_plan(db, client, plan_file, mapping_file)
         plan = transfer.read_plan(plan_file)
         require(all(row["receivedAt"] == "2001-01-01T00:00:00Z" for row in plan["entries"]), "plan_date_mismatch")
-        report("source_and_plan", occurrences=3, unique_mime=2, attachment_bytes=len(attachment))
+        report("source_and_plan", occurrences=3, unique_mime=2, attachment_bytes=len(attachment), source_offline=True)
         original_call = client.call
+        original_upload = client.upload
         lost = False
+
+        def pause_before_next_upload(raw):
+            if lost:
+                raise KeyboardInterrupt
+            return original_upload(raw)
 
         def lose_import_reply(name, args):
             nonlocal lost
@@ -279,15 +296,46 @@ def exercise(fixture):
             return response
 
         client.call = lose_import_reply
-        result = transfer.execute(db, plan, client, journal)
-        require(not result["ok"] and result["counts"] == {"simulated_lost_reply": 1, "verified_new": 2}, "lost_reply_not_detected")
-        client.call = original_call
+        client.upload = pause_before_next_upload
+        try:
+            transfer.execute(db, plan, client, journal)
+        except KeyboardInterrupt:
+            require(lost, "paused_before_import")
+        else:
+            raise RuntimeError("fixture_did_not_pause")
+        committed = client.lookup(plan["entries"][0]["marker"])
+        require(committed is not None, "paused_import_missing")
+        require(original_call("Email/query", {"limit": 4})["ids"] == [committed], "paused_import_wrote_other_items")
         report("lost_reply_after_actual_import")
+        report("paused_after_one_durable_message")
+
+    with fixture.server():
+        client = fixture.client()
         resumed = transfer.execute(db, plan, client, journal)
-        require(resumed["ok"] and resumed["counts"] == {"verified_existing": 3}, "resume_not_idempotent")
+        require(resumed["ok"] and resumed["counts"] == {"verified_existing": 1, "verified_new": 2}, "resume_not_idempotent")
         ids = [client.lookup(row["marker"]) for row in plan["entries"]]
         require(None not in ids and len(set(ids)) == 3, "remote_occurrence_count_mismatch")
         report("resume_without_duplicates", distinct_remote_occurrences=len(set(ids)))
+        require(ids[0] == committed, "paused_import_replaced")
+        other = Client(
+            fixture.base + "/.well-known/jmap", fixture.other_credentials,
+            fixture.other_account, allow_loopback_http=True,
+        )
+        require(fixture.account not in other.session["accounts"], "owner_account_exposed")
+        try:
+            other.call("Email/get", {"accountId": fixture.account, "ids": [committed]})
+        except TransferError as exc:
+            require(str(exc) == "method_accountNotFound", "foreign_account_wrong_error")
+        else:
+            raise RuntimeError("foreign_account_read_allowed")
+        report("foreign_account_cannot_read_owner_message")
+        bad_blob = client.upload(b"synthetic invalid EML without headers\r\n")
+        rejected = client.call("Email/import", {"emails": {
+            "invalid": {"blobId": bad_blob, "mailboxIds": {}},
+        }})
+        require(not rejected.get("created") and rejected.get("notCreated", {}).get("invalid"), "invalid_import_not_rejected")
+        require(set(client.call("Email/query", {"limit": 4})["ids"]) == set(ids), "invalid_import_changed_mailbox")
+        report("invalid_import_record_rejected_without_delivery")
         for row, email_id in zip(plan["entries"], ids):
             downloaded = client.download(client.get_email(email_id)["blobId"])
             require(len(downloaded) == row["size"] and hashlib.sha256(downloaded).hexdigest() == row["sha256"], "download_content_mismatch")
