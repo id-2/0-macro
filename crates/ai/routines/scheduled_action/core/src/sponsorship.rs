@@ -15,6 +15,7 @@
 
 use std::collections::BTreeMap;
 
+use agent_attribution::context::RoutineRun;
 use ai_billing_core::admission::{AdmissionFuture, AiAdmissionError, RoutineConsents};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
@@ -27,7 +28,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
-use crate::code_check::without_check;
+use crate::code_check::{with_paid_step, without_check};
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
 
@@ -924,11 +925,16 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
         action_id: Uuid,
     ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>>;
 
-    /// Check that `action_id` may spend at this moment, for a paid call its
-    /// code is making. Unlike the other checks it never answers that no
-    /// consent is needed: the code is spending, whatever its check found.
-    /// Pauses paid runs on failure when the check knows the routine is paid.
-    fn authorize_spending(&self, action_id: Uuid) -> BoxFuture<'_, Result<SponsorshipGrant>>;
+    /// Check that `action_id` may spend at this moment, for a paid call that
+    /// its code step at `step` among all its steps is making. Unlike the other
+    /// checks it never answers that no consent is needed: the code is
+    /// spending, whatever its check found. On failure it records the step as
+    /// paid and pauses paid runs, so the owner is asked for consent.
+    fn authorize_spending(
+        &self,
+        action_id: Uuid,
+        step: Option<u16>,
+    ) -> BoxFuture<'_, Result<SponsorshipGrant>>;
 
     /// Re-check immutable terms version, current persisted scope, payer, and
     /// membership generation before each new paid send. Pauses paid runs on failure.
@@ -1000,9 +1006,10 @@ impl SponsoredRoutines {
 }
 
 impl RoutineConsents for SponsoredRoutines {
-    fn check(&self, routine_id: Uuid) -> AdmissionFuture<'_> {
+    fn check(&self, run: RoutineRun) -> AdmissionFuture<'_> {
+        let routine_id = run.routine_id;
         Box::pin(async move {
-            match self.0.authorize_spending(routine_id).await {
+            match self.0.authorize_spending(routine_id, run.step).await {
                 Ok(_) => Ok(()),
                 Err(error) if error.downcast_ref::<SponsorshipDenied>().is_some() => {
                     Err(AiAdmissionError::RoutineConsent)
@@ -1041,7 +1048,11 @@ impl ScheduledSponsorshipGate for DisabledSponsorshipGate {
         Box::pin(async { Ok(None) })
     }
 
-    fn authorize_spending(&self, _action_id: Uuid) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+    fn authorize_spending(
+        &self,
+        _action_id: Uuid,
+        _step: Option<u16>,
+    ) -> BoxFuture<'_, Result<SponsorshipGrant>> {
         Box::pin(async { anyhow::bail!("this host enforces no routine consents") })
     }
 
@@ -1116,6 +1127,14 @@ pub trait SponsorshipRepository: Send + Sync + 'static {
         &'a self,
         consent: NewSponsorshipConsent,
     ) -> BoxFuture<'a, Result<SponsorshipRecord>>;
+
+    /// Replace the bookkeeping in `action`'s stored task with `task`'s, unless
+    /// the owner changed the routine meanwhile; answers whether it was.
+    fn record_task<'a>(
+        &'a self,
+        action: &'a ScheduledAction,
+        task: &'a Value,
+    ) -> BoxFuture<'a, Result<bool>>;
 
     /// Pause paid runs for `action_id` with `reason`: marks any active consent as
     /// `paused` with `pause_reason` AND disables the schedule (`enabled = false`).
@@ -1260,7 +1279,11 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
         })
     }
 
-    fn authorize_spending(&self, action_id: Uuid) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+    fn authorize_spending(
+        &self,
+        action_id: Uuid,
+        step: Option<u16>,
+    ) -> BoxFuture<'_, Result<SponsorshipGrant>> {
         Box::pin(async move {
             let (Some(action), latest) = self.repo.load_latest_for_action(action_id).await? else {
                 return Err(SponsorshipDenied::from(SponsorshipPauseReason::MissingConsent).into());
@@ -1277,8 +1300,20 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 .repo
                 .resolve_payer_context(action.owner_user()?, Some(action_id), since)
                 .await?;
-            evaluate_consent(&action, latest.as_ref(), &payer, Utc::now())
-                .map_err(|reason| SponsorshipDenied::from(reason).into())
+            let reason = match evaluate_consent(&action, latest.as_ref(), &payer, Utc::now()) {
+                Ok(grant) => return Ok(grant),
+                Err(reason) => reason,
+            };
+
+            // The routine is known to be paid from here on, so its page asks
+            // the owner for the consent this call lacks.
+            if let Some(task) = step.and_then(|step| with_paid_step(&action.task, step.into()))
+                && self.repo.record_task(&action, &task).await?
+                && reason != SponsorshipPauseReason::ConsentRevoked
+            {
+                self.repo.pause_paid_runs(action_id, reason).await?;
+            }
+            Err(SponsorshipDenied::from(reason).into())
         })
     }
 

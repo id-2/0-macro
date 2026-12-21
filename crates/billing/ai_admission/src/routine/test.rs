@@ -1,5 +1,6 @@
 use super::*;
 use agent_attribution::context::{Attribution, RoutineRun, capture, scope_attribution};
+use rox_uuid::Uuid;
 use std::sync::Mutex;
 
 const USER: &str = "macro|user@example.com";
@@ -9,8 +10,8 @@ const ROUTINE: Uuid = Uuid::from_u128(7);
 struct Consents(Mutex<(Result<(), AiAdmissionError>, usize)>);
 
 impl RoutineConsents for Consents {
-    fn check(&self, routine_id: Uuid) -> AdmissionFuture<'_> {
-        assert_eq!(routine_id, ROUTINE);
+    fn check(&self, run: RoutineRun) -> AdmissionFuture<'_> {
+        assert_eq!((run.routine_id, run.step), (ROUTINE, Some(0)));
         let mut state = self.0.lock().unwrap();
         state.1 += 1;
         let answer = state.0;

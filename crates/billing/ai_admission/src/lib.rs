@@ -75,7 +75,7 @@ pub enum AiAdmissionError {
     /// The work is a routine run's, and the routine's owner has no confirmed
     /// spending consent for it.
     #[error(
-        "This routine isn't allowed to spend AI usage. Confirm its spending on the routine's page. If the page doesn't ask for it, have the code call the SDK without type casts."
+        "This routine isn't allowed to spend AI usage. Confirm its spending on the routine's page."
     )]
     RoutineConsent,
     /// Billing could not validate the request. Retry later without starting AI work.

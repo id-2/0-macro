@@ -291,6 +291,17 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
         })
     }
 
+    fn record_task<'a>(
+        &'a self,
+        action: &'a ScheduledAction,
+        task: &'a serde_json::Value,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
+            let mut connection = self.db.acquire().await.context("could not record a task")?;
+            crate::pg_code_upgrades::record_task(&mut connection, action, task).await
+        })
+    }
+
     fn pause_paid_runs<'a>(
         &'a self,
         action_id: Uuid,

@@ -2,10 +2,9 @@
 //! endpoint the run's code reaches it through.
 
 use crate::{AdmissionFuture, AiAdmissionError, AiAdmissionService};
-use agent_attribution::context;
+use agent_attribution::context::{self, RoutineRun};
 use ai_usage_core::{AiFeature, is_billable_feature};
 use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use std::sync::Arc;
 
 #[cfg(test)]
@@ -13,10 +12,11 @@ mod test;
 
 /// Whether a routine may spend its owner's AI allowance now.
 pub trait RoutineConsents: Send + Sync + 'static {
-    /// Succeeds only under a consent that is confirmed at this moment.
+    /// Succeeds only under a consent of `run`'s routine that is confirmed at
+    /// this moment. A refusal has the owner asked for one.
     /// [`AiAdmissionError::RoutineConsent`] refuses the work;
     /// [`AiAdmissionError::Unavailable`] when it can't be read.
-    fn check(&self, routine_id: Uuid) -> AdmissionFuture<'_>;
+    fn check(&self, run: RoutineRun) -> AdmissionFuture<'_>;
 }
 
 /// Asks for the routine's consent before `inner` when the request being
@@ -40,7 +40,7 @@ impl AiAdmissionService for RoutineConsentAdmission {
         let run = context::current_routine_run().filter(|_| is_billable_feature(feature));
         Box::pin(async move {
             if let Some(run) = run {
-                self.consents.check(run.routine_id).await?;
+                self.consents.check(run).await?;
             }
             self.inner.admit(user, feature).await
         })
@@ -52,7 +52,7 @@ impl AiAdmissionService for RoutineConsentAdmission {
 pub struct NoRoutineRequests;
 
 impl RoutineConsents for NoRoutineRequests {
-    fn check(&self, _: Uuid) -> AdmissionFuture<'_> {
+    fn check(&self, _: RoutineRun) -> AdmissionFuture<'_> {
         Box::pin(async { Err(AiAdmissionError::RoutineConsent) })
     }
 }

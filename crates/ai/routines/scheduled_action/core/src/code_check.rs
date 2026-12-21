@@ -160,6 +160,25 @@ pub(crate) fn record_check(
     }
 }
 
+/// `task` with its code step at `position` among all its steps recorded as
+/// paid, for one seen spending that its check judged free. None when no code
+/// step is there, or it is known already.
+pub(crate) fn with_paid_step(task: &Value, position: usize) -> Option<Value> {
+    let program = RoutineProgram::from_task(task).ok()?;
+    let step = CodeStepRef {
+        sub_routine: None,
+        index: program.code_index(position)?,
+    };
+    if program.paid_code.contains(&step) {
+        return None;
+    }
+    let mut paid = program.paid_code;
+    paid.push(step);
+    let mut marked = task.clone();
+    marked[PAID_CODE] = serde_json::json!(paid);
+    Some(marked)
+}
+
 /// Longest task description a guide is chosen for, in characters.
 pub const MAX_TASK_CHARS: usize = 4_000;
 

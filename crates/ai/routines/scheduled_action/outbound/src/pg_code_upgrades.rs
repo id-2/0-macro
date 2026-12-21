@@ -42,6 +42,29 @@ fn from_sdk(action: &ScheduledAction) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Store `task` for `action`, unless its configuration changed meanwhile;
+/// answers whether it was. For a check's bookkeeping, not configuration: the
+/// revision stays, so queued event runs aren't superseded.
+pub(crate) async fn record_task(
+    connection: &mut sqlx::PgConnection,
+    action: &ScheduledAction,
+    task: &Value,
+) -> Result<bool> {
+    let (id, revision) = identity(action)?;
+    let updated = sqlx::query!(
+        r#"
+            UPDATE scheduled_action SET task = $3
+            WHERE id = $1 AND configuration_revision = $2
+            "#,
+        id,
+        revision,
+        task,
+    )
+    .execute(connection)
+    .await?;
+    Ok(updated.rows_affected() == 1)
+}
+
 impl CodeUpgrades for PgCodeUpgrades {
     async fn record_checked(
         &self,
@@ -49,22 +72,9 @@ impl CodeUpgrades for PgCodeUpgrades {
         sdk: &SdkFingerprint,
         task: &Value,
     ) -> Result<()> {
-        let (id, revision) = identity(action)?;
+        let (id, _) = identity(action)?;
         let mut transaction = self.pool.begin().await?;
-        // Bookkeeping, not configuration: the revision stays, so queued
-        // event runs aren't superseded.
-        let updated = sqlx::query!(
-            r#"
-            UPDATE scheduled_action SET task = $3
-            WHERE id = $1 AND configuration_revision = $2
-            "#,
-            id,
-            revision,
-            task,
-        )
-        .execute(&mut *transaction)
-        .await?;
-        if updated.rows_affected() == 1 {
+        if record_task(&mut transaction, action, task).await? {
             sqlx::query!(
                 r#"
                 INSERT INTO scheduled_action_code_upgrade

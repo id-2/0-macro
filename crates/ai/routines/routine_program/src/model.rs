@@ -403,6 +403,19 @@ impl RoutineProgram {
             .any(|step| step.sub_routine.as_ref() == sub_routine && step.index == index)
     }
 
+    /// Its code step at `position` among all its steps, by its place among the
+    /// code steps, as [`CodeStepRef`] counts them.
+    pub fn code_index(&self, position: usize) -> Option<usize> {
+        let before = self.steps.get(..=position)?;
+        matches!(before.last(), Some(Step::Code(_))).then(|| {
+            before
+                .iter()
+                .filter(|step| matches!(step, Step::Code(_)))
+                .count()
+                - 1
+        })
+    }
+
     /// Who its code steps write as.
     pub fn code_identity(&self) -> CodeIdentity {
         if self.dangerously_operate_as_user {

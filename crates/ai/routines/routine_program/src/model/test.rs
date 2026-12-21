@@ -159,3 +159,14 @@ fn recorded_paid_steps_round_trip_and_are_written_only_when_there_are_some() {
     let free = RoutineProgram::from_task(&json!({ "steps": [] })).unwrap();
     assert_eq!(serde_json::to_value(&free).unwrap().get("paid_code"), None);
 }
+
+#[test]
+fn a_code_step_is_counted_among_the_code_steps() {
+    let code = json!({ "type": "code", "title": "Read", "source": "export {}" });
+    let agent = json!({ "type": "agent", "instructions": "Summarise it" });
+    let program = RoutineProgram::from_task(&json!({ "steps": [code, code, agent] })).unwrap();
+    assert_eq!(
+        [0, 1, 2, 3].map(|position| program.code_index(position)),
+        [Some(0), Some(1), None, None]
+    );
+}
