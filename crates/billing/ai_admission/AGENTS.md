@@ -19,19 +19,15 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
   `bot_runs` (admission of an agent session's work by its run) and, with the
   `postgres` feature, `pg_bot_limits` and `pg_team_limits` (what a team's
   admins set for it and its members).
-- Not here: admitting a run under the limit and stopping automations →
-  `scheduled_action_core::bot_limits`.
-- Not here: the billing-backed implementation, `BillingAdmissionService` →
-  `crates/billing/ai_billing`.
+- Not here: admitting a run under the limit → `scheduled_action_core::bot_limits`;
+  the billing-backed `BillingAdmissionService` → `crates/billing/ai_billing`.
 
 ## Boundaries
 
 - Depends on: `agent_attribution`, `ai_usage_core`, `rox_user_id`, `rox_uuid`.
 - Used by: `ai_billing` (re-exports everything at its old paths), `jev_classifier`.
-- Pure cores use `default-features = false`; they must not enable or forward
-  `http`. HTTP adapters explicitly enable `http` because
-  the workspace dependency disables inherited defaults. The error type and
-  HTTP implementation stay in this crate.
+- Pure cores use `default-features = false` and never enable or forward `http`;
+  HTTP adapters enable it explicitly. Both implementations stay in this crate.
 
 ## Gotchas
 
@@ -39,11 +35,9 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
   `ENABLE_AI_USAGE_BILLING` say, and refuses when it can't be read.
 - What team admins set only lowers what the platform or the owner console set
   (`LimitSizes::resolve`). `authentication_service` serves it.
-- `bot_runs::in_session` marks work with a task local, which a spawned task
-  doesn't inherit: enter it again there.
-- The routine run lives in task-local context, which a bare `tokio::spawn`
-  loses: work that reaches `admit` from a spawned task needs
-  `agent_attribution::context::capture`, or a routine spends without consent.
+- A bare `tokio::spawn` loses task locals: enter `bot_runs::in_session` again
+  there, and use `agent_attribution::context::capture` for the routine run, or a
+  routine spends without consent.
 - Error codes and messages are a public API contract; the tests in
   `src/http/test.rs` pin them.
 
