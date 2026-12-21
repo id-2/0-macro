@@ -10424,6 +10424,7 @@ dependencies = [
  "anyhow",
  "aws-sdk-s3",
  "aws-sdk-secretsmanager",
+ "axum",
  "clap",
  "documents_core",
  "documents_outbound",

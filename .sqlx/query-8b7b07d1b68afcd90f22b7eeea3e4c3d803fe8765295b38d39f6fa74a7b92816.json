@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO import_entity_written AS shared_folder (import_id, kind, object, rox_id)\n            SELECT entity.id, 'folder', 'shared', $3\n            FROM import_entity AS entity\n            WHERE entity.id = $2 AND (SELECT entity.user_id OFFSET 0) = $1\n            ON CONFLICT (import_id, kind, object) DO UPDATE SET rox_id = EXCLUDED.rox_id\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b7b07d1b68afcd90f22b7eeea3e4c3d803fe8765295b38d39f6fa74a7b92816"
+}

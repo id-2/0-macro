@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            l.rox_id AS \"mailbox_owner!\",\n            (l.rox_id = $2) AS \"is_owner!\"\n        FROM public.email_threads t\n        JOIN public.email_links l ON l.id = t.link_id\n        WHERE t.id = $1::uuid\n          AND (\n              l.rox_id = $2\n              OR EXISTS (\n                  SELECT 1\n                  FROM public.rox_user_links mul\n                  WHERE mul.link_id = l.id\n                    AND mul.primary_rox_id = $2\n              )\n          )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mailbox_owner!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_owner!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "d3a8e96640475c6d9ab582507fb5b550c7331de6629270ab62fe0c35b0951858"
+}

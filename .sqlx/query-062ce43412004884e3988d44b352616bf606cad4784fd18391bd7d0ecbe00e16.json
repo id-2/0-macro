@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT entity.id\n            FROM import_entity AS entity\n            WHERE entity.id = $2 AND entity.user_id = $1 AND entity.source = 'google_drive'\n              AND entity.status = 'importing'\n              AND (\n                  SELECT written.rox_id FROM import_entity_written AS written\n                  WHERE written.import_id = entity.id AND written.kind = 'document'\n                  ORDER BY CASE WHEN written.object = '' THEN 0\n                                ELSE substring(written.object FROM 12)::int END DESC\n                  LIMIT 1\n              ) = $3\n            FOR UPDATE OF entity\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "062ce43412004884e3988d44b352616bf606cad4784fd18391bd7d0ecbe00e16"
+}

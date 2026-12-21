@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1\n            FROM email_links\n            WHERE rox_id = $1\n              AND is_primary\n              AND deleting_at IS NULL\n              AND provider <> 'ROX'\n        ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f523c6ac08aa6b10a144d5d8d61bda69bef9b59eb1fea6c8cb3be08c2d9de0a7"
+}

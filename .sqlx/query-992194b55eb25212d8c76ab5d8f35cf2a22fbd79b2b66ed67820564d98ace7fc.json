@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO email_messages (\n            id, provider_id, link_id, global_id, thread_id, provider_thread_id,\n            replying_to_id, internal_date_ts, snippet, size_estimate, subject,\n            from_name, from_contact_id, sent_at, has_attachments,\n            is_read, is_starred, is_sent, is_draft,\n            body_text, body_html_sanitized, headers_jsonb\n        )\n        VALUES (\n            $1, $2, $3, $4, $5, $6,\n            $7, $8, $9, $10, $11,\n            $12, $13, $8, $14,\n            false, false, false, false,\n            $15, $16, $17\n        )\n        ON CONFLICT (link_id, provider_id) WHERE provider_id IS NOT NULL DO NOTHING\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Int8",
+        "Text",
+        "Varchar",
+        "Uuid",
+        "Bool",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "992194b55eb25212d8c76ab5d8f35cf2a22fbd79b2b66ed67820564d98ace7fc"
+}
