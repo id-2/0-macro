@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT j.target_link_id, j.state AS job_state, j.updated_at,\n            COALESCE(i.frozen_entry, j.manifest->'entries'->(i.ordinal - 1)) AS \"entry!\",\n            COALESCE(j.fallback_received_at, j.manifest->>'fallback_received_at') AS \"fallback_received_at!\",\n            i.state, i.message_id, i.thread_id, i.error,\n            (i.state = 'imported' AND m.id IS NULL) AS \"deleted!\"\n        FROM (\n            SELECT job_id, key, ordinal, frozen_entry, state, message_id, thread_id, error\n            FROM email_import_items\n            WHERE (job_id, key) >= ($1, $3)\n            ORDER BY job_id, key LIMIT 1\n        ) i\n        JOIN email_import_jobs j ON j.id = i.job_id\n        JOIN email_links l ON l.id = j.target_link_id\n        LEFT JOIN LATERAL (\n            SELECT id FROM email_messages WHERE id = i.message_id OFFSET 0\n        ) m ON true\n        WHERE i.job_id = $1 AND i.key = $3 AND j.owner_id = $2\n            AND l.rox_id = $2 AND l.provider = 'ROX'\n            AND l.disconnect_requested_at IS NULL AND l.deleting_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "target_link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "job_state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "entry!",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "fallback_received_at!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "thread_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "error",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "deleted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "0c1ab1dfc70bf3a178667020ec3fbc23f122ecc99126daeb043c4ba9e67c3ba6"
+}

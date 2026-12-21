@@ -334,6 +334,58 @@ async fn openapi_is_served_at_root_and_gateway_prefix() {
     }
 }
 
+#[tokio::test]
+async fn historical_import_item_openapi_keeps_legacy_put_and_declares_keyed_get()
+-> anyhow::Result<()> {
+    let response = swagger_ui()
+        .oneshot(
+            Request::builder()
+                .uri("/api-doc/openapi.json")
+                .body(Body::empty())?,
+        )
+        .await?;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+    let spec: serde_json::Value = serde_json::from_slice(&body)?;
+    let path = &spec["paths"]["/email/imports/{id}/items/{key}"];
+
+    assert_eq!(path["put"]["operationId"], "upload_mail_import_item");
+    assert_eq!(
+        path["put"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/ImportJob"
+    );
+    let parameters = path["put"]["parameters"].as_array().unwrap();
+    let receipt = parameters
+        .iter()
+        .find(|parameter| parameter["name"] == "receipt")
+        .expect("compact uploads are an explicit opt-in");
+    assert_eq!(receipt["in"], "query");
+    assert_ne!(receipt["required"], true);
+
+    assert_eq!(path["get"]["operationId"], "get_mail_import_item");
+    assert_eq!(
+        path["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/ImportItemReceipt"
+    );
+    let fields = spec["components"]["schemas"]["ImportItemReceipt"]["properties"]
+        .as_object()
+        .unwrap();
+    assert_eq!(
+        fields
+            .keys()
+            .map(String::as_str)
+            .collect::<std::collections::BTreeSet<_>>(),
+        std::collections::BTreeSet::from([
+            "item",
+            "job_id",
+            "job_state",
+            "target_link_id",
+            "updated_at"
+        ])
+    );
+    Ok(())
+}
+
 /// Prod exports spans at INFO and above, so the API's request span must be
 /// an INFO server span carrying the matched route.
 #[tokio::test]

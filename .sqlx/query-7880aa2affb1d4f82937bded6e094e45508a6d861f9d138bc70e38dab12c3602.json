@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT state AS \"state!\" FROM (\n            SELECT job_id, key, state FROM email_import_items\n            WHERE (job_id, key) >= ($1, $2)\n            ORDER BY job_id, key LIMIT 1\n        ) item\n        WHERE job_id = $1 AND key = $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7880aa2affb1d4f82937bded6e094e45508a6d861f9d138bc70e38dab12c3602"
+}
