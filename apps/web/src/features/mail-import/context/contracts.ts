@@ -3,6 +3,7 @@ import type { Accessor } from 'solid-js';
 import type {
   MailImportAction,
   MailImportFailure,
+  MailImportItemReceipt,
   MailImportJob,
   MailImportPlan,
 } from '../core/mail-import';
@@ -21,17 +22,31 @@ export type MailImportSource = {
     action: MailImportAction,
     signal: AbortSignal
   ): Promise<Result<MailImportJob, MailImportFailure>>;
+  /** Returns only the uploaded occurrence; the full job stays behind `get`. */
   upload(
     id: string,
     key: string,
     file: File,
     signal: AbortSignal
-  ): Promise<Result<MailImportJob, MailImportFailure>>;
+  ): Promise<Result<MailImportItemReceipt, MailImportFailure>>;
+  /** Reads one occurrence's outcome without resending its bytes. */
+  item(
+    id: string,
+    key: string,
+    signal: AbortSignal
+  ): Promise<Result<MailImportItemReceipt, MailImportFailure>>;
 };
 
 /** Only bounded categories, opaque IDs and counts may cross this diagnostic port. */
 export type MailImportPhase = {
-  name: 'hash' | 'plan' | 'load' | 'control' | 'upload' | 'reconcile';
+  name:
+    | 'hash'
+    | 'plan'
+    | 'load'
+    | 'control'
+    | 'upload'
+    | 'reconcile'
+    | 'refresh';
   jobId: string;
   bytes?: number;
   count?: number;

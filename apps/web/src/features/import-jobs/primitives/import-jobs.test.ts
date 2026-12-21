@@ -1,6 +1,7 @@
 import { webcrypto } from 'node:crypto';
 import type { ImportRun } from '@service-cognition/import';
 import type {
+  ImportItemReceipt,
   ImportJob,
   ListImportsResponse,
 } from '@service-email/generated/schemas';
@@ -19,6 +20,7 @@ import type {
 } from '../../mail-import/context/contracts';
 import type {
   MailImportFailure,
+  MailImportItemReceipt,
   MailImportJob,
   MailImportPlan,
 } from '../../mail-import/core/mail-import';
@@ -30,6 +32,7 @@ import {
   type MailImportHistoryData,
   type MailImportHistoryPage,
   updateMailImportHistory,
+  updateMailImportHistoryItem,
 } from '../../mail-import/queries/mail-import-source';
 import { createImportJobs } from './import-jobs';
 
@@ -346,6 +349,15 @@ describe('historical mail uploads', () => {
       deleted: false,
     })),
   });
+  const receiptOf = (
+    job: MailImportJob,
+    key: string
+  ): MailImportItemReceipt => ({
+    jobId: job.id,
+    targetLinkId: job.targetLinkId,
+    state: job.state,
+    item: job.items.find((item) => item.key === key)!,
+  });
   function transport(initial?: MailImportJob) {
     let current = initial;
     const source: MailImportSource = {
@@ -381,8 +393,11 @@ describe('historical mail uploads', () => {
             ? 'running'
             : 'completed',
         };
-        return ok(current);
+        return ok(receiptOf(current, key));
       }),
+      item: vi.fn(async (_id, key) =>
+        current ? ok(receiptOf(current, key)) : err('request-failed')
+      ),
     };
     return {
       source,
@@ -475,8 +490,12 @@ describe('historical mail uploads', () => {
         // The import committed, but its HTTP receipt was lost.
         return err('request-failed');
       },
-      get: (...args) => {
+      item: (...args) => {
         expect(active).toBe('reconcile');
+        return api.source.item(...args);
+      },
+      get: (...args) => {
+        expect(active).toBe('refresh');
         return api.source.get(...args);
       },
     };
@@ -497,6 +516,7 @@ describe('historical mail uploads', () => {
         'control',
         'upload',
         'reconcile',
+        'refresh',
       ]);
       expect(phases.every((phase) => phase.jobId === api.current().id)).toBe(
         true
@@ -550,6 +570,12 @@ describe('historical mail uploads', () => {
         expect(api.current().items.map((item) => item.state)).toEqual(
           invalidFirst ? ['failed', 'imported'] : ['imported', 'failed']
         );
+        expect(flow.display()).toMatchObject({
+          job: { state: 'completed' },
+          failure: undefined,
+        });
+        // The rejected occurrence is read alone; the job once at the end.
+        expect(api.source.item).toHaveBeenCalledOnce();
         expect(api.source.get).toHaveBeenCalledOnce();
         expect(api.source.upload).toHaveBeenCalledTimes(2);
       } finally {
@@ -655,7 +681,126 @@ describe('historical mail uploads', () => {
         failure: undefined,
       });
       expect(api.current().items[0].state).toBe('imported');
+      expect(api.source.item).toHaveBeenCalledOnce();
+      expect(upload).toHaveBeenCalledOnce();
       expect(api.source.get).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('merges compact receipts and reads the full job once, at the end of the run', async () => {
+    const api = transport();
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.select(
+        [eml('one.eml', 'First'), eml('two.eml', 'Second'), eml('three.eml')],
+        'archive'
+      );
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.source.upload).toHaveBeenCalledTimes(3);
+      expect(api.source.item).not.toHaveBeenCalled();
+      expect(api.source.get).toHaveBeenCalledOnce();
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        job: api.current(),
+        failure: undefined,
+      });
+    } finally {
+      dispose();
+    }
+  });
+
+  it('shows occurrences another device imported once the final refresh lands', async () => {
+    const api = transport();
+    const first = mount(api.source);
+    first.flow.select(
+      [eml('one.eml', 'First'), eml('two.eml', 'Second')],
+      'archive'
+    );
+    await ready(first.flow);
+    const planned = api.current();
+    first.dispose();
+    api.save({ ...planned, state: 'running' });
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.dispatch({ t: 'open', id: planned.id });
+      await ready(flow);
+      flow.select([eml('one.eml', 'First')], 'archive');
+      await ready(flow);
+      // Another device commits the second occurrence while this one uploads.
+      const [, second] = planned.items;
+      const remote = { ...second, state: 'imported' as const, threadId: 't2' };
+      api.save({
+        ...api.current(),
+        items: api
+          .current()
+          .items.map((item) => (item.key === second.key ? remote : item)),
+      });
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.source.upload).toHaveBeenCalledOnce();
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        job: { state: 'completed', items: [{ state: 'imported' }, remote] },
+        failure: undefined,
+      });
+    } finally {
+      dispose();
+    }
+  });
+
+  it('clears an unresolved upload when the final job read shows it committed', async () => {
+    const api = transport();
+    const upload = api.source.upload;
+    api.source.upload = vi.fn(async (id, key, file, signal) => {
+      await upload(id, key, file, signal);
+      return err('request-failed' as const);
+    });
+    // The item read is lost too; only the final job read can settle it.
+    api.source.item = vi.fn(async () => err('request-failed' as const));
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.select([eml('one.eml')], 'archive');
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.source.item).toHaveBeenCalledOnce();
+      expect(api.source.get).toHaveBeenCalledOnce();
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        job: { state: 'completed', items: [{ state: 'imported' }] },
+        failure: undefined,
+      });
+    } finally {
+      dispose();
+    }
+  });
+
+  it('treats a receipt for another occurrence as an unresolved upload', async () => {
+    const api = transport();
+    const upload = api.source.upload;
+    api.source.upload = vi.fn(async (id, key, file, signal) => {
+      const result = await upload(id, key, file, signal);
+      return result.map((receipt) => ({
+        ...receipt,
+        item: { ...receipt.item, key: 'another-occurrence' },
+      }));
+    });
+    api.source.get = vi.fn(async () => err('request-failed' as const));
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.select([eml('one.eml')], 'archive');
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        job: { state: 'running', items: [{ state: 'pending' }] },
+        failure: 'request-failed',
+      });
     } finally {
       dispose();
     }
@@ -695,6 +840,185 @@ describe('historical mail uploads', () => {
       ]);
     } finally {
       dispose();
+    }
+  });
+
+  const compactReceipt = (
+    state: ImportItemReceipt['job_state'],
+    item: Partial<ImportItemReceipt['item']> = {}
+  ): ImportItemReceipt => ({
+    job_id: 'job',
+    target_link_id: 'archive',
+    job_state: state,
+    updated_at: '2026-12-14T12:00:00Z',
+    item: {
+      deleted: false,
+      state: 'imported',
+      thread_id: 'thread',
+      entry: {
+        key: 'message',
+        filename: 'message.eml',
+        sha256: 'a'.repeat(64),
+        size: 10,
+        is_read: true,
+        is_starred: false,
+      },
+      ...item,
+    },
+  });
+
+  it('sends compact uploads, reads one lost item, and patches only a loaded history row', async () => {
+    const queryClient = new QueryClient();
+    const account = { userId: 'owner', session: 1 };
+    const queryKey = mailImportKeys.historyPages(
+      account.userId,
+      account.session
+    ).queryKey;
+    const uploaded = vi.fn(async () => ok(compactReceipt('running')));
+    const read = vi.fn(async () =>
+      ok(
+        compactReceipt('completed', {
+          state: 'failed',
+          error: 'invalid_message',
+        })
+      )
+    );
+    const source = createMailImportSource({
+      account,
+      queryClient,
+      isCurrentAccount: () => true,
+      captureTrace: () => ({ run: (work) => work() }),
+      client: {
+        createMailImport: async () => err([]),
+        getMailImport: async () => err([]),
+        controlMailImport: async () => err([]),
+        uploadMailImportItem: uploaded,
+        getMailImportItem: read,
+      },
+    });
+    const pending: MailImportJob = {
+      id: 'job',
+      targetLinkId: 'archive',
+      state: 'running',
+      createdAt: '2026-12-14T12:00:00Z',
+      fallbackReceivedAt: '2026-12-14T12:00:00Z',
+      items: [
+        {
+          key: 'message',
+          filename: 'message.eml',
+          sha256: 'a'.repeat(64),
+          size: 10,
+          state: 'pending',
+          deleted: false,
+        },
+        {
+          key: 'other',
+          filename: 'other.eml',
+          sha256: 'b'.repeat(64),
+          size: 20,
+          state: 'pending',
+          deleted: false,
+        },
+      ],
+    };
+    const unrelated = { ...pending, id: 'unrelated' };
+    try {
+      const signal = new AbortController().signal;
+      // Unknown history is neither created nor reloaded by a receipt.
+      expect(
+        await source.upload('job', 'message', eml('m.eml'), signal)
+      ).toEqual(
+        ok({
+          jobId: 'job',
+          targetLinkId: 'archive',
+          state: 'running',
+          item: { ...pending.items[0], state: 'imported', threadId: 'thread' },
+        })
+      );
+      expect(queryClient.getQueryState(queryKey)).toBeUndefined();
+      queryClient.setQueryData<MailImportHistoryData>(queryKey, {
+        pages: [{ jobs: [unrelated, pending], nextCursor: 'older' }],
+        pageParams: [undefined],
+      });
+      const before = queryClient.getQueryData(queryKey);
+      uploaded.mockResolvedValueOnce(
+        ok(
+          compactReceipt('completed', {
+            entry: { ...compactReceipt('running').item.entry, key: 'other' },
+          })
+        )
+      );
+      // A reply for another occurrence is rejected before any cache write.
+      expect(
+        (await source.upload('job', 'message', eml('m.eml'), signal)).isErr()
+      ).toBe(true);
+      expect(queryClient.getQueryData(queryKey)).toBe(before);
+      const lost = await source.item('job', 'message', signal);
+      expect(read).toHaveBeenCalledExactlyOnceWith('job', 'message', signal);
+      expect(lost.map((receipt) => receipt.state)).toEqual(ok('completed'));
+      const [page] =
+        queryClient.getQueryData<MailImportHistoryData>(queryKey)!.pages;
+      expect(page.nextCursor).toBe('older');
+      expect(page.jobs[0]).toBe(unrelated);
+      expect(page.jobs[1]).toEqual({
+        ...pending,
+        state: 'completed',
+        items: [
+          {
+            ...pending.items[0],
+            state: 'failed',
+            error: 'invalid_message',
+            threadId: 'thread',
+          },
+          pending.items[1],
+        ],
+      });
+      expect(uploaded).toHaveBeenCalledTimes(2);
+    } finally {
+      queryClient.clear();
+    }
+  });
+
+  it('ignores a receipt whose frozen entry disagrees with a loaded history row', async () => {
+    const client = new QueryClient();
+    const queryKey = ['mail-import-history'];
+    const job: MailImportJob = {
+      id: 'job',
+      targetLinkId: 'archive',
+      state: 'running',
+      createdAt: '2026-12-14T12:00:00Z',
+      fallbackReceivedAt: '2026-12-14T12:00:00Z',
+      items: [
+        {
+          key: 'message',
+          filename: 'message.eml',
+          sha256: 'a'.repeat(64),
+          size: 10,
+          state: 'pending',
+          deleted: false,
+        },
+      ],
+    };
+    const history: MailImportHistoryData = {
+      pages: [{ jobs: [job], nextCursor: null }],
+      pageParams: [undefined],
+    };
+    try {
+      client.setQueryData(queryKey, history);
+      await updateMailImportHistoryItem(
+        client,
+        queryKey,
+        {
+          jobId: 'job',
+          targetLinkId: 'archive',
+          state: 'completed',
+          item: { ...job.items[0], sha256: 'c'.repeat(64), state: 'imported' },
+        },
+        () => true
+      );
+      expect(client.getQueryData(queryKey)).toEqual(history);
+    } finally {
+      client.clear();
     }
   });
 
@@ -804,7 +1128,7 @@ describe('historical mail uploads', () => {
     let reads = 0;
     let serverJob = job;
     let started = Promise.withResolvers<void>();
-    let receipt = Promise.withResolvers<ImportJob>();
+    let receipt = Promise.withResolvers<ImportItemReceipt>();
     const source = createMailImportSource({
       account,
       queryClient,
@@ -843,6 +1167,8 @@ describe('historical mail uploads', () => {
           started.resolve();
           return ok(await receipt.promise);
         },
+        getMailImportItem: async () =>
+          err([{ code: 'HTTP_ERROR', message: 'Offline' }]),
       },
     });
     queryClient.setQueryData<MailImportHistoryData>(queryKey, {
@@ -927,7 +1253,7 @@ describe('historical mail uploads', () => {
       const history = queryClient.getQueryData(queryKey);
       for (const interruption of ['abort', 'account'] as const) {
         started = Promise.withResolvers<void>();
-        receipt = Promise.withResolvers<ImportJob>();
+        receipt = Promise.withResolvers<ImportItemReceipt>();
         const controller = new AbortController();
         phase = `upload-${interruption}`;
         const pending = source.upload(
@@ -945,7 +1271,7 @@ describe('historical mail uploads', () => {
         );
         if (interruption === 'abort') controller.abort();
         else active = false;
-        receipt.resolve({ ...job, state: 'cancelled' });
+        receipt.resolve(compactReceipt('cancelled'));
         expect((await pending).isErr()).toBe(true);
         expect(queryClient.getQueryData(queryKey)).toEqual(history);
         expect(queryClient.getMutationCache().getAll()).toEqual([]);
@@ -1101,12 +1427,16 @@ describe('historical mail uploads', () => {
 
   it('aborts the active upload and rejects late results after account disposal', async () => {
     const api = transport();
-    let settle!: (value: Result<MailImportJob, MailImportFailure>) => void;
+    let settle!: (
+      value: Result<MailImportItemReceipt, MailImportFailure>
+    ) => void;
     api.source.upload = vi.fn(
       () =>
-        new Promise<Result<MailImportJob, MailImportFailure>>((resolve) => {
-          settle = resolve;
-        })
+        new Promise<Result<MailImportItemReceipt, MailImportFailure>>(
+          (resolve) => {
+            settle = resolve;
+          }
+        )
     );
     let active = true;
     const { flow, dispose } = mount(api.source, () => active);
@@ -1118,7 +1448,7 @@ describe('historical mail uploads', () => {
     active = false;
     dispose();
     expect(signal.aborted).toBe(true);
-    settle(ok(api.current()));
+    settle(ok(receiptOf(api.current(), api.current().items[0].key)));
     await Promise.resolve();
     await Promise.resolve();
     expect(api.source.upload).toHaveBeenCalledOnce();
@@ -1126,12 +1456,16 @@ describe('historical mail uploads', () => {
 
   it('pauses the server job, aborts the active upload, and ignores its late receipt', async () => {
     const api = transport();
-    let settle!: (value: Result<MailImportJob, MailImportFailure>) => void;
+    let settle!: (
+      value: Result<MailImportItemReceipt, MailImportFailure>
+    ) => void;
     api.source.upload = vi.fn(
       () =>
-        new Promise<Result<MailImportJob, MailImportFailure>>((resolve) => {
-          settle = resolve;
-        })
+        new Promise<Result<MailImportItemReceipt, MailImportFailure>>(
+          (resolve) => {
+            settle = resolve;
+          }
+        )
     );
     const { flow, dispose } = mount(api.source);
     try {
@@ -1140,7 +1474,10 @@ describe('historical mail uploads', () => {
       flow.dispatch({ t: 'confirm' });
       await vi.waitFor(() => expect(api.source.upload).toHaveBeenCalledOnce());
       const signal = vi.mocked(api.source.upload).mock.calls[0][3];
-      const late = { ...api.current(), state: 'completed' as const };
+      const late = {
+        ...receiptOf(api.current(), api.current().items[0].key),
+        state: 'completed' as const,
+      };
       flow.dispatch({ t: 'control', action: 'pause' });
       await ready(flow);
       expect(signal.aborted).toBe(true);
@@ -1167,7 +1504,7 @@ describe('historical mail uploads', () => {
     const normalControl = api.source.control;
     api.source.upload = vi.fn(
       () =>
-        new Promise<Result<MailImportJob, MailImportFailure>>(() => {
+        new Promise<Result<MailImportItemReceipt, MailImportFailure>>(() => {
           uploadStarted();
         })
     );

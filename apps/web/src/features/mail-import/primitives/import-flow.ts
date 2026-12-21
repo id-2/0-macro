@@ -12,9 +12,11 @@ import type {
   MailImportTraceContext,
 } from '../context/contracts';
 import {
+  applyMailImportReceipt,
   type MailFileDigest,
   type MailImportAction,
   type MailImportFailure,
+  type MailImportItemReceipt,
   type MailImportJob,
   type MailImportPlan,
   matchPendingMailFiles,
@@ -46,8 +48,11 @@ export type MailImportFlowState =
   | ({
       t: 'uploading';
       queue: readonly string[];
-      interrupted: boolean;
-    } & JobFiles);
+      /** Attempted occurrences whose outcome is still unknown or pending. */
+      unresolved: readonly string[];
+    } & JobFiles)
+  // Locally merged receipts are not a global snapshot; read the job once.
+  | ({ t: 'refreshing'; unresolved: readonly string[] } & JobFiles);
 
 type FlowEvent =
   | { t: 'reset' }
@@ -59,7 +64,7 @@ type FlowEvent =
   | { t: 'confirm' }
   | { t: 'retry-plan' }
   | { t: 'control'; action: 'pause' | 'cancel' }
-  | { t: 'uploaded'; job?: MailImportJob };
+  | { t: 'uploaded'; receipt?: MailImportItemReceipt };
 
 function ready(
   job: MailImportJob,
@@ -111,7 +116,21 @@ function beginUpload(
         ? 'files-missing'
         : undefined
     );
-  return { t: 'uploading', job, files, queue, interrupted: false };
+  return { t: 'uploading', job, files, queue, unresolved: [] };
+}
+
+/** An attempted occurrence the authoritative job still lacks an outcome for. */
+function unresolvedFailure(
+  job: MailImportJob,
+  unresolved: readonly string[]
+): MailImportFailure | undefined {
+  return job.items.some(
+    (item) =>
+      unresolved.includes(item.key) &&
+      (item.state === 'pending' || item.state === 'unavailable')
+  )
+    ? 'request-failed'
+    : undefined;
 }
 
 function transition(
@@ -180,6 +199,14 @@ function transition(
       if (state.t === 'planning')
         return { state: ready(job, bindFiles(job, state.files)) };
       if (state.t === 'loading') return { state: ready(job, []) };
+      if (state.t === 'refreshing')
+        return {
+          state: ready(
+            job,
+            state.files,
+            unresolvedFailure(job, state.unresolved)
+          ),
+        };
     })
     .with({ t: 'failed' }, ({ failure, job }) => {
       if (state.t === 'planning')
@@ -236,7 +263,12 @@ function transition(
         };
     })
     .with({ t: 'control' }, ({ action }) => {
-      if (state.t !== 'job' && state.t !== 'uploading') return;
+      if (
+        state.t !== 'job' &&
+        state.t !== 'uploading' &&
+        state.t !== 'refreshing'
+      )
+        return;
       if (action === 'pause' && state.job.state !== 'running') return;
       if (
         action === 'cancel' &&
@@ -252,27 +284,30 @@ function transition(
         },
       };
     })
-    .with({ t: 'uploaded' }, ({ job }) => {
+    .with({ t: 'uploaded' }, ({ receipt }) => {
       if (state.t !== 'uploading') return;
-      const next = job ?? state.job;
-      const queue = state.queue.slice(1);
-      const interrupted =
-        state.interrupted ||
-        !job ||
-        job.items.some(
-          (item) =>
-            item.key === state.queue[0] &&
-            (item.state === 'pending' || item.state === 'unavailable')
-        );
+      const applied =
+        receipt?.item.key === state.queue[0]
+          ? applyMailImportReceipt(state.job, receipt)
+          : undefined;
+      const next = applied ?? state.job;
+      const [key, ...queue] = state.queue;
+      const unresolved =
+        !applied ||
+        receipt?.item.state === 'pending' ||
+        receipt?.item.state === 'unavailable'
+          ? [...state.unresolved, key]
+          : state.unresolved;
       if (queue.length === 0 || next.state !== 'running')
         return {
-          state: ready(
-            next,
-            state.files,
-            interrupted ? 'request-failed' : undefined
-          ),
+          state: {
+            t: 'refreshing' as const,
+            job: next,
+            files: state.files,
+            unresolved,
+          },
         };
-      return { state: { ...state, job: next, queue, interrupted } };
+      return { state: { ...state, job: next, queue, unresolved } };
     })
     .exhaustive();
 }
@@ -286,6 +321,7 @@ const IMPORT_FLOW: MachineDef<MailImportFlowState, FlowEvent> = {
   job: { on: transition },
   controlling: { on: transition },
   uploading: { on: transition },
+  refreshing: { on: transition },
 };
 
 /** A selected file is never uploaded by this operation. */
@@ -457,19 +493,46 @@ export function createMailImportFlow(
             );
             const result = attempt.andThen((value) => value);
             if (result.isOk())
-              return send({ t: 'uploaded', job: result.value });
+              return send({ t: 'uploaded', receipt: result.value });
             if (signal.aborted || !isCurrentAccount()) {
               context.cancelled();
               return;
             }
             context.failed(result.error);
             // A rejected MIME can be terminal in the ledger, and a lost response
-            // can hide a committed import. Read that outcome without retrying bytes.
-            const saved = await reconcile(state.job.id, signal, context);
+            // can hide a committed import. Read that one item without retrying bytes.
+            const saved = await context.run(() =>
+              trace(
+                { name: 'reconcile', jobId: state.job.id },
+                async (reconciliation) => {
+                  const read = await ResultAsync.fromPromise(
+                    reconciliation.run(() =>
+                      source.item(state.job.id, key, signal)
+                    ),
+                    () => 'request-failed' as const
+                  ).andThen((value) => value);
+                  if (read.isErr()) reconciliation.failed(read.error);
+                  return read;
+                }
+              )
+            );
             send({
               t: 'uploaded',
-              job: saved.isOk() ? saved.value : undefined,
+              receipt: saved.isOk() ? saved.value : undefined,
             });
+          },
+          dispatch
+        ),
+      refreshing: (state, dispatch) =>
+        scope(
+          { name: 'refresh', jobId: state.job.id },
+          async (signal, send) => {
+            const result = await source.get(state.job.id, signal);
+            send(
+              result.isOk()
+                ? { t: 'loaded', job: result.value }
+                : { t: 'failed', failure: result.error }
+            );
           },
           dispatch
         ),
@@ -510,6 +573,12 @@ export function createMailImportFlow(
           kind: 'job',
           job: state.job,
           available: state.queue.length,
+          busy: 'uploading',
+        }))
+        .with({ t: 'refreshing' }, (state) => ({
+          kind: 'job',
+          job: state.job,
+          available: 0,
           busy: 'uploading',
         }))
         .exhaustive();
