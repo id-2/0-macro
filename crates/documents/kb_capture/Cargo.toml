@@ -14,10 +14,13 @@ connectors = [
   "dep:tokio",
   "dep:tracing",
 ]
+# Native filesystem watcher for in-place local folder indexing (desktop app).
+watch = ["dep:notify"]
 
 [dependencies]
 chrono = { workspace = true }
 egress_guard = { workspace = true, optional = true }
+notify = { workspace = true, optional = true }
 quick-xml = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 scraper = { workspace = true, optional = true }

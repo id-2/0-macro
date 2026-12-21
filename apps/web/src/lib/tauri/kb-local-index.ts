@@ -1,5 +1,6 @@
 import type { CreateKbRecordCommand } from '@service-storage/generated/schemas/createKbRecordCommand';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 export type KbLocalIndexDeltaKind = 'added' | 'modified' | 'removed';
 
@@ -78,42 +79,166 @@ export function buildIndexedFileKbRecordCommand(
   };
 }
 
-/** Sync incremental `added` / `modified` / `removed` local folder deltas into Knowledge Base records. */
+/** KB record created for one indexed file, keyed by its relative path. */
+export interface KbLocalIndexedRecord {
+  documentId: string;
+  contentSha256: string;
+}
+
+/** Records of one indexed folder, by forward-slash relative path. */
+export type KbLocalFolderRecords = Record<string, KbLocalIndexedRecord>;
+
+export interface KbLocalFolderSyncDeps {
+  createRecord: (command: CreateKbRecordCommand) => Promise<{ id: string }>;
+  /** Replace a record's text; resolves `false` when the record no longer exists. */
+  updateRecordContent: (documentId: string, content: string) => Promise<boolean>;
+  deleteRecord: (documentId: string) => Promise<void>;
+  databaseId?: string;
+  groupId?: string;
+}
+
+/**
+ * Apply `added` / `modified` / `removed` deltas to the folder's KB records.
+ * Unchanged files (same SHA-256 as their record) are skipped, so replaying a
+ * full snapshot is idempotent. Mutates and returns `records`.
+ */
 export async function syncKbLocalFolderDeltas(
   deltas: readonly KbLocalIndexDelta[],
-  deps: {
-    createOrUpdateRecord: (command: CreateKbRecordCommand) => Promise<unknown>;
-    onRemovedPath?: (delta: KbLocalIndexDelta) => Promise<void> | void;
-    databaseId?: string;
-    groupId?: string;
-  }
+  records: KbLocalFolderRecords,
+  deps: KbLocalFolderSyncDeps
 ): Promise<KbLocalFolderSyncSummary> {
   let added = 0;
   let modified = 0;
   let removed = 0;
 
   for (const delta of deltas) {
+    const existing = records[delta.relativePath];
     if (delta.kind === 'removed') {
-      removed += 1;
-      await deps.onRemovedPath?.(delta);
+      if (existing) {
+        await deps.deleteRecord(existing.documentId);
+        delete records[delta.relativePath];
+        removed += 1;
+      }
       continue;
     }
-    if (!delta.file) {
-      continue;
-    }
-    const command = buildIndexedFileKbRecordCommand(delta.file, {
+    const file = delta.file;
+    if (!file || existing?.contentSha256 === file.contentSha256) continue;
+
+    const command = buildIndexedFileKbRecordCommand(file, {
       databaseId: deps.databaseId,
       groupId: deps.groupId,
     });
-    await deps.createOrUpdateRecord(command);
-    if (delta.kind === 'added') {
-      added += 1;
-    } else {
+    if (
+      existing &&
+      (await deps.updateRecordContent(existing.documentId, command.content ?? ''))
+    ) {
+      existing.contentSha256 = file.contentSha256;
       modified += 1;
+      continue;
     }
+    const created = await deps.createRecord(command);
+    records[delta.relativePath] = {
+      documentId: created.id,
+      contentSha256: file.contentSha256,
+    };
+    added += 1;
   }
 
   return { added, modified, removed };
+}
+
+/**
+ * Reconcile records with a folder's full file list (`list_kb_local_folder_files`):
+ * new or changed files are synced and records whose file is gone are removed.
+ */
+export async function reconcileKbLocalFolder(
+  snapshot: KbLocalFolderScanResult,
+  records: KbLocalFolderRecords,
+  deps: KbLocalFolderSyncDeps
+): Promise<KbLocalFolderSyncSummary> {
+  const present = new Set(snapshot.deltas.map((delta) => delta.relativePath));
+  const gone: KbLocalIndexDelta[] = Object.keys(records)
+    .filter((relativePath) => !present.has(relativePath))
+    .map((relativePath) => ({
+      kind: 'removed',
+      relativePath,
+      externalPath: '',
+      previousSha256: records[relativePath]?.contentSha256 ?? null,
+      file: null,
+    }));
+  return await syncKbLocalFolderDeltas(
+    [...snapshot.deltas, ...gone],
+    records,
+    deps
+  );
+}
+
+const RECORDS_STORAGE_PREFIX = 'kb-local-index:';
+
+/** Load the persisted record map of a folder (empty when missing or unreadable). */
+export function loadKbLocalFolderRecords(
+  folderId: string,
+  storage: Storage = localStorage
+): KbLocalFolderRecords {
+  const raw = storage.getItem(`${RECORDS_STORAGE_PREFIX}${folderId}`);
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object'
+      ? (parsed as KbLocalFolderRecords)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveKbLocalFolderRecords(
+  folderId: string,
+  records: KbLocalFolderRecords,
+  storage: Storage = localStorage
+): void {
+  storage.setItem(
+    `${RECORDS_STORAGE_PREFIX}${folderId}`,
+    JSON.stringify(records)
+  );
+}
+
+export function clearKbLocalFolderRecords(
+  folderId: string,
+  storage: Storage = localStorage
+): void {
+  storage.removeItem(`${RECORDS_STORAGE_PREFIX}${folderId}`);
+}
+
+/** Webview event the desktop app emits after a watched folder changed on disk. */
+export const KB_LOCAL_INDEX_CHANGED_EVENT = 'kb-local-index://changed';
+
+/** Subscribe to watcher reports; resolves to the unsubscribe function. */
+export async function listenKbLocalIndexChanges(
+  onChange: (result: KbLocalFolderScanResult) => void
+): Promise<() => void> {
+  return await listen<KbLocalFolderScanResult>(
+    KB_LOCAL_INDEX_CHANGED_EVENT,
+    (event) => onChange(event.payload)
+  );
+}
+
+/** Every indexed file of a registered folder as `added` deltas (for reconciliation). */
+export async function listKbLocalFolderFiles(
+  folderId: string,
+  invokeFn: typeof invoke = invoke
+): Promise<KbLocalFolderScanResult | null> {
+  try {
+    return await invokeFn<KbLocalFolderScanResult>(
+      'list_kb_local_folder_files',
+      { folderId }
+    );
+  } catch (error) {
+    if (isMissingNativeCommandError(error)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /** Open the native OS folder dialog to register and index a local folder in place. */
@@ -149,7 +274,7 @@ export async function rescanKbLocalFolder(
   }
 }
 
-/** List all local folders registered in the current desktop session. */
+/** List all local folders registered for in-place indexing (restored across launches). */
 export async function listKbLocalFolders(
   invokeFn: typeof invoke = invoke
 ): Promise<KbLocalFolderSummary[]> {

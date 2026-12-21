@@ -2,12 +2,12 @@
 
 ## What it is
 
-Multi-source knowledge capture library providing the Web Clipper readable article extractor, deterministic external feed/social/paper connectors, and in-place local folder indexing with incremental delta detection.
+Multi-source knowledge capture library providing the Web Clipper readable article extractor, deterministic external feed/social/paper connectors, in-place local folder indexing with incremental delta detection, and a native filesystem watcher (`watch` feature) that re-indexes changed files.
 
 ## Scope
 
-- Owns: HTML readable article extraction with SSRF rejection, RSS/Atom/FxEmbed/YouTube/arXiv/Reddit/Telegram payload normalization into content-hash-deduplicated `CapturedKnowledgeItem` values, and in-place local directory scanning (`Added`/`Modified`/`Removed` deltas).
-- Not here: Knowledge Base Postgres persistence, Smart Groups, and `/kb/v1` REST/MCP endpoints -> `crates/documents/kb`.
+- Owns: HTML readable article extraction with SSRF rejection, RSS/Atom/FxEmbed/YouTube/arXiv/Reddit/Telegram payload normalization into content-hash-deduplicated `CapturedKnowledgeItem` values, and in-place local directory scanning (`Added`/`Modified`/`Removed` deltas), and debounced native watcher batches (`watcher::watch_local_folder`).
+- Not here: Knowledge Base Postgres persistence, Smart Groups, and `/kb/v1` REST/MCP endpoints -> `crates/documents/kb` (its `http_source_fetcher` adapter and `POST /kb/v1/capture` route call these connectors).
 
 ## Checks
 

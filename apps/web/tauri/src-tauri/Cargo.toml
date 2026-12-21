@@ -92,7 +92,8 @@ tauri-plugin-os = "2"
 
 [target."cfg(any(target_os = \"macos\", windows, target_os = \"linux\"))".dependencies]
 clap = { version = "4", features = ["derive"] }
-kb_capture = { path = "../../../../crates/documents/kb_capture", default-features = false }
+# `watch`: native folder watchers (FSEvents, ReadDirectoryChangesW, inotify) for in-place KB indexing.
+kb_capture = { path = "../../../../crates/documents/kb_capture", default-features = false, features = ["watch"] }
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-updater = "=2.10.1"
 # The updater's own signature library, to verify the download it keeps on disk.

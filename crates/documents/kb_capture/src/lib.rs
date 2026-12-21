@@ -10,6 +10,8 @@ pub mod local_index;
 pub mod models;
 #[cfg(feature = "connectors")]
 pub mod ssrf;
+#[cfg(feature = "watch")]
+pub mod watcher;
 
 pub use local_index::{
     IndexedLocalFile, LocalFolderIndex, LocalIndexConfig, LocalIndexDelta, LocalIndexDeltaKind,

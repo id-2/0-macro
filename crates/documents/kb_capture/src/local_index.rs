@@ -12,10 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Metadata};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -361,32 +358,6 @@ impl LocalFolderIndex {
 
         self.snapshot.scanned_at_ms = now_epoch_ms();
         Ok(deltas)
-    }
-
-    /// Spawn a background directory watcher thread that polls for incremental deltas until `stop` is set.
-    pub fn watch_polling<F>(
-        mut self,
-        interval: Duration,
-        stop: Arc<AtomicBool>,
-        mut on_deltas: F,
-    ) -> JoinHandle<Self>
-    where
-        F: FnMut(&[LocalIndexDelta]) + Send + 'static,
-    {
-        thread::spawn(move || {
-            while !stop.load(Ordering::Relaxed) {
-                thread::sleep(interval);
-                if stop.load(Ordering::Relaxed) {
-                    break;
-                }
-                if let Ok(deltas) = self.rescan()
-                    && !deltas.is_empty()
-                {
-                    on_deltas(&deltas);
-                }
-            }
-            self
-        })
     }
 }
 

@@ -552,6 +552,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             #[cfg(desktop)]
             desktop::kb_local_index::list_kb_local_folders,
             #[cfg(desktop)]
+            desktop::kb_local_index::list_kb_local_folder_files,
+            #[cfg(desktop)]
             desktop::kb_local_index::pick_kb_local_folder,
             #[cfg(desktop)]
             desktop::kb_local_index::rescan_kb_local_folder,
@@ -600,6 +602,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             {
                 app.manage(desktop::roxd::MacrodState::default());
                 desktop::roxd::autostart(&app.handle());
+                desktop::kb_local_index::restore(app.handle());
             }
 
             Ok(())

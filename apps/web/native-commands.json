@@ -59,6 +59,7 @@
     "graphql_cache_write",
     "hash_desktop_upload_file",
     "is_ipad",
+    "list_kb_local_folder_files",
     "list_kb_local_folders",
     "list_screen_capture_sources",
     "macrod_status",
