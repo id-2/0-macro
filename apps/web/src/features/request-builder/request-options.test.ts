@@ -147,7 +147,17 @@ describe('createRequestOptionsDraft', () => {
     clearComposerStorage();
     expect(draft.options()).toEqual(EMPTY_REQUEST_OPTIONS);
     draft.update({ instructions: 'Typed during logout' });
+    expect(draft.options()).toEqual(EMPTY_REQUEST_OPTIONS);
     expect(localStorage.getItem(requestOptionsKey('chat'))).toBeNull();
+    dispose();
+  });
+
+  it('carries nothing to a key that arrives after logout', () => {
+    const { draft, setKey, dispose } = draftFor();
+    clearComposerStorage();
+    draft.update({ format: 'table' });
+    setKey(requestOptionsKey('late'));
+    expect(localStorage.getItem(requestOptionsKey('late'))).toBeNull();
     dispose();
   });
 

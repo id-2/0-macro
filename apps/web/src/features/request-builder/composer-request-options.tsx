@@ -70,6 +70,7 @@ export function createComposerRequestOptions(config: {
           <RequestOptionChips
             options={draft.options()}
             onChange={draft.update}
+            disabled={config.disabled()}
           />
         }
       >

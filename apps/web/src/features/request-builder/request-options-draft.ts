@@ -84,6 +84,7 @@ const holdOptions = createSharedDrafts<Signal<RequestOptions>>();
 export function createRequestOptionsDraft(key: Accessor<string | undefined>) {
   const unkeyed = createSignal(EMPTY_REQUEST_OPTIONS);
   let previous: Signal<RequestOptions> = unkeyed;
+  let retired = false;
   // The key and the copy it names move together, so a write never lands
   // under one key while showing another's options.
   const held = createMemo(() => {
@@ -92,7 +93,12 @@ export function createRequestOptionsDraft(key: Accessor<string | undefined>) {
       ? holdOptions(next, () => createSignal(readOptions(next)))
       : unkeyed;
     const chosen = untrack(unkeyed[0]);
-    if (previous === unkeyed && signal !== unkeyed && !isEmpty(chosen)) {
+    if (
+      !retired &&
+      previous === unkeyed &&
+      signal !== unkeyed &&
+      !isEmpty(chosen)
+    ) {
       // Options chosen before the key arrived move to it, once.
       signal[1](chosen);
       writeOptions(next, chosen);
@@ -102,18 +108,20 @@ export function createRequestOptionsDraft(key: Accessor<string | undefined>) {
     return { key: next, signal };
   });
 
-  let retired = false;
   const retire = () => {
     retired = true;
+    unkeyed[1](EMPTY_REQUEST_OPTIONS);
     untrack(held).signal[1](EMPTY_REQUEST_OPTIONS);
   };
   window.addEventListener(COMPOSER_STORAGE_CLEARED, retire);
   onCleanup(() => window.removeEventListener(COMPOSER_STORAGE_CLEARED, retire));
 
+  // A composer still open after logout no longer takes changes.
   const setOptions = (next: RequestOptions) => {
+    if (retired) return;
     const current = untrack(held);
     current.signal[1](next);
-    if (!retired) writeOptions(current.key, next);
+    writeOptions(current.key, next);
   };
 
   return {

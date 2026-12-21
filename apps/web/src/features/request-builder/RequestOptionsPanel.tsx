@@ -61,6 +61,7 @@ export function RequestOptionsTrigger(props: {
 export function RequestOptionChips(props: {
   options: RequestOptions;
   onChange: (patch: Partial<RequestOptions>) => void;
+  disabled?: boolean;
 }) {
   const chips = () => [
     ...(props.options.format !== 'text'
@@ -106,6 +107,7 @@ export function RequestOptionChips(props: {
                   `Remove ${chip.label}`,
                   `Убрать: ${chip.label}`
                 )}
+                disabled={props.disabled}
                 onClick={() => props.onChange(chip.remove)}
               >
                 <X class="size-3 shrink-0 pointer-events-none" />
@@ -187,7 +189,7 @@ export function RequestOptionsPanel(props: {
   return (
     <section
       data-composer-controls
-      class="mb-2 flex min-w-0 flex-col gap-3 rounded-2xl border border-edge-muted bg-surface p-3"
+      class="mb-2 flex max-h-[min(32rem,45dvh)] min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-edge-muted bg-surface p-3"
       aria-label={requestOptionsLabel()}
     >
       <div class="flex items-center gap-2">
