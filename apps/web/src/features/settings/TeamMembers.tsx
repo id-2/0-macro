@@ -78,7 +78,10 @@ import {
   useTeamAgents,
 } from './primitives/team-roster';
 import { InviteToTeamDialog, useTeamViewer } from './Team';
-import { CopyTeamInviteLinkButton } from './TeamInviteLinkSection';
+import {
+  CopyTeamInviteLinkButton,
+  TeamInviteLinkSection,
+} from './TeamInviteLinkSection';
 import {
   canInviteToTeam,
   canRemoveTeamMember,
@@ -762,6 +765,12 @@ export function TeamMembers(props: { team: TeamSummary }) {
         <Show when={isAdminOrOwner()}>
           <SettingsSection title="Invite settings">
             <SettingsCard>
+              <div class="px-4 py-3.5">
+                <TeamInviteLinkSection
+                  teamId={props.team.id}
+                  canManage={isAdminOrOwner()}
+                />
+              </div>
               <SettingsRow
                 label="Auto-join on domain"
                 description={autoJoinDescription()}

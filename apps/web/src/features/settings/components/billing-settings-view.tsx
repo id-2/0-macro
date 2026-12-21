@@ -6,6 +6,7 @@ import {
   type PlanTier,
   soldAt,
 } from '@app/features/paywall/plans';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { plural } from '@core/util/string';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
@@ -24,6 +25,7 @@ import { BillingPlanCard, PlanFeatures } from './billing-plan-card';
 
 export function BillingSettingsView(props: {
   state: BillingState;
+  section?: 'all' | 'plan' | 'breakdown';
   controls?: JSX.Element;
   renewalDate?: string;
   scheduledChange?: { plan: PlanTier; effectiveAt: string };
@@ -39,6 +41,10 @@ export function BillingSettingsView(props: {
   /** The subscription breakdown, or the computers list when billing is unavailable. */
   computers?: JSX.Element;
 }) {
+  const showPlan = () =>
+    !props.section || props.section === 'all' || props.section === 'plan';
+  const showBreakdown = () =>
+    !props.section || props.section === 'all' || props.section === 'breakdown';
   // Free-tier checkouts for plans with annual and monthly options confirm
   // the billing cycle in a compact dialog before launching Stripe Checkout.
   const [cyclePlan, setCyclePlan] = createSignal<PaidPlanTier | null>(null);
@@ -105,178 +111,199 @@ export function BillingSettingsView(props: {
       }
     >
       {props.controls}
-      <section
-        data-settings-target="subscription"
-        tabIndex={-1}
-        class="flex scroll-mt-4 flex-col gap-4 outline-none"
-      >
-        <h2 class="text-base font-medium text-ink">Subscription</h2>
-        <SettingsCard>
-          <section class="flex flex-col gap-4 p-5">
-            <header class="flex items-center gap-2">
-              <div class="flex flex-col gap-1">
-                <div class="flex items-center gap-2">
-                  <h3 class="text-lg font-medium text-ink">
-                    {PLAN_BY_TIER[props.state.tier].name} plan
-                  </h3>
+      <Show when={showPlan()}>
+        <section
+          data-settings-target="subscription"
+          tabIndex={-1}
+          class="flex scroll-mt-4 flex-col gap-4 outline-none"
+        >
+          <h2 class="text-base font-medium text-ink">Subscription</h2>
+          <SettingsCard>
+            <section class="flex flex-col gap-4 p-5">
+              <header class="flex items-center gap-2">
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-lg font-medium text-ink">
+                      {PLAN_BY_TIER[props.state.tier].name} plan
+                    </h3>
 
-                  <Layer depth={3}>
-                    <span class="text-xs text-ink-muted px-1.5 py-0.25 border border-edge-muted rounded-md bg-active">
-                      Current
-                    </span>
-                  </Layer>
+                    <Layer depth={3}>
+                      <span class="text-xs text-ink-muted px-1.5 py-0.25 border border-edge-muted rounded-md bg-active">
+                        Current
+                      </span>
+                    </Layer>
+                  </div>
+                  <Switch>
+                    <Match
+                      when={
+                        props.state.teamRole === 'member' &&
+                        props.state.billedThroughTeam
+                      }
+                    >
+                      <p class="text-ink-extra-muted text-xs">
+                        Your seat is billed through your team. Team admins
+                        choose each seat's plan in{' '}
+                        <a
+                          class="text-link hover:text-link-hover"
+                          href="/app/settings/team-members"
+                          onClick={props.onTeamSettings}
+                        >
+                          Team settings
+                        </a>
+                        .
+                      </p>
+                    </Match>
+                    <Match
+                      when={
+                        props.state.teamRole === 'member' &&
+                        props.state.tier === 'free'
+                      }
+                    >
+                      <p class="text-ink-extra-muted text-xs">
+                        Your team is on the free plan. Only the team owner can
+                        upgrade, and the upgrade covers every member.
+                      </p>
+                    </Match>
+                    <Match
+                      when={
+                        props.state.hasPaid &&
+                        props.state.teamRole === 'owner' &&
+                        (props.teamSeatDescription || props.state.teamPlans)
+                      }
+                    >
+                      <p class="text-ink-extra-muted text-xs">
+                        {props.teamSeatDescription ||
+                          `${props.state.teamPlans?.length} ${plural('user', props.state.teamPlans?.length ?? 0)} • ${describeSeatPlans(props.state.teamPlans ?? [])}`}{' '}
+                        • set each seat's plan in{' '}
+                        <a
+                          class="text-link hover:text-link-hover"
+                          href="/app/settings/team-members"
+                          onClick={props.onTeamSettings}
+                        >
+                          Team settings
+                        </a>
+                      </p>
+                    </Match>
+                  </Switch>
+                  <Show
+                    when={props.state.hasPaid && formatDate(props.renewalDate)}
+                  >
+                    {(date) => (
+                      <p class="text-xs text-ink-extra-muted">
+                        {scheduledChange()?.plan === 'free'
+                          ? 'Your subscription ends on '
+                          : 'Your current billing period ends on '}
+                        {date()}.
+                      </p>
+                    )}
+                  </Show>
                 </div>
-                <Switch>
-                  <Match
-                    when={
-                      props.state.teamRole === 'member' &&
-                      props.state.billedThroughTeam
-                    }
-                  >
-                    <p class="text-ink-extra-muted text-xs">
-                      Your seat is billed through your team. Team admins choose
-                      each seat's plan in{' '}
-                      <a
-                        class="text-link hover:text-link-hover"
-                        href="/app/settings/team-members"
-                        onClick={props.onTeamSettings}
-                      >
-                        Team settings
-                      </a>
-                      .
-                    </p>
-                  </Match>
-                  <Match
-                    when={
-                      props.state.teamRole === 'member' &&
-                      props.state.tier === 'free'
-                    }
-                  >
-                    <p class="text-ink-extra-muted text-xs">
-                      Your team is on the free plan. Only the team owner can
-                      upgrade, and the upgrade covers every member.
-                    </p>
-                  </Match>
-                  <Match
-                    when={
-                      props.state.hasPaid &&
-                      props.state.teamRole === 'owner' &&
-                      (props.teamSeatDescription || props.state.teamPlans)
-                    }
-                  >
-                    <p class="text-ink-extra-muted text-xs">
-                      {props.teamSeatDescription ||
-                        `${props.state.teamPlans?.length} ${plural('user', props.state.teamPlans?.length ?? 0)} • ${describeSeatPlans(props.state.teamPlans ?? [])}`}{' '}
-                      • set each seat's plan in{' '}
-                      <a
-                        class="text-link hover:text-link-hover"
-                        href="/app/settings/team-members"
-                        onClick={props.onTeamSettings}
-                      >
-                        Team settings
-                      </a>
-                    </p>
-                  </Match>
-                </Switch>
-                <Show
-                  when={props.state.hasPaid && formatDate(props.renewalDate)}
-                >
-                  {(date) => (
-                    <p class="text-xs text-ink-extra-muted">
-                      {scheduledChange()?.plan === 'free'
-                        ? 'Your subscription ends on '
-                        : 'Your current billing period ends on '}
-                      {date()}.
-                    </p>
-                  )}
-                </Show>
-              </div>
 
-              <Show
-                when={
-                  props.state.canManageBilling &&
-                  (props.state.hasPaid || props.state.existingSubscription)
-                }
-              >
-                <Button
-                  class="ml-auto bg-active"
-                  size="sm"
-                  variant="secondary"
-                  onClick={props.onManage}
-                >
-                  Manage
-                </Button>
-              </Show>
-            </header>
-            <Show
-              when={
-                props.state.canManageBilling &&
-                props.state.existingSubscription &&
-                !props.state.hasPaid
-              }
-            >
-              <p role="status" class="text-sm text-ink-muted">
-                You have an existing subscription. Use Manage to review your
-                subscription and payment details.
-              </p>
-            </Show>
-            <ul class="border-t border-t-edge-muted pt-4 flex flex-wrap gap-4 text-sm text-ink-muted">
-              <PlanFeatures
-                tier={props.state.tier}
-                aiUsageEnabled={props.state.aiUsageEnabled}
-              />
-            </ul>
-          </section>
-        </SettingsCard>
-        <Show when={props.subscriptionStatusFailed}>
-          <div
-            class="flex flex-wrap items-center gap-3 px-4 text-xs text-ink-muted"
-            role="status"
-          >
-            <p>Couldn't load your renewal details.</p>
-            <Button variant="ghost" size="sm" onClick={props.onRefreshStatus}>
-              Try again
-            </Button>
-          </div>
-        </Show>
-        <Show when={scheduledChange()}>
-          {(change) => (
-            <SettingsCard>
-              <div class="flex flex-wrap items-center gap-3 p-4" role="status">
-                <CalendarIcon class="size-4 shrink-0 text-ink-muted" />
-                <p class="min-w-0 flex-1 text-sm text-ink">
-                  {change().plan === 'free'
-                    ? 'Your subscription cancellation'
-                    : `Your downgrade to ${PLAN_BY_TIER[change().plan].name}`}{' '}
-                  is scheduled for {change().date}.
-                </p>
                 <Show
                   when={
-                    props.state.canChangePlan && props.state.tier !== 'free'
+                    props.state.canManageBilling &&
+                    (props.state.hasPaid || props.state.existingSubscription)
                   }
                 >
                   <Button
-                    variant="secondary"
+                    class="ml-auto bg-active"
                     size="sm"
-                    disabled={props.state.pending}
-                    onClick={() => {
-                      const tier = props.state.tier;
-                      if (tier !== 'free') props.onKeepPlan?.(tier);
-                    }}
+                    variant="secondary"
+                    onClick={props.onManage}
                   >
-                    Keep {PLAN_BY_TIER[props.state.tier].name} plan
+                    Manage
                   </Button>
                 </Show>
-              </div>
-            </SettingsCard>
-          )}
-        </Show>
-      </section>
+              </header>
+              <Show
+                when={
+                  props.state.canManageBilling &&
+                  props.state.existingSubscription &&
+                  !props.state.hasPaid
+                }
+              >
+                <p role="status" class="text-sm text-ink-muted">
+                  You have an existing subscription. Use Manage to review your
+                  subscription and payment details.
+                </p>
+              </Show>
+              <ul class="border-t border-t-edge-muted pt-4 flex flex-wrap gap-4 text-sm text-ink-muted">
+                <PlanFeatures
+                  tier={props.state.tier}
+                  aiUsageEnabled={props.state.aiUsageEnabled}
+                />
+              </ul>
+            </section>
+          </SettingsCard>
+          <Show when={props.subscriptionStatusFailed}>
+            <div
+              class="flex flex-wrap items-center gap-3 px-4 text-xs text-ink-muted"
+              role="status"
+            >
+              <p>Couldn't load your renewal details.</p>
+              <Button variant="ghost" size="sm" onClick={props.onRefreshStatus}>
+                Try again
+              </Button>
+            </div>
+          </Show>
+          <Show when={scheduledChange()}>
+            {(change) => (
+              <SettingsCard>
+                <div
+                  class="flex flex-wrap items-center gap-3 p-4"
+                  role="status"
+                >
+                  <CalendarIcon class="size-4 shrink-0 text-ink-muted" />
+                  <p class="min-w-0 flex-1 text-sm text-ink">
+                    {change().plan === 'free'
+                      ? 'Your subscription cancellation'
+                      : `Your downgrade to ${PLAN_BY_TIER[change().plan].name}`}{' '}
+                    is scheduled for {change().date}.
+                  </p>
+                  <Show
+                    when={
+                      props.state.canChangePlan && props.state.tier !== 'free'
+                    }
+                  >
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={props.state.pending}
+                      onClick={() => {
+                        const tier = props.state.tier;
+                        if (tier !== 'free') props.onKeepPlan?.(tier);
+                      }}
+                    >
+                      Keep {PLAN_BY_TIER[props.state.tier].name} plan
+                    </Button>
+                  </Show>
+                </div>
+              </SettingsCard>
+            )}
+          </Show>
+        </section>
+      </Show>
 
-      {props.computers}
+      <Show when={showBreakdown()}>
+        <Show
+          when={props.computers}
+          fallback={
+            <Show when={props.section === 'breakdown'}>
+              <SettingsCard>
+                <div class="px-5 py-4 text-sm text-ink-muted">
+                  {t('settingsNav.billingBreakdownEmpty')}
+                </div>
+              </SettingsCard>
+            </Show>
+          }
+        >
+          {props.computers}
+        </Show>
+      </Show>
 
       <Show
         when={
+          showPlan() &&
           props.state.canChangePlan &&
           props.state.tier !== 'max' &&
           offeredPlans().length > 0 &&
@@ -333,16 +360,18 @@ export function BillingSettingsView(props: {
           </div>
         </section>
       </Show>
-      <BillingCycleDialog
-        plan={cyclePlan()}
-        perSeat={!!props.state.teamRole}
-        pending={props.state.pending}
-        onClose={() => setCyclePlan(null)}
-        onConfirm={(plan, chosen) => {
-          setCyclePlan(null);
-          props.onSelectPlan(plan, chosen);
-        }}
-      />
+      <Show when={showPlan()}>
+        <BillingCycleDialog
+          plan={cyclePlan()}
+          perSeat={!!props.state.teamRole}
+          pending={props.state.pending}
+          onClose={() => setCyclePlan(null)}
+          onConfirm={(plan, chosen) => {
+            setCyclePlan(null);
+            props.onSelectPlan(plan, chosen);
+          }}
+        />
+      </Show>
     </SettingsPage>
   );
 }

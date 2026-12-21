@@ -26,6 +26,7 @@ type SettingsSidebarV2Props = {
   onSelectHub: (hub: SettingsHubId, tab: SettingsTab, subTab: string) => void;
   showAdmin: boolean;
   showApps?: boolean;
+  appsTab?: SettingsTab;
   action?: JSX.Element;
 };
 
@@ -148,7 +149,7 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
             class="text-ink-muted hover:text-ink"
             data-settings-footer="apps"
             {...pressHandlers(() =>
-              props.onSelectHub('account', 'Desktop App', 'apps')
+              props.onSelectHub('account', props.appsTab ?? 'Downloads', 'apps')
             )}
           >
             <ViewSidebar.Icon>

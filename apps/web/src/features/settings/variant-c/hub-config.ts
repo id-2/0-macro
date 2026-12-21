@@ -54,6 +54,13 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     icon: UserIcon,
     subTabs: [
       {
+        id: 'overview',
+        get label() {
+          return t('settingsNav.subTabOverview');
+        },
+        legacyTab: 'Rox Overview',
+      },
+      {
         id: 'profile',
         get label() {
           return t('settingsNav.subTabProfile');
@@ -61,18 +68,32 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
         legacyTab: 'Account',
       },
       {
+        id: 'privacy',
+        get label() {
+          return t('settingsNav.subTabPrivacy');
+        },
+        legacyTab: 'Profile & Privacy',
+      },
+      {
         id: 'security',
         get label() {
           return t('settingsNav.subTabSecurity');
         },
-        legacyTab: 'Account Managers',
+        legacyTab: 'Security & Devices',
+      },
+      {
+        id: 'storage',
+        get label() {
+          return t('settingsNav.subTabStorage');
+        },
+        legacyTab: 'Drive Storage',
       },
       {
         id: 'apps',
         get label() {
           return t('settingsNav.subTabApps');
         },
-        legacyTab: 'Desktop App',
+        legacyTab: 'Downloads',
       },
     ],
   },
@@ -222,6 +243,13 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
         legacyTab: 'Tags',
       },
       {
+        id: 'tasks',
+        get label() {
+          return t('settingsNav.subTabTasks');
+        },
+        legacyTab: 'Tasks',
+      },
+      {
         id: 'feed',
         get label() {
           return t('settingsNav.subTabFeed');
@@ -269,6 +297,20 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
           return t('settingsNav.subTabCalendar');
         },
         legacyTab: 'Calendar',
+      },
+      {
+        id: 'calls',
+        get label() {
+          return t('settingsNav.subTabCalls');
+        },
+        legacyTab: 'Calls',
+      },
+      {
+        id: 'contacts',
+        get label() {
+          return t('settingsNav.subTabContacts');
+        },
+        legacyTab: 'Contacts',
       },
       {
         id: 'crm',
@@ -342,6 +384,13 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
         legacyTab: 'Connected',
       },
       {
+        id: 'extensions',
+        get label() {
+          return t('settingsNav.subTabExtensions');
+        },
+        legacyTab: 'Extensions',
+      },
+      {
         id: 'mcp',
         get label() {
           return t('settingsNav.subTabMcp');
@@ -374,10 +423,14 @@ const LEGACY_TAB_TO_HUB_TARGET: Record<
   SettingsTab,
   { hub: SettingsHubId; subTab: string }
 > = {
+  'Rox Overview': { hub: 'account', subTab: 'overview' },
   Account: { hub: 'account', subTab: 'profile' },
+  'Profile & Privacy': { hub: 'account', subTab: 'privacy' },
+  'Security & Devices': { hub: 'account', subTab: 'security' },
+  'Drive Storage': { hub: 'account', subTab: 'storage' },
   'Account Managers': { hub: 'account', subTab: 'security' },
-  'Desktop App': { hub: 'account', subTab: 'apps' },
-  'Mobile App': { hub: 'account', subTab: 'apps' },
+  Downloads: { hub: 'account', subTab: 'apps' },
+  'Native App': { hub: 'account', subTab: 'apps' },
   Mobile: { hub: 'account', subTab: 'apps' },
   Appearance: { hub: 'appearance', subTab: 'themes' },
   Shortcuts: { hub: 'appearance', subTab: 'language' },
@@ -386,21 +439,28 @@ const LEGACY_TAB_TO_HUB_TARGET: Record<
   Billing: { hub: 'billing', subTab: 'plan' },
   Subscription: { hub: 'billing', subTab: 'plan' },
   Usage: { hub: 'billing', subTab: 'usage' },
+  'Inference Usage': { hub: 'billing', subTab: 'usage' },
   Team: { hub: 'team', subTab: 'general' },
   Organization: { hub: 'team', subTab: 'general' },
+  'Team Workspace': { hub: 'team', subTab: 'general' },
   'Team Members': { hub: 'team', subTab: 'members' },
   Tags: { hub: 'team', subTab: 'tags' },
+  Tasks: { hub: 'team', subTab: 'tasks' },
   Email: { hub: 'communications', subTab: 'accounts' },
   Calendar: { hub: 'communications', subTab: 'calendar' },
+  Calls: { hub: 'communications', subTab: 'calls' },
+  Contacts: { hub: 'communications', subTab: 'contacts' },
   CRM: { hub: 'communications', subTab: 'crm' },
   Agents: { hub: 'ai', subTab: 'agents' },
   'AI Memory': { hub: 'ai', subTab: 'agents' },
   Harness: { hub: 'ai', subTab: 'machines' },
   Routines: { hub: 'ai', subTab: 'routines' },
   Connected: { hub: 'integrations', subTab: 'catalog' },
+  Extensions: { hub: 'integrations', subTab: 'extensions' },
   GitHub: { hub: 'integrations', subTab: 'catalog' },
   Agent: { hub: 'integrations', subTab: 'mcp' },
   'API Keys': { hub: 'integrations', subTab: 'keys' },
+  'Inference Keys': { hub: 'integrations', subTab: 'keys' },
   Bots: { hub: 'integrations', subTab: 'bots' },
   Admin: { hub: 'admin', subTab: 'debug' },
 };

@@ -19,7 +19,9 @@ import { SplitPanel } from '@components/app/split-panel';
 import {
   enableAgentNotifications,
   enableConversationDefaults,
+  enableRoxSettingsVariantC,
   enableWhatsappLinked,
+  isFeatureEnabled,
 } from '@core/constant/featureFlags';
 import {
   type SettingsTab,
@@ -74,6 +76,15 @@ import { AccountScopeProvider, ScopeSwitcher } from './rox-account';
 import { SettingsTabContent } from './SettingsTabContent';
 import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
+import {
+  getHubItem,
+  hubSubTabToLegacyTab,
+  resolveHubTarget,
+  SETTINGS_HUB_ITEMS,
+  type SettingsHubId,
+} from './variant-c/hub-config';
+import { SettingsHubContent } from './variant-c/SettingsHubContent';
+import { SettingsSidebarV2 } from './variant-c/SettingsSidebarV2';
 
 export function SettingsPanelComponentWrapper() {
   const params = useParams<{ tab?: string }>();
@@ -132,7 +143,14 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const { closeSettings, activeTabId, selectTab } = useSettingsState();
   const params = useParams<{ teamId?: string }>();
   const splitNavigate = useSplitNavigate();
-  const { groups, searchGroups } = useSettingsTabs();
+  const { groups, searchGroups, isAvailable } = useSettingsTabs();
+  const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
+  const [searchParams] = useSearchParams();
+  const [hubSubTabOverride, setHubSubTabOverride] = createSignal<{
+    tab: SettingsTab;
+    hub: SettingsHubId;
+    subTab: string;
+  }>();
   const navGroups = useTeamSettingsGroups(groups);
   // Hotkeys and touch pills follow the visible nav, which hides team pages
   // from people without a team.
@@ -145,7 +163,20 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const outlook = useOutlookAvailable();
   const macroComputers = useRoxComputersRollout();
 
-  const activeNavigationTab = activeTabId;
+  const activeHubTarget = createMemo(() => {
+    const legacyTab = activeTabId() ?? 'Account';
+    const rawSubTab = searchParams.tab;
+    const querySubTab = typeof rawSubTab === 'string' ? rawSubTab : undefined;
+    const base = resolveHubTarget(legacyTab, querySubTab);
+    const override = hubSubTabOverride();
+    if (override && override.tab === legacyTab && override.hub === base.hub) {
+      return { hub: override.hub, subTab: override.subTab };
+    }
+    return base;
+  });
+
+  const activeNavigationTab = () =>
+    variantCEnabled() ? activeHubTarget().hub : activeTabId();
 
   const [searchQuery, setSearchQuery] = createSignal('');
   const [searchSelection, setSearchSelection] =
@@ -211,6 +242,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   const selectRoutedTab = (tab: SettingsTab) => {
     setSearchSelection(undefined);
+    setHubSubTabOverride(undefined);
     selectTab(tab, (next) => {
       fireAndForget(
         splitNavigate(`/settings/${settingsTabToSlug(next)}`),
@@ -219,7 +251,37 @@ export function SettingsPanel(props: SettingsPanelProps) {
     });
   };
 
+  const selectVariantCHub = (
+    hub: SettingsHubId,
+    tab: SettingsTab,
+    subTab: string
+  ) => {
+    setSearchSelection(undefined);
+    setHubSubTabOverride({ tab, hub, subTab });
+    selectTab(tab, (next) => {
+      const slug =
+        hub === 'admin'
+          ? 'admin'
+          : (getHubItem(hub)?.slug ?? settingsTabToSlug(next));
+      const query = hub === 'admin' ? '' : `?tab=${encodeURIComponent(subTab)}`;
+      fireAndForget(splitNavigate(`/settings/${slug}${query}`), 'settings');
+    });
+  };
+
+  const handleVariantCSubTab = (subTab: string) => {
+    const hub = activeHubTarget().hub;
+    const legacyTab = hubSubTabToLegacyTab(hub, subTab);
+    selectVariantCHub(hub, legacyTab, subTab);
+  };
+
   const handleTabChange = (value: string) => {
+    if (variantCEnabled()) {
+      const hub = SETTINGS_HUB_ITEMS.find((item) => item.id === value);
+      if (hub) {
+        selectVariantCHub(hub.id, hub.defaultTab, hub.defaultSubTab);
+      }
+      return;
+    }
     if (navTabs().some((tab) => tab.tab === value)) {
       selectRoutedTab(value as SettingsTab);
     }
@@ -227,7 +289,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   // Tab list for the touch pill strip.
   const tabItems = () =>
-    navTabs().map((tab) => ({ value: tab.tab, label: tab.label }));
+    variantCEnabled()
+      ? SETTINGS_HUB_ITEMS.map((hub) => ({ value: hub.id, label: hub.label }))
+      : navTabs().map((tab) => ({ value: tab.tab, label: tab.label }));
 
   const content = () => (
     <Show when={activeTabId()}>
@@ -237,7 +301,17 @@ export function SettingsPanel(props: SettingsPanelProps) {
             searchSelection()?.tab === tab() ? searchSelection() : undefined
           }
         >
-          <SettingsTabContent tab={tab()} teamId={params.teamId} />
+          <Show
+            when={variantCEnabled()}
+            fallback={<SettingsTabContent tab={tab()} teamId={params.teamId} />}
+          >
+            <SettingsHubContent
+              hub={activeHubTarget().hub}
+              subTab={activeHubTarget().subTab}
+              onSubTabChange={handleVariantCSubTab}
+              teamId={params.teamId}
+            />
+          </Show>
         </SettingsSearchTarget>
       )}
     </Show>
@@ -262,42 +336,103 @@ export function SettingsPanel(props: SettingsPanelProps) {
               main={{ preferredWidth: 960 }}
             >
               <ViewShell.Aside>
-                <SettingsSidebar
-                  groups={navGroups()}
-                  results={searchResults()}
-                  selectedResultId={
-                    searchSelection()?.tab === activeTabId()
-                      ? searchSelection()?.id
-                      : undefined
+                <Show
+                  when={variantCEnabled()}
+                  fallback={
+                    <SettingsSidebar
+                      groups={navGroups()}
+                      results={searchResults()}
+                      selectedResultId={
+                        searchSelection()?.tab === activeTabId()
+                          ? searchSelection()?.id
+                          : undefined
+                      }
+                      onSelectResult={(result) => {
+                        selectRoutedTab(result.tab);
+                        setSearchSelection({ ...result });
+                      }}
+                      searchable={!isTouchDevice()}
+                      searchQuery={searchQuery()}
+                      onSearchQueryChange={setSearchQuery}
+                      isItemActive={isItemActive}
+                      onSelect={selectRoutedTab}
+                      action={
+                        <div class="flex flex-col gap-2 px-1 pb-1">
+                          <ScopeSwitcher
+                            compact
+                            onCreateTeam={() =>
+                              selectRoutedTab('Team Workspace')
+                            }
+                            onJoinTeam={() => selectRoutedTab('Team Workspace')}
+                          />
+                          <TeamSidebarAction />
+                          <OwnerConsoleSidebarShortcut
+                            onOpen={() =>
+                              fireAndForget(
+                                splitNavigate('/owner/overview'),
+                                'owner-console'
+                              )
+                            }
+                          />
+                        </div>
+                      }
+                    />
                   }
-                  onSelectResult={(result) => {
-                    selectRoutedTab(result.tab);
-                    setSearchSelection({ ...result });
-                  }}
-                  searchable={!isTouchDevice()}
-                  searchQuery={searchQuery()}
-                  onSearchQueryChange={setSearchQuery}
-                  isItemActive={isItemActive}
-                  onSelect={selectRoutedTab}
-                  action={
-                    <div class="flex flex-col gap-2 px-1 pb-1">
-                      <ScopeSwitcher
-                        compact
-                        onCreateTeam={() => selectRoutedTab('Team Workspace')}
-                        onJoinTeam={() => selectRoutedTab('Team Workspace')}
-                      />
-                      <TeamSidebarAction />
-                      <OwnerConsoleSidebarShortcut
-                        onOpen={() =>
-                          fireAndForget(
-                            splitNavigate('/owner/overview'),
-                            'owner-console'
-                          )
-                        }
-                      />
-                    </div>
-                  }
-                />
+                >
+                  <SettingsSidebarV2
+                    activeHub={activeHubTarget().hub}
+                    results={searchResults()}
+                    selectedResultId={
+                      searchSelection()?.tab === activeTabId()
+                        ? searchSelection()?.id
+                        : undefined
+                    }
+                    onSelectResult={(result) => {
+                      setSearchSelection({ ...result });
+                    }}
+                    searchable={!isTouchDevice()}
+                    searchQuery={searchQuery()}
+                    onSearchQueryChange={setSearchQuery}
+                    onSelectHub={selectVariantCHub}
+                    showAdmin={isAvailable('Admin')}
+                    showApps={
+                      isAvailable('Downloads') || isAvailable('Native App')
+                    }
+                    appsTab={
+                      isAvailable('Downloads') ? 'Downloads' : 'Native App'
+                    }
+                    action={
+                      <div class="flex flex-col gap-2 px-1 pb-1">
+                        <ScopeSwitcher
+                          compact
+                          onCreateTeam={() =>
+                            selectVariantCHub(
+                              'team',
+                              'Team Workspace',
+                              'general'
+                            )
+                          }
+                          onJoinTeam={() =>
+                            selectVariantCHub(
+                              'team',
+                              'Team Workspace',
+                              'general'
+                            )
+                          }
+                        />
+                        <TeamSidebarAction />
+                        <OwnerConsoleSidebarShortcut
+                          onOpen={() =>
+                            fireAndForget(
+                              splitNavigate('/owner/overview'),
+                              'owner-console'
+                            )
+                          }
+                        />
+                      </div>
+                    }
+                  />
+                </Show>
               </ViewShell.Aside>
               <ViewShell.Main class="relative">
                 <SettingsMainContent

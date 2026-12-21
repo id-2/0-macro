@@ -15,6 +15,7 @@ type SettingsHubContentProps = {
   subTab: string;
   onSubTabChange: (subTab: string) => void;
   phone?: boolean;
+  teamId?: string;
 };
 
 /** Dispatches a Variant C hub id + subTab to its corresponding hub view. */
@@ -56,6 +57,7 @@ export function SettingsHubContent(props: SettingsHubContentProps) {
         <TeamHubView
           subTab={props.subTab}
           onSubTabChange={props.onSubTabChange}
+          teamId={props.teamId}
         />
       </Match>
       <Match when={props.hub === 'communications'}>

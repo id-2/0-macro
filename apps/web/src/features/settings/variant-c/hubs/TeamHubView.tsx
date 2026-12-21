@@ -8,24 +8,44 @@ import {
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useNavigate } from '@solidjs/router';
 import { Button, Tabs, ToggleSwitch } from '@ui';
-import { Match, Show, Switch } from 'solid-js';
+import { type JSX, Match, Show, Switch } from 'solid-js';
 import { useMobileSettings } from '../../context/mobile-settings';
 import {
   SettingsCard,
   SettingsPage,
   SettingsRow,
+  SettingsScrollStack,
   SettingsSection,
 } from '../../primitives';
+import {
+  AccountScopeProvider,
+  TeamWorkspace,
+  useOptionalAccountScope,
+} from '../../rox-account';
 import { Tags } from '../../Tags';
+import { TasksSettings } from '../../TasksSettings';
 import { TeamPage } from '../../Team';
 import { TeamGeneral } from '../../TeamGeneral';
 import { TeamMembers } from '../../TeamMembers';
 import { getVisibleSubTabs } from '../hub-config';
 import { SettingsHubTabs } from '../SettingsHubTabs';
 
+function WithAccountScope(props: { children: JSX.Element }) {
+  const existing = useOptionalAccountScope();
+  return (
+    <Show
+      when={existing}
+      fallback={<AccountScopeProvider>{props.children}</AccountScopeProvider>}
+    >
+      {props.children}
+    </Show>
+  );
+}
+
 type TeamHubViewProps = {
   subTab: string;
   onSubTabChange: (subTab: string) => void;
+  teamId?: string;
 };
 
 function FeedAndSchedulingPanel() {
@@ -122,7 +142,7 @@ function FeedAndSchedulingPanel() {
   );
 }
 
-/** Hub 5 · Team & Workspace: General · Members · Tags · Rox feed & scheduling. */
+/** Hub 5 · Team & Workspace: General & Org · Members · Tags · Tasks · Rox feed & scheduling. */
 export function TeamHubView(props: TeamHubViewProps) {
   const tabs = () => getVisibleSubTabs('team');
 
@@ -136,17 +156,29 @@ export function TeamHubView(props: TeamHubViewProps) {
       <div class="min-h-0 flex-1 overflow-hidden">
         <Switch
           fallback={
-            <TeamPage>{(team) => <TeamMembers team={team} />}</TeamPage>
+            <TeamPage teamId={props.teamId}>
+              {(team) => <TeamMembers team={team} />}
+            </TeamPage>
           }
         >
           <Match when={props.subTab === 'general'}>
-            <TeamPage>{(team) => <TeamGeneral team={team} />}</TeamPage>
+            <SettingsScrollStack>
+              <TeamPage>{(team) => <TeamGeneral team={team} />}</TeamPage>
+              <WithAccountScope>
+                <TeamWorkspace />
+              </WithAccountScope>
+            </SettingsScrollStack>
           </Match>
           <Match when={props.subTab === 'members'}>
-            <TeamPage>{(team) => <TeamMembers team={team} />}</TeamPage>
+            <TeamPage teamId={props.teamId}>
+              {(team) => <TeamMembers team={team} />}
+            </TeamPage>
           </Match>
           <Match when={props.subTab === 'tags'}>
             <Tags />
+          </Match>
+          <Match when={props.subTab === 'tasks'}>
+            <TasksSettings />
           </Match>
           <Match when={props.subTab === 'feed'}>
             <FeedAndSchedulingPanel />

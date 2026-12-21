@@ -120,6 +120,7 @@ describe('Variant C regressions', () => {
   it('supports Variant C props on MobileSettingsSheet', () => {
     const groups: SettingsTabGroup[] = [
       {
+        id: 'settings',
         label: 'Settings',
         items: [
           {

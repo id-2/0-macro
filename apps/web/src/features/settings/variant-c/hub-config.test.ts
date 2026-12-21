@@ -12,7 +12,17 @@ import {
 
 const ALL_SETTINGS_TABS: SettingsTab[] = [
   'Calendar',
+  'Calls',
+  'Tasks',
   'Account',
+  'Rox Overview',
+  'Profile & Privacy',
+  'Security & Devices',
+  'Drive Storage',
+  'Inference Keys',
+  'Inference Usage',
+  'Team Workspace',
+  'Contacts',
   'API Keys',
   'Account Managers',
   'Notifications',
@@ -25,8 +35,8 @@ const ALL_SETTINGS_TABS: SettingsTab[] = [
   'AI Memory',
   'Inbox',
   'Shortcuts',
-  'Mobile App',
-  'Desktop App',
+  'Downloads',
+  'Native App',
   'Agent',
   'Agents',
   'Routines',
@@ -37,6 +47,7 @@ const ALL_SETTINGS_TABS: SettingsTab[] = [
   'Tags',
   'CRM',
   'Connected',
+  'Extensions',
   'Email',
   'GitHub',
   'Admin',
@@ -187,11 +198,17 @@ describe('Settings Variant C hub config', () => {
     ).toEqual({ hub: 'team', subTab: 'feed' });
   });
 
-  it('hides account apps tab when neither desktop nor mobile app tab is available', () => {
+  it('hides account apps tab when neither Downloads nor Native App tab is available', () => {
     const tabs = getVisibleSubTabs('account', { hasApps: false }).map(
       (tab) => tab.id
     );
     expect(tabs).not.toContain('apps');
-    expect(tabs).toEqual(['profile', 'security']);
+    expect(tabs).toEqual([
+      'overview',
+      'profile',
+      'privacy',
+      'security',
+      'storage',
+    ]);
   });
 });

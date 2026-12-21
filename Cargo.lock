@@ -7408,6 +7408,7 @@ dependencies = [
  "bots_core",
  "calendar_event_id",
  "calendar_events_core",
+ "channels_core",
  "chrono",
  "contacts_core",
  "crm_core",
@@ -7462,6 +7463,7 @@ dependencies = [
  "rox_authorization_inbound",
  "rox_authorization_outbound",
  "rox_db_migrator",
+ "rox_feed",
  "rox_user_id",
  "saved_views_core",
  "scheduled_action_core",
@@ -23985,6 +23987,17 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "workspace-hack",
+]
+
+[[package]]
+name = "rox_feed"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "uuid",
 ]
 
 [[package]]

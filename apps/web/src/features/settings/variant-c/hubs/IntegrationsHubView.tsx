@@ -2,11 +2,13 @@ import { t } from '@app/lib/i18n';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { isMobile } from '@core/mobile/isMobile';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
+import { lazyNamed } from '@core/util/lazyNamed';
 import { Button } from '@ui';
-import { Match, Switch } from 'solid-js';
+import { type JSX, Match, Show, Suspense, Switch } from 'solid-js';
 import { Agent } from '../../Agent';
 import { ApiKeys } from '../../ApiKeys';
 import { Bots } from '../../Bots';
+import { SettingsPageSkeleton } from '../../components/settings-skeletons';
 import { IntegrationsPage } from '../../IntegrationsPage';
 import {
   SettingsCard,
@@ -15,15 +17,37 @@ import {
   SettingsScrollStack,
   SettingsSection,
 } from '../../primitives';
+import {
+  AccountScopeProvider,
+  InferenceKeys,
+  useOptionalAccountScope,
+} from '../../rox-account';
 import { getVisibleSubTabs } from '../hub-config';
 import { SettingsHubTabs } from '../SettingsHubTabs';
+
+const ExtensionsSettingsTab = lazyNamed(
+  () => import('../../../extensions/extensions-settings-tab'),
+  'ExtensionsSettingsTab'
+);
+
+function WithAccountScope(props: { children: JSX.Element }) {
+  const existing = useOptionalAccountScope();
+  return (
+    <Show
+      when={existing}
+      fallback={<AccountScopeProvider>{props.children}</AccountScopeProvider>}
+    >
+      {props.children}
+    </Show>
+  );
+}
 
 type IntegrationsHubViewProps = {
   subTab: string;
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 8 · Integrations & Dev: Catalog · Rox MCP server · API keys · Webhook bots. */
+/** Hub 8 · Integrations & Dev: Catalog · Extensions · Rox MCP server · API & Model keys · Webhook bots. */
 export function IntegrationsHubView(props: IntegrationsHubViewProps) {
   const { openSettings } = useSettingsState();
   const tabs = () =>
@@ -44,11 +68,21 @@ export function IntegrationsHubView(props: IntegrationsHubViewProps) {
           <Match when={props.subTab === 'catalog'}>
             <IntegrationsPage />
           </Match>
+          <Match when={props.subTab === 'extensions'}>
+            <Suspense fallback={<SettingsPageSkeleton />}>
+              <ExtensionsSettingsTab />
+            </Suspense>
+          </Match>
           <Match when={props.subTab === 'mcp'}>
             <Agent />
           </Match>
           <Match when={props.subTab === 'keys'}>
-            <ApiKeys />
+            <SettingsScrollStack>
+              <ApiKeys />
+              <WithAccountScope>
+                <InferenceKeys />
+              </WithAccountScope>
+            </SettingsScrollStack>
           </Match>
           <Match when={props.subTab === 'bots'}>
             <SettingsScrollStack>
