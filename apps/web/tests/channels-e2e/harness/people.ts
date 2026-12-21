@@ -103,70 +103,93 @@ export function apiFor(
 async function signIn(
   key: PersonKey,
   email: string,
-  ofCast: number
-): Promise<Person> {
+  ofCast: number,
+  documentProof = false
+) {
   const api = await request.newContext({
     baseURL: stackUrl(),
     ignoreHTTPSErrors: true,
   });
 
-  const asked = await api.post('/auth/login/passwordless', {
-    data: { email, redirect_uri: `${stackUrl()}/app` },
-  });
-  const { code } = (await asked.json()) as { code?: string };
-  if (!asked.ok() || !code) {
-    throw new Error(
-      `${email} got no sign-in code (${asked.status()}). The stack must return one-time codes, as local stacks do.`
+  try {
+    const redirectPolicy = documentProof ? { maxRedirects: 0 } : {};
+    const asked = await api.post('/auth/login/passwordless', {
+      ...redirectPolicy,
+      data: { email, redirect_uri: `${stackUrl()}/app` },
+    });
+    const { code } = (await asked.json()) as { code?: string };
+    if (!asked.ok() || !code) {
+      throw new Error(
+        `${email} got no sign-in code (${asked.status()}). The stack must return one-time codes, as local stacks do.`
+      );
+    }
+    const redeemed = await api.get(
+      `/auth/oauth/passwordless/${encodeURIComponent(code)}?email=${encodeURIComponent(email)}`,
+      { maxRedirects: 0 }
     );
+    if (redeemed.status() !== 303) {
+      throw new Error(`${email} could not sign in (${redeemed.status()})`);
+    }
+
+    // The document proof uses pre-seeded people and does not change accounts.
+    if (!documentProof) {
+      await api.patch('/auth/user/tutorial', {
+        data: { tutorialComplete: true },
+      });
+    }
+
+    const me = (await (
+      await api.get('/auth/user/me', redirectPolicy)
+    ).json()) as {
+      user_id: string;
+    };
+    const named = (await (
+      await api.get('/auth/user/name', redirectPolicy)
+    ).json()) as {
+      first_name?: string | null;
+      last_name?: string | null;
+    };
+    const teams = (await (
+      await api.get('/auth/team/user', redirectPolicy)
+    ).json()) as {
+      id: string;
+    }[];
+
+    // The login page leaves this marker for the app, which cannot read the
+    // session cookies themselves.
+    const state = await api.storageState();
+    state.cookies.push({
+      name: 'login',
+      value: 'true',
+      domain: new URL(stackUrl()).hostname,
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax',
+    });
+    const firstName = named.first_name ?? key;
+    const person: Person = {
+      key,
+      email,
+      userId: me.user_id,
+      firstName,
+      name: [firstName, named.last_name].filter(Boolean).join(' '),
+      teamId: teams[0]?.id,
+    };
+    return { person, state };
+  } finally {
+    await api.dispose();
   }
+}
 
-  const redeemed = await api.get(
-    `/auth/oauth/passwordless/${code}?email=${encodeURIComponent(email)}`,
-    { maxRedirects: 0 }
-  );
-  if (redeemed.status() !== 303) {
-    throw new Error(`${email} could not sign in (${redeemed.status()})`);
-  }
-
-  // A new account opens on onboarding; these tests are of channels.
-  await api.patch('/auth/user/tutorial', { data: { tutorialComplete: true } });
-
-  const me = (await (await api.get('/auth/user/me')).json()) as {
-    user_id: string;
-  };
-  const named = (await (await api.get('/auth/user/name')).json()) as {
-    first_name?: string | null;
-    last_name?: string | null;
-  };
-  const teams = (await (await api.get('/auth/team/user')).json()) as {
-    id: string;
-  }[];
-
-  // The login page leaves this marker for the app, which cannot read the
-  // session cookies themselves.
-  const state = await api.storageState();
-  state.cookies.push({
-    name: 'login',
-    value: 'true',
-    domain: new URL(stackUrl()).hostname,
-    path: '/',
-    expires: -1,
-    httpOnly: false,
-    secure: false,
-    sameSite: 'Lax',
-  });
-  writeFileSync(sessionFile(key, ofCast), JSON.stringify(state));
-  await api.dispose();
-
-  const firstName = named.first_name ?? key;
-  return {
-    key,
-    email,
-    userId: me.user_id,
-    firstName,
-    name: [firstName, named.last_name].filter(Boolean).join(' '),
-    teamId: teams[0]?.id,
-  };
+/** Reuse the local login protocol, keeping the two document sessions in memory. */
+export function signInDocumentPeople(ofCast: number) {
+  const { ada, ben } = emails(ofCast);
+  return Promise.all([
+    signIn('ada', ada, ofCast, true),
+    signIn('ben', ben, ofCast, true),
+  ]);
 }
 
 /**
@@ -185,7 +208,9 @@ export async function signEveryoneIn(casts: number[]): Promise<void> {
       const addresses = emails(ofCast);
       const people: Person[] = [];
       for (const key of PERSON_KEYS) {
-        people.push(await signIn(key, addresses[key], ofCast));
+        const { person, state } = await signIn(key, addresses[key], ofCast);
+        writeFileSync(sessionFile(key, ofCast), JSON.stringify(state));
+        people.push(person);
       }
       writeFileSync(peopleFile(ofCast), JSON.stringify(people, null, 2));
     })
