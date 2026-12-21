@@ -1,4 +1,4 @@
-import { Language, setInterfaceLanguage } from '@app/lib/i18n';
+import { formatLocale, Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { max } from 'date-fns';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -6,6 +6,8 @@ import {
   compareDateDesc,
   convertIsoString,
   formatDate,
+  formatFullDateTime,
+  formatTime,
   formatTimeZoneAbbreviation,
 } from '../util/date';
 
@@ -20,6 +22,30 @@ describe('Date Utilities (core/utils/date.ts)', () => {
     process.env.TZ = 'UTC';
 
     vi.setSystemTime(mockNow);
+  });
+
+  describe('formatFullDateTime', () => {
+    it('uses the selected interface locale rather than the system locale', () => {
+      setInterfaceLanguage(Language.de);
+      const expected = mockNow.toLocaleString(formatLocale(), {
+        dateStyle: 'full',
+        timeStyle: 'short',
+      });
+
+      expect(formatFullDateTime(mockNow)).toBe(expected);
+    });
+  });
+
+  describe('formatTime', () => {
+    it('uses the selected interface locale for the clock format', () => {
+      setInterfaceLanguage(Language.de);
+      const expected = mockNow.toLocaleTimeString('de', {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+
+      expect(formatTime(mockNow)).toBe(expected);
+    });
   });
 
   describe('formatDate', () => {

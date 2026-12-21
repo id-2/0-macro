@@ -157,4 +157,7 @@ export default {
   creating: 'Creating…',
   saveChanges: 'Save changes',
   createAgent: 'Create agent',
+  mcpServerTitle: 'Rox MCP server',
+  mcpServerDescription: 'Connect other agents and tools to your Rox workspace.',
+  mcpConnectClient: 'Connect a client',
 };

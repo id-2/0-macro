@@ -1,4 +1,4 @@
-import { interfaceLanguage } from '@app/lib/i18n';
+import { formatLocale, interfaceLanguage } from '@app/lib/i18n';
 import { tz } from '@date-fns/tz';
 import {
   compareAsc,
@@ -34,18 +34,9 @@ export const formatTime = (
 ): string => {
   if (!date) return '';
   const d = date instanceof Date ? date : toDate(date);
-  if (interfaceLanguage() === 'ru') {
-    return d.toLocaleTimeString('ru-RU', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone,
-    });
-  }
-  return d.toLocaleTimeString('en-US', {
+  return d.toLocaleTimeString(formatLocale(), {
     hour: 'numeric',
     minute: '2-digit',
-    hour12: true,
     timeZone,
   });
 };
@@ -80,6 +71,7 @@ export const formatDate = (
   const { timeZone, showTime, shortWeekday } = options ?? {};
   const timeZoneOpts = timeZone ? { in: tz(timeZone) } : {};
   const now = new Date();
+  const locale = formatLocale();
 
   const time = formatTime(date, timeZone);
 
@@ -96,7 +88,7 @@ export const formatDate = (
 
   if (differenceInCalendarDays(now, d, timeZoneOpts) < 7) {
     const ru = interfaceLanguage() === 'ru';
-    const weekday = d.toLocaleDateString(ru ? 'ru-RU' : undefined, {
+    const weekday = d.toLocaleDateString(locale, {
       weekday: shortWeekday ? 'short' : 'long',
       timeZone,
     });
@@ -105,7 +97,7 @@ export const formatDate = (
   }
 
   const ru = interfaceLanguage() === 'ru';
-  const displayDate = d.toLocaleDateString(ru ? 'ru-RU' : undefined, {
+  const displayDate = d.toLocaleDateString(locale, {
     month: '2-digit',
     day: '2-digit',
     year: '2-digit',
@@ -131,7 +123,11 @@ export const formatMessageTime = (
   const ru = interfaceLanguage() === 'ru';
   const locale = ru ? 'ru-RU' : undefined;
   const time = ru
-    ? d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false })
+    ? d.toLocaleTimeString('ru-RU', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
     : d.toLocaleTimeString(undefined, { timeStyle: 'short' });
 
   // A message from just after midnight can arrive before our clock gets there.
@@ -146,7 +142,7 @@ export const formatMessageTime = (
 
 /** The whole date, e.g. 'Friday, November 6, 2026 at 2:33 PM'. */
 export const formatFullDateTime = (date: DateValue): string =>
-  toDate(date).toLocaleString(undefined, {
+  toDate(date).toLocaleString(formatLocale(), {
     dateStyle: 'full',
     timeStyle: 'short',
   });

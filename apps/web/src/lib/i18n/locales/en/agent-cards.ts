@@ -24,4 +24,10 @@ export default {
   mailUnavailableUnnamed: 'Email from an agent’s mailbox',
   mailFailed: 'Couldn’t load this email',
   retry: 'Try again',
+  agendaToday: 'Today',
+  agendaTomorrow: 'Tomorrow',
+  agendaYesterday: 'Yesterday',
+  agendaAllDay: 'All day',
+  agendaAllDayUntil: 'All day · until {{date}}',
+  agendaDayAndTime: '{{day}} at {{time}}',
 };

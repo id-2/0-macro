@@ -1,7 +1,16 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { ok } from 'neverthrow';
 import { createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type {
   EmailPolicyOutcome,
   EmailPolicySource,
@@ -84,7 +93,9 @@ function renderModePage(
   return { go, stop, change, setView };
 }
 
+beforeAll(() => setInterfaceLanguage('en'));
 afterEach(cleanup);
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('EmailPolicyPages mode selection', () => {
   it('marks All eligible email as Current and drops Review and opt in while sharing all mail', () => {

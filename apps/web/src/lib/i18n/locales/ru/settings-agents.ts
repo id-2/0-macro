@@ -173,4 +173,8 @@ export default {
   creating: 'Создание…',
   saveChanges: 'Сохранить изменения',
   createAgent: 'Создать агента',
+  mcpServerTitle: 'Сервер MCP Rox',
+  mcpServerDescription:
+    'Подключите другие агенты и инструменты к рабочему пространству Rox.',
+  mcpConnectClient: 'Подключение клиента',
 };
