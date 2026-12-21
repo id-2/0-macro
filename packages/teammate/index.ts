@@ -44,6 +44,11 @@ import { agentPi, type SessionKind } from './behavior/agent/pi/index.ts';
 import { profile } from './behavior/agent/profile.ts';
 import { readRestored } from './behavior/agent/restored.ts';
 import { scriptChecker } from './behavior/agent/script-checker.ts';
+import {
+  listRegistrySkills,
+  registryRefresher,
+  writeRegistrySkills,
+} from './behavior/agent/registry-skills.ts';
 import { packagedSkills } from './behavior/agent/skills.ts';
 import { wakeIdAttribute } from './behavior/agent/wake.ts';
 import { wakes } from './behavior/agent/wakes.ts';
@@ -98,6 +103,8 @@ const sessionsOwner = 'sessions';
 const piOwner = 'pi';
 const blobsOwner = 'blobs';
 const piAgentDirectory = 'agent';
+/** The registry's skills as Agent Skills (`state/run/pi/registry-skills/<slug>/SKILL.md`). */
+const registrySkillsDirectory = 'registry-skills';
 /** Where a script's process finds the wake it runs in (the secrets capability's session id). */
 const wakeVariable = 'MUPPET_WAKE_ID';
 /** And the tool call that runs it, which its side effects are recorded under. */
@@ -577,13 +584,40 @@ const time = {
   now: () => base.clock.now(),
   ownerZone: wiring.ownerTimeZone.current,
 };
-// Wakes and calls get the packaged skills; side runs only their area's own tools.
-const openSession = piSessions({
+// Wakes and calls get the packaged skills and the registry's; side runs only
+// their area's own tools.
+const registrySkills = base.join(
+  base.state.run(piOwner),
+  registrySkillsDirectory
+);
+const refreshRegistrySkills = registryRefresher({
+  read: async () => listRegistrySkills(await base.macro()),
+  write: (skills) =>
+    writeRegistrySkills({
+      disk: base.disk,
+      join: base.join,
+      directory: registrySkills,
+      skills,
+    }),
+  now: () => base.clock.now().epochMilliseconds,
+  failed: (error) =>
+    console.warn(
+      JSON.stringify({
+        event: 'teammate.registry_skills.unavailable',
+        error: error instanceof Error ? error.message : String(error),
+      })
+    ),
+});
+const packagedSessions = piSessions({
   runtime: models,
   agentDirectory: piDirectory,
-  skills: [packagedSkills],
+  skills: [packagedSkills, registrySkills],
   time: { ...time, askOwner: true },
 });
+const openSession: typeof packagedSessions = async (options) => {
+  await refreshRegistrySkills();
+  return packagedSessions(options);
+};
 
 const toolHost = (environment: Readonly<Record<string, string>>) =>
   startToolHost({ sandbox: started.sandbox, environment });

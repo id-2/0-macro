@@ -28,6 +28,7 @@ import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import LockIcon from '@icon/system/regular/lock.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
+import BlueprintFillIcon from '@phosphor-fill/blueprint-fill.svg';
 import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
 import { createMemo } from 'solid-js';
 import type { MobileDockIcon } from './MobileDockButton';
@@ -150,13 +151,21 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     iconActive: PlugFillIcon,
   },
   {
-    // Last, so it lands in More unless the person pins it.
+    // Last, so they land in More unless the person pins them.
     id: 'extensions',
     get label() {
       return t('extensions.title');
     },
     icon: PuzzlePieceIcon,
     iconActive: PuzzlePieceFillIcon,
+  },
+  {
+    id: 'skills',
+    get label() {
+      return t('nav.skills');
+    },
+    icon: getIconConfig('skill').icon,
+    iconActive: BlueprintFillIcon,
   },
 ];
 

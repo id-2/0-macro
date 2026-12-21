@@ -1,8 +1,7 @@
-//! Skill document capabilities backed by the owning document and access services.
+//! Reads Drive skill documents, only to import them into the skills registry.
 
 use std::sync::Arc;
 
-use documents_core::ports::DocumentService;
 use lexical_client::LexicalClient;
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
@@ -11,40 +10,31 @@ use {
     entity_access_core::models::ViewAccessLevel, entity_access_core::ports::EntityAccessService,
 };
 
-use skills_core::{
-    model::{SkillDocumentMetadata, SkillError},
-    ports::SkillReader,
-};
+use skills_core::{model::SkillError, ports::SkillReader};
 
-/// Reads current document facts and markdown through existing services.
-pub struct DocumentSkillReader<D, A> {
-    documents: Arc<D>,
+/// Reads a Drive skill document's markdown once the caller may view it.
+pub struct DocumentSkillReader<A> {
     access: Arc<A>,
     lexical: Arc<LexicalClient>,
 }
 
-impl<D, A> Clone for DocumentSkillReader<D, A> {
+impl<A> Clone for DocumentSkillReader<A> {
     fn clone(&self) -> Self {
         Self {
-            documents: self.documents.clone(),
             access: self.access.clone(),
             lexical: self.lexical.clone(),
         }
     }
 }
 
-impl<D, A> DocumentSkillReader<D, A> {
+impl<A> DocumentSkillReader<A> {
     /// Build the adapter from the services shared by document tools.
-    pub fn new(documents: Arc<D>, access: Arc<A>, lexical: Arc<LexicalClient>) -> Self {
-        Self {
-            documents,
-            access,
-            lexical,
-        }
+    pub fn new(access: Arc<A>, lexical: Arc<LexicalClient>) -> Self {
+        Self { access, lexical }
     }
 }
 
-impl<D: DocumentService, A: EntityAccessService> SkillReader for DocumentSkillReader<D, A> {
+impl<A: EntityAccessService> SkillReader for DocumentSkillReader<A> {
     async fn authorize(
         &self,
         user_id: &RoxUserIdStr<'_>,
@@ -59,41 +49,6 @@ impl<D: DocumentService, A: EntityAccessService> SkillReader for DocumentSkillRe
             )
             .await
             .map_err(SkillError::AccessDenied)
-    }
-
-    async fn metadata(
-        &self,
-        receipt: &EntityAccessReceipt<ViewAccessLevel>,
-    ) -> Result<SkillDocumentMetadata, SkillError> {
-        let document = self
-            .documents
-            .internal_get_basic_document(&receipt.entity().entity_id)
-            .await
-            .map_err(|error| SkillError::ReadFailed(error.into()))?;
-        Ok(SkillDocumentMetadata {
-            name: document.document_name,
-            sub_type: document.sub_type,
-            file_type: document.file_type,
-            deleted: document.deleted_at.is_some(),
-        })
-    }
-
-    async fn descriptions(
-        &self,
-        document_ids: &[Uuid],
-    ) -> Result<std::collections::HashMap<Uuid, String>, SkillError> {
-        let ids: Vec<String> = document_ids.iter().map(Uuid::to_string).collect();
-        let descriptions = self
-            .documents
-            .skill_descriptions(&ids)
-            .await
-            .map_err(|error| SkillError::ListFailed(error.into()))?;
-        Ok(descriptions
-            .into_iter()
-            .filter_map(|(id, description)| {
-                Some((Uuid::parse_str(&id).ok()?, description.as_str().to_owned()))
-            })
-            .collect())
     }
 
     async fn markdown(

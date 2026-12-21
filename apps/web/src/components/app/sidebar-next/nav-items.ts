@@ -18,6 +18,7 @@ import PhoneCallFillIcon from '@icon/system/fill/phone-call-fill.svg';
 import PlugFillIcon from '@icon/system/fill/plug-fill.svg';
 import AgentFillIcon from '@icon/system/fill/sparkle-fill.svg';
 import BellIcon from '@icon/system/regular/bell.svg';
+import BlueprintIcon from '@icon/system/regular/blueprint.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import CalendarBlankIcon from '@icon/system/regular/calendar-blank.svg';
 import CalendarCheckIcon from '@icon/system/regular/calendar-check.svg';
@@ -36,6 +37,7 @@ import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import BooksIcon from '@phosphor/books.svg';
+import BlueprintFillIcon from '@phosphor-fill/blueprint-fill.svg';
 import BooksFillIcon from '@phosphor-fill/books-fill.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
 import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
@@ -198,6 +200,17 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: AgentFillIcon,
     hotkey: 'a',
     hotkeyToken: TOKENS.sidebar.goTo.agents,
+  },
+  {
+    id: 'skills',
+    get label() {
+      return t('nav.skills');
+    },
+    href: '/skills',
+    icon: BlueprintIcon,
+    iconActive: BlueprintFillIcon,
+    hotkey: 'k',
+    hotkeyToken: TOKENS.sidebar.goTo.skills,
   },
   {
     id: 'companies',

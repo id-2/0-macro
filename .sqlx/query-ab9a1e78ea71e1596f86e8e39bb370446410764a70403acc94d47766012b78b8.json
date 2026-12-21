@@ -1,0 +1,143 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH caller_teams AS (\n            SELECT team_id FROM team_user WHERE user_id = $1\n        )\n        SELECT\n            s.id,\n            s.slug,\n            s.scope_kind,\n            s.owner_user_id,\n            s.owner_team_id,\n            s.extension_package_id,\n            s.forked_from_skill_id,\n            s.title,\n            s.description,\n            s.tags,\n            r.id AS latest_revision_id,\n            r.revision_number AS latest_revision_number,\n            r.content_sha256 AS latest_content_sha256,\n            r.markdown_body AS latest_markdown_body,\n            r.frontmatter_json AS latest_frontmatter_json,\n            COALESCE(ui.enabled, ti.enabled, TRUE) AS \"effective_enabled!\",\n            COALESCE(ui.pinned_revision_id, ti.pinned_revision_id) AS effective_pinned_revision_id,\n            (\n                SELECT COUNT(*) FROM skill_bindings sb\n                WHERE sb.skill_id = s.id AND sb.created_by = $1\n            ) AS \"active_bindings_count!\",\n            s.created_at,\n            s.updated_at,\n            s.archived_at\n        FROM skills s\n        JOIN skill_revisions r ON r.id = s.latest_revision_id\n        LEFT JOIN skill_installations ui\n            ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1\n        LEFT JOIN LATERAL (\n            SELECT si.enabled, si.pinned_revision_id\n            FROM skill_installations si\n            WHERE si.skill_id = s.id\n              AND si.installer_kind = 'team'\n              AND si.team_id IN (SELECT team_id FROM caller_teams)\n            ORDER BY si.updated_at DESC\n            LIMIT 1\n        ) ti ON TRUE\n        WHERE s.id = $2\n          AND (\n              s.scope_kind IN ('system', 'extension')\n              OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)\n              OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))\n          )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "scope_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "owner_user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "owner_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "extension_package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "forked_from_skill_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "tags",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 10,
+        "name": "latest_revision_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 11,
+        "name": "latest_revision_number",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "latest_content_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "latest_markdown_body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "latest_frontmatter_json",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 15,
+        "name": "effective_enabled!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 16,
+        "name": "effective_pinned_revision_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 17,
+        "name": "active_bindings_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 18,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 19,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 20,
+        "name": "archived_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "ab9a1e78ea71e1596f86e8e39bb370446410764a70403acc94d47766012b78b8"
+}

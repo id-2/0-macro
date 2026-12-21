@@ -250,6 +250,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       getCrmEmailPolicy getCrmEmailPrivacy getCrmEmailRulePreview getCrmEmailRuleRevision
       getCrmMemberAccess getCrmTeamSettings getCrmTeamStages getDatabase getDatabasePermissions getDatabaseRowHistory
       getDatabaseViewPositions getDocumentByTeamSlug getDocumentPermissionsToken kbBootstrap kbGetRecord
+      skillsV1Get skillsV1GetSession
       getBatchPreviewHandler getDocument getDocumentBranchName getDocumentGithubPullRequests
       getDocumentShortId getSkillDescription getDocumentTeamShare getDocumentTextContent
       getDocumentVersion accessRequestsState getEntityPermission externalChat externalChatDelivery
@@ -280,7 +281,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       listWebhooks whatsappChats
       getCallParticipants getLiveCalls listCrmRecordPipelineEntries listHarnessDirectory listHarnessResidents listSavedViewDefinitions pageInitiatives
       listTaskTemplates listProjectTemplates listTimeEntries listCrmSharedMailboxes listCrmTrash
-      listPlannedSessions listTaskPlannedSessions
+      listPlannedSessions listTaskPlannedSessions skillsV1List skillsV1ListBindings
     `,
     searched: `
       searchContacts taskSimilaritySearchHandler passwordsAgentSearch kbSearch
@@ -307,6 +308,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       entityMessageCreate createProjectHandler createUserApiKey createWebhook
       createSavedViewDefinition createSpreadsheet createPresentation saveDatabaseQuery startCall
       createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate kbCreateDatabase kbCreateGroup kbCreateRecord kbCreateSmartGroup
+      skillsV1Create
     `,
     edited: `
       passwordsAgentUpdate passwordsAgentSetTotp
@@ -325,6 +327,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       setDatabaseAppearance setDocumentAppearance setFormAppearance setInitiativeAppearance
       applyCanvasEdits editCanvasWithAi editCrmPipeline editPresentation editSpreadsheet editSpreadsheetWithAi editWordDocument patchAgent addCrmContactEmail removeCrmContactEmail setCrmContactEmail addCrmCompanyDomain removeCrmCompanyDomain updateCrmPipelineEntries updateSavedViewDefinition setSavedViewAppearance writeDocumentMarkdown
       updateTaskTemplate updateProjectTemplate updateTimeEntry commitCrmMerge kbUpdateRecord kbUpdateSmartGroup
+      skillsV1Update skillsV1Toggle
     `,
     renamed: 'renameChannelLabel renameCrmPipeline',
     deleted: `
@@ -334,16 +337,16 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       externalChatRemove deleteDatabaseWebhook deleteSelfHarness deleteHarness deleteInitiative
       entityMessageDeleteMessage entityMessageDeleteThread deleteProjectHandler
       permanentlyDeleteProject deleteUserApiKey deleteWebhook
-      deleteSavedViewDefinition kbDeleteSmartGroup
+      deleteSavedViewDefinition kbDeleteSmartGroup skillsV1DeleteBinding
       deleteTaskTemplate deleteProjectTemplate deleteTimeEntry deletePlannedSession
     `,
     removed: `
       removeBotFromChannelByBot removeParticipants removeFavoriteByEntity removePinHandler
-      removeCrmPipelineEntries removeCrmMailboxRecords
+      removeCrmPipelineEntries removeCrmMailboxRecords skillsV1UnloadSessionSkill
     `,
     added: `
       addChannelBot addParticipants addFavorite addPinHandler
-      addCrmPipelineEntries logTime logPlannedSession
+      addCrmPipelineEntries logTime logPlannedSession skillsV1LoadSessionSkill
     `,
     blocked: 'blockCrmDomain',
     unblocked: 'unblockCrmDomain',
@@ -356,7 +359,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       importCrmCompaniesCsv importCrmPipelineCsv
     `,
     uploaded: 'uploadFile externalChatUpload',
-    archived: 'trashCrmPipeline',
+    archived: 'trashCrmPipeline skillsV1Archive',
     restored: 'revertDeleteDocument revertDeleteProject restoreCrmTrashRecords',
     shared: `
       meetingShare toggleShareWithTeam shareCrmPipeline accessRequestsDirect
@@ -388,6 +391,7 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     linked: `
       createEntityMention
       setCrmContactCompany
+      skillsV1CreateBinding
     `,
     unlinked: 'unlinkCrmContactCompany',
     reordered: `

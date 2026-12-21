@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            DELETE FROM skill_bindings b\n            WHERE b.id = $2\n              AND (\n                  b.created_by = $1\n                  OR (\n                      b.target_kind = 'routine'\n                      AND EXISTS (\n                          SELECT 1 FROM scheduled_action sa\n                          WHERE sa.id = b.target_id::uuid AND sa.owner = $1\n                      )\n                  )\n                  OR (\n                      b.target_kind IN ('agent', 'teammate')\n                      AND EXISTS (\n                          SELECT 1 FROM bots bt\n                          WHERE bt.id = b.target_id::uuid\n                            AND (\n                                bt.owner_user_id = $1\n                                OR bt.team_id IN (SELECT team_id FROM caller_teams)\n                            )\n                      )\n                  )\n              )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "65652de34e84b820087707b12aa9a5e6653d78263bb2b78b4589ddbf47aaac5c"
+}

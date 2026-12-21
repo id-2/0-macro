@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            SELECT\n                s.id,\n                s.slug,\n                s.title,\n                r.id AS revision_id,\n                b.pinned_sha256,\n                r.markdown_body,\n                r.content_sha256\n            FROM skill_bindings b\n            JOIN skills s ON s.id = b.skill_id\n            JOIN skill_revisions r ON r.id = b.pinned_revision_id\n            LEFT JOIN skill_installations ui\n                ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1\n            LEFT JOIN LATERAL (\n                SELECT si.enabled\n                FROM skill_installations si\n                WHERE si.skill_id = s.id\n                  AND si.installer_kind = 'team'\n                  AND si.team_id IN (SELECT team_id FROM caller_teams)\n                ORDER BY si.updated_at DESC\n                LIMIT 1\n            ) ti ON TRUE\n            WHERE b.target_kind = $2\n              AND b.target_id = $3\n              AND s.archived_at IS NULL\n              AND COALESCE(ui.enabled, ti.enabled, TRUE)\n            ORDER BY b.created_at ASC\n            LIMIT 64\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "revision_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "pinned_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "markdown_body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "content_sha256",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e38247ade233fd508a29c91051602973abc92e6c64c747dc2c7e30fd6f2da6dd"
+}

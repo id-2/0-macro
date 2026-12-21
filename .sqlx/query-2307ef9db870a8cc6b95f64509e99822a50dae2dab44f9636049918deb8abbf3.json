@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT EXISTS (\n                        SELECT 1 FROM bots bt\n                        WHERE bt.id = $2\n                          AND bt.deleted_at IS NULL\n                          AND (\n                              bt.owner_user_id = $1\n                              OR bt.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1)\n                          )\n                    ) AS \"allowed!\"\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2307ef9db870a8cc6b95f64509e99822a50dae2dab44f9636049918deb8abbf3"
+}

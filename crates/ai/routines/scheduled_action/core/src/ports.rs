@@ -76,6 +76,22 @@ impl KnobEntities for NoKnobEntities {
     }
 }
 
+/// The skills a routine's owner bound to it, resolved each time it runs at
+/// their pinned revisions, each checked against its pinned digest.
+/// `async_trait` keeps it object-safe; the runner holds it as
+/// `Arc<dyn RoutineSkills>`.
+#[async_trait::async_trait]
+pub trait RoutineSkills: Send + Sync + 'static {
+    /// The routine's bound skills as one instructions block for its agent,
+    /// `None` when it has none. `Err` when they could not be resolved; a
+    /// skill whose digest no longer matches is left out, not an error.
+    async fn bound_instructions(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        routine: Uuid,
+    ) -> Result<Option<String>>;
+}
+
 /// Whether a person is a Macro user, for entity knobs that name a person.
 pub trait KnownPeople: Send + Sync + 'static {
     fn exists(&self, user: &RoxUserIdStr<'_>) -> impl Future<Output = Result<bool, Report>> + Send;

@@ -898,6 +898,7 @@ pub async fn build(
         },
     );
 
+    let skills_registry_tool_context = agent_tools::build_skills_registry_tool_context(db.clone());
     let tool_service_context = agent_tools::ToolServiceContext {
         memory_tool_context: agent_tools::memory::build_memory_tool_context(
             db.clone(),
@@ -980,6 +981,11 @@ pub async fn build(
             entity_access_service.clone(),
         ),
         kb_tool_context: agent_tools::build_kb_tool_context(db.clone()),
+        skill_tool_context: agent_tools::build_skill_tool_context(
+            &skills_registry_tool_context,
+            &document_tool_context,
+        ),
+        skills_registry_tool_context,
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: agent_tools::build_team_tool_context(db.clone()),
@@ -987,11 +993,6 @@ pub async fn build(
         pipeline_tool_context,
         merge_tool_context,
         crm_transfer_tool_context,
-        skill_tool_context: agent_tools::build_skill_tool_context(
-            search_service_client.clone(),
-            soup_service.clone(),
-            &document_tool_context,
-        ),
         schedule_tool_context: agent_tools::build_routine_tool_context()?,
         web_search_provider: agent_tools::build_web_search_provider_from_env(),
         admission,

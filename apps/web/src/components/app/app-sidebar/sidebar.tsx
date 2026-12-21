@@ -438,6 +438,17 @@ const EXTENSIONS_LINK: SidebarItem = {
   hotkeyToken: TOKENS.sidebar.goTo.extensions,
 };
 
+const SKILLS_LINK: SidebarItem = {
+  id: 'skills',
+  get label() {
+    return t('nav.skills');
+  },
+  href: '/skills',
+  icon: getIconConfig('skill').icon,
+  hotkey: 'k',
+  hotkeyToken: TOKENS.sidebar.goTo.skills,
+};
+
 const CONTACTS_LINK: SidebarItem = {
   id: 'contacts',
   get label() {
@@ -503,8 +514,8 @@ export const buildSidebarLinks = (
 
   if (showExternal) links = [...links, EXTERNAL_LINK];
 
-  // Contacts and Extensions have no gate: available to solo and team users alike.
-  links = [...links, CONTACTS_LINK, EXTENSIONS_LINK];
+  // Contacts, Extensions and Skills have no gate: available to solo and team users alike.
+  links = [...links, CONTACTS_LINK, EXTENSIONS_LINK, SKILLS_LINK];
 
   return links;
 };

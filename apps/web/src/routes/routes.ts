@@ -692,6 +692,14 @@ export const kbRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'kb' }),
 });
 
+export const skillsRoute = defineRoute({
+  info: OPEN_TO_AGENTS,
+  id: 'view-skills',
+  path: 'skills',
+  externalSearch: ['skill', 'tab'],
+  claim: () => ({ namespace: 'component', id: 'skills' }),
+});
+
 // Closed to agents in v0.1 (lead decision 15): no `info: OPEN_TO_AGENTS`, so an
 // agent cannot navigate a person's pane to install or grant anything.
 export const extensionsRoute = defineRoute({
