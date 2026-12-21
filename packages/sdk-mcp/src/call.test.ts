@@ -788,7 +788,11 @@ describe('reviewed SDK reads', () => {
       'EmailThread.calendarInvitations',
       'EmailThread.readReceipts',
       'ExternalChat.messageAttachments',
+      'Link.settingsOperations',
       'Routine.history',
+      'Routine.runCosts',
+      'crm.emailPrivacy.settings',
+      'meetings.active',
     ]) {
       expect(assessPolicy(operation(name)), name).toMatchObject({
         decision: 'confirm',
@@ -814,7 +818,7 @@ describe('reviewed SDK reads', () => {
     ['calls.active', 'call.readActive', 'allow'],
     ['meetings.list', 'call.readMeetingLinks', 'confirm'],
     ['channels.labels.list', 'channel.readLabels', 'allow'],
-    ['crm.emailPrivacy.get', 'crm.readEmailPrivacy', 'allow'],
+    ['crm.emailPrivacy.get', 'crm.readEmailPrivacy', 'confirm'],
     ['crm.stages', 'crm.readSettings', 'allow'],
     ['databases.list', 'database.list', 'allow'],
     ['email.filters', 'email.readFilters', 'confirm'],
@@ -835,6 +839,35 @@ describe('reviewed SDK reads', () => {
       reason: 'mapped',
       effects: [kind],
     });
+  });
+
+  test('reads that initialize server state stay unmapped', () => {
+    for (const name of ['crm.pipelines.list', 'crm.pipelines.listWithFields'])
+      expect(assessPolicy(operation(name)), name).toEqual({
+        decision: 'deny',
+        reason: 'unmapped',
+        effects: [],
+      });
+  });
+
+  test('a meeting list grant alone does not disclose invitation tokens', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ meetings: [] })
+    );
+    const op = operation('meetings.list');
+    const result = await runOperation({
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      operation: op,
+      input: {},
+      policy: { mode: 'enforce', operations: [op.name] },
+    });
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(requests).toEqual([]);
   });
 
   test('the summary counts every branch without naming operations', () => {

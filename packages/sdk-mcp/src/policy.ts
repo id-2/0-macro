@@ -103,8 +103,8 @@ export function conditionFor(name: string, options: unknown) {
 
 // Exhaustive so that introducing an effect requires an explicit policy.
 // Require confirmation for contact details, pending prompts, file links,
-// meeting invitation tokens, mail filters, tracking or invitations and
-// historical values even on read routes.
+// meeting invitation tokens, mail filters or email rules, tracking or
+// invitations and historical values even on read routes.
 const DECISIONS = {
   'access.cancelRequest': 'confirm',
   'access.readDirect': 'allow',
@@ -124,7 +124,7 @@ const DECISIONS = {
   'comment.publish': 'confirm',
   'company.readContacts': 'confirm',
   'contact.readPhones': 'confirm',
-  'crm.readEmailPrivacy': 'allow',
+  'crm.readEmailPrivacy': 'confirm',
   'crm.readSettings': 'allow',
   'database.list': 'allow',
   'database.readColumnCasts': 'allow',

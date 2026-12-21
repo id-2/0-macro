@@ -406,8 +406,11 @@ const reviewedReads: [
     'AgentSession.queue',
     'session.readQueue',
     'b3c5642606c27bcfbcdcd2d4c521366c71dabe7ce894c62a3bf7d1e281917c9a',
-  ], // Single-route reads whose handlers only call service getters or lists.
-  // Meeting lists carry invitation tokens and mail filters carry addresses.
+  ],
+  // Single-route reads whose handlers only call service getters or lists.
+  // Meeting lists carry invitation tokens. Mail filters, sender-block
+  // operations and CRM email rules carry addresses. Run costs are historical.
+  // CRM pipeline lists stay unmapped: they create a default pipeline.
   [
     'Channel.myAccessRequest',
     'access.readRequests',
@@ -504,16 +507,6 @@ const reviewedReads: [
     '2d122b6c5897bdb14b201838eaf5856aff8e1f1fb1818d1df96a43e48c0f9e77',
   ],
   [
-    'crm.pipelines.list',
-    'crm.readSettings',
-    '77ad46010305f48e5d90100b3ef1fdd3880809791b2587383b5c87ac1b28a5d4',
-  ],
-  [
-    'crm.pipelines.listWithFields',
-    'crm.readSettings',
-    '5edaece1f9ed185026684b6fda905fe83163671bc3df244b2f3b8cf0edfa26eb',
-  ],
-  [
     'crm.settings',
     'crm.readSettings',
     '6cb94a1cf2ac3fadfe16e4dea939c20137e96a9ca87697a17e4cce8752df3629',
@@ -540,7 +533,7 @@ const reviewedReads: [
   ],
   [
     'Link.settingsOperations',
-    'email.readSettings',
+    'email.readFilters',
     '2b9e5560edf5893a8d11789005dd2daa899fa9e646448318e8125b55c4c42fdb',
   ],
   [
@@ -590,7 +583,7 @@ const reviewedReads: [
   ],
   [
     'Routine.runCosts',
-    'routine.readLimits',
+    'routine.readHistory',
     'dede652cb1ef8773cf81472388859b4f67af916b3bcfc8cb75d1e3093cb0e928',
   ],
   [
