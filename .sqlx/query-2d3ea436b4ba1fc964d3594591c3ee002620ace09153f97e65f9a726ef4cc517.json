@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT reserved_micros FROM scheduled_action_run\n            WHERE run_id = $1 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reserved_micros",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "2d3ea436b4ba1fc964d3594591c3ee002620ace09153f97e65f9a726ef4cc517"
+}

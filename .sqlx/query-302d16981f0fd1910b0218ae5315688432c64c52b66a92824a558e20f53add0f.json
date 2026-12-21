@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO bot_browser_access (bot_id, revision) VALUES ($1, 1)\n        ON CONFLICT (bot_id) DO UPDATE SET revision = bot_browser_access.revision + 1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "302d16981f0fd1910b0218ae5315688432c64c52b66a92824a558e20f53add0f"
+}

@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, bot_id, agent_session_id, action_type, summary, recipients, outcome,\n                   grant_id, request_id, content, created_at\n            FROM bot_external_actions\n            WHERE agent_session_id = $1 AND outcome = 'draft'\n            ORDER BY created_at, id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "agent_session_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "action_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "summary",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "recipients",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 6,
+        "name": "outcome",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "grant_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "request_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "content",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "72b337f62bed2994e92958c88c14b04d356a81c7d56df9fdc4fe61caf66cc818"
+}

@@ -7,6 +7,7 @@
 
 import type { ActionOutcome } from './actionOutcome';
 import type { ExternalActionActionType } from './externalActionActionType';
+import type { ExternalActionContent } from './externalActionContent';
 import type { ExternalActionGrantId } from './externalActionGrantId';
 import type { ExternalActionRequestId } from './externalActionRequestId';
 
@@ -18,6 +19,9 @@ export interface ExternalAction {
   actionType?: ExternalActionActionType;
   /** The bot. */
   botId: string;
+  /** Exactly what a draft would have done; absent for an action that
+happened, and for a draft too large to keep. */
+  content?: ExternalActionContent;
   /** When. */
   createdAt: string;
   /** The grant that allowed it. */

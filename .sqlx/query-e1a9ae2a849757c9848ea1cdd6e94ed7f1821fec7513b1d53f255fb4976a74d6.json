@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_action_requests\n            SET status = 'executed', executed_at = $4\n            WHERE id = (\n                SELECT id FROM bot_action_requests\n                WHERE bot_id = $1 AND digest = $2 AND status = 'approved' AND expires_at > $4\n                  AND ($3::uuid IS NULL OR id = $3)\n                ORDER BY created_at\n                LIMIT 1\n                FOR UPDATE SKIP LOCKED\n            )\n              AND status = 'approved'\n            RETURNING id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e1a9ae2a849757c9848ea1cdd6e94ed7f1821fec7513b1d53f255fb4976a74d6"
+}

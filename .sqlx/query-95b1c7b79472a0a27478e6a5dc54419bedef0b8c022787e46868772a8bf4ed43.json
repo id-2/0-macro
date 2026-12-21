@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT EXISTS (\n                    SELECT 1 FROM bots\n                    WHERE id = $1 AND owner_user_id = $2 AND deleted_at IS NULL\n                ) AS \"owned!\"\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owned!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "95b1c7b79472a0a27478e6a5dc54419bedef0b8c022787e46868772a8bf4ed43"
+}

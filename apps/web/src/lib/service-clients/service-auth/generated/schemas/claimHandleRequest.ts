@@ -4,11 +4,14 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
+import type { ClaimHandleRequestReservationId } from './claimHandleRequestReservationId';
 
 /**
  * An authenticated request to claim the account's first-party mailbox handle.
  */
 export interface ClaimHandleRequest {
-  /** A lowercase handle satisfying the shared Rox mailbox grammar. */
+  /** A handle satisfying the shared Rox mailbox grammar (normalized to lowercase). */
   handle: string;
+  /** Optional reservation identifier returned by `POST /auth/registration/handles`. */
+  reservation_id?: ClaimHandleRequestReservationId;
 }

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO bot_browser_logins (\n                bot_id, site, ciphertext, encrypted_data_key, nonce, kms_key_id,\n                encryption_version, saved_at, expires_at\n            )\n            SELECT bot_id, site, $3, $4, $5, $6, $7, $8, $9\n            FROM bot_browser_sites\n            WHERE bot_id = $1 AND site = $2\n            ON CONFLICT (bot_id, site) DO UPDATE SET\n                ciphertext = EXCLUDED.ciphertext,\n                encrypted_data_key = EXCLUDED.encrypted_data_key,\n                nonce = EXCLUDED.nonce,\n                kms_key_id = EXCLUDED.kms_key_id,\n                encryption_version = EXCLUDED.encryption_version,\n                saved_at = EXCLUDED.saved_at,\n                expires_at = EXCLUDED.expires_at\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Bytea",
+        "Bytea",
+        "Text",
+        "Int2",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7cd2690f5383e1b2a9220f746f54a5b6bcb4937485d335017c2c52331b576e67"
+}

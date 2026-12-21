@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, action_type, automation_id, recipients, granted_at\n            FROM bot_action_grants\n            WHERE bot_id = $1 AND user_id = $2 AND revoked_at IS NULL\n            ORDER BY granted_at DESC, id DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "action_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "automation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "recipients",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "granted_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "767184a82791bc87ba5cc17d67e50499ac07e77b69e6a05919241dbde692cd8e"
+}

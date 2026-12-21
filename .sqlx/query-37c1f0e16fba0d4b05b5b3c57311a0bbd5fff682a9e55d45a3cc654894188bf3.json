@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT routine_root_id AS \"automation_id!\",\n                   COUNT(DISTINCT routine_run_id) AS \"runs!\",\n                   COUNT(*) AS \"calls!\",\n                   ROUND(COALESCE(SUM(usd), 0) * 1000000)::bigint AS \"cost_micros!\",\n                   COALESCE(SUM(input_tokens), 0)::bigint AS \"input_tokens!\",\n                   COALESCE(SUM(output_tokens), 0)::bigint AS \"output_tokens!\",\n                   COALESCE(SUM(cache_read_input_tokens), 0)::bigint AS \"cache_read_tokens!\",\n                   COALESCE(SUM(cache_write_input_tokens), 0)::bigint AS \"cache_write_tokens!\"\n            FROM (\n                SELECT routine_root_id, routine_run_id,\n                       input_tokens, output_tokens,\n                       cache_read_input_tokens, cache_write_input_tokens,\n                       COALESCE(total::float8,\n                           input_tokens::float8 / 1000000.0 * $5::float8\n                           + output_tokens::float8 / 1000000.0 * $6::float8\n                           + cache_read_input_tokens::float8 / 1000000.0 * $7::float8\n                           + cache_write_input_tokens::float8 / 1000000.0 * $8::float8) AS usd\n                FROM ai_usage\n                WHERE bot_id = $1 AND user_id = $2\n                  AND created_at >= $3 AND created_at < $4\n                  AND feature = 'bot_background' AND routine_root_id IS NOT NULL\n                  AND agent_api_key_id IS NULL\n            ) AS calls\n            GROUP BY routine_root_id\n            ORDER BY SUM(usd) DESC NULLS LAST, routine_root_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "automation_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "runs!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "calls!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "cost_micros!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "input_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "output_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "cache_read_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "cache_write_tokens!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Float8",
+        "Float8",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "37c1f0e16fba0d4b05b5b3c57311a0bbd5fff682a9e55d45a3cc654894188bf3"
+}

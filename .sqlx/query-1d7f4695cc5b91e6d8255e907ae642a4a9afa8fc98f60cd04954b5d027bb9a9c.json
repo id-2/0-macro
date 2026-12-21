@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                bot.owner_user_id AS \"owner!: RoxUserIdStr<'static>\",\n                bot.paused_at IS NOT NULL AS \"paused!\",\n                COALESCE(access.revision, 0) AS \"revision!\",\n                ARRAY(\n                    SELECT listed.site FROM bot_browser_sites AS listed\n                    WHERE listed.bot_id = bot.id\n                    ORDER BY listed.site\n                ) AS \"sites!\"\n            FROM bots AS bot\n            LEFT JOIN bot_browser_access AS access ON access.bot_id = bot.id\n            WHERE bot.id = $1\n              AND bot.personal\n              AND bot.deleted_at IS NULL\n              AND bot.owner_user_id IS NOT NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner!: RoxUserIdStr<'static>",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "paused!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "revision!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "sites!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1d7f4695cc5b91e6d8255e907ae642a4a9afa8fc98f60cd04954b5d027bb9a9c"
+}

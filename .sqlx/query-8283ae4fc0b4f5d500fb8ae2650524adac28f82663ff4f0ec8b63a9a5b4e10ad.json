@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT run.run_id, run.reserved_micros, routine.owner,\n                   routine.bot_id AS \"bot_id!\", routine.bot_priority\n            FROM scheduled_action AS routine\n            JOIN scheduled_action_run AS run\n                ON run.action_id = routine.id AND run.finished_at IS NULL\n            JOIN bots AS bot\n                ON bot.id = routine.bot_id AND bot.owner_user_id = routine.owner\n                AND bot.personal AND bot.deleted_at IS NULL\n            WHERE routine.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "reserved_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "owner",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "bot_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "bot_priority",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "8283ae4fc0b4f5d500fb8ae2650524adac28f82663ff4f0ec8b63a9a5b4e10ad"
+}

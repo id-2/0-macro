@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT $2 = ANY(routine.block_reasons) AS \"paused!\"\n            FROM scheduled_action_run AS run\n            JOIN scheduled_action AS routine ON routine.id = run.action_id\n            WHERE run.run_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "paused!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e6606039d7c59bcd264b0e5aab24bb1edbaa61afdee6f31bf0e19df96097c506"
+}

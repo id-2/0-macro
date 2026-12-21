@@ -1098,7 +1098,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/PersonalBotRefused"
                 }
               }
             }
@@ -2296,6 +2296,321 @@
             }
           },
           "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/logins": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "The sites a personal bot is signed in to, and until when.",
+        "operationId": "list_bot_browser_logins",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotLogin"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/logins/{site}": {
+      "delete": {
+        "tags": ["bots"],
+        "summary": "Forget a personal bot's login for a site. A browser the bot has open stops\nbefore its next step. The site itself is not told, so signing out of every\ndevice there also ends what it remembers.",
+        "operationId": "revoke_bot_browser_login",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "site",
+            "in": "path",
+            "description": "The site",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/sessions/{browser_session_id}/presence": {
+      "put": {
+        "tags": ["bots"],
+        "summary": "Say that the owner has the screen of a bot's browser open. The app repeats\nit while they do; a minute after the last time they no longer count as\nwatching.",
+        "operationId": "record_bot_browser_presence",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "browser_session_id",
+            "in": "path",
+            "description": "The browser on the screen",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "Not the person in their own session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/sites": {
+      "get": {
+        "tags": ["bots"],
+        "summary": "The sites a personal bot's browser may visit.",
+        "operationId": "list_bot_browser_sites",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotSite"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bots/{bot_id}/browser/sites/{site}": {
+      "put": {
+        "tags": ["bots"],
+        "summary": "Let a personal bot's browser visit a site and everything under it, from the\nnext browser it opens. Safe to repeat.",
+        "operationId": "add_bot_browser_site",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "site",
+            "in": "path",
+            "description": "The site's domain name, in its ASCII form",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotSite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a website, Rox itself, or one too many",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the person in their own session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["bots"],
+        "summary": "Take a site off a personal bot's list and forget its login there. A browser\nthe bot has open stops before its next step.",
+        "operationId": "remove_bot_browser_site",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "The personal bot",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "site",
+            "in": "path",
+            "description": "The site",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "",
             "content": {
               "application/json": {
@@ -8500,7 +8815,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Bot"
+                    "$ref": "#/components/schemas/ChannelBot"
                   }
                 }
               }
@@ -45060,6 +45375,27 @@
         "description": "Bot kind.",
         "enum": ["owned", "system"]
       },
+      "BotLogin": {
+        "type": "object",
+        "description": "A site a bot is signed in to, without the login itself.",
+        "required": ["site", "savedAt", "expiresAt"],
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the bot stops using it."
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the owner last signed in."
+          },
+          "site": {
+            "$ref": "#/components/schemas/Site",
+            "description": "The site."
+          }
+        }
+      },
       "BotOwner": {
         "oneOf": [
           {
@@ -45341,6 +45677,22 @@
           "name": {
             "type": "string",
             "description": "Bot display name."
+          }
+        }
+      },
+      "BotSite": {
+        "type": "object",
+        "description": "A site a bot may visit.",
+        "required": ["site", "addedAt"],
+        "properties": {
+          "addedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the owner added it."
+          },
+          "site": {
+            "$ref": "#/components/schemas/Site",
+            "description": "The site."
           }
         }
       },
@@ -48175,6 +48527,25 @@
             "description": "The requester's profile name when they asked, if they had one. Absent\non events from before it was added."
           }
         }
+      },
+      "ChannelBot": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Bot",
+            "description": "The bot."
+          },
+          {
+            "type": "object",
+            "required": ["personal"],
+            "properties": {
+              "personal": {
+                "type": "boolean",
+                "description": "Whether it is its owner's personal bot, which nobody else can summon."
+              }
+            }
+          }
+        ],
+        "description": "A bot in a channel's list."
       },
       "ChannelBotParticipant": {
         "type": "object",
@@ -77287,6 +77658,26 @@
           }
         }
       },
+      "PersonalBotRefused": {
+        "type": "object",
+        "description": "A personal bot was not saved.",
+        "required": ["message", "code"],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/PersonalBotRefusedCode",
+            "description": "Why, for the app."
+          },
+          "message": {
+            "type": "string",
+            "description": "Why, for a person."
+          }
+        }
+      },
+      "PersonalBotRefusedCode": {
+        "type": "string",
+        "description": "Why a personal bot was not saved.",
+        "enum": ["bot_limit_reached", "handle_taken"]
+      },
       "PinRequest": {
         "type": "object",
         "required": ["pinType"],
@@ -83375,6 +83766,10 @@
             "description": "Mentioned entity type."
           }
         }
+      },
+      "Site": {
+        "type": "string",
+        "description": "A website: a domain name in lowercase ASCII, standing for itself and\neverything under it. Never an address, a port or a single label."
       },
       "SkillBindingRecord": {
         "type": "object",

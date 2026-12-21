@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(SUM(octet_length(content) + 1), 0)::bigint AS \"bytes!\"\n        FROM bot_memory_entries WHERE bot_id = $1 AND id <> $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bytes!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "96647fb2a66ac1383b4b60bff0e6fc5c9b41d33cc806d7b44a385bb26ee5b2d0"
+}

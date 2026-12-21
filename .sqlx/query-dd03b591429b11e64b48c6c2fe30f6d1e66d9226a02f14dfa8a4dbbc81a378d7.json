@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT lower(handle) AS \"handle!\"\n        FROM bots\n        WHERE owner_user_id = $1\n          AND personal\n          AND deleted_at IS NULL\n          AND starts_with(lower(handle), $2)\n          AND id IS DISTINCT FROM $3\n        UNION\n        SELECT lower(b.handle)\n        FROM team_user tu\n        INNER JOIN bots b ON b.team_id = tu.team_id\n        WHERE tu.user_id = $1\n          AND b.deleted_at IS NULL\n          AND starts_with(lower(b.handle), $2)\n          AND b.id IS DISTINCT FROM $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "handle!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "dd03b591429b11e64b48c6c2fe30f6d1e66d9226a02f14dfa8a4dbbc81a378d7"
+}

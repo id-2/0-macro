@@ -42,7 +42,7 @@ export const ToolCalendarEvent = z.object({
   attendeeCount: z.number().int().gte(0),
   organizerEmail: z.union([z.string(), z.null()]).optional(),
   conferenceUrl: z.union([z.string(), z.null()]).optional(),
-  macroCallUrl: z.union([z.string(), z.null()]).optional(),
+  roxCallUrl: z.union([z.string(), z.null()]).optional(),
   isReadOnly: z.boolean(),
   calendarId: z.union([z.string().uuid(), z.null()]).optional(),
   calendarName: z.union([z.string(), z.null()]).optional(),
@@ -193,6 +193,199 @@ export const CanvasResponse = z.object({
   operationsApplied: z.number().int().gte(0),
   summary: z.string(),
   clarification: z.union([z.string(), z.null()]).optional(),
+});
+
+export const ApplyExtensionChange = z
+  .object({ planId: z.string().uuid(), digest: z.string() })
+  .strict();
+
+export const ApplyOutcome = z.any().superRefine((x, ctx) => {
+  const schemas = [
+    z.object({
+      operation_id: z.string().uuid(),
+      changed: z.boolean(),
+      application: z.literal('applied'),
+    }),
+    z.object({
+      operation_id: z.string().uuid(),
+      scope: z.string(),
+      application: z.literal('restart_pending'),
+    }),
+    z.object({
+      review_id: z.string().uuid(),
+      plan_id: z.string().uuid(),
+      application: z.literal('confirmation_required'),
+    }),
+    z.object({
+      code: z.enum([
+        'schema_invalid',
+        'id_namespace_mismatch',
+        'compat_range_empty',
+        'sdk_too_old',
+        'sdk_too_new',
+        'rox_too_old',
+        'rox_too_new',
+        'platform_unsupported',
+        'entry_missing',
+        'handler_missing',
+        'registration_duplicate_id',
+        'registration_unknown_part',
+        'registration_slot_taken',
+        'chat_card_unknown_tool',
+        'tool_name_collision',
+        'tool_requires_undeclared',
+        'settings_duplicate_key',
+        'migrations_not_contiguous',
+        'locale_missing_message',
+        'capability_unknown',
+        'capability_unavailable',
+        'dependency_missing',
+        'dependency_version_out_of_range',
+        'dependency_cycle',
+        'conflict_declared',
+        'catalog_stale',
+        'catalog_untrusted',
+        'unknown_package',
+        'release_unknown',
+        'release_revoked',
+        'release_not_bundled',
+        'integrity_failed',
+        'forbidden',
+        'not_found',
+        'policy_denied',
+        'program_cannot_consent',
+        'consent_missing',
+        'plan_stale',
+        'plan_expired',
+        'idempotency_key_reused',
+        'operation_in_progress',
+        'too_late',
+        'has_dependents',
+        'not_installed',
+        'no_previous_version',
+        'activation_failed',
+        'health_check_failed',
+        'restore_failed',
+        'bot_limit_reached',
+        'invalid_input',
+        'permission_denied',
+        'permission_revoked',
+        'quota_exceeded',
+        'deactivated',
+        'cancelled',
+        'host_unavailable',
+        'resource_busy',
+        'instance_unverifiable',
+        'lease_stale',
+        'executor_unavailable',
+        'chunk_load_failed',
+        'activate_threw',
+        'activate_timeout',
+        'contract_violation',
+        'handler_threw',
+        'render_threw',
+        'dispose_threw',
+      ]),
+      application: z.literal('refused'),
+    }),
+    z.object({
+      operation_id: z.string().uuid(),
+      code: z.enum([
+        'schema_invalid',
+        'id_namespace_mismatch',
+        'compat_range_empty',
+        'sdk_too_old',
+        'sdk_too_new',
+        'rox_too_old',
+        'rox_too_new',
+        'platform_unsupported',
+        'entry_missing',
+        'handler_missing',
+        'registration_duplicate_id',
+        'registration_unknown_part',
+        'registration_slot_taken',
+        'chat_card_unknown_tool',
+        'tool_name_collision',
+        'tool_requires_undeclared',
+        'settings_duplicate_key',
+        'migrations_not_contiguous',
+        'locale_missing_message',
+        'capability_unknown',
+        'capability_unavailable',
+        'dependency_missing',
+        'dependency_version_out_of_range',
+        'dependency_cycle',
+        'conflict_declared',
+        'catalog_stale',
+        'catalog_untrusted',
+        'unknown_package',
+        'release_unknown',
+        'release_revoked',
+        'release_not_bundled',
+        'integrity_failed',
+        'forbidden',
+        'not_found',
+        'policy_denied',
+        'program_cannot_consent',
+        'consent_missing',
+        'plan_stale',
+        'plan_expired',
+        'idempotency_key_reused',
+        'operation_in_progress',
+        'too_late',
+        'has_dependents',
+        'not_installed',
+        'no_previous_version',
+        'activation_failed',
+        'health_check_failed',
+        'restore_failed',
+        'bot_limit_reached',
+        'invalid_input',
+        'permission_denied',
+        'permission_revoked',
+        'quota_exceeded',
+        'deactivated',
+        'cancelled',
+        'host_unavailable',
+        'resource_busy',
+        'instance_unverifiable',
+        'lease_stale',
+        'executor_unavailable',
+        'chunk_load_failed',
+        'activate_threw',
+        'activate_timeout',
+        'contract_violation',
+        'handler_threw',
+        'render_threw',
+        'dispose_threw',
+      ]),
+      restored: z.boolean(),
+      application: z.literal('failed'),
+    }),
+    z.object({
+      operation_id: z.string().uuid(),
+      application: z.literal('cancelled'),
+    }),
+    z.object({
+      operation_id: z.string().uuid(),
+      application: z.literal('unknown'),
+    }),
+  ];
+  const errors = schemas.reduce<z.ZodError[]>(
+    (errors, schema) =>
+      ((result) => (result.error ? [...errors, result.error] : errors))(
+        schema.safeParse(x)
+      ),
+    []
+  );
+  if (schemas.length - errors.length !== 1) {
+    ctx.addIssue({
+      path: ctx.path,
+      code: 'invalid_union',
+      unionErrors: errors,
+      message: 'Invalid input: Should pass single schema',
+    });
+  }
 });
 
 export const BulkSetEntityPropertyOptions = z.object({
@@ -1082,7 +1275,7 @@ export const ConfigureAgent = z.object({
         const schemas = [
           z.literal('in-memory'),
           z.literal('cursor'),
-          z.literal('macrod'),
+          z.literal('roxd'),
         ];
         const errors = schemas.reduce<z.ZodError[]>(
           (errors, schema) =>
@@ -1196,7 +1389,8 @@ export const ConfigureAgentResponse = z.object({
     instructions: z.string(),
     harness: z.string(),
     harnessId: z.union([z.string().uuid(), z.null()]).optional(),
-    defaultModel: z.string(),
+    personal: z.boolean(),
+    defaultModel: z.union([z.string(), z.null()]).optional(),
     channelScope: z.any().superRefine((x, ctx) => {
       const schemas = [z.literal('all'), z.literal('selected')];
       const errors = schemas.reduce<z.ZodError[]>(
@@ -1239,6 +1433,37 @@ export const ConfigureAgentResponse = z.object({
     ),
     autoAcceptPermissions: z.union([z.boolean(), z.null()]).optional(),
     isCoding: z.boolean(),
+    personalSettings: z
+      .union([
+        z.object({
+          paused: z
+            .union([
+              z.object({
+                at: z.string().datetime({ offset: true }),
+                byOwner: z.boolean(),
+              }),
+              z.null(),
+            ])
+            .optional(),
+          actionModes: z.array(
+            z.object({ actionType: z.string(), mode: z.string() })
+          ),
+          skills: z.array(
+            z.object({ skillId: z.string().uuid(), enabled: z.boolean() })
+          ),
+          proposals: z.array(
+            z.object({
+              proposalId: z.string().uuid(),
+              change: z.any(),
+              subject: z.union([z.string(), z.null()]).optional(),
+              createdAt: z.string().datetime({ offset: true }),
+              expiresAt: z.string().datetime({ offset: true }),
+            })
+          ),
+        }),
+        z.null(),
+      ])
+      .optional(),
   }),
   summary: z.string(),
 });
@@ -2441,7 +2666,7 @@ export const UserToolResponseForToolCalendarEvent = z
             attendeeCount: z.number().int().gte(0),
             organizerEmail: z.union([z.string(), z.null()]).optional(),
             conferenceUrl: z.union([z.string(), z.null()]).optional(),
-            macroCallUrl: z.union([z.string(), z.null()]).optional(),
+            roxCallUrl: z.union([z.string(), z.null()]).optional(),
             isReadOnly: z.boolean(),
             calendarId: z.union([z.string().uuid(), z.null()]).optional(),
             calendarName: z.union([z.string(), z.null()]).optional(),
@@ -5675,6 +5900,7 @@ export const RoutineInfo = z.object({
   nextRunAt: z
     .union([z.string().datetime({ offset: true }), z.null()])
     .optional(),
+  blockedBy: z.array(z.string()).optional(),
 });
 
 export const CreateSkill = z.object({
@@ -5880,6 +6106,20 @@ export const DeletedDatabaseView = z.object({
   tableId: z.string().uuid(),
   viewId: z.string().uuid(),
   name: z.string(),
+});
+
+export const DeleteExtensionData = z
+  .object({
+    profileId: z.union([z.string().uuid(), z.null()]).optional(),
+    packageId: z.string(),
+    confirmToken: z.string(),
+  })
+  .strict();
+
+export const DeleteDataOutcome = z.object({
+  deleted: z.array(
+    z.object({ kind: z.string(), count: z.number().int().gte(0) })
+  ),
 });
 
 export const DeleteImportEntity = z.object({ id: z.string().uuid() });
@@ -15244,7 +15484,8 @@ export const ListAgentsResponse = z.object({
       instructions: z.string(),
       harness: z.string(),
       harnessId: z.union([z.string().uuid(), z.null()]).optional(),
-      defaultModel: z.string(),
+      personal: z.boolean(),
+      defaultModel: z.union([z.string(), z.null()]).optional(),
       channelScope: z.any().superRefine((x, ctx) => {
         const schemas = [z.literal('all'), z.literal('selected')];
         const errors = schemas.reduce<z.ZodError[]>(
@@ -15287,6 +15528,37 @@ export const ListAgentsResponse = z.object({
       ),
       autoAcceptPermissions: z.union([z.boolean(), z.null()]).optional(),
       isCoding: z.boolean(),
+      personalSettings: z
+        .union([
+          z.object({
+            paused: z
+              .union([
+                z.object({
+                  at: z.string().datetime({ offset: true }),
+                  byOwner: z.boolean(),
+                }),
+                z.null(),
+              ])
+              .optional(),
+            actionModes: z.array(
+              z.object({ actionType: z.string(), mode: z.string() })
+            ),
+            skills: z.array(
+              z.object({ skillId: z.string().uuid(), enabled: z.boolean() })
+            ),
+            proposals: z.array(
+              z.object({
+                proposalId: z.string().uuid(),
+                change: z.any(),
+                subject: z.union([z.string(), z.null()]).optional(),
+                createdAt: z.string().datetime({ offset: true }),
+                expiresAt: z.string().datetime({ offset: true }),
+              })
+            ),
+          }),
+          z.null(),
+        ])
+        .optional(),
     })
   ),
   summary: z.string(),
@@ -15640,7 +15912,11 @@ export const ListCalendarsToolResponse = z.object({
   calendars: z.array(
     z.object({
       provider: z.any().superRefine((x, ctx) => {
-        const schemas = [z.literal('google'), z.literal('outlook')];
+        const schemas = [
+          z.literal('google'),
+          z.literal('outlook'),
+          z.literal('rox'),
+        ];
         const errors = schemas.reduce<z.ZodError[]>(
           (errors, schema) =>
             ((result) => (result.error ? [...errors, result.error] : errors))(
@@ -16874,6 +17150,60 @@ export const ListPipelinesResponse = z.object({
   summary: z.string(),
 });
 
+export const ListProfileExtensions = z
+  .object({
+    profileId: z.union([z.string().uuid(), z.null()]).optional(),
+    state: z
+      .union([
+        z.any().superRefine((x, ctx) => {
+          const schemas = [
+            z.literal('enabled'),
+            z.literal('disabled'),
+            z.literal('needs_attention'),
+            z.literal('restart_pending'),
+          ];
+          const errors = schemas.reduce<z.ZodError[]>(
+            (errors, schema) =>
+              ((result) => (result.error ? [...errors, result.error] : errors))(
+                schema.safeParse(x)
+              ),
+            []
+          );
+          if (schemas.length - errors.length !== 1) {
+            ctx.addIssue({
+              path: ctx.path,
+              code: 'invalid_union',
+              unionErrors: errors,
+              message: 'Invalid input: Should pass single schema',
+            });
+          }
+        }),
+        z.null(),
+      ])
+      .optional(),
+  })
+  .strict();
+
+export const ProfileInstalls = z.object({
+  profileId: z.string().uuid(),
+  revision: z.number().int(),
+  items: z.array(
+    z.object({
+      packageId: z.string(),
+      activeVersion: z.string(),
+      state: z.string(),
+      enabled: z.boolean(),
+      parts: z.array(
+        z.object({
+          partId: z.string(),
+          kinds: z.array(z.string()),
+          enabled: z.boolean(),
+        })
+      ),
+    })
+  ),
+});
+
 export const ListRoutines = z.object({
   query: z.union([z.string(), z.null()]).optional(),
   enabled: z.union([z.boolean(), z.null()]).optional(),
@@ -16985,6 +17315,7 @@ export const RoutineList = z.object({
       nextRunAt: z
         .union([z.string().datetime({ offset: true }), z.null()])
         .optional(),
+      blockedBy: z.array(z.string()).optional(),
     })
   ),
   total: z.number().int().gte(0),
@@ -17624,6 +17955,202 @@ export const OpenDirectMessageResponse = z.object({
   created: z.boolean(),
   participants: z.array(z.string()),
   summary: z.string(),
+});
+
+export const PlanExtensionChange = z
+  .object({
+    profileId: z.union([z.string().uuid(), z.null()]).optional(),
+    changes: z.array(
+      z
+        .object({
+          kind: z.any().superRefine((x, ctx) => {
+            const schemas = [
+              z.literal('install'),
+              z.literal('enable'),
+              z.literal('disable'),
+              z.literal('update'),
+              z.literal('rollback'),
+              z.literal('remove'),
+              z.literal('configure'),
+              z.literal('grant'),
+            ];
+            const errors = schemas.reduce<z.ZodError[]>(
+              (errors, schema) =>
+                ((result) =>
+                  result.error ? [...errors, result.error] : errors)(
+                  schema.safeParse(x)
+                ),
+              []
+            );
+            if (schemas.length - errors.length !== 1) {
+              ctx.addIssue({
+                path: ctx.path,
+                code: 'invalid_union',
+                unionErrors: errors,
+                message: 'Invalid input: Should pass single schema',
+              });
+            }
+          }),
+          packageId: z.string(),
+          version: z.union([z.string(), z.null()]).optional(),
+          parts: z.union([z.array(z.string()), z.null()]).optional(),
+          capabilities: z.union([z.array(z.string()), z.null()]).optional(),
+          settings: z
+            .union([
+              z.record(z.union([z.boolean(), z.number(), z.string()])),
+              z.null(),
+            ])
+            .optional(),
+          ttl: z.union([z.number().int().gte(0), z.null()]).optional(),
+        })
+        .strict()
+    ),
+  })
+  .strict();
+
+export const Plan = z.object({
+  planId: z.string().uuid(),
+  digest: z.string(),
+  changes: z.array(
+    z
+      .object({
+        kind: z.any().superRefine((x, ctx) => {
+          const schemas = [
+            z.literal('install'),
+            z.literal('enable'),
+            z.literal('disable'),
+            z.literal('update'),
+            z.literal('rollback'),
+            z.literal('remove'),
+            z.literal('configure'),
+            z.literal('grant'),
+          ];
+          const errors = schemas.reduce<z.ZodError[]>(
+            (errors, schema) =>
+              ((result) => (result.error ? [...errors, result.error] : errors))(
+                schema.safeParse(x)
+              ),
+            []
+          );
+          if (schemas.length - errors.length !== 1) {
+            ctx.addIssue({
+              path: ctx.path,
+              code: 'invalid_union',
+              unionErrors: errors,
+              message: 'Invalid input: Should pass single schema',
+            });
+          }
+        }),
+        packageId: z.string(),
+        version: z.union([z.string(), z.null()]).optional(),
+        parts: z.union([z.array(z.string()), z.null()]).optional(),
+        capabilities: z.union([z.array(z.string()), z.null()]).optional(),
+        settings: z
+          .union([
+            z.record(z.union([z.boolean(), z.number(), z.string()])),
+            z.null(),
+          ])
+          .optional(),
+        ttl: z.union([z.number().int().gte(0), z.null()]).optional(),
+      })
+      .strict()
+  ),
+  effect: z.object({
+    permissionsAdded: z.array(z.string()),
+    permissionsRemoved: z.array(z.string()),
+    widens: z.boolean(),
+    removalConsequences: z.array(z.string()),
+    blockedBy: z.array(
+      z.enum([
+        'schema_invalid',
+        'id_namespace_mismatch',
+        'compat_range_empty',
+        'sdk_too_old',
+        'sdk_too_new',
+        'rox_too_old',
+        'rox_too_new',
+        'platform_unsupported',
+        'entry_missing',
+        'handler_missing',
+        'registration_duplicate_id',
+        'registration_unknown_part',
+        'registration_slot_taken',
+        'chat_card_unknown_tool',
+        'tool_name_collision',
+        'tool_requires_undeclared',
+        'settings_duplicate_key',
+        'migrations_not_contiguous',
+        'locale_missing_message',
+        'capability_unknown',
+        'capability_unavailable',
+        'dependency_missing',
+        'dependency_version_out_of_range',
+        'dependency_cycle',
+        'conflict_declared',
+        'catalog_stale',
+        'catalog_untrusted',
+        'unknown_package',
+        'release_unknown',
+        'release_revoked',
+        'release_not_bundled',
+        'integrity_failed',
+        'forbidden',
+        'not_found',
+        'policy_denied',
+        'program_cannot_consent',
+        'consent_missing',
+        'plan_stale',
+        'plan_expired',
+        'idempotency_key_reused',
+        'operation_in_progress',
+        'too_late',
+        'has_dependents',
+        'not_installed',
+        'no_previous_version',
+        'activation_failed',
+        'health_check_failed',
+        'restore_failed',
+        'bot_limit_reached',
+        'invalid_input',
+        'permission_denied',
+        'permission_revoked',
+        'quota_exceeded',
+        'deactivated',
+        'cancelled',
+        'host_unavailable',
+        'resource_busy',
+        'instance_unverifiable',
+        'lease_stale',
+        'executor_unavailable',
+        'chunk_load_failed',
+        'activate_threw',
+        'activate_timeout',
+        'contract_violation',
+        'handler_threw',
+        'render_threw',
+        'dispose_threw',
+      ])
+    ),
+  }),
+  consent: z.any().superRefine((x, ctx) => {
+    const schemas = [z.literal('not_required'), z.literal('required')];
+    const errors = schemas.reduce<z.ZodError[]>(
+      (errors, schema) =>
+        ((result) => (result.error ? [...errors, result.error] : errors))(
+          schema.safeParse(x)
+        ),
+      []
+    );
+    if (schemas.length - errors.length !== 1) {
+      ctx.addIssue({
+        path: ctx.path,
+        code: 'invalid_union',
+        unionErrors: errors,
+        message: 'Invalid input: Should pass single schema',
+      });
+    }
+  }),
+  expiresAt: z.string(),
 });
 
 export const PreviewMerge = z.object({
@@ -19336,6 +19863,669 @@ export const ReadDiscussionResponse = z.object({
       ),
     })
   ),
+});
+
+export const ReadExtension = z
+  .object({
+    packageId: z.string(),
+    profileId: z.union([z.string().uuid(), z.null()]).optional(),
+    include: z
+      .array(
+        z.any().superRefine((x, ctx) => {
+          const schemas = [
+            z.literal('parts'),
+            z.literal('permissions'),
+            z.literal('versions'),
+            z.literal('readme'),
+          ];
+          const errors = schemas.reduce<z.ZodError[]>(
+            (errors, schema) =>
+              ((result) => (result.error ? [...errors, result.error] : errors))(
+                schema.safeParse(x)
+              ),
+            []
+          );
+          if (schemas.length - errors.length !== 1) {
+            ctx.addIssue({
+              path: ctx.path,
+              code: 'invalid_union',
+              unionErrors: errors,
+              message: 'Invalid input: Should pass single schema',
+            });
+          }
+        })
+      )
+      .optional(),
+  })
+  .strict();
+
+export const PackageDetails = z.object({
+  packageId: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  publisher: z.string(),
+  license: z.string(),
+  versions: z.union([z.array(z.string()), z.null()]).optional(),
+  parts: z
+    .union([
+      z.array(
+        z.object({
+          partId: z.string(),
+          kinds: z.array(z.string()),
+          enabled: z.boolean(),
+        })
+      ),
+      z.null(),
+    ])
+    .optional(),
+  permissions: z
+    .union([
+      z.array(
+        z.object({
+          capability: z.string(),
+          granted: z.boolean(),
+          reason: z.string(),
+        })
+      ),
+      z.null(),
+    ])
+    .optional(),
+  readme: z
+    .union([
+      z.object({
+        text: z.string(),
+        truncated: z.boolean(),
+        untrusted: z.boolean(),
+      }),
+      z.null(),
+    ])
+    .optional(),
+  untrusted: z.boolean(),
+});
+
+export const ReadExtensionHealth = z
+  .object({
+    profileId: z.union([z.string().uuid(), z.null()]).optional(),
+    packageId: z.union([z.string(), z.null()]).optional(),
+  })
+  .strict();
+
+export const HealthReport = z.object({
+  items: z.array(
+    z.object({
+      installId: z.string().uuid(),
+      packageId: z.string(),
+      state: z.string(),
+      enabled: z.boolean(),
+      status: z.string(),
+      lastErrorCode: z
+        .union([
+          z.enum([
+            'schema_invalid',
+            'id_namespace_mismatch',
+            'compat_range_empty',
+            'sdk_too_old',
+            'sdk_too_new',
+            'rox_too_old',
+            'rox_too_new',
+            'platform_unsupported',
+            'entry_missing',
+            'handler_missing',
+            'registration_duplicate_id',
+            'registration_unknown_part',
+            'registration_slot_taken',
+            'chat_card_unknown_tool',
+            'tool_name_collision',
+            'tool_requires_undeclared',
+            'settings_duplicate_key',
+            'migrations_not_contiguous',
+            'locale_missing_message',
+            'capability_unknown',
+            'capability_unavailable',
+            'dependency_missing',
+            'dependency_version_out_of_range',
+            'dependency_cycle',
+            'conflict_declared',
+            'catalog_stale',
+            'catalog_untrusted',
+            'unknown_package',
+            'release_unknown',
+            'release_revoked',
+            'release_not_bundled',
+            'integrity_failed',
+            'forbidden',
+            'not_found',
+            'policy_denied',
+            'program_cannot_consent',
+            'consent_missing',
+            'plan_stale',
+            'plan_expired',
+            'idempotency_key_reused',
+            'operation_in_progress',
+            'too_late',
+            'has_dependents',
+            'not_installed',
+            'no_previous_version',
+            'activation_failed',
+            'health_check_failed',
+            'restore_failed',
+            'bot_limit_reached',
+            'invalid_input',
+            'permission_denied',
+            'permission_revoked',
+            'quota_exceeded',
+            'deactivated',
+            'cancelled',
+            'host_unavailable',
+            'resource_busy',
+            'instance_unverifiable',
+            'lease_stale',
+            'executor_unavailable',
+            'chunk_load_failed',
+            'activate_threw',
+            'activate_timeout',
+            'contract_violation',
+            'handler_threw',
+            'render_threw',
+            'dispose_threw',
+          ]),
+          z.null(),
+        ])
+        .optional(),
+      registrations: z.object({
+        agentTools: z.number().int().gte(0),
+        serverEventHandlers: z.number().int().gte(0),
+        backgroundTasks: z.number().int().gte(0),
+        executorAdapters: z.number().int().gte(0),
+      }),
+    })
+  ),
+});
+
+export const ReadExtensionSurfaces = z
+  .object({ profileId: z.union([z.string().uuid(), z.null()]).optional() })
+  .strict();
+
+export const SurfacesReport = z.object({
+  catalog: z.object({
+    sdkVersion: z.string(),
+    manifestVersion: z.number().int().gte(0),
+    contributionKinds: z.array(
+      z.object({
+        kind: z.enum([
+          'panel',
+          'objectAction',
+          'command',
+          'settingsPage',
+          'chatCard',
+          'eventHandler',
+          'agentTool',
+          'backgroundTask',
+          'executorAdapter',
+          'beforeToolCallAdvisor',
+          'styleSlot',
+          'sidebarGroup',
+          'slot',
+          'contentTransform',
+          'composerSource',
+          'agentSkill',
+          'agentInstructions',
+          'mcpServer',
+        ]),
+        runsOn: z.string(),
+        summary: z.string(),
+        requiredFields: z.array(z.string()),
+        fallbackRule: z.string(),
+        exampleJson: z.string(),
+      })
+    ),
+    slots: z.array(
+      z.object({
+        id: z.any().superRefine((x, ctx) => {
+          const schemas = [
+            z.literal('object-header-badge'),
+            z.literal('entity-row-badge'),
+            z.literal('pane-header-action'),
+            z.literal('pane-inspector-section'),
+            z.literal('chat-message-footer'),
+            z.literal('composer-accessory'),
+            z.literal('status-bar-item'),
+            z.literal('app-overlay'),
+            z.literal('chat-code-block'),
+            z.literal('document-preview'),
+            z.literal('task-card'),
+            z.literal('chat-message-action'),
+            z.literal('chat-message-meta'),
+            z.literal('tool-result-view'),
+            z.literal('approval-detail'),
+            z.literal('home-section'),
+            z.literal('settings-section'),
+            z.literal('session-row-status'),
+            z.literal('session-row-action'),
+          ];
+          const errors = schemas.reduce<z.ZodError[]>(
+            (errors, schema) =>
+              ((result) => (result.error ? [...errors, result.error] : errors))(
+                schema.safeParse(x)
+              ),
+            []
+          );
+          if (schemas.length - errors.length !== 1) {
+            ctx.addIssue({
+              path: ctx.path,
+              code: 'invalid_union',
+              unionErrors: errors,
+              message: 'Invalid input: Should pass single schema',
+            });
+          }
+        }),
+        mode: z.any().superRefine((x, ctx) => {
+          const schemas = [z.literal('additive'), z.literal('exclusive')];
+          const errors = schemas.reduce<z.ZodError[]>(
+            (errors, schema) =>
+              ((result) => (result.error ? [...errors, result.error] : errors))(
+                schema.safeParse(x)
+              ),
+            []
+          );
+          if (schemas.length - errors.length !== 1) {
+            ctx.addIssue({
+              path: ctx.path,
+              code: 'invalid_union',
+              unionErrors: errors,
+              message: 'Invalid input: Should pass single schema',
+            });
+          }
+        }),
+        summary: z.string(),
+        propsSummary: z.string(),
+        requiredCapabilities: z.array(
+          z.any().superRefine((x, ctx) => {
+            const schemas = [
+              z.enum([
+                'tasks.read',
+                'tasks.write',
+                'projects.read',
+                'sessions.read',
+                'sessions.write',
+                'sessions.start',
+                'messages.write',
+                'model.call',
+                'documents.read',
+                'documents.write',
+                'messages.read',
+                'files.read',
+                'files.write',
+                'network.connect',
+                'network.publish',
+                'process.launch',
+                'computer.control',
+                'connections.use',
+                'connections.manage',
+                'profile.read',
+                'profile.write',
+                'agents.delegate',
+              ]),
+              z.literal('sessions.link'),
+              z.literal('sessions.share'),
+              z.literal('usage.read'),
+              z.literal('memory.read'),
+              z.literal('memory.write'),
+              z.literal('attachments.read'),
+              z.literal('runtimes.read'),
+              z.literal('secrets.use'),
+              z.literal('catalog.propose'),
+              z.literal('dictation.transcribe'),
+              z.literal('ui.split'),
+              z.literal('journal.read'),
+            ];
+            const errors = schemas.reduce<z.ZodError[]>(
+              (errors, schema) =>
+                ((result) =>
+                  result.error ? [...errors, result.error] : errors)(
+                  schema.safeParse(x)
+                ),
+              []
+            );
+            if (schemas.length - errors.length !== 1) {
+              ctx.addIssue({
+                path: ctx.path,
+                code: 'invalid_union',
+                unionErrors: errors,
+                message: 'Invalid input: Should pass single schema',
+              });
+            }
+          })
+        ),
+        takesObjectTypes: z.boolean(),
+        takesQualifiers: z.boolean(),
+        fallbackRule: z.string(),
+      })
+    ),
+    capabilities: z.array(
+      z.object({
+        capability: z.any().superRefine((x, ctx) => {
+          const schemas = [
+            z.enum([
+              'tasks.read',
+              'tasks.write',
+              'projects.read',
+              'sessions.read',
+              'sessions.write',
+              'sessions.start',
+              'messages.write',
+              'model.call',
+              'documents.read',
+              'documents.write',
+              'messages.read',
+              'files.read',
+              'files.write',
+              'network.connect',
+              'network.publish',
+              'process.launch',
+              'computer.control',
+              'connections.use',
+              'connections.manage',
+              'profile.read',
+              'profile.write',
+              'agents.delegate',
+            ]),
+            z.literal('sessions.link'),
+            z.literal('sessions.share'),
+            z.literal('usage.read'),
+            z.literal('memory.read'),
+            z.literal('memory.write'),
+            z.literal('attachments.read'),
+            z.literal('runtimes.read'),
+            z.literal('secrets.use'),
+            z.literal('catalog.propose'),
+            z.literal('dictation.transcribe'),
+            z.literal('ui.split'),
+            z.literal('journal.read'),
+          ];
+          const errors = schemas.reduce<z.ZodError[]>(
+            (errors, schema) =>
+              ((result) => (result.error ? [...errors, result.error] : errors))(
+                schema.safeParse(x)
+              ),
+            []
+          );
+          if (schemas.length - errors.length !== 1) {
+            ctx.addIssue({
+              path: ctx.path,
+              code: 'invalid_union',
+              unionErrors: errors,
+              message: 'Invalid input: Should pass single schema',
+            });
+          }
+        }),
+        status: z.any().superRefine((x, ctx) => {
+          const schemas = [
+            z.literal('enforced'),
+            z.literal('executor'),
+            z.literal('reserved'),
+          ];
+          const errors = schemas.reduce<z.ZodError[]>(
+            (errors, schema) =>
+              ((result) => (result.error ? [...errors, result.error] : errors))(
+                schema.safeParse(x)
+              ),
+            []
+          );
+          if (schemas.length - errors.length !== 1) {
+            ctx.addIssue({
+              path: ctx.path,
+              code: 'invalid_union',
+              unionErrors: errors,
+              message: 'Invalid input: Should pass single schema',
+            });
+          }
+        }),
+        allowsStandingGrant: z.boolean(),
+        isExecutor: z.boolean(),
+        scopeForms: z.array(
+          z.enum([
+            'entities',
+            'project',
+            'team',
+            'hosts',
+            'pathPrefix',
+            'machine',
+            'machineTool',
+            'connection',
+            'secretOperation',
+            'curatorQueue',
+          ])
+        ),
+        summary: z.string(),
+      })
+    ),
+    transforms: z.object({
+      maxOpsPerContribution: z.number().int().gte(0),
+      operations: z.array(z.string()),
+      contractRule: z.string(),
+      targets: z.array(
+        z.object({
+          target: z.any().superRefine((x, ctx) => {
+            const schemas = [
+              z.literal('task-list'),
+              z.literal('conversation-list'),
+              z.literal('message-list'),
+            ];
+            const errors = schemas.reduce<z.ZodError[]>(
+              (errors, schema) =>
+                ((result) =>
+                  result.error ? [...errors, result.error] : errors)(
+                  schema.safeParse(x)
+                ),
+              []
+            );
+            if (schemas.length - errors.length !== 1) {
+              ctx.addIssue({
+                path: ctx.path,
+                code: 'invalid_union',
+                unionErrors: errors,
+                message: 'Invalid input: Should pass single schema',
+              });
+            }
+          }),
+          summary: z.string(),
+          fields: z.array(z.string()),
+          requiredCapabilities: z.array(
+            z.any().superRefine((x, ctx) => {
+              const schemas = [
+                z.enum([
+                  'tasks.read',
+                  'tasks.write',
+                  'projects.read',
+                  'sessions.read',
+                  'sessions.write',
+                  'sessions.start',
+                  'messages.write',
+                  'model.call',
+                  'documents.read',
+                  'documents.write',
+                  'messages.read',
+                  'files.read',
+                  'files.write',
+                  'network.connect',
+                  'network.publish',
+                  'process.launch',
+                  'computer.control',
+                  'connections.use',
+                  'connections.manage',
+                  'profile.read',
+                  'profile.write',
+                  'agents.delegate',
+                ]),
+                z.literal('sessions.link'),
+                z.literal('sessions.share'),
+                z.literal('usage.read'),
+                z.literal('memory.read'),
+                z.literal('memory.write'),
+                z.literal('attachments.read'),
+                z.literal('runtimes.read'),
+                z.literal('secrets.use'),
+                z.literal('catalog.propose'),
+                z.literal('dictation.transcribe'),
+                z.literal('ui.split'),
+                z.literal('journal.read'),
+              ];
+              const errors = schemas.reduce<z.ZodError[]>(
+                (errors, schema) =>
+                  ((result) =>
+                    result.error ? [...errors, result.error] : errors)(
+                    schema.safeParse(x)
+                  ),
+                []
+              );
+              if (schemas.length - errors.length !== 1) {
+                ctx.addIssue({
+                  path: ctx.path,
+                  code: 'invalid_union',
+                  unionErrors: errors,
+                  message: 'Invalid input: Should pass single schema',
+                });
+              }
+            })
+          ),
+        })
+      ),
+    }),
+    hooks: z.object({
+      events: z.array(
+        z.object({
+          name: z.string(),
+          runsOn: z.string(),
+          payloadSummary: z.string(),
+        })
+      ),
+      composerRoles: z.array(
+        z.object({
+          role: z.any().superRefine((x, ctx) => {
+            const schemas = [
+              z.literal('mention'),
+              z.literal('slash'),
+              z.literal('plus'),
+              z.literal('banner'),
+            ];
+            const errors = schemas.reduce<z.ZodError[]>(
+              (errors, schema) =>
+                ((result) =>
+                  result.error ? [...errors, result.error] : errors)(
+                  schema.safeParse(x)
+                ),
+              []
+            );
+            if (schemas.length - errors.length !== 1) {
+              ctx.addIssue({
+                path: ctx.path,
+                code: 'invalid_union',
+                unionErrors: errors,
+                message: 'Invalid input: Should pass single schema',
+              });
+            }
+          }),
+          summary: z.string(),
+          requiredCapabilities: z.array(
+            z.any().superRefine((x, ctx) => {
+              const schemas = [
+                z.enum([
+                  'tasks.read',
+                  'tasks.write',
+                  'projects.read',
+                  'sessions.read',
+                  'sessions.write',
+                  'sessions.start',
+                  'messages.write',
+                  'model.call',
+                  'documents.read',
+                  'documents.write',
+                  'messages.read',
+                  'files.read',
+                  'files.write',
+                  'network.connect',
+                  'network.publish',
+                  'process.launch',
+                  'computer.control',
+                  'connections.use',
+                  'connections.manage',
+                  'profile.read',
+                  'profile.write',
+                  'agents.delegate',
+                ]),
+                z.literal('sessions.link'),
+                z.literal('sessions.share'),
+                z.literal('usage.read'),
+                z.literal('memory.read'),
+                z.literal('memory.write'),
+                z.literal('attachments.read'),
+                z.literal('runtimes.read'),
+                z.literal('secrets.use'),
+                z.literal('catalog.propose'),
+                z.literal('dictation.transcribe'),
+                z.literal('ui.split'),
+                z.literal('journal.read'),
+              ];
+              const errors = schemas.reduce<z.ZodError[]>(
+                (errors, schema) =>
+                  ((result) =>
+                    result.error ? [...errors, result.error] : errors)(
+                    schema.safeParse(x)
+                  ),
+                []
+              );
+              if (schemas.length - errors.length !== 1) {
+                ctx.addIssue({
+                  path: ctx.path,
+                  code: 'invalid_union',
+                  unionErrors: errors,
+                  message: 'Invalid input: Should pass single schema',
+                });
+              }
+            })
+          ),
+          maxRows: z.number().int().gte(0),
+          deadlineMs: z.number().int().gte(0),
+        })
+      ),
+      styleSlots: z.array(
+        z.object({
+          slot: z.enum([
+            'chat-surface',
+            'chat-message',
+            'chat-code-block',
+            'theme-preview',
+          ]),
+          tokenPattern: z.string(),
+          summary: z.string(),
+        })
+      ),
+      sidebarTargets: z.array(
+        z.object({
+          target: z.enum(['conversations', 'agents', 'tasks']),
+          summary: z.string(),
+        })
+      ),
+      advisorTimeoutMs: z.number().int().gte(0),
+      maxAlwaysListedTools: z.number().int().gte(0),
+      maxAgentSkillBytes: z.number().int().gte(0),
+      maxAgentInstructionsBytes: z.number().int().gte(0),
+    }),
+    safeMode: z.object({
+      contributionErrorLimit: z.number().int().gte(0),
+      contributionErrorWindowMs: z.number().int().gte(0),
+      temporaryEnableMaxTtlSeconds: z.number().int().gte(0),
+      reasons: z.array(z.string()),
+      tabQueryParam: z.string(),
+      agentCanEnter: z.boolean(),
+      agentCanExit: z.boolean(),
+      summary: z.string(),
+    }),
+  }),
+  slotHolders: z.record(z.string()),
+  enabledPackages: z.array(z.string()),
+  safeMode: z.boolean(),
 });
 
 export const ReadForm = z.object({
@@ -21613,7 +22803,29 @@ export const ProjectActivityResult = z.object({
     .optional(),
 });
 
-export const ReadMemory = z.record(z.any());
+export const ReadMemory = z.object({
+  scope: z
+    .any()
+    .superRefine((x, ctx) => {
+      const schemas = [z.literal('general'), z.literal('own')];
+      const errors = schemas.reduce<z.ZodError[]>(
+        (errors, schema) =>
+          ((result) => (result.error ? [...errors, result.error] : errors))(
+            schema.safeParse(x)
+          ),
+        []
+      );
+      if (schemas.length - errors.length !== 1) {
+        ctx.addIssue({
+          path: ctx.path,
+          code: 'invalid_union',
+          unionErrors: errors,
+          message: 'Invalid input: Should pass single schema',
+        });
+      }
+    })
+    .optional(),
+});
 
 export const ExplicitMemory = z.object({
   content: z.string(),
@@ -21997,6 +23209,7 @@ export const RoutineDetails = z.object({
     nextRunAt: z
       .union([z.string().datetime({ offset: true }), z.null()])
       .optional(),
+    blockedBy: z.array(z.string()).optional(),
   }),
   runs: z.array(z.any()),
 });
@@ -22270,7 +23483,25 @@ export const ResolveCommentResponse = z.object({
   resolved: z.boolean(),
 });
 
-export const RunRoutine = z.object({ routineId: z.string().uuid() });
+export const RevokeExtensionPermissions = z
+  .object({
+    profileId: z.union([z.string().uuid(), z.null()]).optional(),
+    packageId: z.string(),
+    capabilities: z.array(z.string()),
+  })
+  .strict();
+
+export const RevokeOutcome = z.object({
+  revoked: z.array(z.string()),
+  stopped: z.array(
+    z.object({ leaseId: z.string().uuid(), cleanup: z.string() })
+  ),
+});
+
+export const RunRoutine = z.object({
+  routineId: z.string().uuid(),
+  dryRun: z.boolean().optional(),
+});
 
 export const RoutineRunStarted = z.object({
   routineId: z.string().uuid(),
@@ -22686,6 +23917,31 @@ export const SavedDatabaseView = z.object({
   created: z.boolean(),
 });
 
+export const SearchExtensions = z
+  .object({
+    query: z.union([z.string(), z.null()]).optional(),
+    installed: z.union([z.boolean(), z.null()]).optional(),
+    category: z.union([z.string(), z.null()]).optional(),
+  })
+  .strict();
+
+export const SearchResult = z.object({
+  items: z.array(
+    z.object({
+      packageId: z.string(),
+      title: z.string(),
+      summary: z.string(),
+      version: z.string(),
+      publisher: z.string(),
+      installed: z.boolean(),
+      enabled: z.boolean(),
+    })
+  ),
+  total: z.number().int().gte(0),
+  shown: z.number().int().gte(0),
+  untrusted: z.boolean(),
+});
+
 export const SearchSkills = z.object({
   name: z.string(),
   matchType: z
@@ -23056,6 +24312,35 @@ export const SetEntityProperty = z.object({
 export const SetEntityPropertyResponse = z.object({
   success: z.boolean(),
   message: z.string(),
+});
+
+export const SetExtensionSafeMode = z.object({ on: z.boolean() }).strict();
+
+export const SafeModeOutcome = z.any().superRefine((x, ctx) => {
+  const schemas = [
+    z.object({
+      reason: z.string(),
+      suspects: z.array(z.string()),
+      status: z.literal('on'),
+    }),
+    z.object({ status: z.literal('off') }),
+    z.object({ status: z.literal('confirmation_required') }),
+  ];
+  const errors = schemas.reduce<z.ZodError[]>(
+    (errors, schema) =>
+      ((result) => (result.error ? [...errors, result.error] : errors))(
+        schema.safeParse(x)
+      ),
+    []
+  );
+  if (schemas.length - errors.length !== 1) {
+    ctx.addIssue({
+      path: ctx.path,
+      code: 'invalid_union',
+      unionErrors: errors,
+      message: 'Invalid input: Should pass single schema',
+    });
+  }
 });
 
 export const SetFavorite = z.object({
@@ -23926,6 +25211,27 @@ export const UpdateMemory = z.object({
       });
     }
   }),
+  scope: z
+    .any()
+    .superRefine((x, ctx) => {
+      const schemas = [z.literal('general'), z.literal('own')];
+      const errors = schemas.reduce<z.ZodError[]>(
+        (errors, schema) =>
+          ((result) => (result.error ? [...errors, result.error] : errors))(
+            schema.safeParse(x)
+          ),
+        []
+      );
+      if (schemas.length - errors.length !== 1) {
+        ctx.addIssue({
+          path: ctx.path,
+          code: 'invalid_union',
+          unionErrors: errors,
+          message: 'Invalid input: Should pass single schema',
+        });
+      }
+    })
+    .optional(),
 });
 
 export const UpdatePipelineEntries = z.object({
@@ -24340,6 +25646,502 @@ export const WebSearchResponse = z.object({
       content: z.union([z.string(), z.null()]).optional(),
     })
   ),
+});
+
+export const KbCreate = z.object({
+  title: z.string(),
+  content: z.union([z.string(), z.null()]).optional(),
+  file_type: z.union([z.string(), z.null()]).optional(),
+  content_base64: z.union([z.string(), z.null()]).optional(),
+  source_url: z.union([z.string(), z.null()]).optional(),
+  capture_source: z
+    .union([
+      z.any().superRefine((x, ctx) => {
+        const schemas = [
+          z.literal('upload'),
+          z.literal('drag_drop'),
+          z.literal('quick_capture'),
+          z.literal('web_clipper'),
+          z.literal('mail_forward'),
+          z.literal('share'),
+          z.literal('mcp'),
+          z.literal('seed'),
+        ];
+        const errors = schemas.reduce<z.ZodError[]>(
+          (errors, schema) =>
+            ((result) => (result.error ? [...errors, result.error] : errors))(
+              schema.safeParse(x)
+            ),
+          []
+        );
+        if (schemas.length - errors.length !== 1) {
+          ctx.addIssue({
+            path: ctx.path,
+            code: 'invalid_union',
+            unionErrors: errors,
+            message: 'Invalid input: Should pass single schema',
+          });
+        }
+      }),
+      z.null(),
+    ])
+    .optional(),
+  database_id: z.union([z.string().uuid(), z.null()]).optional(),
+  group_id: z.union([z.string(), z.null()]).optional(),
+  tags: z.array(z.string()).optional(),
+});
+
+export const KbCreateResponse = z.object({
+  id: z.string(),
+  uri: z.string(),
+  name: z.string(),
+  file_type: z.string(),
+  inbox_state: z.any().superRefine((x, ctx) => {
+    const schemas = [
+      z.literal('inbox'),
+      z.literal('filed'),
+      z.literal('archived'),
+    ];
+    const errors = schemas.reduce<z.ZodError[]>(
+      (errors, schema) =>
+        ((result) => (result.error ? [...errors, result.error] : errors))(
+          schema.safeParse(x)
+        ),
+      []
+    );
+    if (schemas.length - errors.length !== 1) {
+      ctx.addIssue({
+        path: ctx.path,
+        code: 'invalid_union',
+        unionErrors: errors,
+        message: 'Invalid input: Should pass single schema',
+      });
+    }
+  }),
+  database_id: z.string().uuid(),
+  group_id: z.union([z.string(), z.null()]).optional(),
+});
+
+export const KbGet = z.object({ id: z.string() });
+
+export const KbGetResponse = z.object({
+  id: z.string(),
+  uri: z.string(),
+  name: z.string(),
+  file_type: z.string(),
+  inbox_state: z.any().superRefine((x, ctx) => {
+    const schemas = [
+      z.literal('inbox'),
+      z.literal('filed'),
+      z.literal('archived'),
+    ];
+    const errors = schemas.reduce<z.ZodError[]>(
+      (errors, schema) =>
+        ((result) => (result.error ? [...errors, result.error] : errors))(
+          schema.safeParse(x)
+        ),
+      []
+    );
+    if (schemas.length - errors.length !== 1) {
+      ctx.addIssue({
+        path: ctx.path,
+        code: 'invalid_union',
+        unionErrors: errors,
+        message: 'Invalid input: Should pass single schema',
+      });
+    }
+  }),
+  capture_source: z.any().superRefine((x, ctx) => {
+    const schemas = [
+      z.literal('upload'),
+      z.literal('drag_drop'),
+      z.literal('quick_capture'),
+      z.literal('web_clipper'),
+      z.literal('mail_forward'),
+      z.literal('share'),
+      z.literal('mcp'),
+      z.literal('seed'),
+    ];
+    const errors = schemas.reduce<z.ZodError[]>(
+      (errors, schema) =>
+        ((result) => (result.error ? [...errors, result.error] : errors))(
+          schema.safeParse(x)
+        ),
+      []
+    );
+    if (schemas.length - errors.length !== 1) {
+      ctx.addIssue({
+        path: ctx.path,
+        code: 'invalid_union',
+        unionErrors: errors,
+        message: 'Invalid input: Should pass single schema',
+      });
+    }
+  }),
+  source_url: z.union([z.string(), z.null()]).optional(),
+  byte_size: z.number().int(),
+  extracted_text: z.string(),
+  tags: z.array(
+    z.object({
+      option_id: z.string().uuid(),
+      name: z.string(),
+      color: z.union([z.string(), z.null()]).optional(),
+    })
+  ),
+  inbound_links: z.array(
+    z.object({
+      entity_type: z.string(),
+      entity_id: z.string(),
+      uri: z.union([z.string(), z.null()]).optional(),
+      name: z.string(),
+      file_type: z.union([z.string(), z.null()]).optional(),
+    })
+  ),
+  outbound_links: z.array(
+    z.object({
+      entity_type: z.string(),
+      entity_id: z.string(),
+      uri: z.union([z.string(), z.null()]).optional(),
+      name: z.string(),
+      file_type: z.union([z.string(), z.null()]).optional(),
+    })
+  ),
+  see_also: z.array(
+    z.object({
+      id: z.string(),
+      uri: z.string(),
+      name: z.string(),
+      file_type: z.string(),
+      rank: z.number(),
+    })
+  ),
+});
+
+export const KbSearch = z.object({
+  query: z.union([z.string(), z.null()]).optional(),
+  database_id: z.union([z.string().uuid(), z.null()]).optional(),
+  group_id: z.union([z.string(), z.null()]).optional(),
+  inbox_state: z
+    .union([
+      z.any().superRefine((x, ctx) => {
+        const schemas = [
+          z.literal('inbox'),
+          z.literal('filed'),
+          z.literal('archived'),
+        ];
+        const errors = schemas.reduce<z.ZodError[]>(
+          (errors, schema) =>
+            ((result) => (result.error ? [...errors, result.error] : errors))(
+              schema.safeParse(x)
+            ),
+          []
+        );
+        if (schemas.length - errors.length !== 1) {
+          ctx.addIssue({
+            path: ctx.path,
+            code: 'invalid_union',
+            unionErrors: errors,
+            message: 'Invalid input: Should pass single schema',
+          });
+        }
+      }),
+      z.null(),
+    ])
+    .optional(),
+  file_types: z.array(z.string()).optional(),
+  tags: z.array(z.string()).optional(),
+  sort: z
+    .union([
+      z.any().superRefine((x, ctx) => {
+        const schemas = [
+          z.literal('rank'),
+          z.literal('updated_at'),
+          z.literal('created_at'),
+          z.literal('name'),
+        ];
+        const errors = schemas.reduce<z.ZodError[]>(
+          (errors, schema) =>
+            ((result) => (result.error ? [...errors, result.error] : errors))(
+              schema.safeParse(x)
+            ),
+          []
+        );
+        if (schemas.length - errors.length !== 1) {
+          ctx.addIssue({
+            path: ctx.path,
+            code: 'invalid_union',
+            unionErrors: errors,
+            message: 'Invalid input: Should pass single schema',
+          });
+        }
+      }),
+      z.null(),
+    ])
+    .optional(),
+  sort_direction: z
+    .union([
+      z.any().superRefine((x, ctx) => {
+        const schemas = [z.literal('asc'), z.literal('desc')];
+        const errors = schemas.reduce<z.ZodError[]>(
+          (errors, schema) =>
+            ((result) => (result.error ? [...errors, result.error] : errors))(
+              schema.safeParse(x)
+            ),
+          []
+        );
+        if (schemas.length - errors.length !== 1) {
+          ctx.addIssue({
+            path: ctx.path,
+            code: 'invalid_union',
+            unionErrors: errors,
+            message: 'Invalid input: Should pass single schema',
+          });
+        }
+      }),
+      z.null(),
+    ])
+    .optional(),
+  limit: z.union([z.number().int(), z.null()]).optional(),
+  cursor: z.union([z.string(), z.null()]).optional(),
+});
+
+export const KbSearchResponse = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      uri: z.string(),
+      name: z.string(),
+      file_type: z.string(),
+      rank: z.number(),
+      snippet: z.string(),
+      tags: z.array(
+        z.object({
+          option_id: z.string().uuid(),
+          name: z.string(),
+          color: z.union([z.string(), z.null()]).optional(),
+        })
+      ),
+      group_id: z.union([z.string(), z.null()]).optional(),
+      updated_at: z.string(),
+    })
+  ),
+  total_count: z.number().int(),
+  next_cursor: z.union([z.string(), z.null()]).optional(),
+});
+
+export const KbSmartgroupRun = z.object({
+  id: z.string().uuid(),
+  limit: z.union([z.number().int(), z.null()]).optional(),
+  cursor: z.union([z.string(), z.null()]).optional(),
+});
+
+export const KbSmartgroupRunResponse = z.object({
+  smart_group: z.object({ id: z.string().uuid(), name: z.string() }),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      uri: z.string(),
+      name: z.string(),
+      file_type: z.string(),
+      rank: z.number(),
+      snippet: z.string(),
+      tags: z.array(
+        z.object({
+          option_id: z.string().uuid(),
+          name: z.string(),
+          color: z.union([z.string(), z.null()]).optional(),
+        })
+      ),
+      group_id: z.union([z.string(), z.null()]).optional(),
+      updated_at: z.string(),
+    })
+  ),
+  total_count: z.number().int(),
+  next_cursor: z.union([z.string(), z.null()]).optional(),
+});
+
+export const KbTagTool = z.object({
+  id: z.string(),
+  add: z.array(z.string()).optional(),
+  remove: z.array(z.string()).optional(),
+  scope: z
+    .union([
+      z.any().superRefine((x, ctx) => {
+        const schemas = [z.literal('user'), z.literal('team')];
+        const errors = schemas.reduce<z.ZodError[]>(
+          (errors, schema) =>
+            ((result) => (result.error ? [...errors, result.error] : errors))(
+              schema.safeParse(x)
+            ),
+          []
+        );
+        if (schemas.length - errors.length !== 1) {
+          ctx.addIssue({
+            path: ctx.path,
+            code: 'invalid_union',
+            unionErrors: errors,
+            message: 'Invalid input: Should pass single schema',
+          });
+        }
+      }),
+      z.null(),
+    ])
+    .optional(),
+});
+
+export const KbTagResponse = z.object({
+  id: z.string(),
+  uri: z.string(),
+  tags: z.array(
+    z.object({
+      option_id: z.string().uuid(),
+      name: z.string(),
+      color: z.union([z.string(), z.null()]).optional(),
+    })
+  ),
+});
+
+export const SkillsListTool = z.object({
+  scope_kind: z
+    .union([
+      z.any().superRefine((x, ctx) => {
+        const schemas = [
+          z.literal('system'),
+          z.literal('personal'),
+          z.literal('team'),
+          z.literal('extension'),
+        ];
+        const errors = schemas.reduce<z.ZodError[]>(
+          (errors, schema) =>
+            ((result) => (result.error ? [...errors, result.error] : errors))(
+              schema.safeParse(x)
+            ),
+          []
+        );
+        if (schemas.length - errors.length !== 1) {
+          ctx.addIssue({
+            path: ctx.path,
+            code: 'invalid_union',
+            unionErrors: errors,
+            message: 'Invalid input: Should pass single schema',
+          });
+        }
+      }),
+      z.null(),
+    ])
+    .optional(),
+  enabled_only: z.union([z.boolean(), z.null()]).optional(),
+  query: z.union([z.string(), z.null()]).optional(),
+  tag: z.union([z.string(), z.null()]).optional(),
+});
+
+export const SkillsListToolResponse = z.object({
+  items: z.array(
+    z.object({
+      id: z.string().uuid(),
+      slug: z.string(),
+      scope_kind: z.any().superRefine((x, ctx) => {
+        const schemas = [
+          z.literal('system'),
+          z.literal('personal'),
+          z.literal('team'),
+          z.literal('extension'),
+        ];
+        const errors = schemas.reduce<z.ZodError[]>(
+          (errors, schema) =>
+            ((result) => (result.error ? [...errors, result.error] : errors))(
+              schema.safeParse(x)
+            ),
+          []
+        );
+        if (schemas.length - errors.length !== 1) {
+          ctx.addIssue({
+            path: ctx.path,
+            code: 'invalid_union',
+            unionErrors: errors,
+            message: 'Invalid input: Should pass single schema',
+          });
+        }
+      }),
+      title: z.string(),
+      description: z.string(),
+      tags: z.array(z.string()),
+      latest_revision_id: z.string().uuid(),
+      latest_revision_number: z.number().int(),
+      latest_content_sha256: z.string(),
+      enabled: z.boolean(),
+      active_bindings_count: z.number().int(),
+      updated_at: z.string(),
+    })
+  ),
+});
+
+export const SkillsLoadTool = z.object({
+  session_id: z.union([z.string(), z.null()]).optional(),
+  skill_id: z.union([z.string().uuid(), z.null()]).optional(),
+  slug: z.union([z.string(), z.null()]).optional(),
+  revision_id: z.union([z.string().uuid(), z.null()]).optional(),
+});
+
+export const SkillsSessionToolResponse = z.object({
+  session_id: z.string(),
+  effective_skills: z.array(
+    z.object({
+      skill_id: z.string().uuid(),
+      slug: z.string(),
+      title: z.string(),
+      revision_id: z.string().uuid(),
+      revision_number: z.number().int(),
+      content_sha256: z.string(),
+      markdown_body: z.string(),
+      runtime_enabled: z.boolean(),
+    })
+  ),
+  journal_events_count: z.number().int().gte(0),
+});
+
+export const SkillsReadTool = z.object({ id_or_slug: z.string() });
+
+export const SkillsReadToolResponse = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  scope_kind: z.any().superRefine((x, ctx) => {
+    const schemas = [
+      z.literal('system'),
+      z.literal('personal'),
+      z.literal('team'),
+      z.literal('extension'),
+    ];
+    const errors = schemas.reduce<z.ZodError[]>(
+      (errors, schema) =>
+        ((result) => (result.error ? [...errors, result.error] : errors))(
+          schema.safeParse(x)
+        ),
+      []
+    );
+    if (schemas.length - errors.length !== 1) {
+      ctx.addIssue({
+        path: ctx.path,
+        code: 'invalid_union',
+        unionErrors: errors,
+        message: 'Invalid input: Should pass single schema',
+      });
+    }
+  }),
+  title: z.string(),
+  description: z.string(),
+  tags: z.array(z.string()),
+  latest_revision_id: z.string().uuid(),
+  latest_revision_number: z.number().int(),
+  content_sha256: z.string(),
+  markdown_body: z.string(),
+  enabled: z.boolean(),
+});
+
+export const SkillsUnloadTool = z.object({
+  session_id: z.union([z.string(), z.null()]).optional(),
+  skill_id: z.union([z.string().uuid(), z.null()]).optional(),
+  slug: z.union([z.string(), z.null()]).optional(),
 });
 
 export const DescribeCodeTools = z

@@ -3076,6 +3076,98 @@ export const patchBotResponse = zod
   .describe('Bot row.\n\nClients deserialize this, so both derives are used.');
 
 /**
+ * @summary The sites a personal bot is signed in to, and until when.
+ */
+export const listBotBrowserLoginsParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+});
+
+export const listBotBrowserLoginsResponseItem = zod
+  .object({
+    expiresAt: zod.iso.datetime({}).describe('When the bot stops using it.'),
+    savedAt: zod.iso.datetime({}).describe('When the owner last signed in.'),
+    site: zod
+      .string()
+      .describe(
+        'A website: a domain name in lowercase ASCII, standing for itself and\neverything under it. Never an address, a port or a single label.'
+      ),
+  })
+  .describe('A site a bot is signed in to, without the login itself.');
+export const listBotBrowserLoginsResponse = zod.array(
+  listBotBrowserLoginsResponseItem
+);
+
+/**
+ * @summary Forget a personal bot's login for a site. A browser the bot has open stops
+before its next step. The site itself is not told, so signing out of every
+device there also ends what it remembers.
+ */
+export const revokeBotBrowserLoginParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  site: zod.string().describe('The site'),
+});
+
+/**
+ * @summary Say that the owner has the screen of a bot's browser open. The app repeats
+it while they do; a minute after the last time they no longer count as
+watching.
+ */
+export const recordBotBrowserPresenceParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  browser_session_id: zod.string().describe('The browser on the screen'),
+});
+
+/**
+ * @summary The sites a personal bot's browser may visit.
+ */
+export const listBotBrowserSitesParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+});
+
+export const listBotBrowserSitesResponseItem = zod
+  .object({
+    addedAt: zod.iso.datetime({}).describe('When the owner added it.'),
+    site: zod
+      .string()
+      .describe(
+        'A website: a domain name in lowercase ASCII, standing for itself and\neverything under it. Never an address, a port or a single label.'
+      ),
+  })
+  .describe('A site a bot may visit.');
+export const listBotBrowserSitesResponse = zod.array(
+  listBotBrowserSitesResponseItem
+);
+
+/**
+ * @summary Let a personal bot's browser visit a site and everything under it, from the
+next browser it opens. Safe to repeat.
+ */
+export const addBotBrowserSiteParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  site: zod.string().describe("The site's domain name, in its ASCII form"),
+});
+
+export const addBotBrowserSiteResponse = zod
+  .object({
+    addedAt: zod.iso.datetime({}).describe('When the owner added it.'),
+    site: zod
+      .string()
+      .describe(
+        'A website: a domain name in lowercase ASCII, standing for itself and\neverything under it. Never an address, a port or a single label.'
+      ),
+  })
+  .describe('A site a bot may visit.');
+
+/**
+ * @summary Take a site off a personal bot's list and forget its login there. A browser
+the bot has open stops before its next step.
+ */
+export const removeBotBrowserSiteParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  site: zod.string().describe('The site'),
+});
+
+/**
  * @summary Handler for `GET /bots/{bot_id}/channels`.
  */
 export const listBotChannelsParams = zod.object({
@@ -8834,7 +8926,17 @@ export const listChannelBotsResponseItem = zod
       .optional(),
     updated_at: zod.iso.datetime({}).describe('Update timestamp.'),
   })
-  .describe('Bot row.\n\nClients deserialize this, so both derives are used.');
+  .describe('Bot row.\n\nClients deserialize this, so both derives are used.')
+  .and(
+    zod.object({
+      personal: zod
+        .boolean()
+        .describe(
+          "Whether it is its owner's personal bot, which nobody else can summon."
+        ),
+    })
+  )
+  .describe("A bot in a channel's list.");
 export const listChannelBotsResponse = zod.array(listChannelBotsResponseItem);
 
 /**

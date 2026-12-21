@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_action_requests SET status = 'cancelled'\n            WHERE bot_id = $1 AND status IN ('pending', 'approved')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "273a2182496aa0815a04d68f13af9b252339c2d83c2eb6227c6818a3fa66a2f1"
+}

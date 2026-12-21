@@ -21,5 +21,6 @@ export const ActionType = {
   manage_people: 'manage_people',
   start_work: 'start_work',
   use_connected_app: 'use_connected_app',
+  act_on_website: 'act_on_website',
   change_settings: 'change_settings',
 } as const;

@@ -804,6 +804,134 @@
         }
       }
     },
+    "/scheduled-actions/initiative/bots/{bot_id}": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "summary": "Whether one of the user's bots looks through their services each working\nmorning and proposes things in its chat.",
+        "operationId": "get_bot_initiative",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "ID of one of the user's personal bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Initiative"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bot",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["scheduled actions"],
+        "summary": "Let one of the user's bots look for things to propose, or stop it.",
+        "operationId": "set_bot_initiative",
+        "parameters": [
+          {
+            "name": "bot_id",
+            "in": "path",
+            "description": "ID of one of the user's personal bots",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitiative"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Initiative"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A program asked to turn it on; only the owner may",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bot",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/spawn": {
       "post": {
         "tags": ["scheduled actions"],
@@ -1904,6 +2032,16 @@
               }
             }
           },
+          "403": {
+            "description": "A program asked to switch a personal bot's routine on: nothing changed, and the change waits for the bot's owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotChangeProposed"
+                }
+              }
+            }
+          },
           "404": {
             "description": "",
             "content": {
@@ -2166,11 +2304,11 @@
             }
           },
           "403": {
-            "description": "Only the owner may change them, in their own session",
+            "description": "A program asked for another priority: nothing changed, and the change waits for the bot's owner",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/BotChangeProposed"
                 }
               }
             }
@@ -4521,6 +4659,31 @@
         ],
         "description": "A routine may run on one trigger or any of several schedules and Macro events."
       },
+      "AgentChannelScope": {
+        "type": "string",
+        "description": "Whether an agent is available everywhere or only in selected channels.",
+        "enum": ["all", "selected"]
+      },
+      "AgentChannelSelection": {
+        "type": "object",
+        "description": "Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.",
+        "required": ["channel_scope"],
+        "properties": {
+          "channel_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Selected channels. Must be non-empty only for `selected` scope."
+          },
+          "channel_scope": {
+            "$ref": "#/components/schemas/AgentChannelScope",
+            "description": "Whether the agent is global or channel-specific."
+          }
+        },
+        "additionalProperties": false
+      },
       "AgentMcpServer": {
         "type": "object",
         "description": "One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.",
@@ -4535,6 +4698,40 @@
             "description": "Display name, e.g. `Linear`."
           }
         }
+      },
+      "AgentMcpServers": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Whatever apps the person running the session has connected.",
+            "required": ["scope"],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": ["owner_connections"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Exactly these apps, connected or not.",
+            "required": ["servers", "scope"],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": ["selected"]
+              },
+              "servers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentMcpServer"
+                },
+                "description": "The apps, in the order the agent's author picked them."
+              }
+            }
+          }
+        ],
+        "description": "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
       },
       "AgentStep": {
         "type": "object",
@@ -4736,6 +4933,80 @@
         },
         "additionalProperties": false
       },
+      "BotChangeProposed": {
+        "type": "object",
+        "description": "How a route answers a program that asked for a change only the bot's owner\ncan make. Nothing changed; the change waits as a proposal.",
+        "required": ["message", "proposal"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "What happened and what to do next."
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/BotProposal",
+            "description": "The proposal the owner can apply or reject."
+          }
+        }
+      },
+      "BotEdit": {
+        "type": "object",
+        "description": "The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.",
+        "properties": {
+          "auto_accept_permissions": {
+            "type": ["boolean", "null"],
+            "description": "Whether its sessions approve permission requests without asking."
+          },
+          "avatar_url": {
+            "type": ["string", "null"],
+            "description": "Avatar URL. Empty for none."
+          },
+          "channels": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentChannelSelection",
+                "description": "Where the bot can be mentioned."
+              }
+            ]
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "Description. Empty for none."
+          },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Mention handle."
+          },
+          "instructions": {
+            "type": ["string", "null"],
+            "description": "Instructions, whole."
+          },
+          "is_coding": {
+            "type": ["boolean", "null"],
+            "description": "Whether it works in a repository."
+          },
+          "mcp": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentMcpServers",
+                "description": "Which connected apps its sessions get."
+              }
+            ]
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "Display name."
+          }
+        }
+      },
+      "BotId": {
+        "type": "string"
+      },
       "BotLimit": {
         "type": "object",
         "description": "A user's daily limit for their bots, and what is spent of it. Amounts are\nmicro-dollars.",
@@ -4819,6 +5090,73 @@
           }
         }
       },
+      "BotProposal": {
+        "type": "object",
+        "description": "A change waiting for, or answered by, the owner of the bot.",
+        "required": ["id", "change", "status", "created_at", "expires_at"],
+        "properties": {
+          "bot_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotId",
+                "description": "The bot to change. Null for a new bot until it is created."
+              }
+            ]
+          },
+          "change": {
+            "$ref": "#/components/schemas/ProposedChange",
+            "description": "The change."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was proposed."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it can no longer be applied."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Proposal id."
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotEdit",
+                "description": "The values an edit replaces."
+              }
+            ]
+          },
+          "proposed_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotId",
+                "description": "The agent whose program asked, when that is known."
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus",
+            "description": "What became of it."
+          },
+          "subject": {
+            "type": ["string", "null"],
+            "description": "The name of the skill, routine or channel the change is about."
+          }
+        }
+      },
       "BotRoutine": {
         "type": "object",
         "description": "How a routine belongs to its owner's personal bot.",
@@ -4845,6 +5183,11 @@
             "description": "Successful runs send no notification; failures always do."
           }
         }
+      },
+      "BotRoutinePriority": {
+        "type": "string",
+        "description": "Which of a bot's routines stop first as its owner's daily limit runs out.",
+        "enum": ["normal", "important"]
       },
       "CatalogEntry": {
         "type": "object",
@@ -6295,6 +6638,27 @@
           }
         }
       },
+      "Initiative": {
+        "type": "object",
+        "description": "Whether a bot brings proposals, and what it did.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Its owner has it on."
+          },
+          "lastDay": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "The owner's day it last looked on."
+          },
+          "lastProposedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When it last posted proposals."
+          }
+        }
+      },
       "ItemKind": {
         "type": "string",
         "description": "A kind of item a request can name.",
@@ -6432,6 +6796,56 @@
         "type": "string",
         "description": "What a text knob's value names: one of its owner's items, which a client\nmatches by name or lets them pick.",
         "enum": ["tag", "channel", "label"]
+      },
+      "NewPersonalBot": {
+        "type": "object",
+        "description": "A personal bot to create.",
+        "required": [
+          "name",
+          "handle",
+          "instructions",
+          "channels",
+          "mcp",
+          "is_coding"
+        ],
+        "properties": {
+          "auto_accept_permissions": {
+            "type": ["boolean", "null"],
+            "description": "Whether its sessions approve permission requests without asking."
+          },
+          "avatar_url": {
+            "type": ["string", "null"],
+            "description": "Avatar URL."
+          },
+          "channels": {
+            "$ref": "#/components/schemas/AgentChannelSelection",
+            "description": "Where the bot can be mentioned."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "Description."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Mention handle."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Instructions."
+          },
+          "is_coding": {
+            "type": "boolean",
+            "description": "Whether it works in a repository."
+          },
+          "mcp": {
+            "$ref": "#/components/schemas/AgentMcpServers",
+            "description": "Which connected apps its sessions get."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          }
+        }
       },
       "NewSuggestion": {
         "type": "object",
@@ -6616,6 +7030,122 @@
           }
         },
         "additionalProperties": false
+      },
+      "ProposalStatus": {
+        "type": "string",
+        "description": "What became of a proposal.",
+        "enum": ["pending", "applied", "rejected", "stale", "expired"]
+      },
+      "ProposedChange": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotEdit",
+                "description": "Change the bot's profile, instructions or settings."
+              },
+              {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["edit_bot"]
+                  }
+                }
+              }
+            ],
+            "description": "Change the bot's profile, instructions or settings."
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewPersonalBot",
+                "description": "Create another personal bot."
+              },
+              {
+                "type": "object",
+                "required": ["kind"],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["create_bot"]
+                  }
+                }
+              }
+            ],
+            "description": "Create another personal bot."
+          },
+          {
+            "type": "object",
+            "description": "Add the bot to a channel.",
+            "required": ["channel_id", "kind"],
+            "properties": {
+              "channel_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The channel."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["join_channel"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turn a skill on for the bot.",
+            "required": ["skill_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_skill"]
+              },
+              "skill_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The skill."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turn one of the bot's routines on.",
+            "required": ["routine_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enable_routine"]
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Change which of the bot's routines stop first as the daily limit runs out.",
+            "required": ["routine_id", "priority", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["set_routine_priority"]
+              },
+              "priority": {
+                "$ref": "#/components/schemas/BotRoutinePriority",
+                "description": "Its new priority."
+              },
+              "routine_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The routine."
+              }
+            }
+          }
+        ],
+        "description": "A change to a personal bot waiting for its owner."
       },
       "RegenerationCooldown": {
         "type": "object",
@@ -8233,6 +8763,18 @@
       "SdkFingerprint": {
         "type": "string",
         "description": "Identifies the SDK API code was type-checked against: its version and a\nhash of its declarations, e.g. `0.2.2+18cc1c19c35c`."
+      },
+      "SetInitiative": {
+        "type": "object",
+        "description": "Turns a bot's initiative on or off.",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the bot looks for things to propose."
+          }
+        },
+        "additionalProperties": false
       },
       "SetScheduledActionEnabled": {
         "type": "object",

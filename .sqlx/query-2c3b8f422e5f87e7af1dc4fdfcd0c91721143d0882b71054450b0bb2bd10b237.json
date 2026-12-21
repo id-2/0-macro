@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT bot_id, user_id, operation_id, template_id, template_version, locale, timezone,\n                  instructions_digest, skills_digest, automation_digests\n           FROM bot_template_origin\n           WHERE user_id = $1\n           ORDER BY created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "operation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "template_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "template_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "locale",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "timezone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "instructions_digest",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "skills_digest",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "automation_digests",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2c3b8f422e5f87e7af1dc4fdfcd0c91721143d0882b71054450b0bb2bd10b237"
+}

@@ -6,7 +6,7 @@
  */
 
 /**
- * The UserQuota represents the user's current quota
+ * The UserQuota represents the user's current quota and storage byte contract.
  */
 export interface UserQuota {
   /** The user's total number of AI chat messages the user has sent. */

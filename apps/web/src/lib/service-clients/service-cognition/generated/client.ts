@@ -10,9 +10,11 @@ import type {
   AddServerRequest,
   BatchDecisionRequest,
   BatchDecisionResponse,
+  BotChangeProposed,
   BotMemoryEntry,
   BotSkillEntry,
   BotSkillsResponse,
+  BotSpendReport,
   BrowseConnectorCatalogParams,
   CallToolRequest,
   CallToolResponse,
@@ -45,6 +47,7 @@ import type {
   GenericErrorResponse,
   GetBatchPreviewRequest,
   GetBatchPreviewResponse,
+  GetBotSpendParams,
   GetChatPermissionsResponse,
   GetChatResponse,
   GetChatsForAttachmentResponse,
@@ -358,6 +361,83 @@ export const getChatsForAttachmentHandler = async (
 };
 
 /**
+ * @summary What one of the caller's bots spent by day and by automation.
+ */
+export type getBotSpendResponse200 = {
+  data: BotSpendReport;
+  status: 200;
+};
+
+export type getBotSpendResponse400 = {
+  data: ErrorBody;
+  status: 400;
+};
+
+export type getBotSpendResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getBotSpendResponse500 = {
+  data: ErrorBody;
+  status: 500;
+};
+
+export type getBotSpendResponseSuccess = getBotSpendResponse200 & {
+  headers: Headers;
+};
+export type getBotSpendResponseError = (
+  | getBotSpendResponse400
+  | getBotSpendResponse401
+  | getBotSpendResponse500
+) & {
+  headers: Headers;
+};
+
+export type getBotSpendResponse =
+  | getBotSpendResponseSuccess
+  | getBotSpendResponseError;
+
+export const getGetBotSpendUrl = (
+  botId: string,
+  params?: GetBotSpendParams
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/bot-spend/${botId}?${stringifiedParams}`
+    : `/bot-spend/${botId}`;
+};
+
+export const getBotSpend = async (
+  botId: string,
+  params?: GetBotSpendParams,
+  options?: RequestInit
+): Promise<getBotSpendResponse> => {
+  const res = await fetch(getGetBotSpendUrl(botId, params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBotSpendResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getBotSpendResponse;
+};
+
+/**
  * @summary List the skills turned on or off for one of the caller's bots.
  */
 export type listBotSkillsResponse200 = {
@@ -433,7 +513,7 @@ export type setBotSkillResponse401 = {
 };
 
 export type setBotSkillResponse403 = {
-  data: SkillErrorBody;
+  data: BotChangeProposed;
   status: 403;
 };
 

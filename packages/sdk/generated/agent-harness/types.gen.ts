@@ -529,6 +529,7 @@ export type AgentPromptAction = {
      * What to tell the agent.
      */
     prompt: string;
+    turnOptions?: null | PromptTurnOptions;
 };
 
 /**
@@ -3077,6 +3078,21 @@ export type PromptAttachment = {
      * Where the agent can fetch the file.
      */
     uri: string;
+};
+
+/**
+ * Supported one-turn reasoning override, independent of session configuration.
+ */
+export type PromptReasoningEffort = 'high';
+
+/**
+ * The allowlist of caller-controlled options for one prompt.
+ */
+export type PromptTurnOptions = {
+    /**
+     * Reasoning effort for this prompt only.
+     */
+    reasoningEffort: PromptReasoningEffort;
 };
 
 /**

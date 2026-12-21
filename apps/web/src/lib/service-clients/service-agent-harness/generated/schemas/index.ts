@@ -302,6 +302,7 @@ export * from './executionRecordTurnId';
 export * from './executionStatus';
 export * from './externalAction';
 export * from './externalActionActionType';
+export * from './externalActionContent';
 export * from './externalActionGrantId';
 export * from './externalActionRequestId';
 export * from './externalSessionResponse';

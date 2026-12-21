@@ -12,6 +12,7 @@ import type {
   AiAdmissionErrorBody,
   AttachDraft,
   BotCapsChange,
+  BotChangeProposed,
   BotLimit,
   CatalogEntry,
   CheckRoutineRequest,
@@ -29,6 +30,7 @@ import type {
   GetScheduledActionDryRun200,
   GetScheduledActionRunCosts200,
   GetScheduledActionUsageParams,
+  Initiative,
   InProgressExecution,
   ListRoutineSuggestionsParams,
   ListScheduledActionsParams,
@@ -57,6 +59,7 @@ import type {
   RunUsage,
   RunUsageRequest,
   ScheduledActionResponse,
+  SetInitiative,
   SetScheduledActionEnabled,
   ShareRoutineTemplate,
   SpawnSubRoutine,
@@ -891,6 +894,132 @@ export const draftRoutine = async (
     status: res.status,
     headers: res.headers,
   } as draftRoutineResponse;
+};
+
+/**
+ * @summary Whether one of the user's bots looks through their services each working
+morning and proposes things in its chat.
+ */
+export type getBotInitiativeResponse200 = {
+  data: Initiative;
+  status: 200;
+};
+
+export type getBotInitiativeResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getBotInitiativeResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type getBotInitiativeResponseSuccess = getBotInitiativeResponse200 & {
+  headers: Headers;
+};
+export type getBotInitiativeResponseError = (
+  | getBotInitiativeResponse401
+  | getBotInitiativeResponse404
+) & {
+  headers: Headers;
+};
+
+export type getBotInitiativeResponse =
+  | getBotInitiativeResponseSuccess
+  | getBotInitiativeResponseError;
+
+export const getGetBotInitiativeUrl = (botId: string) => {
+  return `/scheduled-actions/initiative/bots/${botId}`;
+};
+
+export const getBotInitiative = async (
+  botId: string,
+  options?: RequestInit
+): Promise<getBotInitiativeResponse> => {
+  const res = await fetch(getGetBotInitiativeUrl(botId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBotInitiativeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getBotInitiativeResponse;
+};
+
+/**
+ * @summary Let one of the user's bots look for things to propose, or stop it.
+ */
+export type setBotInitiativeResponse200 = {
+  data: Initiative;
+  status: 200;
+};
+
+export type setBotInitiativeResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type setBotInitiativeResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type setBotInitiativeResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type setBotInitiativeResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type setBotInitiativeResponseSuccess = setBotInitiativeResponse200 & {
+  headers: Headers;
+};
+export type setBotInitiativeResponseError = (
+  | setBotInitiativeResponse400
+  | setBotInitiativeResponse401
+  | setBotInitiativeResponse403
+  | setBotInitiativeResponse404
+) & {
+  headers: Headers;
+};
+
+export type setBotInitiativeResponse =
+  | setBotInitiativeResponseSuccess
+  | setBotInitiativeResponseError;
+
+export const getSetBotInitiativeUrl = (botId: string) => {
+  return `/scheduled-actions/initiative/bots/${botId}`;
+};
+
+export const setBotInitiative = async (
+  botId: string,
+  setInitiative: SetInitiative,
+  options?: RequestInit
+): Promise<setBotInitiativeResponse> => {
+  const res = await fetch(getSetBotInitiativeUrl(botId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setInitiative),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setBotInitiativeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as setBotInitiativeResponse;
 };
 
 /**
@@ -1972,6 +2101,11 @@ export type setScheduledActionEnabledResponse402 = {
   status: 402;
 };
 
+export type setScheduledActionEnabledResponse403 = {
+  data: BotChangeProposed;
+  status: 403;
+};
+
 export type setScheduledActionEnabledResponse404 = {
   data: string;
   status: 404;
@@ -1995,6 +2129,7 @@ export type setScheduledActionEnabledResponseError = (
   | setScheduledActionEnabledResponse400
   | setScheduledActionEnabledResponse401
   | setScheduledActionEnabledResponse402
+  | setScheduledActionEnabledResponse403
   | setScheduledActionEnabledResponse404
   | setScheduledActionEnabledResponse409
   | setScheduledActionEnabledResponse500
@@ -2206,7 +2341,7 @@ export type setScheduledActionPreferencesResponse401 = {
 };
 
 export type setScheduledActionPreferencesResponse403 = {
-  data: string;
+  data: BotChangeProposed;
   status: 403;
 };
 

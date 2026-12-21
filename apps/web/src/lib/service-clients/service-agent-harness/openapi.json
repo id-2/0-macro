@@ -5537,6 +5537,7 @@
           "manage_people",
           "start_work",
           "use_connected_app",
+          "act_on_website",
           "change_settings"
         ]
       },
@@ -8459,6 +8460,10 @@
             "type": "string",
             "format": "uuid",
             "description": "The bot."
+          },
+          "content": {
+            "type": "object",
+            "description": "Exactly what a draft would have done; absent for an action that\nhappened, and for a draft too large to keep."
           },
           "createdAt": {
             "type": "string",

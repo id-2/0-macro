@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                bot.id,\n                bot.owner_user_id AS \"owner!: RoxUserIdStr<'static>\",\n                bot.deleted_at IS NOT NULL AS \"deleted!\",\n                (session.turn_prompter_kind = 'user'\n                    AND session.turn_prompter IS NOT DISTINCT FROM bot.owner_user_id)\n                    AS \"asked_by_owner!\"\n            FROM agent_session AS session\n            JOIN bots AS bot ON bot.id = session.bot_id\n            WHERE session.id = $1\n              AND bot.personal\n              AND bot.owner_user_id IS NOT NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner!: RoxUserIdStr<'static>",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "deleted!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "asked_by_owner!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "220c9f8191fbda7492022b6c7e937ea2d7991754b6a6f85c6e7d16bee5d34c19"
+}

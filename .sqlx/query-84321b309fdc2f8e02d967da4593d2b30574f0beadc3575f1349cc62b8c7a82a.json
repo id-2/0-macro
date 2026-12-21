@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_event_run AS queued\n            SET state = 'finished', finished_at = now(), outcome = $4,\n                claim_token = run.claim_token, started_at = run.started_at, deadline = run.deadline,\n                event_context = queued.event_context #- '{github,payload}'\n            FROM scheduled_action_event_run AS run\n            WHERE run.action_id = $1 AND run.claim_token = $2 AND run.state = 'started'\n              AND queued.action_id = $1 AND queued.event_id = ANY($3) AND queued.state = 'pending'\n            RETURNING queued.event_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "event_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "84321b309fdc2f8e02d967da4593d2b30574f0beadc3575f1349cc62b8c7a82a"
+}

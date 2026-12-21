@@ -6,7 +6,11 @@
  */
 import type { TeamAutoJoinDomain } from './teamAutoJoinDomain';
 import type { TeamDefaultLinkShare } from './teamDefaultLinkShare';
+import type { TeamHandle } from './teamHandle';
+import type { TeamInviteUrl } from './teamInviteUrl';
 import type { TeamLanguage } from './teamLanguage';
+import type { TeamStorageContributionCapBytes } from './teamStorageContributionCapBytes';
+import type { TeamVisibility } from './teamVisibility';
 
 /**
  * The Team struct
@@ -26,8 +30,14 @@ field does not indicate whether any mailbox contributes emails. */
 billed out-of-band; membership changes skip all Stripe subscription
 bookkeeping (no seat counts, no subscription backfill, no paying check). */
   enterprise: boolean;
+  /** Public `@handle` bound to this team in the unified `handles` registry,
+separate from the internal `slug`. */
+  handle?: TeamHandle;
   /** The team identifier. */
   id: string;
+  /** Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+returned on creation when a handle is bound. */
+  invite_url?: TeamInviteUrl;
   language?: TeamLanguage;
   /** The team display name. */
   name: string;
@@ -37,4 +47,8 @@ bookkeeping (no seat counts, no subscription backfill, no paying check). */
   prevent_completing_blocked_tasks: boolean;
   /** The team slug. */
   slug: string;
+  /** Explicit creator storage contribution cap in bytes, when recorded. */
+  storage_contribution_cap_bytes?: TeamStorageContributionCapBytes;
+  /** Public profile visibility (`"private"` or `"public"`). */
+  visibility?: TeamVisibility;
 }

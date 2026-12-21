@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO scheduled_action_run\n                (run_id, action_id, run_key, status, started_at, finished_at)\n            VALUES ($1, $2, $3, 'skipped', $4, $5)\n            ON CONFLICT ON CONSTRAINT scheduled_action_run_key_unique DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dd550a50d6f6a3aaafe8652439fe3bef10c01e7230e6cadb42727ff1b6198ba9"
+}

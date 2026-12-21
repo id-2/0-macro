@@ -38,14 +38,14 @@ to the requester's primary inbox. */
   idempotencyKey?: CreateCalendarEventRequestIdempotencyKey;
   /** Optional location label. */
   location?: CreateCalendarEventRequestLocation;
-  /** Mint a Macro call and write its join link into the description and
-location before creating the event, so the invitation carries it.
-Cannot be combined with `conference`. */
-  roxCall?: boolean;
   outOfOffice?: CreateCalendarEventRequestOutOfOffice;
   /** Raw RFC 5545 recurrence properties (`RRULE`, `RDATE`, `EXDATE`). */
   recurrenceLines?: string[];
   reminders?: CreateCalendarEventRequestReminders;
+  /** Mint a Macro call and write its join link into the description and
+location before creating the event, so the invitation carries it.
+Cannot be combined with `conference`. */
+  roxCall?: boolean;
   /** Timed or all-day shape. */
   time: EventTime;
   /** Display title. */

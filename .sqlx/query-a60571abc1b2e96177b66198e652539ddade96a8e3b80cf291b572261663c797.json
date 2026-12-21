@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT 1 AS locked\n            FROM pg_advisory_xact_lock(\n                hashtextextended('bot_daily_limit:' || (\n                    SELECT owner FROM scheduled_action WHERE id = $1\n                ), 0)\n            )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "locked",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a60571abc1b2e96177b66198e652539ddade96a8e3b80cf291b572261663c797"
+}
