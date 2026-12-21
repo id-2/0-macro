@@ -10,6 +10,7 @@
 
 import type { InputAttachmentData } from '@channel/Input/types';
 import type { PromptTurnOptions } from '@service-agent-harness/generated/schemas';
+import type { RequestTemplateId } from './core/templates';
 
 export const REQUEST_OUTPUT_FORMATS = [
   'text',
@@ -29,12 +30,15 @@ export interface RequestOptions {
   format: RequestOutputFormat;
   /** Keep these options for this chat's next messages instead of one send. */
   keep: boolean;
+  /** The built-in template last picked; it is never sent. */
+  template: RequestTemplateId | null;
 }
 
 export const EMPTY_REQUEST_OPTIONS: RequestOptions = {
   instructions: '',
   format: 'text',
   keep: false,
+  template: null,
 };
 
 export interface CompiledRequest {
@@ -43,7 +47,7 @@ export interface CompiledRequest {
   turnOptions?: PromptTurnOptions;
 }
 
-/** Options that change what is sent. `keep` alone changes nothing. */
+/** Options that change what is sent. `keep` or `template` alone change nothing. */
 export function hasRequestOptions(options: RequestOptions): boolean {
   return options.instructions.trim().length > 0 || options.format !== 'text';
 }

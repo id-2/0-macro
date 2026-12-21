@@ -22,6 +22,7 @@ import {
   type Signal,
   untrack,
 } from 'solid-js';
+import { isRequestTemplateId } from './core/templates';
 import {
   EMPTY_REQUEST_OPTIONS,
   hasRequestOptions,
@@ -45,7 +46,7 @@ export function sessionRequestOptionsKey(sessionId: string | undefined) {
 }
 
 function isEmpty(options: RequestOptions) {
-  return !hasRequestOptions(options) && !options.keep;
+  return !hasRequestOptions(options) && !options.keep && !options.template;
 }
 
 function readOptions(key: string): RequestOptions {
@@ -63,6 +64,7 @@ function readOptions(key: string): RequestOptions {
         ? (parsed.format as RequestOptions['format'])
         : 'text',
       keep: parsed.keep === true,
+      template: isRequestTemplateId(parsed.template) ? parsed.template : null,
     };
   } catch {
     return EMPTY_REQUEST_OPTIONS;

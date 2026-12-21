@@ -112,6 +112,7 @@ describe('createRequestOptionsDraft', () => {
       instructions: '',
       format: 'table',
       keep: true,
+      template: null,
     });
     draft.clear();
     expect(localStorage.getItem(requestOptionsKey('chat-a'))).toBeNull();
@@ -161,10 +162,26 @@ describe('createRequestOptionsDraft', () => {
     dispose();
   });
 
+  it('keeps a picked template across a reload after its text is cleared', () => {
+    const first = draftFor(requestOptionsKey('chat'));
+    first.draft.update({ template: 'extract-data' });
+    first.dispose();
+    const second = draftFor(requestOptionsKey('chat'));
+    expect(second.draft.options().template).toBe('extract-data');
+    second.draft.clear();
+    expect(localStorage.getItem(requestOptionsKey('chat'))).toBeNull();
+    second.dispose();
+  });
+
   it('ignores stored values it does not recognize', () => {
     localStorage.setItem(
       requestOptionsKey('chat'),
-      JSON.stringify({ instructions: 3, format: 'xml', keep: 'yes' })
+      JSON.stringify({
+        instructions: 3,
+        format: 'xml',
+        keep: 'yes',
+        template: 'write-poem',
+      })
     );
     const { draft, dispose } = draftFor(requestOptionsKey('chat'));
     expect(draft.options()).toEqual(EMPTY_REQUEST_OPTIONS);
