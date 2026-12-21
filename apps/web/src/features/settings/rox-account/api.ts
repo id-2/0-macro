@@ -1,3 +1,4 @@
+import { registerPasskey } from '@app/features/auth/queries/auth-requests';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { platformFetch } from '@core/util/platformFetch';
 import type {
@@ -11,7 +12,6 @@ import type {
   InferenceKeyStatus,
   InferenceUsageState,
   OverviewSnapshot,
-  PasskeyItem,
   ProfilePrivacySnapshot,
   RoxMailSnapshot,
   SecurityDevicesSnapshot,
@@ -51,7 +51,11 @@ export type RoxAccountClient = {
   fetchSecurityDevices: (
     ctx: ScopeRequestContext
   ) => Promise<SecurityDevicesSnapshot>;
-  addPasskey: (ctx: ScopeRequestContext, name: string) => Promise<PasskeyItem>;
+  addPasskey: (
+    ctx: ScopeRequestContext,
+    name: string,
+    signInEmail: string
+  ) => Promise<SecurityDevicesSnapshot>;
   renamePasskey: (
     ctx: ScopeRequestContext,
     passkeyId: string,
@@ -737,13 +741,19 @@ export function createHttpRoxAccountClient(): RoxAccountClient {
         method: 'GET',
         signal: ctx.signal,
       }),
-    addPasskey: (ctx, name) =>
-      fetchJson<PasskeyItem>(authUrl('/account/passkeys'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
+    addPasskey: async (ctx, name, signInEmail) => {
+      const result = await registerPasskey({
+        email: signInEmail,
+        label: name,
         signal: ctx.signal,
-      }),
+      });
+      if (result.t === 'failed') throw new Error(result.message);
+
+      return fetchJson<SecurityDevicesSnapshot>(authUrl('/account/security'), {
+        method: 'GET',
+        signal: ctx.signal,
+      });
+    },
     renamePasskey: (ctx, passkeyId, name) =>
       fetchJson<void>(
         authUrl(`/account/passkeys/${encodeURIComponent(passkeyId)}`),

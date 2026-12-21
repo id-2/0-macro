@@ -113,6 +113,8 @@ export default {
     'Используется только для входа и восстановления. Не смешивается с почтой @rox.one.',
   securityPasskeysSection: 'Ключи passkey',
   securityAddPasskey: 'Добавить резервный ключ',
+  securityAddPasskeyFailed:
+    'Не удалось подтвердить добавление ключа. Проверьте список ключей перед повторной попыткой.',
   securityPasskeyLastUsed: 'Последнее использование: {{date}}',
   securityPasskeyNeverUsed: 'Ещё не использовался',
   securityRenamePasskey: 'Переименовать',
