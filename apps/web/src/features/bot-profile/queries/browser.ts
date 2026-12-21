@@ -103,6 +103,10 @@ export function useBrowserSource(botId: Accessor<string>): BrowserSource {
       const id = botId();
       return changeBrowser(id, browserClient.handBack(id, sessionId, as));
     },
+    close: (sessionId) => {
+      const id = botId();
+      return changeBrowser(id, browserClient.close(id, sessionId));
+    },
   };
 }
 

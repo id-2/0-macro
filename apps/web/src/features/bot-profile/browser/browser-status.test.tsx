@@ -29,12 +29,27 @@ import {
 import type { BrowserSession } from './browser';
 import { BrowserStatus } from './browser-status';
 
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock('@core/mobile/isMobile', () => ({ isMobile: () => phone.value }));
+
 beforeAll(() => {
   setInterfaceLanguage('en');
   // A closing dialog restores the scroll position, which jsdom can't do.
   vi.stubGlobal('scrollTo', () => undefined);
+  // A phone's drawer measures itself, which jsdom can't do either.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  phone.value = false;
+});
 afterAll(() => {
   setInterfaceLanguage(DEFAULT_LANGUAGE);
   vi.unstubAllGlobals();
@@ -309,5 +324,95 @@ describe('the full view', () => {
     press('Hand back', question);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(browser.sent).toEqual(['handBack:done']);
+  });
+
+  it('says control had ended, not that the page is wrong, when handed back too late', async () => {
+    const browser = show({ ...SESSION, state: 'taken' });
+    browser.source.handBack = async () => {
+      // The server took it back before the press; the read after it says so.
+      browser.setSession(SESSION);
+      return { ok: false, status: 409 };
+    };
+    const dialog = await openScreen();
+    press('Hand back', dialog);
+    await waitFor(() =>
+      expect(dialog.textContent).toContain('You no longer have control')
+    );
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('says nothing of lost control when another browser takes the place of one that was held', async () => {
+    const browser = show({ ...SESSION, state: 'taken' });
+    const dialog = await openScreen();
+    browser.setSession({ ...SESSION, id: 's2' });
+    expect(dialog.textContent).toContain('Shopper has control');
+    expect(dialog.textContent).not.toContain('You no longer have control');
+  });
+
+  it('asks before closing the browser of a bot at work', async () => {
+    const browser = show(SESSION);
+    const dialog = await openScreen();
+    press('Close browser', dialog);
+    const question = await screen.findByRole('dialog', {
+      name: "Close the bot's browser?",
+    });
+    expect(browser.sent).toEqual([]);
+
+    browser.refuseNext(503);
+    press('Close browser', question);
+    await waitFor(() =>
+      expect(dialog.textContent).toContain("Couldn't close the browser.")
+    );
+    await waitFor(() => expect(question.isConnected).toBe(false));
+    expect(document.querySelector('iframe')).toBeTruthy();
+
+    press('Close browser', dialog);
+    press(
+      'Close browser',
+      await screen.findByRole('dialog', { name: "Close the bot's browser?" })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(browser.sent).toEqual(['close', 'close']);
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('closes at once while the owner has it, even if the browser is not read again', async () => {
+    const browser = show({ ...SESSION, state: 'taken' });
+    const closed: string[] = [];
+    browser.source.close = async (id) => {
+      closed.push(id);
+      return { ok: true };
+    };
+    const dialog = await openScreen();
+    expect((await frame(dialog)).src).toContain('/control/');
+    press('Close browser', dialog);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(closed).toEqual(['s1']);
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('gives the focus back to the button that opened it', async () => {
+    show(SESSION);
+    const opener = screen.getByRole('button', { name: 'Open browser' });
+    opener.focus();
+    press('Close', await openScreen());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('stays open on a phone when a question over it is answered', async () => {
+    phone.value = true;
+    const browser = show(SESSION);
+    const dialog = await openScreen();
+    press('Close browser', dialog);
+    const keep = await screen.findByRole('button', { name: 'Keep it open' });
+    fireEvent.pointerDown(keep);
+    fireEvent.click(keep);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Keep it open' })).toBeNull()
+    );
+    expect(dialog.isConnected).toBe(true);
+    expect(browser.sent).toEqual([]);
   });
 });

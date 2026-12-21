@@ -37,6 +37,8 @@ struct FakeRuntime {
     kept_alive: Mutex<Vec<String>>,
     /// The browser that can't be closed now.
     stuck: Mutex<Option<String>>,
+    /// Why the page can't say when it was last used.
+    page_error: Mutex<Option<&'static str>>,
 }
 
 impl FakeRuntime {
@@ -98,7 +100,8 @@ impl BrowserRuntime for FakeRuntime {
     }
 
     async fn owner_idle_secs(&self, _: &str) -> Result<u64, PackageError> {
-        Ok(0)
+        let error = *self.page_error.lock().unwrap();
+        error.map_or(Ok(0), |code| Err(PackageError::new(code, "no answer")))
     }
 
     async fn live_screen(&self, _: &str, _: ScreenMode) -> Result<LiveScreenLink, PackageError> {
@@ -585,8 +588,52 @@ async fn a_browser_that_does_not_close_holds_back_nothing_else(pool: PgPool) {
     assert_eq!(entries, 1);
 }
 
+/// The record of one browser can't be read. The request in another is over all
+/// the same.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_request_that_can_not_be_settled_holds_back_no_other(pool: PgPool) {
+    let rig = rig(pool).await;
+    let broken = rig.open(running(), "https://example.com/").await;
+    assert_eq!(rig.ask(running(), &broken).await, StepEnd::WaitsForOwner);
+    let declined = rig.open(talking(), "https://example.com/").await;
+    assert_eq!(rig.ask(talking(), &declined).await, StepEnd::WaitsForOwner);
+    sqlx::query!(
+        "UPDATE bot_browser_sessions SET record = '{}' WHERE browser_session_id = $1",
+        broken,
+    )
+    .execute(&rig.pool)
+    .await
+    .unwrap();
+
+    rig.browsers
+        .hand_back(BOT, &declined, BotBrowserHandBack::Cancelled)
+        .await
+        .unwrap();
+    let waiting = rig.browsers.store.waiting(BOT).await.unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].browser_session, broken);
+    assert!(rig.browsers.look_after_bot(BOT).await.is_err());
+}
+
+/// The page is being replaced while the owner takes over. They are told to try
+/// again, and the bot is stopped already.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_takeover_the_page_does_not_answer_can_be_tried_again(pool: PgPool) {
+    let rig = rig(pool).await;
+    let browser = rig.open(talking(), "https://example.com/").await;
+    *rig.runtime.page_error.lock().unwrap() = Some("page_failed");
+    let taken = rig.browsers.take_over(BOT, &browser).await;
+    assert!(matches!(taken, Err(BrowserScreenError::Unavailable)));
+    let read = json!({ "browserSessionId": browser, "action": "read" });
+    let meanwhile = rig.step(talking(), "browser-read", read).await;
+    assert_eq!(meanwhile, StepEnd::WaitsForOwner);
+
+    *rig.runtime.page_error.lock().unwrap() = None;
+    rig.browsers.take_over(BOT, &browser).await.unwrap();
+}
+
 /// Calls made together, or a bot that forgot, open no second browser. One that
-/// closed by itself and isn't paid for yet is in nobody's way.
+/// closed or ran out by itself and isn't paid for yet is in nobody's way.
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_agent_session_has_one_browser_at_a_time(pool: PgPool) {
     let rig = rig(pool).await;
@@ -601,7 +648,13 @@ async fn an_agent_session_has_one_browser_at_a_time(pool: PgPool) {
     extension_packages::agent_browser::AgentBrowser::close(&host, None, &first)
         .await
         .unwrap();
+    let idle = rig.open(talking(), "https://example.com/").await;
+
+    // Its steps are refused, so the bot has to be able to open the next one.
+    let now = Utc::now().timestamp();
+    rig.set(&idle, &["expiresAtSecs"], now - 1).await;
     rig.open(talking(), "https://example.com/").await;
+    assert_eq!(*rig.runtime.closed.lock().unwrap(), [first, idle]);
 }
 
 /// The bank opens blank. The bot goes on once its owner has the screen open,

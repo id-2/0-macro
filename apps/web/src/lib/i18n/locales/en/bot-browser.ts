@@ -39,7 +39,14 @@ export default {
   leaveQuestion: 'Hand the browser back?',
   leaveDescription: "The bot can't carry on until you hand the browser back.",
   keepControl: 'Keep control',
-  problem_take: "Couldn't take control. Try again.",
+  /** Ends the bot's browser; `close` only hides this window. */
+  closeBrowser: 'Close browser',
+  closeQuestion: "Close the bot's browser?",
+  closeDescription:
+    '{{name}} is working in it. What it is doing there stops, and what is not saved on the site may be lost.',
+  keepOpen: 'Keep it open',
+  problem_close: "Couldn't close the browser. Try again.",
+  problem_take:"Couldn't take control. Try again.",
   problem_handBack: "Couldn't hand the browser back. Try again.",
   problem_page:
     "Couldn't hand the browser back. It has to be on a site from the bot's list: go back to one, or hand it back without saving.",

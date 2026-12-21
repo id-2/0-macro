@@ -164,6 +164,8 @@ export type BrowserSource = {
   take(sessionId: string): Promise<Outcome>;
   /** Handing it back `done` works only on a listed site, and saves the login. */
   handBack(sessionId: string, as: HandBack): Promise<Outcome>;
+  /** Closes the browser. What was asked of the owner in it is over too. */
+  close(sessionId: string): Promise<Outcome>;
 };
 
 /** The sites the bot's browser may visit, and its logins there. */

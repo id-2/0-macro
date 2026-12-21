@@ -51,14 +51,15 @@ export function createFakeBrowser(
     setBrowser({ available: true, session });
   const change = async (
     name: string,
-    update: Partial<BrowserSession>
+    /** Null closes the browser. */
+    update: Partial<BrowserSession> | null
   ): Promise<Outcome> => {
     sent.push(name);
     const refused = refusal;
     refusal = undefined;
     if (refused) return refused;
     const { session } = browser();
-    if (session) setSession({ ...session, ...update });
+    if (session) setSession(update && { ...session, ...update });
     return { ok: true };
   };
   const requestAs = (requestStatus: HelpRequest['status']) => {
@@ -90,6 +91,7 @@ export function createFakeBrowser(
         state: 'working',
         request: requestAs(as === 'done' ? 'completed' : 'cancelled'),
       }),
+    close: () => change('close', null),
   };
 
   return {

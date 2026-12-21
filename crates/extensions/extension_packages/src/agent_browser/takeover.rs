@@ -46,7 +46,7 @@ const KEEP_ALIVE_EVERY_SECS: u64 = 60;
 /// Longer than any call to a runtime lasts, and so than any step.
 const LONGEST_STEP_SECS: u64 = 40;
 
-/// A change that came too late:somebody else changed the takeover first.
+/// A change that came too late: somebody else changed the takeover first.
 const TAKEOVER_MOVED_ON: &str = "takeover_moved_on";
 
 /// Where a takeover stands.

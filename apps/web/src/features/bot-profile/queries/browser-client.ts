@@ -37,6 +37,9 @@ export const browserClient = {
       outcome,
     }),
 
+  close: (botId: string, sessionId: string) =>
+    send(HOST, 'DELETE', sessionPath(botId, sessionId)),
+
   sites: (botId: string, signal: AbortSignal) =>
     read<BotSite[]>(HOST, `${browserPath(botId)}/sites`, signal),
 

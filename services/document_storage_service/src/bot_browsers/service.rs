@@ -2,6 +2,7 @@
 //! the bot's steps, the owner's turn in it, and keeping all of it within its
 //! limits and paid for.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,7 +24,7 @@ use bots_core::{
 };
 use bots_outbound::{
     browser_access::PgBrowserAccess,
-    browser_sessions::{NewBrowser, PgBrowserSessions, RequestEnd},
+    browser_sessions::{NewBrowser, PgBrowserSessions, RequestEnd, WaitingRequest},
 };
 use extension_packages::agent_browser::{
     ACCESS_CHANGED, AgentBrowser, BrowserRuntime, BrowserSessionRecord, BrowserSessionView,
@@ -291,7 +292,11 @@ impl<R: BrowserRuntime + 'static> BotBrowserService<R> {
         };
         let mut announced = self.store.announce(new).await.map_err(stored)?;
         if announced.is_none() {
-            // The last one may be closed and only not paid for yet.
+            // The last one may be over, and only not closed or paid for yet.
+            let expired = AgentBrowser::reconcile(&self.host(working.bot, None)).await;
+            if let Err(error) = expired {
+                tracing::warn!(?error, bot = %working.bot, "an expired browser wasn't closed yet");
+            }
             self.settle_quietly(working.bot).await;
             announced = self.store.announce(new).await.map_err(stored)?;
         }
@@ -405,62 +410,76 @@ impl<R: BrowserRuntime + 'static> BotBrowserService<R> {
         Ok(watched.then_some(RequestEnd::Completed))
     }
 
-    /// End the requests whose takeover is over or whose owner watches, and
-    /// tell the owner about one they didn't come for.
+    /// End the requests whose takeover is over or whose owner watches. One that
+    /// fails holds back none of the others; the first error is returned after.
     async fn settle_requests(&self, bot: BotId) -> anyhow::Result<()> {
+        let waiting = self
+            .store
+            .waiting(bot)
+            .await
+            .map_err(|error| anyhow::anyhow!("could not read what a bot waits for: {error}"))?;
+        let mut done: Vec<anyhow::Result<()>> = Vec::new();
+        for request in waiting {
+            done.push(self.settle_request(bot, &request).await);
+        }
+        done.into_iter().collect()
+    }
+
+    /// End `request` if its takeover is over or its owner watches, and tell the
+    /// owner when they didn't come for it.
+    async fn settle_request(&self, bot: BotId, request: &WaitingRequest) -> anyhow::Result<()> {
         let stored = |error: Report| anyhow::anyhow!("could not settle a bot's request: {error}");
-        let host = self.host(bot, None);
-        for request in self.store.waiting(bot).await.map_err(stored)? {
-            if request.is_to_watch() {
-                if let Some(end) = self.watching(bot, &request.browser_session).await? {
-                    self.store
-                        .end_request(bot, &request, end)
-                        .await
-                        .map_err(stored)?;
-                }
-                continue;
-            }
-            let caller = request.agent_session.to_string();
-            let result =
-                AgentBrowser::takeover_result(&host, &caller, &request.browser_session).await;
-            let end = match result {
-                Ok(None) => continue,
-                Ok(Some(_)) => RequestEnd::Completed,
-                Err(error) => match error.code {
-                    "takeover_cancelled" => RequestEnd::Cancelled,
-                    "takeover_timed_out" => RequestEnd::Expired,
-                    "takeover_interrupted" | "control_not_taken" | "not_found" => {
-                        RequestEnd::Interrupted
-                    }
-                    code => anyhow::bail!("could not read how a takeover ended: {code}"),
-                },
-            };
-            if end == RequestEnd::Completed {
+        if request.is_to_watch() {
+            if let Some(end) = self.watching(bot, &request.browser_session).await? {
                 self.store
-                    .signed_in(bot, &request.site)
+                    .end_request(bot, request, end)
                     .await
                     .map_err(stored)?;
             }
-            let ended = self
-                .store
-                .end_request(bot, &request, end)
+            return Ok(());
+        }
+        let host = self.host(bot, None);
+        let caller = request.agent_session.to_string();
+        let result = AgentBrowser::takeover_result(&host, &caller, &request.browser_session).await;
+        let end = match result {
+            Ok(None) => return Ok(()),
+            Ok(Some(_)) => RequestEnd::Completed,
+            Err(error) => match error.code {
+                "takeover_cancelled" => RequestEnd::Cancelled,
+                "takeover_timed_out" => RequestEnd::Expired,
+                "takeover_interrupted" | "control_not_taken" | "not_found" => {
+                    RequestEnd::Interrupted
+                }
+                code => anyhow::bail!("could not read how a takeover ended: {code}"),
+            },
+        };
+        if end == RequestEnd::Completed {
+            self.store
+                .signed_in(bot, &request.site)
                 .await
                 .map_err(stored)?;
-            if ended && end == RequestEnd::Expired {
-                self.access
-                    .say_sign_in_needed(
-                        self.notices.as_ref(),
-                        bot,
-                        &request.site,
-                        &request.browser_session,
-                    )
-                    .await?;
-            }
+        }
+        let ended = self
+            .store
+            .end_request(bot, request, end)
+            .await
+            .map_err(stored)?;
+        if ended && end == RequestEnd::Expired {
+            self.access
+                .say_sign_in_needed(
+                    self.notices.as_ref(),
+                    bot,
+                    &request.site,
+                    &request.browser_session,
+                )
+                .await?;
         }
         Ok(())
     }
 
     /// Record the time of `bot`'s browsers, and finish those that are closed.
+    /// One that fails is tried again next time and holds back none of the
+    /// others; the first error is returned after.
     async fn charge(&self, bot: BotId) -> anyhow::Result<()> {
         let package = |error: PackageError| anyhow::anyhow!("{}: {}", error.code, error.detail);
         let host = self.host(bot, None);
@@ -472,24 +491,33 @@ impl<R: BrowserRuntime + 'static> BotBrowserService<R> {
         let usage = AgentBrowser::usage_to_charge(&host)
             .await
             .map_err(package)?;
+        let mut done: Vec<anyhow::Result<()>> = Vec::new();
+        let mut unpaid = HashSet::new();
         for used in &usage {
             if !used.closed && used.to_secs - used.from_secs < CHARGED_EVERY_SECS {
                 continue;
             }
-            charge_until(&self.db, bot, &used.browser_session_id, used.to_secs).await?;
-            AgentBrowser::mark_charged(&host, used)
-                .await
-                .map_err(package)?;
+            let id = used.browser_session_id.as_str();
+            if let Err(error) = charge_until(&self.db, bot, id, used.to_secs).await {
+                unpaid.insert(id);
+                done.push(Err(error));
+                continue;
+            }
+            let marked = AgentBrowser::mark_charged(&host, used).await;
+            done.push(marked.map_err(package));
         }
 
-        for (session, state) in sessions {
-            if state == SessionState::Closed {
-                self.store.finish(bot, &session).await.map_err(|error| {
-                    anyhow::anyhow!("could not finish a bot's browser: {error}")
-                })?;
+        for (session, state) in &sessions {
+            if *state == SessionState::Closed && !unpaid.contains(session.as_str()) {
+                let finished = self.store.finish(bot, session).await;
+                done.push(
+                    finished.map_err(|error| {
+                        anyhow::anyhow!("could not finish a bot's browser: {error}")
+                    }),
+                );
             }
         }
-        Ok(())
+        done.into_iter().collect()
     }
 
     /// Settle what just changed without failing it: the next look does it
@@ -609,7 +637,10 @@ fn screen_error(error: PackageError) -> BrowserScreenError {
         "control_revoked" | REVISION_CONFLICT => BrowserScreenError::Changed,
         "host_not_allowed" => BrowserScreenError::PageNotListed,
         ROX_HOST | ACCESS_CHANGED | "bot_paused" => BrowserScreenError::Refused,
-        "browser_busy" | "browser_unavailable" | "page_timeout" => BrowserScreenError::Unavailable,
+        // A page that is just being replaced can't answer either.
+        "browser_busy" | "browser_unavailable" | "page_timeout" | "page_failed" => {
+            BrowserScreenError::Unavailable
+        }
         code => BrowserScreenError::Internal(report(format!("{code}: {}", error.detail))),
     }
 }

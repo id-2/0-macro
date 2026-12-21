@@ -147,7 +147,8 @@ one. Its screen is another feature: `apps/web/src/features/bot-profile/browser`.
   frame, which only watches until its owner takes control. Taking control and
   losing it each load another link, so a frame that could type never outlives the
   control. Handing back works on a site from the bot's list and saves the login
-  there; Hand back without saving works anywhere.
+  there; Hand back without saving works anywhere. Close browser ends the
+  session; it asks first while the bot is working, and saves no login.
 - **Limits:** the bot waits 30 minutes. The owner loses control after 10 minutes
   without input and after 60 minutes at most. The server keeps the limits, the
   app only says them.

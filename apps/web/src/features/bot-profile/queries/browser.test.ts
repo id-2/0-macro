@@ -106,21 +106,23 @@ it('takes no link that is not Cloudflare’s live view', async () => {
   expect(await browser.openScreen('s1', 'view')).toEqual({ ok: false });
 });
 
-it('takes control and hands it back, reading the browser again each time', async () => {
+it('takes control, hands it back and closes, reading the browser again each time', async () => {
   const before = requests().length;
   expect(await browser.take('s1')).toEqual({ ok: true });
   expect(await browser.handBack('s1', 'cancelled')).toEqual({ ok: true });
   await browser.watching('s1');
+  expect(await browser.close('s1')).toEqual({ ok: true });
 
   const after = requests().slice(before);
   expect(after.filter((line) => !line.startsWith('GET'))).toEqual([
     'POST /bots/bot-1/browser/sessions/s1/takeover',
     'POST /bots/bot-1/browser/sessions/s1/handback {"outcome":"cancelled"}',
     'PUT /bots/bot-1/browser/sessions/s1/presence',
+    'DELETE /bots/bot-1/browser/sessions/s1',
   ]);
   expect(
     after.filter((line) => line === 'GET /bots/bot-1/browser')
-  ).toHaveLength(2);
+  ).toHaveLength(3);
 });
 
 it('changes the sites and says why one was refused', async () => {
