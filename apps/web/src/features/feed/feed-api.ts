@@ -81,6 +81,29 @@ const TOGGLE_BOOKMARK_MUTATION = `
   }
 `;
 
+const CREATE_FEED_POST_MUTATION = `
+  mutation CreateFeedPost($input: CreateFeedPostInput!) {
+    createFeedPost(input: $input) {
+      id
+      sourceType
+      sourceName
+      domain
+      categoryGroup
+      categorySlug
+      title
+      summary
+      url
+      mediaUrl
+      authorId
+      authorName
+      upvotes
+      downvotes
+      viewsCount
+      createdAt
+    }
+  }
+`;
+
 const ADD_FEED_COMMENT_MUTATION = `
   mutation AddFeedComment($input: AddFeedCommentInput!) {
     addFeedComment(input: $input) {
@@ -203,6 +226,41 @@ export function createRoxFeedApiClient(
         return Boolean(result.data?.toggleFeedBookmark);
       } catch {
         return undefined;
+      }
+    },
+
+    async createPost(input: {
+      sourceType: 'org' | 'user';
+      sourceName: string;
+      categoryGroup: string;
+      categorySlug: string;
+      title: string;
+      summary: string;
+      url?: string | null;
+      mediaUrl?: string | null;
+      authorName: string;
+    }): Promise<boolean> {
+      const client = getClient();
+      if (!client) return false;
+      try {
+        const result = await client
+          .mutation(CREATE_FEED_POST_MUTATION, {
+            input: {
+              sourceType: input.sourceType,
+              sourceName: input.sourceName,
+              categoryGroup: input.categoryGroup,
+              categorySlug: input.categorySlug,
+              title: input.title,
+              summary: input.summary,
+              url: input.url ?? null,
+              mediaUrl: input.mediaUrl ?? null,
+              authorName: input.authorName,
+            },
+          })
+          .toPromise();
+        return !result.error;
+      } catch {
+        return false;
       }
     },
 

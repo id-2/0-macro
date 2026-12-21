@@ -5,7 +5,11 @@ import {
 } from '@app/components/view-shell';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
+import { useCalendarSources } from '@app/features/calendar/hooks/use-calendar-sources';
+import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
 import { runCreateAction } from '@app/features/command/Launcher';
+import { createCallSidebarClock } from '@app/features/meetings/primitives/call-sidebar';
+import { useUpcomingCalendarEventsSource } from '@app/features/meetings/queries/upcoming-calendar-events';
 import { getViewPreset } from '@app/features/next-soup/sidebar/soup-filter-presets';
 import { SoupRowMetadataProvider } from '@app/features/next-soup/soup-view/soup-row-metadata-provider';
 import { SoupView } from '@app/features/next-soup/soup-view/soup-view';
@@ -28,9 +32,10 @@ import {
   enableRoxOverhaulCalls,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { onMount, Show, Suspense } from 'solid-js';
+import { createMemo, onMount, Show, Suspense } from 'solid-js';
 import {
   type CallsQuickActionId,
   CallsQuickActionsPanel,
@@ -56,6 +61,51 @@ export function CallsView() {
   const navigate = useNavigate();
   const history = usePaneHistory();
   const layout = useSplitLayout();
+  const userId = useUserId();
+  const now = createCallSidebarClock();
+  const { sourceById } = useCalendarSources();
+  const [calendarPreferences] = useCalendarPreferences();
+  const hiddenSourceIds = createMemo(
+    () => new Set(calendarPreferences.hiddenSourceIds)
+  );
+  const upcoming = useUpcomingCalendarEventsSource({
+    userId,
+    sourceById,
+    isSourceVisible: (sourceId) => !hiddenSourceIds().has(sourceId),
+    now,
+  });
+  const nextUpcomingEvent = createMemo(
+    () => upcoming.events().find((event) => event.isMeeting) ?? null
+  );
+  const featuredMeeting = createMemo<UpcomingMeeting | null>(() => {
+    const event = nextUpcomingEvent();
+    if (!event) return null;
+    const startMs = Date.parse(
+      event.allDay ? `${event.start}T00:00:00` : event.start
+    );
+    const endMs = Date.parse(
+      event.allDay ? `${event.end}T00:00:00` : event.end
+    );
+    const timeFormatter = new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const timeRange =
+      event.allDay || !Number.isFinite(startMs) || !Number.isFinite(endMs)
+        ? 'Весь день'
+        : `${timeFormatter.format(new Date(startMs))} – ${timeFormatter.format(new Date(endMs))}`;
+    const startsInMinutes = Number.isFinite(startMs)
+      ? Math.max(0, Math.round((startMs - now().getTime()) / 60_000))
+      : undefined;
+    return {
+      id: event.id,
+      title: event.title || 'Встреча',
+      timeRange,
+      startsInMinutes,
+      attendeeCount: 2,
+      aiNotesEnabled: true,
+    };
+  });
   const handleQuickAction = (actionId: CallsQuickActionId) => {
     switch (actionId) {
       case 'schedule':
@@ -75,8 +125,13 @@ export function CallsView() {
         openList();
     }
   };
-  const handleJoinMeeting = (_meeting: UpcomingMeeting) => {
-    openList();
+  const handleJoinMeeting = (meeting: UpcomingMeeting) => {
+    const matched = upcoming.events().find((ev) => ev.id === meeting.id);
+    if (matched?.url && /^https?:\/\//i.test(matched.url)) {
+      window.open(matched.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    runCreateAction('call');
   };
   const openList = () => {
     if (!params.callId) return;
@@ -138,7 +193,7 @@ export function CallsView() {
               </div>
               <div class="lg:col-span-7">
                 <UpcomingMeetingCard
-                  meeting={null}
+                  meeting={featuredMeeting()}
                   onJoin={handleJoinMeeting}
                 />
               </div>

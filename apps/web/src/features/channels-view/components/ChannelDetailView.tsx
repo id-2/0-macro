@@ -1,11 +1,13 @@
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
 import { createSearchParams } from '@app/lib/split-router';
+import { globalSplitManager } from '@app/signal/splitLayout';
 import {
   ChannelDetail,
   ChannelDetailTopBar,
 } from '@channel/Channel/ChannelDetail';
 import type { ChannelTargetRequest } from '@channel/Channel/ChannelSurface';
 import { arrivalFocusesComposer } from '@channel/composer-arrival-focus';
+import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import {
   enableRoxOverhaulChatTabs,
@@ -17,7 +19,7 @@ import { Show } from 'solid-js';
 import { channelsSearch } from '../channels-route';
 import { useChannelsView } from '../channels-view-context';
 import { createChannelTabsApiAdapter } from '../queries/channel-tabs-api';
-import { ChannelTabsBar } from './ChannelTabsBar';
+import { type ChannelTabItem, ChannelTabsBar } from './ChannelTabsBar';
 
 const channelTabsApi = createChannelTabsApiAdapter(() => {
   try {
@@ -52,6 +54,33 @@ export function ChannelDetailView(props: {
         <ChannelTabsBar
           channelId={props.channel.id}
           apiAdapter={channelTabsApi}
+          onSelectTab={(tab: ChannelTabItem) => {
+            if (tab.kind === 'external_link' && tab.targetUrl) {
+              window.open(tab.targetUrl, '_blank', 'noopener,noreferrer');
+              return;
+            }
+            const manager = globalSplitManager();
+            if (!manager) return;
+            if (
+              (tab.kind === 'document' || tab.kind === 'database') &&
+              tab.targetEntityId
+            ) {
+              manager.openWithSplit(
+                { type: 'document', id: tab.targetEntityId } as never,
+                { activate: true }
+              );
+              return;
+            }
+            if (tab.kind === 'files' || tab.kind === 'tasks') {
+              navigateToSidebarView({
+                viewId: tab.kind === 'files' ? 'documents' : 'tasks',
+                shiftKey: false,
+                openWithSplit: (content, options) =>
+                  manager.openWithSplit(content, options),
+                referredFrom: 'sidebar',
+              });
+            }
+          }}
         />
       </Show>
       <ChannelDetail

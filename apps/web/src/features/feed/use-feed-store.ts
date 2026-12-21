@@ -571,7 +571,19 @@ export function useFeedStore() {
     mediaUrl?: string | null;
     authorId: string;
     authorName: string;
-  }) => setState((prev) => createFeedPost(prev, input));
+  }) => {
+    setState((prev) => createFeedPost(prev, input));
+    void getFeedApi().createPost({
+      sourceType: input.sourceType,
+      sourceName: input.sourceName,
+      categoryGroup: input.categoryGroup,
+      categorySlug: input.categorySlug,
+      title: input.title,
+      summary: input.summary,
+      mediaUrl: input.mediaUrl ?? null,
+      authorName: input.authorName,
+    });
+  };
 
   return {
     state,

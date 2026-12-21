@@ -109,8 +109,9 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
     let cancelled = false;
     void listTabs(channelId)
       .then((remoteTabs) => {
-        if (cancelled || !remoteTabs) return;
+        if (cancelled || !remoteTabs || remoteTabs.length === 0) return;
         const customRemote = remoteTabs.filter((tab) => !tab.builtin);
+        if (customRemote.length === 0) return;
         setTabsByChannel((prev) => ({
           ...prev,
           [channelId]: customRemote,
@@ -196,15 +197,28 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
         : { targetEntityId: target }),
     };
 
-    const nextTab: ChannelTabItem = props.apiAdapter?.createTab
-      ? await props.apiAdapter.createTab(payload)
-      : {
+    let nextTab: ChannelTabItem;
+    if (props.apiAdapter?.createTab) {
+      try {
+        nextTab = await props.apiAdapter.createTab(payload);
+      } catch {
+        nextTab = {
           id: createTabId(),
           kind: payload.kind,
           title: payload.title,
           targetEntityId: payload.targetEntityId,
           targetUrl: payload.targetUrl,
         };
+      }
+    } else {
+      nextTab = {
+        id: createTabId(),
+        kind: payload.kind,
+        title: payload.title,
+        targetEntityId: payload.targetEntityId,
+        targetUrl: payload.targetUrl,
+      };
+    }
 
     setTabsByChannel((prev) => ({
       ...prev,
@@ -216,7 +230,6 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
   };
 
   const removeCustomTab = async (tabId: string) => {
-    await props.apiAdapter?.deleteTab?.(props.channelId, tabId);
     setTabsByChannel((prev) => ({
       ...prev,
       [props.channelId]: (prev[props.channelId] ?? []).filter(
@@ -225,6 +238,11 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
     }));
     if (activeId() === tabId) {
       selectTab(BUILTIN_CHANNEL_TABS[0]);
+    }
+    try {
+      await props.apiAdapter?.deleteTab?.(props.channelId, tabId);
+    } catch {
+      // Offline / local dev fallback: optimistic deletion remains local.
     }
   };
 
@@ -241,11 +259,15 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
       [props.channelId]: current,
     }));
 
-    const orderedIds = [
-      ...BUILTIN_CHANNEL_TABS.map((tab) => tab.id),
-      ...current.map((tab) => tab.id),
-    ];
-    await props.apiAdapter?.reorderTabs?.(props.channelId, orderedIds);
+    try {
+      // Send only custom tab IDs (real UUIDs), never built-in keys like 'chat'.
+      await props.apiAdapter?.reorderTabs?.(
+        props.channelId,
+        current.map((tab) => tab.id)
+      );
+    } catch {
+      // Offline / local dev fallback: optimistic reorder remains local.
+    }
   };
 
   return (
