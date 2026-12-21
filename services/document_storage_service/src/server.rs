@@ -1398,8 +1398,12 @@ async fn run_server() -> anyhow::Result<()> {
         )),
     ));
     let extensions_state = extensions_platform.router_state(authorization_state.clone());
+    let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
+        db.clone(),
+        extensions_platform.catalog(),
+    );
     let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
-        extensions_platform.management(),
+        extensions_platform.management_with_tools(extensions_tools),
         extensions_platform.tool_decision(),
         dss_auth_key.as_ref(),
     );

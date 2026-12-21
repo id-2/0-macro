@@ -51,7 +51,7 @@ use uuid::Uuid;
 const CSRF_HEADER: &str = "x-rox-extensions";
 const BODY_LIMIT: usize = 512 * 1024;
 const STORAGE_KEY_MAX: usize = 256;
-const STORAGE_VALUE_MAX_BYTES: usize = 256 * 1024;
+pub(crate) const STORAGE_VALUE_MAX_BYTES: usize = 256 * 1024;
 const TOPIC_METADATA_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone)]
@@ -75,14 +75,14 @@ struct RuntimeFailure {
 }
 
 #[derive(Debug)]
-struct RuntimeError {
-    status: StatusCode,
-    code: &'static str,
-    capability: Option<String>,
+pub(crate) struct RuntimeError {
+    pub(crate) status: StatusCode,
+    pub(crate) code: &'static str,
+    pub(crate) capability: Option<String>,
 }
 
 impl RuntimeError {
-    fn new(status: StatusCode, code: &'static str) -> Self {
+    pub(crate) fn new(status: StatusCode, code: &'static str) -> Self {
         Self {
             status,
             code,
@@ -90,7 +90,7 @@ impl RuntimeError {
         }
     }
 
-    fn permission_denied(capability: &str) -> Self {
+    pub(crate) fn permission_denied(capability: &str) -> Self {
         Self {
             status: StatusCode::FORBIDDEN,
             code: "permission_denied",
@@ -98,7 +98,7 @@ impl RuntimeError {
         }
     }
 
-    fn db(err: sqlx::Error) -> Self {
+    pub(crate) fn db(err: sqlx::Error) -> Self {
         tracing::warn!(error = ?err, "extension runtime database query failed");
         Self::new(StatusCode::SERVICE_UNAVAILABLE, "host_unavailable")
     }
@@ -271,7 +271,7 @@ async fn verify_live_install(
     Ok(())
 }
 
-async fn check_install_grant(
+pub(crate) async fn check_install_grant(
     pool: &PgPool,
     install_id: Uuid,
     capabilities: &[&str],
@@ -292,7 +292,7 @@ async fn check_install_grant(
     Ok(())
 }
 
-async fn has_session_access(
+pub(crate) async fn has_session_access(
     pool: &PgPool,
     session_id: Uuid,
     user_id: &str,
@@ -781,12 +781,17 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
             let rows = load_visible_tasks_json(&state.pool, &user_id, limit).await?;
             Value::Array(rows)
         }
-        _ => {
-            return Err(RuntimeError::new(
-                StatusCode::CONFLICT,
-                "capability_unavailable",
-            ));
-        }
+        _ => crate::extensions_dispatcher::handle_extended_broker_call(
+            &state.pool,
+            profile,
+            &package,
+            body.install_id,
+            &user_id,
+            &body.method,
+            &body.args,
+        )
+        .await?
+        .ok_or_else(|| RuntimeError::new(StatusCode::CONFLICT, "capability_unavailable"))?,
     };
 
     Ok(Json(BrokerCallResponse { value }))
@@ -829,7 +834,10 @@ fn normalize_session_status(
     }
 }
 
-async fn load_session_snapshot_json(pool: &PgPool, sid: Uuid) -> Result<Value, RuntimeError> {
+pub(crate) async fn load_session_snapshot_json(
+    pool: &PgPool,
+    sid: Uuid,
+) -> Result<Value, RuntimeError> {
     let row = sqlx::query(
         "SELECT id, name, status, status_event_name, turn_state, task_id, model, harness, created_at, modified_at
          FROM agent_session WHERE id = $1",
@@ -878,7 +886,7 @@ fn row_to_session_snapshot_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-async fn load_visible_sessions_json(
+pub(crate) async fn load_visible_sessions_json(
     pool: &PgPool,
     user_id: &str,
     limit: i64,
@@ -921,7 +929,7 @@ async fn load_visible_sessions_json(
     Ok(out)
 }
 
-async fn load_task_snapshot_json(
+pub(crate) async fn load_task_snapshot_json(
     pool: &PgPool,
     task_id: &str,
     user_id: &str,
@@ -1021,24 +1029,24 @@ fn strip_context_blocks(raw: &str) -> String {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ApiProjectedJournalEntry {
-    entry_id: String,
-    at: String,
-    turn: u64,
-    kind: &'static str,
+pub(crate) struct ApiProjectedJournalEntry {
+    pub(crate) entry_id: String,
+    pub(crate) at: String,
+    pub(crate) turn: u64,
+    pub(crate) kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    tool_call_id: Option<String>,
+    pub(crate) tool_call_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    parent_tool_call_id: Option<String>,
+    pub(crate) parent_tool_call_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    tool_name: Option<String>,
+    pub(crate) tool_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    status: Option<String>,
+    pub(crate) status: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    text: Option<String>,
+    pub(crate) text: Option<String>,
 }
 
-async fn load_projected_journal_raw(
+pub(crate) async fn load_projected_journal_raw(
     pool: &PgPool,
     session_id: Uuid,
 ) -> Result<(Vec<ApiProjectedJournalEntry>, Vec<TracesJournalEntry>), sqlx::Error> {
@@ -1328,7 +1336,7 @@ async fn load_projected_journal_raw(
     Ok((api_entries, trace_entries))
 }
 
-async fn load_projected_journal(
+pub(crate) async fn load_projected_journal(
     pool: &PgPool,
     session_id: Uuid,
 ) -> Result<Vec<ApiProjectedJournalEntry>, RuntimeError> {
@@ -1377,7 +1385,7 @@ impl WorkCostHost for PgWorkCostHost {
     }
 }
 
-async fn compute_and_store_work_cost_report(
+pub(crate) async fn compute_and_store_work_cost_report(
     pool: &PgPool,
     profile_id: Uuid,
     install_id: Uuid,
@@ -1874,11 +1882,11 @@ impl AgentGraphHost for PgGraphHost {
     }
 }
 
-struct PgTracesHost {
-    pool: PgPool,
-    profile_id: Uuid,
-    install_id: Uuid,
-    user_id: String,
+pub(crate) struct PgTracesHost {
+    pub(crate) pool: PgPool,
+    pub(crate) profile_id: Uuid,
+    pub(crate) install_id: Uuid,
+    pub(crate) user_id: String,
 }
 
 impl AgentTracesHost for PgTracesHost {
@@ -2009,9 +2017,9 @@ impl AgentTracesHost for PgTracesHost {
     }
 }
 
-struct PgActivityBoardHost {
-    now_ms: i64,
-    engine: BoardEngine,
+pub(crate) struct PgActivityBoardHost {
+    pub(crate) now_ms: i64,
+    pub(crate) engine: BoardEngine,
 }
 
 impl ActivityBoardHost for PgActivityBoardHost {
