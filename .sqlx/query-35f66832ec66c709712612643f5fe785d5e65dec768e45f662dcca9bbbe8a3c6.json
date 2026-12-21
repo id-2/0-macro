@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action\n            SET claimed = NULL, claim_token = NULL, postponed_until = $2, updated_at = now()\n            WHERE claim_token = $1\n              AND id = (SELECT action_id FROM scheduled_action_run\n                        WHERE run_id = $1 AND finished_at IS NULL)\n            RETURNING id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "35f66832ec66c709712612643f5fe785d5e65dec768e45f662dcca9bbbe8a3c6"
+}

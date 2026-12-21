@@ -83026,7 +83026,7 @@
       "SessionOpenedMetadata": {
         "type": "object",
         "description": "A session was created.",
-        "required": ["identity", "model", "harness"],
+        "required": ["identity", "harness"],
         "properties": {
           "harness": {
             "type": "string",
@@ -83037,8 +83037,8 @@
             "description": "The session."
           },
           "model": {
-            "type": "string",
-            "description": "Model slug the session runs with."
+            "type": ["string", "null"],
+            "description": "Model slug the session runs with. Absent for a personal bot, whose\nmodel Rox chooses."
           }
         }
       },

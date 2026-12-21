@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT reserved_micros FROM scheduled_action_run\n            WHERE run_id = $1 AND finished_at IS NULL\n            ",
+  "query": "\n            SELECT reserved_micros FROM scheduled_action_run\n            WHERE run_id = $1 AND finished_at IS NULL AND waiting_until IS NULL\n            ",
   "describe": {
     "columns": [
       {
@@ -18,5 +18,5 @@
       true
     ]
   },
-  "hash": "2d3ea436b4ba1fc964d3594591c3ee002620ace09153f97e65f9a726ef4cc517"
+  "hash": "164d7d3e6f6d5d9a367f8ccc43aa94854e700a59599c32af55cf6c30d772f9c2"
 }

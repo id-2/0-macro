@@ -18513,7 +18513,7 @@ export const SessionConversation = z.object({
     .union([z.string().datetime({ offset: true }), z.null()])
     .optional(),
   harness: z.string(),
-  model: z.string(),
+  model: z.union([z.string(), z.null()]).optional(),
   status: z.string(),
   origin: z.any(),
   messages: z.array(

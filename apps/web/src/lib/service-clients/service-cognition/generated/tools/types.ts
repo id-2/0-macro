@@ -15192,9 +15192,9 @@ export interface SessionConversation {
    */
   harness: string;
   /**
-   * Selected model.
+   * Selected model. Absent for a personal bot, whose model Rox chooses.
    */
-  model: string;
+  model?: string | null;
   /**
    * Last runtime status.
    */

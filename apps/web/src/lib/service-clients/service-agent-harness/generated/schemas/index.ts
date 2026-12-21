@@ -114,6 +114,7 @@ export * from './agentSessionResponseArchivedAt';
 export * from './agentSessionResponseArchivedBy';
 export * from './agentSessionResponseExternal';
 export * from './agentSessionResponseInstructions';
+export * from './agentSessionResponseModel';
 export * from './agentSessionResponseOriginatingMessageId';
 export * from './agentSessionResponsePullRequestUrl';
 export * from './agentSessionResponseRepoUrl';

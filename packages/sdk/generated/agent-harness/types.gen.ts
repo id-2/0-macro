@@ -804,9 +804,9 @@ export type AgentSessionResponse = {
      */
     instructions?: string | null;
     /**
-     * Model slug.
+     * Model slug. Absent for a personal bot, whose model Rox chooses.
      */
-    model: string;
+    model?: string | null;
     /**
      * When the session was last modified.
      */

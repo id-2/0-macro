@@ -6794,7 +6794,6 @@
           "ownerId",
           "canEdit",
           "botId",
-          "model",
           "harness",
           "workspace",
           "sandboxSize",
@@ -6862,8 +6861,8 @@
             "description": "Instructions the session's runtime works under, when any were stated\nat creation. Absent otherwise, so existing payloads are unchanged."
           },
           "model": {
-            "type": "string",
-            "description": "Model slug."
+            "type": ["string", "null"],
+            "description": "Model slug. Absent for a personal bot, whose model Rox chooses."
           },
           "modifiedAt": {
             "type": "string",
