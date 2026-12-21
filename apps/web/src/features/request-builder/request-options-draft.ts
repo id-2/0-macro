@@ -7,15 +7,18 @@
  * either clears them for both. Without a key they live only as long as the
  * composer. A key that arrives after the composer mounts (a session whose
  * create is still on the wire) takes over the options already chosen.
- * Explicit logout removes them with the other composer drafts.
+ * Explicit logout removes them with the other composer drafts, and a mounted
+ * composer stops writing them back.
  */
 
 import { createSharedDrafts } from '@channel/Input/shared-draft';
+import { COMPOSER_STORAGE_CLEARED } from '@core/auth/clear-composer-storage';
 import { createPersistenceKey } from '@queries/persistence';
 import {
   type Accessor,
   createMemo,
   createSignal,
+  onCleanup,
   type Signal,
   untrack,
 } from 'solid-js';
@@ -32,6 +35,13 @@ import {
  */
 export function requestOptionsKey(scope: string) {
   return createPersistenceKey(`request-options:${scope}`, 0);
+}
+
+/** The options key of an agent session's composers. */
+export function sessionRequestOptionsKey(sessionId: string | undefined) {
+  return sessionId
+    ? requestOptionsKey(`agent-session:${sessionId}`)
+    : undefined;
 }
 
 function isEmpty(options: RequestOptions) {
@@ -73,31 +83,43 @@ const holdOptions = createSharedDrafts<Signal<RequestOptions>>();
 
 export function createRequestOptionsDraft(key: Accessor<string | undefined>) {
   const unkeyed = createSignal(EMPTY_REQUEST_OPTIONS);
-  let shown: Signal<RequestOptions> = unkeyed;
+  let previous: Signal<RequestOptions> = unkeyed;
+  // The key and the copy it names move together, so a write never lands
+  // under one key while showing another's options.
   const held = createMemo(() => {
     const next = key();
-    const previous = shown;
-    shown = next
+    const signal = next
       ? holdOptions(next, () => createSignal(readOptions(next)))
       : unkeyed;
-    const chosen = untrack(previous[0]);
-    if (previous === unkeyed && shown !== unkeyed && !isEmpty(chosen)) {
-      shown[1](chosen);
+    const chosen = untrack(unkeyed[0]);
+    if (previous === unkeyed && signal !== unkeyed && !isEmpty(chosen)) {
+      // Options chosen before the key arrived move to it, once.
+      signal[1](chosen);
       writeOptions(next, chosen);
+      unkeyed[1](EMPTY_REQUEST_OPTIONS);
     }
-    return shown;
+    previous = signal;
+    return { key: next, signal };
   });
 
+  let retired = false;
+  const retire = () => {
+    retired = true;
+    untrack(held).signal[1](EMPTY_REQUEST_OPTIONS);
+  };
+  window.addEventListener(COMPOSER_STORAGE_CLEARED, retire);
+  onCleanup(() => window.removeEventListener(COMPOSER_STORAGE_CLEARED, retire));
+
   const setOptions = (next: RequestOptions) => {
-    untrack(held)[1](next);
-    writeOptions(untrack(key), next);
+    const current = untrack(held);
+    current.signal[1](next);
+    if (!retired) writeOptions(current.key, next);
   };
 
   return {
-    options: () => held()[0](),
-    setOptions,
+    options: () => held().signal[0](),
     update: (patch: Partial<RequestOptions>) =>
-      setOptions({ ...untrack(() => held()[0]()), ...patch }),
+      setOptions({ ...untrack(() => held().signal[0]()), ...patch }),
     clear: () => setOptions(EMPTY_REQUEST_OPTIONS),
   };
 }

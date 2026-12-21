@@ -44,19 +44,8 @@ import {
 import { IMAGE_INPUT_WARNING } from '../../block-agent/state/image-input';
 import { AgentComposerAddMenu } from '../../block-agent/ui/AgentComposerAddMenu';
 import { openComposerTypeahead } from '../../block-agent/ui/open-composer-typeahead';
-import {
-  RequestOptionChips,
-  RequestOptionsPanel,
-  RequestOptionsTrigger,
-} from '../../request-builder/RequestOptionsPanel';
-import {
-  compileRequestOptions,
-  hasRequestOptions,
-} from '../../request-builder/request-options';
-import {
-  createRequestOptionsDraft,
-  requestOptionsKey,
-} from '../../request-builder/request-options-draft';
+import { createComposerRequestOptions } from '../../request-builder/composer-request-options';
+import { sessionRequestOptionsKey } from '../../request-builder/request-options-draft';
 import { createComposerExpansion } from '../primitives/composer-expansion';
 import { MobileComposerAttachments } from './mobile-composer/attachments';
 import { MobileComposerControls } from './mobile-composer/controls';
@@ -186,63 +175,25 @@ export function ChatComposer(props: {
       </Button>
     </Show>
   );
-  const requestOptions = createRequestOptionsDraft(() => props.optionsKey);
-  const [optionsOpen, setOptionsOpen] = createSignal(false);
   // The editor's own export, which Send reads; the preview must match it.
   const [exported, setExported] = createSignal(props.draft);
-  // A new chat's composer starts a new chat with every send, so options for
-  // "the next messages in this chat" exist only in an open session.
-  const keepsOptions = () => !!props.session;
+  const requestOptions = createComposerRequestOptions({
+    key: () => props.optionsKey,
+    // A new chat's composer starts a new chat with every send, so options for
+    // "the next messages in this chat" exist only in an open session.
+    canKeep: () => !!props.session,
+    disabled: () => !!disabled(),
+    draft: exported,
+    attachments,
+    highEffort: () => !!props.session?.turnOptionsSessionId && highEffort(),
+    onAddContext: () => openTypeahead('library'),
+    openAgentSettings: () => props.onOpenAgentSettings,
+    onClose: () => editor.controls.focus(),
+  });
   // A composer folded away takes its open Options panel with it.
   createEffect(() => {
-    if (collapsed()) setOptionsOpen(false);
+    if (collapsed()) requestOptions.close();
   });
-  // What Send delivers for a prompt: the preview shows the same result.
-  const compileRequest = (prompt: string, attached: InputAttachmentData[]) =>
-    compileRequestOptions(requestOptions.options(), {
-      prompt,
-      attachments: attached,
-      highEffort: !!props.session?.turnOptionsSessionId && highEffort(),
-      language: interfaceLanguage() === 'en' ? 'en' : 'ru',
-    });
-  const optionsControl = () => (
-    <RequestOptionsTrigger
-      open={optionsOpen()}
-      active={hasRequestOptions(requestOptions.options())}
-      disabled={disabled()}
-      onToggle={() => setOptionsOpen((open) => !open)}
-    />
-  );
-  // The phone drawer also stays open to show the chips of active options.
-  const optionsDrawerOpen = () =>
-    optionsOpen() ||
-    hasRequestOptions(requestOptions.options()) ||
-    requestOptions.options().keep;
-  const optionsPanel = () => (
-    <Show
-      when={optionsOpen()}
-      fallback={
-        <RequestOptionChips
-          options={requestOptions.options()}
-          onChange={requestOptions.update}
-        />
-      }
-    >
-      <RequestOptionsPanel
-        options={requestOptions.options()}
-        onChange={requestOptions.update}
-        request={compileRequest(exported().trim(), attachments())}
-        canKeep={keepsOptions()}
-        disabled={disabled()}
-        onClose={() => {
-          setOptionsOpen(false);
-          editor.controls.focus();
-        }}
-        onAddContext={() => openTypeahead('library')}
-        onOpenAgentSettings={props.onOpenAgentSettings}
-      />
-    </Show>
-  );
   // The editor reports a host draft back as its own export, which can differ
   // (a code block loses trailing blank lines). Passing that on would rewrite
   // the draft under another composer showing it while someone types there.
@@ -388,16 +339,15 @@ export function ChatComposer(props: {
       disabled()
     )
       return;
-    const request = compileRequest(prompt, attachments());
+    const request = requestOptions.compile(prompt, attachments());
     sending = true;
     props.onDraftChange('');
     sending = false;
     editor.controls.clear();
     setExported('');
-    // One-message options end with this send; a failed send hands the
-    // compiled text back to the draft, so they come back inside it.
-    if (!keepsOptions() || !requestOptions.options().keep)
-      requestOptions.clear();
+    // A failed send hands the compiled text back to the draft, so cleared
+    // options come back inside it.
+    requestOptions.sent();
     if (request.turnOptions) {
       setHighEffort(false);
       const sent = props.onSend(
@@ -656,7 +606,7 @@ export function ChatComposer(props: {
               >
                 {repositoryDrawer()}
               </Show>
-              {optionsPanel()}
+              {requestOptions.panel()}
               <ComposerSurface
                 ref={itemDrop.ref}
                 classList={{
@@ -760,7 +710,7 @@ export function ChatComposer(props: {
                             }
                           >
                             <div class="min-w-0">{props.selector}</div>
-                            {optionsControl()}
+                            {requestOptions.trigger()}
                             {turnOptionsControl()}
                             <DictationButton
                               dictation={dictation}
@@ -784,8 +734,9 @@ export function ChatComposer(props: {
           <MobileComposerDrawer open={!!drawerOpen()}>
             {props.drawer}
           </MobileComposerDrawer>
-          <MobileComposerDrawer open={optionsDrawerOpen()}>
-            {optionsPanel()}
+          {/* Also open while chips of active options show. */}
+          <MobileComposerDrawer open={requestOptions.visible()}>
+            {requestOptions.panel()}
           </MobileComposerDrawer>
           <MobileComposerRoot
             onSurfaceRef={itemDrop.ref}
@@ -812,7 +763,7 @@ export function ChatComposer(props: {
               <Show when={props.onAttachFiles}>{attachControl()}</Show>
               <div class="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
                 <div class="min-w-0">{props.selector}</div>
-                {optionsControl()}
+                {requestOptions.trigger()}
                 {turnOptionsControl()}
                 <DictationButton dictation={dictation} disabled={disabled()} />
                 {sendControl()}
@@ -848,11 +799,7 @@ export function ChatSessionInput(props: AgentInputProps) {
       attachments={props.attachments}
       onAttachFiles={props.onAttachFiles}
       onRemoveAttachment={props.onRemoveAttachment}
-      optionsKey={
-        props.sessionId
-          ? requestOptionsKey(`agent-session:${props.sessionId}`)
-          : undefined
-      }
+      optionsKey={sessionRequestOptionsKey(props.sessionId)}
       onOpenAgentSettings={props.onOpenAgentSettings}
     />
   );

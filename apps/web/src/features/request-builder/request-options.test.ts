@@ -1,4 +1,5 @@
 import type { InputAttachmentData } from '@channel/Input/types';
+import { clearComposerStorage } from '@core/auth/clear-composer-storage';
 import { createRoot, createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -125,6 +126,28 @@ describe('createRequestOptionsDraft', () => {
     expect(
       JSON.parse(localStorage.getItem(requestOptionsKey('new-session')) ?? '')
     ).toMatchObject({ instructions: 'Be brief' });
+    dispose();
+  });
+
+  it('moves options chosen before a key to that key only once', () => {
+    const { draft, setKey, dispose } = draftFor();
+    draft.update({ format: 'json' });
+    setKey(requestOptionsKey('first'));
+    draft.clear();
+    setKey(undefined);
+    setKey(requestOptionsKey('second'));
+    expect(draft.options()).toEqual(EMPTY_REQUEST_OPTIONS);
+    expect(localStorage.getItem(requestOptionsKey('second'))).toBeNull();
+    dispose();
+  });
+
+  it('stops writing options back once logout clears composer storage', () => {
+    const { draft, dispose } = draftFor(requestOptionsKey('chat'));
+    draft.update({ instructions: 'Private' });
+    clearComposerStorage();
+    expect(draft.options()).toEqual(EMPTY_REQUEST_OPTIONS);
+    draft.update({ instructions: 'Typed during logout' });
+    expect(localStorage.getItem(requestOptionsKey('chat'))).toBeNull();
     dispose();
   });
 
