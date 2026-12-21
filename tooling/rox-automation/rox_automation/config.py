@@ -43,6 +43,8 @@ class Config:
     linear_webhook_secret: str = ""
     linear_team_key: str = "ASI"
     linear_project_id: str = "9699e7e1-85cf-490b-971f-3e9b2ac8ecfe"
+    # Operator must verify the destination ACL separately before setting this pin.
+    private_linear_intake_project_id: str = ""
     linear_ready_label: str = "ready-for-agent"
     linear_needs_human_label: str = "needs-human"
     linear_source_group_name: str = "Source"
@@ -73,7 +75,6 @@ class Config:
     max_concurrent_issues: int = 2
     reconcile_interval_seconds: int = 900
     pause_autonomous_dispatch: bool = False
-    auto_execute_owner_issues: bool = True
     worker_cmd: str = ""
     worker_timeout_seconds: int = 1800
     test_command: str = ""
@@ -99,6 +100,7 @@ class Config:
             linear_webhook_secret=e.get("LINEAR_WEBHOOK_SECRET", ""),
             linear_team_key=e.get("LINEAR_TEAM_KEY", "ASI"),
             linear_project_id=e.get("LINEAR_PROJECT_ID", "9699e7e1-85cf-490b-971f-3e9b2ac8ecfe"),
+            private_linear_intake_project_id=e.get("ROX_PRIVATE_LINEAR_INTAKE_PROJECT_ID", "").strip(),
             linear_ready_label=e.get("LINEAR_READY_LABEL", "ready-for-agent"),
             linear_needs_human_label=e.get("LINEAR_NEEDS_HUMAN_LABEL", "needs-human"),
             linear_source_group_name=e.get("LINEAR_SOURCE_GROUP_NAME", "Source"),
@@ -123,7 +125,6 @@ class Config:
             max_concurrent_issues=max(1, int(e.get("MAX_CONCURRENT_ISSUES", "2"))),
             reconcile_interval_seconds=max(60, int(e.get("RECONCILE_INTERVAL_SECONDS", "900"))),
             pause_autonomous_dispatch=_parse_bool(e.get("PAUSE_AUTONOMOUS_DISPATCH"), default=False),
-            auto_execute_owner_issues=_parse_bool(e.get("AUTO_EXECUTE_OWNER_ISSUES"), default=True),
             worker_cmd=e.get("WORKER_CMD", "").strip(),
             worker_timeout_seconds=max(60, int(e.get("WORKER_TIMEOUT_SECONDS", "1800"))),
             test_command=e.get("ROX_TEST_COMMAND", "").strip(),

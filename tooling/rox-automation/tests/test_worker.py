@@ -26,7 +26,7 @@ from rox_automation.worker import (
     WorktreeWorker,
     _validate_workspace_patch_paths,
 )
-from test_rox_automation import FakeGitHub, FakeLinearGraphQL, FakeSlack
+from test_rox_automation import FakeGitHub, FakeLinearGraphQL, FakeSlack, claim_fixture_task
 
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "run-agent-worker.sh"
@@ -63,6 +63,43 @@ def _init_origin_and_repo(root: Path) -> tuple[Path, Path, Path]:
 
 
 class WorkspacePatchPathGuardTests(unittest.TestCase):
+    def test_earlier_outgoing_commit_cannot_hide_private_marker_from_final_scan(self) -> None:
+        for private_field in ("message", "patch"):
+            with self.subTest(private_field=private_field), tempfile.TemporaryDirectory() as tmp:
+                origin, repo, wt_base = _init_origin_and_repo(Path(tmp))
+                github, linear = FakeGitHub(), FakeLinearGraphQL()
+                client = LinearClient("synthetic", transport=linear)
+                issue = client.create_issue(team_uuid=linear.team_uuid, title="Fixture", description="", label_ids=["lbl-ready"])
+                store = AutomationStore(":memory:")
+                self.addCleanup(store.close)
+                task = claim_fixture_task(store, store.upsert_task(canonical_key=private_field, source="linear", linear_issue_id=issue.id))
+                marker = "synthetic-confidential-marker"
+                worker = WorktreeWorker(
+                    config=Config(repo_dir=str(repo), worktree_base_dir=str(wt_base), worker_cmd="fixture",
+                                  extra_privacy_patterns=(marker,)),
+                    store=store, linear=client, github=GitHubClient("id-2/0-macro", "synthetic", transport=github),
+                    slack=FakeSlack(),
+                )
+
+                def make_local_commits(worktree, *_):
+                    file = worktree / "README.md"
+                    file.write_text(marker if private_field == "patch" else "First clean edit\n")
+                    subprocess.run(["git", "add", "README.md"], cwd=worktree, check=True, capture_output=True)
+                    subprocess.run(
+                        ["git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+                         "commit", "-m", marker if private_field == "message" else "First fixture commit"],
+                        cwd=worktree, check=True, capture_output=True,
+                    )
+                    file.write_text("Final clean edit\n")
+                    return True, "Local fixture", []
+
+                with patch.object(worker, "_run_external_worker", side_effect=make_local_commits):
+                    result = worker.execute_task(task, title=issue.title, spec_md="", linear_issue=issue)
+                refs = subprocess.check_output(["git", "-C", str(origin), "for-each-ref", "--format=%(refname)", "refs/heads"], text=True)
+                self.assertEqual(refs.splitlines(), ["refs/heads/main"])
+                self.assertEqual((result.status, result.pr_number), ("needs_human", None))
+                self.assertFalse(github.prs or github.comments)
+
     def test_validate_workspace_patch_paths_rejects_stubs_and_traversal_and_allows_valid_paths(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             _, repo, _ = _init_origin_and_repo(Path(td))
@@ -181,7 +218,7 @@ class WorkspacePatchPathGuardTests(unittest.TestCase):
                     return json.dumps(llm_response).encode("utf-8")
 
             with patch("urllib.request.urlopen", return_value=_FakeHTTPResp()):
-                outcome = worker.execute_task(task, title=li.title, spec_md=li.description, linear_issue=li)
+                outcome = worker.execute_task(claim_fixture_task(store, task), title=li.title, spec_md=li.description, linear_issue=li)
 
             self.assertEqual(outcome.status, "needs_human")
             self.assertIsNone(outcome.pr_number)
@@ -189,8 +226,9 @@ class WorkspacePatchPathGuardTests(unittest.TestCase):
             self.assertEqual(len(fake_gh.prs), 0)
             self.assertIn("src/rox/api.py", outcome.summary)
             lin_labels = [lbl["name"] for lbl in fake_lin.issues[li.id]["labels"]["nodes"]]
-            self.assertIn("needs-human", lin_labels)
-            self.assertIn((104, ["needs-human"]), fake_gh.labels_added)
+            self.assertEqual(lin_labels, ["ready-for-agent"])
+            self.assertEqual(store.find_task(linear_issue_id=li.id).status, "needs_human")
+            self.assertFalse(fake_gh.labels_added or fake_gh.comments)
 
             # Also verify execute_task blocks external or patched workers that write src/rox/stub.py on disk.
             li2 = lin_client.create_issue(
@@ -215,7 +253,7 @@ class WorkspacePatchPathGuardTests(unittest.TestCase):
                 return True, "Wrote rogue stub", []
 
             with patch.object(worker, "_run_llm_patch_worker", side_effect=_rogue_patch_worker):
-                outcome2 = worker.execute_task(task2, title=li2.title, spec_md=li2.description, linear_issue=li2)
+                outcome2 = worker.execute_task(claim_fixture_task(store, task2), title=li2.title, spec_md=li2.description, linear_issue=li2)
 
             self.assertEqual(outcome2.status, "needs_human")
             self.assertIsNone(outcome2.pr_number)
@@ -291,8 +329,8 @@ class WorkspacePatchPathGuardTests(unittest.TestCase):
                 github=GitHubClient("id-2/0-macro", "t", transport=fake_gh),
                 slack=fake_slack,  # type: ignore[arg-type]
             )
-            out_ok = worker_ok.execute_task(task_ok, title=li_ok.title, spec_md=li_ok.description, linear_issue=li_ok)
-            self.assertEqual(out_ok.status, "in_review")
+            out_ok = worker_ok.execute_task(claim_fixture_task(store, task_ok), title=li_ok.title, spec_md=li_ok.description, linear_issue=li_ok)
+            self.assertEqual(out_ok.status, "linear_sync_required")
             assert out_ok.pr_number is not None
             pr_body = fake_gh.prs[out_ok.pr_number]["body"]
             self.assertIn(REPO_BRAND_CHECK_CMD, pr_body)
@@ -328,7 +366,7 @@ class WorkspacePatchPathGuardTests(unittest.TestCase):
             )
             prs_before = len(fake_gh.prs)
             out_bad = worker_bad.execute_task(
-                task_bad, title=li_bad.title, spec_md=li_bad.description, linear_issue=li_bad
+                claim_fixture_task(store, task_bad), title=li_bad.title, spec_md=li_bad.description, linear_issue=li_bad
             )
             self.assertEqual(out_bad.status, "needs_human")
             self.assertIsNone(out_bad.pr_number)
@@ -500,10 +538,11 @@ class AgentWorkerRunnerScriptTests(unittest.TestCase):
             )
             patched_env = dict(os.environ, ROX_WORKER_AGENT_CLI=str(mock_cli))
             with patch.dict(os.environ, patched_env, clear=True):
-                outcome = worker.execute_task(task, title=li.title, spec_md=li.description, linear_issue=li)
+                outcome = worker.execute_task(claim_fixture_task(store, task), title=li.title, spec_md=li.description, linear_issue=li)
 
-            self.assertEqual(outcome.status, "in_review")
-            self.assertEqual(outcome.summary, "Implemented kb answer helper")
+            self.assertEqual(outcome.status, "linear_sync_required")
+            self.assertIn("Implemented kb answer helper", outcome.summary)
+            self.assertIn("authorized human status synchronization", outcome.summary)
             self.assertEqual(len(fake_gh.ready_nodes), 1)
 
 

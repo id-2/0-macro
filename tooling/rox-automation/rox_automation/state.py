@@ -8,7 +8,11 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
+
+
+PUBLICATION_STEP_SECONDS = 300
+PublicationStatus = Literal["in_review", "linear_sync_required", "publication_uncertain"]
 
 
 @dataclass(frozen=True)
@@ -34,7 +38,10 @@ class AutomationStore:
     def __init__(self, db_path: str) -> None:
         self.db_path = db_path
         if db_path != ":memory:":
-            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+            db = Path(db_path)
+            db.parent.mkdir(parents=True, exist_ok=True)
+            db.touch(mode=0o600, exist_ok=True)
+            os.chmod(db, 0o600)
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
@@ -43,8 +50,6 @@ class AutomationStore:
             self._conn.execute("PRAGMA foreign_keys=ON;")
             self._conn.execute("PRAGMA busy_timeout=5000;")
             self._init_schema()
-        if db_path != ":memory:" and os.path.exists(db_path):
-            os.chmod(db_path, 0o600)
 
     def _init_schema(self) -> None:
         self._conn.executescript(
@@ -83,6 +88,12 @@ class AutomationStore:
             CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_github_issue
                 ON canonical_tasks(github_issue_number)
                 WHERE github_issue_number IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS github_mirror_attempts (
+                canonical_key TEXT PRIMARY KEY REFERENCES canonical_tasks(canonical_key),
+                token TEXT NOT NULL UNIQUE,
+                candidate_number INTEGER
+            );
 
             CREATE TABLE IF NOT EXISTS kv_state (
                 key TEXT PRIMARY KEY,
@@ -169,10 +180,18 @@ class AutomationStore:
                     return self._row_to_task(row)
             return None
 
+    def find_task_by_key(self, canonical_key: str) -> TaskRecord | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM canonical_tasks WHERE canonical_key = ?", (canonical_key,),
+            ).fetchone()
+            return self._row_to_task(row)
+
     def try_claim_github_mirror(
         self,
         *,
         canonical_key: str,
+        token: str,
         source: str,
         linear_issue_id: str,
         linear_identifier: str,
@@ -194,12 +213,74 @@ class AutomationStore:
                     slack_channel = COALESCE(excluded.slack_channel, slack_channel),
                     slack_ts = COALESCE(excluded.slack_ts, slack_ts),
                     updated_at = excluded.updated_at
-                WHERE status = 'queued' AND github_issue_number IS NULL
+                WHERE status IN ('queued', 'quarantined') AND github_issue_number IS NULL
+                RETURNING canonical_key
                 """,
                 (canonical_key, source, linear_issue_id, linear_identifier, branch_name,
                  slack_channel, slack_ts, now, now),
             )
+            row = cur.fetchone()
+            if row is None:
+                return False
+            self._conn.execute(
+                "INSERT INTO github_mirror_attempts(canonical_key, token) VALUES (?, ?)",
+                (row["canonical_key"], token),
+            )
+            return True
+
+    def note_github_mirror_candidate(self, token: str, number: int) -> bool:
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                """
+                UPDATE github_mirror_attempts
+                SET candidate_number = ?
+                WHERE token = ? AND (candidate_number IS NULL OR candidate_number > ?)
+                """,
+                (number, token, number),
+            )
             return cur.rowcount == 1
+
+    def get_github_mirror_candidate(self, canonical_key: str) -> tuple[str, int] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT token, candidate_number FROM github_mirror_attempts WHERE canonical_key = ?",
+                (canonical_key,),
+            ).fetchone()
+            return (row["token"], row["candidate_number"]) if row and row["candidate_number"] is not None else None
+
+    def mark_github_mirror_uncertain(self, linear_issue_id: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE canonical_tasks SET status = 'mirror_uncertain', updated_at = ? "
+                "WHERE linear_issue_id = ? AND status = 'creating' AND github_issue_number IS NULL",
+                (time.time(), linear_issue_id),
+            )
+
+    def finish_github_mirror(
+        self, linear_issue_id: str, number: int, *, read_back: bool = False, held: bool = False,
+    ) -> bool:
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                """
+                UPDATE canonical_tasks SET github_issue_number = ?, status = ?, updated_at = ?
+                WHERE linear_issue_id = ? AND status = ? AND github_issue_number IS NULL
+                  AND (? = 0 OR EXISTS (
+                      SELECT 1 FROM github_mirror_attempts
+                      WHERE github_mirror_attempts.canonical_key = canonical_tasks.canonical_key AND candidate_number = ?
+                  ))
+                """,
+                (number, "needs_human" if held else "intake_linking", time.time(), linear_issue_id,
+                 "mirror_uncertain" if read_back else "creating", read_back, number),
+            )
+            return cur.rowcount == 1
+
+    def finish_intake_link(self, canonical_key: str, confirmed: bool) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE canonical_tasks SET status = ?, updated_at = ? "
+                "WHERE canonical_key = ? AND status = 'intake_linking'",
+                ("queued" if confirmed else "intake_sync_uncertain", time.time(), canonical_key),
+            )
 
     def upsert_task(
         self,
@@ -237,8 +318,9 @@ class AutomationStore:
                 if github_issue_number is not None and existing.github_issue_number not in (None, github_issue_number):
                     raise ValueError("Cannot reassign a task to another GitHub issue")
                 # A stale reconciler or concurrent intake can add metadata, not release a claim.
-                if existing.status != "creating" or (github_issue_number is None and status != "needs_human"):
-                    status = existing.status
+                status = existing.status
+                if status != "queued":
+                    branch_name = None
                 self._conn.execute(
                     """
                     UPDATE canonical_tasks SET
@@ -309,59 +391,111 @@ class AutomationStore:
             return int(row["c"]) if row else 0
 
     def try_claim_execution(self, canonical_key: str, worker_id: str, max_concurrent: int, lease_seconds: int = 3600) -> bool:
-        """Atomically claim a canonical task for execution if not already running/completed/in_review."""
-        now = time.time()
-        with self._lock:
+        """Atomically claim a queued task or replace an expired execution, never a publication."""
+        with self._lock, self._conn:
             self._conn.execute("BEGIN IMMEDIATE")
-            try:
-                active = self._conn.execute(
-                    "SELECT count(*) AS c FROM canonical_tasks WHERE status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at > ?)",
-                    (now,),
-                ).fetchone()["c"]
-                if int(active) >= max_concurrent:
-                    self._conn.rollback()
-                    return False
+            now = time.time()
+            # An abandoned publication frees capacity, never the affected card.
+            self._conn.execute(
+                """
+                UPDATE canonical_tasks SET status = 'publication_uncertain', lease_expires_at = NULL, updated_at = ?
+                WHERE status = 'publishing' AND COALESCE(lease_expires_at, updated_at + ?) <= ?
+                """,
+                (now, PUBLICATION_STEP_SECONDS, now),
+            )
+            active = self._conn.execute(
+                "SELECT count(*) AS c FROM canonical_tasks "
+                "WHERE status = 'publishing' OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at > ?))",
+                (now,),
+            ).fetchone()["c"]
+            if int(active) >= max_concurrent:
+                return False
 
-                row = self._conn.execute(
-                    "SELECT status, lease_expires_at FROM canonical_tasks WHERE canonical_key = ?",
-                    (canonical_key,),
-                ).fetchone()
-                if row is None:
-                    self._conn.rollback()
-                    return False
+            cur = self._conn.execute(
+                """
+                UPDATE canonical_tasks
+                SET status = 'running', worker_id = ?, lease_expires_at = ?, updated_at = ?
+                WHERE canonical_key = ? AND (status = 'queued' OR (status = 'running' AND lease_expires_at <= ?))
+                """,
+                (worker_id, now + lease_seconds, now, canonical_key, now),
+            )
+            return cur.rowcount == 1
 
-                st = row["status"]
-                lease_exp = row["lease_expires_at"]
-                claimable = st in ("queued",) or (st == "running" and lease_exp is not None and lease_exp <= now)
-                if not claimable:
-                    self._conn.rollback()
-                    return False
+    def begin_publication(self, canonical_key: str, worker_id: str) -> bool:
+        """Reserve the external steps before the first mutation; this phase cannot be re-leased."""
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            cur = self._conn.execute(
+                """
+                UPDATE canonical_tasks SET status = 'publishing', lease_expires_at = ?, updated_at = ?
+                WHERE canonical_key = ? AND worker_id = ? AND status = 'running' AND lease_expires_at > ?
+                """,
+                (now + PUBLICATION_STEP_SECONDS, now, canonical_key, worker_id, now),
+            )
+            return cur.rowcount == 1
 
-                self._conn.execute(
-                    """
-                    UPDATE canonical_tasks
-                    SET status = 'running', worker_id = ?, lease_expires_at = ?, updated_at = ?
-                    WHERE canonical_key = ?
-                    """,
-                    (worker_id, now + lease_seconds, now, canonical_key),
-                )
-                self._conn.commit()
-                return True
-            except Exception:
-                self._conn.rollback()
-                raise
+    def renew_publication(self, canonical_key: str, worker_id: str) -> bool:
+        """Extend only the same unexpired publication, immediately before its next remote step."""
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            cur = self._conn.execute(
+                """
+                UPDATE canonical_tasks SET lease_expires_at = ?, updated_at = ?
+                WHERE canonical_key = ? AND worker_id = ? AND status = 'publishing' AND lease_expires_at > ?
+                """,
+                (now + PUBLICATION_STEP_SECONDS, now, canonical_key, worker_id, now),
+            )
+            return cur.rowcount == 1
+
+    def finish_publication(
+        self, canonical_key: str, worker_id: str, *, outcome: PublicationStatus, pr_number: int | None, branch_name: str,
+    ) -> bool:
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            row = self._conn.execute(
+                """
+                UPDATE canonical_tasks
+                SET status = CASE WHEN lease_expires_at > ? THEN ? ELSE 'publication_uncertain' END,
+                    pr_number = CASE WHEN lease_expires_at > ? THEN ? ELSE pr_number END,
+                    branch_name = CASE WHEN lease_expires_at > ? THEN ? ELSE branch_name END,
+                    lease_expires_at = NULL, updated_at = ?
+                WHERE canonical_key = ? AND worker_id = ? AND status = 'publishing'
+                RETURNING status
+                """,
+                (now, outcome, now, pr_number, now, branch_name, now, canonical_key, worker_id),
+            ).fetchone()
+            return row is not None and row["status"] == outcome
+
+    def renew_execution(self, canonical_key: str, worker_id: str, lease_seconds: int = 3600) -> bool:
+        """Extend a live execution claim; an expired owner cannot revive it."""
+        now = time.time()
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                """
+                UPDATE canonical_tasks
+                SET lease_expires_at = MAX(lease_expires_at, ?), updated_at = ?
+                WHERE canonical_key = ? AND worker_id = ? AND status = 'running' AND lease_expires_at > ?
+                """,
+                (now + lease_seconds, now, canonical_key, worker_id, now),
+            )
+            return cur.rowcount == 1
 
     def finish_execution(
         self,
         canonical_key: str,
+        worker_id: str,
         status: str,
         *,
         pr_number: int | None = None,
         branch_name: str | None = None,
-    ) -> None:
+    ) -> bool:
+        """Write the result and release only the current, unexpired claim."""
         now = time.time()
-        with self._lock:
-            self._conn.execute(
+        with self._lock, self._conn:
+            cur = self._conn.execute(
                 """
                 UPDATE canonical_tasks
                 SET status = ?,
@@ -369,11 +503,11 @@ class AutomationStore:
                     branch_name = COALESCE(?, branch_name),
                     lease_expires_at = NULL,
                     updated_at = ?
-                WHERE canonical_key = ?
+                WHERE canonical_key = ? AND worker_id = ? AND status = 'running' AND lease_expires_at > ?
                 """,
-                (status, pr_number, branch_name, now, canonical_key),
+                (status, pr_number, branch_name, now, canonical_key, worker_id, now),
             )
-            self._conn.commit()
+            return cur.rowcount == 1
 
     def stats(self) -> dict[str, int]:
         with self._lock:
@@ -392,6 +526,15 @@ class AutomationStore:
         with self._lock:
             row = self._conn.execute("SELECT value FROM kv_state WHERE key = ?", (key,)).fetchone()
             return str(row[0]) if row is not None else None
+
+    def quarantine_slack_once(self, key: str, event_json: str) -> bool:
+        """Persist the local replay input once, without marking a provider operation attempted."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT OR IGNORE INTO kv_state(key, value, updated_at) VALUES (?, ?, ?)",
+                (key, event_json, time.time()),
+            )
+            return cur.rowcount == 1
 
     def set_kv(self, key: str, value: str) -> None:
         now = time.time()
