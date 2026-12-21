@@ -17,6 +17,7 @@ import {
   getGraphqlSoupClient,
 } from '@service-storage/graphql-soup';
 import { uploadSlackImport } from '@service-storage/slack-import-upload';
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { type JSX, Show, Suspense } from 'solid-js';
 import type { ImportJob } from './context/contracts';
@@ -48,7 +49,7 @@ export function SlackImport(props: Props): JSX.Element {
               props.trigger ? null : (
                 <SettingsSurface>
                   <Skeleton.Root
-                    label="Loading Slack import"
+                    label={t('connectorImport.loadingSlackImport')}
                     class="flex items-center gap-3 p-3"
                   >
                     <Skeleton.Box radius="md" class="size-8" />

@@ -2,9 +2,11 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { FakeToaster } from '@core/component/Toast/tests/fake-toast';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { FullScreenCallPrompt } from '../FullScreenCallPrompt';
 
 const native = vi.hoisted(() => ({
@@ -94,8 +96,11 @@ async function settleAccessCheck() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 describe('full-screen call prompt', () => {
   beforeEach(() => {
+    setInterfaceLanguage('en');
     localStorage.clear();
     visibility = 'visible';
     native.allowed = false;

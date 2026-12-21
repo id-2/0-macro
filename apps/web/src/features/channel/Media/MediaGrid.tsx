@@ -1,6 +1,7 @@
 import { FileDownloadButton } from '@core/component/FileDownload';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createFileDownload } from '@core/util/createFileDownload';
+import { t } from '@app/lib/i18n';
 import ExpandIcon from '@icon/system/regular/arrows-out-simple.svg';
 import { constrainImageDimensions } from '@rox-one/lexical-core/utils/media';
 import { Button, cn } from '@ui';
@@ -96,7 +97,7 @@ function MessageImageTile(props: {
         class="relative flex rounded-2xl border border-edge"
         style={{ width: `${box().width}px`, 'max-width': '100%' }}
         onClick={props.onOpen}
-        aria-label="Open image viewer"
+          aria-label={t('channelUi.openImageViewer')}
       >
         <MediaImage.Image
           src={props.item.src}
@@ -197,7 +198,7 @@ function MessageVideoTile(props: {
                 type="button"
                 class="absolute inset-0"
                 onClick={props.onOpen}
-                aria-label="Open video viewer"
+                aria-label={t('channelUi.openVideoViewer')}
               >
                 <MediaVideo.Preview
                   src={props.item.src}
@@ -214,7 +215,7 @@ function MessageVideoTile(props: {
                   setIsInlinePlaying(true);
                 }}
               >
-                Play inline
+                {t('channelUi.playInline')}
               </button>
             </>
           }
@@ -238,8 +239,8 @@ function MessageVideoTile(props: {
           <Button
             variant="ghost"
             size="icon-md"
-            aria-label="Open video viewer"
-            tooltip="Open video viewer"
+            aria-label={t('channelUi.openVideoViewer')}
+            tooltip={t('channelUi.openVideoViewer')}
             onClick={(event) => {
               event.stopPropagation();
               props.onOpen();

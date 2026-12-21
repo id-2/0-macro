@@ -4,6 +4,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { getDisplayName, tryRoxId } from '@core/user';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { MarkMessageNotifications } from '@notifications/components/MarkMessageNotifications';
+import { t } from '@app/lib/i18n';
 import { MessageReadVisibilityProvider } from '@notifications/components/MessageReadVisibility';
 import { queryReadyGate } from '@queries/gate';
 import { useThreadRepliesQuery } from '@queries/messages/thread-replies';
@@ -447,7 +448,7 @@ export function ChannelThread(props: ThreadProps) {
               <Suspense
                 fallback={
                   <Skeleton.List
-                    label="Loading replies"
+                    label={t('channelUi.loadingReplies')}
                     variant="message"
                     count={2}
                   />
@@ -459,7 +460,7 @@ export function ChannelThread(props: ThreadProps) {
                   <Suspense
                     fallback={
                       <Skeleton.List
-                        label="Loading replies"
+                        label={t('channelUi.loadingReplies')}
                         variant="message"
                         count={2}
                       />
@@ -563,7 +564,11 @@ function ThreadReadBoundary(props: ParentProps<{ available: boolean }>) {
     <MessageReadVisibilityProvider>
       <Suspense
         fallback={
-          <Skeleton.List label="Loading message" variant="message" count={1} />
+          <Skeleton.List
+            label={t('channelUi.loadingMessage')}
+            variant="message"
+            count={1}
+          />
         }
       >
         <Show when={props.available}>{props.children}</Show>

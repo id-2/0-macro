@@ -16,6 +16,7 @@ import { withEntityNotifications } from '@app/features/soup/entity-notifications
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { TutorialPill } from '@app/features/video-tutorials';
 import { SplitRouter } from '@app/lib/split-router';
+import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { ChannelDetailLayout } from '@channel/Channel/ChannelDetailLayout';
 import { ChannelLoading } from '@channel/Channel/ChannelLoading';
@@ -336,7 +337,7 @@ function ChannelsViewRoot(props: {
               <div class="w-64 shrink-0 pt-12 touch:w-full">
                 <RailListSkeleton
                   variant="channel"
-                  label="Loading channels"
+                  label={t('channelsUi.loadingChannels')}
                   count={8}
                 />
               </div>
@@ -350,7 +351,7 @@ function ChannelsViewRoot(props: {
                   <div class="pt-12">
                     <RailListSkeleton
                       variant="channel"
-                      label="Loading channels"
+                      label={t('channelsUi.loadingChannels')}
                       count={8}
                     />
                   </div>
@@ -395,7 +396,7 @@ function ChannelsViewRoot(props: {
                       <div class="touch:pt-(--mobile-content-inset-top)">
                         <RailListSkeleton
                           variant="channel"
-                          label="Loading conversations"
+                          label={t('channelsUi.loadingConversations')}
                           count={8}
                         />
                       </div>
@@ -416,7 +417,7 @@ function ChannelsViewRoot(props: {
                   <Suspense
                     fallback={
                       <Skeleton.List
-                        label="Loading threads"
+                        label={t('channelsUi.loadingThreads')}
                         variant="thread"
                         count={6}
                         class="p-3"
@@ -440,11 +441,10 @@ function ChannelsViewRoot(props: {
                           <div class="flex min-h-0 flex-1 items-center justify-center px-6 text-center">
                             <div class="flex max-w-sm flex-col gap-2">
                               <h2 class="text-base font-semibold text-ink">
-                                Select a conversation
+                                {t('channelsUi.selectConversation')}
                               </h2>
                               <p class="text-sm leading-5 text-ink-muted">
-                                Choose a channel or person from the sidebar to
-                                open the conversation here.
+                                {t('channelsUi.chooseConversation')}
                               </p>
                               <TutorialPill
                                 tutorial="chat"

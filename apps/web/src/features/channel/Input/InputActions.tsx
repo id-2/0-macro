@@ -8,6 +8,7 @@ import { isPlatform } from '@core/util/platform';
 import PaperclipIcon from '@icon/system/regular/paperclip.svg';
 import FormatIcon from '@icon/system/regular/text-aa.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
+import { t } from '@app/lib/i18n';
 import type { JSX } from 'solid-js';
 import { InputActionButton } from './ActionButton';
 import {
@@ -90,7 +91,7 @@ export function AttachFilesAction(
         )
       ) : (
         <InputActionButton
-          label="Attach files"
+          label={t('channelUi.attachFiles')}
           disabled={props.disabled}
           onClick={openPicker}
         >
@@ -143,7 +144,7 @@ export function AttachNativeMediaAction() {
         data-input-attach-media-picker
       />
       <InputActionButton
-        label="Attach photos or videos"
+        label={t('channelUi.attachPhotosVideos')}
         onClick={() => fireAndForget(onAttachMedia(), 'channel-input')}
       >
         <PaperclipIcon class="size-5 touch:size-6 shrink-0 pointer-events-none" />
@@ -158,7 +159,7 @@ export function ToggleFormatAction() {
 
   return (
     <InputActionButton
-      label="Format"
+      label={t('channelUi.format')}
       active={input().showFormatRibbon}
       onClick={() => commands.toggleFormatRibbon()}
     >
@@ -171,7 +172,10 @@ export function CloseReplyAction() {
   const commands = useInputCommands();
 
   return (
-    <InputActionButton label="Delete reply" onClick={() => commands.close()}>
+    <InputActionButton
+      label={t('channelUi.deleteReply')}
+      onClick={() => commands.close()}
+    >
       <TrashIcon class="size-5 touch:size-6 shrink-0 pointer-events-none" />
     </InputActionButton>
   );
@@ -181,7 +185,10 @@ export function DiscardDraftAction() {
   const commands = useInputCommands();
 
   return (
-    <InputActionButton label="Discard Edit" onClick={() => commands.close()}>
+    <InputActionButton
+      label={t('channelUi.discardEdit')}
+      onClick={() => commands.close()}
+    >
       <TrashIcon class="size-5 touch:size-6 shrink-0 pointer-events-none" />
     </InputActionButton>
   );
