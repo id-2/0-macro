@@ -185,7 +185,15 @@ defaults:
   key limited to the recording bucket (`CALL_RECORDING_S3_ACCESS_KEY`,
   `CALL_RECORDING_S3_SECRET`), and set `CALL_RECORDING_S3_ENDPOINT` to the public
   origin without a path: the provider signs the whole path, so a prefix breaks
-  the signature.
+  the signature. Cloudflare rewrites `Accept-Encoding`, which the provider also
+  signs, so the proxy must set it back to `identity` on that route.
+- The storage does not send S3 events. Mount `infra/self-hosted/notification.toml`
+  into it and run `infra/self-hosted/storage_events.py` with `BUCKET_QUEUES` for
+  the document and static file buckets. Without them an upload is stored but
+  stays in "processing".
+- After a change, upload and open a file in Drive, then record a call with two
+  participants and play it back. A call where nobody publishes sound or picture
+  leaves no recording.
 
 ## 10. Build and deploy
 
