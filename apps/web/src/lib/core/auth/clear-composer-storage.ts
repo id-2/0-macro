@@ -13,6 +13,8 @@ export function clearComposerStorage(): void {
       // A new routine's draft, and each shared template's under its id.
       key?.startsWith('routine-composer-draft') ||
       key?.startsWith('attachment-tracker-') ||
+      // The agent composer's Options panel choices, beside each draft.
+      key?.startsWith('request-options:') ||
       key?.startsWith('channel-reply-target:')
     ) {
       localStorage.removeItem(key);
