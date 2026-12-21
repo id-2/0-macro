@@ -1,3 +1,6 @@
+import { runCreateAction } from '@app/features/command/Launcher';
+import { globalSplitManager } from '@app/signal/splitLayout';
+import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import {
   enableRoxOverhaulSectionQuickBar,
   isFeatureEnabled,
@@ -140,8 +143,66 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
   );
   const meta = () => SECTION_QUICK_META[props.sectionId];
 
+  const dispatchDefaultAction = (tile: QuickActionTile) => {
+    const key = tile.actionKey;
+    if (!key) return;
+    try {
+      const splitManager = globalSplitManager();
+      const openView = (viewId: string) => {
+        if (!splitManager) return;
+        navigateToSidebarView({
+          viewId,
+          shiftKey: false,
+          openWithSplit: splitManager.openWithSplit,
+          referredFrom: 'sidebar',
+        });
+      };
+      switch (key) {
+        case 'new-task':
+          runCreateAction('task');
+          return;
+        case 'new-doc':
+        case 'upload':
+          runCreateAction('document');
+          return;
+        case 'new-channel':
+        case 'new-dm':
+          runCreateAction('channel');
+          return;
+        case 'new-meeting':
+          runCreateAction('call');
+          return;
+        case 'ask-rox':
+        case 'ai-summary':
+        case 'ai-triage':
+        case 'ai-digest':
+          openView('agents');
+          return;
+        case 'new-event':
+        case 'find-slot':
+        case 'booking-link':
+        case 'go-today':
+          openView('calendar');
+          return;
+        case 'search-messages':
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'k', metaKey: true })
+          );
+          return;
+        default:
+          return;
+      }
+    } catch {
+      // Safe no-op when rendered outside app providers (e.g. isolated tests).
+    }
+  };
+
   const handleTileClick = (tile: QuickActionTile) => {
-    props.onAction?.(tile);
+    if (props.onAction) {
+      props.onAction(tile);
+      return;
+    }
+    dispatchDefaultAction(tile);
   };
 
   return (

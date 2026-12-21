@@ -288,9 +288,38 @@ function HomeBentoConnected() {
     }));
   };
 
+  const openSection = (viewId: string) => {
+    navigateToSidebarView({
+      viewId,
+      shiftKey: false,
+      openWithSplit: layout.openWithSplit,
+      referredFrom: 'sidebar',
+    });
+  };
+
   return (
     <HomeBentoView
       recentSessions={recentSessions()}
+      onOpenSection={openSection}
+      onRunShortcut={(item) => {
+        const combo = item.keys.join('');
+        if (combo === '⌘J') {
+          const el = document.querySelector<HTMLTextAreaElement>(
+            '[data-testid="ask-rox-input"]'
+          );
+          el?.focus();
+          return;
+        }
+        if (combo === '⌘1') openSection('home');
+        else if (combo === '⌘2') openSection('documents');
+        else if (combo === '⌘3') openSection('channels');
+        else if (combo === 'GT') openSection('tasks');
+        else if (combo === '⌘K') {
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'k', metaKey: true })
+          );
+        }
+      }}
       onOpenSession={(session) => {
         globalSplitManager()?.openWithSplit(
           { type: 'chat', id: session.id },
@@ -298,12 +327,7 @@ function HomeBentoConnected() {
         );
       }}
       onAskRoxSubmit={() => {
-        navigateToSidebarView({
-          viewId: 'agents',
-          shiftKey: false,
-          openWithSplit: layout.openWithSplit,
-          referredFrom: 'sidebar',
-        });
+        openSection('agents');
       }}
       renderNewsDock={() => (
         <FeedDockPanel

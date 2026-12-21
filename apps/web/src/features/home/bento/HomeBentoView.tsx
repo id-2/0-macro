@@ -21,6 +21,7 @@ import {
   RecentSessionsWidget,
 } from './widgets/AskRoxAndSessionsRow';
 import {
+  type ShortcutCheatItem,
   ShortcutsWidget,
   type TeamAnnouncement,
   TeamAnnouncementsWidget,
@@ -61,6 +62,8 @@ export type HomeBentoViewProps = {
   onOpenSession?: (session: RecentSessionItem) => void;
   onOpenLesson?: (lesson: VideoLessonMeta) => void;
   onAddAnnouncementToCalendar?: (announcement: TeamAnnouncement) => void;
+  onOpenSection?: (sectionViewId: string) => void;
+  onRunShortcut?: (item: ShortcutCheatItem) => void;
 };
 
 function DefaultNewsDock() {
@@ -171,7 +174,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         />
       </Match>
       <Match when={id === 'shortcuts'}>
-        <ShortcutsWidget />
+        <ShortcutsWidget onRunShortcut={props.onRunShortcut} />
       </Match>
       <Match when={id === 'video-lessons'}>
         <VideoLessonsWidget onOpenLesson={props.onOpenLesson} />
@@ -182,31 +185,85 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         />
       </Match>
       <Match when={id === 'drive-pinned'}>
-        <DrivePinnedWidget />
+        <DrivePinnedWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('documents')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'team-chats'}>
-        <TeamChatsWidget />
+        <TeamChatsWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('channels')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'my-tasks'}>
-        <MyTasksWidget />
+        <MyTasksWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('tasks')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'agents-mail'}>
-        <AgentsMailWidget />
+        <AgentsMailWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('agents')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'pinned-bases'}>
-        <PinnedBasesWidget />
+        <PinnedBasesWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('documents')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'pr-reviews'}>
-        <PrReviewsWidget />
+        <PrReviewsWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('reviews')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'crm-pipeline'}>
-        <CrmPipelineWidget />
+        <CrmPipelineWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('companies')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'passwords-quick'}>
-        <PasswordsQuickWidget />
+        <PasswordsQuickWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('passwords')
+              : undefined
+          }
+        />
       </Match>
       <Match when={id === 'today-calendar'}>
-        <TodayCalendarWidget />
+        <TodayCalendarWidget
+          onOpen={
+            props.onOpenSection
+              ? () => props.onOpenSection?.('calendar')
+              : undefined
+          }
+        />
       </Match>
     </Switch>
   );

@@ -16,10 +16,15 @@ const mocks = vi.hoisted(() => ({
   store: new Map<string, SectionQuickStore>(),
 }));
 
-vi.mock('@core/constant/featureFlags', () => ({
-  enableRoxOverhaulSectionQuickBar: { enabled: true },
-  isFeatureEnabled: () => mocks.flagEnabled,
-}));
+vi.mock('@core/constant/featureFlags', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@core/constant/featureFlags')>();
+  return {
+    ...actual,
+    enableRoxOverhaulSectionQuickBar: { enabled: true },
+    isFeatureEnabled: () => mocks.flagEnabled,
+  };
+});
 
 vi.mock('@app/preferences/use-preference', () => ({
   usePreference: (key: string, options: { default: SectionQuickStore }) => {
@@ -139,6 +144,13 @@ describe('SectionQuickBar', () => {
 
     fireEvent.click(screen.getByText('Скрыть панель в этом разделе'));
     expect(screen.queryByLabelText('Быстрые действия: Почта')).toBeNull();
+  });
+
+  it('safely dispatches default actions when onAction is omitted', () => {
+    render(() => <SectionQuickBar sectionId="tasks" />);
+    expect(() =>
+      fireEvent.click(screen.getByText('Новая задача'))
+    ).not.toThrow();
   });
 });
 

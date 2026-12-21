@@ -1,4 +1,5 @@
-import { For, Show } from 'solid-js';
+import homeTutorialVideo from '@app/features/video-tutorials/assets/home.mp4';
+import { createSignal, For, Show } from 'solid-js';
 
 export type ShortcutCheatItem = {
   keys: string[];
@@ -16,7 +17,11 @@ export const SHORTCUT_ITEMS: ShortcutCheatItem[] = [
   { keys: ['?'], label: 'Все шорткаты' },
 ];
 
-export function ShortcutsWidget() {
+export type ShortcutsWidgetProps = {
+  onRunShortcut?: (item: ShortcutCheatItem) => void;
+};
+
+export function ShortcutsWidget(props: ShortcutsWidgetProps) {
   return (
     <section
       data-testid="shortcuts-widget"
@@ -31,7 +36,11 @@ export function ShortcutsWidget() {
       <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
         <For each={SHORTCUT_ITEMS}>
           {(item) => (
-            <div class="flex items-center justify-between gap-1.5 rounded-md px-1 py-0.5 hover:bg-hover/50">
+            <button
+              type="button"
+              onClick={() => props.onRunShortcut?.(item)}
+              class="flex items-center justify-between gap-1.5 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-hover/50 focus-visible:outline-2 focus-visible:outline-accent"
+            >
               <span class="truncate text-[10px] text-ink-muted">
                 {item.label}
               </span>
@@ -44,7 +53,7 @@ export function ShortcutsWidget() {
                   )}
                 </For>
               </span>
-            </div>
+            </button>
           )}
         </For>
       </div>
@@ -96,6 +105,16 @@ export type VideoLessonsWidgetProps = {
 
 export function VideoLessonsWidget(props: VideoLessonsWidgetProps) {
   const lessons = () => props.lessons ?? VIDEO_LESSONS;
+  const [previewLesson, setPreviewLesson] =
+    createSignal<VideoLessonMeta | null>(null);
+
+  const handleOpen = (lesson: VideoLessonMeta) => {
+    if (props.onOpenLesson) {
+      props.onOpenLesson(lesson);
+      return;
+    }
+    setPreviewLesson(lesson);
+  };
 
   return (
     <section
@@ -116,7 +135,7 @@ export function VideoLessonsWidget(props: VideoLessonsWidgetProps) {
           {(lesson) => (
             <button
               type="button"
-              onClick={() => props.onOpenLesson?.(lesson)}
+              onClick={() => handleOpen(lesson)}
               class="group flex items-center gap-2.5 rounded-lg p-1 text-left transition-colors hover:bg-hover/60"
             >
               <div
@@ -143,6 +162,50 @@ export function VideoLessonsWidget(props: VideoLessonsWidgetProps) {
           )}
         </For>
       </div>
+
+      <Show when={previewLesson()}>
+        {(lesson) => (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={lesson().title}
+            data-testid="video-lesson-modal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+            onClick={() => setPreviewLesson(null)}
+          >
+            <div
+              class="w-full max-w-2xl overflow-hidden rounded-2xl border border-edge-muted bg-surface shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div class="flex items-center justify-between gap-3 border-b border-edge-muted px-4 py-3">
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-semibold text-ink">
+                    {lesson().title}
+                  </div>
+                  <div class="text-xs text-ink-muted">
+                    {lesson().category} · {lesson().duration}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewLesson(null)}
+                  class="rounded-lg border border-edge-muted px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-hover"
+                >
+                  Закрыть
+                </button>
+              </div>
+              <div class="bg-black">
+                <video
+                  src={homeTutorialVideo}
+                  controls
+                  playsinline
+                  class="aspect-video w-full"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </Show>
     </section>
   );
 }

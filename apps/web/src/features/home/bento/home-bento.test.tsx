@@ -189,4 +189,28 @@ describe('HomeBentoView', () => {
       screen.getByTestId('bento-slot-pinned-bases').getAttribute('data-span')
     ).toBe('full');
   });
+
+  it('supports interactive shortcuts, video lesson modal, and operational widget open callbacks', () => {
+    const onRunShortcut = vi.fn();
+    const onOpenSection = vi.fn();
+    render(() => (
+      <HomeBentoView
+        onRunShortcut={onRunShortcut}
+        onOpenSection={onOpenSection}
+      />
+    ));
+
+    fireEvent.click(screen.getByText('Палитра команд'));
+    expect(onRunShortcut).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText('Командная палитра и быстрый поиск'));
+    expect(screen.getByTestId('video-lesson-modal')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(screen.queryByTestId('video-lesson-modal')).toBeNull();
+
+    const openButtons = screen.getAllByRole('button', { name: 'Открыть →' });
+    expect(openButtons.length).toBeGreaterThanOrEqual(4);
+    fireEvent.click(openButtons[0]!);
+    expect(onOpenSection).toHaveBeenCalledWith('documents');
+  });
 });

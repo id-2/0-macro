@@ -4,6 +4,7 @@ function DenseWidgetShell(props: {
   testId: string;
   title: string;
   meta?: string;
+  onOpen?: () => void;
   children: JSX.Element;
 }) {
   return (
@@ -15,11 +16,22 @@ function DenseWidgetShell(props: {
         <h2 class="truncate text-[12px] font-semibold tracking-tight text-ink">
           {props.title}
         </h2>
-        {props.meta ? (
-          <span class="shrink-0 text-[10px] tabular-nums text-ink-extra-muted">
-            {props.meta}
-          </span>
-        ) : null}
+        <div class="flex shrink-0 items-center gap-2">
+          {props.meta ? (
+            <span class="text-[10px] tabular-nums text-ink-extra-muted">
+              {props.meta}
+            </span>
+          ) : null}
+          {props.onOpen ? (
+            <button
+              type="button"
+              onClick={() => props.onOpen?.()}
+              class="rounded px-1.5 py-0.5 text-[10px] font-medium text-ink-muted transition-colors hover:bg-hover hover:text-ink"
+            >
+              Открыть →
+            </button>
+          ) : null}
+        </div>
       </div>
       <div class="flex flex-1 flex-col divide-y divide-edge-muted/45">
         {props.children}
@@ -48,7 +60,7 @@ function DenseRow(props: { label: string; detail?: string; badge?: string }) {
   );
 }
 
-export function DrivePinnedWidget() {
+export function DrivePinnedWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: 'Q1 Product Spec.pdf', detail: '2.4 МБ', badge: 'PDF' },
     { label: 'Дизайн-система Bento v4', detail: '14м', badge: 'Док' },
@@ -60,13 +72,14 @@ export function DrivePinnedWidget() {
       testId="drive-pinned-widget"
       title="Диск · закреплённые"
       meta="4"
+      onOpen={props.onOpen}
     >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function TeamChatsWidget() {
+export function TeamChatsWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: '#product-design', detail: '2м', badge: '3' },
     { label: '#engineering', detail: '11м', badge: '7' },
@@ -78,13 +91,14 @@ export function TeamChatsWidget() {
       testId="team-chats-widget"
       title="Чаты команды"
       meta="10 нов."
+      onOpen={props.onOpen}
     >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function MyTasksWidget() {
+export function MyTasksWidget(props: { onOpen?: () => void }) {
   const items = [
     {
       label: 'Проверить адаптивность Home Bento',
@@ -96,13 +110,18 @@ export function MyTasksWidget() {
     { label: 'Согласовать превью видеоуроков', detail: 'чт' },
   ];
   return (
-    <DenseWidgetShell testId="my-tasks-widget" title="Мои задачи" meta="4">
+    <DenseWidgetShell
+      testId="my-tasks-widget"
+      title="Мои задачи"
+      meta="4"
+      onOpen={props.onOpen}
+    >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function AgentsMailWidget() {
+export function AgentsMailWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: 'Rox R1 Max · триаж входящих', detail: '12 писем', badge: 'OK' },
     { label: 'Агент дайджеста · отчёт готов', detail: '09:00', badge: 'Нов.' },
@@ -114,13 +133,14 @@ export function AgentsMailWidget() {
       testId="agents-mail-widget"
       title="Агенты и почта"
       meta="3 актив."
+      onOpen={props.onOpen}
     >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function PinnedBasesWidget() {
+export function PinnedBasesWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: 'Роадмап Q1 2027', detail: '148 записей' },
     { label: 'База знаний команды', detail: '62 стр.' },
@@ -131,13 +151,14 @@ export function PinnedBasesWidget() {
       testId="pinned-bases-widget"
       title="Закреплённые базы"
       meta="3"
+      onOpen={props.onOpen}
     >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function PrReviewsWidget() {
+export function PrReviewsWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: 'feat(home): bento v4 layout', detail: 'CI pass', badge: '#412' },
     {
@@ -152,13 +173,18 @@ export function PrReviewsWidget() {
     },
   ];
   return (
-    <DenseWidgetShell testId="pr-reviews-widget" title="Ревью PR" meta="3">
+    <DenseWidgetShell
+      testId="pr-reviews-widget"
+      title="Ревью PR"
+      meta="3"
+      onOpen={props.onOpen}
+    >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function CrmPipelineWidget() {
+export function CrmPipelineWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: 'Enterprise · 4 сделки', detail: '€84k', badge: 'Переговоры' },
     { label: 'Growth · 11 сделок', detail: '€42k', badge: 'Демо' },
@@ -169,13 +195,14 @@ export function CrmPipelineWidget() {
       testId="crm-pipeline-widget"
       title="Воронка CRM"
       meta="€126k"
+      onOpen={props.onOpen}
     >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function PasswordsQuickWidget() {
+export function PasswordsQuickWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: 'GitHub Org Admin', detail: '2FA · 18с' },
     { label: 'Cloudflare Production', detail: 'ключ' },
@@ -186,13 +213,14 @@ export function PasswordsQuickWidget() {
       testId="passwords-quick-widget"
       title="Пароли"
       meta="Сейф"
+      onOpen={props.onOpen}
     >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
   );
 }
 
-export function TodayCalendarWidget() {
+export function TodayCalendarWidget(props: { onOpen?: () => void }) {
   const items = [
     { label: 'Стендап продукта', detail: '11:00' },
     { label: 'Дизайн-ревью Bento v4', detail: '14:30' },
@@ -203,6 +231,7 @@ export function TodayCalendarWidget() {
       testId="today-calendar-widget"
       title="Календарь на сегодня"
       meta="3"
+      onOpen={props.onOpen}
     >
       <For each={items}>{(item) => <DenseRow {...item} />}</For>
     </DenseWidgetShell>
