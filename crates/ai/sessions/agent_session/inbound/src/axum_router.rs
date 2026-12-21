@@ -1091,6 +1091,30 @@ pub(crate) fn control_principal(
     }
 }
 
+/// Whether the person themselves sends this, in their own signed-in session.
+fn is_owner_in_person(
+    caller: &UserBotOrHarnessAuthorization,
+    headers: &axum::http::HeaderMap,
+) -> bool {
+    matches!(caller, UserBotOrHarnessAuthorization::User(user)
+        if rox_authorization_inbound::is_in_person(user, headers))
+}
+
+/// [`control_principal`] for a session that exists: a personal bot takes
+/// nothing but its owner's own session for the owner.
+async fn session_principal<R: AgentSessionNotificationRecipient>(
+    caller: &UserBotOrHarnessAuthorization,
+    headers: &axum::http::HeaderMap,
+    recipient: &R,
+    session_id: AgentSessionId,
+) -> Result<agent_session_core::control::ControlPrincipal, AgentSessionApiError> {
+    let principal = control_principal(caller, headers);
+    if is_owner_in_person(caller, headers) || !recipient.runs_personal_bot(session_id).await? {
+        return Ok(principal);
+    }
+    Ok(principal.at_personal_bot())
+}
+
 #[utoipa::path(
     post,
     path = "/agent-sessions/{session_id}/control",
@@ -1154,7 +1178,13 @@ pub async fn control_agent_session_handler<
     )
     .await?;
 
-    let principal = control_principal(&caller.authorization, &headers);
+    let principal = session_principal(
+        &caller.authorization,
+        &headers,
+        state.recipient.as_ref(),
+        AgentSessionId::new_from_uuid(session_id),
+    )
+    .await?;
 
     let accepted = state
         .recipient
@@ -1261,6 +1291,13 @@ pub async fn edit_queued_action_handler<
         .authorization
         .acting_user()
         .map(|user| user.rox_user_id.clone());
+    let principal = session_principal(
+        &caller.authorization,
+        &headers,
+        state.recipient.as_ref(),
+        session_id,
+    )
+    .await?;
     state
         .recipient
         .edit_queued_control(
@@ -1268,7 +1305,7 @@ pub async fn edit_queued_action_handler<
             AgentActionId::from_uuid(action_id),
             request.prompt,
             actor,
-            control_principal(&caller.authorization, &headers),
+            principal,
         )
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -2479,7 +2516,17 @@ async fn create_agent_session<
         Some(prompt) => {
             // The same rule as a control prompt's tab, so creating with a
             // prompt grants nothing prompting afterwards would not.
-            let principal = control_principal(&caller.authorization, &headers);
+            let mut principal = control_principal(&caller.authorization, &headers);
+            if let Some(bot) = request.bot_id
+                && !is_owner_in_person(&caller.authorization, &headers)
+                && state
+                    .bots
+                    .bot_facts(BotId::new_from_uuid(bot))
+                    .await?
+                    .is_some_and(|facts| facts.personal)
+            {
+                principal = principal.at_personal_bot();
+            }
             let client = principal
                 .admit_client(
                     request

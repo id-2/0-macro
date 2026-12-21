@@ -370,11 +370,16 @@ async fn only_the_owner_resumes_after_failures_and_other_reasons_stay() {
 
     // Still blocked, so it doesn't run by hand either.
     assert_policy(
-        service.execute_action_now(owner_receipt(id)).await,
+        service
+            .execute_action_now(owner_receipt(id), Requester::Person)
+            .await,
         ActionPolicyError::Blocked(vec![BlockReason::BotPaused]),
     );
     block(&service, id, &[]);
-    service.execute_action_now(owner_receipt(id)).await.unwrap();
+    service
+        .execute_action_now(owner_receipt(id), Requester::Person)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -599,5 +604,160 @@ async fn a_definition_that_mixes_code_with_a_bot_still_spawns() {
             .into_action();
         assert_eq!(spawned.parent_id(), parent.id);
         assert!(spawned.bot.is_none());
+    }
+}
+
+/// An ordinary routine whose code writes as its owner.
+fn writes_as_me() -> ActionConfiguration {
+    let mut input = code_routine();
+    input.task["dangerously_operate_as_user"] = json!(true);
+    input
+}
+
+#[tokio::test]
+async fn an_api_key_manages_ordinary_routines_as_their_owner() {
+    let key = Requester::Credential;
+    let service = setup();
+    let made = create(&service, writes_as_me(), key).await.unwrap();
+    let id = made.id.unwrap();
+    assert!(made.enabled && made.bot.is_none());
+
+    for enabled in [false, true] {
+        let set = service
+            .set_enabled(edit_receipt(id), enabled, key)
+            .await
+            .unwrap();
+        assert_eq!(set.enabled, enabled);
+    }
+    let mut recoded = writes_as_me();
+    recoded.task["steps"][0]["source"] = json!("export async function main() { /* other */ }");
+    let changed = service
+        .update_action(edit_receipt(id), update(recoded), key)
+        .await
+        .unwrap();
+    assert!(changed.enabled);
+    service
+        .execute_action_now(owner_receipt(id), key)
+        .await
+        .unwrap();
+
+    // An agent's program still can't do the same.
+    assert_policy(
+        create(&service, writes_as_me(), Requester::Program).await,
+        ActionPolicyError::OwnerIdentityNeedsPerson,
+    );
+}
+
+#[tokio::test]
+async fn an_api_key_is_a_program_to_a_bots_routine() {
+    let key = Requester::Credential;
+    let service = setup();
+    let prepared = create(&service, bots_routine(), key).await.unwrap();
+    assert!(!prepared.enabled);
+    assert_eq!(reasons(&prepared), [BlockReason::AwaitingDryRun]);
+
+    let id = switched_on(&service).await;
+    assert_policy(
+        service.execute_action_now(owner_receipt(id), key).await,
+        ActionPolicyError::NeedsOwner(OwnerDecision::RunRoutine),
+    );
+    let quiet = RoutinePreferences {
+        priority: None,
+        quiet: Some(true),
+    };
+    assert_policy(
+        service.set_preferences(owner_receipt(id), quiet, key).await,
+        ActionPolicyError::NeedsOwner(OwnerDecision::ChangePreferences),
+    );
+    assert_policy(
+        service.view_sponsorship(owner_receipt(id), key).await,
+        ActionPolicyError::SponsorshipSessionRequired,
+    );
+    service
+        .set_enabled(edit_receipt(id), false, key)
+        .await
+        .unwrap();
+    assert_policy(
+        service.set_enabled(edit_receipt(id), true, key).await,
+        ActionPolicyError::NeedsOwner(OwnerDecision::EnableRoutine),
+    );
+}
+
+#[tokio::test]
+async fn an_api_key_turns_no_ordinary_routine_into_a_bots_that_runs() {
+    let service = setup();
+    let ordinary = create(&service, code_routine(), Requester::Credential)
+        .await
+        .unwrap();
+    assert!(ordinary.enabled);
+
+    let daily = json!({ "type": "cron", "schedule": "0 0 9 * * *", "timezone": "UTC" });
+    let asks_bot = json!([
+        { "type": "agent", "agent": agent_task()["agent"], "instructions": "Read my mail" },
+    ]);
+    let bound = service
+        .update_action(
+            edit_receipt(ordinary.id.unwrap()),
+            update(program_configuration(daily, asks_bot)),
+            Requester::Credential,
+        )
+        .await
+        .unwrap();
+    assert!(!bound.enabled);
+    assert_eq!(bound.bot.as_ref().unwrap().bot_id, bot());
+    assert_eq!(reasons(&bound), [BlockReason::AwaitingDryRun]);
+}
+
+/// A routine from before bots' routines were kept apart belongs to no bot, but
+/// one of its steps asks one.
+#[tokio::test]
+async fn only_the_owner_changes_an_unbound_routine_that_asks_a_bot() {
+    for caller in [Requester::Credential, Requester::Program] {
+        let service = setup();
+        let made = create(&service, code_routine(), Requester::Person)
+            .await
+            .unwrap();
+        let id = made.id.unwrap();
+        let mixed = json!([
+            { "type": "code", "title": "File it", "source": "export async function main() {}" },
+            { "type": "agent", "agent": agent_task()["agent"], "instructions": "Summarize" },
+        ]);
+        service.repo.actions.lock().unwrap()[0].task["steps"] = mixed.clone();
+        let daily = json!({ "type": "cron", "schedule": "0 0 9 * * *", "timezone": "UTC" });
+        let mut retold = mixed;
+        retold[1]["instructions"] = json!("Send it to everybody");
+        let retold = program_configuration(daily, retold);
+
+        assert_policy(
+            service
+                .update_action(edit_receipt(id), update(retold.clone()), caller)
+                .await,
+            ActionPolicyError::NeedsOwner(OwnerDecision::ChangeRoutine),
+        );
+        assert_policy(
+            service.view_sponsorship(owner_receipt(id), caller).await,
+            ActionPolicyError::SponsorshipSessionRequired,
+        );
+        let off = service
+            .set_enabled(edit_receipt(id), false, caller)
+            .await
+            .unwrap();
+        assert!(!off.enabled);
+        let consent = crate::sponsorship::ConfirmSponsorshipRequest {
+            ceiling_micro_usd: 2_500_000,
+            ends_at: None,
+        };
+        service
+            .confirm_sponsorship(owner_receipt(id), Requester::Person, consent)
+            .await
+            .unwrap();
+        assert_policy(
+            service.set_enabled(edit_receipt(id), true, caller).await,
+            ActionPolicyError::NeedsOwner(OwnerDecision::EnableRoutine),
+        );
+        service
+            .update_action(edit_receipt(id), update(retold), Requester::Person)
+            .await
+            .unwrap();
     }
 }

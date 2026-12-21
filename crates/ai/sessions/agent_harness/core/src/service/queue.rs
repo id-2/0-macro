@@ -459,6 +459,7 @@ where
         if !matches!(command, HarnessCommand::Open(_)) {
             self.ensure_hydrated(session_id).await?;
         }
+        self.ensure_may_drive(session_id, &command).await?;
         match &command {
             HarnessCommand::Open(open)
                 if AgentKind::of(open.bot_id) == AgentKind::SandboxedCoder

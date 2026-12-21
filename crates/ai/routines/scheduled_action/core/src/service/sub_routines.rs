@@ -371,8 +371,11 @@ where
             for child in children {
                 let follows = match (&child.sub_routine, parent.enabled) {
                     (Some(link), true) => {
-                        let needs_person = child.bot.is_some() || writes_as_owner(&child.task);
-                        link.paused_by_parent && (actor.is_person() || !needs_person)
+                        let may = match &child.bot {
+                            Some(_) => actor.is_person(),
+                            None => actor.speaks_for_owner() || !writes_as_owner(&child.task),
+                        };
+                        link.paused_by_parent && may
                     }
                     (Some(_), false) => child.enabled,
                     (None, _) => false,

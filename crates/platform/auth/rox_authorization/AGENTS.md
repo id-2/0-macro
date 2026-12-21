@@ -16,6 +16,9 @@ an entity is an entity-access receipt in the calling domain, not this crate. Lay
   `is_program_run`; sign-in routes answer `PROGRAM_SIGN_IN_REFUSAL`. Routes
   that only ask a program to confirm use `is_agent_run`, which leaves owner
   routine steps alone. The program header alone never holds.
+- What only the owner of a personal bot may do asks `is_in_person`: their own
+  session with no program in it. An API key or an SDK token passes
+  `is_program_run`, but not this.
 - A routine step running as its owner signs only `routine_id`: never test
   `agent_id` alone for "is this a person". An artifact's page signs
   `artifact_id`, which `attribution()` reads first as `Artifact`; both

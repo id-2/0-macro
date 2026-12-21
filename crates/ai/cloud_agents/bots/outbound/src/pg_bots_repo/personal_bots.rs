@@ -13,6 +13,26 @@ use uuid::Uuid;
 
 type Tx<'a> = sqlx::Transaction<'a, sqlx::Postgres>;
 
+impl PgBotsRepo {
+    /// Whose personal bot this is, deleted or not; none for any other bot.
+    pub async fn personal_owner(
+        &self,
+        bot_id: BotId,
+    ) -> anyhow::Result<Option<RoxUserIdStr<'static>>> {
+        sqlx::query_scalar!(
+            r#"
+            SELECT owner_user_id AS "owner!: RoxUserIdStr<'static>"
+            FROM bots
+            WHERE id = $1 AND personal AND owner_user_id IS NOT NULL
+            "#,
+            bot_id.as_uuid(),
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .context("failed to read whose personal bot it is")
+    }
+}
+
 /// Hold the owner's personal bots until the transaction ends, so counting them
 /// and picking a handle stay true until the write that relies on it commits.
 async fn hold_personal_bots(tx: &mut Tx<'_>, owner_user_id: &str) -> anyhow::Result<()> {

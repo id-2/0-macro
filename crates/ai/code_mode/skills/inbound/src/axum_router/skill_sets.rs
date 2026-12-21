@@ -9,10 +9,9 @@ use axum::{
 use bot_id::BotId;
 use bots_core::proposals::{BotChangeProposed, ProposeBotChangeRequest};
 use chrono::{DateTime, Utc};
-use rox_authorization_core::models::RoxAuthorization;
 use rox_authorization_core::ports::RoxAuthorizationService;
 use rox_authorization_inbound::{
-    ActingUser, ActingUserAuthorization, RoxAuthorizationExtractor, is_program_run,
+    ActingUser, ActingUserAuthorization, RoxAuthorizationExtractor, is_in_person,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -93,11 +92,10 @@ pub(super) fn acting_bot(caller: &ActingUserAuthorization) -> Option<BotId> {
         .or(caller.user.agent_id)
 }
 
-/// Only a user's own credential, signed for no program, speaks for the owner:
-/// a bot's or harness's credential names the owner as its acting user too.
+/// Only the owner's own session speaks for them ([`is_in_person`]): a bot's or
+/// harness's credential names the owner as its acting user too.
 fn skill_set_caller(caller: &ActingUserAuthorization, headers: &HeaderMap) -> SkillSetCaller {
-    let is_user = matches!(caller.principal, RoxAuthorization::User(_));
-    if is_user && !is_program_run(caller.user.attribution(), headers) {
+    if is_in_person(&caller.user, headers) {
         SkillSetCaller::Owner
     } else {
         SkillSetCaller::Program

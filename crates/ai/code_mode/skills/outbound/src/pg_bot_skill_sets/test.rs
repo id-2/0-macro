@@ -44,6 +44,37 @@ async fn each_bot_has_its_own_entries_and_the_last_change_wins(pool: PgPool) -> 
     Ok(())
 }
 
+/// A skill is saved as a document or in the registry; an item of either kind of
+/// id that is no skill is none.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn skills_are_known_wherever_they_are_saved(pool: PgPool) -> anyhow::Result<()> {
+    sqlx::raw_sql(
+        r#"
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
+        VALUES ('00000000-0000-4000-8000-000000000001', 'owner', 'owner@example.com', 'stripe_owner');
+        INSERT INTO "User" (id, email, rox_user_id)
+        VALUES ('macro|owner@example.com', 'owner@example.com', '00000000-0000-4000-8000-000000000001');
+        INSERT INTO skills (id, slug, scope_kind, owner_user_id, title)
+        VALUES ('00000000-0000-0000-0000-000000000001', 'report', 'personal', 'macro|owner@example.com', 'Report');
+        INSERT INTO "Document" (id, name, owner, "fileType")
+        VALUES ('00000000-0000-0000-0000-000000000002', 'Skill', 'macro|owner@example.com', 'md'),
+               ('00000000-0000-0000-0000-000000000003', 'Notes', 'macro|owner@example.com', 'md');
+        INSERT INTO document_sub_type (document_id, sub_type)
+        VALUES ('00000000-0000-0000-0000-000000000002', 'skill');
+        "#,
+    )
+    .execute(&pool)
+    .await?;
+    let sets = PgBotSkillSets::new(pool);
+    let notes = Uuid::from_u128(3);
+
+    assert!(sets.any_skill(&[notes, FIRST]).await?);
+    assert!(sets.any_skill(&[notes, SECOND]).await?);
+    assert!(!sets.any_skill(&[notes, Uuid::from_u128(4)]).await?);
+    assert!(!sets.any_skill(&[]).await?);
+    Ok(())
+}
+
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn only_the_user_who_owns_a_live_bot_owns_it(pool: PgPool) -> anyhow::Result<()> {
     let bot = insert_bot(&pool, 10).await?;

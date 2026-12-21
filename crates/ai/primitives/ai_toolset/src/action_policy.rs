@@ -16,7 +16,9 @@ pub use tools::is_listed as is_listed_tool;
 #[cfg(test)]
 mod test;
 
-use agent_attribution::scope::{SessionScope, matches};
+use std::collections::HashSet;
+
+use agent_attribution::scope::{SessionScope, matches, percent_decoded};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -56,7 +58,9 @@ pub enum ActionType {
     ShareAccess,
     /// Changing teams, channels and who is in them.
     ManagePeople,
-    /// Starting agents, automations and imports.
+    /// Starting automations and imports. Starting or steering another agent
+    /// or chat belongs here too, but is asked about every time: that agent
+    /// has the owner's whole access and none of these modes.
     StartWork,
     /// Using an app outside Rox.
     UseConnectedApp,
@@ -143,7 +147,9 @@ impl ActionType {
 pub enum ActionMode {
     /// Do it.
     DoIt,
-    /// Do it in a turn the owner started; otherwise ask.
+    /// Do it in a turn the owner started; otherwise ask. Mail, messages, the
+    /// calendar and sharing go only to the owner themselves this way: nobody
+    /// can tell from their words whom else they meant, so it asks.
     DoIfAsked,
     /// Ask first.
     AskFirst,
@@ -177,6 +183,9 @@ pub enum HardAction {
 pub enum ActionClass {
     /// Governed by the owner's mode for the type.
     Typed(ActionType),
+    /// Of the type, but asked about whatever its mode and whatever was
+    /// granted, unless the owner does the whole type themselves.
+    Asked(ActionType),
     /// Always left to the owner.
     Hard(HardAction),
     /// Always asked about: no entry, or an entry that says so.
@@ -214,7 +223,8 @@ impl Recipients {
 }
 
 /// One spelling per recipient: an email address, or `kind:id` for a place
-/// messages are posted to, such as `channel:…` and `external_chat:…`.
+/// messages are posted to, such as `channel:…` and `external_chat:…`, and
+/// `web:host` for a site whose address is opened.
 #[must_use]
 pub fn normalize_recipient(recipient: &str) -> String {
     recipient.trim().to_lowercase()
@@ -233,6 +243,8 @@ pub struct Action {
     pub content: Value,
     /// The agent a [`ActionClass::BotSettings`] change is about.
     pub agent: Option<Uuid>,
+    /// Whether a connected app does it, so every argument is that app's.
+    pub connected: bool,
 }
 
 impl Action {
@@ -243,12 +255,17 @@ impl Action {
         Self {
             operation: name.to_owned(),
             class,
-            recipients: recipients(class, || tools::recipients(name, arguments)),
+            recipients: recipients(
+                class,
+                || tools::recipients(name, arguments),
+                tools::opened_address(name, arguments),
+            ),
             content: arguments.clone(),
             agent: arguments
                 .get("botId")
                 .and_then(Value::as_str)
                 .and_then(|id| id.parse().ok()),
+            connected: false,
         }
     }
 
@@ -261,6 +278,7 @@ impl Action {
             recipients: Recipients::None,
             content: arguments.clone(),
             agent: None,
+            connected: true,
         }
     }
 
@@ -284,17 +302,22 @@ impl Action {
         Self {
             operation: format!("{method} {path}"),
             class,
-            recipients: recipients(class, || request_recipients(method, path, body)),
+            recipients: recipients(
+                class,
+                || request_recipients(method, path, body),
+                requested_address(method, path, body),
+            ),
             content: json!({"method": method, "path": path, "query": query, "body": body}),
             agent: path
                 .split('/')
                 .skip_while(|segment| !matches!(*segment, "agents" | "bots"))
                 .nth(1)
                 .and_then(|id| id.parse().ok()),
+            connected: false,
         }
     }
 
-    /// The type of action, when it has one.
+    /// The type of action a grant for it names, when one can cover it.
     #[must_use]
     pub fn action_type(&self) -> Option<ActionType> {
         match self.class {
@@ -303,12 +326,52 @@ impl Action {
         }
     }
 
+    /// The type of action whose mode bears on it, when there is one.
+    #[must_use]
+    pub fn mode_type(&self) -> Option<ActionType> {
+        match self.class {
+            ActionClass::Typed(action_type) | ActionClass::Asked(action_type) => Some(action_type),
+            _ => None,
+        }
+    }
+
+    /// Whether Rox opens an address the bot chose. The address can carry out
+    /// what the bot read, so a turn its owner did not start asks about it.
+    #[must_use]
+    pub fn opens_address(&self) -> bool {
+        matches!(
+            self.class,
+            ActionClass::Typed(ActionType::Read | ActionType::EditWorkspace)
+        ) && self.recipients != Recipients::None
+    }
+
+    /// Every id it names, in any spelling a route or a tool reads: with or
+    /// without hyphens, in any case, percent-encoded in a path.
+    #[must_use]
+    pub fn named_ids(&self) -> HashSet<Uuid> {
+        const ID_DIGITS: usize = 32;
+        /// Digits right before or after an id may run into it. More than this
+        /// is a hash or a file, not an id.
+        const LONGEST_RUN: usize = 2 * ID_DIGITS;
+        percent_decoded(&self.content.to_string())
+            .replace('-', "")
+            .split(|character: char| !character.is_ascii_hexdigit())
+            .filter(|run| (ID_DIGITS..=LONGEST_RUN).contains(&run.len()))
+            .flat_map(|run| {
+                (0..=run.len() - ID_DIGITS)
+                    .filter_map(|start| run[start..start + ID_DIGITS].parse().ok())
+            })
+            .collect()
+    }
+
     /// Whether it affects anything but the owner's own workspace, so it is
     /// recorded before it happens.
     #[must_use]
     pub fn is_external(&self) -> bool {
         match self.class {
-            ActionClass::Typed(action_type) => action_type.is_external(),
+            ActionClass::Typed(action_type) | ActionClass::Asked(action_type) => {
+                action_type.is_external()
+            }
             ActionClass::Hard(_) | ActionClass::AlwaysAsk => true,
             ActionClass::Session | ActionClass::Memory | ActionClass::BotSettings => false,
         }
@@ -322,12 +385,19 @@ impl Action {
             ActionClass::Typed(ActionType::UseConnectedApp) => {
                 format!("Use {}", self.operation)
             }
-            ActionClass::Typed(action_type) => action_type.phrase().to_owned(),
+            ActionClass::Typed(ActionType::Read) if self.opens_address() => {
+                "Open a web page".to_owned()
+            }
+            ActionClass::Asked(ActionType::StartWork) => "Start or steer another agent".to_owned(),
+            ActionClass::Asked(ActionType::EditWorkspace) => "Change a skill".to_owned(),
+            ActionClass::Typed(action_type) | ActionClass::Asked(action_type) => {
+                action_type.phrase().to_owned()
+            }
             _ => self.operation.clone(),
         };
         let names = self.recipients.names();
         if !names.is_empty() {
-            summary.push_str(" to ");
+            summary.push_str(if self.opens_address() { " at " } else { " to " });
             summary.push_str(&names.join(", "));
         }
         let body = self.content.get("body").unwrap_or(&self.content);
@@ -349,13 +419,43 @@ const CONNECTED_CALLS: [&str; 2] = [
     "/teammates/me/connected-apps/{kind}/{key}/calls",
 ];
 
-/// Whom an action of `class` reaches: nobody for a type that is not aimed at
-/// anyone, else what `read` finds in the call.
-fn recipients(class: ActionClass, read: impl FnOnce() -> Recipients) -> Recipients {
+/// Whom an action of `class` reaches: what `read` finds in the call for a type
+/// that is aimed at someone, and the site of the `address` it opens for one
+/// that isn't. Everything else reaches nobody.
+fn recipients(
+    class: ActionClass,
+    read: impl FnOnce() -> Recipients,
+    address: Option<&Value>,
+) -> Recipients {
     match class {
         ActionClass::Typed(action_type) if action_type.has_recipients() => read(),
+        ActionClass::Typed(ActionType::Read | ActionType::EditWorkspace) => {
+            address.map_or(Recipients::None, site)
+        }
         _ => Recipients::None,
     }
+}
+
+/// The site `address` is on; unknown when it isn't plainly a web address.
+fn site(address: &Value) -> Recipients {
+    let host = address
+        .as_str()
+        .and_then(|address| address.trim().parse::<axum::http::Uri>().ok())
+        .and_then(|address| address.host().map(str::to_owned));
+    host.map_or(Recipients::Unknown, |host| {
+        Recipients::Known(vec![normalize_recipient(&format!("web:{host}"))])
+    })
+}
+
+/// The web address a request has Rox open, for the requests that name one.
+fn requested_address<'a>(method: &str, path: &str, body: &'a Value) -> Option<&'a Value> {
+    if method == "POST" && matches(path, "/web/fetch") {
+        return Some(&body["url"]);
+    }
+    if method == "PUT" && matches(path, "/crm/companies/{company_id}/logo") {
+        return body.get("url");
+    }
+    None
 }
 
 /// Whether the tables name the request, so a new SDK write is not forgotten.
@@ -535,8 +635,8 @@ pub enum Decision {
 ///
 /// The order is the policy: a pause stops everything but reading; the fixed
 /// list goes to the owner before any mode or grant is read; then their own
-/// choice to do it themselves; then a trial, which does nothing; then grants
-/// and modes.
+/// choice to do it themselves; then a trial, which does nothing; then what is
+/// asked about every time; then grants and modes.
 #[must_use]
 pub fn decide(action: &Action, now: &Circumstances) -> Decision {
     const RUN: Decision = Decision::Run { grant: None };
@@ -558,7 +658,7 @@ pub fn decide(action: &Action, now: &Circumstances) -> Decision {
         }
         ActionClass::BotSettings => return RUN,
         ActionClass::AlwaysAsk => return Decision::Ask,
-        ActionClass::Typed(action_type) => action_type,
+        ActionClass::Typed(action_type) | ActionClass::Asked(action_type) => action_type,
     };
     if now.mode == ActionMode::HandOver {
         return Decision::HandOver(HandOver::Mode);
@@ -566,13 +666,21 @@ pub fn decide(action: &Action, now: &Circumstances) -> Decision {
     if now.run == RunMode::Draft && action_type != ActionType::Read {
         return Decision::Draft;
     }
+    if matches!(action.class, ActionClass::Asked(_)) {
+        return Decision::Ask;
+    }
 
+    // A trial opens the pages its automation will: the owner sees them on its
+    // card, whose grant names their sites.
+    let opens_unasked = action.opens_address() && !now.asked_by_owner && now.run != RunMode::Draft;
     let granted = |automation: Option<Uuid>| {
         now.grants
             .iter()
             .find(|grant| {
                 grant.action_type == action_type
                     && grant.automation_id == automation
+                    // A grant to open some sites is none to read the rest.
+                    && (action_type != ActionType::Read || action.opens_address())
                     && reaches_only(&action.recipients, &now.owner_addresses, &grant.recipients)
             })
             .map(|grant| grant.id)
@@ -584,12 +692,20 @@ pub fn decide(action: &Action, now: &Circumstances) -> Decision {
     {
         return Decision::Run { grant: Some(grant) };
     }
+    let by_own_grant =
+        || granted(None).map_or(Decision::Ask, |grant| Decision::Run { grant: Some(grant) });
     match now.mode {
-        ActionMode::DoIt if !action_type.needs_grant() => RUN,
-        ActionMode::DoIt => {
-            granted(None).map_or(Decision::Ask, |grant| Decision::Run { grant: Some(grant) })
+        ActionMode::DoIt if action_type.needs_grant() || opens_unasked => by_own_grant(),
+        ActionMode::DoIt => RUN,
+        ActionMode::DoIfAsked if now.asked_by_owner => {
+            let reaches_others =
+                action_type.needs_grant() || action_type == ActionType::ShareAccess;
+            if reaches_others && !reaches_only(&action.recipients, &now.owner_addresses, &[]) {
+                by_own_grant()
+            } else {
+                RUN
+            }
         }
-        ActionMode::DoIfAsked if now.asked_by_owner => RUN,
         ActionMode::DoIfAsked | ActionMode::AskFirst => Decision::Ask,
         ActionMode::HandOver => Decision::HandOver(HandOver::Mode),
     }

@@ -544,8 +544,12 @@ impl From<Requester> for RunCaller {
 /// may make a routine write as them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Requester {
-    /// The person in the app, with a credential signed for no program.
+    /// The person in the app, in their own signed-in session.
     Person,
+    /// Whoever holds another credential of theirs that names no program, such
+    /// as an API key. It counts as the person, except for what runs one of
+    /// their personal bots.
+    Credential,
     /// A program acting for them: an agent's or a routine's run
     /// (`rox_authorization_inbound::is_program_run`), or an internal caller.
     Program,

@@ -1,5 +1,8 @@
 //! Proposals to change personal bots, and pausing and deleting bots.
 
+#[cfg(test)]
+mod test;
+
 use std::sync::Arc;
 
 use axum::{
@@ -20,7 +23,7 @@ use model_error_response::ErrorResponse;
 use rox_authorization_core::{models::RoxAuthorization, ports::RoxAuthorizationService};
 use rox_authorization_inbound::{
     RoxAuthorizationExtractor, RoxAuthorizationState, UserOrInternal, UserOrInternalAuthorization,
-    UserOrInternalCaller, is_program_run,
+    is_in_person,
 };
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::Deserialize;
@@ -28,15 +31,13 @@ use uuid::Uuid;
 
 use super::{BotPath, BotProposalRefused, BotsHandlerErr};
 
-/// Who a request speaks for. Only a user's own credential, signed for no
-/// program, speaks for the user in person; an internal service names the user
-/// it works for too.
+/// Who a request speaks for: the user only in their own session
+/// ([`is_in_person`]). An internal service names the user it works for too.
 pub(super) fn bot_caller(
     authorization: &UserOrInternalAuthorization,
     headers: &HeaderMap,
 ) -> BotCaller {
-    let is_user = authorization.caller == UserOrInternalCaller::User;
-    if is_user && !is_program_run(authorization.user.attribution(), headers) {
+    if is_in_person(&authorization.user, headers) {
         BotCaller::Owner
     } else {
         BotCaller::Program {
@@ -49,9 +50,7 @@ pub(super) fn bot_caller(
 /// harness's credential is a program's.
 pub(super) fn principal_caller(authorization: &RoxAuthorization, headers: &HeaderMap) -> BotCaller {
     match authorization {
-        RoxAuthorization::User(user) if !is_program_run(user.attribution(), headers) => {
-            BotCaller::Owner
-        }
+        RoxAuthorization::User(user) if is_in_person(user, headers) => BotCaller::Owner,
         RoxAuthorization::User(user) => BotCaller::Program {
             bot_id: user.agent_id,
         },

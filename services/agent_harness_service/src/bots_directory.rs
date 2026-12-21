@@ -58,7 +58,9 @@ impl BotDirectory for PgBotDirectory {
             Some(BotOwner::Team { team_id }) => (None, Some(team_id)),
             None => (None, None),
         };
-        let (is_managed, harness_id, managed_profile, selected_channels) = if row.has_agent {
+        let (is_managed, harness_id, managed_profile, selected_channels, personal) = if row
+            .has_agent
+        {
             let agent = self
                 .repo
                 .get_agent(bot)
@@ -74,15 +76,22 @@ impl BotDirectory for PgBotDirectory {
             let selected_channels = agent
                 .as_ref()
                 .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
+            let personal = agent.as_ref().is_some_and(|agent| agent.personal);
             let managed_profile = agent.map(|agent| ManagedAgentProfile {
                 model: agent.run_model().to_owned(),
                 harness: agent.harness,
                 instructions: agent.instructions,
                 mcp_servers: agent.mcp,
             });
-            (is_managed, harness_id, managed_profile, selected_channels)
+            (
+                is_managed,
+                harness_id,
+                managed_profile,
+                selected_channels,
+                personal,
+            )
         } else {
-            (false, None, None, false)
+            (false, None, None, false, false)
         };
         let on_team_agent_computer = match harness_id {
             Some(harness_id) => self
@@ -103,6 +112,7 @@ impl BotDirectory for PgBotDirectory {
             on_team_agent_computer,
             managed_profile,
             selected_channels,
+            personal,
         }))
     }
 

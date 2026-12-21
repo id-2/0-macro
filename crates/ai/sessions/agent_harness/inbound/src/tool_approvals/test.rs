@@ -121,3 +121,70 @@ fn a_routine_owner_token_cannot_approve_a_held_call_without_the_marker() {
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 }
+
+/// Stands in for the sessions of a personal bot, or of any other agent.
+struct Sessions {
+    personal: bool,
+}
+
+impl PersonalBotSessions for Sessions {
+    fn ensure_may_answer(
+        &self,
+        _: AgentSessionId,
+        in_person: bool,
+    ) -> std::pin::Pin<Box<dyn Future<Output = agent_session_core::error::Result<()>> + Send + '_>>
+    {
+        Box::pin(async move {
+            if self.personal && !in_person {
+                return Err(AgentSessionError::Forbidden);
+            }
+            Ok(())
+        })
+    }
+}
+
+/// The owner's API key approves what an ordinary agent asks. What a personal
+/// bot asks is answered in the owner's own session; a key may only stop the wait.
+#[tokio::test]
+async fn an_api_key_does_not_answer_a_personal_bot() {
+    use rox_authorization_core::models::{CredentialOrigin, RoxUserAuthentication};
+    let owner = |origin| RoxUserAuthentication {
+        origin,
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
+            .unwrap(),
+        user_context: Default::default(),
+    };
+    let session = AgentSessionId::new_from_uuid(Uuid::from_u128(1));
+    let headers = HeaderMap::new();
+
+    for (personal, origin, answers) in [
+        (true, CredentialOrigin::Session, true),
+        (true, CredentialOrigin::UserApiKey, false),
+        (true, CredentialOrigin::RoxApiJwt, false),
+        (false, CredentialOrigin::UserApiKey, true),
+    ] {
+        let caller = owner(origin);
+        for answer in [
+            ToolApprovalAnswerDto::Approve,
+            ToolApprovalAnswerDto::ApproveAndRemember,
+            ToolApprovalAnswerDto::Deny,
+            ToolApprovalAnswerDto::Cancel,
+        ] {
+            let checked =
+                ensure_may_answer(&Sessions { personal }, session, answer, &caller, &headers).await;
+            let expected = answers || matches!(answer, ToolApprovalAnswerDto::Cancel);
+            assert_eq!(
+                checked.is_ok(),
+                expected,
+                "{personal} {caller:?} {answer:?}"
+            );
+            if let Err(refused) = checked {
+                assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+            }
+        }
+    }
+}

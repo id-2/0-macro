@@ -167,13 +167,17 @@ pub struct KeyedAgent {
 }
 
 impl KeyedAgent {
-    /// The provider whose key this agent can run on: only in-memory agents
-    /// on an Anthropic or OpenAI model have one.
+    /// The provider whose key this agent can run on: only a team's in-memory
+    /// agents on an Anthropic or OpenAI model have one. An in-memory agent a
+    /// person owns is their personal bot, whose model Rox chooses and pays for.
     #[must_use]
     pub fn key_provider(&self) -> Option<ModelProvider> {
-        runs_in_memory(&self.harness)
-            .then(|| ModelProvider::of_model(&self.model))
-            .flatten()
+        match &self.owner {
+            AgentOwner::Team(_) if runs_in_memory(&self.harness) => {
+                ModelProvider::of_model(&self.model)
+            }
+            AgentOwner::Team(_) | AgentOwner::User(_) => None,
+        }
     }
 }
 
@@ -229,9 +233,9 @@ pub enum AgentKeyError {
     /// The supplied value is not a key for the provider.
     #[error("value does not look like an API key for this provider")]
     MalformedKey,
-    /// The agent cannot run on a key: it is not an in-memory agent on an
+    /// The agent cannot run on a key: it is not a team's in-memory agent on an
     /// Anthropic or OpenAI model.
-    #[error("only in-memory agents on an Anthropic or OpenAI model can use an API key")]
+    #[error("only a team's in-memory agents on an Anthropic or OpenAI model can use an API key")]
     UnsupportedAgent,
     /// The agent owner's plan does not include API keys.
     #[error("a paid plan is required to use an agent's own API key")]

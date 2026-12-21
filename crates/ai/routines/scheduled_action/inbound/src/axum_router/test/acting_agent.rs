@@ -50,6 +50,23 @@ impl BotRoutineRepo for AllPersonal {
     }
 }
 
+/// Every step may run the agent it names.
+struct AnyTarget;
+
+impl scheduled_action_core::ports::TaskTargetValidator for AnyTarget {
+    async fn validate_task(&self, _: &Value, _: &RoxUserIdStr<'static>) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn unusable_knobs(
+        &self,
+        _: &Value,
+        _: &RoxUserIdStr<'static>,
+    ) -> anyhow::Result<Vec<scheduled_action_core::knob_entities::UnusableKnob>> {
+        Ok(Vec::new())
+    }
+}
+
 fn app() -> Router {
     let (tx, mut rx) = tokio::sync::mpsc::channel(32);
     tokio::spawn(async move { while rx.recv().await.is_some() {} });
@@ -60,6 +77,7 @@ fn app() -> Router {
         tx,
         Arc::new(FakeGrants::all(repo)),
     )
+    .with_target_validation(AnyTarget)
     .with_personal_bots(Arc::new(AllPersonal), Arc::new(AllPersonal));
     router_with(Arc::new(service), FakeEntityAccessService::owner_only())
 }
@@ -132,4 +150,31 @@ async fn only_a_bots_routine_has_preferences_and_they_are_its_owners() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let (status, _) = request(&app, "PUT", &url, "other", important).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+/// A key passes for the owner, except where a personal bot would run.
+#[tokio::test]
+async fn an_api_key_neither_switches_on_nor_runs_a_bots_routine() {
+    let app = app();
+    let ordinary = cron_action();
+    let (status, _) = request(&app, "POST", "/scheduled-actions", "key", ordinary).await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let mut asks_bot = cron_action();
+    asks_bot["task"] = json!({
+        "steps": [{
+            "type": "agent",
+            "agent": { "bot_id": bot_id::BotId::TEST_A.as_uuid() },
+            "instructions": "Read my mail",
+        }],
+    });
+    let (status, bots) = request(&app, "POST", "/scheduled-actions", "key", asks_bot).await;
+    assert_eq!(status, StatusCode::CREATED, "{bots}");
+    assert_eq!(bots["enabled"], json!(false));
+    let url = format!("/scheduled-actions/{}", bots["id"].as_str().unwrap());
+    let on = json!({"enabled": true});
+    let (status, body) = request(&app, "PUT", &format!("{url}/enabled"), "key", on).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (status, body) = request(&app, "POST", &format!("{url}/execute"), "key", Value::Null).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
 }

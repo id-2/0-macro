@@ -13,6 +13,7 @@ mod idle_release;
 mod notifications;
 mod owned_purge;
 mod permission_refresh;
+mod personal_bots;
 mod presentation;
 mod quota;
 mod runtime_access;

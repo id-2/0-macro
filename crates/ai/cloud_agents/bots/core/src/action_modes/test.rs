@@ -5,6 +5,26 @@ fn post(body: Value) -> String {
     digest(&Action::request("POST", "/messages/channel/1", None, &body))
 }
 
+/// A connected app's own field may be named like one of the SDK's retry keys and
+/// still say what happens, such as which payment is repeated.
+#[test]
+fn every_argument_of_a_connected_app_is_part_of_the_approval() {
+    let call = |key: &str| {
+        let arguments = json!({"title": "Pay", "operationId": key});
+        [
+            digest(&Action::connected_tool("bank", "create_order", &arguments)),
+            digest(&Action::connected_tool(
+                "bank",
+                "create_order",
+                &json!({"body": arguments}),
+            )),
+        ]
+    };
+    for (one, other) in call("1").iter().zip(&call("2")) {
+        assert_ne!(one, other);
+    }
+}
+
 /// The order of fields and the SDK's own retry keys say nothing about what an
 /// action does. Everything else is part of what the owner approved.
 #[test]

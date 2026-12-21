@@ -24,7 +24,7 @@ impl RoxAuthorizationService for FakeAuthorization {
         &self,
         jwt: &str,
     ) -> std::result::Result<UserContext, Report<RoxAuthorizationError>> {
-        if !["valid", "agent", "artifact"].contains(&jwt) {
+        if !["valid", "agent", "artifact", "key"].contains(&jwt) {
             return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
         Ok(UserContext {
@@ -48,6 +48,9 @@ impl RoxAuthorizationService for FakeAuthorization {
             .map(rox_authorization_core::models::ValidatedCredential::session)?;
         if jwt == "agent" {
             credential.identity.agent_id = Some(BotId::TEST_A);
+        }
+        if jwt == "key" {
+            credential.origin = rox_authorization_core::models::CredentialOrigin::UserApiKey;
         }
         if jwt == "artifact" {
             credential.identity.artifact_id = Some(uuid::Uuid::from_u128(3));
@@ -434,6 +437,11 @@ async fn entries_are_edited_by_their_owner_or_the_agent_that_holds_them() {
     );
     assert_eq!(
         send(&service, delete("artifact")).await.0,
+        StatusCode::FORBIDDEN
+    );
+    // Nor is whatever holds the owner's API key the owner.
+    assert_eq!(
+        send(&service, edit("key", false)).await.0,
         StatusCode::FORBIDDEN
     );
 

@@ -83,6 +83,10 @@ impl BotSkillSetRepo for FakeSkillSets {
         })
     }
 
+    fn any_skill<'a>(&'a self, _: &'a [Uuid]) -> BoxFuture<'a, Result<bool, SkillSetError>> {
+        unreachable!("the skill service knows its skills")
+    }
+
     fn owns_bot<'a>(
         &'a self,
         owner: &'a RoxUserIdStr<'a>,

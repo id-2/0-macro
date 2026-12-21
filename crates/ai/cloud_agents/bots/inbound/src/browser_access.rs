@@ -27,7 +27,7 @@ use bots_core::{
 use model_error_response::ErrorResponse;
 use rox_authorization_core::{models::RoxUserAuthentication, ports::RoxAuthorizationService};
 use rox_authorization_inbound::{
-    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly, is_program_run,
+    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly, is_in_person,
 };
 use std::sync::Arc;
 
@@ -137,7 +137,7 @@ type ApiResult<T> = Result<T, BrowserAccessApiError>;
 fn caller(user: &RoxUserAuthentication, headers: &HeaderMap) -> Caller {
     Caller {
         user: user.rox_user_id.clone(),
-        is_program: !user.is_human_session() || is_program_run(user.attribution(), headers),
+        is_program: !is_in_person(user, headers),
     }
 }
 

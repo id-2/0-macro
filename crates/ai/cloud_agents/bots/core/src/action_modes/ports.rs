@@ -186,12 +186,16 @@ pub trait AutomationRuns: Send + Sync + 'static {
     async fn set_waiting(&self, run: Uuid, waiting: bool) -> Result<(), Report>;
 }
 
-/// The skills an owner turned off for a bot. Object-safe: the skills side
-/// implements it, and services hold it erased.
+/// Which items are skills, and which of them an owner turned off for a bot.
+/// Object-safe: the skills side implements it, and services hold it erased.
 #[async_trait]
-pub trait TurnedOffSkills: Send + Sync + 'static {
-    /// The documents of the skills turned off for `bot`.
+pub trait Skills: Send + Sync + 'static {
+    /// The skills turned off for `bot`.
     async fn turned_off(&self, bot: BotId) -> Result<HashSet<Uuid>, Report>;
+
+    /// Whether any of `ids` is a skill, saved as a document or in the
+    /// registry.
+    async fn any_skill(&self, ids: &[Uuid]) -> Result<bool, Report>;
 }
 
 /// The mode a type has without the owner's choice.

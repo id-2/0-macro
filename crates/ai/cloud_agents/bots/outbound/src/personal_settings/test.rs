@@ -29,6 +29,10 @@ impl BotSkillSetRepo for OneSkillOff {
         unreachable!("the profile shows every entry")
     }
 
+    fn any_skill<'a>(&'a self, _: &'a [Uuid]) -> Answer<'a, bool> {
+        unreachable!("no action is taken")
+    }
+
     fn owns_bot<'a>(&'a self, _: &'a RoxUserIdStr<'a>, _: BotId) -> Answer<'a, bool> {
         unreachable!("the caller has checked the owner")
     }

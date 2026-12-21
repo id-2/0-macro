@@ -2704,6 +2704,7 @@ pub async fn run() -> anyhow::Result<()> {
             reviews,
             connected_apps,
             ui_commands,
+            harness.clone(),
             entity_access.clone(),
             RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
         ),
@@ -2729,6 +2730,7 @@ pub async fn run() -> anyhow::Result<()> {
     );
     let tool_approval_answers = tool_approvals_router(ToolApprovalsRouterState::new(
         tool_approvals,
+        harness.clone(),
         entity_access.clone(),
         RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
     ));

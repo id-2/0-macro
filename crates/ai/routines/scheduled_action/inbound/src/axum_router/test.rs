@@ -152,7 +152,7 @@ pub(crate) struct FakeAuth;
 impl RoxAuthorizationService for FakeAuth {
     async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
         match jwt {
-            "owner" | "agent" | "routine" => Ok(UserContext {
+            "owner" | "agent" | "routine" | "key" => Ok(UserContext {
                 user_id: USER.into(),
                 ..Default::default()
             }),
@@ -181,7 +181,8 @@ impl RoxAuthorizationService for FakeAuth {
             .authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)?;
-        // The owner's credential signed for an agent, or for a routine's run.
+        // The owner's credential signed for an agent, for a routine's run, or
+        // for no program at all, as an API key is.
         match jwt {
             "agent" => {
                 credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
@@ -190,6 +191,9 @@ impl RoxAuthorizationService for FakeAuth {
             "routine" => {
                 credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
                 credential.identity.routine_id = Some(rox_uuid::Uuid::from_u128(9));
+            }
+            "key" => {
+                credential.origin = rox_authorization_core::models::CredentialOrigin::UserApiKey;
             }
             _ => {}
         }
@@ -1322,7 +1326,16 @@ async fn a_program_cannot_create_a_routine_that_writes_as_its_owner() {
         .await
         .unwrap();
     assert_eq!(internal.status(), StatusCode::FORBIDDEN);
-    // The person gets past it, to the checks a code step needs.
+    // The person and their API key get past it, to the checks a code step needs.
+    let (_, body) = request(
+        &app,
+        "POST",
+        "/scheduled-actions",
+        "key",
+        owner_identity.clone(),
+    )
+    .await;
+    assert_ne!(body, json!(refusal));
     let (status, body) = request(&app, "POST", "/scheduled-actions", "owner", owner_identity).await;
     assert_ne!(body, json!(refusal), "{status}");
 }

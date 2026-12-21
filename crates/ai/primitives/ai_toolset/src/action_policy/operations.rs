@@ -24,6 +24,8 @@ pub(super) const OPERATIONS: &[(ActionClass, Operations)] = &[
     (ActionClass::Typed(ActionType::ShareAccess), SHARE_ACCESS),
     (ActionClass::Typed(ActionType::ManagePeople), MANAGE_PEOPLE),
     (ActionClass::Typed(ActionType::StartWork), START_WORK),
+    (ActionClass::Asked(ActionType::StartWork), OTHER_AGENTS),
+    (ActionClass::Asked(ActionType::EditWorkspace), SKILLS),
     (
         ActionClass::Typed(ActionType::UseConnectedApp),
         USE_CONNECTED_APP,
@@ -210,7 +212,6 @@ const EDIT_WORKSPACE: Operations = &[
     ("POST", "/documents/create_canvas"),
     ("POST", "/documents/create_markdown"),
     ("POST", "/documents/create_presentation"),
-    ("POST", "/documents/create_skill"),
     ("POST", "/documents/create_snippet"),
     ("POST", "/documents/create_spreadsheet"),
     ("POST", "/documents/create_task"),
@@ -232,7 +233,6 @@ const EDIT_WORKSPACE: Operations = &[
     ("PUT", "/documents/{document_id}/presentation/file"),
     ("PUT", "/documents/{document_id}/revert_delete"),
     ("PUT", "/documents/{document_id}/simple_save"),
-    ("PUT", "/documents/{document_id}/skill_description"),
     ("POST", "/documents/{document_id}/spreadsheet/ai-edit"),
     ("POST", "/documents/{document_id}/spreadsheet/edits"),
     ("POST", "/documents/{document_id}/word/edits"),
@@ -358,7 +358,6 @@ const EDIT_WORKSPACE: Operations = &[
     ("POST", "/scheduled-actions/suggestions/{id}/retire"),
     ("PUT", "/scheduled-actions/{id}/appearance"),
     ("POST", "/scheduled-actions/{id}/stop"),
-    ("POST", "/skills/v1/skills"),
     ("POST", "/slack/imports/{job_id}/cancel"),
     ("POST", "/slack/imports/{job_id}/uploads"),
     ("POST", "/slack/imports/{job_id}/uploads/complete"),
@@ -580,8 +579,9 @@ const MANAGE_PEOPLE: Operations = &[
     ("DELETE", "/team/remove/{remove_user_id}"),
 ];
 
-/// Work that runs on its own with the owner's access.
-const START_WORK: Operations = &[
+/// Other agents and chats. They have the owner's access and don't go by the
+/// bot's modes, so a job handed to one would be done without a question.
+const OTHER_AGENTS: Operations = &[
     (
         "POST",
         "/agent-conversations/{channel_id}/{bot_id}/start-fresh",
@@ -592,18 +592,33 @@ const START_WORK: Operations = &[
     ),
     ("POST", "/agent-sessions"),
     ("POST", "/agent-sessions/warm"),
-    ("POST", "/agent-sessions/{session_id}/app-connections"),
     ("POST", "/agent-sessions/{session_id}/control"),
     ("PUT", "/agent-sessions/{session_id}/queue/{action_id}"),
     (
         "POST",
         "/agent-sessions/{session_id}/queue/{action_id}/steer",
     ),
-    ("POST", "/agents"),
-    ("POST", "/bots"),
     ("POST", "/chats/{chat_id}/tool/call"),
     ("POST", "/chats/{chat_id}/tool/response/update"),
     ("POST", "/chats/{chat_id}/tool/update"),
+    ("POST", "/stream/chat/message"),
+    ("POST", "/team_agents"),
+    ("PATCH", "/team_agents/{agent_user_id}"),
+];
+
+/// New skills and what they are for. An existing one is known by its id,
+/// whichever route changes or copies it.
+const SKILLS: Operations = &[
+    ("POST", "/documents/create_skill"),
+    ("PUT", "/documents/{document_id}/skill_description"),
+    ("POST", "/skills/v1/skills"),
+];
+
+/// Work that runs on its own with the owner's access.
+const START_WORK: Operations = &[
+    ("POST", "/agent-sessions/{session_id}/app-connections"),
+    ("POST", "/agents"),
+    ("POST", "/bots"),
     ("POST", "/computers/agents/me/events/ack"),
     ("PUT", "/computers/agents/me/next-wake"),
     ("POST", "/email/imports"),
@@ -626,14 +641,11 @@ const START_WORK: Operations = &[
     ("POST", "/scheduled-actions/{id}/template/activate"),
     ("POST", "/slack/imports"),
     ("POST", "/slack/imports/{job_id}/finalize"),
-    ("POST", "/stream/chat/message"),
     ("POST", "/suggestions/generate"),
     ("POST", "/suggestions/regenerate"),
     ("POST", "/suggestions/{id}/accept"),
-    ("POST", "/team_agents"),
     ("PATCH", "/team_agents/me"),
     ("POST", "/team_agents/me/online"),
-    ("PATCH", "/team_agents/{agent_user_id}"),
     ("POST", "/whatsapp/history-import"),
     ("POST", "/whatsapp/lookups"),
 ];

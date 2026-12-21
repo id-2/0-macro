@@ -63,7 +63,8 @@ fn the_state_says_what_is_in_force() {
          Skills you may use: Weekly report\n\
          Do without asking: read\n\
          Do without asking for the people your owner allowed, otherwise ask: send_email\n\
-         Do when your owner started the turn, otherwise ask: edit_workspace\n\
+         Do when your owner started the turn, otherwise ask; mail, messages, events and access \
+         for anyone but your owner are asked about even then: edit_workspace\n\
          Ask first: send_message, share_access\n\
          Leave to your owner: change_settings\n\
          This run: conversation with your owner\n\

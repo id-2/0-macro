@@ -90,6 +90,20 @@ async fn sponsorship_endpoints_require_responsible_owner_in_direct_session_and_e
     assert_eq!(confirmed["status"], json!("confirmed"));
     assert_eq!(confirmed["termsVersion"], json!(1));
 
+    // The owner's API key pays for an ordinary routine as they do.
+    let (status, _) = request(&app, "GET", &view_url, "key", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, confirmed) = request(
+        &app,
+        "POST",
+        &confirm_url,
+        "key",
+        json!({"ceilingMicroUsd": 6_000_000}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(confirmed["termsVersion"], json!(2));
+
     let (status, revoked) = request(&app, "POST", &revoke_url, "owner", Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(revoked["status"], json!("revoked"));

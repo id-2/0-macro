@@ -45,6 +45,27 @@ impl BotSkillSetRepo for PgBotSkillSets {
         })
     }
 
+    fn any_skill<'a>(&'a self, ids: &'a [Uuid]) -> BoxFuture<'a, Result<bool, SkillSetError>> {
+        Box::pin(async move {
+            // Documents keep their ids as text.
+            let documents: Vec<String> = ids.iter().map(Uuid::to_string).collect();
+            sqlx::query_scalar!(
+                r#"
+                SELECT EXISTS (SELECT 1 FROM skills WHERE id = ANY($1))
+                    OR EXISTS (
+                        SELECT 1 FROM document_sub_type
+                        WHERE document_id = ANY($2) AND sub_type = 'skill'
+                    ) AS "any!"
+                "#,
+                ids,
+                &documents,
+            )
+            .fetch_one(&self.pool)
+            .await
+            .map_err(storage)
+        })
+    }
+
     fn owns_bot<'a>(
         &'a self,
         user: &'a RoxUserIdStr<'a>,

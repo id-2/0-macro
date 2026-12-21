@@ -115,8 +115,8 @@ browser's list. Anything that gives it more waits for the user:
 - `agent.resume()`, a freer action mode and higher caps are refused and leave no
   proposal: the user does them in the bot's profile.
 
-With your API key you are the owner, except for action modes and browser sites:
-a freer mode or another site needs you signed in to the app.
+An API key is held to the same: it may be in a program's hands, so only you,
+signed in to the app, are the owner of your bots.
 
 ## What a bot can do
 

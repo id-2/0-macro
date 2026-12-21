@@ -65,7 +65,7 @@ async fn only_a_person_changes_caps() {
     let caps = format!("{LIMIT}/bots/{}", bot.as_uuid());
     let body = json!({ "dailyCapMicros": 900 * DOLLAR });
 
-    for token in ["agent", "routine"] {
+    for token in ["agent", "routine", "key"] {
         let (status, _) = request(&app, "PUT", &caps, token, body.clone()).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{token}");
     }

@@ -257,6 +257,8 @@ pub enum OwnerDecision {
     ResumeRoutine,
     /// Change its priority or whether it is quiet.
     ChangePreferences,
+    /// Run a routine now.
+    RunRoutine,
 }
 
 impl std::fmt::Display for OwnerDecision {
@@ -276,6 +278,7 @@ impl std::fmt::Display for OwnerDecision {
             Self::ChangePreferences => {
                 "only the owner can change this routine's priority and notifications"
             }
+            Self::RunRoutine => "only the owner can run this routine now",
         })
     }
 }

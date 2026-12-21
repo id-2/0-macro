@@ -110,6 +110,10 @@ pub trait BotSkillSetRepo: Send + Sync + 'static {
     /// The skills turned off for `bot`.
     fn turned_off(&self, bot: BotId) -> BoxFuture<'_, Result<HashSet<uuid::Uuid>, SkillSetError>>;
 
+    /// Whether any of `ids` is a skill, saved as a document or in the registry.
+    fn any_skill<'a>(&'a self, ids: &'a [uuid::Uuid])
+    -> BoxFuture<'a, Result<bool, SkillSetError>>;
+
     /// Whether `user` owns `bot` and has not deleted it.
     fn owns_bot<'a>(
         &'a self,

@@ -970,10 +970,12 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
         // exactly bot id -> bot, and `get_bot` already excludes deleted bots -
         // which is what this wants, since a deleted bot's old messages should
         // render from the "Agent" fallback below, not its stale name.
-        let bot = PgBotsRepo::new(self.pool.clone())
+        let bots = PgBotsRepo::new(self.pool.clone());
+        let bot = bots
             .get_bot(id)
             .await
             .context("failed to read the session's bot")?;
+        let personal_owner = bots.personal_owner(id).await?;
 
         // A deleted (or never-existing) bot still has messages in the
         // channel. Falling back to a generic name renders those as from an
@@ -984,12 +986,14 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
                 name: bot.name,
                 handle: bot.handle,
                 avatar_url: bot.avatar_url,
+                personal_owner,
             },
             None => SessionBot {
                 id,
                 name: "Agent".to_owned(),
                 handle: "agent".to_owned(),
                 avatar_url: None,
+                personal_owner,
             },
         })
     }

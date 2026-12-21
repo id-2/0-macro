@@ -27,11 +27,30 @@ pub(super) struct BotStores {
     pub(super) routines: Arc<dyn BotRoutineRepo>,
 }
 
+impl BotStores {
+    /// The first of `agents` that is `owner`'s personal bot.
+    async fn personal_among(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        agents: &[BotId],
+    ) -> Result<Option<BotId>> {
+        for agent in agents {
+            if self.personal.is_personal(owner, *agent).await? {
+                return Ok(Some(*agent));
+            }
+        }
+        Ok(None)
+    }
+}
+
 /// Who asks for a write, once the agent behind the request is known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Actor {
     /// The owner in the app.
     Person,
+    /// The owner's API key or another credential that names no program: the
+    /// owner for any routine but one that runs a personal bot.
+    Credential,
     /// A program: an agent's or routine's run, or an internal caller.
     Program,
     /// A program that acts for one of the owner's personal bots.
@@ -41,6 +60,19 @@ pub(super) enum Actor {
 impl Actor {
     pub(super) fn is_person(self) -> bool {
         self == Self::Person
+    }
+
+    /// Whether a routine that runs no personal bot takes this for its owner.
+    pub(super) fn speaks_for_owner(self) -> bool {
+        matches!(self, Self::Person | Self::Credential)
+    }
+
+    fn without_bot(requester: Requester) -> Self {
+        match requester {
+            Requester::Person => Self::Person,
+            Requester::Credential => Self::Credential,
+            Requester::Program => Self::Program,
+        }
     }
 }
 
@@ -191,7 +223,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Ok(Actor::Person);
         }
         let Some(bots) = &self.bots else {
-            return Ok(Actor::Program);
+            return Ok(Actor::without_bot(caller.requester));
         };
         if let Some(agent) = caller.agent
             && bots.personal.is_personal(owner, agent).await?
@@ -207,7 +239,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         {
             return Ok(Actor::PersonalBot);
         }
-        Ok(Actor::Program)
+        Ok(Actor::without_bot(caller.requester))
     }
 
     /// Who is behind `caller`'s request to create a routine for `principal`.
@@ -219,9 +251,23 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
     ) -> Result<Actor> {
         match principal.owner().as_user() {
             Some(owner) => self.actor(owner, caller).await,
-            None if caller.requester == Requester::Person => Ok(Actor::Person),
-            None => Ok(Actor::Program),
+            None => Ok(Actor::without_bot(caller.requester)),
         }
+    }
+
+    /// Whether `action` runs one of its owner's personal bots, also as one
+    /// step among others in a routine that belongs to no bot.
+    pub(super) async fn runs_personal_bot(&self, action: &ScheduledAction) -> Result<bool> {
+        if action.bot.is_some() {
+            return Ok(true);
+        }
+        let (Some(bots), Some(agents)) = (&self.bots, TaskAgents::of(&action.task)) else {
+            return Ok(false);
+        };
+        let personal = bots
+            .personal_among(action.owner_user()?, &agents.bots)
+            .await?;
+        Ok(personal.is_some())
     }
 
     /// The personal bot of `owner`'s that a routine with `task` belongs to.
@@ -248,14 +294,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Ok(Some(bound.bot_id));
         }
 
-        let mut personal = None;
-        for bot in &agents.bots {
-            if bots.personal.is_personal(owner, *bot).await? {
-                personal = Some(*bot);
-                break;
-            }
-        }
-        let Some(personal) = personal else {
+        let Some(personal) = bots.personal_among(owner, &agents.bots).await? else {
             return Ok(None);
         };
         if !agents.other_work && agents.bots.iter().all(|bot| *bot == personal) {

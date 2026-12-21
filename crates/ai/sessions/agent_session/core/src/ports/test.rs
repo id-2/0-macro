@@ -70,6 +70,7 @@ fn managed_facts(selected_channels: bool) -> BotFacts {
             mcp_servers: Default::default(),
         }),
         selected_channels,
+        personal: false,
     }
 }
 
@@ -132,6 +133,24 @@ async fn channel_co_member_can_select_a_selected_channel_persona() {
     )
     .await
     .expect("channel co-member");
+    assert_eq!(managed(selected).bot_id, BotId::TEST_A);
+}
+
+/// A personal bot reads its owner's mail and files, so sharing a channel with
+/// it lets nobody else start it.
+#[tokio::test]
+async fn only_its_owner_selects_a_personal_bot_whatever_channels_it_is_in() {
+    let mut directory = Directory::managed_selected_channel();
+    directory.facts.personal = true;
+
+    let error = persona_for_owner(&directory, BotId::TEST_A, &owner(TEAMMATE))
+        .await
+        .expect_err("a co-member is not the owner");
+    assert!(matches!(error, ManagedPersonaError::Forbidden));
+
+    let selected = persona_for_owner(&directory, BotId::TEST_A, &owner(OWNER))
+        .await
+        .expect("owner");
     assert_eq!(managed(selected).bot_id, BotId::TEST_A);
 }
 

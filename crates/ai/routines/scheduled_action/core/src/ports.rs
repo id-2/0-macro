@@ -476,9 +476,11 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
     ) -> impl Future<Output = Result<()>> + Send;
 
+    /// Run the routine now. One that runs a personal bot takes no API key.
     fn execute_action_now(
         &self,
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
 
     /// Try a personal bot's routine out now: it does its work and sends

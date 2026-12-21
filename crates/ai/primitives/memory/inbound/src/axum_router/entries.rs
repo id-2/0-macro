@@ -12,7 +12,7 @@ use memory_core::{
 };
 use rox_authorization_core::{models::RoxAuthorization, ports::RoxAuthorizationService};
 use rox_authorization_inbound::{
-    ActingUser, ActingUserAuthorization, RoxAuthorizationExtractor, is_program_run,
+    ActingUser, ActingUserAuthorization, RoxAuthorizationExtractor, is_in_person,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -26,8 +26,8 @@ enum EntryCaller {
     Owner,
     /// One of their agents: only its own.
     Bot(BotId),
-    /// Another program acting for them, such as an artifact's page or a
-    /// routine's code: none.
+    /// Another program acting for them, such as an artifact's page, a
+    /// routine's code or whatever holds an API key: none.
     Program,
 }
 
@@ -46,10 +46,11 @@ impl EntryCaller {
         if let Some(bot) = user.agent_id {
             return Self::Bot(bot);
         }
-        if is_program_run(user.attribution(), headers) {
-            return Self::Program;
+        if is_in_person(user, headers) {
+            Self::Owner
+        } else {
+            Self::Program
         }
-        Self::Owner
     }
 
     /// The agent an edit is limited to, or `None` for the owner's own edits.

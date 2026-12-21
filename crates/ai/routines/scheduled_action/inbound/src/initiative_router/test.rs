@@ -101,7 +101,7 @@ async fn a_program_does_not_turn_it_on() {
     let store = Arc::new(Store::default());
     let app = app(&store);
     let on = json!({"enabled": true});
-    for token in ["agent", "routine"] {
+    for token in ["agent", "routine", "key"] {
         let (status, _) = request(&app, "PUT", &path(BOT), token, on.clone()).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{token}");
     }

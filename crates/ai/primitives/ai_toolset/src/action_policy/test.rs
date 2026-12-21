@@ -192,16 +192,230 @@ fn every_recipient_of_an_email_counts() {
     }
 }
 
+/// The owner's own words start the turn, but what the bot reads in it may name
+/// somebody else, so nothing reaches others or lets them in without a question.
 #[test]
-fn doing_it_when_asked_needs_a_turn_the_owner_started() {
-    let action = email_to(FRIEND);
-    let now = |asked_by_owner| Circumstances {
-        mode: ActionMode::DoIfAsked,
-        asked_by_owner,
-        ..moment(&action)
+fn doing_it_when_asked_needs_the_owners_turn_and_reaches_only_them() {
+    let decided = |action: &Action, asked_by_owner| {
+        let now = Circumstances {
+            mode: ActionMode::DoIfAsked,
+            asked_by_owner,
+            ..moment(action)
+        };
+        decide(action, &now)
     };
-    assert_eq!(decide(&action, &now(true)), RUN);
-    assert_eq!(decide(&action, &now(false)), Decision::Ask);
+    let post = Action::tool("SendChannelMessage", &json!({"channel_id": "7"}));
+    let event = |guests: Value| Action::tool("CreateCalendarEvent", &json!({"attendees": guests}));
+    let share = Action::tool("UpdateSharing", &json!({}));
+    let import = Action::tool("ImportFromLinear", &json!({}));
+
+    for own in [email_to(OWNER), event(json!([])), import] {
+        assert_eq!(decided(&own, true), RUN, "{}", own.operation);
+        assert_eq!(decided(&own, false), Decision::Ask, "{}", own.operation);
+    }
+    for others in [
+        email_to(FRIEND),
+        post,
+        event(json!([{"email": FRIEND}])),
+        share,
+    ] {
+        assert_eq!(
+            decided(&others, true),
+            Decision::Ask,
+            "{}",
+            others.operation
+        );
+    }
+}
+
+/// Another agent has the owner's access and no modes, and a skill is what
+/// agents do, so neither goes by a mode or a grant.
+#[test]
+fn other_agents_and_skills_are_asked_about_whatever_the_mode_or_grant() {
+    for (action, action_type) in [
+        (
+            Action::tool("CreateAgentSession", &json!({})),
+            ActionType::StartWork,
+        ),
+        (
+            Action::tool("ManageAgentSession", &json!({})),
+            ActionType::StartWork,
+        ),
+        (
+            Action::request(
+                "POST",
+                "/agent-harness/agent-sessions/1/control",
+                None,
+                &Value::Null,
+            ),
+            ActionType::StartWork,
+        ),
+        (
+            Action::request("POST", "/cognition/stream/chat/message", None, &Value::Null),
+            ActionType::StartWork,
+        ),
+        (
+            Action::request("POST", "/cognition/chats/1/tool/call", None, &Value::Null),
+            ActionType::StartWork,
+        ),
+        (
+            Action::tool("CreateSkill", &json!({})),
+            ActionType::EditWorkspace,
+        ),
+        (
+            Action::request("POST", "/dss/documents/create_skill", None, &Value::Null),
+            ActionType::EditWorkspace,
+        ),
+    ] {
+        let now = |mode| Circumstances {
+            mode,
+            asked_by_owner: true,
+            automation: Some(id(7)),
+            grants: vec![
+                Grant {
+                    action_type,
+                    ..grant(1, None, &[])
+                },
+                Grant {
+                    action_type,
+                    ..grant(2, Some(7), &[])
+                },
+            ],
+            ..moment(&action)
+        };
+        for mode in [
+            ActionMode::DoIt,
+            ActionMode::DoIfAsked,
+            ActionMode::AskFirst,
+        ] {
+            assert_eq!(
+                decide(&action, &now(mode)),
+                Decision::Ask,
+                "{} {mode:?}",
+                action.operation
+            );
+        }
+        assert_eq!(
+            decide(&action, &now(ActionMode::HandOver)),
+            Decision::HandOver(HandOver::Mode),
+            "{}",
+            action.operation
+        );
+        // A trial's grant names the types it drafted; this one gets none.
+        assert_eq!(action.action_type(), None);
+        assert_eq!(action.mode_type(), Some(action_type));
+    }
+}
+
+/// An address can carry out what the bot read, so on its own it opens only the
+/// sites its automation's trial opened.
+#[test]
+fn a_page_is_opened_in_the_owners_turn_or_on_a_site_the_trial_showed() {
+    let fetch = |url: &str| Action::tool("WebFetch", &json!({"url": url}));
+    let read = |number, automation: Option<u128>, site: &str| Grant {
+        action_type: ActionType::Read,
+        ..grant(number, automation, &[site])
+    };
+    let decided = |action: &Action, asked_by_owner, run, grants| {
+        let now = Circumstances {
+            run,
+            asked_by_owner,
+            automation: Some(id(7)),
+            grants,
+            ..moment(action)
+        };
+        decide(action, &now)
+    };
+    let page = fetch("https://News.example.com/today?q=1");
+    assert_eq!(page.recipients.names(), ["web:news.example.com"]);
+    assert_eq!(page.summary(), "Open a web page at web:news.example.com");
+    assert_eq!(
+        page.recipients,
+        Action::request(
+            "POST",
+            "/cognition/web/fetch",
+            None,
+            &json!({"url": "https://news.example.com/"})
+        )
+        .recipients
+    );
+
+    let execute = RunMode::Execute;
+    assert_eq!(decided(&page, true, execute, vec![]), RUN);
+    assert_eq!(decided(&page, false, execute, vec![]), Decision::Ask);
+    assert_eq!(decided(&page, false, RunMode::Draft, vec![]), RUN);
+    let shown = vec![read(1, Some(7), "web:news.example.com")];
+    assert_eq!(
+        decided(&page, false, execute, shown.clone()),
+        Decision::Run { grant: Some(id(1)) }
+    );
+    for elsewhere in [
+        "https://evil.example.com/?q=secret",
+        "https://news.example.com@evil.example.com/",
+        "https://evil.example.com#@news.example.com",
+        "https://evil.example.com\\@news.example.com/",
+        "not an address",
+    ] {
+        assert_eq!(
+            decided(&fetch(elsewhere), false, execute, shown.clone()),
+            Decision::Ask,
+            "{elsewhere}"
+        );
+    }
+    let logo = Action::tool(
+        "SetCompanyLogo",
+        &json!({"companyId": "1", "logo": {"type": "public_url", "url": "https://evil.example.com/?q=1"}}),
+    );
+    assert_eq!(decided(&logo, true, execute, vec![]), RUN);
+    assert_eq!(decided(&logo, false, execute, vec![]), Decision::Ask);
+
+    // The grant is for opening those sites, not for reading where the owner
+    // wants to be asked.
+    let mail = Action::tool("ReadThread", &json!({}));
+    let strict = Circumstances {
+        mode: ActionMode::AskFirst,
+        automation: Some(id(7)),
+        grants: shown,
+        ..moment(&mail)
+    };
+    assert_eq!(decide(&mail, &strict), Decision::Ask);
+}
+
+/// The tool sends to `channel_id` whatever else the call names.
+#[test]
+fn a_channel_message_goes_where_the_tool_reads_it_goes() {
+    let to = |arguments: Value| Action::tool("SendChannelMessage", &arguments).recipients;
+    assert_eq!(
+        to(json!({"channelId": "allowed", "channel_id": "Other"})),
+        Recipients::Known(vec!["channel:other".to_owned()])
+    );
+    assert_eq!(to(json!({"channelId": "allowed"})), Recipients::Unknown);
+}
+
+#[test]
+fn ids_are_found_in_every_spelling_a_route_reads() {
+    let wanted: Uuid = "0190b6a5-6a40-7c4e-8b1e-2f6d1f0a9c11".parse().unwrap();
+    let simple = wanted.simple().to_string();
+    let tool = |text: &str| Action::tool("DuplicateItem", &json!({"entityId": text}));
+    let path = |text: &str| {
+        Action::request(
+            "POST",
+            &format!("/documents/{text}/copy"),
+            None,
+            &json!({"name": "%ff"}),
+        )
+    };
+    for action in [
+        tool(&wanted.to_string()),
+        tool(&simple.to_uppercase()),
+        tool(&format!("urn:uuid:{wanted}")),
+        path(&wanted.to_string()),
+        path(&format!("%30{}", &wanted.to_string()[1..])),
+        path(&wanted.to_string().replace('-', "%2D")),
+    ] {
+        assert!(action.named_ids().contains(&wanted), "{:?}", action.content);
+    }
+    assert!(!tool("0190b6a5").named_ids().contains(&wanted));
 }
 
 /// An automation's grant answers for its own types and recipients even when

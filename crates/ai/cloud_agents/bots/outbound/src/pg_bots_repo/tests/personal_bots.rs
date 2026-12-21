@@ -88,6 +88,10 @@ async fn only_a_users_agent_on_the_built_in_runtime_is_personal(
     let repo = PgBotsRepo::new(pool);
     for created in [personal, external, team] {
         let read = repo.get_agent(created.bot.id).await?.expect("stored agent");
+        assert_eq!(
+            repo.personal_owner(created.bot.id).await?,
+            created.personal.then(|| user_id(USER_OWNER))
+        );
         assert_eq!(read.personal, created.personal);
         assert_eq!(read.default_model, created.default_model);
         let listed = service.list_agents(user_id(USER_OWNER)).await?;

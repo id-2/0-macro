@@ -453,7 +453,7 @@ impl ActionModesRepo for PgActionModes {
             request.bot_id.as_uuid(),
             request.owner.as_ref(),
             request.session_id,
-            request.action.action_type().map(ActionType::as_str),
+            request.action.mode_type().map(ActionType::as_str),
             request.action.operation,
             request.action.summary(),
             request.action.recipients.names(),

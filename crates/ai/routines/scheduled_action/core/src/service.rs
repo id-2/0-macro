@@ -386,6 +386,23 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         granted_action(self.repo.as_ref(), receipt).await
     }
 
+    /// The routine whose payment `requester` asks about: its owner's alone, and
+    /// theirs in person when it runs a personal bot.
+    async fn payers_action(
+        &self,
+        receipt: &EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+    ) -> Result<ScheduledAction> {
+        if requester == Requester::Program {
+            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
+        }
+        let action = self.load_granted(receipt).await?;
+        if requester != Requester::Person && self.runs_personal_bot(&action).await? {
+            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
+        }
+        Ok(action)
+    }
+
     /// Delete `action` and hand its removal to the dispatcher. The permit is
     /// reserved first so a stopped dispatcher fails while the row still exists
     /// for a retry to find.
@@ -574,7 +591,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Rollout: EventRoutineRollout,
         Plans: RoutinePlans,
     {
-        if !actor.is_person() && writes_as_owner(&input.task) {
+        if !actor.speaks_for_owner() && writes_as_owner(&input.task) {
             return Err(ActionPolicyError::OwnerIdentityNeedsPerson.into());
         }
         refuse_nul(&input)?;
@@ -855,7 +872,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Rollout: EventRoutineRollout,
         Plans: RoutinePlans,
     {
-        if !actor.is_person()
+        if !actor.speaks_for_owner()
             && writes_as_owner(&input.task)
             && (!writes_as_owner(&action.task)
                 || !same_task(&action.task, &named_steps(&input.task))
@@ -1020,6 +1037,22 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             work: trigger_changed || !same_task(&action.task, &input.task),
             enables: !action.enabled && input.enabled,
         };
+        // One that belongs to no bot but asks one among other steps is held to
+        // its owner too, or a program could tell the bot what to do through it.
+        // Steps an old row left unnamed are no change, so it can be switched off.
+        let retold = trigger_changed || !same_task(&named_steps(&action.task), &input.task);
+        if (retold || change.enables)
+            && consent == Consent::Needed
+            && action.bot.is_none()
+            && !actor.is_person()
+            && self.runs_personal_bot(&action).await?
+        {
+            return Err(needs_owner(if change.enables {
+                OwnerDecision::EnableRoutine
+            } else {
+                OwnerDecision::ChangeRoutine
+            }));
+        }
         if !disable_only {
             let bot = self
                 .bot_of_task(action.owner_user()?, &input.task, Some(&action), consent)
@@ -1804,9 +1837,13 @@ where
     async fn execute_action_now(
         &self,
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<InProgressExecution> {
         let action = self.load_granted(&receipt).await?;
-        action.owner_user()?;
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
+        if actor == Actor::Credential && self.runs_personal_bot(&action).await? {
+            return Err(needs_owner(OwnerDecision::RunRoutine));
+        }
         if let Some(bot) = &action.bot
             && !bot.block_reasons.is_empty()
         {
@@ -1895,10 +1932,7 @@ where
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
         requester: Requester,
     ) -> Result<SponsorshipView> {
-        if requester != Requester::Person {
-            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
-        }
-        let action = self.load_granted(&receipt).await?;
+        let action = self.payers_action(&receipt, requester).await?;
         self.sponsorship.view_sponsorship(&action).await
     }
 
@@ -1908,10 +1942,7 @@ where
         requester: Requester,
         request: ConfirmSponsorshipRequest,
     ) -> Result<SponsorshipView> {
-        if requester != Requester::Person {
-            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
-        }
-        let action = self.load_granted(&receipt).await?;
+        let action = self.payers_action(&receipt, requester).await?;
         let acting_user = receipt
             .acting_user_id()
             .ok_or(ActionPolicyError::SponsorshipSessionRequired)?
@@ -1927,10 +1958,7 @@ where
         requester: Requester,
         request: RevokeSponsorshipRequest,
     ) -> Result<SponsorshipView> {
-        if requester != Requester::Person {
-            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
-        }
-        let action = self.load_granted(&receipt).await?;
+        let action = self.payers_action(&receipt, requester).await?;
         let acting_user = receipt
             .acting_user_id()
             .ok_or(ActionPolicyError::SponsorshipSessionRequired)?

@@ -274,6 +274,12 @@ impl RoxAuthorizationService for FakeAuthorization {
             credential.identity.agent_id = Some(BotId::TEST_A);
             return Ok(credential);
         }
+        // "key" is a token of the user's that names no program.
+        if jwt == "key" {
+            let mut credential = ValidatedCredential::session(self.authorize("valid").await?);
+            credential.origin = CredentialOrigin::RoxApiJwt;
+            return Ok(credential);
+        }
         self.authorize(jwt).await.map(ValidatedCredential::session)
     }
 
@@ -615,6 +621,16 @@ async fn the_owner_reads_and_changes_a_bots_skill_set() {
 
 #[tokio::test]
 async fn a_program_turns_skills_off_but_needs_the_owner_to_turn_them_on() {
+    let api_key = |enabled| {
+        let (uri, body) = set_deploy_skill(enabled);
+        Request::builder()
+            .method("PUT")
+            .uri(uri)
+            .header(header::AUTHORIZATION, "Bearer key")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
     let code_mode = |enabled| {
         let (uri, body) = set_deploy_skill(enabled);
         Request::builder()
@@ -631,7 +647,8 @@ async fn a_program_turns_skills_off_but_needs_the_owner_to_turn_them_on() {
         as_bot("PUT", &uri, own_credential, &body)
     };
     let acting = json!(BotId::TEST_A);
-    let programs: [(Request<Body>, Request<Body>, Value); 3] = [
+    let programs: [(Request<Body>, Request<Body>, Value); 4] = [
+        (api_key(false), api_key(true), Value::Null),
         (code_mode(false), code_mode(true), Value::Null),
         (bot(false, false), bot(false, true), acting.clone()),
         (bot(true, false), bot(true, true), acting),

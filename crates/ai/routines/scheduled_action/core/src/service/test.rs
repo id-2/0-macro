@@ -1108,7 +1108,8 @@ async fn nonowners_can_neither_read_nor_manage_routines() {
             ActionPolicyError::NotFound,
         );
         assert_policy(
-            svc.execute_action_now(owner_receipt(id)).await,
+            svc.execute_action_now(owner_receipt(id), Requester::Person)
+                .await,
             ActionPolicyError::NotFound,
         );
         assert_policy(
@@ -1132,7 +1133,7 @@ async fn nonowners_can_neither_read_nor_manage_routines() {
     );
     assert!(svc.executor.calls.lock().unwrap().is_empty());
     assert_policy(
-        svc.execute_action_now(owner_receipt(generate_uuid_v7()))
+        svc.execute_action_now(owner_receipt(generate_uuid_v7()), Requester::Person)
             .await,
         ActionPolicyError::NotFound,
     );
@@ -1191,7 +1192,9 @@ async fn disabled_manual_runs_work_for_both_variants_even_with_gate_off() {
             .await
             .unwrap();
         let id = action.id.unwrap();
-        svc.execute_action_now(owner_receipt(id)).await.unwrap();
+        svc.execute_action_now(owner_receipt(id), Requester::Person)
+            .await
+            .unwrap();
         let after = svc.repo.get_action(&id).await.unwrap().unwrap();
         assert_eq!(after.configuration_revision, action.configuration_revision);
         assert_eq!(after.event_activated_at, action.event_activated_at);

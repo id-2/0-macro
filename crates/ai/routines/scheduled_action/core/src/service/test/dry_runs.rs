@@ -112,7 +112,9 @@ async fn a_routine_waiting_to_be_tried_out_runs_only_as_a_trial() {
     let id = created(&service, bots_routine()).await;
 
     assert_policy(
-        service.execute_action_now(owner_receipt(id)).await,
+        service
+            .execute_action_now(owner_receipt(id), Requester::Person)
+            .await,
         ActionPolicyError::Blocked(vec![BlockReason::AwaitingDryRun]),
     );
     for (caller, by_person) in [(Requester::Person.into(), true), (bot_program(), false)] {

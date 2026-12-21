@@ -251,6 +251,15 @@ where
             .await
             .map_err(AgentSessionError::Unknown)
     }
+
+    async fn runs_personal_bot(
+        &self,
+        id: AgentSessionId,
+    ) -> agent_session_core::error::Result<bool> {
+        let session = self.inner.sessions.get_session(id).await?;
+        let bot = self.inner.sessions.session_bot(session.bot_id).await?;
+        Ok(bot.personal_owner.is_some())
+    }
 }
 
 /// The queue drains on the session's own command worker, so both signals

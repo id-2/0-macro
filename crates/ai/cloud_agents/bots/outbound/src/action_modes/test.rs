@@ -8,7 +8,7 @@ use bots_core::{
     action_modes::{
         ActionModes, ActionModesError, HeldAnswer, Origin, Review,
         models::{ActionModeSetting, ActionOutcome, ActionRequest, AutomationAction, Caller},
-        ports::{AutomationRuns, BotRun, TurnedOffSkills},
+        ports::{AutomationRuns, BotRun, Skills},
     },
     lifecycle::BotPauses,
     ports::BotError,
@@ -74,13 +74,20 @@ impl BotPauses for World {
     }
 }
 
+/// A skill that is on.
+const ANOTHER_SKILL: Uuid = Uuid::from_u128(0x5e);
+
 /// The one skill the owner turned off.
 struct OneSkillOff(Uuid);
 
 #[async_trait]
-impl TurnedOffSkills for OneSkillOff {
+impl Skills for OneSkillOff {
     async fn turned_off(&self, _: BotId) -> Result<std::collections::HashSet<Uuid>, Report> {
         Ok([self.0].into())
+    }
+
+    async fn any_skill(&self, ids: &[Uuid]) -> Result<bool, Report> {
+        Ok(ids.contains(&ANOTHER_SKILL))
     }
 }
 
@@ -483,7 +490,7 @@ async fn only_the_owners_own_turn_counts_as_asking(pool: PgPool) {
         .await
         .unwrap();
         assert_eq!(
-            rig.runs(&email_to(FRIEND)).await,
+            rig.runs(&email_to("owner@example.com")).await,
             runs,
             "{kind} {prompter:?}"
         );
@@ -678,12 +685,12 @@ async fn an_action_that_cannot_be_recorded_does_not_happen(pool: PgPool) {
     rig.in_automation(automation);
     rig.set(ActionType::StartWork, ActionMode::DoIt).await;
     *rig.world.log_fails.lock().unwrap() = true;
-    let body = json!({"prompt": "x"});
+    let body = json!({"source": "linear"});
     let result = BotProgramActions(rig.modes.clone())
         .review(ProgramRequest {
             session: rig.session,
             method: "POST",
-            path: "/agent-sessions",
+            path: "/import/run",
             query: None,
             body: &body,
         })
@@ -698,10 +705,123 @@ async fn an_action_that_cannot_be_recorded_does_not_happen(pool: PgPool) {
     );
 }
 
-/// A skill is a document: turned off, it can't be opened by its id either,
-/// with a tool or from code. Turning skills on and off stays possible.
+/// A trial opens web pages, and its card allows their sites and no other.
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn a_skill_turned_off_is_not_read_as_a_document(pool: PgPool) {
+async fn an_automation_opens_the_sites_its_trial_opened(pool: PgPool) {
+    let rig = rig(pool).await;
+    let automation = rig.automation().await;
+    let permissions = RoutineActionModes(rig.modes.clone());
+    let page =
+        |site: &str| Action::tool("WebFetch", &json!({"url": format!("https://{site}/today")}));
+    rig.in_automation(automation);
+    assert_eq!(
+        rig.stopped(&page("news.example.com")).await,
+        "waiting_for_owner"
+    );
+
+    *rig.world.run.lock().unwrap() = BotRun {
+        automation: Some(automation),
+        mode: RunMode::Draft,
+    };
+    assert!(rig.runs(&page("news.example.com")).await);
+    assert!(rig.runs(&Action::tool("ReadThread", &json!({}))).await);
+    let drafts = permissions.drafts(rig.session).await.unwrap();
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(drafts[0].recipients, ["web:news.example.com"]);
+    permissions
+        .allow(&user(OWNER), rig.bot, automation, Some(rig.session))
+        .await
+        .unwrap();
+
+    rig.in_automation(automation);
+    assert!(rig.runs(&page("news.example.com")).await);
+    assert_eq!(
+        rig.stopped(&page("evil.example.com")).await,
+        "waiting_for_owner"
+    );
+}
+
+/// A job handed to another agent is shown to the owner as starting work, and
+/// a trial that drafted one allows none.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn another_agent_is_asked_about_even_after_a_trial_with_one(pool: PgPool) {
+    let rig = rig(pool).await;
+    let automation = rig.automation().await;
+    rig.set(ActionType::StartWork, ActionMode::DoIt).await;
+    let other = Action::tool("CreateAgentSession", &json!({"prompt": "Mail everybody"}));
+    let request = rig.asked(&other).await;
+    assert_eq!(request.action_type, Some(ActionType::StartWork));
+
+    *rig.world.run.lock().unwrap() = BotRun {
+        automation: Some(automation),
+        mode: RunMode::Draft,
+    };
+    assert_eq!(rig.stopped(&other).await, "draft_saved");
+    RoutineActionModes(rig.modes.clone())
+        .allow(&user(OWNER), rig.bot, automation, Some(rig.session))
+        .await
+        .unwrap();
+    assert!(
+        rig.modes
+            .grants(&person(), rig.bot)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    rig.in_automation(automation);
+    assert_eq!(rig.stopped(&other).await, "waiting_for_owner");
+}
+
+/// What a skill says, agents do: a bot that edits items alone still asks before
+/// it changes or copies one, whichever route or tool it takes.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_skill_is_never_changed_or_copied_without_asking(pool: PgPool) {
+    let rig = rig(pool.clone()).await;
+    let modes = ActionModes::new(
+        PgActionModes::new(pool),
+        rig.world.clone(),
+        rig.world.clone(),
+    )
+    .with_turned_off_skills(Arc::new(OneSkillOff(Uuid::now_v7())));
+    let on = |id: Uuid| {
+        [
+            Action::tool("EditDocument", &json!({"documentId": id, "edits": []})),
+            Action::tool(
+                "DuplicateItem",
+                &json!({"entityType": "document", "entityId": id}),
+            ),
+            Action::request(
+                "PUT",
+                &format!("/dss/documents/{id}/markdown"),
+                None,
+                &json!({}),
+            ),
+            Action::request(
+                "POST",
+                &format!("/dss/documents/{id}/copy"),
+                None,
+                &json!({}),
+            ),
+        ]
+    };
+    for action in on(ANOTHER_SKILL) {
+        let review = modes.review(rig.session, &action, Origin::Tool).await;
+        assert!(matches!(review, Ok(Review::Ask(_))), "{review:?}");
+    }
+    for action in on(Uuid::now_v7()) {
+        let review = modes.review(rig.session, &action, Origin::Tool).await;
+        assert!(matches!(review, Ok(Review::Run(_))), "{review:?}");
+    }
+    let read = Action::tool("ReadContent", &json!({"documentId": ANOTHER_SKILL}));
+    let review = modes.review(rig.session, &read, Origin::Tool).await;
+    assert!(matches!(review, Ok(Review::Run(_))), "{review:?}");
+}
+
+/// A skill is a document: turned off, it can't be opened, copied, changed or
+/// shared by its id either, with a tool or from code. Turning skills on and
+/// off stays possible.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_skill_turned_off_is_not_used_as_a_document(pool: PgPool) {
     let rig = rig(pool.clone()).await;
     let (off, on) = (Uuid::now_v7(), Uuid::now_v7());
     let modes = ActionModes::new(
@@ -715,7 +835,13 @@ async fn a_skill_turned_off_is_not_read_as_a_document(pool: PgPool) {
         let path = format!("/documents/{}", id.to_string().to_uppercase());
         Action::request("GET", &path, None, &serde_json::Value::Null)
     };
-    for action in [tool(off), request(off)] {
+    let copy = Action::request("POST", &format!("/documents/{off}/copy"), None, &json!({}));
+    let edit = Action::tool(
+        "EditDocument",
+        &json!({"documentId": off.simple().to_string()}),
+    );
+    let share = Action::tool("UpdateSharing", &json!({"entityId": off}));
+    for action in [tool(off), request(off), copy, edit, share] {
         let review = modes.review(rig.session, &action, Origin::Tool).await;
         assert!(
             matches!(review, Ok(Review::Stop(ref stop)) if stop.code == "skill_turned_off"),

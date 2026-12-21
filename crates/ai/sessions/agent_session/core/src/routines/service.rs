@@ -1,6 +1,7 @@
 use agent_fold_core::lifecycle::LifecycleFold;
 use agent_fold_core::model::Author;
 use agent_runtime_protocol_core::action::{AgentAction, AgentActionId, SponsoredQueueRefused};
+use bots_core::models::BotId;
 use model_owner::Owner;
 
 use super::status::action_status;
@@ -86,6 +87,11 @@ where
         Ok(persona)
     }
 
+    async fn is_personal(&self, bot: BotId) -> Result<bool, RoutineSessionError> {
+        let facts = self.bots.bot_facts(bot).await.map_err(session_error)?;
+        Ok(facts.is_some_and(|facts| facts.personal))
+    }
+
     /// Checked on save and again before every run, so an app disconnected
     /// since fails the run instead of leaving the agent without it.
     async fn require_apps(
@@ -168,7 +174,12 @@ where
     ) -> Result<PreparedRoutineSession, RoutineSessionError> {
         validate_session_id(command.session_id)?;
         let persona = self.select(&command.selection).await?;
-        let selection = command.selection;
+        let mut selection = command.selection;
+        // Rox chooses a personal bot's model; a routine saved before that may
+        // still name one.
+        if selection.model.is_some() && self.is_personal(selection.bot_id).await? {
+            selection.model = None;
+        }
         let owner = Owner::User(selection.owner.clone());
         let session = match persona {
             SelectedPersona::Managed(mut profile) => {

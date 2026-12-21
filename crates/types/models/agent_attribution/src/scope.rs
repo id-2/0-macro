@@ -586,6 +586,12 @@ const SERVICE_PREFIXES: &[&str] = &[
     "/unfurl",
 ];
 
+/// `text` with its percent-encoding undone, as routers undo it in a path. A
+/// sequence that is no text stands for one unreadable character.
+pub fn percent_decoded(text: &str) -> String {
+    String::from_utf8_lossy(&urlencoding::decode_binary(text.as_bytes())).into_owned()
+}
+
 /// Whether `path` is `template`'s SDK path, alone or under one service
 /// prefix, then alone or under one API version (`/v1`: document storage,
 /// cognition and notification also serve every route under `/{version}`).

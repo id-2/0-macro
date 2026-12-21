@@ -64,7 +64,8 @@ use {
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
     rox_authorization_inbound::UserOrInternal,
     rox_authorization_inbound::UserOrInternalAuthorization,
-    rox_authorization_inbound::UserOrInternalCaller, rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::UserOrInternalCaller, rox_authorization_inbound::is_in_person,
+    rox_authorization_inbound::is_program_run,
 };
 
 mod app_refusal;
@@ -760,19 +761,21 @@ pub(crate) fn caller(
     }
 }
 
-/// A person in the app, or a program acting for them: an agent's or a
-/// routine's run (signed claims or the code-execution mark), a bot, or an
-/// internal service.
+/// A person in the app ([`is_in_person`]), another credential of theirs that
+/// names no program, or a program acting for them: an agent's or a routine's run
+/// (signed claims or the code-execution mark), a bot, or an internal service.
+/// The service tells the first two apart only for what runs a personal bot.
 pub(crate) fn requester(
     user: Option<&UserOrInternalAuthorization>,
     headers: &axum::http::HeaderMap,
 ) -> Requester {
     match user {
+        Some(user) if is_in_person(&user.user, headers) => Requester::Person,
         Some(user)
             if matches!(user.caller, UserOrInternalCaller::User)
                 && !is_program_run(user.user.attribution(), headers) =>
         {
-            Requester::Person
+            Requester::Credential
         }
         Some(_) | None => Requester::Program,
     }
@@ -1005,6 +1008,7 @@ where
         (status = 200, body = InProgressExecution),
         (status = 400, body = String),
         (status = 401, body = String),
+        (status = 403, body = String, description = "It runs a personal bot, and an API key asked"),
         (status = 404, body = String),
         (status = 409, body = String, description = "Action is already running, or something blocks it"),
         (status = 402, body = AiAdmissionErrorBody, description = "AI allowance exhausted, or the daily limit for the owner's bots"),
@@ -1019,6 +1023,11 @@ pub async fn execute_action<S, Svc, Auth>(
         entity_access_receipt,
         ..
     }: ScheduledActionAccessExtractor<OwnerAccessLevel, Svc, Auth>,
+    user: Result<
+        RoxAuthorizationExtractor<Auth, UserOrInternal>,
+        rox_authorization_inbound::RoxAuthorizationRejection,
+    >,
+    headers: axum::http::HeaderMap,
 ) -> Result<impl IntoResponse, ScheduledActionApiError>
 where
     S: ScheduledActionService + Send + Sync + 'static,
@@ -1027,7 +1036,10 @@ where
 {
     let execution = state
         .service
-        .execute_action_now(entity_access_receipt)
+        .execute_action_now(
+            entity_access_receipt,
+            caller(user.as_ref().ok().map(|user| &user.authorization), &headers),
+        )
         .await?;
     Ok(Json(execution))
 }

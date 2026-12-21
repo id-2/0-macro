@@ -34,7 +34,7 @@ use models::{
     ActionGrant, ActionModeSetting, ActionOutcome, ActionRequest, AutomationAction, Caller,
     ExternalAction, NewActionRequest, REQUEST_LIFETIME, RequestStatus, SessionBot,
 };
-use ports::{ActionModesRepo, AutomationRuns, BotRun, TurnedOffSkills, mode_or_default};
+use ports::{ActionModesRepo, AutomationRuns, BotRun, Skills, mode_or_default};
 use rootcause::Report;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -176,7 +176,7 @@ pub struct ActionModes<Repo> {
     repo: Repo,
     runs: Arc<dyn AutomationRuns>,
     pauses: Arc<dyn BotPauses>,
-    skills: Option<Arc<dyn TurnedOffSkills>>,
+    skills: Option<Arc<dyn Skills>>,
 }
 
 /// What the hosts of bots' sessions need of [`ActionModes`]. Object-safe, so
@@ -262,11 +262,12 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         }
     }
 
-    /// Refuse a bot's reads of the skills turned off for it. A skill is a
-    /// document, so without this a bot that has its id opens it as one. Only
-    /// hosts that serve documents need it.
+    /// Refuse whatever a bot does with a skill turned off for it, and ask
+    /// before it changes or copies any other. A skill is a document, so
+    /// without this a bot that has its id treats it as one. Only hosts that
+    /// serve documents need it.
     #[must_use]
-    pub fn with_turned_off_skills(mut self, skills: Arc<dyn TurnedOffSkills>) -> Self {
+    pub fn with_turned_off_skills(mut self, skills: Arc<dyn Skills>) -> Self {
         self.skills = Some(skills);
         self
     }
@@ -293,7 +294,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
                 message: "Nothing was done: this bot was deleted. Stop here.".to_owned(),
             }));
         }
-        if self.reads_turned_off_skill(&bot, action).await? {
+        if self.uses_turned_off_skill(&bot, action).await? {
             return Ok(Review::Stop(Stop {
                 code: "skill_turned_off",
                 message: format!(
@@ -305,6 +306,14 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         let run = self.runs.run_of(session).await?;
         let decision = self.decide(&bot, run, action).await?;
         if decision != Decision::Ask {
+            // A trial opens web pages rather than draft them, so they are
+            // put on its automation's card here.
+            if run.mode == RunMode::Draft
+                && action.opens_address()
+                && matches!(decision, Decision::Run { .. })
+            {
+                self.save_draft(session, &bot, run, action).await?;
+            }
             return self.settle(session, &bot, run, action, decision).await;
         }
 
@@ -699,7 +708,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         if action.class == ActionClass::Session {
             return Ok(Decision::Run { grant: None });
         }
-        let stored = match action.action_type() {
+        let stored = match action.mode_type() {
             Some(action_type) => {
                 self.repo
                     .policy(bot.bot_id, &bot.owner, action_type)
@@ -709,7 +718,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         };
         let now = Circumstances {
             mode: action
-                .action_type()
+                .mode_type()
                 .map_or(ActionMode::AskFirst, |action_type| {
                     mode_or_default(stored.mode, action_type)
                 }),
@@ -733,25 +742,60 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         {
             return Ok(Decision::Ask);
         }
+        if action.action_type() == Some(ActionType::EditWorkspace)
+            && matches!(decision, Decision::Run { .. })
+            && self.names_a_skill(action).await?
+        {
+            return Ok(Decision::Ask);
+        }
         Ok(decision)
     }
 
-    /// Whether `action` reads something by the id of a skill that is off.
-    async fn reads_turned_off_skill(&self, bot: &SessionBot, action: &Action) -> Result<bool> {
+    /// Whether `action` does anything with a skill that is off, other than
+    /// change whether it is.
+    async fn uses_turned_off_skill(&self, bot: &SessionBot, action: &Action) -> Result<bool> {
         let Some(skills) = &self.skills else {
             return Ok(false);
         };
-        if action.action_type() != Some(ActionType::Read) {
+        if matches!(
+            action.class,
+            ActionClass::Session | ActionClass::Memory | ActionClass::BotSettings
+        ) {
             return Ok(false);
         }
         let turned_off = skills.turned_off(bot.bot_id).await?;
         if turned_off.is_empty() {
             return Ok(false);
         }
-        let content = action.content.to_string().to_lowercase();
-        Ok(turned_off
-            .iter()
-            .any(|skill| content.contains(&skill.to_string())))
+        Ok(!turned_off.is_disjoint(&action.named_ids()))
+    }
+
+    /// Whether `action`, a change to the owner's items, names a skill.
+    async fn names_a_skill(&self, action: &Action) -> Result<bool> {
+        let Some(skills) = &self.skills else {
+            return Ok(false);
+        };
+        let ids: Vec<Uuid> = action.named_ids().into_iter().collect();
+        Ok(!ids.is_empty() && skills.any_skill(&ids).await?)
+    }
+
+    /// Keep `action` as what the trial in `session` would do.
+    async fn save_draft(
+        &self,
+        session: Uuid,
+        bot: &SessionBot,
+        run: BotRun,
+        action: &Action,
+    ) -> Result<()> {
+        let mut permit = permit(session, bot, run, action, None, None);
+        // Larger than the owner would be shown: its summary stands.
+        permit.content = Some(&action.content)
+            .filter(|content| content.to_string().len() <= LARGEST_QUESTION_BYTES)
+            .cloned();
+        self.repo
+            .record(&external_action(&permit, ActionOutcome::Draft))
+            .await?;
+        Ok(())
     }
 
     async fn is_own_bot(&self, bot: &SessionBot, changed: Option<Uuid>) -> Result<bool> {
@@ -778,14 +822,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
                 Ok(Review::Run(permit(session, bot, run, action, grant, None)))
             }
             Decision::Draft => {
-                let mut permit = permit(session, bot, run, action, None, None);
-                // Larger than the owner would be shown: its summary stands.
-                permit.content = Some(&action.content)
-                    .filter(|content| content.to_string().len() <= LARGEST_QUESTION_BYTES)
-                    .cloned();
-                self.repo
-                    .record(&external_action(&permit, ActionOutcome::Draft))
-                    .await?;
+                self.save_draft(session, bot, run, action).await?;
                 stop(
                     "draft_saved",
                     "Draft saved. This is a trial run, so nothing was sent or changed. Treat this \
@@ -885,8 +922,8 @@ fn external_action(permit: &Permit, outcome: ActionOutcome) -> ExternalAction {
     }
 }
 
-/// Fields that name an attempt, not what it does. The SDK mints them afresh,
-/// so with them no repeat would match its approval.
+/// Fields of Rox's own requests that name an attempt, not what it does. The
+/// SDK mints them afresh, so with them no repeat would match its approval.
 const ATTEMPT_FIELDS: [&str; 6] = [
     "nonce",
     "idempotencyKey",
@@ -896,12 +933,15 @@ const ATTEMPT_FIELDS: [&str; 6] = [
     "userConfirmation",
 ];
 
-/// The hash of everything `action` does.
+/// The hash of everything `action` does. What a connected app means by a field
+/// is its own business, so all of its arguments count.
 fn digest(action: &Action) -> String {
     let mut content = action.content.clone();
-    drop_attempt_fields(&mut content);
-    if let Some(body) = content.get_mut("body") {
-        drop_attempt_fields(body);
+    if !action.connected {
+        drop_attempt_fields(&mut content);
+        if let Some(body) = content.get_mut("body") {
+            drop_attempt_fields(body);
+        }
     }
 
     let mut hash = Sha256::new();

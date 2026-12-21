@@ -72,13 +72,25 @@ pub(super) fn recipients(name: &str, arguments: &Value) -> Recipients {
     match name {
         "SendEmail" | "SendConfirmedEmail" => email_recipients(arguments),
         "CreateCalendarEvent" | "CreateConfirmedCalendarEvent" => emails(arguments, &["attendees"]),
-        "SendChannelMessage" => ["channelId", "channel_id"]
-            .iter()
-            .find_map(|key| arguments.get(key)?.as_str())
+        // The one spelling the tool itself reads. A second one could name
+        // another channel than the message goes to.
+        "SendChannelMessage" => arguments
+            .get("channel_id")
+            .and_then(Value::as_str)
             .map_or(Recipients::Unknown, |channel| {
                 Recipients::Known(vec![normalize_recipient(&format!("channel:{channel}"))])
             }),
         _ => Recipients::Unknown,
+    }
+}
+
+/// The web address a call to the tool `name` has Rox open, for the tools that
+/// take one.
+pub(super) fn opened_address<'a>(name: &str, arguments: &'a Value) -> Option<&'a Value> {
+    match name {
+        "WebFetch" => Some(&arguments["url"]),
+        "SetCompanyLogo" => arguments["logo"].get("url"),
+        _ => None,
     }
 }
 
@@ -147,10 +159,8 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
     (
         ActionClass::Typed(ActionType::StartWork),
         &[
-            "CreateAgentSession",
             "CreateBot",
             "CreateRoutine",
-            "DispatchCodingAgent",
             "ImportFromAsana",
             "ImportFromAttio",
             "ImportFromClickup",
@@ -160,11 +170,23 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
             "ImportFromLinear",
             "ImportFromNotion",
             "ImportNotionPage",
-            "ManageAgentSession",
             "RunRoutine",
-            "Subagent",
             "UpdateRoutine",
         ],
+    ),
+    (
+        ActionClass::Asked(ActionType::StartWork),
+        &[
+            "CreateAgentSession",
+            "DispatchCodingAgent",
+            "ManageAgentSession",
+            "Subagent",
+        ],
+    ),
+    // What a skill says, agents do, this one's other sessions included.
+    (
+        ActionClass::Asked(ActionType::EditWorkspace),
+        &["CreateSkill"],
     ),
     (
         ActionClass::Typed(ActionType::ActOnWebsite),
@@ -332,7 +354,6 @@ const EDIT_WORKSPACE: &[&str] = &[
     "CreateInitiative",
     "CreatePipeline",
     "CreateProject",
-    "CreateSkill",
     "CreateTag",
     "DeleteDatabaseView",
     "DeleteImportEntity",

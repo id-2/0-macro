@@ -1406,8 +1406,9 @@ toast.
 
 ### Agent API keys
 
-An agent that runs **In Macro** on an Anthropic or OpenAI model can have its own
-API key, set in the agent editor under its model: **Anthropic API key** or
+A team's agent that runs **In Macro** on an Anthropic or OpenAI model can have its
+own API key ([own bots](#my-bots) can't: Rox chooses and pays for their model; a
+key saved before is unused and can be removed), set in the agent editor under its model: **Anthropic API key** or
 **OpenAI API key** (the shared `ApiKeyInput`, which shows a saved key only as
 `sk-ant-••••`). Whoever may edit the agent may set or **Remove** its key; a
 saved key is never shown again, and removing it does not revoke it at the
@@ -1418,14 +1419,12 @@ provider. The key is saved after the agent (`PUT /auth/agents/{id}/api-key`).
   (`ai_usage.agent_api_key_id`). Such turns skip the quick opening line, which
   runs on Macro's model; tools that call models and context summaries still
   run on Macro's keys and count.
-- Only the agent's own sessions spend its key: the owner's for a personal
-  agent, a current member's for a team agent. Anyone else's session of it
-  runs on their Macro usage.
+- Only a current team member's sessions spend the key. Anyone else's session of
+  the agent runs on their Macro usage.
 - The session's model list is the key's provider's models, whatever the
   person's plan, and another provider's model cannot be picked.
 - Keys are part of the Premium and Max plans (and enterprise teams), checked
-  against the agent's owner: a personal agent's owner, or a team agent's team
-  payer. On Free the field is disabled with a note; a key saved before a
+  against the team's payer. On Free the field is disabled with a note; a key saved before a
   downgrade stays (and can be removed) but the agent runs on Macro usage.
 - A key stops counting while the agent no longer fits it (moved to another
   provider's model or another harness); the editor says the saved key isn't
@@ -2767,7 +2766,11 @@ Bots** ([bots guide](../guides/bots.md)).
 - **Ready-made bots** are in the extensions gallery under **Bots**. **Add bot**
   makes a separate copy whose automations are all off. Later versions are
   offered part by part under **Bot updates** and never applied by themselves.
-- **The model** is chosen by Rox and shown nowhere, including to agents.
+- **The model** is chosen by Rox and shown nowhere, including to agents. A
+  bot's session has no model picker, and a program that asks for another model
+  gets an error or the same model.
+- **Only its owner** starts a chat with a bot or writes in one, also in a shared
+  channel or session. Others who may edit a shared session can only stop it.
 
 The profile's tabs:
 
@@ -2787,8 +2790,12 @@ The profile's tabs:
 
 **What it does on its own** has a mode for each type of action: **Do it**, **Do
 it if I asked**, **Ask me first**, **Leave it to me**. A new bot reads and
-changes the owner's own items by itself and asks before anything else.
-Changing passwords, paying and deleting for good are left to the owner in every
+changes the owner's own items by itself and asks before anything else. With
+**Do it if I asked**, mail, messages, events and sharing go only to the owner
+themselves; for anybody else the bot still asks. In every mode it asks before it
+starts or steers another agent, session or chat, before it creates, changes or
+copies a skill, and, in work the owner did not start, before it opens a web page
+on a site the automation's trial did not open. Changing passwords, paying and deleting for good are left to the owner in every
 mode. A mode, a pause and a cap apply from the bot's next action; instructions
 and skills from its next reply. **Act on a website** is listed already, but no
 bot can open a browser yet.

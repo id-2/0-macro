@@ -2,7 +2,7 @@
 
 use ::axum::http::HeaderMap;
 
-use rox_authorization_core::models::CredentialAttribution;
+use rox_authorization_core::models::{CredentialAttribution, RoxUserAuthentication};
 
 #[cfg(test)]
 mod test;
@@ -35,6 +35,14 @@ pub fn is_agent_run(attribution: CredentialAttribution, headers: &HeaderMap) -> 
 /// answers, held tool-call approvals) refuse it.
 pub fn is_program_run(attribution: CredentialAttribution, headers: &HeaderMap) -> bool {
     attribution != CredentialAttribution::Person || headers.contains_key(CODE_EXECUTION_HEADER)
+}
+
+/// Whether `user` is here in person: their own signed-in session, and no
+/// program in it. An API key, a token of the SDK or an MCP client and an
+/// account manager's credential may all be in a program's hands, so what only
+/// the person may do, such as letting a bot do more, asks for this.
+pub fn is_in_person(user: &RoxUserAuthentication, headers: &HeaderMap) -> bool {
+    user.is_human_session() && !is_program_run(user.attribution(), headers)
 }
 
 /// The refusal a sign-in route gives a program: one that reads the code from

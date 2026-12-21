@@ -206,6 +206,7 @@ fn facts(id: AgentSessionId) -> SessionFacts {
         id,
         owner: Owner::User(owner()),
         model: "anthropic/claude-sonnet-5-5".to_owned(),
+        fixed_model: None,
         identity: None,
         instructions: None,
         acp_session_id: None,
@@ -258,6 +259,22 @@ fn a_retired_models_settings_carry_over_to_its_replacement() {
 }
 
 /// The same facts, with the session's row carrying `instructions`.
+/// A session its bot opened before the bot was personal still names another
+/// model.
+#[test]
+fn a_session_with_a_fixed_model_resumes_on_it_whatever_its_row_says() {
+    let state = super::rebuilt_state(
+        &SessionFacts {
+            fixed_model: Some("openai/gpt-6-luna"),
+            ..facts(AgentSessionId::new())
+        },
+        Vec::new(),
+        Default::default(),
+    );
+    assert_eq!(state.model, "openai/gpt-6-luna");
+    assert_eq!(state.fixed_model, Some("openai/gpt-6-luna"));
+}
+
 fn facts_with_instructions(id: AgentSessionId, instructions: &str) -> SessionFacts {
     SessionFacts {
         delivery: agent_inmem_core::engine::ReplyDelivery::Streamed,

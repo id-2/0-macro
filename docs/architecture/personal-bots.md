@@ -14,11 +14,23 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - A personal bot runs on `PERSONAL_BOT_MODEL`, whatever its row says.
   `Agent.default_model` is `None` for it: runtimes read `Agent::run_model`, and
   nothing sent to a client may name that model. `PUT` ignores a model or
-  runtime for one, `PATCH` refuses it.
+  runtime for one, `PATCH` refuses it. So does a session: one asked for on
+  another model opens on this one (`open_managed_session_steps`), a routine
+  step's own model is dropped when it runs, and the in-memory runtime
+  (`SessionState::fixed_model`) offers no model option, refuses a change and
+  ignores the owner's plan. An API key saved for it is never used
+  (`KeyedAgent::key_provider`), only shown and removed.
 - An owner's personal bots have distinct handles, ignoring case, and at most
   `MAX_PERSONAL_BOTS` can be created. Every write that adds one or changes its
   handle goes through `pg_bots_repo/personal_bots.rs`, which holds a lock on
   the owner until it commits.
+- Only its owner opens a session with a personal bot or prompts one, whatever
+  channels it is in and whoever may edit the session: `persona_for_owner`,
+  `open_managed_session_steps` and `ensure_may_drive` each check. Others with
+  edit access may only stop a turn.
+- "In person" is `rox_authorization_inbound::is_in_person`: the owner's own
+  session with no program in it. An API key, an SDK or MCP token and an account
+  manager's credential are a program's. Never decide it any other way.
 - Only the owner in person changes a personal bot. A route or tool that changes
   a bot asks `proposals::BotChangeGate::hold_for_owner` first; `BotService`
   itself checks no caller. A program (`is_program_run`, and every bot, harness
@@ -51,12 +63,33 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   (`agent_harness_service`'s `action_modes` tests fail without one) or it is
   asked about every time. Tools ask in `agent_inmem`'s `OwnerApprovalGate`, code
   in `agent_correlation_inbound::propagate`, before the handler.
+- Whatever starts or steers another agent, session or chat is
+  `ActionClass::Asked`: no mode and no grant lets it through, because that agent
+  has the owner's access and none of the modes. So is creating a skill. A new
+  route or tool of either kind goes there.
+- "Do it if I asked" reaches only the owner's own addresses for mail, messages,
+  the calendar and sharing: nobody decides on the server whom their words meant.
+- An address Rox opens for a bot (`Action::opens_address`) can carry out what it
+  read. In a turn the owner did not start it is asked about, unless the
+  automation's trial opened that site (`web:host` in its grant). A new tool or
+  route that takes an address needs an entry in `opened_address` or
+  `requested_address`.
 - A host that serves documents gives its action modes the bots' skill sets
-  (`with_turned_off_skills`), or a bot opens a skill turned off for it by its id.
+  (`with_turned_off_skills`), or a bot uses a skill turned off for it by its id,
+  and changes or copies any other without asking.
 - Never cache modes or grants: a revoked grant stops the next action. An approval
-  is for one digest, one time, 24 hours. `Permit`s must pass `begin`, which
-  records the action first.
-- Only a person's own session widens a mode, revokes a grant or approves.
+  is for one digest, one time, 24 hours. The digest leaves out retry keys of
+  Rox's own requests only: a connected app's arguments all count. `Permit`s must
+  pass `begin`, which records the action first.
+- Only the owner in person widens a mode, revokes a grant or answers what a bot
+  asks: an approval, a permission request, a question or a review. A route that
+  takes such an answer calls `PersonalBotSessions::ensure_may_answer`. An API key
+  may only cancel a held call. Agents that aren't personal take a key's answers.
+- A prompt sent to a session any other way than by the owner in person runs, but
+  its turn counts as a program's (`ControlPrincipal::at_personal_bot`): it does
+  not unlock "do it if I asked" or opening addresses. A chat message does not
+  carry its credential yet, so one posted with an API key still counts as the
+  owner's own.
 - What the profile shows its owner, the bot can read: a new setting goes into
   `ListAgents` (`core/src/personal_settings.rs`) or gets an SDK method. The
   model never does.
@@ -76,13 +109,34 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   other to its sponsorship. Never call the sponsorship gate around it. What a
   bot's run may spend is `scheduled_action_run.reserved_micros`, set under a
   lock on the owner; add a way to start a bot's run only through the gate.
+- A run refused only because other runs reserved what is left
+  (`BotLimitReached::Reserved`) is put off, not refused: `RunLog::postpone`
+  forgets it, and its firing or events stay due after `postponed_until`. A run
+  started by hand has nothing to keep and is refused, as is any run once the
+  limit is really spent.
+- Admins of a team can only lower the limit (`bot_team_limit`,
+  `LimitSizes::resolve`), for the team or one member. The platform's sizes and
+  the owner console's stay above theirs, whichever was set last.
 - A personal bot's routine is saved off and awaiting a dry run, whoever saves
   it, and again whenever its steps or trigger change. A person's own successful
   trial of the current definition (`DefinitionDigest`) lifts that; a program's
   never does. In a dry run every outside action becomes a draft.
+- A successful trial by the owner of a routine that is already on also grants
+  what it showed, at once: nobody will switch it on for that. For one that is
+  off, switching it on grants it.
+- A sub-routine made in a run of a routine that was tried out, or that belongs
+  to no bot, needs no trial of its own: its owner agreed to it with its parent
+  (`Consent::WithParent`). One a bot makes gets that only while it asks nobody
+  but that bot. Its actions still go by the modes. Detached from its parent, a
+  bot's sub-routine is off and awaits a trial.
 - A program may create a personal bot's routine and switch it off. All it
   leaves to the owner goes through `needs_owner` in
   `core/src/service/bot_binding.rs`.
+- The owner's API key (`Requester::Credential`) is the owner for any other
+  routine, its payment included, and a program for one that runs a personal bot
+  (`runs_personal_bot`), also as one step of an old routine that belongs to no
+  bot. It can't run such a routine by hand either. The service decides: the
+  router can't tell which bots a routine asks.
 - A bot's run that needs its owner's approval ends its turn and waits
   (`waiting_runs`): it holds its routine's slot without a process, goes on in
   the same session once answered, and expires without counting as a failure.
