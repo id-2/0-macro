@@ -509,7 +509,7 @@ async fn existing_routines_of_a_personal_bot_are_bound_and_keep_running(pool: Pg
 
     let mut tx = pool.begin().await.unwrap();
     sqlx::raw_sql(include_str!(
-        "../../../../../../rox_db/rox_db_client/migrations/20261221230010_bind_existing_routines_to_bots.sql"
+        "../../../../../../rox_db/rox_db_client/migrations/20261222230010_bind_existing_routines_to_bots.sql"
     ))
     .execute(&mut *tx)
     .await

@@ -424,7 +424,7 @@ async fn duplicate_handles_are_renamed_before_they_must_be_unique(
 
     let mut tx = pool.begin().await?;
     sqlx::raw_sql(include_str!(
-        "../../../../../../../rox_db/rox_db_client/migrations/20261221230002_personal_bots_distinct_handles.sql"
+        "../../../../../../../rox_db/rox_db_client/migrations/20261222230002_personal_bots_distinct_handles.sql"
     ))
     .execute(&mut *tx)
     .await?;
