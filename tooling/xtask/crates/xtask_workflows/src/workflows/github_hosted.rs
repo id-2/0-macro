@@ -1,11 +1,12 @@
-//! Runs the pull request checks on GitHub-hosted runners.
+//! Runs the pull request checks and `Main Tests` on GitHub-hosted runners.
 //!
 //! This repository has no Namespace runners, so a job with a Namespace label
 //! waits for one until GitHub cancels it. [`github_hosted`] moves a workflow's
 //! jobs to the matching GitHub-hosted machines and drops the steps that only
 //! work on Namespace. The workflow modules stay as they are upstream.
 //!
-//! Only `PR CI`, the workflows it calls and `PR Privacy Check` go through it.
+//! Only `PR CI`, `Main Tests`, the workflows they call and `PR Privacy Check`
+//! go through it.
 //! Deploys and releases keep their labels: moving them would start them.
 
 use gh_workflow::{Job, JobKind, Run, RunsOn, Step, StepValue, Workflow};
@@ -31,6 +32,12 @@ const TIMEOUT_FACTOR: u32 = 3;
 /// GitHub ends a hosted job after six hours whatever its limit says.
 const MAX_TIMEOUT_MINUTES: u32 = 360;
 
+/// Marks the job that compiles and runs the workspace's nextest suite.
+const NEXTEST_THREADS: &str = "NEXTEST_TEST_THREADS";
+
+/// vCPUs of GitHub's standard Linux machine on a public repository.
+const GITHUB_LINUX_CPUS: &str = "4";
+
 /// Move every Namespace job of `workflow` to a GitHub-hosted runner.
 pub fn github_hosted(mut workflow: Workflow) -> Workflow {
     for job in workflow.jobs.iter_mut().flat_map(|jobs| jobs.values_mut()) {
@@ -54,6 +61,16 @@ fn move_job(job: &mut Job) {
     job.timeout_minutes = job
         .timeout_minutes
         .map(|minutes| (minutes * TIMEOUT_FACTOR).min(MAX_TIMEOUT_MINUTES));
+    // One test thread per vCPU, as on Namespace. The job also compiles the whole
+    // workspace without a cache, so its limit is the longest GitHub allows.
+    if let Some(threads) = job
+        .env
+        .as_mut()
+        .and_then(|env| env.0.get_mut(NEXTEST_THREADS))
+    {
+        *threads = GITHUB_LINUX_CPUS.into();
+        job.timeout_minutes = Some(MAX_TIMEOUT_MINUTES);
+    }
     job.steps = job
         .steps
         .take()

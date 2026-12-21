@@ -3253,6 +3253,10 @@ async fn run_server() -> anyhow::Result<()> {
             event_broker_tracker.clone(),
         ),
     ));
+    // The KB REST routes and the external source capture route write through one service.
+    let kb_service = Arc::new(KbServiceImpl::new(PgKbRepo::new(db.clone())));
+    let kb_source_fetcher = kb_outbound::http_source_fetcher::HttpKbSourceFetcher::new()
+        .context("failed to build the knowledge base capture HTTP client")?;
     let api_context = ApiContext {
         search_term_matching,
         search_lanes: Arc::new(search_service_core::search_lanes::SearchLanes::new(
@@ -3280,8 +3284,12 @@ async fn run_server() -> anyhow::Result<()> {
             entity_access_service.clone(),
             authorization_state.clone(),
         ),
-        kb_state: KbRouterState::new(
-            Arc::new(KbServiceImpl::new(PgKbRepo::new(db.clone()))),
+        kb_state: KbRouterState::new(kb_service.clone(), authorization_state.clone()),
+        kb_capture_state: kb_inbound::capture_router::KbCaptureRouterState::new(
+            Arc::new(kb_core::capture::KbCaptureService::new(
+                kb_service,
+                kb_source_fetcher,
+            )),
             authorization_state.clone(),
         ),
         favorites_service,

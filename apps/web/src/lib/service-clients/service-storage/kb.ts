@@ -1,4 +1,6 @@
 import type { dssFetch } from './client';
+import type { CaptureKbSourceCommand } from './generated/schemas/captureKbSourceCommand';
+import type { CaptureKbSourceResult } from './generated/schemas/captureKbSourceResult';
 import type { CreateKbDatabaseCommand } from './generated/schemas/createKbDatabaseCommand';
 import type { CreateKbGroupCommand } from './generated/schemas/createKbGroupCommand';
 import type { CreateKbRecordCommand } from './generated/schemas/createKbRecordCommand';
@@ -46,6 +48,12 @@ export function createKbClient(fetch: typeof dssFetch) {
     },
     async createRecord(body: CreateKbRecordCommand) {
       return await fetch<KbRecordSummary>('/kb/v1/records', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    },
+    async captureSource(body: CaptureKbSourceCommand) {
+      return await fetch<CaptureKbSourceResult>('/kb/v1/capture', {
         method: 'POST',
         body: JSON.stringify(body),
       });

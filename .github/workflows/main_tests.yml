@@ -41,7 +41,7 @@ permissions:
 jobs:
   base:
     name: Find the last pass
-    runs-on: namespace-profile-linux-tiny-no-cache
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
@@ -49,7 +49,7 @@ jobs:
       sha: ${{ steps.find.outputs.sha }}
       last_green: ${{ steps.find.outputs.last_green }}
       main_caches: ${{ steps.find.outputs.main_caches }}
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - id: find
         name: Find the commit main last passed at
@@ -130,7 +130,7 @@ jobs:
       - cloud-storage
     if: '!cancelled() && github.ref == ''refs/heads/main'' && (github.event_name == ''push'' || github.event_name == ''schedule'')'
     name: Tell Macro Alerts
-    runs-on: namespace-profile-linux-small
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
@@ -138,7 +138,7 @@ jobs:
     concurrency:
       group: email-e2e-alert-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: false
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - name: download the test reports
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
