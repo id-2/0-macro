@@ -570,6 +570,7 @@ members = [
   "crates/types/primitives/natural_time",
   "crates/types/primitives/phone_number",
   "crates/types/primitives/subsequence_match",
+  "crates/rox_feed",
   "crates/workspace_hack",
   "services/agent_harness_service",
   "services/agent_harness_service/load_test",

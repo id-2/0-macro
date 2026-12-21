@@ -19,6 +19,7 @@ import { cn } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, createSignal, For, Show, Suspense } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { useSidebarPrefsOrFallback } from '../sidebar-next/use-sidebar-prefs';
 import { unreadDescription } from '../unread-description';
 import {
   type NavigationUnread,
@@ -28,7 +29,11 @@ import { MobileDockButton } from './MobileDockButton';
 import { MobileDockIsland } from './MobileDockIsland';
 import { MobileDrawer } from './MobileDrawer';
 import { MobileBottomEdgeFade } from './MobileEdgeFade';
-import { createMobileDockOrder, dockVisibleCount } from './mobile-dock-order';
+import {
+  applySharedSidebarOrder,
+  createMobileDockOrder,
+  dockVisibleCount,
+} from './mobile-dock-order';
 import {
   MOBILE_DOCK_VIEWS,
   type MobileDockView,
@@ -209,11 +214,15 @@ function MobileNavigationDockRow(props: { vertical?: boolean }) {
   // The dock's bell is Home, and opens Notifications when that view is on.
   const unread = useNavigationUnread({ homeIsNotifications: true });
   const userId = useUserId();
-  const preferences = createMemo(() =>
-    createMobileDockOrder(
-      userId(),
+  const { prefs: sidebarPrefs } = useSidebarPrefsOrFallback();
+  const syncedDefaults = createMemo(() =>
+    applySharedSidebarOrder(
+      sidebarPrefs().order,
       MOBILE_DOCK_VIEWS.map((view) => view.id)
     )
+  );
+  const preferences = createMemo(() =>
+    createMobileDockOrder(userId(), syncedDefaults())
   );
   const dockViews = createMemo(() => {
     const order = preferences().order();

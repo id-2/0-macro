@@ -13,6 +13,10 @@ import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { toast } from '@core/component/Toast/Toast';
+import {
+  enableRoxOverhaulDrive,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -40,6 +44,7 @@ import {
   Switch,
 } from 'solid-js';
 import { Virtualizer, type VirtualizerHandle } from 'virtua/solid';
+import { DocumentTagBadges } from '../components/DocumentTagBadges';
 import {
   DriveContentSkeleton,
   DriveLoadingMoreRows,
@@ -431,7 +436,7 @@ export function DriveList() {
                             role="row"
                             aria-selected={list.selection.isSelected(row.id)}
                           >
-                            <div role="gridcell">
+                            <div role="gridcell" class="relative">
                               <SoupEntityContextMenu
                                 entity={row.entity}
                                 list={actionState}
@@ -506,6 +511,16 @@ export function DriveList() {
                                   }
                                 />
                               </SoupEntityContextMenu>
+                              <Show
+                                when={isFeatureEnabled(enableRoxOverhaulDrive)}
+                              >
+                                <div class="pointer-events-auto px-3 pb-1 empty:hidden">
+                                  <DocumentTagBadges
+                                    entityId={row.entity.id}
+                                    editable={false}
+                                  />
+                                </div>
+                              </Show>
                             </div>
                           </div>
                           <Show when={index() === source.items().length - 1}>

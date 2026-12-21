@@ -1,7 +1,13 @@
 import { useSoupFilterPersistence } from '@app/features/next-soup/use-soup-filter-persistence';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
-import { enableSoupFilterPersistence } from '@core/constant/featureFlags';
+import {
+  enableRoxOverhaulNav,
+  enableRoxOverhaulSectionQuickBar,
+  enableRoxOverhaulThemes,
+  enableSoupFilterPersistence,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import ClipboardIcon from '@icon/system/regular/clipboard.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
@@ -46,6 +52,9 @@ import {
 } from '@ui/signals/signals';
 import { createSignal, For, Show } from 'solid-js';
 import { AppearanceModePicker } from './components/appearance-mode-picker';
+import { NavigationAppearanceSection } from './components/navigation-appearance-section';
+import { SectionQuickBarSettings } from './components/section-quick-bar-settings';
+import { ThemeCollectionsPicker } from './components/theme-collections-picker';
 import { LanguageSettings } from './LanguageSettings';
 import {
   SettingsCard,
@@ -491,7 +500,8 @@ function InterfaceThemeSelect(props: {
   );
 }
 
-export function Appearance() {
+export function Appearance(props: { section?: 'all' | 'themes' } = {}) {
+  const showAll = () => !props.section || props.section === 'all';
   const soupFilterPersistenceFlag = useFeatureFlag(enableSoupFilterPersistence);
   const [shouldPersistSoupFilters, setShouldPersistSoupFilters] =
     useSoupFilterPersistence();
@@ -554,6 +564,42 @@ export function Appearance() {
           </SettingsCard>
         </SettingsSection>
 
+        <Show when={isFeatureEnabled(enableRoxOverhaulThemes)}>
+          <SettingsSection title="Коллекции тем Rox">
+            <SettingsCard class="p-4">
+              <ThemeCollectionsPicker
+                selectedThemeId={currentThemeId()}
+                onSelectTheme={(theme) => {
+                  if (theme.mode === 'light') {
+                    setLightModeTheme(theme.id);
+                  } else {
+                    setDarkModeTheme(theme.id);
+                  }
+                  applyTheme(theme.id);
+                }}
+              />
+            </SettingsCard>
+          </SettingsSection>
+        </Show>
+
+        <Show when={showAll() && isFeatureEnabled(enableRoxOverhaulNav)}>
+          <SettingsSection title="Навигация">
+            <SettingsCard class="p-4">
+              <NavigationAppearanceSection />
+            </SettingsCard>
+          </SettingsSection>
+        </Show>
+
+        <Show
+          when={showAll() && isFeatureEnabled(enableRoxOverhaulSectionQuickBar)}
+        >
+          <SettingsSection title="Быстрые панели">
+            <SettingsCard class="p-4">
+              <SectionQuickBarSettings />
+            </SettingsCard>
+          </SettingsSection>
+        </Show>
+
         <SettingsSection title="Interface">
           <SettingsCard>
             <SettingsRow
@@ -594,7 +640,9 @@ export function Appearance() {
           </SettingsCard>
         </SettingsSection>
 
-        <LanguageSettings />
+        <Show when={showAll()}>
+          <LanguageSettings />
+        </Show>
       </SettingsPage>
     </div>
   );

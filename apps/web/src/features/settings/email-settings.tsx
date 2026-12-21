@@ -57,19 +57,79 @@ import { SignatureSection } from './SignatureSection';
  * `displayOptions` shows the Mail row style; the phone settings sheet leaves
  * it out because phones always show Minimalist rows.
  */
-export function EmailSettings(props: { displayOptions: boolean }) {
+export function EmailSettings(props: {
+  displayOptions: boolean;
+  section?: 'all' | 'accounts' | 'mail';
+}) {
   const { openSettings } = useSettingsState();
   const isAvailable = useSettingsTabAvailable();
+  const showAll = () => !props.section || props.section === 'all';
+  const showAccounts = () => showAll() || props.section === 'accounts';
+  const showMail = () => showAll() || props.section === 'mail';
   return (
     <SettingsPage
       title="Email"
       description="Manage your inboxes and the signature you send with each account."
     >
-      <SettingsSection
-        title="Accounts"
-        description="Connect email accounts and manage their sync with Rox."
-      >
-        <div class="flex flex-col gap-2" aria-label="Mail accounts">
+      <Show when={showAccounts()}>
+        <SettingsSection
+          title="Accounts"
+          description="Connect email accounts and manage their sync with Rox."
+        >
+          <div class="flex flex-col gap-2" aria-label="Mail accounts">
+            <Suspense
+              fallback={
+                <SettingsRowsSkeleton
+                  label="Loading accounts"
+                  count={2}
+                  leading="icon"
+                />
+              }
+            >
+              <EmailCard />
+            </Suspense>
+            <Show when={showAll()}>
+              <RoxMail />
+              <RoxMailboxSettings />
+            </Show>
+          </div>
+        </SettingsSection>
+        <Suspense
+          fallback={
+            <SettingsRowsSkeleton
+              label={t('mailImport.loadingHistory')}
+              count={2}
+            />
+          }
+        >
+          <MailImportSettings />
+        </Suspense>
+      </Show>
+      <Show when={showMail() && props.displayOptions}>
+        <SettingsSection
+          title={t('settingsEmail.displayOptions')}
+          target="Display options"
+          description={t('settingsEmail.displayOptionsDescription')}
+        >
+          <EmailDisplayOptions />
+        </SettingsSection>
+      </Show>
+      <Show when={showMail()}>
+        <SettingsSection title={t('settingsEmail.behavior')} target="Behavior">
+          <EmailBehaviorOptions />
+        </SettingsSection>
+        <SettingsSection
+          title="Signatures"
+          description="Create a signature for each email account and preview it before sending."
+        >
+          <Suspense fallback={<SignatureSkeleton />}>
+            <EmailSignatures />
+          </Suspense>
+        </SettingsSection>
+        <SettingsSection
+          title="Read receipts"
+          description="See when recipients open messages you send."
+        >
           <Suspense
             fallback={
               <SettingsRowsSkeleton
@@ -79,59 +139,16 @@ export function EmailSettings(props: { displayOptions: boolean }) {
               />
             }
           >
-            <EmailCard />
+            <EmailReadReceipts />
           </Suspense>
-          <RoxMail />
-          <RoxMailboxSettings />
-        </div>
-      </SettingsSection>
-      <Suspense
-        fallback={
-          <SettingsRowsSkeleton
-            label={t('mailImport.loadingHistory')}
-            count={2}
-          />
-        }
-      >
-        <MailImportSettings />
-      </Suspense>
-      <Show when={props.displayOptions}>
-        <SettingsSection
-          title={t('settingsEmail.displayOptions')}
-          target="Display options"
-          description={t('settingsEmail.displayOptionsDescription')}
-        >
-          <EmailDisplayOptions />
         </SettingsSection>
       </Show>
-      <SettingsSection title={t('settingsEmail.behavior')} target="Behavior">
-        <EmailBehaviorOptions />
-      </SettingsSection>
-      <SettingsSection
-        title="Signatures"
-        description="Create a signature for each email account and preview it before sending."
+      <Show
+        when={
+          showAccounts() &&
+          (isAvailable('Notifications') || isAvailable('Calendar'))
+        }
       >
-        <Suspense fallback={<SignatureSkeleton />}>
-          <EmailSignatures />
-        </Suspense>
-      </SettingsSection>
-      <SettingsSection
-        title="Read receipts"
-        description="See when recipients open messages you send."
-      >
-        <Suspense
-          fallback={
-            <SettingsRowsSkeleton
-              label="Loading accounts"
-              count={2}
-              leading="icon"
-            />
-          }
-        >
-          <EmailReadReceipts />
-        </Suspense>
-      </SettingsSection>
-      <Show when={isAvailable('Notifications') || isAvailable('Calendar')}>
         <SettingsSection title="Related settings">
           <SettingsCard>
             <Show when={isAvailable('Notifications')}>
