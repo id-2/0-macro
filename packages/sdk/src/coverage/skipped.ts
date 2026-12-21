@@ -295,6 +295,7 @@ export const emailExcluded = [
   'controlMailImport',
   'createMailImport',
   'getMailImport',
+  'getMailImportItem',
   'listMailImports',
   'uploadMailImportItem',
   'cancelBackfillGmail',
