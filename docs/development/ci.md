@@ -31,8 +31,9 @@ changes and those importing what it changes (`Test (changed files)`, `vitest
 nor the whole Vitest suite; [Main tests](#main-tests) run them after the
 merge. Of the workspace Rust suite it runs only `Mail tests`: when the PR
 changes `services/email_service/**` or `crates/email/**`, the nextest suite
-against Postgres (`cloud_storage_tests.yml`) runs on the packages the changes
-since the PR's base affect, and the gate waits for it. Typecheck still runs a
+against Postgres (`mail_tests.yml`) runs on `email_service`, `email_outbound`
+and the packages the changes since the PR's base affect, and the gate waits
+for it. Typecheck still runs a
 few small package tests beside their type checks (such as the SDK docs and
 the Lexical Service endpoints) and the CAPTCHA vision lab's `check:gate`.
 Run the tests your change affects before you ask for CI.
