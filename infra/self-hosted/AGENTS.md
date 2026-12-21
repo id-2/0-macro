@@ -9,7 +9,7 @@ Pieces a single-server Rox stack needs in place of managed cloud services.
 - Owns: `storage_gate.py`, which checks CloudFront-style signed file links and
   redirects a valid one to a short-lived S3 link; `storage_events.py`, which
   turns the storage's webhook (`notification.toml`) into the S3 upload messages
-  the services wait for.
+  the services wait for; `storage-routes.caddy`, the proxy routes for both.
 - Not here: link signing → `services/document_storage_service`,
   `crates/documents/documents/outbound`; the storage key pair →
   `crates/aws/rox_aws_config`.

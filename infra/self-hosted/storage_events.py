@@ -52,7 +52,9 @@ def main():
             status = 204
             try:
                 found = uploaded_object(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)))))
-                if found and found[0] in queues:
+                if found and found[0] not in queues:
+                    print(f"no queue for bucket {found[0]}", flush=True)
+                elif found:
                     send(queues[found[0]], s3_message(*found, time.time()))
             except OSError as error:
                 print(f"queue unavailable: {error}", flush=True)

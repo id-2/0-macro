@@ -10,12 +10,13 @@ Environment: PUBLIC_URL (the storage's public prefix), S3_HOST (the host the
 storage sees), S3_ACCESS_KEY, S3_SECRET_KEY, and SIGNER_KEY_* with the PKCS#1
 PEM keys the services sign with.
 """
-import base64, hashlib, hmac, os, time
+import base64, hashlib, hmac, os, re, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlsplit
 
 SHA1_PREFIX = bytes.fromhex("3021300906052b0e03021a05000414")
 LINK_SECONDS = 300
+EXPIRES = re.compile(r"[0-9]{1,12}")
 
 
 def public_numbers(pem):
@@ -35,7 +36,10 @@ def public_numbers(pem):
         i, size = head(i)
         numbers.append(int.from_bytes(der[i:i + size], "big"))
         i += size
-    return numbers[1], numbers[2]
+    _, modulus, exponent = numbers
+    if modulus.bit_length() < 2048 or exponent != 65537:
+        raise ValueError("a signer key is not a PKCS#1 RSA key of at least 2048 bits")
+    return modulus, exponent
 
 
 def signed_by(keys, resource, expires, signature):
@@ -60,7 +64,7 @@ def object_for(uri, public_url, keys, now):
     fields = dict(p.partition("=")[::2] for p in parts if p.split("=")[0] in ("Expires", "Signature", "Key-Pair-Id"))
     rest = "&".join(p for p in parts if p.split("=")[0] not in ("Expires", "Signature", "Key-Pair-Id"))
     base = urlsplit(public_url)
-    if len(fields) != 3 or not fields["Expires"].isdigit() or not path.startswith(base.path + "/"):
+    if len(fields) != 3 or not EXPIRES.fullmatch(fields["Expires"]) or not path.startswith(base.path + "/"):
         return None
     expires = int(fields["Expires"])
     resource = f"{base.scheme}://{base.netloc}{path}" + (f"?{rest}" if rest else "")
@@ -89,6 +93,8 @@ def main():
     env = os.environ
     public_url = env["PUBLIC_URL"].rstrip("/")
     keys = [public_numbers(v.replace("\\n", "\n")) for k, v in env.items() if k.startswith("SIGNER_KEY_") and v.strip()]
+    if not keys:
+        raise SystemExit("no SIGNER_KEY_* is set, so every link would be refused")
 
     class Gate(BaseHTTPRequestHandler):
         def do_GET(self):

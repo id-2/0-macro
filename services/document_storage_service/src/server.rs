@@ -344,7 +344,9 @@ fn load_extensions_catalog(
 /// `CALL_RECORDING_S3_ENDPOINT` names it outright: a recorder signs the whole
 /// path, so it cannot write through the public URL's path prefix.
 fn recording_warehouse_endpoint() -> Option<String> {
-    if let Some(endpoint) = config::CallRecordingS3Endpoint::new() {
+    if let Some(endpoint) = config::CallRecordingS3Endpoint::new()
+        && !endpoint.as_ref().trim().is_empty()
+    {
         return Some(endpoint.as_ref().to_owned());
     }
     let candidate = rox_aws_config::LocalAwsPublicUrl::new()

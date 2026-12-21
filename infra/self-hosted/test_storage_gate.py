@@ -46,10 +46,15 @@ class GateTest(unittest.TestCase):
     def test_anything_else_is_refused(self):
         good = link(self.pem)
         for bad in (good.replace("docs", "mail"), good.replace("Expires=100", "Expires=900"), good.replace("Signature=", "Signature=A"),
-                    link(self.other), PATH, good + "&Policy=x", good.replace("&Key-Pair-Id=k", ""),
+                    link(self.other), PATH, good.replace("Expires=100", "Expires=\u00b2"), good.replace("Expires=100", "Expires=" + "9" * 5000), good + "&Policy=x", good.replace("&Key-Pair-Id=k", ""),
                     link(self.pem, path="/local-storage/docs/..%2Fmail/x"), link(self.pem, path="/other/docs/x")):
             self.assertIsNone(self.check(bad), bad[:60])
         self.assertIsNone(self.check(good, now=101))
+
+    def test_a_key_in_another_format_is_refused(self):
+        pkcs8 = subprocess.run(["openssl", "pkcs8", "-topk8", "-nocrypt"], input=self.pem, check=True, capture_output=True, text=True).stdout
+        with self.assertRaises((ValueError, IndexError)):
+            public_numbers(pkcs8)
 
     def test_the_redirect_is_a_get_link_for_that_object_only(self):
         url = s3_link("GET", "/docs/a b/ü.txt", "minio:8333", "ID", "SECRET", 1_700_000_000)

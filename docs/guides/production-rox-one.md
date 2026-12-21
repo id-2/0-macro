@@ -170,16 +170,18 @@ defaults:
 
 ### File storage
 
-- Set `LOCAL_S3_ACCESS_KEY_ID` and `LOCAL_S3_SECRET_ACCESS_KEY` for the storage
-  container and for every service that reads or writes files. Without them the
-  services use a test key published in this repository. Never deploy a build
+- Set `LOCAL_S3_ACCESS_KEY_ID` and `LOCAL_S3_SECRET_ACCESS_KEY` for every service
+  that reads or writes files, and give the storage container the same pair as
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. The generated compose file
+  sets a test pair published in this repository; override it. Never deploy a build
   that predates these settings: it falls back to that key and loses file access.
 - With the pair set, the services sign file links. Give
   `document_storage_service`, `agent_harness_service`, `email_service` and
   `email_pubsub_workers` their CloudFront signer keys, and run
   `infra/self-hosted/storage_gate.py` with the same keys.
-- The proxy serves `/local-storage/*`: a link with `X-Amz-Signature` goes to the
-  storage with its inner `Host` and no `X-Forwarded-Host`, a link with
+- Add the routes in `infra/self-hosted/storage-routes.caddy` to the proxy by
+  hand; no generated Caddyfile has them. For `/local-storage/*`, a link with
+  `X-Amz-Signature` goes to the storage with its inner `Host` and no `X-Forwarded-Host`, a link with
   `Key-Pair-Id` goes to the gate, and anything else gets 403.
 - Call recordings are written by the external call provider. Give it a separate
   key limited to the recording bucket (`CALL_RECORDING_S3_ACCESS_KEY`,
@@ -190,7 +192,10 @@ defaults:
 - The storage does not send S3 events. Mount `infra/self-hosted/notification.toml`
   into it and run `infra/self-hosted/storage_events.py` with `BUCKET_QUEUES` for
   the document and static file buckets. Without them an upload is stored but
-  stays in "processing".
+  stays in "processing". The storage gives up on an event after 10 attempts;
+  copy the object over itself to report it again.
+- Word uploads go to `docx-upload` and wait for a converter this stack does not
+  run, so they still stay in "processing".
 - After a change, upload and open a file in Drive, then record a call with two
   participants and play it back. A call where nobody publishes sound or picture
   leaves no recording.
