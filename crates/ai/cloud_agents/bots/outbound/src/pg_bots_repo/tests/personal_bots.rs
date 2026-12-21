@@ -101,7 +101,16 @@ async fn only_a_users_agent_on_the_built_in_runtime_is_personal(
             .expect("listed agent");
         assert_eq!(listed.personal, created.personal);
         assert_eq!(listed.default_model, created.default_model);
+
+        // It is still known of a deleted one.
+        repo.delete_bot(created.bot.id).await?.expect("live bot");
+        assert_eq!(
+            repo.is_personal(created.bot.id).await?,
+            Some(created.personal)
+        );
     }
+    let unknown = BotId::new_from_uuid(Uuid::new_v4());
+    assert_eq!(repo.is_personal(unknown).await?, None);
     Ok(())
 }
 

@@ -49,9 +49,10 @@ async fn a_personal_bot_opens_on_roxs_model_whatever_was_asked() {
 }
 
 /// Subscribers are told of the session, and of the model anyone else's runs on.
+/// The field is there either way: instances of the last release need it.
 #[tokio::test]
 async fn the_event_of_a_personal_bots_session_names_no_model() {
-    for (personal, told) in [(true, None), (false, Some("rox-chosen"))] {
+    for (personal, told) in [(true, ""), (false, "rox-chosen")] {
         let ((service, repo, containers, _announcer, _runtimes), turns) =
             harness_with_signals(PromptContextMock::default(), PromptComposerMock::default());
         if personal {
@@ -74,7 +75,9 @@ async fn the_event_of_a_personal_bots_session_names_no_model() {
         let [AgentSessionLifecycleEvent::Opened(event)] = events.as_slice() else {
             panic!("one opened event: {events:#?}");
         };
-        assert_eq!(event.model.as_deref(), told);
+        let event = AgentSessionLifecycleEvent::Opened(event.clone());
+        let sent = serde_json::to_value(event).unwrap();
+        assert_eq!(sent["metadata"]["model"], serde_json::json!(told));
     }
 }
 

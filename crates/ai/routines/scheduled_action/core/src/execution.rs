@@ -79,6 +79,8 @@ pub struct ExecutionHandle {
     pub deadline: Option<DateTime<Utc>>,
     /// The run is a trial: what it would send is only drafted.
     pub dry_run: bool,
+    // The routine's owner started the trial themselves.
+    tried_by_owner: bool,
     /// The trial of a routine that waits for an event has none to run on, so
     /// its agent makes one up.
     pub sample_event: bool,
@@ -107,6 +109,7 @@ impl Default for ExecutionHandle {
             sponsorship: None,
             deadline: None,
             dry_run: false,
+            tried_by_owner: false,
             sample_event: false,
             turn_started_at: Utc::now(),
             preparation_started: false,
@@ -875,6 +878,7 @@ where
                     None => firing.cause(),
                 }),
                 dry_run: dry_run.is_some(),
+                tried_by_owner: dry_run.is_some_and(|trial| trial.by_person),
                 sample_event: dry_run.is_some() && waits_for_events && firing.event().is_none(),
                 turn_started_at: start_time,
                 sponsorship: initial_grant,
@@ -912,7 +916,7 @@ where
                 RoutineRun::Scheduled { .. } => RunTrigger::Scheduled,
                 _ => RunTrigger::Manual,
             };
-            if result.is_ok() && dry_run.is_some_and(|trial| trial.by_person) {
+            if result.is_ok() && handle.tried_by_owner {
                 executor
                     .allow_what_was_tried(&action, token.as_uuid())
                     .await;

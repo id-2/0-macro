@@ -26,17 +26,16 @@ impl RoxEventBroker for Started {
     }
 }
 
-/// How many agents a post of TEST_B, `personal` or not, starts by mentioning
-/// TEST_A.
-async fn started(personal: bool, owner_approved: bool) -> usize {
+/// How many agents a post of TEST_B, `personal` or not or not known, starts by
+/// mentioning TEST_A. TEST_B was deleted since.
+async fn started(personal: Option<bool>, owner_approved: bool) -> usize {
     let mut bots = MockAgentBotLookup::new();
-    bots.expect_get_agent().returning(move |id| {
-        Box::pin(async move {
-            let mut agent = private_agent(id);
-            agent.personal = personal && id == BotId::TEST_B;
-            Ok(Some(agent))
-        })
+    bots.expect_get_agent().returning(|id| {
+        let agent = (id != BotId::TEST_B).then(|| private_agent(id));
+        Box::pin(async { Ok(agent) })
     });
+    bots.expect_is_personal()
+        .returning(move |_| Box::pin(async move { Ok(personal) }));
     let mut sessions = MockAgentSessionRepo::new();
     sessions
         .expect_find_for_thread()
@@ -74,8 +73,10 @@ async fn started(personal: bool, owner_approved: bool) -> usize {
 
 #[tokio::test]
 async fn a_personal_bots_mention_of_an_agent_needs_its_owners_approval() {
-    assert_eq!(started(true, false).await, 0);
-    assert_eq!(started(true, true).await, 1);
+    assert_eq!(started(Some(true), false).await, 0);
+    assert_eq!(started(Some(true), true).await, 1);
+    // Nobody can tell whose limits an unknown bot had.
+    assert_eq!(started(None, false).await, 0);
     // Any other agent hands work on as before.
-    assert_eq!(started(false, false).await, 1);
+    assert_eq!(started(Some(false), false).await, 1);
 }

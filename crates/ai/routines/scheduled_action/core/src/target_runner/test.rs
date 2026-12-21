@@ -579,12 +579,18 @@ impl OwnerAnswers for Asked {
     }
 }
 
-struct Replies(Mutex<Vec<(RoutineSessionAction, String)>>);
+#[derive(Default)]
+struct Replies(Mutex<Vec<(RoutineSessionAction, Option<SponsorshipBindingToken>)>>);
 
 #[async_trait::async_trait]
 impl SessionReplies for Replies {
-    async fn reply(&self, to: RoutineSessionAction, text: String) -> Result<()> {
-        self.0.lock().unwrap().push((to, text));
+    async fn reply(
+        &self,
+        to: RoutineSessionAction,
+        _: String,
+        binding: Option<SponsorshipBindingToken>,
+    ) -> Result<()> {
+        self.0.lock().unwrap().push((to, binding));
         Ok(())
     }
 }
@@ -614,7 +620,7 @@ async fn a_turn_that_asked_the_owner_ends_as_a_wait_and_goes_on_in_the_same_sess
         Some(&WaitsForOwner { until })
     );
 
-    let replies = Arc::new(Replies(Mutex::default()));
+    let replies = Arc::new(Replies::default());
     let sessions = SessionContinuations {
         runner: runner.clone(),
         replies: replies.clone(),
@@ -632,6 +638,7 @@ async fn a_turn_that_asked_the_owner_ends_as_a_wait_and_goes_on_in_the_same_sess
     assert_eq!(told[0].0.session_id.as_uuid(), handle.session_id);
     // A prompt of its own: its end is not the first one's.
     assert_ne!(told[0].0.action_id.as_uuid(), handle.action_id);
+    assert!(told[0].1.is_none());
     assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
 }
 
@@ -1343,6 +1350,41 @@ async fn a_sponsored_step_binds_its_prompt_to_its_open_run_and_closes_it() {
         .unwrap();
     assert_eq!(claims.run_id, handle.session_id);
     assert_eq!(claims.bot_id, prompts[0].action.bot_id);
+    assert_eq!(*runs.closed.lock().unwrap(), [handle.session_id]);
+}
+
+/// After its owner answered, the run's next turn is its payer's too: bound to
+/// the same run, opened again until the new deadline and closed after it.
+#[tokio::test]
+async fn an_answered_sponsored_run_goes_on_bound_to_its_payer() {
+    let (runner, runs) = sponsored_runner(Sessions {
+        statuses: Mutex::new([Ok(RoutineActionStatus::Succeeded)].into()),
+        ..Default::default()
+    });
+    let action = action();
+    let handle = sponsored_handle(&runner, &action).await;
+    let replies = Arc::new(Replies::default());
+    let sessions = SessionContinuations {
+        runner: Arc::new(runner),
+        replies: replies.clone(),
+    };
+
+    sessions
+        .go_on(&action, &handle, "approved".into())
+        .await
+        .unwrap();
+
+    let opened = runs.opened.lock().unwrap();
+    assert_eq!(opened.len(), 1);
+    assert_eq!(opened[0].run_id, handle.session_id);
+    assert_eq!(opened[0].payer, "macro|payer@rox.one");
+    assert_eq!(opened[0].expires_at, handle.deadline.unwrap());
+    let told = replies.0.lock().unwrap();
+    let binding = told[0].1.as_ref().expect("its payer's binding");
+    let claims = BindingSigner::new(BINDING_KEY)
+        .verify(binding.expose_secret())
+        .unwrap();
+    assert_eq!(claims.run_id, handle.session_id);
     assert_eq!(*runs.closed.lock().unwrap(), [handle.session_id]);
 }
 

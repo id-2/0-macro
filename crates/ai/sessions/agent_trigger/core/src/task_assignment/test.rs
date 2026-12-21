@@ -603,9 +603,11 @@ async fn an_agent_s_assignment_too_deep_in_a_teammate_s_chain_is_declined_in_the
         TaskAssignment::from_update(Uuid::now_v7(), &updated, Some(correlation)).unwrap();
     assignment.bots = vec![bot_id::CODEX_BOT_ID];
     let mut bots = MockAgentBotLookup::new();
-    // The one assigning, and the one assigned.
+    bots.expect_is_personal()
+        .once()
+        .returning(|_| Box::pin(async { Ok(Some(false)) }));
     bots.expect_get_agent()
-        .times(2)
+        .once()
         .returning(|_| Box::pin(async { Ok(None) }));
     bots.expect_get_bot().once().returning(|id| {
         Box::pin(async move {

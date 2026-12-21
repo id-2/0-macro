@@ -17,6 +17,7 @@ use serde_json::Value;
 use super::event_runs::{EventRunKey, FinalizationResult, FinalizeEventRun};
 use super::execution::ExecutionHandle;
 use super::models::{RunInfo, ScheduledAction};
+use super::sponsorship::{SponsorshipBindingToken, SponsorshipGrant};
 
 /// How long a wait that is over keeps its routine's slot, so the run is closed
 /// for what it is before another one starts.
@@ -84,6 +85,22 @@ pub struct RunSoFar {
     pub steps: Vec<StepRecord>,
     /// What its code reads about the run, when code follows its agent.
     pub code_context: Option<Value>,
+    /// The sponsorship that pays for it. It goes on under the same one or not
+    /// at all.
+    #[serde(default)]
+    pub sponsorship: Option<SponsorshipGrant>,
+    /// Set for a trial, which it stays to its end.
+    #[serde(default)]
+    pub trial: Option<WaitingTrial>,
+}
+
+/// What a trial that waits is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingTrial {
+    /// See [`crate::dry_run::DryRun::by_person`].
+    pub by_person: bool,
+    /// Its agent made up the event it runs on.
+    pub sample_event: bool,
 }
 
 /// A run about to wait.
@@ -152,10 +169,13 @@ pub trait RunContinuations: Send + Sync + 'static {
 pub trait SessionReplies: Send + Sync + 'static {
     /// Send `text` once to the session `to` names, as the prompt with its
     /// action id. Never send it again after a failure: it may have arrived.
+    /// `binding` is the payer's of a sponsored turn, which starts now with it
+    /// or is refused: a queued prompt would lose it.
     async fn reply(
         &self,
         to: agent_session_core::routines::RoutineSessionAction,
         text: String,
+        binding: Option<SponsorshipBindingToken>,
     ) -> Result<()>;
 }
 

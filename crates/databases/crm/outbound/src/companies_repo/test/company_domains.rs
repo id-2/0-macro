@@ -285,6 +285,31 @@ async fn personal_and_malformed_domains_are_refused(pool: PgPool) -> anyhow::Res
     Ok(())
 }
 
+/// A domain is kept in the script it was written in. One stored before domains
+/// had to be hostnames can still be taken away, but not added.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn international_domains_are_added_and_malformed_ones_only_removed(
+    pool: PgPool,
+) -> anyhow::Result<()> {
+    let (team, _, service) = team_with_mailbox(&pool).await?;
+    let malformed = "example.org\\about";
+    let company = insert_company(&pool, team, true, &["example.com", malformed]).await?;
+    let member = receipt(company, team, TeamRole::Member).await;
+
+    let added = service.add_company_domain(&member, "пример.рф").await?;
+    assert!(domains(&added).contains(&"пример.рф"));
+
+    let left = service.remove_company_domain(&member, malformed).await?;
+    assert!(!domains(&left).contains(&malformed));
+
+    let err = service
+        .add_company_domain(&member, malformed)
+        .await
+        .expect_err("not a hostname");
+    assert!(matches!(err, CrmError::InvalidRequest(_)));
+    Ok(())
+}
+
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn removing_a_domain_keeps_its_contacts_and_mail(pool: PgPool) -> anyhow::Result<()> {
     let (team, link, service) = team_with_mailbox(&pool).await?;

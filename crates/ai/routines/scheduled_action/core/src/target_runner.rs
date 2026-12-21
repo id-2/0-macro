@@ -496,10 +496,16 @@ impl<Sessions: RoutineSessions> RunContinuations for SessionContinuations<Sessio
         let identity = session_action(action.owner_user()?, handle, bot_id);
         let run_id = identity.session_id.as_uuid();
         let cap = self.runner.cap(run_id).await?;
-        in_session(run_id, self.replies.reply(identity.clone(), text)).await?;
-        self.runner
-            .await_completion(identity, cap, handle.turn_started_at)
-            .await
+        let binding = self.runner.open_sponsored_run(handle, bot_id).await?;
+        let result = async {
+            in_session(run_id, self.replies.reply(identity.clone(), text, binding)).await?;
+            self.runner
+                .await_completion(identity, cap, handle.turn_started_at)
+                .await
+        }
+        .await;
+        self.runner.close_sponsored_run(handle).await;
+        result
     }
 }
 

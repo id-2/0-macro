@@ -162,10 +162,9 @@ pub struct InFlightTurnSummary {
 pub struct SessionOpenedMetadata {
     /// The session.
     pub identity: SessionIdentity,
-    /// Model slug the session runs with. Absent for a personal bot, whose
-    /// model Rox chooses.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
+    /// Model slug the session runs with. Empty for a personal bot, whose model
+    /// Rox chooses.
+    pub model: String,
     /// Harness slug the session runs on.
     pub harness: String,
 }

@@ -90,7 +90,8 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   the calendar and sharing: nobody decides on the server whom their words meant.
 - An address Rox opens for a bot (`Action::opens_address`) can carry out what it
   read. In a turn the owner did not start it is asked about, unless the
-  automation's trial opened that site (`web:host` in its grant). A new tool or
+  automation's trial opened that site (`web:host` in its grant). A company's
+  domain is such an address: Rox looks the company up on its site. A new tool or
   route that takes an address needs an entry in `opened_address` or
   `requested_address`.
 - A host that serves documents gives its action modes the bots' skill sets

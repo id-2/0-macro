@@ -7,8 +7,10 @@ use crate::block_reasons::BlockReason;
 use crate::event_runs::FinalizeEventRun;
 use crate::models::{ExecutionResourceType, RunStart};
 use crate::ports::WaitingRoutineRun;
+use crate::sponsorship::SponsorshipPauseReason;
 use crate::waiting_runs::{
-    OwnerAnswer, RUNS_PER_PASS, RunContinuations, RunSoFar, TakenRun, WaitingRun, answers_prompt,
+    OwnerAnswer, RUNS_PER_PASS, RunContinuations, RunSoFar, TakenRun, WaitingRun, WaitingTrial,
+    answers_prompt,
 };
 
 impl<Rpo, Live, Runner> InProcessExecutor<Rpo, Live, Runner>
@@ -65,6 +67,11 @@ where
                     .cloned()
                     .collect(),
                 code_context: handle.code_context.clone(),
+                sponsorship: handle.sponsorship.clone(),
+                trial: handle.dry_run.then_some(WaitingTrial {
+                    by_person: handle.tried_by_owner,
+                    sample_event: handle.sample_event,
+                }),
             },
         };
         tokio::time::timeout(BOOKKEEPING_TIMEOUT, waiting.runs.wait(run))
@@ -157,6 +164,10 @@ where
             steps: so_far.steps,
             code_context: so_far.code_context,
             run: so_far.info,
+            sponsorship: so_far.sponsorship,
+            dry_run: so_far.trial.is_some(),
+            tried_by_owner: so_far.trial.is_some_and(|trial| trial.by_person),
+            sample_event: so_far.trial.is_some_and(|trial| trial.sample_event),
             deadline: Some(deadline),
             turn_started_at: now,
             // Both happened before it waited.
@@ -191,8 +202,16 @@ where
                     None => RunStopped.into(),
                 });
             }
-            // It goes on within the cap it was admitted with.
-            handle.sponsorship = self.sponsorship.authorize_paid_send(&action, None).await?;
+            // It goes on within the cap it was admitted with, and at the cost of
+            // who paid for it so far.
+            let grant = self
+                .sponsorship
+                .authorize_paid_send(&action, handle.sponsorship.as_ref())
+                .await?;
+            if grant.is_some() != handle.sponsorship.is_some() {
+                return Err(SponsorshipDenied::from(SponsorshipPauseReason::ScopeChanged).into());
+            }
+            handle.sponsorship = grant;
             sessions
                 .go_on(&action, &handle, answers_prompt(&asked))
                 .await?;
@@ -213,8 +232,14 @@ where
             let error = result.as_ref().err().map(ToString::to_string);
             handle.steps.push(agent_record(error));
         }
-        let trigger = trigger(handle.run.as_ref());
+        let trigger = match handle.dry_run {
+            true => RunTrigger::Manual,
+            false => trigger(handle.run.as_ref()),
+        };
         let Some(event) = event else {
+            if result.is_ok() && handle.tried_by_owner {
+                self.allow_what_was_tried(&action, run_id).await;
+            }
             self.conclude(&action, (id, token), &handle, trigger, started_at, &result)
                 .await;
             return Ok(());

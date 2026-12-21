@@ -143,11 +143,15 @@ where
         });
         match known {
             Ok((identity, bot)) => {
-                let personal = bot.personal_owner.is_some();
+                // Never left out: instances of the last release need the field.
+                let model = match bot.personal_owner {
+                    Some(_) => String::new(),
+                    None => session.model.clone(),
+                };
                 self.lifecycle_publisher
                     .publish(AgentSessionLifecycleEvent::Opened(SessionOpenedMetadata {
                         identity,
-                        model: (!personal).then(|| session.model.clone()),
+                        model,
                         harness: session.harness.clone(),
                     }))
                     .await;
