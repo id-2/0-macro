@@ -86280,6 +86280,12 @@ export const kbCaptureSourceResponse = zod
               .describe(
                 'Provenance channel through which a KB record entered the workspace.'
               ),
+            contentLocation: zod
+              .string()
+              .nullish()
+              .describe(
+                'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+              ),
             createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
             fileType: zod
               .string()
@@ -86290,18 +86296,39 @@ export const kbCaptureSourceResponse = zod
               .string()
               .nullish()
               .describe(
-                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+                'Current primary Group `\"Project\".\"id\"` when filed.'
               ),
-            groupName: zod.string().nullish().describe('Current Group name.'),
+            groupName: zod
+              .string()
+              .nullish()
+              .describe('Current primary Group name.'),
             id: zod.string().describe('`\"Document\".\"id\"`.'),
             inboxState: zod
               .enum(['inbox', 'filed', 'archived'])
               .describe('Inbox triage lifecycle state for a KB record.'),
+            isReplicant: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when this record has one or more Replicant group memberships.'
+              ),
             kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            mimeType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+              ),
             name: zod.string().describe('Record title \/ filename.'),
             rank: zod
               .number()
               .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            replicantGroupIds: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+              ),
             snippet: zod
               .string()
               .describe('Short preview snippet from extracted text.'),
@@ -86330,6 +86357,12 @@ export const kbCaptureSourceResponse = zod
               )
               .describe('Applied tags.'),
             updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uploaded: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+              ),
             uri: zod
               .string()
               .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),

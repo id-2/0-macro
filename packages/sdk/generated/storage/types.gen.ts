@@ -3858,6 +3858,62 @@ export type CanvasUnavailable = {
 };
 
 /**
+ * Request body for `POST /kb/v1/capture`.
+ */
+export type CaptureKbSourceCommand = {
+    /**
+     * Target KB database ID (defaults to the caller's Universal Inbox database).
+     */
+    databaseId?: string | null;
+    /**
+     * Target Group `"Project"."id"` (if omitted, records land in `inbox` state).
+     */
+    groupId?: string | null;
+    /**
+     * Source to read from.
+     */
+    kind: KbExternalSourceKind;
+    /**
+     * Inline Telegram export JSON (`telegram_export` only).
+     */
+    payload?: string | null;
+    /**
+     * Extra tag names applied to every captured record.
+     */
+    tags?: Array<string>;
+    /**
+     * Optional timed-text transcript URL (`youtube` only).
+     */
+    transcriptUrl?: string | null;
+    /**
+     * Public `http(s)` URL of the page, feed, post, video, paper, or thread (all kinds except `telegram_export`).
+     */
+    url?: string | null;
+};
+
+/**
+ * Response body for `POST /kb/v1/capture`.
+ */
+export type CaptureKbSourceResult = {
+    /**
+     * Items dropped because their body duplicated an earlier item.
+     */
+    duplicateCount: number;
+    /**
+     * Items the source returned before de-duplication and the item cap.
+     */
+    fetchedCount: number;
+    /**
+     * Records created, in source order.
+     */
+    records: Array<KbRecordSummary>;
+    /**
+     * Items dropped because the source returned more than [`MAX_CAPTURE_ITEMS`].
+     */
+    truncatedCount: number;
+};
+
+/**
  * Time zone for calendar-day capture.
  */
 export type CaptureProjectTemplateRequest = {
@@ -17553,6 +17609,11 @@ export type KbDatabase = {
      */
     userId: string;
 };
+
+/**
+ * External knowledge source a capture request reads from.
+ */
+export type KbExternalSourceKind = 'web_page' | 'feed' | 'x_post' | 'youtube' | 'arxiv' | 'reddit' | 'telegram_export';
 
 /**
  * A nested Group folder inside a Knowledge Base, backed by `"Project"`.
@@ -44587,6 +44648,30 @@ export type KbBootstrapResponses = {
 };
 
 export type KbBootstrapResponse2 = KbBootstrapResponses[keyof KbBootstrapResponses];
+
+export type KbCaptureSourceData = {
+    body: CaptureKbSourceCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/capture';
+};
+
+export type KbCaptureSourceErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    422: ErrorResponse;
+    500: ErrorResponse;
+    502: ErrorResponse;
+};
+
+export type KbCaptureSourceError = KbCaptureSourceErrors[keyof KbCaptureSourceErrors];
+
+export type KbCaptureSourceResponses = {
+    200: CaptureKbSourceResult;
+};
+
+export type KbCaptureSourceResponse = KbCaptureSourceResponses[keyof KbCaptureSourceResponses];
 
 export type KbCreateDatabaseData = {
     body: CreateKbDatabaseCommand;

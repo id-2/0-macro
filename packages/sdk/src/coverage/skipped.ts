@@ -613,6 +613,8 @@ export const storageBacklog = [
   'extensionsSafeModeEnter',
   'extensionsSafeModeExit',
   'extensionsUpdate',
+  // Knowledge Base capture of an external source (web page, feed, post, video) into records.
+  'kbCaptureSource',
 ] as const satisfies readonly (keyof StorageSdk)[];
 
 export const unfurlExcluded = [
