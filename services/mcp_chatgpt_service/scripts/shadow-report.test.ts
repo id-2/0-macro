@@ -76,7 +76,7 @@ describe('shadowReport', () => {
   });
 
   /** A report for the revision every call in `calls()` carries. */
-  function measure(window: ShadowCall[], options: { now?: number } = {}) {
+  function measure(window: ShadowCall[], options: { now?: number; malformed?: number } = {}) {
     return shadowReport('production', window, { revision: REVISION, ...options });
   }
 
@@ -210,6 +210,19 @@ describe('shadowReport', () => {
     const window = calls(500, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY);
     for (const revision of [undefined, 'ffffffffffff'])
       expect(shadowReport('production', window, { revision }).gate.unmet).toEqual(['profiles']);
+  });
+
+  test('an unreadable span or a hostile label fails the gate instead of vanishing', () => {
+    const window = calls(500, { operation: 'A.read', decision: 'allow', outcome: 'ok' }, GATE.minDays * DAY);
+    expect(measure(window, { malformed: 1 }).gate.unmet).toEqual(['malformed']);
+
+    const proto = measure([
+      ...window,
+      ...calls(1, { operation: 'A.read', decision: 'allow', outcome: '__proto__', profiles: '__proto__' }),
+    ]);
+    expect(proto.profiles).toEqual({ [REVISION]: 500, ['__proto__']: 1 });
+    expect(Object.hasOwn(proto.outcomes.allow, '__proto__')).toBe(true);
+    expect(proto.gate.unmet).toEqual(['profiles']);
   });
 });
 

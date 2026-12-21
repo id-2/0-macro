@@ -102,21 +102,27 @@ function counts(calls: readonly ShadowCall[]) {
  * a mode switched on mid-query does not count as observed; `activeDays`
  * shows how many UTC days in it had calls. Only measured calls set the
  * window, and the last must be within a day of `now`. Every call must have
- * been decided by `revision`, the profiles enforce will use.
+ * been decided by `revision`, the profiles enforce will use, and no matched
+ * span may be `malformed` (unreadable as a shadow call).
  */
 export function shadowReport(
   environment: string,
   calls: readonly ShadowCall[],
-  { now = Date.now(), revision }: { now?: number; revision?: string } = {}
+  {
+    now = Date.now(),
+    revision,
+    malformed = 0,
+  }: { now?: number; revision?: string; malformed?: number } = {}
 ) {
   let first = Number.POSITIVE_INFINITY;
   let last = Number.NEGATIVE_INFINITY;
-  const profiles: Record<string, number> = {};
+  // Maps: labels come from spans, and a label like `__proto__` must count.
+  const profiles = new Map<string, number>();
   const days = new Set<number>();
-  const outcomes: Record<Decision, Record<string, number>> = {
-    allow: {},
-    confirm: {},
-    deny: {},
+  const outcomes: Record<Decision, Map<string, number>> = {
+    allow: new Map(),
+    confirm: new Map(),
+    deny: new Map(),
   };
   const byOperation = new Map<string, ShadowCall[]>();
   for (const call of calls) {
@@ -125,9 +131,9 @@ export function shadowReport(
       last = Math.max(last, call.start);
       days.add(Math.floor(call.start / DAY_MS));
     }
-    profiles[call.profiles] = (profiles[call.profiles] ?? 0) + 1;
+    profiles.set(call.profiles, (profiles.get(call.profiles) ?? 0) + 1);
     const row = outcomes[call.decision];
-    row[call.outcome] = (row[call.outcome] ?? 0) + 1;
+    row.set(call.outcome, (row.get(call.outcome) ?? 0) + 1);
     const group = byOperation.get(call.operation);
     if (group) group.push(call);
     else byOperation.set(call.operation, [call]);
@@ -143,11 +149,11 @@ export function shadowReport(
     total.falseBlockRate > GATE.maxFalseBlockRate
       ? ['falseBlockRate']
       : []),
-    ...(revision === undefined ||
-    Object.keys(profiles).some((seen) => seen !== revision)
+    ...(revision === undefined || calls.some((call) => call.profiles !== revision)
       ? ['profiles']
       : []),
     ...(measured && now - last > DAY_MS ? ['stale'] : []),
+    ...(malformed ? ['malformed'] : []),
   ];
   return {
     version: 1,
@@ -162,8 +168,13 @@ export function shadowReport(
       activeDays: days.size,
     },
     ...total,
-    profiles,
-    outcomes,
+    malformed,
+    profiles: Object.fromEntries(profiles),
+    outcomes: {
+      allow: Object.fromEntries(outcomes.allow),
+      confirm: Object.fromEntries(outcomes.confirm),
+      deny: Object.fromEntries(outcomes.deny),
+    },
     operations: [...byOperation]
       .map(([operation, group]) => ({
         operation,
@@ -315,7 +326,10 @@ async function main(args: string[]) {
     site: process.env.DD_SITE ?? 'us5.datadoghq.com',
   });
   const calls = spans.flatMap((span) => shadowCall(span) ?? []);
-  const report = shadowReport(environment, calls, { revision });
+  const report = shadowReport(environment, calls, {
+    revision,
+    malformed: spans.length - calls.length,
+  });
   console.log(JSON.stringify({ ...report, since, until }, null, 2));
   if (!report.gate.met) process.exitCode = 1;
 }
