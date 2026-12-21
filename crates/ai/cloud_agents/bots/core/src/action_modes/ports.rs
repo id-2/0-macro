@@ -86,6 +86,16 @@ pub trait ActionModesRepo: Send + Sync + 'static {
         actions: &[AutomationAction],
     ) -> impl Future<Output = Result<(), Report>> + Send;
 
+    /// Grant `automation` each of `actions`, one of a type, besides what it is
+    /// granted: a live grant of that type also reaches the new recipients.
+    fn add_automation_grants(
+        &self,
+        bot: BotId,
+        automation: Uuid,
+        by: &RoxUserIdStr<'static>,
+        actions: &[AutomationAction],
+    ) -> impl Future<Output = Result<(), Report>> + Send;
+
     /// Store a request. One that is still waiting for the same content in the
     /// same session is returned in its place.
     fn ask(
@@ -168,6 +178,9 @@ pub trait ActionModesRepo: Send + Sync + 'static {
 pub struct BotRun {
     /// The automation; `None` in a conversation.
     pub automation: Option<Uuid>,
+    /// The sub-routine of it that runs, when one does: it may do what its
+    /// parent may and what its owner's own trial of it showed.
+    pub sub_routine: Option<Uuid>,
     /// Whether what it does takes effect.
     pub mode: RunMode,
 }

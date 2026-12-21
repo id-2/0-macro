@@ -9,7 +9,10 @@
 use anyhow::Result;
 use bot_id::BotId;
 use chrono::{DateTime, Duration, Utc};
+use routine_program::StepRecord;
 use rox_uuid::Uuid;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::event_runs::{EventRunKey, FinalizationResult, FinalizeEventRun};
 use super::execution::ExecutionHandle;
@@ -72,14 +75,24 @@ impl WaitsForOwner {
     }
 }
 
+/// What a run did before it waited, kept for it to go on with.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RunSoFar {
+    /// What started it, for its history once it ends.
+    pub info: Option<RunInfo>,
+    /// What the steps before its agent did, in order.
+    pub steps: Vec<StepRecord>,
+    /// What its code reads about the run, when code follows its agent.
+    pub code_context: Option<Value>,
+}
+
 /// A run about to wait.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WaitingRun {
     pub run_id: Uuid,
     pub action_id: Uuid,
     pub until: DateTime<Utc>,
-    /// What started it, for its history once it ends.
-    pub info: Option<RunInfo>,
+    pub so_far: RunSoFar,
 }
 
 /// A waiting run this instance took up. No other one has it.
@@ -96,7 +109,7 @@ pub struct TakenRun {
     pub turn_started_at: DateTime<Utc>,
     /// The event it runs for.
     pub event: Option<EventRunKey>,
-    pub info: Option<RunInfo>,
+    pub so_far: RunSoFar,
     /// Its owner asked it to stop meanwhile.
     pub stop_requested: bool,
 }

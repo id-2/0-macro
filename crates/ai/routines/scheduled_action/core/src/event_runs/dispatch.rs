@@ -12,8 +12,8 @@ use crate::models::{ConditionResult, MAX_ACTION_TIME};
 use crate::run_lifecycle::MAX_QUEUED_EVENTS;
 use crate::sponsorship::{DisabledSponsorshipGate, ScheduledSponsorshipGate, SponsorshipDenied};
 
-/// How long after admission a condition that cannot be checked is retried
-/// before the run is skipped as unavailable.
+/// How long after admission, or after its routine was put off, a condition that
+/// cannot be checked is retried before the run is skipped as unavailable.
 pub const CONDITION_RETRY_WINDOW: chrono::Duration = chrono::Duration::minutes(10);
 
 #[cfg(test)]
@@ -338,7 +338,7 @@ impl<
             }
             // An unreadable flag leaves the run pending, like authorization
             // below, until the retry window closes.
-            Err(error) if Utc::now() < pending.admitted_at + CONDITION_RETRY_WINDOW => {
+            Err(error) if Utc::now() < pending.retried_since + CONDITION_RETRY_WINDOW => {
                 return Err(error);
             }
             Err(error) => {
@@ -395,6 +395,10 @@ impl<
         token: ClaimToken,
     ) -> Result<Eligible, Report> {
         let pending = &eligible.run.pending;
+        // Weighed, and paid for, before its run was put off.
+        if pending.condition_met {
+            return Ok(Eligible::Yes(eligible));
+        }
         let Owner::User(owner) = &configuration.owner else {
             return self
                 .cancel(pending, CancellationReason::NotUserOwned)
@@ -425,7 +429,7 @@ impl<
                 // Unavailability leaves the run pending for a later attempt
                 // until the window closes, like authorization above.
                 Err(ConditionError::Transient(error))
-                    if Utc::now() < pending.admitted_at + CONDITION_RETRY_WINDOW =>
+                    if Utc::now() < pending.retried_since + CONDITION_RETRY_WINDOW =>
                 {
                     return Err(error);
                 }

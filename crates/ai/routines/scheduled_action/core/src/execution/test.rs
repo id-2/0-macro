@@ -390,6 +390,9 @@ impl ScheduledAgentRunner for Runner {
         );
         Ok(())
     }
+    async fn run_rest(&self, _: &ScheduledAction, _: &mut ExecutionHandle) -> Result<()> {
+        Ok(())
+    }
     async fn cancel(&self, _: &ScheduledAction, handle: &ExecutionHandle) -> Result<()> {
         self.cancellations
             .lock()
@@ -489,7 +492,8 @@ fn event_run() -> ClaimedEventRun {
         action_id: action.id.unwrap(),
         revision: action.configuration_revision,
         event,
-        admitted_at: Utc::now(),
+        retried_since: Utc::now(),
+        condition_met: false,
         traceparent: None,
     };
     ClaimedEventRun {
@@ -510,7 +514,7 @@ fn event_run() -> ClaimedEventRun {
         deadline: Utc::now() + MAX_ACTION_TIME,
     }
 }
-async fn drain(executor: &InProcessExecutor<Repo, Live, Runner>) {
+async fn drain<Steps>(executor: &InProcessExecutor<Repo, Live, Steps>) {
     executor.tracker.close();
     tokio::time::timeout(Duration::from_secs(1), executor.tracker.wait())
         .await
@@ -1638,6 +1642,10 @@ impl ScheduledAgentRunner for PrepareHookRunner {
         if let Some(hook) = self.on_prepare.lock().unwrap().take() {
             hook();
         }
+        Ok(())
+    }
+
+    async fn run_rest(&self, _: &ScheduledAction, _: &mut ExecutionHandle) -> Result<()> {
         Ok(())
     }
 

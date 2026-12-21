@@ -14,7 +14,7 @@ use bots_core::action_modes::{
 use chrono::{DateTime, Utc};
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::owner_language::wording_of;
@@ -113,6 +113,18 @@ impl ExternalActionRow {
             created_at: self.created_at,
         })
     }
+}
+
+/// Let nobody else change `bot`'s modes and grants until `tx` ends.
+async fn lock_modes(tx: &mut Transaction<'_, Postgres>, bot: BotId) -> Result<(), Report> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('bot-action-modes:' || $1, 0))",
+        bot.as_uuid().to_string(),
+    )
+    .execute(&mut **tx)
+    .await
+    .map_err(storage)?;
+    Ok(())
 }
 
 impl ActionModesRepo for PgActionModes {
@@ -250,13 +262,7 @@ impl ActionModesRepo for PgActionModes {
         let mut tx = self.pool.begin().await.map_err(storage)?;
         // One change of a bot's modes at a time, so "narrower than now" holds
         // until it is written.
-        sqlx::query!(
-            "SELECT pg_advisory_xact_lock(hashtextextended('bot-action-modes:' || $1, 0))",
-            bot.as_uuid().to_string(),
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(storage)?;
+        lock_modes(&mut tx, bot).await?;
         let chosen = sqlx::query_scalar!(
             "SELECT mode FROM bot_action_modes WHERE bot_id = $1 AND action_type = $2",
             bot.as_uuid(),
@@ -383,13 +389,7 @@ impl ActionModesRepo for PgActionModes {
         actions: &[AutomationAction],
     ) -> Result<(), Report> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
-        sqlx::query!(
-            "SELECT pg_advisory_xact_lock(hashtextextended('bot-action-modes:' || $1, 0))",
-            bot.as_uuid().to_string(),
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(storage)?;
+        lock_modes(&mut tx, bot).await?;
         sqlx::query!(
             r#"
             UPDATE bot_action_grants SET revoked_at = now(), revoked_by = $3
@@ -408,6 +408,41 @@ impl ActionModesRepo for PgActionModes {
                 INSERT INTO bot_action_grants
                     (id, bot_id, action_type, automation_id, recipients, user_id)
                 VALUES ($1, $2, $3, $4, $5, $6)
+                "#,
+                Uuid::now_v7(),
+                bot.as_uuid(),
+                action.action_type.as_str(),
+                automation,
+                &action.recipients,
+                by.as_ref(),
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        }
+        tx.commit().await.map_err(storage)
+    }
+
+    async fn add_automation_grants(
+        &self,
+        bot: BotId,
+        automation: Uuid,
+        by: &RoxUserIdStr<'static>,
+        actions: &[AutomationAction],
+    ) -> Result<(), Report> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        lock_modes(&mut tx, bot).await?;
+        for action in actions {
+            // One live grant of a type is all there is for an automation.
+            sqlx::query!(
+                r#"
+                INSERT INTO bot_action_grants AS live
+                    (id, bot_id, action_type, automation_id, recipients, user_id)
+                VALUES ($1, $2, $3, $4, $5, $6)
+                ON CONFLICT (bot_id, action_type, automation_id) WHERE revoked_at IS NULL
+                DO UPDATE SET recipients = ARRAY(
+                    SELECT DISTINCT unnest(live.recipients || EXCLUDED.recipients) ORDER BY 1
+                )
                 "#,
                 Uuid::now_v7(),
                 bot.as_uuid(),

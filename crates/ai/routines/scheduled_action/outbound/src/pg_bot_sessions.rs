@@ -32,7 +32,8 @@ impl PgBotSessions {
         // for as long after as its last turns may still be recorded. A run cut
         // off without a record is over once its time limit has passed, counted
         // from when it last went on after a wait for its owner. While it waits
-        // nothing works for it: what is said in its session then is talk.
+        // nothing works for it: what is said in its session then is talk, but
+        // its last turn may still be recorded for a while, as after its end.
         // Only a run of the personal bot's own routine is held to the daily
         // limit; a routine that also does other work belongs to no bot.
         let row = sqlx::query!(
@@ -49,6 +50,10 @@ impl PgBotSessions {
                    ) AND NOT EXISTS (
                        SELECT 1 FROM scheduled_action_run AS waiting
                        WHERE waiting.run_id = session.id AND waiting.waiting_until IS NOT NULL
+                         AND (waiting.waiting_since < $3 OR (
+                             session.turn_prompter_kind = 'user'
+                             AND session.turn_prompter IS NOT DISTINCT FROM bot.owner_user_id
+                         ))
                    )) AS "running!",
                    (bot.personal AND routine.bot_id IS NOT DISTINCT FROM session.bot_id)
                        AS "held_to_limit!"

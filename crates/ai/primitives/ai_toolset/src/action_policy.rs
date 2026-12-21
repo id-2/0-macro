@@ -539,6 +539,8 @@ pub struct Circumstances {
     pub asked_by_owner: bool,
     /// The automation the session is carrying out.
     pub automation: Option<Uuid>,
+    /// The sub-routine of it whose run this is, with grants of its own.
+    pub sub_routine: Option<Uuid>,
     /// The owner's own addresses.
     pub owner_addresses: Vec<String>,
     /// The owner's live grants to this bot.
@@ -637,9 +639,8 @@ pub fn decide(action: &Action, now: &Circumstances) -> Decision {
     };
     // An automation's own grant is the owner's answer to its card, so it
     // stands even where the bot asks first.
-    if now.automation.is_some()
-        && let Some(grant) = granted(now.automation)
-    {
+    let own = [now.automation, now.sub_routine];
+    if let Some(grant) = own.iter().flatten().find_map(|id| granted(Some(*id))) {
         return Decision::Run { grant: Some(grant) };
     }
     let by_own_grant =

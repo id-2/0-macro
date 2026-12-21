@@ -154,7 +154,7 @@ pub(super) fn bots_routine() -> ActionConfiguration {
     }
 }
 
-fn code_routine() -> ActionConfiguration {
+pub(super) fn code_routine() -> ActionConfiguration {
     program_configuration(
         json!({ "type": "cron", "schedule": "0 0 9 * * *", "timezone": "UTC" }),
         json!([{ "type": "code", "title": "File it", "source": "export async function main() {}" }]),
@@ -467,7 +467,7 @@ async fn a_bots_routine_does_nothing_but_ask_that_bot() {
 }
 
 /// `routine` has a run in progress, whose agent works in `SESSION`.
-fn start_run(service: &Service, routine: &ScheduledAction) {
+pub(super) fn start_run(service: &Service, routine: &ScheduledAction) {
     service.repo.running.lock().unwrap().push(RunningRun {
         routine_id: routine.id.unwrap(),
         parent_id: routine.parent_id(),
@@ -477,14 +477,14 @@ fn start_run(service: &Service, routine: &ScheduledAction) {
 }
 
 /// `routine`'s code step.
-fn code_of(routine: &ScheduledAction) -> RunCaller {
+pub(super) fn code_of(routine: &ScheduledAction) -> RunCaller {
     RunCaller {
         routine: routine.id,
         ..Requester::Program.into()
     }
 }
 
-async fn make(
+pub(super) async fn make(
     service: &Service,
     prompt: &str,
     caller: RunCaller,

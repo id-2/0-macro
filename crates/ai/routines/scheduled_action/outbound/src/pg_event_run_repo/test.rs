@@ -158,7 +158,7 @@ async fn an_events_run_that_waits_is_left_alone_until_it_is_taken_up(pool: PgPoo
             run_id: run.token.as_uuid(),
             action_id: id,
             until: now + chrono::Duration::hours(24),
-            info: None,
+            so_far: Default::default(),
         })
         .await
         .unwrap();
@@ -210,7 +210,7 @@ async fn a_waiting_run_whose_event_is_given_up_ends_too(pool: PgPool) {
             run_id,
             action_id: id,
             until: Utc::now(),
-            info: None,
+            so_far: Default::default(),
         })
         .await
         .unwrap();
@@ -236,9 +236,18 @@ async fn a_run_put_off_makes_its_events_pending_again(pool: PgPool) {
     use scheduled_action_core::run_lifecycle::{NewRun, RunKey, RunLog as _};
     let (repo, id, head) = setup(&pool).await;
     let next = new_event(generate_uuid_v7());
-    for event in [&head, &next] {
+    let unread = new_event(generate_uuid_v7());
+    for event in [&head, &next, &unread] {
         admit(&repo, id, event).await;
     }
+    let admitted_at = Utc::now() - chrono::Duration::hours(1);
+    sqlx::query!(
+        "UPDATE scheduled_action_event_run SET admitted_at = $1",
+        admitted_at
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     sqlx::query!(
         r#"UPDATE scheduled_action_event_run
            SET event_context = event_context || '{"github": {"payload": {"ref": "main"}}}'"#
@@ -263,6 +272,8 @@ async fn a_run_put_off_makes_its_events_pending_again(pool: PgPool) {
     .await
     .unwrap();
     let pending = repo.pending_runs(page(10)).await.unwrap();
+    assert!(!pending[0].condition_met);
+    assert!(pending[0].retried_since < Utc::now() - chrono::Duration::minutes(59));
     let run = claim(&repo, pending[0].clone()).await.unwrap();
     let log = crate::pg_run_log::PgRunLog::new(pool.clone());
     log.begin(NewRun {
@@ -286,7 +297,23 @@ async fn a_run_put_off_makes_its_events_pending_again(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    assert_eq!(repo.pending_runs(page(10)).await.unwrap()[0].event, head);
+    let again = repo.pending_runs(page(10)).await.unwrap().remove(0);
+    assert_eq!(again.event, head);
+
+    // What its run found out about its events stands, and what couldn't be
+    // checked about any has its time to be retried from now on.
+    sqlx::query!("UPDATE scheduled_action_event_run SET event_context = event_context - 'github'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let queued = repo.queued_runs(id, page(10)).await.unwrap();
+    let met: Vec<_> = queued.iter().map(|run| run.condition_met).collect();
+    assert_eq!(met, [true, true, false]);
+    let recently = Utc::now() - chrono::Duration::minutes(1);
+    assert!(again.condition_met && again.retried_since > recently);
+    assert!(queued.iter().all(|run| run.retried_since > recently));
+    let run = claim(&repo, again).await.unwrap();
+    assert_eq!(run.run.pending.event, head);
 }
 
 fn owner() -> RoxUserIdStr<'static> {

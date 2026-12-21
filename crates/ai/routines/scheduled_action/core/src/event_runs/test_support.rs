@@ -56,7 +56,8 @@ pub fn pending(configuration: &EventActionConfiguration) -> PendingEventRun {
         action_id: configuration.action_id,
         revision: configuration.revision,
         event: incoming().normalize().unwrap(),
-        admitted_at: Utc::now(),
+        retried_since: Utc::now(),
+        condition_met: false,
         traceparent: None,
     }
 }
@@ -250,7 +251,8 @@ impl EventRunRepository for Repo {
             action_id: id,
             revision,
             event: event.clone(),
-            admitted_at: Utc::now(),
+            retried_since: Utc::now(),
+            condition_met: false,
             traceparent: None,
         };
         if state.pending.iter().any(|p| p.key() == pending.key())

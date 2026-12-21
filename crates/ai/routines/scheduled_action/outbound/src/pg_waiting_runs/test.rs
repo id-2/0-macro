@@ -97,7 +97,7 @@ impl Fixture {
                 run_id,
                 action_id: self.routine,
                 until,
-                info: Some(info()),
+                so_far: so_far(),
             })
             .await
             .unwrap();
@@ -141,10 +141,13 @@ impl Fixture {
     }
 }
 
-fn info() -> RunInfo {
+/// A run whose code read something before its agent asked. Postgres can't hold
+/// the NUL in it.
+fn so_far() -> RunSoFar {
     serde_json::from_value(json!({
-        "at": Utc::now(),
-        "started_by": { "kind": "manual", "by": USER_A },
+        "info": { "at": Utc::now(), "started_by": { "kind": "manual", "by": USER_A } },
+        "steps": [{ "path": "0", "kind": "code", "output": { "subject": "a\u{0}b" } }],
+        "code_context": { "run": { "id": "first" } },
     }))
     .unwrap()
 }
@@ -184,9 +187,15 @@ async fn a_waiting_run_keeps_its_slot_for_the_day_and_is_taken_up_once(pool: PgP
     assert_eq!(taken.agent.map(|agent| agent.as_uuid()), Some(f.bot));
     assert!(taken.turn_started_at < now && !taken.stop_requested);
     assert!(matches!(
-        taken.info.unwrap().started_by,
+        taken.so_far.info.unwrap().started_by,
         RunStart::Manual { .. }
     ));
+    let steps = serde_json::to_value(&taken.so_far.steps).unwrap();
+    assert_eq!(steps[0]["path"], "0");
+    assert_eq!(steps[0]["output"], json!({ "subject": "a\u{fffd}b" }));
+    assert_eq!(taken.so_far.code_context.unwrap()["run"]["id"], "first");
+    // Whoever took it may die now: nobody goes on with it, so nothing it did
+    // is done twice.
     assert!(f.runs.take(run, now).await.unwrap().is_none());
     assert!(f.due().await.is_empty());
 
@@ -273,7 +282,8 @@ async fn a_run_taken_up_hours_later_is_still_its_routines(pool: PgPool) {
 }
 
 /// While it waits its owner may talk in its session, which their chat
-/// allowance pays for.
+/// allowance pays for. What its last turn spent is recorded a little later and
+/// is still the run's.
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn talk_in_a_waiting_runs_session_is_no_background_work(pool: PgPool) {
     let f = fixture(pool).await;
@@ -292,8 +302,31 @@ async fn talk_in_a_waiting_runs_session_is_no_background_work(pool: PgPool) {
         (ledger.is_admitted(run).await.unwrap(), running.is_some())
     };
     assert_eq!(in_background().await, (true, true));
+    let prompted_by = async |kind: &str, user: Option<&str>| {
+        sqlx::query!(
+            "UPDATE agent_session SET turn_prompter_kind = $2, turn_prompter = $3 WHERE id = $1",
+            run,
+            kind,
+            user,
+        )
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    };
+    prompted_by("program", Some(USER_A)).await;
 
     f.wait(run, Utc::now() + Duration::hours(1)).await;
+    assert_eq!(in_background().await, (false, true), "recorded late");
+    prompted_by("user", Some(USER_A)).await;
+    assert_eq!(in_background().await, (false, false), "its owner talks");
+    prompted_by("program", Some(USER_A)).await;
+    sqlx::query!(
+        "UPDATE scheduled_action_run SET waiting_since = now() - interval '1 minute' WHERE run_id = $1",
+        run
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
     assert_eq!(in_background().await, (false, false));
 
     f.runs.take(run, Utc::now()).await.unwrap().unwrap();
@@ -349,7 +382,7 @@ async fn a_run_that_lost_its_routine_neither_waits_nor_is_taken_up(pool: PgPool)
         run_id: run,
         action_id: f.routine,
         until: Utc::now(),
-        info: None,
+        so_far: RunSoFar::default(),
     };
     assert!(f.runs.wait(again).await.is_err());
 }

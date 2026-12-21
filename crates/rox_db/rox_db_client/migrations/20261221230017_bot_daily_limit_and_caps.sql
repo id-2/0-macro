@@ -68,3 +68,11 @@ ALTER TABLE scheduled_action
 
 COMMENT ON COLUMN scheduled_action.postponed_until IS
     'Not started before this: the owner''s runs in progress may still spend what is left of the daily limit.';
+
+-- What a run that was put off already found out about the events it gave back.
+-- Constant default: no rewrite.
+ALTER TABLE scheduled_action_event_run
+    ADD COLUMN condition_met BOOLEAN NOT NULL DEFAULT FALSE;
+
+COMMENT ON COLUMN scheduled_action_event_run.condition_met IS
+    'Its routine''s conditions were found to hold for it before its run was put off, so they aren''t checked, and paid for, again.';

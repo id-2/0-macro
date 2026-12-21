@@ -117,7 +117,9 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   lock on the owner; add a way to start a bot's run only through the gate.
 - A run refused only because other runs reserved what is left
   (`BotLimitReached::Reserved`) is put off, not refused: `RunLog::postpone`
-  forgets it, and its firing or events stay due after `postponed_until`. A run
+  forgets it, and its firing or events stay due after `postponed_until`. The
+  events keep that their conditions were met (`condition_met`), so a retry costs
+  no second check, and `CONDITION_RETRY_WINDOW` starts again. A run
   started by hand has nothing to keep and is refused, as is any run once the
   limit is really spent.
 - Admins of a team can only lower the limit (`bot_team_limit`,
@@ -128,8 +130,13 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   trial of the current definition (`DefinitionDigest`) lifts that; a program's
   never does. In a dry run every outside action becomes a draft.
 - A successful trial by the owner of a routine that is already on also grants
-  what it showed, at once: nobody will switch it on for that. For one that is
-  off, switching it on grants it.
+  what it showed, at once: nobody will switch it on for that. It only adds
+  (`RoutinePermissions::allow_also`): a trial shows one case of what the routine
+  does. For one that is off, switching it on grants what its trial showed in
+  place of all it had (`allow`), and only the owner in person does either.
+- A sub-routine's trial grants to the sub-routine. Its runs go by its parent's
+  grants and its own (`BotRun::sub_routine`), its parent's never by its. A
+  program that changes a sub-routine ends the sub-routine's own grants first.
 - A sub-routine made in a run of a routine that was tried out, or that belongs
   to no bot, needs no trial of its own: its owner agreed to it with its parent
   (`Consent::WithParent`). One a bot makes gets that only while it asks nobody
@@ -146,6 +153,9 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - A bot's run that needs its owner's approval ends its turn and waits
   (`waiting_runs`): it holds its routine's slot without a process, goes on in
   the same session once answered, and expires without counting as a failure.
+  What its steps did and what its code reads is kept with it (`RunSoFar`), so
+  the code after its agent runs too. A run whose process dies after it was taken
+  up ends there, like any other: nothing it did is repeated.
 - A bot's own initiative (`initiative`) isn't a routine. What it can't do is
   decided by its toolset (`READ_TOOLS` in the harness's
   `scheduling/initiative.rs`), never by action modes: add only tools that read.
@@ -176,7 +186,19 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   bots instead of the allowance, so it is never counted. A host that records
   sessions' usage wraps its recorder in it, inside `for_requests`. `bot_id`
   has no foreign key: a deleted bot's spend stays in its owner's totals. Read
-  bots' spend with `BotSpendReader`.
+  bots' spend with `BotSpendReader`. Usage is recorded a little after it is
+  spent, so a run that ended or began to wait keeps its session for
+  `FOLLOW_UP_AFTER`; while it waits, the owner's own turn in it is chat at once.
+- A release from before `BotBackground` can't read its rows: `query_usage`
+  fails the whole owner cost report (`POST /ai-cost/usage`) on a feature it
+  doesn't know. Nothing else there reads stored features back into the type.
+  - Rolling out needs no special order: migrations first, as always, then the
+    services. Only the instances not replaced yet fail the report, and only
+    until they are; ask again then.
+  - After rolling back, the report fails for every period with such rows.
+    List the features it should cover in `features`: the rows are then left out
+    before they are read. Don't rewrite or delete them: the daily limit counts
+    them once the release is back. Roll back the services, never the migrations.
 
 ## Its code's requests
 

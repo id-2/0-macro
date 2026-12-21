@@ -19,6 +19,7 @@ fn moment(action: &Action) -> Circumstances {
         paused: false,
         asked_by_owner: false,
         automation: None,
+        sub_routine: None,
         owner_addresses: vec![OWNER.to_owned()],
         grants: Vec::new(),
     }
@@ -159,6 +160,29 @@ fn doing_it_by_itself_reaches_only_the_owner_and_the_people_granted() {
     );
     // Another automation's grant is not the bot's own.
     assert_eq!(with(vec![grant(1, Some(7), &[])], OWNER), Decision::Ask);
+}
+
+/// A sub-routine's run may do what its parent may and what its own trial
+/// showed, and nothing another sub-routine's did.
+#[test]
+fn a_sub_routines_run_goes_by_its_parents_grant_and_its_own() {
+    let grants = vec![grant(1, Some(7), &[FRIEND]), grant(2, Some(8), &[STRANGER])];
+    for (sub_routine, to, decision) in [
+        (Some(8), FRIEND, Decision::Run { grant: Some(id(1)) }),
+        (Some(8), STRANGER, Decision::Run { grant: Some(id(2)) }),
+        (Some(9), FRIEND, Decision::Run { grant: Some(id(1)) }),
+        (Some(9), STRANGER, Decision::Ask),
+        (None, STRANGER, Decision::Ask),
+    ] {
+        let action = email_to(to);
+        let now = Circumstances {
+            automation: Some(id(7)),
+            sub_routine: sub_routine.map(id),
+            grants: grants.clone(),
+            ..moment(&action)
+        };
+        assert_eq!(decide(&action, &now), decision, "{sub_routine:?} to {to}");
+    }
 }
 
 /// One recipient outside the grant is enough to ask, wherever they are named,

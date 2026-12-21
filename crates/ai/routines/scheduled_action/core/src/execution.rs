@@ -59,6 +59,9 @@ pub struct ExecutionHandle {
     pub agent: Option<BotId>,
     /// What each step did so far, kept even when the run fails or is cut short.
     pub steps: Vec<StepRecord>,
+    /// What the run's code reads about it, once its agent started and code
+    /// follows: kept with a run that waits.
+    pub code_context: Option<serde_json::Value>,
     /// The routine's earlier runs, as its code reads them.
     pub history: RunHistory,
     /// What started this run and when, once the runner knows.
@@ -96,6 +99,7 @@ impl Default for ExecutionHandle {
             resource: None,
             agent: None,
             steps: Vec::new(),
+            code_context: None,
             history: RunHistory::default(),
             run: None,
             firing: None,
@@ -433,8 +437,9 @@ where
     }
 
     /// The owner's trial `run` of `action` ran to the end: a routine that is on
-    /// already, such as one from before trials, may do what it showed. The
-    /// claim is still held, so `action` is what the routine does.
+    /// already, such as one from before trials, may also do what it showed. It
+    /// loses nothing: a trial shows one case, and the routine works by the
+    /// others too. The claim is still held, so `action` is what it does.
     async fn allow_what_was_tried(&self, action: &ScheduledAction, run: Uuid) {
         let (Some(permissions), Some(bot), Some(id), true, Ok(owner)) = (
             &self.permissions,
@@ -445,7 +450,7 @@ where
         ) else {
             return;
         };
-        let allowed = permissions.allow(owner, bot.bot_id, id, Some(run));
+        let allowed = permissions.allow_also(owner, bot.bot_id, id, run);
         match tokio::time::timeout(BOOKKEEPING_TIMEOUT, allowed).await {
             Ok(Ok(())) => {}
             // It goes on asking, and another trial allows it.

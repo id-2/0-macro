@@ -580,29 +580,25 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
     ) -> Result<()> {
         self.require_owner(caller, bot).await?;
         require_person(caller)?;
-        let mut merged: Vec<AutomationAction> = Vec::new();
-        for action in actions {
-            let recipients = action
-                .recipients
-                .iter()
-                .map(|name| normalize_recipient(name));
-            match merged
-                .iter_mut()
-                .find(|known| known.action_type == action.action_type)
-            {
-                Some(known) => known.recipients.extend(recipients),
-                None => merged.push(AutomationAction {
-                    action_type: action.action_type,
-                    recipients: recipients.collect(),
-                }),
-            }
-        }
-        for action in &mut merged {
-            action.recipients.sort();
-            action.recipients.dedup();
-        }
         self.repo
-            .replace_automation_grants(bot, automation, &caller.user, &merged)
+            .replace_automation_grants(bot, automation, &caller.user, &one_per_type(actions))
+            .await?;
+        Ok(())
+    }
+
+    /// The owner saw `automation`, which is on, do `actions` too: let it, and
+    /// leave it all it was allowed before.
+    pub async fn extend_automation(
+        &self,
+        caller: &Caller,
+        bot: BotId,
+        automation: Uuid,
+        actions: &[AutomationAction],
+    ) -> Result<()> {
+        self.require_owner(caller, bot).await?;
+        require_person(caller)?;
+        self.repo
+            .add_automation_grants(bot, automation, &caller.user, &one_per_type(actions))
             .await?;
         Ok(())
     }
@@ -730,6 +726,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
                 .map_err(|error| rootcause::report!(error).into_dynamic())?,
             asked_by_owner: bot.asked_by_owner,
             automation: run.automation,
+            sub_routine: run.sub_routine,
             owner_addresses: stored.owner_addresses,
             grants: stored.grants,
         };
@@ -906,6 +903,32 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
 /// in the session its run left.
 fn is_run_turn(bot: &SessionBot, run: BotRun) -> bool {
     run.automation.is_some() && !bot.asked_by_owner
+}
+
+/// `actions` with those of one type put together, their recipients normalized.
+fn one_per_type(actions: &[AutomationAction]) -> Vec<AutomationAction> {
+    let mut merged: Vec<AutomationAction> = Vec::new();
+    for action in actions {
+        let recipients = action
+            .recipients
+            .iter()
+            .map(|name| normalize_recipient(name));
+        match merged
+            .iter_mut()
+            .find(|known| known.action_type == action.action_type)
+        {
+            Some(known) => known.recipients.extend(recipients),
+            None => merged.push(AutomationAction {
+                action_type: action.action_type,
+                recipients: recipients.collect(),
+            }),
+        }
+    }
+    for action in &mut merged {
+        action.recipients.sort();
+        action.recipients.dedup();
+    }
+    merged
 }
 
 fn require_person(caller: &Caller) -> Result<()> {

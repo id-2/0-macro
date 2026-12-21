@@ -212,7 +212,12 @@ pub struct PendingEventRun {
     pub action_id: Uuid,
     pub revision: ConfigurationRevision,
     pub event: EventReference,
-    pub admitted_at: DateTime<Utc>,
+    /// Since when what can't be checked about it now is tried again: its
+    /// admission or, if later, when a run of its routine was last put off.
+    pub retried_since: DateTime<Utc>,
+    /// Its routine's conditions were found to hold for it, and the run that
+    /// took it was put off.
+    pub condition_met: bool,
     /// The trace the event was admitted in, which its run joins.
     pub traceparent: Option<String>,
 }

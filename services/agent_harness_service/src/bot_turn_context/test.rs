@@ -217,6 +217,7 @@ fn a_run_is_named_by_what_started_it() {
     let running = |mode| BotRun {
         automation: Some(Uuid::nil()),
         mode,
+        ..BotRun::default()
     };
     let fired = |firing| TriggerOrigin::Routine {
         routine: Uuid::nil(),

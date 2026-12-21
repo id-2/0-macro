@@ -159,6 +159,16 @@ pub trait RoutinePermissions: Send + Sync + 'static {
         run: Option<Uuid>,
     ) -> Result<()>;
 
+    /// Also let `routine` do what trial `run` drafted, to whom it drafted it,
+    /// besides all it is allowed. Only for the owner in person.
+    async fn allow_also(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        routine: Uuid,
+        run: Uuid,
+    ) -> Result<()>;
+
     /// End everything `routine` is allowed.
     async fn end(&self, owner: &RoxUserIdStr<'static>, bot: BotId, routine: Uuid) -> Result<()>;
 }
@@ -229,7 +239,8 @@ impl<Events: RecentEvents, Access: CurrentOwnerAccess> DryRunEvents
                 action_id,
                 revision: configuration.revision,
                 event,
-                admitted_at: Utc::now(),
+                retried_since: Utc::now(),
+                condition_met: false,
                 traceparent: None,
             };
             if let Some(access) = access

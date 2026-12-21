@@ -26,6 +26,8 @@ pub(crate) struct Agents {
     pub contexts: Mutex<Vec<Option<TriggerContext>>>,
     pub cancelled: Mutex<usize>,
     pub fail_run: bool,
+    /// It asks its owner something they can answer until then.
+    pub waits: Option<DateTime<Utc>>,
 }
 
 impl RoutineAgents for Agents {
@@ -58,6 +60,9 @@ impl RoutineAgents for Agents {
         assert!(handle.agent.is_some(), "agents run only once prepared");
         self.prompts.lock().unwrap().push(prompt);
         self.contexts.lock().unwrap().push(context);
+        if let Some(until) = self.waits {
+            return Err(crate::waiting_runs::WaitsForOwner { until }.into());
+        }
         anyhow::ensure!(!self.fail_run, "initial agent action failed: Refusal");
         Ok(())
     }
@@ -177,7 +182,8 @@ pub(crate) fn email_run(action: &ScheduledAction) -> AuthorizedEventRun {
             action_id: action.id.unwrap(),
             revision: action.configuration_revision,
             event,
-            admitted_at: Utc::now(),
+            retried_since: Utc::now(),
+            condition_met: false,
             traceparent: None,
         },
     }
@@ -514,7 +520,8 @@ async fn a_task_status_change_hands_the_agent_the_task_instead_of_its_ids() {
             action_id: routine_id,
             revision: ConfigurationRevision::INITIAL,
             event,
-            admitted_at: at,
+            retried_since: at,
+            condition_met: false,
             traceparent: None,
         },
     };

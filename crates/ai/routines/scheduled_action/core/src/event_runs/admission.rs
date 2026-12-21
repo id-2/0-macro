@@ -128,7 +128,8 @@ impl<R: EventRunRepository, A: CurrentOwnerAccess, D: InboxDelegates>
             action_id: configuration.action_id,
             revision: configuration.revision,
             event: event.clone(),
-            admitted_at: Utc::now(),
+            retried_since: Utc::now(),
+            condition_met: false,
             traceparent: None,
         };
         match configuration.check_pending(&pending) {

@@ -22,6 +22,30 @@ use uuid::Uuid;
 /// The routine side of [`ActionModes`].
 pub struct RoutineActionModes<Repo>(pub Arc<ActionModes<Repo>>);
 
+impl<Repo: ActionModesRepo> RoutineActionModes<Repo> {
+    /// What trial `run` drafted, as a routine is allowed it. An action no type
+    /// names is asked about every time.
+    async fn shown_by(&self, run: Uuid) -> Result<Vec<AutomationAction>> {
+        let drafts = self.0.drafts(run).await.map_err(failed)?;
+        Ok(drafts
+            .into_iter()
+            .filter_map(|draft| {
+                Some(AutomationAction {
+                    action_type: draft.action_type?,
+                    recipients: draft.recipients,
+                })
+            })
+            .collect())
+    }
+}
+
+fn person(owner: &RoxUserIdStr<'static>) -> Caller {
+    Caller {
+        user: owner.clone(),
+        is_program: false,
+    }
+}
+
 fn failed(error: ActionModesError) -> anyhow::Error {
     match error {
         ActionModesError::Internal(report) => anyhow!("action modes failed: {report}"),
@@ -53,26 +77,26 @@ impl<Repo: ActionModesRepo> RoutinePermissions for RoutineActionModes<Repo> {
         routine: Uuid,
         run: Option<Uuid>,
     ) -> Result<()> {
-        let drafts = match run {
-            Some(run) => self.0.drafts(run).await.map_err(failed)?,
+        let actions = match run {
+            Some(run) => self.shown_by(run).await?,
             None => Vec::new(),
         };
-        // An action no type names is asked about every time.
-        let actions: Vec<AutomationAction> = drafts
-            .into_iter()
-            .filter_map(|draft| {
-                Some(AutomationAction {
-                    action_type: draft.action_type?,
-                    recipients: draft.recipients,
-                })
-            })
-            .collect();
-        let person = Caller {
-            user: owner.clone(),
-            is_program: false,
-        };
         self.0
-            .grant_automation(&person, bot, routine, &actions)
+            .grant_automation(&person(owner), bot, routine, &actions)
+            .await
+            .map_err(failed)
+    }
+
+    async fn allow_also(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        routine: Uuid,
+        run: Uuid,
+    ) -> Result<()> {
+        let actions = self.shown_by(run).await?;
+        self.0
+            .extend_automation(&person(owner), bot, routine, &actions)
             .await
             .map_err(failed)
     }

@@ -157,6 +157,15 @@ impl ActionModesRepo for OneBot {
     ) -> Result<(), Report> {
         Ok(())
     }
+    async fn add_automation_grants(
+        &self,
+        _: BotId,
+        _: Uuid,
+        _: &RoxUserIdStr<'static>,
+        _: &[AutomationAction],
+    ) -> Result<(), Report> {
+        Ok(())
+    }
     async fn ask(&self, _: NewActionRequest) -> Result<ActionRequest, Report> {
         Err(rootcause::report!("nothing asks here").into_dynamic())
     }
