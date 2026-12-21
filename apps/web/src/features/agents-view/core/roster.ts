@@ -44,6 +44,8 @@ export type PersistedAgentLike = {
   harness_id?: string | null;
   /** Coding agents run the prompter's instructions; others live on the machine. */
   is_coding?: boolean;
+  /** Its owner's personal bot, which nobody else can use. */
+  personal?: boolean;
   /** None for a personal bot: Rox chooses its model. */
   default_model?: string | null;
 };

@@ -281,10 +281,21 @@ impl BotService for TestBotService {
         Ok(self.bot_channels.clone())
     }
 
-    async fn list_channel_bots(&self, _channel_id: Uuid) -> Result<Vec<Bot>, BotError> {
+    async fn list_channel_bots(
+        &self,
+        _channel_id: Uuid,
+    ) -> Result<Vec<bots_core::models::ChannelBot>, BotError> {
         self.list_channel_bots_calls.fetch_add(1, Ordering::SeqCst);
         self.result()?;
-        Ok(self.channel_bots.clone())
+        Ok(self
+            .channel_bots
+            .iter()
+            .cloned()
+            .map(|bot| bots_core::models::ChannelBot {
+                bot,
+                personal: true,
+            })
+            .collect())
     }
 
     async fn create_token(
@@ -828,9 +839,10 @@ async fn channel_member_can_list_channel_bots() {
     let body = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap();
-    let bots: Vec<Bot> = serde_json::from_slice(&body).unwrap();
+    let bots: Vec<bots_core::models::ChannelBot> = serde_json::from_slice(&body).unwrap();
     assert_eq!(bots.len(), 1);
-    assert_eq!(bots[0].id, bot.id);
+    assert_eq!(bots[0].bot.id, bot.id);
+    assert!(bots[0].personal);
     assert_eq!(service.list_channel_bots_calls.load(Ordering::SeqCst), 1);
 }
 

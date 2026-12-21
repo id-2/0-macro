@@ -411,7 +411,7 @@ async fn duplicate_handles_are_renamed_before_they_must_be_unique(
 
     let mut tx = pool.begin().await?;
     sqlx::raw_sql(include_str!(
-        "../../../../../../../rox_db/rox_db_client/migrations/20261221010543_personal_bots_distinct_handles.sql"
+        "../../../../../../../rox_db/rox_db_client/migrations/20261221230002_personal_bots_distinct_handles.sql"
     ))
     .execute(&mut *tx)
     .await?;
@@ -423,5 +423,33 @@ async fn duplicate_handles_are_renamed_before_they_must_be_unique(
         handles.push(repo.get_bot(bot_id).await?.expect("live bot").handle);
     }
     assert_eq!(handles, ["mail", "mail-3", "mail-2", "mail"]);
+    Ok(())
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_channels_list_says_which_bots_are_personal(pool: PgPool) -> anyhow::Result<()> {
+    let service = service(&pool);
+    let channel_id = Uuid::new_v4();
+    insert_channel(&pool, channel_id).await?;
+    let personal = service
+        .create_agent(user_id(USER_OWNER), personal_req("mail"))
+        .await?;
+    let other = service
+        .create_bot(user_id(USER_OWNER), create_req("webhook"))
+        .await?;
+    for bot in [personal.bot.id, other.id] {
+        service
+            .add_bot_to_channel(channel_member_receipt(USER_OWNER, channel_id), bot)
+            .await?;
+    }
+
+    let listed: Vec<_> = service
+        .list_channel_bots(channel_id)
+        .await?
+        .into_iter()
+        .map(|listed| (listed.bot.id, listed.personal))
+        .collect();
+
+    assert_eq!(listed, [(personal.bot.id, true), (other.id, false)]);
     Ok(())
 }

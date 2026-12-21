@@ -8,6 +8,8 @@ export default {
   loadingAgents: 'Loading agents…',
   loadAgentsFailed: 'Could not load your agents. Try refreshing this page.',
   createFailed: 'Failed to create agent',
+  botLimitReached:
+    'You already have as many bots as you can. Delete one to create another.',
   updateFailed: 'Failed to update agent',
   deleted: 'Agent deleted',
   deleteFailed: 'Failed to delete agent',

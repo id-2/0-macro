@@ -22,7 +22,7 @@ pub mod ports;
 #[cfg(test)]
 mod test;
 
-use crate::lifecycle::BotPauses;
+use crate::{lifecycle::BotPauses, personal_settings::every_mode};
 use ai_toolset::action_policy::{
     self, Action, ActionClass, ActionMode, ActionType, Circumstances, Decision, HandOver,
     HardAction, Refusal, RunMode, normalize_recipient,
@@ -39,7 +39,6 @@ use rootcause::Report;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
-use strum::IntoEnumIterator;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -522,18 +521,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
     pub async fn modes(&self, caller: &Caller, bot: BotId) -> Result<Vec<ActionModeSetting>> {
         self.require_owner(caller, bot).await?;
         let chosen = self.repo.modes(bot).await?;
-        Ok(ActionType::iter()
-            .map(|action_type| ActionModeSetting {
-                action_type,
-                mode: mode_or_default(
-                    chosen
-                        .iter()
-                        .find(|setting| setting.action_type == action_type)
-                        .map(|setting| setting.mode),
-                    action_type,
-                ),
-            })
-            .collect())
+        Ok(every_mode(&chosen))
     }
 
     /// Choose a mode. A program may only make the bot do less.

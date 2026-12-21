@@ -29,6 +29,7 @@ import { useChannelDirectory } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { thrownResultErrorHasCode } from '@core/util/result';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import ChatIcon from '@icon/system/regular/chat-circle.svg';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
@@ -66,6 +67,7 @@ import {
   useIsTeamOwner,
 } from '@queries/team/teams';
 import type { AgentModelDto } from '@service-agent-harness/generated/schemas/agentModelDto';
+import { BOT_LIMIT_REACHED } from '@service-storage/client';
 import type { AgentMcpServer } from '@service-storage/generated/schemas/agentMcpServer';
 import type { AgentMcpServers } from '@service-storage/generated/schemas/agentMcpServers';
 import { useSearchParams } from '@solidjs/router';
@@ -385,8 +387,12 @@ export function Agents(props: {
     try {
       const created = await createAgentMutation.mutateAsync(agent);
       return created.bot.id;
-    } catch {
-      toast.failure(t('settingsAgents.createFailed'));
+    } catch (error) {
+      toast.failure(
+        thrownResultErrorHasCode(error, BOT_LIMIT_REACHED)
+          ? t('settingsAgents.botLimitReached')
+          : t('settingsAgents.createFailed')
+      );
       return undefined;
     }
   };

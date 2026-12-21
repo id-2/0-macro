@@ -15,7 +15,7 @@ use bots_core::{
     models::{
         Agent, AgentChannelScope, AgentMcpServer, AgentMcpServers, AgentStoppedReason,
         AuthenticatedBot, Bot, BotChannel, BotChannelType, BotId, BotKind, BotOwner,
-        BotOwnerProfile, BotProfile, BotToken, BotTokenCandidate, CreateAgentRequest,
+        BotOwnerProfile, BotProfile, BotToken, BotTokenCandidate, ChannelBot, CreateAgentRequest,
         CreateBotRequest, CreateBotTokenRequest, CreateChannelScopedBotRequest, DefaultBotClaim,
         DeletedHarnessAgents, HarnessFacts, HarnessId, PatchBotRequest, ReplacedAgent,
         UpdateAgentRequest, is_personal_agent,
@@ -1726,9 +1726,8 @@ impl BotRepo for PgBotsRepo {
         rows.into_iter().map(map_bot_channel_row).collect()
     }
 
-    async fn list_channel_bots(&self, channel_id: Uuid) -> Result<Vec<Bot>, Self::Err> {
-        let rows = sqlx::query_as!(
-            BotRow,
+    async fn list_channel_bots(&self, channel_id: Uuid) -> Result<Vec<ChannelBot>, Self::Err> {
+        let rows = sqlx::query!(
             r#"
             SELECT
                 b.id,
@@ -1743,7 +1742,8 @@ impl BotRepo for PgBotsRepo {
                 b.created_at,
                 b.updated_at,
                 b.deleted_at,
-                b.has_agent
+                b.has_agent,
+                b.personal
             FROM bots b
             JOIN comms_channel_participants cp
               ON cp.user_id = ('bot|' || b.id::text)
@@ -1757,7 +1757,28 @@ impl BotRepo for PgBotsRepo {
         .fetch_all(&self.pool)
         .await
         .context("failed to list channel bots")?;
-        rows.into_iter().map(map_bot_row).collect()
+        rows.into_iter()
+            .map(|row| {
+                Ok(ChannelBot {
+                    personal: row.personal,
+                    bot: map_bot_row(BotRow {
+                        id: row.id,
+                        kind: row.kind,
+                        owner_user_id: row.owner_user_id,
+                        team_id: row.team_id,
+                        name: row.name,
+                        handle: row.handle,
+                        description: row.description,
+                        avatar_url: row.avatar_url,
+                        created_by: row.created_by,
+                        created_at: row.created_at,
+                        updated_at: row.updated_at,
+                        deleted_at: row.deleted_at,
+                        has_agent: row.has_agent,
+                    })?,
+                })
+            })
+            .collect()
     }
 
     async fn create_token(

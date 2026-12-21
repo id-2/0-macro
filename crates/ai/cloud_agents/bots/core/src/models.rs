@@ -132,6 +132,16 @@ pub struct Bot {
     pub has_agent: bool,
 }
 
+/// A bot in a channel's list.
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct ChannelBot {
+    /// The bot.
+    #[serde(flatten)]
+    pub bot: Bot,
+    /// Whether it is its owner's personal bot, which nobody else can summon.
+    pub personal: bool,
+}
+
 /// Minimal bot identity used when another domain presents a bot reference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BotProfile {

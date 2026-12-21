@@ -3,13 +3,13 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, EmptyStatePanel, Spinner } from '@ui';
 import { createUniqueId, For, type JSX, Match, Show, Switch } from 'solid-js';
-import { errorText } from '../components/labels';
-import { appName, type BotTemplate } from '../core/bots';
-import { pickText } from '../core/localized';
-import type { BotPreview } from '../core/types';
-import type { BotInstallView, BotStore } from '../primitives/bots';
-import type { ExtensionsScreen } from '../primitives/screen';
-import { BotAvatar } from './shared/bots-tab';
+import { errorText } from '../../components/labels';
+import { appName, type BotTemplate } from '../../core/bots';
+import { pickText } from '../../core/localized';
+import type { BotPreview } from '../../core/types';
+import type { BotInstallView, BotStore } from '../../primitives/bots';
+import type { ExtensionsScreen } from '../../primitives/screen';
+import { BotAvatar } from './bots-tab';
 
 /** The view when it is of kind `t`, else undefined; narrows for `Match`. */
 function viewOf<T extends BotInstallView['t']>(

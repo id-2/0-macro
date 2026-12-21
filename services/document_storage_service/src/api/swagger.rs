@@ -1494,6 +1494,7 @@ impl Modify for StableTags {
             bots_core::proposals::BotRoutinePriority,
             bots_inbound::axum_router::BotChangeProposed,
             bots_inbound::axum_router::BotProposalRefused,
+            bots_inbound::axum_router::PersonalBotRefused,
             bots_core::browser_access::models::BotSite,
             bots_core::browser_access::models::BotLogin,
             bots_core::models::Agent,

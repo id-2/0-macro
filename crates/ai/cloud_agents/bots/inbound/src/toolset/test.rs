@@ -317,7 +317,10 @@ impl BotService for ToolTestBotService {
         Ok(self.channels.clone())
     }
 
-    async fn list_channel_bots(&self, _channel_id: Uuid) -> Result<Vec<Bot>, BotError> {
+    async fn list_channel_bots(
+        &self,
+        _channel_id: Uuid,
+    ) -> Result<Vec<bots_core::models::ChannelBot>, BotError> {
         unimplemented!()
     }
 

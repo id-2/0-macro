@@ -1,5 +1,9 @@
 export default {
   addToMessage: 'Add to message',
+  shareWith: 'Type @ to share with {{name}}',
+  share: 'Type @ to share',
+  messageBot: 'Message {{name}}',
+  messageAgent: 'Message agent',
   mention: 'Mention',
   formatText: 'Format text',
   attachFiles: 'Attach files',

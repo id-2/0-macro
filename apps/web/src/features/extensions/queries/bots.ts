@@ -19,7 +19,7 @@ import {
 import type { CatalogItemDto } from '@queries/extensions/types';
 import { storageServiceClient } from '@service-storage/client';
 import type { ExtensionBotTemplateCard } from '@service-storage/generated/schemas/extensionBotTemplateCard';
-import { useQuery } from '@tanstack/solid-query';
+import { queryOptions, useQuery } from '@tanstack/solid-query';
 import { ok } from 'neverthrow';
 import type { BotsSource } from '../context/extensions-context';
 import {
@@ -119,6 +119,15 @@ export function isOwnBot(
   );
 }
 
+/** The bots the viewer installed from templates. */
+export function templateBotsQueryOptions(send: ExtensionTransport) {
+  return queryOptions({
+    queryKey: TEMPLATE_BOTS_KEY,
+    queryFn: ({ signal }) =>
+      unwrap(send({ method: 'GET', path: '/bots', signal })),
+  });
+}
+
 /** Creates its queries under the owner that calls it. */
 export function createBotsSource(
   client: ExtensionsClient,
@@ -157,11 +166,7 @@ export function createBotsSource(
       };
     },
     installed() {
-      const query = useQuery(() => ({
-        queryKey: TEMPLATE_BOTS_KEY,
-        queryFn: ({ signal }) =>
-          unwrap(send({ method: 'GET', path: '/bots', signal })),
-      }));
+      const query = useQuery(() => templateBotsQueryOptions(send));
       return loadable(
         query,
         () => true,

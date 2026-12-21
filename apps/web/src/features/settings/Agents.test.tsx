@@ -6,6 +6,7 @@ import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { runSplitBack } from '@components/app/split-layout/back-interceptor';
 import { Model } from '@core/component/AI/constant/model';
 import { displayName } from '@core/constant/brand';
+import { ThrownResultError } from '@core/util/result';
 import { useAgentModelsQueries } from '@queries/agents/models';
 import { useRunnableHarnessesQuery } from '@queries/harnesses/harnesses';
 import type { LoadAgentModelsResponse } from '@service-agent-harness/generated/schemas';
@@ -1442,6 +1443,26 @@ describe('Agents', () => {
       expect(agentMocks.toastSuccess).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+
+  it('says why when the person has no room for another bot', async () => {
+    agentMocks.create.mockRejectedValue(
+      new ThrownResultError([{ code: 'bot_limit_reached', message: '' }])
+    );
+    render(() => <Agents {...agentsPageProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+
+    const form = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.input(within(form).getByLabelText('Name'), {
+      target: { value: 'Seventh' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create agent' }));
+
+    await waitFor(() =>
+      expect(agentMocks.toastFailure).toHaveBeenCalledWith(
+        'You already have as many bots as you can. Delete one to create another.'
+      )
+    );
   });
 
   it("saves a new agent's API key after the agent, for its model's provider", async () => {

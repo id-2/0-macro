@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { type BotsSpend, fetchBotsSpend } from './bot-spend';
 import {
   formatUnknown,
   OwnerEmpty,
@@ -8,7 +9,6 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
-import { type BotsSpend, fetchBotsSpend } from './bot-spend';
 
 type UsageRow = {
   usage_id: number;
@@ -60,7 +60,9 @@ function BotsSpendLine(props: { from: string; load: LoadBots }) {
     () => {
       const { from, until } = window();
       // A half-typed date asks nothing.
-      return Number.isNaN(Date.parse(from)) ? undefined : `bots:${from}:${until}`;
+      return Number.isNaN(Date.parse(from))
+        ? undefined
+        : `bots:${from}:${until}`;
     },
     (ctx) => props.load(ctx, window())
   );
@@ -125,7 +127,10 @@ export function Usage(props: { search: string; loadBots?: LoadBots }) {
     return body;
   });
 
-  const result = useOwnerQuery<{ items: UsageRow[]; next_offset: number | null }>(
+  const result = useOwnerQuery<{
+    items: UsageRow[];
+    next_offset: number | null;
+  }>(
     () => `spend:${JSON.stringify(query())}`,
     (ctx) =>
       owner
@@ -215,10 +220,15 @@ export function Usage(props: { search: string; loadBots?: LoadBots }) {
           load={props.loadBots ?? fetchBotsSpend}
         />
       </dl>
-      <Show when={!result.loading()} fallback={<OwnerLoading label="Загружаю расход…" />}>
+      <Show
+        when={!result.loading()}
+        fallback={<OwnerLoading label="Загружаю расход…" />}
+      >
         <Show
           when={!result.error()}
-          fallback={<OwnerErrorView error={result.error()!} onRetry={result.refetch} />}
+          fallback={
+            <OwnerErrorView error={result.error()!} onRetry={result.refetch} />
+          }
         >
           <dl class="owner-kv">
             <div>
@@ -283,7 +293,9 @@ export function Usage(props: { search: string; loadBots?: LoadBots }) {
                           type="checkbox"
                           aria-label={`Выбрать строку ${row.usage_id}`}
                           checked={selected().has(row.usage_id)}
-                          onChange={(event) => toggle(row.usage_id, event.currentTarget.checked)}
+                          onChange={(event) =>
+                            toggle(row.usage_id, event.currentTarget.checked)
+                          }
                         />
                       </td>
                       <td>{formatUnknown(row.occurred_at)}</td>
@@ -306,8 +318,15 @@ export function Usage(props: { search: string; loadBots?: LoadBots }) {
               </tbody>
             </table>
           </Show>
-          <Show when={result.data()?.next_offset !== null && result.data()?.next_offset !== undefined}>
-            <div class="owner-note">Есть ещё строки: уточните период или фильтры.</div>
+          <Show
+            when={
+              result.data()?.next_offset !== null &&
+              result.data()?.next_offset !== undefined
+            }
+          >
+            <div class="owner-note">
+              Есть ещё строки: уточните период или фильтры.
+            </div>
           </Show>
         </Show>
       </Show>

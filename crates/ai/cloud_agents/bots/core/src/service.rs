@@ -14,7 +14,7 @@ use super::{
     models::{
         Agent, AgentChannelScope, AgentMcpServer, AgentMcpServers, AuthenticatedBot, Bot,
         BotChannel, BotChannelListCaller, BotId, BotKind, BotOwner, BotOwnerProfile, BotToken,
-        BotTokenCandidate, CreateAgentRequest, CreateBotRequest, CreateBotTokenRequest,
+        BotTokenCandidate, ChannelBot, CreateAgentRequest, CreateBotRequest, CreateBotTokenRequest,
         CreateChannelScopedBotRequest, CreateChannelScopedBotResponse, HarnessFacts, HarnessId,
         MAX_BOT_OWNER_PROFILE_IDS, PatchAgentRequest, PatchBotRequest, ReplacedAgent,
         UpdateAgentRequest,
@@ -964,7 +964,7 @@ where
             .map_err(|err| BotError::Repo(err.into()))
     }
 
-    async fn list_channel_bots(&self, channel_id: Uuid) -> Result<Vec<Bot>, BotError> {
+    async fn list_channel_bots(&self, channel_id: Uuid) -> Result<Vec<ChannelBot>, BotError> {
         self.repo
             .list_channel_bots(channel_id)
             .await

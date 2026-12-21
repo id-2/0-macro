@@ -2,10 +2,10 @@ import { useConnectCalendar } from '@app/features/calendar/hooks/use-connect-cal
 import { useDefaultTimeZone } from '@app/features/calendar-time-zone/calendar-time-zone';
 import { appName, type BotTemplate } from '@app/features/extensions/core/bots';
 import { extensionsPath } from '@app/features/extensions/core/route';
-import { TEMPLATE_BOTS_KEY } from '@app/features/extensions/queries/bot-cache';
 import {
   isOwnBot,
   type TemplateBotDto,
+  templateBotsQueryOptions,
   toTemplates,
 } from '@app/features/extensions/queries/bots';
 import { draftToCreateBody } from '@app/features/routines/queries/routine-draft';
@@ -22,6 +22,7 @@ import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useAgentsQuery } from '@queries/agents/agents';
+import { useOwnUserName } from '@queries/auth/user-name-self';
 import { appConnectorKey, useConnectors } from '@queries/connectors';
 import { connectConnector } from '@queries/connectors/connect';
 import { useEmailLinksQuery } from '@queries/email/link';
@@ -33,10 +34,9 @@ import { selectedPersonalProfile } from '@queries/extensions/effective-set';
 import {
   catalogQueryOptions,
   profilesQueryOptions,
-  unwrap,
 } from '@queries/extensions/queries';
 import { queryReadyGate } from '@queries/gate';
-import { queryOptions, useQuery } from '@tanstack/solid-query';
+import { useQuery } from '@tanstack/solid-query';
 import { type Accessor, createMemo, createSignal } from 'solid-js';
 import { match } from 'ts-pattern';
 import { findProfileBot } from '../core/profile-bot';
@@ -60,16 +60,6 @@ function useKnownServices(): Accessor<KnownServices> {
   );
 }
 
-function templateBotsQueryOptions() {
-  return queryOptions({
-    queryKey: TEMPLATE_BOTS_KEY,
-    queryFn: ({ signal }) =>
-      unwrap(
-        documentStorageTransport({ method: 'GET', path: '/bots', signal })
-      ),
-  });
-}
-
 /** The catalog's bots. Every read is gated, so a slow or failed one leaves the
  *  bots out instead of suspending the chat. */
 function useCatalogBots() {
@@ -82,7 +72,9 @@ function useCatalogBots() {
     ...catalogQueryOptions(extensionsClient, profileId() ?? '', {}),
     enabled: profileId() !== undefined,
   }));
-  const added = useQuery(templateBotsQueryOptions);
+  const added = useQuery(() =>
+    templateBotsQueryOptions(documentStorageTransport)
+  );
 
   return {
     templates: createMemo((): BotTemplate[] | undefined =>
@@ -188,17 +180,17 @@ export function useScenarioSource(botId: Accessor<string>) {
   const agents = useAgentsQuery();
   const saved = createMemo(() => (queryReadyGate(agents) ? agents.data : []));
   const services = useKnownServices();
+  const ownName = useOwnUserName();
   const catalog = useCatalogBots();
   const automation = useSetUpAutomation(botId);
 
   return {
     /** Undefined for a bot that isn't the viewer's personal bot. */
     bot: createMemo(() => findProfileBot(saved(), userId(), botId())),
-    // No service returns the job title stored with the profile, so it stays
-    // unknown and the order follows what is connected.
     library: createMemo(
       (): LibraryInput => ({
         services: services(),
+        jobTitle: ownName()?.title ?? undefined,
         offeredBots: catalog.templates()?.map((template) => template.id),
         addedBots: catalog.addedIds(),
         botCount: saved().filter((agent) => isOwnBot(agent, userId())).length,

@@ -606,8 +606,14 @@ export function Channel(props: ChannelProps) {
 
   const inputPlaceholder = () => {
     const name = inputPlaceholderName();
-    if (channel()?.agentDm) return `Message ${name ?? 'agent'}`;
-    return name ? `Type @ to share with ${name}` : 'Type @ to share';
+    if (channel()?.agentDm) {
+      return name
+        ? t('channelComposer.messageBot', { name })
+        : t('channelComposer.messageAgent');
+    }
+    return name
+      ? t('channelComposer.shareWith', { name })
+      : t('channelComposer.share');
   };
 
   const buildChannelMessageMention = (message: {

@@ -4,7 +4,7 @@ mod changes;
 mod error;
 
 pub use changes::*;
-pub use error::{BotChangeProposed, BotProposalRefused, BotsHandlerErr};
+pub use error::{BotChangeProposed, BotProposalRefused, BotsHandlerErr, PersonalBotRefused};
 
 use axum::{
     Json, Router,
@@ -16,7 +16,7 @@ use axum_extra::extract::Query;
 use bots_core::{
     models::{
         AddChannelBotRequest, Agent, Bot, BotChannel, BotChannelListCaller, BotId, BotOwnerProfile,
-        BotToken, CreateAgentRequest, CreateBotRequest, CreateBotTokenRequest,
+        BotToken, ChannelBot, CreateAgentRequest, CreateBotRequest, CreateBotTokenRequest,
         CreateBotTokenResponse, DefaultBotStatus, PatchAgentRequest, PatchBotRequest,
         UpdateAgentRequest,
     },
@@ -225,7 +225,7 @@ where
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
         (status = 403, body = BotChangeProposed, description = "A program asked to change a personal bot: nothing changed, and the change waits for the bot's owner"),
-        (status = 409, body = ErrorResponse, description = "The caller has no room for another personal bot, or its handle is taken"),
+        (status = 409, body = PersonalBotRefused, description = "The caller has no room for another personal bot, or its handle is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
@@ -811,7 +811,7 @@ pub async fn remove_bot_channel_handler<
         ("channel_id" = Uuid, Path, description = "Channel ID")
     ),
     responses(
-        (status = 200, body = Vec<Bot>),
+        (status = 200, body = Vec<ChannelBot>),
         (status = 401, body = ErrorResponse),
         (status = 500, body = ErrorResponse),
     )
@@ -824,7 +824,7 @@ pub async fn list_channel_bots_handler<
     State(state): State<BotsRouterState<S, Svc, Auth>>,
     _access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
     Path(path): Path<ChannelPath>,
-) -> Result<Json<Vec<Bot>>, BotsHandlerErr> {
+) -> Result<Json<Vec<ChannelBot>>, BotsHandlerErr> {
     Ok(Json(
         state.service.list_channel_bots(path.channel_id).await?,
     ))

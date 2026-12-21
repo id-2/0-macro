@@ -2,8 +2,8 @@
 
 use super::models::{
     Agent, AuthenticatedBot, Bot, BotChannel, BotChannelListCaller, BotId, BotOwner,
-    BotOwnerProfile, BotProfile, BotToken, BotTokenCandidate, CreateAgentRequest, CreateBotRequest,
-    CreateBotTokenRequest, CreateBotTokenResponse, CreateChannelScopedBotRequest,
+    BotOwnerProfile, BotProfile, BotToken, BotTokenCandidate, ChannelBot, CreateAgentRequest,
+    CreateBotRequest, CreateBotTokenRequest, CreateBotTokenResponse, CreateChannelScopedBotRequest,
     CreateChannelScopedBotResponse, DefaultBotClaim, DefaultBotStatus, DeletedHarnessAgents,
     HarnessFacts, HarnessId, MAX_PERSONAL_BOTS, PatchAgentRequest, PatchBotRequest, ReplacedAgent,
     UpdateAgentRequest,
@@ -278,7 +278,7 @@ pub trait BotRepo: Send + Sync + 'static {
     fn list_channel_bots(
         &self,
         channel_id: Uuid,
-    ) -> impl Future<Output = Result<Vec<Bot>, Self::Err>> + Send;
+    ) -> impl Future<Output = Result<Vec<ChannelBot>, Self::Err>> + Send;
 
     /// Persist a hashed token. The raw secret must not be passed here.
     fn create_token(
@@ -506,7 +506,7 @@ pub trait BotService: Send + Sync + 'static {
     fn list_channel_bots(
         &self,
         channel_id: Uuid,
-    ) -> impl Future<Output = Result<Vec<Bot>, BotError>> + Send;
+    ) -> impl Future<Output = Result<Vec<ChannelBot>, BotError>> + Send;
 
     /// Create a token for a manageable bot.
     fn create_token(

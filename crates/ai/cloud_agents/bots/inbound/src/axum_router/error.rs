@@ -3,7 +3,7 @@
 use axum::{Json, http::StatusCode, response::IntoResponse};
 pub use bots_core::proposals::BotChangeProposed;
 use bots_core::{
-    ports::BotError,
+    ports::{BotError, PersonalBotRefusal},
     proposals::{BotEdit, BotProposal, PROPOSED_NOT_APPLIED, ProposalRefusal},
 };
 use model_error_response::ErrorResponse;
@@ -34,6 +34,25 @@ pub struct BotProposalRefused {
     /// When the bot was edited after the proposal was made, its present values
     /// of what the proposal would have changed.
     pub current: Option<BotEdit>,
+}
+
+/// Why a personal bot was not saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PersonalBotRefusedCode {
+    /// The owner has as many personal bots as one person may.
+    BotLimitReached,
+    /// Another bot has the handle.
+    HandleTaken,
+}
+
+/// A personal bot was not saved.
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct PersonalBotRefused {
+    /// Why, for a person.
+    pub message: String,
+    /// Why, for the app.
+    pub code: PersonalBotRefusedCode,
 }
 
 impl BotsHandlerErr {
@@ -77,6 +96,13 @@ impl IntoResponse for BotsHandlerErr {
                     ProposalRefusal::Closed(_) => None,
                 };
                 (status, Json(BotProposalRefused { message, current })).into_response()
+            }
+            Self::Bot(BotError::PersonalBotRefused(refusal)) => {
+                let code = match refusal {
+                    PersonalBotRefusal::LimitReached => PersonalBotRefusedCode::BotLimitReached,
+                    PersonalBotRefusal::HandleTaken => PersonalBotRefusedCode::HandleTaken,
+                };
+                (status, Json(PersonalBotRefused { message, code })).into_response()
             }
             _ => (
                 status,
