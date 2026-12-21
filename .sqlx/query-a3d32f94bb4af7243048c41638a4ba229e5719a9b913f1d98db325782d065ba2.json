@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT paused_at, paused_by, paused_by_bot_id FROM bots WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "paused_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "paused_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "paused_by_bot_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a3d32f94bb4af7243048c41638a4ba229e5719a9b913f1d98db325782d065ba2"
+}

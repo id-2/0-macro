@@ -970,10 +970,12 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
         // exactly bot id -> bot, and `get_bot` already excludes deleted bots -
         // which is what this wants, since a deleted bot's old messages should
         // render from the "Agent" fallback below, not its stale name.
-        let bot = PgBotsRepo::new(self.pool.clone())
+        let bots = PgBotsRepo::new(self.pool.clone());
+        let bot = bots
             .get_bot(id)
             .await
             .context("failed to read the session's bot")?;
+        let personal_owner = bots.personal_owner(id).await?;
 
         // A deleted (or never-existing) bot still has messages in the
         // channel. Falling back to a generic name renders those as from an
@@ -984,12 +986,14 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
                 name: bot.name,
                 handle: bot.handle,
                 avatar_url: bot.avatar_url,
+                personal_owner,
             },
             None => SessionBot {
                 id,
                 name: "Agent".to_owned(),
                 handle: "agent".to_owned(),
                 avatar_url: None,
+                personal_owner,
             },
         })
     }
@@ -1255,6 +1259,17 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
                     ELSE modified_at
                 END
             WHERE id = $1
+              -- A deleted personal bot's conversations stay as they are.
+              AND (
+                  $2
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM bots b
+                      WHERE b.id = agent_session.bot_id
+                        AND b.personal
+                        AND b.deleted_at IS NOT NULL
+                  )
+              )
             RETURNING modified_at
             "#,
             id.as_uuid(),
@@ -1264,6 +1279,9 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
         .await
         .context("failed to persist agent session archive state")?;
         let Some(modified_at) = modified_at else {
+            if !archived {
+                return Err(AgentSessionError::Archived(id));
+            }
             return Err(anyhow::anyhow!("agent session not found").into());
         };
         touch_entity_updated(&mut transaction, id, Some(modified_at)).await?;

@@ -123,6 +123,107 @@
       ],
       "type": "string"
     },
+    "AutomationTrigger": {
+      "description": "When an automation runs.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "On a schedule, in the owner's time zone.",
+          "properties": {
+            "cron": {
+              "$ref": "#/$defs/CronExpression"
+            },
+            "kind": {
+              "const": "schedule",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "cron"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "When an event matches; the routine service reads the filters.",
+          "properties": {
+            "filters": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "kind": {
+              "const": "events",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "filters"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AvatarData": {
+      "description": "a base64 data URL of a PNG, WebP or JPEG image",
+      "pattern": "^data:image/(png|webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$",
+      "type": "string"
+    },
+    "BotHandle": {
+      "description": "a handle of 1 to 64 lower-case letters, digits, hyphens and underscores",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "type": "string"
+    },
+    "BotTemplate": {
+      "additionalProperties": false,
+      "description": "What a bot made from this release starts with.",
+      "properties": {
+        "automations": {
+          "items": {
+            "$ref": "#/$defs/TemplateAutomation"
+          },
+          "type": "array"
+        },
+        "avatar": {
+          "$ref": "#/$defs/AvatarData"
+        },
+        "connections": {
+          "description": "Every service the bot uses, its automations' included.",
+          "items": {
+            "$ref": "#/$defs/ConnectionId"
+          },
+          "type": "array"
+        },
+        "description": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "handle": {
+          "$ref": "#/$defs/BotHandle",
+          "description": "The handle a new bot asks for; a suffix is added when it is taken."
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "skills": {
+          "items": {
+            "$ref": "#/$defs/SkillId"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "handle",
+        "name",
+        "description",
+        "avatar",
+        "instructions"
+      ],
+      "type": "object"
+    },
     "CallStatus": {
       "description": "Whether a call was attended.",
       "enum": [
@@ -390,6 +491,11 @@
         "reasonKey"
       ],
       "type": "object"
+    },
+    "ConnectionId": {
+      "description": "an app slug of lower-case letters, digits, hyphens and underscores",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "type": "string"
     },
     "Contribution": {
       "description": "One declared extension point entry, addressed as `<package id>/<id>`.\n`part` names the part that enables it; without one it is on while the\npackage is enabled.",
@@ -1438,6 +1544,11 @@
           "type": "object"
         }
       ]
+    },
+    "CronExpression": {
+      "description": "a cron expression of 6 or 7 fields: second minute hour day month weekday [year]",
+      "pattern": "^[0-9A-Za-z*?/,-]+( [0-9A-Za-z*?/,-]+){5,6}$",
+      "type": "string"
     },
     "CssTokenName": {
       "description": "a CSS custom property starting with --rox-chat- or --rox-ext-",
@@ -2780,6 +2891,23 @@
       ],
       "type": "object"
     },
+    "LocalizedText": {
+      "additionalProperties": false,
+      "description": "A text in both languages a template is offered in.",
+      "properties": {
+        "en": {
+          "type": "string"
+        },
+        "ru": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "ru"
+      ],
+      "type": "object"
+    },
     "ManifestVersion": {
       "description": "The manifest format. v0.2 accepts both `\"0.1\"` and `\"0.2\"`.",
       "enum": [
@@ -3498,6 +3626,11 @@
       ],
       "type": "string"
     },
+    "SkillId": {
+      "description": "a skill id as a lower-case UUID",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+      "type": "string"
+    },
     "SlotId": {
       "description": "A place in the host UI a `slot` contribution fills.",
       "oneOf": [
@@ -3710,6 +3843,39 @@
       },
       "required": [
         "label"
+      ],
+      "type": "object"
+    },
+    "TemplateAutomation": {
+      "additionalProperties": false,
+      "description": "One automation of a template: a prompt the bot runs on a trigger.",
+      "properties": {
+        "connections": {
+          "description": "The template's connections this automation cannot run without.",
+          "items": {
+            "$ref": "#/$defs/ConnectionId"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/LocalId",
+          "description": "Names the automation across releases of the template."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/AutomationTrigger"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "prompt",
+        "trigger"
       ],
       "type": "object"
     },
@@ -4375,6 +4541,17 @@
           "type": "null"
         }
       ]
+    },
+    "botTemplate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BotTemplate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Makes the release a bot template: installing it creates a bot of the\nperson's own instead of adding a package to a profile."
     },
     "compatibility": {
       "$ref": "#/$defs/Compatibility"

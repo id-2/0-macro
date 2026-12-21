@@ -37,8 +37,10 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         has_previous_module: true,
         handlers: &[
             "toolBrowserOpen",
+            "toolBrowserRead",
             "toolBrowserRun",
             "toolBrowserPreview",
+            "toolBrowserRequestTakeover",
             "toolBrowserClose",
             "browserAdapter",
             "reconcileSessions",

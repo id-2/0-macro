@@ -10,6 +10,7 @@ use ai_toolset::{
     ToolCallError, ToolResult,
 };
 use async_trait::async_trait;
+use bot_id::BotId;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -51,6 +52,14 @@ impl<S: SkillsRegistryService> SkillsRegistryToolContext<S> {
     /// Return a copy carrying the active runtime `session_id` as default for `skills.load` and `skills.unload`.
     pub fn with_session_id(mut self, session_id: Option<impl ToString>) -> Self {
         self.default_session_id = session_id.map(|id| id.to_string());
+        self
+    }
+
+    /// Offer only the skills `actor` may use. Set by the host from its own
+    /// session or credential, never from a tool argument.
+    #[must_use]
+    pub fn with_actor(mut self, actor: BotId) -> Self {
+        self.service = Arc::new(self.service.for_bot(actor));
         self
     }
 

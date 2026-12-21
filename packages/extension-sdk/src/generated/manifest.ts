@@ -74,6 +74,50 @@ export type AgentWhen_Serialize = {
 /**  How a container aligns its children across its axis. */
 export type Align = 'start' | 'center' | 'end' | 'stretch';
 
+/**  When an automation runs. */
+export type AutomationTrigger =
+  /**  On a schedule, in the owner's time zone. */
+  | { kind: 'schedule'; cron: CronExpression }
+  /**  When an event matches; the routine service reads the filters. */
+  | { kind: 'events'; filters: unknown };
+
+/**  A picture inside the manifest, so the release hash covers it. */
+export type AvatarData = string;
+
+/**  The `@` handle a bot template asks for. */
+export type BotHandle = string;
+
+/**  What a bot made from this release starts with. */
+export type BotTemplate = BotTemplate_Serialize | BotTemplate_Deserialize;
+
+/**  What a bot made from this release starts with. */
+export type BotTemplate_Deserialize = {
+  /**  The handle a new bot asks for; a suffix is added when it is taken. */
+  handle: BotHandle;
+  name: LocalizedText;
+  description: LocalizedText;
+  avatar: AvatarData;
+  instructions: string;
+  skills?: SkillId[];
+  /**  Every service the bot uses, its automations' included. */
+  connections?: ConnectionId[];
+  automations?: TemplateAutomation_Deserialize[];
+};
+
+/**  What a bot made from this release starts with. */
+export type BotTemplate_Serialize = {
+  /**  The handle a new bot asks for; a suffix is added when it is taken. */
+  handle: BotHandle;
+  name: LocalizedText;
+  description: LocalizedText;
+  avatar: AvatarData;
+  instructions: string;
+  skills?: SkillId[];
+  /**  Every service the bot uses, its automations' included. */
+  connections?: ConnectionId[];
+  automations?: TemplateAutomation_Serialize[];
+};
+
 /**  Whether a call was attended. */
 export type CallStatus = 'ATTENDED' | 'MISSED' | 'UNATTENDED';
 
@@ -222,6 +266,9 @@ export type Conflict = {
   id: PackageId;
   reasonKey: MessageKey;
 };
+
+/**  The slug of an app a person connects, such as `gmail`. */
+export type ConnectionId = string;
 
 /**
  *  One declared extension point entry, addressed as `<package id>/<id>`.
@@ -2157,6 +2204,9 @@ export type Contribution_Serialize =
       view?: never;
     });
 
+/**  A cron expression as routines store it. */
+export type CronExpression = string;
+
 /**
  *  An allowlisted CSS custom property name for a reversible `styleSlot` contribution.
  *  Restricted to `--rox-chat-*` and `--rox-ext-*` so packages cannot overwrite shell layout tokens.
@@ -2473,6 +2523,11 @@ export type ExtensionManifest_Deserialize = {
    *  and `writeTools` are refused before any byte leaves the host.
    */
   remoteMcp?: RemoteMcpPolicy_Deserialize[];
+  /**
+   *  Makes the release a bot template: installing it creates a bot of the
+   *  person's own instead of adding a package to a profile.
+   */
+  botTemplate?: BotTemplate_Deserialize;
   license: SpdxExpression;
   source: Source_Deserialize;
 };
@@ -2506,6 +2561,11 @@ export type ExtensionManifest_Serialize = {
    *  and `writeTools` are refused before any byte leaves the host.
    */
   remoteMcp?: RemoteMcpPolicy_Serialize[];
+  /**
+   *  Makes the release a bot template: installing it creates a bot of the
+   *  person's own instead of adding a package to a profile.
+   */
+  botTemplate?: BotTemplate_Serialize;
   license: SpdxExpression;
   source: Source_Serialize;
 };
@@ -2797,6 +2857,12 @@ export type LocaleTag = string;
 export type Locales = {
   namespace: Namespace;
   supported: LocaleTag[];
+};
+
+/**  A text in both languages a template is offered in. */
+export type LocalizedText = {
+  en: string;
+  ru: string;
 };
 
 /**  The manifest format. v0.2 accepts both `"0.1"` and `"0.2"`. */
@@ -3299,6 +3365,9 @@ export type Setting_Serialize =
 /**  Target list for a `sidebarGroup` contribution. */
 export type SidebarTarget = 'conversations' | 'agents' | 'tasks';
 
+/**  The id of a skill every person has: a built-in one or a package's. */
+export type SkillId = string;
+
 /**  A place in the host UI a `slot` contribution fills. */
 export type SlotId =
   /**  A badge beside an object's title in its header. */
@@ -3438,6 +3507,33 @@ export type TagNode_Serialize = {
   tagId?: string;
   /**  The narrower tags under this one. */
   children?: TagNode_Serialize[];
+};
+
+/**  One automation of a template: a prompt the bot runs on a trigger. */
+export type TemplateAutomation =
+  | TemplateAutomation_Serialize
+  | TemplateAutomation_Deserialize;
+
+/**  One automation of a template: a prompt the bot runs on a trigger. */
+export type TemplateAutomation_Deserialize = {
+  /**  Names the automation across releases of the template. */
+  id: LocalId;
+  name: LocalizedText;
+  prompt: string;
+  trigger: AutomationTrigger;
+  /**  The template's connections this automation cannot run without. */
+  connections?: ConnectionId[];
+};
+
+/**  One automation of a template: a prompt the bot runs on a trigger. */
+export type TemplateAutomation_Serialize = {
+  /**  Names the automation across releases of the template. */
+  id: LocalId;
+  name: LocalizedText;
+  prompt: string;
+  trigger: AutomationTrigger;
+  /**  The template's connections this automation cannot run without. */
+  connections?: ConnectionId[];
 };
 
 /**  One event of a timeline. */

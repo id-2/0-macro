@@ -49,6 +49,9 @@ pub struct SessionFacts {
     pub delivery: ReplyDelivery,
     /// Model id stamped on the session row.
     pub model: String,
+    /// The model Rox chose for the session's bot, a personal one. It runs on
+    /// this whatever the row says.
+    pub fixed_model: Option<&'static str>,
     /// The bot's display name and `@` handle, folded into every turn's
     /// system prompt so the model knows who it is. Looked up from the
     /// session's bot at attach; `None` only in tests that do not name one.
@@ -332,7 +335,8 @@ fn rebuilt_state(
     >,
 ) -> SessionState {
     // The session resumes on this model, so its settings carry over to it.
-    let model = current_model(&facts.model, CHAT_MODELS);
+    let stored = facts.fixed_model.unwrap_or(&facts.model);
+    let model = current_model(stored, CHAT_MODELS);
     let restored_effort = replay_reasoning_effort(&frames);
     let reasoning_effort =
         if agent_loop::ReasoningEffort::supported(model).contains(&restored_effort) {
@@ -348,7 +352,8 @@ fn rebuilt_state(
     };
     SessionState {
         acp_session_id: facts.acp_session_id.clone(),
-        model: facts.model.clone(),
+        model: stored.to_owned(),
+        fixed_model: facts.fixed_model,
         reasoning_effort,
         speed,
         identity: facts.identity.clone(),

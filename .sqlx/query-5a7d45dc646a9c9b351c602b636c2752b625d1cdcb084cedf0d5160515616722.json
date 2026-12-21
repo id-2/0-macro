@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT action_id, event_id, configuration_revision, event_context, condition_met,\n                   admitted_at AS retried_since, traceparent\n            FROM scheduled_action_event_run\n            WHERE action_id = $1 AND state = 'pending'\n            ORDER BY admission_order LIMIT 1 FOR UPDATE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "action_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "event_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "configuration_revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "event_context",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "condition_met",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "retried_since",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "traceparent",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "5a7d45dc646a9c9b351c602b636c2752b625d1cdcb084cedf0d5160515616722"
+}

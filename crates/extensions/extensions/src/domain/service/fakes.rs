@@ -10,8 +10,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Duration, TimeZone, Utc};
+use extension_manifest::BotTemplate;
 use uuid::Uuid;
 
+use crate::domain::bot_template::BotOrigin;
+use crate::domain::bot_template::fakes::FakeBots;
 use crate::domain::models::{
     Actor, ActorKind, Admission, AuditEntry, Change, ChangeKind, DataRow, ErrorCode, GrantSnapshot,
     Install, InstallId, InstallSnapshot, Operation, OperationId, OperationPhase, PackageId, PartId,
@@ -50,6 +53,7 @@ pub struct FakeState {
     pub consents: BTreeMap<(OperationId, String), bool>,
     pub audit: Vec<AuditEntry>,
     pub temporaries: Vec<TemporaryEnable>,
+    pub bot_origins: BTreeMap<Uuid, BotOrigin>,
 }
 
 impl FakeState {
@@ -477,6 +481,57 @@ impl LifecycleStore for FakeStore {
             .find(|row| row.id == id && row.closed_at.is_none() && row.expires_at <= now)
             .cloned())
     }
+
+    async fn insert_bot_origin(
+        &self,
+        tx: &mut FakeTx,
+        origin: &BotOrigin,
+    ) -> Result<(), PortError> {
+        tx.state.bot_origins.insert(origin.bot_id, origin.clone());
+        Ok(())
+    }
+
+    async fn bot_origins(
+        &self,
+        tx: &mut FakeTx,
+        user_id: &UserId,
+    ) -> Result<Vec<BotOrigin>, PortError> {
+        Ok(tx
+            .state
+            .bot_origins
+            .values()
+            .filter(|origin| origin.user_id == *user_id)
+            .cloned()
+            .collect())
+    }
+
+    async fn bot_origin(
+        &self,
+        tx: &mut FakeTx,
+        user_id: &UserId,
+        bot_id: Uuid,
+    ) -> Result<Option<BotOrigin>, PortError> {
+        Ok(tx
+            .state
+            .bot_origins
+            .get(&bot_id)
+            .filter(|origin| origin.user_id == *user_id)
+            .cloned())
+    }
+
+    async fn update_bot_origin(
+        &self,
+        tx: &mut FakeTx,
+        origin: &BotOrigin,
+    ) -> Result<(), PortError> {
+        tx.state.bot_origins.insert(origin.bot_id, origin.clone());
+        Ok(())
+    }
+
+    async fn delete_bot_origin(&self, tx: &mut FakeTx, bot_id: Uuid) -> Result<(), PortError> {
+        tx.state.bot_origins.remove(&bot_id);
+        Ok(())
+    }
 }
 
 /// Catalog contents.
@@ -487,6 +542,8 @@ pub struct CatalogState {
     pub current: BTreeMap<PackageId, Version>,
     /// Rail panels per release; a release not listed declares none.
     pub rail_panels: BTreeMap<PackageId, u32>,
+    /// Bot templates by release; every other release is a package.
+    pub bot_templates: BTreeMap<(PackageId, Version), BotTemplate>,
 }
 
 /// In-memory [`Catalog`].
@@ -531,6 +588,15 @@ impl FakeCatalog {
             .rail_panels
             .insert(package_id.clone(), count);
     }
+
+    /// Publish a bot template release and make it current.
+    pub fn publish_template(&self, release: ReleaseFacts, template: BotTemplate) {
+        self.state.lock().unwrap().bot_templates.insert(
+            (release.package_id.clone(), release.version.clone()),
+            template,
+        );
+        self.publish(release);
+    }
 }
 
 impl Catalog for FakeCatalog {
@@ -570,6 +636,20 @@ impl Catalog for FakeCatalog {
             .get(package_id)
             .copied()
             .unwrap_or(0))
+    }
+
+    async fn bot_template(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Result<Option<BotTemplate>, PortError> {
+        Ok(self
+            .state
+            .lock()
+            .unwrap()
+            .bot_templates
+            .get(&(package_id.clone(), version.clone()))
+            .cloned())
     }
 }
 
@@ -901,6 +981,7 @@ pub struct Harness {
     pub broker: FakeBroker,
     pub host: FakeHost,
     pub clock: FakeClock,
+    pub bots: FakeBots,
 }
 
 impl Harness {
@@ -910,6 +991,7 @@ impl Harness {
         let broker = FakeBroker::default();
         let host = FakeHost::default();
         let clock = FakeClock::default();
+        let bots = FakeBots::default();
         let service = ExtensionLifecycle::new(
             store.clone(),
             catalog.clone(),
@@ -917,7 +999,8 @@ impl Harness {
             FakeAudit,
             host.clone(),
             clock.clone(),
-        );
+        )
+        .with_bot_templates(Arc::new(bots.clone()));
         Self {
             service,
             store,
@@ -925,6 +1008,7 @@ impl Harness {
             broker,
             host,
             clock,
+            bots,
         }
     }
 
@@ -1017,5 +1101,6 @@ pub fn change(kind: ChangeKind, package_id: &str) -> Change {
         capabilities: None,
         settings: None,
         ttl: None,
+        bot: None,
     }
 }

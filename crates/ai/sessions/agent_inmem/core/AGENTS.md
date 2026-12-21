@@ -7,6 +7,7 @@ The domain: models, ports and services. No I/O. Family guide: [`agent_inmem`](..
 - `admission`: Funding provider-backed turns, independent of the ACP transport.
 - `agent`: The agent side of ACP, served over an in-process channel.
 - `auto_model`: Which model an Auto turn runs on.
+- `bot_context`: What a personal bot is told about itself and its owner before each turn.
 - `engine`: The seam between the ACP surface and the agentic loop that serves it.
 - `entity_routing`: Whether a code-mode turn routes SDK entities and their guidance.
 - `gemini_replay`: Private Gemini replay state scoped to a single authorized in-memory session.

@@ -9,7 +9,7 @@
 //!   is never loaded.
 //! - In local development (`allow_test_domain = true`), `trust/test-trust-root.json` and
 //!   [`TrustDomain::Test`] are accepted, and `include_control` may optionally add
-//!   `rox.control-package` without leaking it into the default 50-package catalog. An expired
+//!   `rox.control-package` without leaking it into the default catalog. An expired
 //!   [`TrustDomain::Test`] document still loads, with a warning.
 //! - Every release, from the index or the local control package, is `Incompatible` with
 //!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK.
@@ -28,7 +28,9 @@ use extension_catalog::model::{
 };
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
-use extension_manifest::{Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit};
+use extension_manifest::{
+    BotTemplate, Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit,
+};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -372,13 +374,35 @@ fn manifest_tool_entries(manifest: &serde_json::Value) -> Vec<ToolEntry> {
 }
 
 /// What [`load_manifest_facts`] reads from one manifest.
-type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl, Vec<ToolEntry>);
+type ManifestFacts = (
+    u32,
+    Vec<SlotClaim>,
+    AgentContextDecl,
+    Option<BotTemplate>,
+    Vec<ToolEntry>,
+);
 
-/// Rail panels, exclusive slot claims and agent context of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
-/// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
+/// The bot template a manifest JSON value carries. One that does not decode is no template, so nothing can be
+/// installed from it.
+fn manifest_bot_template(manifest: &serde_json::Value) -> Option<BotTemplate> {
+    manifest.get("botTemplate")?;
+    extension_manifest::decode_manifest(manifest)
+        .inspect_err(|problems| tracing::error!(?problems, "a bot template does not decode"))
+        .ok()?
+        .bot_template
+}
+
+/// Rail panels, exclusive slot claims, agent context and bot template of each manifest version on disk for
+/// `package_id`: `<id>/rox-extension.json` and `<id>/previous/<version>/rox-extension.json`, or
+/// `catalog/bots/<id>/rox-extension.json` for a bot template. A manifest for another package is skipped.
 fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, ManifestFacts> {
     let package_dir = dir.join(package_id);
-    let mut paths = vec![package_dir.join("rox-extension.json")];
+    let mut paths = vec![
+        package_dir.join("rox-extension.json"),
+        dir.join("catalog/bots")
+            .join(package_id)
+            .join("rox-extension.json"),
+    ];
     if let Ok(entries) = std::fs::read_dir(package_dir.join("previous")) {
         paths.extend(
             entries
@@ -404,6 +428,7 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
                     count_rail_panels(&manifest),
                     manifest_slot_claims(&manifest),
                     AgentContextDecl::of_manifest_value(&manifest),
+                    manifest_bot_template(&manifest),
                     manifest_tool_entries(&manifest),
                 ),
             );
@@ -533,6 +558,7 @@ fn catalog_from_verified(
         let mut rail_panels = BTreeMap::new();
         let mut slot_claims = BTreeMap::new();
         let mut agent_context = BTreeMap::new();
+        let mut bot_templates = BTreeMap::new();
         let mut tool_entries_by_version = BTreeMap::new();
 
         for (idx, entry) in package.releases.iter().enumerate() {
@@ -565,10 +591,15 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
-            if let Some((count, claims, agent, tools)) = manifest_rail_panels.get(&entry.version) {
+            if let Some((count, claims, agent, template, tools)) =
+                manifest_rail_panels.get(&entry.version)
+            {
                 rail_panels.insert(version.clone(), *count);
                 slot_claims.insert(version.clone(), claims.clone());
                 agent_context.insert(version.clone(), agent.clone());
+                if let Some(template) = template {
+                    bot_templates.insert(version.clone(), template.clone());
+                }
                 tool_entries_by_version.insert(version.clone(), tools.clone());
             }
             dependencies.insert(
@@ -610,6 +641,7 @@ fn catalog_from_verified(
                 rail_panels,
                 slot_claims,
                 agent_context,
+                bot_templates,
                 tool_entries: tool_entries_by_version,
             },
         );
@@ -746,6 +778,7 @@ fn load_control_package(
         rail_panels,
         slot_claims,
         agent_context,
+        bot_templates: BTreeMap::new(),
         tool_entries: tool_entries_by_version,
     };
 
@@ -857,8 +890,9 @@ mod test {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../extensions")
     }
 
+    /// While the committed catalog and the key that signed it are valid.
     fn valid_now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 17, 0, 0, 0).unwrap()
+        Utc.with_ymd_and_hms(2026, 12, 22, 0, 0, 0).unwrap()
     }
 
     fn test_options(include_control: bool) -> CatalogLoadOptions {
@@ -1041,7 +1075,7 @@ mod test {
     }
 
     #[test]
-    fn loads_all_50_signed_packages_with_both_versions_and_excludes_control_by_default() {
+    fn loads_every_signed_package_with_its_versions_and_excludes_control_by_default() {
         let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
             &repo_extensions_dir(),
             CatalogLoadOptions {
@@ -1051,14 +1085,17 @@ mod test {
             },
             valid_now(),
         )
-        .expect("signed 50-package catalog must verify cleanly");
+        .expect("signed catalog must verify cleanly");
 
         let current_count = catalog.releases().iter().filter(|rel| rel.current).count();
-        assert_eq!(current_count, 50, "expected exactly 50 published packages");
+        assert_eq!(
+            current_count, 74,
+            "expected exactly 50 extensions and 24 bots"
+        );
         assert_eq!(
             catalog.releases().len(),
-            200,
-            "expected 0.1.0 to 0.1.3 for all 50 packages"
+            224,
+            "expected 0.1.0 to 0.1.3 for all 50 extensions and 1.0.0 for all 24 bots"
         );
 
         let control = PackageId::parse("rox.control-package").unwrap();
@@ -1102,7 +1139,7 @@ mod test {
             },
             valid_now(),
         )
-        .expect("signed 50-package catalog must verify cleanly");
+        .expect("signed catalog must verify cleanly");
 
         let tasks = PackageId::parse("rox.team-tasks").unwrap();
         let tasks_current = catalog.current_of(&tasks).expect("rox.team-tasks present");
@@ -1152,7 +1189,7 @@ mod test {
             },
             valid_now(),
         )
-        .expect("signed 50-package catalog must verify cleanly");
+        .expect("signed catalog must verify cleanly");
 
         let cases = [
             (
@@ -1214,7 +1251,7 @@ mod test {
         .expect("catalog with control package must load in test domain");
 
         let current_count = catalog.releases().iter().filter(|rel| rel.current).count();
-        assert_eq!(current_count, 51);
+        assert_eq!(current_count, 75);
         let control = PackageId::parse("rox.control-package").unwrap();
         assert_eq!(
             catalog.current_of(&control).unwrap().version.as_str(),
@@ -1437,7 +1474,7 @@ mod test {
     }
 
     #[test]
-    fn production_mode_loads_all_50_repo_packages_and_excludes_control() {
+    fn production_mode_loads_every_repo_package_and_excludes_control() {
         for now in [valid_now(), Utc::now()] {
             let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
                 &repo_extensions_dir(),
@@ -1449,8 +1486,16 @@ mod test {
                 now,
             )
             .expect("committed production catalog must verify in non-local mode");
-            assert_eq!(catalog.package_count(), 50);
-            assert_eq!(catalog.releases().len(), 200);
+            assert_eq!(catalog.package_count(), 74);
+            assert_eq!(catalog.releases().len(), 224);
+            let installable_bots = catalog
+                .releases()
+                .iter()
+                .map(|release| &release.facts)
+                .filter(|facts| facts.admission == Admission::Allowed)
+                .filter_map(|facts| catalog.bot_template_of(&facts.package_id, &facts.version))
+                .count();
+            assert_eq!(installable_bots, 24);
             let control = PackageId::parse("rox.control-package").unwrap();
             assert!(
                 catalog.current_of(&control).is_none(),

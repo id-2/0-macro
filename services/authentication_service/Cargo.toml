@@ -157,9 +157,11 @@ passwords_outbound = {workspace = true, default-features = false}
 agent_attribution = {workspace = true}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
+scheduled_action_outbound = { workspace = true, default-features = false }
 crm_outbound = {workspace = true, features = ["lookup"], default-features = false}
 agent_api_keys_core = {workspace = true, default-features = false}
 agent_api_keys_outbound = {workspace = true, default-features = false}
+ai_admission = {workspace = true, features = ["postgres"], default-features = false}
 ai_billing_core = {workspace = true, default-features = false}
 ai_billing_inbound = {workspace = true, default-features = false}
 ai_billing_outbound = {workspace = true, default-features = false}

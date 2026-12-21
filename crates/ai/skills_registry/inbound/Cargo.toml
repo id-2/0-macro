@@ -17,6 +17,7 @@ agent_attribution = { workspace = true }
 ai_toolset = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 axum = { workspace = true }
+bot_id = { workspace = true }
 model_error_response = { workspace = true }
 rox_authorization_core = { workspace = true, default-features = false }
 rox_authorization_inbound = { workspace = true, default-features = false }
@@ -30,6 +31,8 @@ uuid = { workspace = true, features = ["serde", "v7"] }
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 
 [dev-dependencies]
+bot_id = { workspace = true, features = ["test-utils"] }
+skills_core = { workspace = true, default-features = false, features = ["test-utils"] }
 skills_registry_core = { workspace = true, features = ["test-utils"] }
 chrono = { workspace = true }
 http-body-util = { workspace = true }

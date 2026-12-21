@@ -43,6 +43,7 @@ changes the acting user. A signed `agent_scope` (`SessionScope`: `generation`,
 
 ## Checks
 
+- Personal bots: [rules](../../../../docs/architecture/personal-bots.md).
 - `cargo test -p agent_correlation_core -p agent_correlation_inbound -p agent_correlation_outbound --all-features`
 
 Design: [agent activity correlation](../../../../docs/architecture/agent-activity-correlation.md).

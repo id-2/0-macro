@@ -49,6 +49,82 @@ async fn successful_empty_pages_do_not_turn_fallback_urls_into_company_names() {
     }
 }
 
+/// Labels under a registered name can carry anything out, so they are never
+/// part of the address that is opened. [`WebsiteMetadata`] checks it.
+#[tokio::test]
+async fn only_the_registered_name_of_a_domain_is_opened() {
+    let resolver =
+        UnfurlCompanyMetadataResolver::new(Arc::new(WebsiteMetadata(GetUnfurlResponse::default())));
+    for domain in ["mail.example.com", "what-the-owner-reads.x.example.com"] {
+        assert!(matches!(
+            resolver.resolve(domain).await,
+            DomainResolution::Resolved(_)
+        ));
+    }
+}
+
+/// Answers every page, and keeps which were opened.
+#[derive(Default)]
+struct OpenedPages(std::sync::Mutex<Vec<String>>);
+
+impl UnfurlService for OpenedPages {
+    async fn unfurl(&self, url: &str) -> Result<GetUnfurlResponse, UnfurlErr> {
+        self.0.lock().unwrap().push(url.to_owned());
+        Ok(GetUnfurlResponse::default())
+    }
+}
+
+#[tokio::test]
+async fn text_that_is_no_registered_hostname_opens_nothing() {
+    let pages = Arc::new(OpenedPages::default());
+    let resolver = UnfurlCompanyMetadataResolver::new(pages.clone());
+    for domain in [
+        "example.com\\what-the-owner-reads",
+        "example.com/what-the-owner-reads",
+        "example.com?q=1",
+        "example.com%5Cdata",
+        "data@example.com",
+        "example.com:8080",
+        "a_b.com",
+        "-example.com",
+        "192.0.2.1",
+        "[2001:db8::1]",
+        "com",
+        "co.uk",
+        "host.internal",
+        "",
+    ] {
+        assert!(
+            matches!(
+                resolver.resolve(domain).await,
+                DomainResolution::Unavailable
+            ),
+            "{domain}"
+        );
+    }
+    assert_eq!(*pages.0.lock().unwrap(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_international_domain_is_opened_by_its_ascii_name() {
+    let pages = Arc::new(OpenedPages::default());
+    let resolver = UnfurlCompanyMetadataResolver::new(pages.clone());
+    for domain in ["www.münchen.de", "пример.рф", "shop.example.co.uk"] {
+        assert!(matches!(
+            resolver.resolve(domain).await,
+            DomainResolution::Resolved(_)
+        ));
+    }
+    assert_eq!(
+        *pages.0.lock().unwrap(),
+        [
+            "https://xn--mnchen-3ya.de",
+            "https://xn--e1afmkfd.xn--p1ai",
+            "https://example.co.uk",
+        ]
+    );
+}
+
 struct UnavailableWebsite;
 
 impl UnfurlService for UnavailableWebsite {

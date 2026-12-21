@@ -741,6 +741,10 @@ language has loaded, PostHog stores it on the person as `interface_language`
 Existing settings URLs remain valid; `connections` still opens Integrations,
 `agent-connections` aliases Integrations, and `harness` aliases Machines (tab id `Harness`, slug `runtimes`).
 
+`Usage` has a **Bots** row: what the viewer's [own bots](ai-chat.md#my-bots)
+spent on their own today, of their daily limit, and when it starts again. The
+size of the limit is not changed here.
+
 `Usage` appears directly above Billing, including for Free accounts. The
 usage-limit dialog's
 **Monthly limit** meter displays a percentage using the backend's current-period
@@ -1109,6 +1113,12 @@ An agent reply's `Connect <app>` chip still starts that app's connection flow.
 Cursor stays in Agents → Machines with its API key, default model and default effort controls; it is not
 featured or offered in the Connections catalog.
 Open Settings with the rail's gear button or `Ctrl+;`; leave it by picking any other rail item.
+
+A private agent that runs `In Macro` is one of the viewer's [own
+bots](ai-chat.md#my-bots): it has no model to pick, counts toward the six they
+can have, and its tag is unique among their bots and their team's, ignoring
+case. Its profile, not this form, holds its schedule, memory, permissions and
+spend.
 
 `Agents` → `New agent` (or edit an existing agent) opens a full-page form. The
 edit form offers `Delete agent` to the agent's creator, the team owner, and

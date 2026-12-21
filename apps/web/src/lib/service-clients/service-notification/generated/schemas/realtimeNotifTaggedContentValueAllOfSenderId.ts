@@ -6,5 +6,4 @@
  */
 import type { RoxUserIdStr } from './roxUserIdStr';
 
-export type RealtimeNotifTaggedContentValueAllOfSenderId =
-  null | RoxUserIdStr;
+export type RealtimeNotifTaggedContentValueAllOfSenderId = null | RoxUserIdStr;

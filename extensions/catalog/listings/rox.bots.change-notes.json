@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.change-notes",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Change Notes",
+        "summary": "Tells you what colleagues changed in shared documents and why it matters."
+      },
+      "ru": {
+        "name": "Что изменилось",
+        "summary": "Рассказывает, что коллеги поменяли в общих документах и почему это важно."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "documents"
+    ]
+  }
+}

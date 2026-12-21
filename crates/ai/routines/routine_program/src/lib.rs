@@ -37,3 +37,7 @@ pub use sub_routine::{
     SubRoutineTrigger,
 };
 pub use validate::{ProgramError, limits};
+
+/// Names the agent an internal service writes a routine for, by bot id: the
+/// routine tools send it, and the scheduler takes it from no one else.
+pub const ACTING_AGENT_HEADER: &str = "x-internal-acting-agent-id";

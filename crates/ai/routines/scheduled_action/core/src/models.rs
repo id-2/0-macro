@@ -16,6 +16,7 @@ use agent_session_core::model::SessionVisibility;
 use bots_core::models::AgentMcpServer;
 use routine_program::{AgentStep, StepRecord};
 
+use super::block_reasons::{BlockReason, BotRoutine, OwnerDecision};
 use super::event_runs::ConfigurationRevision;
 use super::event_trigger::ActionTrigger;
 use super::routine_limit::RoutineLimit;
@@ -374,6 +375,31 @@ pub enum ActionPolicyError {
     SponsorshipSessionRequired,
     #[error("{0}")]
     InvalidSponsorshipTerms(String),
+    /// A program asked for something about a personal bot's routines that is
+    /// its owner's to decide.
+    #[error("{0}. Tell them what you would change and let them do it.")]
+    NeedsOwner(OwnerDecision),
+    #[error(
+        "a personal bot's routine has one Ask AI step, run by that bot, and no code steps or \
+         sub-routines"
+    )]
+    BotRoutineOnlyAsksBot,
+    #[error("Rox chooses a personal bot's model: leave `model` out of the step that asks it")]
+    BotModelIsRoxs,
+    #[error("this routine belongs to another bot; create a new routine for a different agent")]
+    BelongsToOtherBot,
+    #[error("this routine doesn't belong to a personal bot")]
+    NotBotRoutine,
+    #[error("this routine is stopped ({}); lift that before running it", reason_list(.0))]
+    Blocked(Vec<BlockReason>),
+    /// Its owner hasn't seen what it does yet, so there is nothing to agree to.
+    #[error("try this routine out before switching it on")]
+    NotTriedOut,
+}
+
+fn reason_list(reasons: &[BlockReason]) -> String {
+    let reasons: Vec<&str> = reasons.iter().map(|reason| reason.as_str()).collect();
+    reasons.join(", ")
 }
 
 impl ActionPolicyError {
@@ -490,24 +516,42 @@ pub struct RunningRun {
     pub run_id: Uuid,
 }
 
-/// How a create request says it comes from a routine's run. All of it comes
-/// from the request's signed credential, never from its body.
+/// Who sends a write, and the run or agent it comes from. All of it comes
+/// from the request's credential, never from its body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunCaller {
     /// The routine a code step's credential is signed for.
     pub routine: Option<Uuid>,
     /// The code-mode invocation of an agent session, validated against it.
     pub correlation: Option<Uuid>,
+    /// The agent an internal service calls for, when it names one.
+    pub agent: Option<BotId>,
     /// Whether a person or a program sends the request.
     pub requester: Requester,
+}
+
+/// A request that comes from no known run or agent.
+impl From<Requester> for RunCaller {
+    fn from(requester: Requester) -> Self {
+        Self {
+            routine: None,
+            correlation: None,
+            agent: None,
+            requester,
+        }
+    }
 }
 
 /// Who sends a request, as far as a routine's identity goes: only a person
 /// may make a routine write as them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Requester {
-    /// The person in the app, with a credential signed for no program.
+    /// The person in the app, in their own signed-in session.
     Person,
+    /// Whoever holds another credential of theirs that names no program, such
+    /// as an API key. It counts as the person, except for what runs one of
+    /// their personal bots.
+    Credential,
     /// A program acting for them: an agent's or a routine's run
     /// (`rox_authorization_inbound::is_program_run`), or an internal caller.
     Program,
@@ -594,6 +638,13 @@ pub struct RunInfo {
     /// code steps, and on runs recorded before this was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_acts_as: Option<routine_program::CodeIdentity>,
+    /// It was a trial: what it would have sent was only drafted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
+    /// It was a trial of a routine that waits for an event, and none had
+    /// happened: its agent worked on a made-up one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sample_event: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSchema)]
@@ -645,6 +696,9 @@ pub struct ScheduledAction {
     /// it follows and the run that created it.
     #[serde(default)]
     pub sub_routine: Option<SubRoutine>,
+    /// Set on a routine that belongs to its owner's personal bot.
+    #[serde(default)]
+    pub bot: Option<BotRoutine>,
 }
 
 impl ScheduledAction {

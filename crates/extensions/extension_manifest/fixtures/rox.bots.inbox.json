@@ -1,0 +1,50 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.bots.inbox",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "1.0.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "categories": ["email"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extBotsInbox", "supported": ["en", "ru"] },
+  "execution": { "kind": "declarative" },
+  "contributions": [],
+  "permissions": [],
+  "botTemplate": {
+    "handle": "inbox",
+    "name": { "en": "Inbox helper", "ru": "Помощник по почте" },
+    "description": {
+      "en": "Sorts new mail and prepares replies.",
+      "ru": "Разбирает новую почту и готовит ответы."
+    },
+    "avatar": "data:image/png;base64,iVBORw0KGgo=",
+    "instructions": "Sort new mail by urgency. Draft replies and never send one yourself.",
+    "skills": ["0190b6a5-6a40-7c4e-8b1e-2f6d1f0a9c11"],
+    "connections": ["gmail"],
+    "automations": [
+      {
+        "id": "morning-digest",
+        "name": { "en": "Morning digest", "ru": "Утренняя сводка" },
+        "prompt": "Summarize the mail that arrived since yesterday.",
+        "trigger": { "kind": "schedule", "cron": "0 0 8 * * Mon-Fri" },
+        "connections": ["gmail"]
+      },
+      {
+        "id": "weekly-plan",
+        "name": { "en": "Weekly plan", "ru": "План на неделю" },
+        "prompt": "List the open threads that need an answer this week.",
+        "trigger": { "kind": "schedule", "cron": "0 0 9 * * Mon" }
+      }
+    ]
+  },
+  "license": "Apache-2.0",
+  "source": { "kind": "original" }
+}

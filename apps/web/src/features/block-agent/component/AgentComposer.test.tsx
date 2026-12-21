@@ -39,7 +39,11 @@ const speedOption = (values: string[]) => ({
 });
 
 const mocks = vi.hoisted(() => ({
-  session: (): { canEdit?: boolean; harness?: string } => ({ canEdit: false }),
+  session: (): { canEdit?: boolean; harness?: string; ownerId?: string } => ({
+    canEdit: false,
+  }),
+  personalBot: false,
+  ownerOnly: false,
   turn: () => 'idle' as TurnState,
   issue: vi.fn(),
   selectModel: vi.fn(),
@@ -95,6 +99,8 @@ vi.mock('@queries/agents/capabilities', () => ({
 vi.mock('../context/AgentSessionContext', () => ({
   useAgentSession: () => ({
     session: () => mocks.session(),
+    personalBot: () => mocks.personalBot,
+    ownerOnly: () => mocks.ownerOnly,
     displayName: (id: string) => id,
     userId: () => 'viewer',
     interactions: { pending: () => [], canAnswer: () => false },
@@ -162,9 +168,13 @@ beforeEach(() => {
   mocks.turn = () => 'idle';
   mocks.metadata = () => undefined;
   mocks.realSelector = false;
+  mocks.model = undefined;
   mocks.capabilityTarget = undefined;
   mocks.capabilities = () => ({ configOptions: [] });
   mocks.session = () => ({ canEdit: false });
+  mocks.personalBot = false;
+  mocks.ownerOnly = false;
+  mocks.input = undefined;
   mocks.queueEntries = () => [
     { actionId: 'queued-1', kind: 'prompt', prompt: 'Queued request' },
   ];
@@ -311,6 +321,34 @@ describe('view-only session controls', () => {
   );
 });
 
+describe('a session of somebody else’s personal bot', () => {
+  beforeEach(() => {
+    mocks.session = () => ({ canEdit: true, ownerId: 'Ada' });
+    mocks.personalBot = true;
+    mocks.ownerOnly = true;
+  });
+
+  it('says who may write instead of offering a message field', () => {
+    render(() => <AgentComposer />);
+
+    expect(mocks.input).toBeUndefined();
+    expect(screen.getByText(/^Only Ada can write to this bot/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(mocks.queued?.disabled).toBe(true);
+    mocks.queued?.onRemove('queued-1');
+    expect(mocks.removeQueued).not.toHaveBeenCalled();
+  });
+
+  it('lets the viewer stop the bot while it works, and nothing else', () => {
+    mocks.turn = () => 'running';
+    render(() => <AgentComposer />);
+
+    expect(mocks.queued?.onSteer).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(mocks.issue.mock.calls).toEqual([[{ type: 'stop' }]]);
+  });
+});
+
 describe('Enter on an empty composer', () => {
   it('steers the top rendered queued row once: the newest, not the next to send', () => {
     mocks.session = () => ({ canEdit: true });
@@ -441,6 +479,23 @@ it('skips the tier round trip when the session already runs the preferred tier',
   render(() => <AgentComposer />);
   mocks.input?.onSend('Standard is current', []);
   expect(mocks.selectModel).not.toHaveBeenCalled();
+});
+
+it('has no model control for a personal bot and sends without one', () => {
+  mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
+  mocks.metadata = () => ({
+    model: 'openai/gpt-6-astra',
+    configOptions: [speedOption(['standard', 'priority'])],
+  });
+  mocks.personalBot = true;
+  render(() => <AgentComposer />);
+  mocks.input?.onSend('Hello', []);
+
+  expect(mocks.model).toBeUndefined();
+  expect(mocks.input?.modelName).toBeUndefined();
+  // The preferred speed is another tier: applying it would choose for the bot.
+  expect(mocks.selectModel).not.toHaveBeenCalled();
+  expect(mocks.issue).toHaveBeenCalledWith({ type: 'prompt', prompt: 'Hello' });
 });
 
 it.each([

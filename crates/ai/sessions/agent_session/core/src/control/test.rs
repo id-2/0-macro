@@ -341,3 +341,34 @@ fn no_caller_can_withhold_a_prompts_content() {
         ));
     }
 }
+
+/// Whatever isn't its owner in person prompts a personal bot as a program and
+/// answers nothing for them.
+#[test]
+fn only_the_owner_in_person_speaks_to_a_personal_bot_as_themselves() {
+    for principal in [
+        || ControlPrincipal::User,
+        || ControlPrincipal::Program,
+        || ControlPrincipal::Runtime(Some(user())),
+    ] {
+        let authorized = |action| {
+            ControlEvent::authorized(
+                action,
+                None,
+                None,
+                None,
+                principal().at_personal_bot(),
+                access(AccessLevel::Owner),
+            )
+        };
+        let prompt = authorized(AgentAction::prompt("send it".to_owned())).unwrap();
+        assert_eq!(prompt.prompter, PrompterKind::Program);
+        assert_eq!(prompt.actor, Some(user()));
+        for answer in answers() {
+            assert!(matches!(
+                authorized(answer),
+                Err(AgentSessionError::Forbidden)
+            ));
+        }
+    }
+}

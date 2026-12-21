@@ -76,6 +76,10 @@ fn explicit_memory_is_held_only_to_the_sensitive_information_rules() {
         ]
     );
     assert_eq!(
+        Rule::for_kind(MemoryKind::Bot),
+        Rule::for_kind(MemoryKind::Explicit)
+    );
+    assert_eq!(
         Rule::for_kind(MemoryKind::Activity),
         Rule::iter().collect::<Vec<_>>()
     );

@@ -19,4 +19,5 @@ workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 
 [dev-dependencies]
 rox_db_migrator = { workspace = true }
+skills_core = { workspace = true, default-features = false, features = ["test-utils"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

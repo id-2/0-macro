@@ -10,6 +10,7 @@ workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 agent_api_keys_core = { workspace = true, default-features = false }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
+bots_core = { workspace = true }
 rox_user_id = { workspace = true }
 rox_uuid = { workspace = true }
 sqlx = { workspace = true }

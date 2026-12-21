@@ -3288,6 +3288,252 @@
         }
       }
     },
+    "/login/passwordless/passkey": {
+      "post": {
+        "tags": ["login::passkey"],
+        "summary": "Verifies registration, stores the Passkey and completes any pending\nactivation in one transaction before issuing the held session cookies.",
+        "operationId": "passkey_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login/passwordless/passkey/assert": {
+      "post": {
+        "tags": ["login::passkey"],
+        "summary": "Cryptographically verifies a WebAuthn assertion (W3C §7.2) against the stored\nCOSE public key in PostgreSQL, updates `sign_count`, and upgrades any held\nregistration session into real session cookies.",
+        "operationId": "passkey_assert",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssertPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login/passwordless/passkey/challenge": {
+      "post": {
+        "tags": ["login::passkey"],
+        "summary": "Starts a passkey ceremony by persisting a one-time challenge bound to\n`(attempt_id, email, ceremony)` in PostgreSQL.",
+        "operationId": "passkey_challenge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login/passwordless/passkey/lookup": {
+      "post": {
+        "tags": ["login::passkey"],
+        "summary": "Reports whether this email already has an active passkey in PostgreSQL.",
+        "operationId": "passkey_lookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/login/sso": {
       "get": {
         "tags": ["login::sso"],
@@ -3642,6 +3888,16 @@
               }
             }
           },
+          "403": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "500": {
             "description": "",
             "content": {
@@ -3926,6 +4182,165 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/complete": {
+      "post": {
+        "tags": ["registration::complete"],
+        "summary": "Atomically verifies WebAuthn, activates the account, claims the handle, initializes\nprivate profile + 1 TB personal quota + PII-free `account.activated.v1` outbox event +\nidempotent provisioning operations in ONE PostgreSQL transaction, and only after commit\nreleases the held session cookies.",
+        "operationId": "complete_registration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteRegistrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteRegistrationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registration/handles": {
+      "post": {
+        "tags": ["registration::handles"],
+        "summary": "Reserves a canonical lowercase Rox handle for 15 minutes during registration.",
+        "description": "Conflicts return `409 Conflict` with `{ code: \"handle_taken\", message }`\nwithout disclosing external emails or invalidating the caller's attempt.",
+        "operationId": "reserve_registration_handle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveHandleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReserveHandleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
                 }
               }
             }
@@ -4472,6 +4887,118 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/bot-limits": {
+      "get": {
+        "tags": ["crate::api::team_bot_limits"],
+        "summary": "The daily limits for bots of the team the caller administers.",
+        "operationId": "get_team_bot_limits",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimits"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimitRefused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimitRefused"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["crate::api::team_bot_limits"],
+        "summary": "Set or remove the daily limit for bots of a member, or of the whole team.",
+        "operationId": "set_team_bot_limit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTeamBotLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimits"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimitRefused"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimitRefused"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimitRefused"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBotLimitRefused"
                 }
               }
             }
@@ -7760,7 +8287,7 @@
     "/user/handle": {
       "put": {
         "tags": ["user::claim_handle"],
-        "summary": "Claims a handle once for this account. Existing usernames are unchanged\nuntil this endpoint is called; a taken handle is never replaced with a suffix.",
+        "summary": "Claims a handle once for this account in the unified handle registry and\nconverges pending SSO/OAuth accounts onto the unified transactional\nactivation gate (`complete_registration_in_tx` + resource provisioning).",
         "operationId": "claim_handle",
         "requestBody": {
           "content": {
@@ -7788,7 +8315,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HandleErrorResponse"
                 }
               }
             }
@@ -7798,7 +8325,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HandleErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
                 }
               }
             }
@@ -7808,7 +8345,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HandleErrorResponse"
                 }
               }
             }
@@ -7818,7 +8355,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HandleErrorResponse"
                 }
               }
             }
@@ -8083,7 +8620,8 @@
       },
       "delete": {
         "tags": ["user::delete_user"],
-        "summary": "Deletes the user who calls this endpoint",
+        "summary": "Closes the caller's account: records the closure in PostgreSQL (status\n`closed` + access generation bump), revokes personal inference keys in\nOmniRoute Core, and stops scheduled actions and sessions through the\nexisting deletion gateway. Cookies are cleared and the FusionAuth session\nis logged out.",
+        "description": "Neither the FusionAuth user nor the profile/account rows are deleted here:\ndeletion is deferred to erasure at/after the 30-day restore deadline.\nSuccess is returned only after closure and key revocation are recorded.",
         "operationId": "delete_user",
         "responses": {
           "200": {
@@ -8122,7 +8660,7 @@
     "/user/name": {
       "get": {
         "tags": ["user::get_name"],
-        "summary": "Retrieves the name of a particular user.",
+        "summary": "Retrieves the caller's own name, with their job title.",
         "operationId": "get_user_name",
         "responses": {
           "200": {
@@ -8456,7 +8994,7 @@
       },
       "post": {
         "tags": ["user::put_profile_picture_file"],
-        "summary": "Reserves storage for a new profile picture. Static file storage has no\nMacroDB, so it cannot check API keys; this route lets key holders upload.",
+        "summary": "Reserves storage for a new profile picture. Static file storage has no\nRoxDB, so it cannot check API keys; this route lets key holders upload.",
         "operationId": "create_profile_picture_upload",
         "requestBody": {
           "content": {
@@ -8584,7 +9122,7 @@
     "/user/quota": {
       "get": {
         "tags": ["user::get_user_quota"],
-        "summary": "Retrieves the users quota.\nReturns NO_CONTENT if the user is a premium user with no quota.",
+        "summary": "Retrieves the user's storage byte quota contract (`storage_accounts`, 1 TB default)\nand entity usage counts without capping active users at a legacy 10-document limit.",
         "operationId": "get_user_quota",
         "responses": {
           "200": {
@@ -8596,9 +9134,6 @@
                 }
               }
             }
-          },
-          "204": {
-            "description": ""
           },
           "401": {
             "description": "",
@@ -9089,6 +9624,37 @@
           }
         }
       },
+      "AssertPasskeyRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "credential_id",
+          "client_data_json",
+          "authenticator_data",
+          "signature"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "authenticator_data": {
+            "type": "string"
+          },
+          "client_data_json": {
+            "type": "string"
+          },
+          "credential_id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          }
+        }
+      },
       "AutoReloadDefaults": {
         "type": "object",
         "description": "The automatic reload thresholds a payer starts from.",
@@ -9130,7 +9696,12 @@
       "AutoReloadSnapshot": {
         "type": "object",
         "description": "The payer's automatic reload settings, as shown in Billing settings.",
-        "required": ["minimum_balance_cents", "target_balance_cents", "suspended", "active"],
+        "required": [
+          "minimum_balance_cents",
+          "target_balance_cents",
+          "suspended",
+          "active"
+        ],
         "properties": {
           "active": {
             "type": "boolean",
@@ -9181,6 +9752,22 @@
           "country": {
             "$ref": "#/components/schemas/ProxyCountry",
             "description": "Where the exit IP should be."
+          }
+        }
+      },
+      "ChallengeRequest": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "attempt_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "ceremony": {
+            "type": ["string", "null"]
+          },
+          "email": {
+            "type": "string"
           }
         }
       },
@@ -9248,7 +9835,12 @@
         "properties": {
           "handle": {
             "type": "string",
-            "description": "A lowercase handle satisfying the shared Rox mailbox grammar."
+            "description": "A handle satisfying the shared Rox mailbox grammar (normalized to lowercase)."
+          },
+          "reservation_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional reservation identifier returned by `POST /auth/registration/handles`."
           }
         }
       },
@@ -9263,7 +9855,7 @@
           },
           "handle": {
             "type": "string",
-            "description": "The canonical handle."
+            "description": "The canonical lowercase handle."
           }
         }
       },
@@ -9395,6 +9987,88 @@
         "type": "string",
         "description": "Device authorization state visible to its initiating user.",
         "enum": ["pending", "connected", "expired", "failed"]
+      },
+      "CompleteRegistrationRequest": {
+        "type": "object",
+        "description": "Request payload for `POST /auth/registration/complete`.\n\nRejects unknown fields so clients can never inject `roles`, `plan_tier`, or\narbitrary `owner_id`: identity and plan tier are resolved exclusively from the\nserver-side `__Host-rox-reg-session` and database.",
+        "required": [
+          "attempt_id",
+          "handle",
+          "credential_id",
+          "client_data_json"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Registration attempt UUID bound to `__Host-rox-reg-session` and the WebAuthn challenge."
+          },
+          "attestation_object": {
+            "type": ["string", "null"],
+            "description": "Base64url-encoded WebAuthn `attestationObject` (required for `register` ceremony)."
+          },
+          "authenticator_data": {
+            "type": ["string", "null"],
+            "description": "Base64url-encoded WebAuthn `authenticatorData` (required for `assert`/`recovery` ceremony)."
+          },
+          "client_data_json": {
+            "type": "string",
+            "description": "Base64url-encoded WebAuthn `clientDataJSON`."
+          },
+          "credential_id": {
+            "type": "string",
+            "description": "Base64url-encoded WebAuthn credential identifier."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Desired canonical Rox handle to claim atomically upon activation."
+          },
+          "label": {
+            "type": ["string", "null"],
+            "description": "Optional passkey label recorded on registration."
+          },
+          "reservation_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional reservation identifier returned by `POST /auth/registration/handles`."
+          },
+          "signature": {
+            "type": ["string", "null"],
+            "description": "Base64url-encoded WebAuthn assertion signature (required for `assert`/`recovery` ceremony)."
+          },
+          "transports": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional WebAuthn authenticator transports recorded on registration."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CompleteRegistrationResponse": {
+        "type": "object",
+        "description": "Successful response for `POST /auth/registration/complete`.",
+        "required": ["account_id", "handle", "address", "next_route"],
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Immutable Rox account UUID."
+          },
+          "address": {
+            "type": "string",
+            "description": "First-party mailbox address (`<handle>@rox.one`)."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Canonical lowercase handle claimed by the account."
+          },
+          "next_route": {
+            "type": "string",
+            "description": "Target client route (`\"/app\"`)."
+          }
+        }
       },
       "ComputerOffer": {
         "type": "object",
@@ -9774,11 +10448,24 @@
         "properties": {
           "allow_domain_join": {
             "type": "boolean",
-            "description": "Whether colleagues who sign up with the owner's work email domain join\nthe team automatically. Ignored for generic email providers."
+            "description": "Whether colleagues who sign up with the owner's work email domain join\nthe team automatically. Ignored for generic email providers (including `rox.one`)."
+          },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Optional public `@handle` for the team (validated via `MailboxHandle::parse_normalized`,\nseparate from the internal `slug`)."
           },
           "name": {
             "type": "string",
             "description": "The name of the team"
+          },
+          "storage_contribution_cap_bytes": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Optional explicit storage contribution cap in bytes toward the team's shared drive.\nDefaults to `0` until explicit consent."
+          },
+          "visibility": {
+            "type": ["string", "null"],
+            "description": "Optional initial profile visibility (`\"private\"` or `\"public\"`). Defaults to `\"private\"`."
           }
         }
       },
@@ -9787,6 +10474,19 @@
         "description": "A newly created team invite link.",
         "required": ["token"],
         "properties": {
+          "generation": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Newly minted v2 link generation number, when present."
+          },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Active team `@handle` bound to the invite link, when present."
+          },
+          "invite_url": {
+            "type": ["string", "null"],
+            "description": "Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),\nwhen the team has an active `@handle`."
+          },
           "token": {
             "$ref": "#/components/schemas/TeamInviteLinkToken",
             "description": "The new link's token. Any previous link stops working."
@@ -9989,7 +10689,11 @@
       "DisableMemberReport": {
         "type": "object",
         "description": "Honest result of disabling a member: remote mailbox and laptop-file work remain gaps.",
-        "required": ["mail_suspend_gap", "harness_revoke_gap", "server_records_revoked"],
+        "required": [
+          "mail_suspend_gap",
+          "harness_revoke_gap",
+          "server_records_revoked"
+        ],
         "properties": {
           "harness_revoke_gap": {
             "type": "boolean",
@@ -10063,7 +10767,14 @@
       "EnrichedGithubPullRequest": {
         "type": "object",
         "description": "A pull request reference enriched with live GitHub details when available.",
-        "required": ["githubKey", "owner", "repo", "number", "url", "displayName"],
+        "required": [
+          "githubKey",
+          "owner",
+          "repo",
+          "number",
+          "url",
+          "displayName"
+        ],
         "properties": {
           "additions": {
             "type": ["integer", "null"],
@@ -10518,7 +11229,11 @@
       },
       "GithubLinkStatusResponse": {
         "type": "object",
-        "required": ["reauthentication_required", "github_username", "github_user_id"],
+        "required": [
+          "reauthentication_required",
+          "github_username",
+          "github_user_id"
+        ],
         "properties": {
           "github_user_id": {
             "type": "string",
@@ -10884,7 +11599,14 @@
       "GithubPullRequestRef": {
         "type": "object",
         "description": "A pull request reference that can be enriched with live GitHub data.",
-        "required": ["githubKey", "owner", "repo", "number", "url", "displayName"],
+        "required": [
+          "githubKey",
+          "owner",
+          "repo",
+          "number",
+          "url",
+          "displayName"
+        ],
         "properties": {
           "displayName": {
             "type": "string",
@@ -11100,7 +11822,13 @@
       "GtmInviteOffer": {
         "type": "object",
         "description": "The promotion a signed-in user's account holds.",
-        "required": ["linkId", "firstName", "promoCode", "freeMonths", "redeemedAt"],
+        "required": [
+          "linkId",
+          "firstName",
+          "promoCode",
+          "freeMonths",
+          "redeemedAt"
+        ],
         "properties": {
           "firstName": {
             "type": "string",
@@ -11142,6 +11870,21 @@
                 "description": "The offer, when the account redeemed a link and has not subscribed yet."
               }
             ]
+          }
+        }
+      },
+      "HandleErrorResponse": {
+        "type": "object",
+        "description": "Machine-readable error response for handle reservation and claim endpoints.\n\nNever exposes owner identities or external email addresses.",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine code (`handle_taken`, `handle_invalid_or_reserved`, etc.)."
+          },
+          "message": {
+            "type": "string",
+            "description": "Safe human-readable error message."
           }
         }
       },
@@ -11272,6 +12015,15 @@
         "type": "string",
         "description": "Defines who can access an item through its share link.",
         "enum": ["PUBLIC", "TEAM"]
+      },
+      "LookupRequest": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
       },
       "MergeGithubPullRequestRequest": {
         "type": "object",
@@ -11418,7 +12170,12 @@
       "PatchTeamCrmSettingsResponse": {
         "type": "object",
         "description": "Compatibility response for `PATCH /team/crm`. Record access follows member\npermissions; this endpoint does not enroll mailboxes or backfill emails.",
-        "required": ["enabled", "changed", "backfill_enqueued", "backfill_failed"],
+        "required": [
+          "enabled",
+          "changed",
+          "backfill_enqueued",
+          "backfill_failed"
+        ],
         "properties": {
           "backfill_enqueued": {
             "type": "integer",
@@ -11818,7 +12575,12 @@
       "PurchaseRefusalCode": {
         "type": "string",
         "description": "Why a computer's purchase or release was refused, as a stable code the\nbuy, add-agent and remove-agent paths handle their own way. One\nvocabulary for `/team/computers` and `/team_agents`.",
-        "enum": ["team_on_trial", "no_room", "invite_in_progress", "computer_busy"]
+        "enum": [
+          "team_on_trial",
+          "no_room",
+          "invite_in_progress",
+          "computer_busy"
+        ]
       },
       "PurchaseState": {
         "type": "string",
@@ -11937,6 +12699,42 @@
           }
         }
       },
+      "RegisterPasskeyRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "credential_id",
+          "client_data_json",
+          "attestation_object"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "attestation_object": {
+            "type": "string"
+          },
+          "client_data_json": {
+            "type": "string"
+          },
+          "credential_id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "label": {
+            "type": ["string", "null"]
+          },
+          "transports": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ReleaseBody": {
         "type": "object",
         "description": "Body of a release.",
@@ -11955,6 +12753,57 @@
           "email": {
             "type": "string",
             "description": "The email address to resend the verification email to"
+          }
+        }
+      },
+      "ReserveHandleRequest": {
+        "type": "object",
+        "description": "Request payload for `POST /auth/registration/handles`.",
+        "required": ["handle"],
+        "properties": {
+          "attempt_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional registration attempt identifier. Reusing the same `attempt_id`\nrefreshes that attempt's hold without self-conflicting."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Desired handle; trimmed and normalized to ASCII lowercase before validation."
+          }
+        }
+      },
+      "ReserveHandleResponse": {
+        "type": "object",
+        "description": "Successful reservation response for `POST /auth/registration/handles`.",
+        "required": [
+          "handle",
+          "address",
+          "profile_url",
+          "reservation_id",
+          "expires_at"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "First-party mailbox address (`<handle>@rox.one`)."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the 15-minute reservation expires."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Canonical lowercase handle."
+          },
+          "profile_url": {
+            "type": "string",
+            "description": "Public profile URL (`https://rox.one/<handle>`)."
+          },
+          "reservation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Reservation id tied to the registration attempt."
           }
         }
       },
@@ -12218,6 +13067,23 @@
           }
         }
       },
+      "SetTeamBotLimit": {
+        "type": "object",
+        "description": "A new size.",
+        "required": ["limitMicros"],
+        "properties": {
+          "limitMicros": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "The size in micro-dollars, `null` to remove it."
+          },
+          "userId": {
+            "type": "string",
+            "description": "Whom it is for; the whole team when absent."
+          }
+        },
+        "additionalProperties": false
+      },
       "SetupProgress": {
         "type": "object",
         "description": "Setup progress, for invite and purchase flows to show.",
@@ -12304,7 +13170,13 @@
       "SubscriptionBilling": {
         "type": "object",
         "description": "Actual current recurring items and the provider's next invoice preview.",
-        "required": ["currency", "interval", "humanSeats", "lineItems", "subscriptionTotal"],
+        "required": [
+          "currency",
+          "interval",
+          "humanSeats",
+          "lineItems",
+          "subscriptionTotal"
+        ],
         "properties": {
           "currency": {
             "type": "string",
@@ -12575,10 +13447,18 @@
             "type": "boolean",
             "description": "Whether this team is on an enterprise license. Enterprise teams are\nbilled out-of-band; membership changes skip all Stripe subscription\nbookkeeping (no seat counts, no subscription backfill, no paying check)."
           },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Public `@handle` bound to this team in the unified `handles` registry,\nseparate from the internal `slug`."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
             "description": "The team identifier."
+          },
+          "invite_url": {
+            "type": ["string", "null"],
+            "description": "Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),\nreturned on creation when a handle is bound."
           },
           "language": {
             "oneOf": [
@@ -12606,6 +13486,15 @@
           "slug": {
             "type": "string",
             "description": "The team slug."
+          },
+          "storage_contribution_cap_bytes": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Explicit creator storage contribution cap in bytes, when recorded."
+          },
+          "visibility": {
+            "type": ["string", "null"],
+            "description": "Public profile visibility (`\"private\"` or `\"public\"`)."
           }
         }
       },
@@ -13128,6 +14017,61 @@
           }
         }
       },
+      "TeamBotLimitErrorCode": {
+        "type": "string",
+        "description": "Why a team's limits can't be shown or changed.",
+        "enum": [
+          "not_team_admin",
+          "person_only",
+          "not_in_team",
+          "limit_out_of_range",
+          "unavailable"
+        ]
+      },
+      "TeamBotLimitRefused": {
+        "type": "object",
+        "description": "The body of a refusal.",
+        "required": ["code", "message"],
+        "properties": {
+          "allowedMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The most that can be set, when the size was out of range."
+          },
+          "code": {
+            "$ref": "#/components/schemas/TeamBotLimitErrorCode",
+            "description": "The reason, for the app."
+          },
+          "message": {
+            "type": "string",
+            "description": "The reason, in words."
+          }
+        }
+      },
+      "TeamBotLimits": {
+        "type": "object",
+        "description": "The daily limits for bots of a team's people.",
+        "required": ["allowedMicros", "members"],
+        "properties": {
+          "allowedMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The most that can be set for the team."
+          },
+          "limitMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The size for everyone without one of their own, in micro-dollars;\nabsent when the admins set none and what Rox allows holds."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberBotLimit"
+            },
+            "description": "The team's people."
+          }
+        }
+      },
       "TeamInviteDetails": {
         "type": "object",
         "description": "Detailed information about a team invite",
@@ -13184,6 +14128,19 @@
         "type": "object",
         "description": "The caller's team invite link.",
         "properties": {
+          "generation": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Active v2 link generation number, when present."
+          },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Active team `@handle` bound to the invite link, when present."
+          },
+          "invite_url": {
+            "type": ["string", "null"],
+            "description": "Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),\ndecrypted from `token_ciphertext` so admins can re-copy without rotation."
+          },
           "token": {
             "oneOf": [
               {
@@ -13263,6 +14220,27 @@
           "user_id": {
             "type": "string",
             "description": "The user id of the team member"
+          }
+        }
+      },
+      "TeamMemberBotLimit": {
+        "type": "object",
+        "description": "One person's daily limit for bots, as their team's admins set it.",
+        "required": ["userId", "allowedMicros"],
+        "properties": {
+          "allowedMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The most that can be set for them."
+          },
+          "limitMicros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The size set for them alone, in micro-dollars; absent when they have\nthe team's."
+          },
+          "userId": {
+            "type": "string",
+            "description": "The person."
           }
         }
       },
@@ -13582,7 +14560,7 @@
           },
           "payer": {
             "type": "string",
-            "description": "The payer for this user's AI."
+            "description": "The account new manually initiated operations bill to\n([`Entitlement::operation_payer`], R24): the user themself even on a\nteam seat. Shared settlement of already-accepted obligations still\nruns through the entitlement's team payer (R26), not this field."
           },
           "period_end": {
             "type": "string",
@@ -13676,6 +14654,10 @@
           "status": {
             "$ref": "#/components/schemas/AccountStatus",
             "description": "Whether the account can still act. A removed agent teammate's account\nis deactivated: it stays, with what it shared, but answers nothing."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "The job title the person gave. Only their own name read carries it."
           }
         }
       },
@@ -13723,7 +14705,7 @@
       },
       "UserQuota": {
         "type": "object",
-        "description": "The UserQuota represents the user's current quota",
+        "description": "The UserQuota represents the user's current quota and storage byte contract.",
         "required": [
           "documents",
           "ai_chat_messages",
@@ -13735,6 +14717,11 @@
             "type": "integer",
             "format": "int64",
             "description": "The user's total number of AI chat messages the user has sent."
+          },
+          "available_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Remaining available storage bytes (`max(0, quota_bytes - used_bytes - reserved_bytes)`)."
           },
           "documents": {
             "type": "integer",
@@ -13752,6 +14739,21 @@
             "format": "int32",
             "description": "The maximum number of documents they can create.",
             "minimum": 0
+          },
+          "quota_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total storage quota in bytes from `storage_accounts` (defaults to 1 TB)."
+          },
+          "reserved_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In-flight reserved upload bytes from `storage_accounts`."
+          },
+          "used_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Committed storage usage in bytes from `storage_accounts`."
           }
         }
       },

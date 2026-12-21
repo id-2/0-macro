@@ -6,13 +6,17 @@ use entity_access_core::models::{AccessError, EntityAccessReceipt, EntityType, V
 
 use crate::model::LegacySkillDocument;
 
+pub use skill_sets::FakeSkillSets;
+
+mod skill_sets;
+
 use super::*;
 
 /// A registry holding `skills`, with Drive documents waiting to be imported.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct FakeCatalog {
-    skills: Mutex<Vec<(SkillSummary, String)>>,
-    legacy: Mutex<Vec<LegacySkillDocument>>,
+    skills: Arc<Mutex<Vec<(SkillSummary, String)>>>,
+    legacy: Arc<Mutex<Vec<LegacySkillDocument>>>,
     failing: bool,
 }
 
@@ -20,7 +24,7 @@ impl FakeCatalog {
     /// A registry listing `skills`, each with the body `# <name>`.
     pub fn returning(skills: Vec<SkillSummary>) -> Self {
         Self {
-            skills: Mutex::new(
+            skills: Arc::new(Mutex::new(
                 skills
                     .into_iter()
                     .map(|skill| {
@@ -28,7 +32,7 @@ impl FakeCatalog {
                         (skill, body)
                     })
                     .collect(),
-            ),
+            )),
             ..Self::default()
         }
     }
@@ -136,10 +140,11 @@ pub fn skill(id: u128, name: &str, updated_at_secs: Option<i64>) -> SkillSummary
 }
 
 /// Reads Drive skill documents for import.
+#[derive(Clone)]
 pub struct FakeReader {
     allowed: bool,
-    content: Mutex<Option<Result<String, SkillError>>>,
-    calls: Mutex<Vec<&'static str>>,
+    content: Arc<Mutex<Option<Result<String, SkillError>>>>,
+    calls: Arc<Mutex<Vec<&'static str>>>,
 }
 
 impl FakeReader {
@@ -147,8 +152,8 @@ impl FakeReader {
     pub fn unused() -> Self {
         Self {
             allowed: false,
-            content: Mutex::new(None),
-            calls: Mutex::new(vec![]),
+            content: Arc::default(),
+            calls: Arc::default(),
         }
     }
 
@@ -156,8 +161,10 @@ impl FakeReader {
     pub fn skill() -> Self {
         Self {
             allowed: true,
-            content: Mutex::new(Some(Ok("# Review\n\nFollow every step.\n".into()))),
-            calls: Mutex::new(vec![]),
+            content: Arc::new(Mutex::new(Some(Ok(
+                "# Review\n\nFollow every step.\n".into()
+            )))),
+            calls: Arc::default(),
         }
     }
 }
@@ -202,18 +209,25 @@ fn legacy(id: u128, name: &str) -> LegacySkillDocument {
     }
 }
 
+/// A service no bot's skill set limits.
+fn service(catalog: FakeCatalog, reader: FakeReader) -> SkillServiceImpl<FakeCatalog, FakeReader> {
+    SkillServiceImpl::new(catalog, reader, FakeSkillSets::empty())
+}
+
 #[tokio::test]
 async fn empty_query_is_rejected_without_listing() {
-    let service = SkillServiceImpl::new(FakeCatalog::failing(), FakeReader::unused());
+    let service = service(FakeCatalog::failing(), FakeReader::unused());
     assert!(matches!(
-        service.search_skills(&user(), "  ", SkillMatchType::Partial).await,
+        service
+            .search_skills(&user(), "  ", SkillMatchType::Partial)
+            .await,
         Err(SkillError::InvalidRequest(_))
     ));
 }
 
 #[tokio::test]
 async fn search_matches_adjacent_name_tokens_newest_first() {
-    let service = SkillServiceImpl::new(
+    let service = service(
         FakeCatalog::returning(vec![
             skill(1, "Review code", Some(10)),
             skill(2, "Code review checklist", Some(30)),
@@ -223,7 +237,10 @@ async fn search_matches_adjacent_name_tokens_newest_first() {
         FakeReader::unused(),
     );
     let ids = |found: Vec<SkillSummary>| -> Vec<u128> {
-        found.iter().map(|skill| skill.document_id.as_u128()).collect()
+        found
+            .iter()
+            .map(|skill| skill.document_id.as_u128())
+            .collect()
     };
     let partial = service
         .search_skills(&user(), "code rev", SkillMatchType::Partial)
@@ -239,7 +256,7 @@ async fn search_matches_adjacent_name_tokens_newest_first() {
 
 #[tokio::test]
 async fn registry_errors_are_propagated() {
-    let service = SkillServiceImpl::new(FakeCatalog::failing(), FakeReader::unused());
+    let service = service(FakeCatalog::failing(), FakeReader::unused());
     assert!(matches!(
         service.list_skills(&user()).await,
         Err(SkillError::ListFailed(_))
@@ -252,15 +269,21 @@ async fn registry_errors_are_propagated() {
 
 #[tokio::test]
 async fn listing_imports_drive_skills_under_their_document_ids() {
-    let service = SkillServiceImpl::new(
+    let service = service(
         FakeCatalog::returning(vec![skill(1, "Catch me up", Some(10))])
             .with_legacy(legacy(5, "Review code")),
         FakeReader::skill(),
     );
     let listed = service.list_skills(&user()).await.unwrap();
-    let ids: Vec<u128> = listed.iter().map(|skill| skill.document_id.as_u128()).collect();
+    let ids: Vec<u128> = listed
+        .iter()
+        .map(|skill| skill.document_id.as_u128())
+        .collect();
     assert_eq!(ids, [5, 1]);
-    assert_eq!(listed[0].description.as_deref(), Some("Use when reviewing code"));
+    assert_eq!(
+        listed[0].description.as_deref(),
+        Some("Use when reviewing code")
+    );
 
     // A second listing finds nothing left to import.
     service.list_skills(&user()).await.unwrap();
@@ -277,7 +300,7 @@ async fn listing_imports_drive_skills_under_their_document_ids() {
 
 #[tokio::test]
 async fn reading_an_unimported_drive_skill_imports_it_first() {
-    let service = SkillServiceImpl::new(
+    let service = service(
         FakeCatalog::default().with_legacy(legacy(5, "Review code")),
         FakeReader::skill(),
     );
@@ -291,7 +314,7 @@ async fn reading_an_unimported_drive_skill_imports_it_first() {
 
 #[tokio::test]
 async fn a_drive_skill_the_user_cannot_view_is_not_imported() {
-    let service = SkillServiceImpl::new(
+    let service = service(
         FakeCatalog::default().with_legacy(legacy(5, "Review code")),
         FakeReader::unused(),
     );
@@ -312,7 +335,7 @@ async fn a_drive_skill_the_user_cannot_view_is_not_imported() {
 
 #[tokio::test]
 async fn routable_skills_are_the_registry_skills_newest_first() {
-    let service = SkillServiceImpl::new(
+    let service = service(
         FakeCatalog::returning(vec![skill(1, "Old", Some(1)), skill(2, "New", Some(2))]),
         FakeReader::unused(),
     )
@@ -358,7 +381,7 @@ fn with_packages(
     catalog: FakeCatalog,
     skills: Option<Vec<crate::model::ExtensionSkill>>,
 ) -> SkillServiceImpl<FakeCatalog, FakeReader> {
-    SkillServiceImpl::new(catalog, FakeReader::unused())
+    service(catalog, FakeReader::unused())
         .with_extension_skills(std::sync::Arc::new(FakeExtensions(skills)))
 }
 
@@ -374,7 +397,10 @@ async fn an_enabled_package_skill_is_listed_with_its_package_and_read() {
         .find(|skill| skill.document_id == uuid::Uuid::from_u128(900))
         .unwrap();
     assert_eq!(skill.name, "Work cost (rox.work-cost)");
-    assert_eq!(skill.description.as_deref(), Some("Estimate the cost of a task."));
+    assert_eq!(
+        skill.description.as_deref(),
+        Some("Estimate the cost of a task.")
+    );
 
     let read = service
         .read_skill(&user(), uuid::Uuid::from_u128(900))
@@ -390,7 +416,9 @@ async fn a_disabled_package_skill_is_gone_and_its_old_id_is_refused() {
     let listed = service.list_skills(&user()).await.unwrap();
     assert!(listed.is_empty());
     assert!(matches!(
-        service.read_skill(&user(), uuid::Uuid::from_u128(900)).await,
+        service
+            .read_skill(&user(), uuid::Uuid::from_u128(900))
+            .await,
         Err(SkillError::NotASkill)
     ));
 }
@@ -399,7 +427,10 @@ async fn a_disabled_package_skill_is_gone_and_its_old_id_is_refused() {
 async fn a_user_skill_hides_a_package_skill_of_the_same_name() {
     let service = with_packages(
         FakeCatalog::returning(vec![skill(7, "work COST", Some(10))]),
-        Some(vec![package_skill(900, "Work cost"), package_skill(901, "Other")]),
+        Some(vec![
+            package_skill(900, "Work cost"),
+            package_skill(901, "Other"),
+        ]),
     );
     let ids: Vec<u128> = service
         .list_skills(&user())
@@ -432,5 +463,9 @@ async fn search_finds_package_skills_by_name() {
         .search_skills(&user(), "work", SkillMatchType::Partial)
         .await
         .unwrap();
-    assert!(found.iter().any(|skill| skill.document_id == uuid::Uuid::from_u128(900)));
+    assert!(
+        found
+            .iter()
+            .any(|skill| skill.document_id == uuid::Uuid::from_u128(900))
+    );
 }

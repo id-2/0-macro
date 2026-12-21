@@ -56,10 +56,28 @@ pub const ROX_INTERNAL_USER_ID: &str = "macro|INTERNAL@rox.one";
 
 pub(crate) async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
     let sync_sessions = state.sync_sessions.clone();
+    // Skills are documents, so the ones turned off for a bot are refused here.
+    let bot_action_modes = bots_outbound::action_modes::action_modes(
+        &state.db,
+        std::sync::Arc::new(scheduled_action_outbound::PgBotSessions::new(
+            state.db.clone(),
+        )),
+        std::sync::Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            state.db.clone(),
+        )),
+    )
+    .with_turned_off_skills(std::sync::Arc::new(
+        bots_outbound::action_modes::BotSkillSets(std::sync::Arc::new(
+            skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(state.db.clone()),
+        )),
+    ));
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(state.db.clone()),
         state.jwt_validation_args.clone(),
-    );
+    )
+    .with_program_actions(std::sync::Arc::new(
+        bots_outbound::action_modes::BotProgramActions(std::sync::Arc::new(bot_action_modes)),
+    ));
     let app = api_router(state.clone())
         .layer(axum::middleware::from_fn_with_state(
             correlation,
@@ -370,6 +388,12 @@ fn api_router(state: ApiContext) -> Router {
         )
         .merge(bots_inbound::axum_router::bots_router(
             state.bots_state.clone(),
+        ))
+        .merge(bots_inbound::axum_router::bot_changes_router(
+            state.bot_changes_state.clone(),
+        ))
+        .merge(bots_inbound::browser_access::browser_access_router(
+            state.bot_browser_access_state.clone(),
         ))
         .merge(harnesses_inbound::axum_router::harnesses_router(
             state.harnesses_state.clone(),

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO comms_channel_participants (channel_id, user_id, role, left_at)\n            SELECT channel_id, $2, 'member'::comms_participant_role, NULL\n            FROM UNNEST($1::uuid[]) AS channel_id\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "867c38d7d2e7200a3d1f370e747492f984991616c2ae64a23419c232341e64f2"
+}

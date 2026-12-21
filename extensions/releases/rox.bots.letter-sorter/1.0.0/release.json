@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "470248b903d2829643ed4c5ad6cac36bfef65829da7bc8d3fdf4f1f19ee075b0",
+    "size": 6024,
+    "unpackedSize": 9761
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:225f762cbe3cb431e00220a0874c82eced36000ab38ab1253a33507bf8bdab2e",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-letter-sorter.json",
+      "sha256": "a41e02224d120cf180ba406ce1ea36a6c3c57b5d6592df932ed1a1c7fabc6c43",
+      "size": 253
+    },
+    {
+      "path": "locale/ru/ext-bots-letter-sorter.json",
+      "sha256": "561de32536600a07da94a18e96ac70b8a1546a4a899f91eae2c5653d63e30473",
+      "size": 437
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "f4272409c5e562a5257a967b6d636bc9a0382aebc81290619541a80f761806cb",
+      "size": 9071
+    }
+  ],
+  "id": "rox.bots.letter-sorter",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

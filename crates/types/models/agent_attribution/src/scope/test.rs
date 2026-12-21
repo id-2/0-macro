@@ -302,6 +302,7 @@ fn a_signed_scope_is_read_from_its_claim() {
         SessionScope::DryRun,
         SessionScope::ArtifactView,
         SessionScope::ArtifactUse,
+        SessionScope::PersonalBot,
     ] {
         assert_eq!(
             SignedScope::from_claim(Some(scope.as_str())),
@@ -531,5 +532,30 @@ fn a_build_that_does_not_know_an_artifact_scope_allows_it_reads_only() {
         ("GET", "/dss/items/soup/graphql/ws"),
     ] {
         assert!(!unknown.allows(method, path), "{method} {path}");
+    }
+}
+
+/// Without its owner's modes to ask, a personal bot's code reads and stores
+/// files nobody else sees, and changes nothing.
+#[test]
+fn a_personal_bots_scope_alone_only_reads() {
+    let scope = SessionScope::PersonalBot;
+    assert_eq!(SessionScope::parse(scope.as_str()), Some(scope));
+    assert!(!scope.allows_sharing());
+    for (method, path) in [
+        ("GET", "/email/threads/01a1"),
+        ("POST", "/dss/search"),
+        ("PUT", "/api/file"),
+    ] {
+        assert!(scope.allows(method, path), "{method} {path}");
+    }
+    for (method, path) in [
+        ("POST", "/email/messages"),
+        ("POST", "/documents"),
+        ("DELETE", "/api/file/01a1"),
+        ("POST", "/dss/items/soup/graphql"),
+        ("GET", "/dss/items/soup/graphql/ws"),
+    ] {
+        assert!(!scope.allows(method, path), "{method} {path}");
     }
 }

@@ -6,7 +6,7 @@ import {
 import { providerCredentialRejectedMessage } from '@queries/agents/probe-errors';
 import { ModelHarnessDto } from '@service-agent-harness/generated/schemas/modelHarnessDto';
 import { type Accessor, createEffect, on } from 'solid-js';
-import type { RosterAgent } from '../core/roster';
+import { isPersonalBot, type RosterAgent } from '../core/roster';
 
 /**
  * Disabled-query placeholder. `useQuery` still wants a target for its key;
@@ -46,10 +46,12 @@ function discoverable(agent: RosterAgent): boolean {
   return agent.runtime.connected || agent.harness === 'macrod';
 }
 
-/** Keep discovery scoped to the selected runtime. */
+/** Keep discovery scoped to the selected runtime. A personal bot has no
+ *  catalog: nobody chooses its model. */
 export function createComposerModels(agent: Accessor<RosterAgent | undefined>) {
   const target = (): AgentModelTarget | undefined => {
     const selected = agent();
+    if (isPersonalBot(selected)) return undefined;
     const next = composerModelTarget(selected);
     return next && selected && discoverable(selected) ? next : undefined;
   };

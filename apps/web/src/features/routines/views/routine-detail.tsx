@@ -14,7 +14,9 @@ import TrashIcon from '@icon/system/regular/trash-simple.svg';
 import { Button, cn, Dropdown, ToggleSwitch, Tooltip } from '@ui';
 import type { ComponentProps } from 'solid-js';
 import { type Accessor, createSignal, type JSX, Show } from 'solid-js';
+import { RoutineBlockNotice } from '../components/routine-block-notice';
 import { CodeReviewNotice } from '../components/routine-code-review';
+import { RoutineDryRun } from '../components/routine-dry-run';
 import { RoutineEditor } from '../components/routine-editor';
 import { RoutineRunButton } from '../components/routine-run-button';
 import { RoutineSponsorshipConsent } from '../components/routine-schedule-settings';
@@ -26,8 +28,13 @@ import {
 import type { RoutineDetailSlots } from '../context/routine-slots';
 import type { RoutineDetailSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
+import { agentsBesideOtherWork } from '../core/dry-run';
 import type { HistoryRecord, HistoryResource } from '../core/history';
-import { isFinished, type RoutineSnapshot } from '../core/routine';
+import {
+  awaitsDryRun,
+  isFinished,
+  type RoutineSnapshot,
+} from '../core/routine';
 import {
   createEmptyDraft,
   draftPrompt,
@@ -161,6 +168,7 @@ export function RoutineDetailView(props: {
     initializeDraft,
     nextRun,
     runDisabled,
+    dryRunDisabled,
     activationDisabled,
     runNow,
   } = createRoutineDetail(props.source, {
@@ -178,12 +186,16 @@ export function RoutineDetailView(props: {
     if (!prompt()) return false;
     return props.onCopyPrompt(prompt());
   };
+  /** Agents that keep a routine of no bot from having a trial. */
+  const mixedAgents = () =>
+    schedule()?.bot ? [] : agentsBesideOtherWork(schedule()?.draft);
   /** Why the Enabled switch can't change right now. */
   const activationHint = () => {
     if (!activationDisabled() || !isOwned()) return undefined;
     if (isRunning()) return 'Wait for the current run to finish';
     if (nextRun() === 'No upcoming runs')
       return 'Update the schedule before turning it on';
+    if (awaitsDryRun(schedule())) return t('routinesList.dryRunFirst');
     return 'Fix the routine before turning it on';
   };
   return (
@@ -444,6 +456,47 @@ export function RoutineDetailView(props: {
           }
           notice={
             <>
+              {/* The trial below says what it waits for itself. */}
+              <Show
+                when={
+                  isOwned() &&
+                  (routine().blockReasons ?? []).some(
+                    (reason) => reason !== 'awaiting_dry_run'
+                  )
+                }
+              >
+                <RoutineBlockNotice
+                  reasons={routine().blockReasons ?? []}
+                  resumeDisabled={activationDisabled()}
+                  onResume={() => props.source.setEnabled(true)}
+                />
+              </Show>
+              <Show when={isOwned() && routine().bot}>
+                {(bot) => (
+                  <>
+                    <RoutineDryRun
+                      run={props.source.dryRun?.()}
+                      required={awaitsDryRun(routine())}
+                      enabled={isActive()}
+                      DraftLine={props.slots.DraftLine}
+                      disabled={dryRunDisabled()}
+                      onStart={() => props.source.startDryRun?.()}
+                      onOpenRun={(id) =>
+                        props.onOpenRun({ type: 'agent', id }, false)
+                      }
+                    />
+                    <props.slots.BotDetails
+                      routineId={routine().id}
+                      bot={bot()}
+                      triggers={routine().draft?.triggers ?? []}
+                      run={props.source.dryRun?.()}
+                    />
+                  </>
+                )}
+              </Show>
+              <Show when={isOwned() && mixedAgents().length > 0}>
+                <props.slots.MixedBotNotice agentIds={mixedAgents()} />
+              </Show>
               <Show when={isOwned() && props.source.codeReview()}>
                 {(review) => (
                   <CodeReviewNotice

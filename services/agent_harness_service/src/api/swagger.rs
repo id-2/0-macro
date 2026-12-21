@@ -175,6 +175,13 @@ impl Modify for StableTags {
     modifiers(&SecurityAddon, &StableTags),
     info(terms_of_service = "https://rox.one/terms"),
     paths(
+        bots_inbound::action_modes::list_bot_action_modes,
+        bots_inbound::action_modes::set_bot_action_mode,
+        bots_inbound::action_modes::list_bot_action_grants,
+        bots_inbound::action_modes::revoke_bot_action_grant,
+        bots_inbound::action_modes::list_bot_action_requests,
+        bots_inbound::action_modes::answer_bot_action_request,
+        bots_inbound::action_modes::list_bot_external_actions,
         crate::voice_gateway::catalog,
         crate::voice_gateway::sample,
         team_agents_inbound::browser_network_router::browser_network_events_handler,

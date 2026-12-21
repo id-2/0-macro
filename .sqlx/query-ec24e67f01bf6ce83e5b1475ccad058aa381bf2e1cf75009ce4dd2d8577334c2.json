@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action\n            SET bot_priority = COALESCE($2, bot_priority),\n                bot_quiet = COALESCE($3, bot_quiet),\n                updated_at = now()\n            WHERE id = $1 AND bot_id IS NOT NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec24e67f01bf6ce83e5b1475ccad058aa381bf2e1cf75009ce4dd2d8577334c2"
+}

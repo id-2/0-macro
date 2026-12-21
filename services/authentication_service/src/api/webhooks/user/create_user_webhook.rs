@@ -4,6 +4,7 @@ mod test;
 use analytics_client::MetaActionSource;
 use std::{collections::HashSet, future::Future, time::Duration};
 
+use crate::service::default_bot::give_default_bot;
 use crate::service::signup_policy::SignupPolicy;
 use anyhow::Context;
 use axum::{
@@ -748,6 +749,14 @@ fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
         }
     };
     let user_id = user_id.to_string();
+
+    // The bot this person starts with. Opening their chats finishes it if this
+    // does not, so a failure never reaches the signup.
+    tokio::spawn({
+        let default_bots = ctx.default_bots.clone();
+        let user_id = user_id.clone();
+        async move { give_default_bot(default_bots.as_ref(), user_id).await }.in_current_span()
+    });
 
     // Tell Loops the account now exists. This upserts the contact into our
     // marketing audience, triggers the welcome sequence, and is the exit

@@ -154,6 +154,7 @@
 
 #![deny(missing_docs)]
 
+pub mod action_policy;
 pub mod actor;
 mod annotations;
 mod caller;

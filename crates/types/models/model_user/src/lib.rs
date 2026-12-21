@@ -87,6 +87,9 @@ pub struct UserName {
     /// `.invalid`, the placeholder an agent teammate's account is made with.
     #[serde(default)]
     pub email: Option<String>,
+    /// The job title the person gave. Only their own name read carries it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 /// Whether an account is active or deactivated.

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.fact-checker",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Fact Checker",
+        "summary": "Checks names, numbers and claims in your text before other people see them."
+      },
+      "ru": {
+        "name": "Сверка фактов",
+        "summary": "Проверяет имена, цифры и утверждения в вашем тексте, пока его не увидели другие."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "documents"
+    ]
+  }
+}

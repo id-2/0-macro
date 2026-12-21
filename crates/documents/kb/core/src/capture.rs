@@ -12,7 +12,9 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::{
-    models::{CaptureSource, CreateKbRecordCommand, KbError, KbRecordSummary, MAX_KB_PAYLOAD_BYTES},
+    models::{
+        CaptureSource, CreateKbRecordCommand, KbError, KbRecordSummary, MAX_KB_PAYLOAD_BYTES,
+    },
     ports::KbService,
 };
 

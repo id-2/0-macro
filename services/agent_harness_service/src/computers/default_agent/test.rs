@@ -196,7 +196,7 @@ async fn a_ready_computer_gets_one_team_coding_agent(pool: PgPool) {
     assert_eq!(agent.bot.owner, Some(BotOwner::Team { team_id }));
     assert_eq!(agent.bot.created_by.as_deref(), Some(BUYER));
     assert_eq!(agent.harness, "roxd");
-    assert_eq!(agent.default_model, "default");
+    assert_eq!(agent.default_model.as_deref(), Some("default"));
     assert_eq!(agent.channel_scope, AgentChannelScope::All);
     assert_eq!(agent.mcp, AgentMcpServers::OwnerConnections);
     // A Macro computer is the team's sandbox: its agent runs without asking.

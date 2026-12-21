@@ -51,6 +51,7 @@ use agent_session_core::events::{
     AgentSessionLifecycleEvent, CommandFailure, CommandRejectedMetadata,
 };
 use ai_billing_core::AiAdmissionError;
+use ai_billing_core::admission::in_session;
 use ai_usage_core::AiFeature;
 
 impl<
@@ -253,8 +254,13 @@ where
             return Ok(());
         }
         // Never use the actor or a system fallback for a missing user owner.
-        self.admit_agent_session(session.bot_id, session.owner_user()?)
-            .await
+        // Said to be this session's: a personal bot's run is admitted by its
+        // owner's daily limit, not their chat allowance.
+        in_session(
+            session.id.as_uuid(),
+            self.admit_agent_session(session.bot_id, session.owner_user()?),
+        )
+        .await
     }
 
     /// The routine that fired background work, if any. The [`TriggerOrigin`]
@@ -352,10 +358,13 @@ where
         actor: Option<&RoxUserIdStr<'static>>,
         context: Option<&TriggerContext>,
     ) -> Result<()> {
-        if let Some(routine_id) = Self::background_routine_id(context) {
-            return self.admit_background(session, routine_id).await;
-        }
-        self.admit_manual(session, actor).await
+        in_session(session.id.as_uuid(), async {
+            if let Some(routine_id) = Self::background_routine_id(context) {
+                return self.admit_background(session, routine_id).await;
+            }
+            self.admit_manual(session, actor).await
+        })
+        .await
     }
 
     /// Admit one session's turn under an explicit execution identity: the

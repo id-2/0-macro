@@ -501,6 +501,7 @@ members = [
   "crates/projects/time_tracking/core",
   "crates/projects/time_tracking/inbound",
   "crates/projects/time_tracking/outbound",
+  "crates/rox_feed",
   "crates/search/feeds/activity/core",
   "crates/search/feeds/activity/inbound",
   "crates/search/feeds/activity/outbound",
@@ -570,7 +571,6 @@ members = [
   "crates/types/primitives/natural_time",
   "crates/types/primitives/phone_number",
   "crates/types/primitives/subsequence_match",
-  "crates/rox_feed",
   "crates/workspace_hack",
   "services/agent_harness_service",
   "services/agent_harness_service/load_test",
@@ -1484,6 +1484,7 @@ rox_event_broker_core = { path = "crates/platform/events/rox_event_broker/core",
 rox_event_broker_inbound = { path = "crates/platform/events/rox_event_broker/inbound" }
 rox_event_broker_outbound = { path = "crates/platform/events/rox_event_broker/outbound", default-features = false }
 rox_event_topics = { path = "crates/platform/events/rox_event_topics" }
+rox_feed = { path = "crates/rox_feed" }
 rox_kms = { path = "crates/platform/auth/rox_kms" }
 rox_middleware = { path = "crates/platform/http/rox_middleware", default-features = false }
 rox_queues = { path = "crates/platform/events/rox_queues" }

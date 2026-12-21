@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO bot_limit_notice (user_id, day, kind) VALUES ($1, $2, $3)\n            ON CONFLICT (user_id, day, kind) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "11c40cc9a800c4411b9072a35ad6f240012459ea68c0679d99071a89e16c9820"
+}

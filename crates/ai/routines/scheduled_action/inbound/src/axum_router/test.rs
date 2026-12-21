@@ -1,3 +1,4 @@
+mod acting_agent;
 mod owned_purge;
 mod routine_limit;
 mod sponsorship;
@@ -151,7 +152,7 @@ pub(crate) struct FakeAuth;
 impl RoxAuthorizationService for FakeAuth {
     async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
         match jwt {
-            "owner" | "agent" | "routine" => Ok(UserContext {
+            "owner" | "agent" | "routine" | "key" => Ok(UserContext {
                 user_id: USER.into(),
                 ..Default::default()
             }),
@@ -180,7 +181,8 @@ impl RoxAuthorizationService for FakeAuth {
             .authorize(jwt)
             .await
             .map(rox_authorization_core::models::ValidatedCredential::session)?;
-        // The owner's credential signed for an agent, or for a routine's run.
+        // The owner's credential signed for an agent, for a routine's run, or
+        // for no program at all, as an API key is.
         match jwt {
             "agent" => {
                 credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
@@ -189,6 +191,9 @@ impl RoxAuthorizationService for FakeAuth {
             "routine" => {
                 credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
                 credential.identity.routine_id = Some(rox_uuid::Uuid::from_u128(9));
+            }
+            "key" => {
+                credential.origin = rox_authorization_core::models::CredentialOrigin::UserApiKey;
             }
             _ => {}
         }
@@ -414,6 +419,7 @@ fn router_with<S: ScheduledActionService>(
         service,
         access_service: Arc::new(access),
         authorization_state: RoxAuthorizationState::new(Arc::new(FakeAuth)),
+        proposals: None,
     })
 }
 
@@ -607,6 +613,8 @@ async fn foreign_owner_can_neither_read_nor_manage_and_list_is_empty() {
         ("PUT", format!("{url}/enabled"), json!({"enabled": false})),
         ("DELETE", url.clone(), Value::Null),
         ("POST", format!("{url}/execute"), Value::Null),
+        ("POST", format!("{url}/dry-run"), Value::Null),
+        ("GET", format!("{url}/dry-run"), Value::Null),
         ("POST", format!("{url}/stop"), Value::Null),
         ("GET", format!("{url}/history"), Value::Null),
         ("GET", format!("{url}/code-upgrades"), Value::Null),
@@ -1318,7 +1326,16 @@ async fn a_program_cannot_create_a_routine_that_writes_as_its_owner() {
         .await
         .unwrap();
     assert_eq!(internal.status(), StatusCode::FORBIDDEN);
-    // The person gets past it, to the checks a code step needs.
+    // The person and their API key get past it, to the checks a code step needs.
+    let (_, body) = request(
+        &app,
+        "POST",
+        "/scheduled-actions",
+        "key",
+        owner_identity.clone(),
+    )
+    .await;
+    assert_ne!(body, json!(refusal));
     let (status, body) = request(&app, "POST", "/scheduled-actions", "owner", owner_identity).await;
     assert_ne!(body, json!(refusal), "{status}");
 }

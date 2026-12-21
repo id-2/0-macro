@@ -84,6 +84,15 @@ export type AppleLoginRequest = {
     id_token: string;
 };
 
+export type AssertPasskeyRequest = {
+    attempt_id?: string | null;
+    authenticator_data: string;
+    client_data_json: string;
+    credential_id: string;
+    email: string;
+    signature: string;
+};
+
 /**
  * The automatic reload thresholds a payer starts from.
  */
@@ -162,6 +171,12 @@ export type BrowserCountry = {
     country: ProxyCountry;
 };
 
+export type ChallengeRequest = {
+    attempt_id?: string | null;
+    ceremony?: string | null;
+    email: string;
+};
+
 /**
  * Request body for switching plans
  */
@@ -219,9 +234,13 @@ export type CheckoutSessionV2Response = {
  */
 export type ClaimHandleRequest = {
     /**
-     * A lowercase handle satisfying the shared Rox mailbox grammar.
+     * A handle satisfying the shared Rox mailbox grammar (normalized to lowercase).
      */
     handle: string;
+    /**
+     * Optional reservation identifier returned by `POST /auth/registration/handles`.
+     */
+    reservation_id?: string | null;
 };
 
 /**
@@ -233,7 +252,7 @@ export type ClaimHandleResponse = {
      */
     address: string;
     /**
-     * The canonical handle.
+     * The canonical lowercase handle.
      */
     handle: string;
 };
@@ -346,6 +365,78 @@ export type CodexLoginStart = {
  * Device authorization state visible to its initiating user.
  */
 export type CodexLoginState = 'pending' | 'connected' | 'expired' | 'failed';
+
+/**
+ * Request payload for `POST /auth/registration/complete`.
+ *
+ * Rejects unknown fields so clients can never inject `roles`, `plan_tier`, or
+ * arbitrary `owner_id`: identity and plan tier are resolved exclusively from the
+ * server-side `__Host-rox-reg-session` and database.
+ */
+export type CompleteRegistrationRequest = {
+    /**
+     * Registration attempt UUID bound to `__Host-rox-reg-session` and the WebAuthn challenge.
+     */
+    attempt_id: string;
+    /**
+     * Base64url-encoded WebAuthn `attestationObject` (required for `register` ceremony).
+     */
+    attestation_object?: string | null;
+    /**
+     * Base64url-encoded WebAuthn `authenticatorData` (required for `assert`/`recovery` ceremony).
+     */
+    authenticator_data?: string | null;
+    /**
+     * Base64url-encoded WebAuthn `clientDataJSON`.
+     */
+    client_data_json: string;
+    /**
+     * Base64url-encoded WebAuthn credential identifier.
+     */
+    credential_id: string;
+    /**
+     * Desired canonical Rox handle to claim atomically upon activation.
+     */
+    handle: string;
+    /**
+     * Optional passkey label recorded on registration.
+     */
+    label?: string | null;
+    /**
+     * Optional reservation identifier returned by `POST /auth/registration/handles`.
+     */
+    reservation_id?: string | null;
+    /**
+     * Base64url-encoded WebAuthn assertion signature (required for `assert`/`recovery` ceremony).
+     */
+    signature?: string | null;
+    /**
+     * Optional WebAuthn authenticator transports recorded on registration.
+     */
+    transports?: Array<string> | null;
+};
+
+/**
+ * Successful response for `POST /auth/registration/complete`.
+ */
+export type CompleteRegistrationResponse = {
+    /**
+     * Immutable Rox account UUID.
+     */
+    account_id: string;
+    /**
+     * First-party mailbox address (`<handle>@rox.one`).
+     */
+    address: string;
+    /**
+     * Canonical lowercase handle claimed by the account.
+     */
+    handle: string;
+    /**
+     * Target client route (`"/app"`).
+     */
+    next_route: string;
+};
 
 /**
  * The computer on sale: its resources and whether it can be bought now.
@@ -603,19 +694,46 @@ export type CreateTeamAgent = {
 export type CreateTeamRequest = {
     /**
      * Whether colleagues who sign up with the owner's work email domain join
-     * the team automatically. Ignored for generic email providers.
+     * the team automatically. Ignored for generic email providers (including `rox.one`).
      */
     allow_domain_join?: boolean;
+    /**
+     * Optional public `@handle` for the team (validated via `MailboxHandle::parse_normalized`,
+     * separate from the internal `slug`).
+     */
+    handle?: string | null;
     /**
      * The name of the team
      */
     name: string;
+    /**
+     * Optional explicit storage contribution cap in bytes toward the team's shared drive.
+     * Defaults to `0` until explicit consent.
+     */
+    storage_contribution_cap_bytes?: number | null;
+    /**
+     * Optional initial profile visibility (`"private"` or `"public"`). Defaults to `"private"`.
+     */
+    visibility?: string | null;
 };
 
 /**
  * A newly created team invite link.
  */
 export type CreatedTeamInviteLinkResponse = {
+    /**
+     * Newly minted v2 link generation number, when present.
+     */
+    generation?: number | null;
+    /**
+     * Active team `@handle` bound to the invite link, when present.
+     */
+    handle?: string | null;
+    /**
+     * Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+     * when the team has an active `@handle`.
+     */
+    invite_url?: string | null;
     /**
      * The new link's token. Any previous link stops working.
      */
@@ -1621,6 +1739,22 @@ export type GtmInviteOfferStatus = {
     offer?: null | GtmInviteOffer;
 };
 
+/**
+ * Machine-readable error response for handle reservation and claim endpoints.
+ *
+ * Never exposes owner identities or external email addresses.
+ */
+export type HandleErrorResponse = {
+    /**
+     * Stable machine code (`handle_taken`, `handle_invalid_or_reserved`, etc.).
+     */
+    code: string;
+    /**
+     * Safe human-readable error message.
+     */
+    message: string;
+};
+
 export type InitGithubLinkResponse = {
     /**
      * The OAuth authorization URL to redirect the user to
@@ -1712,11 +1846,8 @@ export type Language = 'en' | 'de' | 'fr' | 'es' | 'it' | 'nl' | 'pt-PT' | 'sv' 
  */
 export type LinkShare = 'PUBLIC' | 'TEAM';
 
-export type RoxApiTokenResponse = {
-    /**
-     * The newly created rox_api_token
-     */
-    rox_api_token: string;
+export type LookupRequest = {
+    email: string;
 };
 
 /**
@@ -2211,6 +2342,16 @@ export type RedeemGtmInviteLinkRequest = {
     token: string;
 };
 
+export type RegisterPasskeyRequest = {
+    attempt_id?: string | null;
+    attestation_object: string;
+    client_data_json: string;
+    credential_id: string;
+    email: string;
+    label?: string | null;
+    transports?: Array<string> | null;
+};
+
 /**
  * Body of a release.
  */
@@ -2229,6 +2370,47 @@ export type ResendFusionauthVerifyUserEmailRequest = {
 };
 
 /**
+ * Request payload for `POST /auth/registration/handles`.
+ */
+export type ReserveHandleRequest = {
+    /**
+     * Optional registration attempt identifier. Reusing the same `attempt_id`
+     * refreshes that attempt's hold without self-conflicting.
+     */
+    attempt_id?: string | null;
+    /**
+     * Desired handle; trimmed and normalized to ASCII lowercase before validation.
+     */
+    handle: string;
+};
+
+/**
+ * Successful reservation response for `POST /auth/registration/handles`.
+ */
+export type ReserveHandleResponse = {
+    /**
+     * First-party mailbox address (`<handle>@rox.one`).
+     */
+    address: string;
+    /**
+     * Timestamp when the 15-minute reservation expires.
+     */
+    expires_at: string;
+    /**
+     * Canonical lowercase handle.
+     */
+    handle: string;
+    /**
+     * Public profile URL (`https://rox.one/<handle>`).
+     */
+    profile_url: string;
+    /**
+     * Reservation id tied to the registration attempt.
+     */
+    reservation_id: string;
+};
+
+/**
  * The one answer to "what is this person's time zone", for every reader.
  */
 export type ResolvedTimeZone = {
@@ -2240,6 +2422,13 @@ export type ResolvedTimeZone = {
      * The IANA zone.
      */
     timeZone: string;
+};
+
+export type RoxApiTokenResponse = {
+    /**
+     * The newly created rox_api_token
+     */
+    rox_api_token: string;
 };
 
 /**
@@ -2418,6 +2607,20 @@ export type SetGithubPullRequestStateResponse = {
      * Whether the pull request is now open or closed.
      */
     state: GithubPullRequestState;
+};
+
+/**
+ * A new size.
+ */
+export type SetTeamBotLimit = {
+    /**
+     * The size in micro-dollars, `null` to remove it.
+     */
+    limitMicros: number | null;
+    /**
+     * Whom it is for; the whole team when absent.
+     */
+    userId?: string;
 };
 
 /**
@@ -2643,9 +2846,19 @@ export type Team = {
      */
     enterprise: boolean;
     /**
+     * Public `@handle` bound to this team in the unified `handles` registry,
+     * separate from the internal `slug`.
+     */
+    handle?: string | null;
+    /**
      * The team identifier.
      */
     id: string;
+    /**
+     * Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+     * returned on creation when a handle is bound.
+     */
+    invite_url?: string | null;
     language?: null | Language;
     /**
      * The team display name.
@@ -2663,6 +2876,14 @@ export type Team = {
      * The team slug.
      */
     slug: string;
+    /**
+     * Explicit creator storage contribution cap in bytes, when recorded.
+     */
+    storage_contribution_cap_bytes?: number | null;
+    /**
+     * Public profile visibility (`"private"` or `"public"`).
+     */
+    visibility?: string | null;
 };
 
 /**
@@ -3055,6 +3276,48 @@ export type TeamAgents = {
 };
 
 /**
+ * Why a team's limits can't be shown or changed.
+ */
+export type TeamBotLimitErrorCode = 'not_team_admin' | 'person_only' | 'not_in_team' | 'limit_out_of_range' | 'unavailable';
+
+/**
+ * The body of a refusal.
+ */
+export type TeamBotLimitRefused = {
+    /**
+     * The most that can be set, when the size was out of range.
+     */
+    allowedMicros?: number;
+    /**
+     * The reason, for the app.
+     */
+    code: TeamBotLimitErrorCode;
+    /**
+     * The reason, in words.
+     */
+    message: string;
+};
+
+/**
+ * The daily limits for bots of a team's people.
+ */
+export type TeamBotLimits = {
+    /**
+     * The most that can be set for the team.
+     */
+    allowedMicros: number;
+    /**
+     * The size for everyone without one of their own, in micro-dollars;
+     * absent when the admins set none and what Rox allows holds.
+     */
+    limitMicros?: number;
+    /**
+     * The team's people.
+     */
+    members: Array<TeamMemberBotLimit>;
+};
+
+/**
  * Detailed information about a team invite
  */
 export type TeamInviteDetails = {
@@ -3096,6 +3359,19 @@ export type TeamInviteDetails = {
  * The caller's team invite link.
  */
 export type TeamInviteLinkResponse = {
+    /**
+     * Active v2 link generation number, when present.
+     */
+    generation?: number | null;
+    /**
+     * Active team `@handle` bound to the invite link, when present.
+     */
+    handle?: string | null;
+    /**
+     * Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+     * decrypted from `token_ciphertext` so admins can re-copy without rotation.
+     */
+    invite_url?: string | null;
     token?: null | TeamInviteLinkToken;
 };
 
@@ -3164,6 +3440,25 @@ export type TeamMember = {
      * The user id of the team member
      */
     user_id: string;
+};
+
+/**
+ * One person's daily limit for bots, as their team's admins set it.
+ */
+export type TeamMemberBotLimit = {
+    /**
+     * The most that can be set for them.
+     */
+    allowedMicros: number;
+    /**
+     * The size set for them alone, in micro-dollars; absent when they have
+     * the team's.
+     */
+    limitMicros?: number;
+    /**
+     * The person.
+     */
+    userId: string;
 };
 
 /**
@@ -3406,7 +3701,10 @@ export type UsageSnapshot = {
      */
     overage_suspended: boolean;
     /**
-     * The payer for this user's AI.
+     * The account new manually initiated operations bill to
+     * ([`Entitlement::operation_payer`], R24): the user themself even on a
+     * team seat. Shared settlement of already-accepted obligations still
+     * runs through the entitlement's team payer (R26), not this field.
      */
     payer: string;
     /**
@@ -3482,6 +3780,10 @@ export type UserName = {
      * is deactivated: it stays, with what it shared, but answers nothing.
      */
     status?: AccountStatus;
+    /**
+     * The job title the person gave. Only their own name read carries it.
+     */
+    title?: string | null;
 };
 
 export type UserNames = {
@@ -3506,13 +3808,17 @@ export type UserProfilePicture = {
 };
 
 /**
- * The UserQuota represents the user's current quota
+ * The UserQuota represents the user's current quota and storage byte contract.
  */
 export type UserQuota = {
     /**
      * The user's total number of AI chat messages the user has sent.
      */
     ai_chat_messages: number;
+    /**
+     * Remaining available storage bytes (`max(0, quota_bytes - used_bytes - reserved_bytes)`).
+     */
+    available_bytes?: number;
     /**
      * The user's total number of documents they have created.
      */
@@ -3525,6 +3831,18 @@ export type UserQuota = {
      * The maximum number of documents they can create.
      */
     max_documents: number;
+    /**
+     * Total storage quota in bytes from `storage_accounts` (defaults to 1 TB).
+     */
+    quota_bytes?: number;
+    /**
+     * In-flight reserved upload bytes from `storage_accounts`.
+     */
+    reserved_bytes?: number;
+    /**
+     * Committed storage usage in bytes from `storage_accounts`.
+     */
+    used_bytes?: number;
 };
 
 export type UserTokensResponse = {
@@ -4508,31 +4826,6 @@ export type HealthHandlerResponses = {
 
 export type HealthHandlerResponse = HealthHandlerResponses[keyof HealthHandlerResponses];
 
-export type RoxApiTokenData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * The email to generate the macro-api-token for. If not provided, we use your default profile.
-         */
-        email: string;
-    };
-    url: '/jwt/rox_api_token';
-};
-
-export type RoxApiTokenErrors = {
-    401: string;
-    500: string;
-};
-
-export type RoxApiTokenError = RoxApiTokenErrors[keyof RoxApiTokenErrors];
-
-export type RoxApiTokenResponses = {
-    200: RoxApiTokenResponse;
-};
-
-export type RoxApiTokenResponse2 = RoxApiTokenResponses[keyof RoxApiTokenResponses];
-
 export type RefreshData = {
     body?: never;
     path?: never;
@@ -4557,6 +4850,31 @@ export type RefreshResponses = {
 };
 
 export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type RoxApiTokenData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The email to generate the macro-api-token for. If not provided, we use your default profile.
+         */
+        email: string;
+    };
+    url: '/jwt/rox_api_token';
+};
+
+export type RoxApiTokenErrors = {
+    401: string;
+    500: string;
+};
+
+export type RoxApiTokenError = RoxApiTokenErrors[keyof RoxApiTokenErrors];
+
+export type RoxApiTokenResponses = {
+    200: RoxApiTokenResponse;
+};
+
+export type RoxApiTokenResponse2 = RoxApiTokenResponses[keyof RoxApiTokenResponses];
 
 export type CreateInProgressLinkData = {
     body?: never;
@@ -4840,6 +5158,91 @@ export type PasswordlessLoginResponses = {
 
 export type PasswordlessLoginResponse = PasswordlessLoginResponses[keyof PasswordlessLoginResponses];
 
+export type PasskeyRegisterData = {
+    body: RegisterPasskeyRequest;
+    path?: never;
+    query?: never;
+    url: '/login/passwordless/passkey';
+};
+
+export type PasskeyRegisterErrors = {
+    400: string;
+    401: string;
+    403: string;
+    404: string;
+    500: string;
+};
+
+export type PasskeyRegisterError = PasskeyRegisterErrors[keyof PasskeyRegisterErrors];
+
+export type PasskeyRegisterResponses = {
+    200: string;
+};
+
+export type PasskeyRegisterResponse = PasskeyRegisterResponses[keyof PasskeyRegisterResponses];
+
+export type PasskeyAssertData = {
+    body: AssertPasskeyRequest;
+    path?: never;
+    query?: never;
+    url: '/login/passwordless/passkey/assert';
+};
+
+export type PasskeyAssertErrors = {
+    400: string;
+    404: string;
+    500: string;
+};
+
+export type PasskeyAssertError = PasskeyAssertErrors[keyof PasskeyAssertErrors];
+
+export type PasskeyAssertResponses = {
+    200: string;
+};
+
+export type PasskeyAssertResponse = PasskeyAssertResponses[keyof PasskeyAssertResponses];
+
+export type PasskeyChallengeData = {
+    body: ChallengeRequest;
+    path?: never;
+    query?: never;
+    url: '/login/passwordless/passkey/challenge';
+};
+
+export type PasskeyChallengeErrors = {
+    400: string;
+    401: string;
+    500: string;
+};
+
+export type PasskeyChallengeError = PasskeyChallengeErrors[keyof PasskeyChallengeErrors];
+
+export type PasskeyChallengeResponses = {
+    200: string;
+};
+
+export type PasskeyChallengeResponse = PasskeyChallengeResponses[keyof PasskeyChallengeResponses];
+
+export type PasskeyLookupData = {
+    body: LookupRequest;
+    path?: never;
+    query?: never;
+    url: '/login/passwordless/passkey/lookup';
+};
+
+export type PasskeyLookupErrors = {
+    400: string;
+    500: string;
+};
+
+export type PasskeyLookupError = PasskeyLookupErrors[keyof PasskeyLookupErrors];
+
+export type PasskeyLookupResponses = {
+    200: string;
+};
+
+export type PasskeyLookupResponse = PasskeyLookupResponses[keyof PasskeyLookupResponses];
+
 export type SsoLoginData = {
     body?: never;
     path?: never;
@@ -4995,6 +5398,7 @@ export type PasswordlessCallbackData = {
 export type PasswordlessCallbackErrors = {
     400: string;
     401: string;
+    403: string;
     500: string;
 };
 
@@ -5128,6 +5532,52 @@ export type SendReferralCodeResponses = {
 };
 
 export type SendReferralCodeResponse = SendReferralCodeResponses[keyof SendReferralCodeResponses];
+
+export type CompleteRegistrationData = {
+    body: CompleteRegistrationRequest;
+    path?: never;
+    query?: never;
+    url: '/registration/complete';
+};
+
+export type CompleteRegistrationErrors = {
+    400: HandleErrorResponse;
+    401: HandleErrorResponse;
+    403: HandleErrorResponse;
+    404: HandleErrorResponse;
+    409: HandleErrorResponse;
+    500: HandleErrorResponse;
+};
+
+export type CompleteRegistrationError = CompleteRegistrationErrors[keyof CompleteRegistrationErrors];
+
+export type CompleteRegistrationResponses = {
+    200: CompleteRegistrationResponse;
+};
+
+export type CompleteRegistrationResponse2 = CompleteRegistrationResponses[keyof CompleteRegistrationResponses];
+
+export type ReserveRegistrationHandleData = {
+    body: ReserveHandleRequest;
+    path?: never;
+    query?: never;
+    url: '/registration/handles';
+};
+
+export type ReserveRegistrationHandleErrors = {
+    400: HandleErrorResponse;
+    409: HandleErrorResponse;
+    429: HandleErrorResponse;
+    500: HandleErrorResponse;
+};
+
+export type ReserveRegistrationHandleError = ReserveRegistrationHandleErrors[keyof ReserveRegistrationHandleErrors];
+
+export type ReserveRegistrationHandleResponses = {
+    200: ReserveHandleResponse;
+};
+
+export type ReserveRegistrationHandleResponse = ReserveRegistrationHandleResponses[keyof ReserveRegistrationHandleResponses];
 
 export type SessionCreationData = {
     body?: never;
@@ -5347,6 +5797,56 @@ export type ToggleTeamAutoJoinDomainResponses = {
 };
 
 export type ToggleTeamAutoJoinDomainResponse = ToggleTeamAutoJoinDomainResponses[keyof ToggleTeamAutoJoinDomainResponses];
+
+export type GetTeamBotLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/team/bot-limits';
+};
+
+export type GetTeamBotLimitsErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    403: TeamBotLimitRefused;
+    500: TeamBotLimitRefused;
+};
+
+export type GetTeamBotLimitsError = GetTeamBotLimitsErrors[keyof GetTeamBotLimitsErrors];
+
+export type GetTeamBotLimitsResponses = {
+    200: TeamBotLimits;
+};
+
+export type GetTeamBotLimitsResponse = GetTeamBotLimitsResponses[keyof GetTeamBotLimitsResponses];
+
+export type SetTeamBotLimitData = {
+    body: SetTeamBotLimit;
+    path?: never;
+    query?: never;
+    url: '/team/bot-limits';
+};
+
+export type SetTeamBotLimitErrors = {
+    400: TeamBotLimitRefused;
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    403: TeamBotLimitRefused;
+    404: TeamBotLimitRefused;
+    500: TeamBotLimitRefused;
+};
+
+export type SetTeamBotLimitError = SetTeamBotLimitErrors[keyof SetTeamBotLimitErrors];
+
+export type SetTeamBotLimitResponses = {
+    200: TeamBotLimits;
+};
+
+export type SetTeamBotLimitResponse = SetTeamBotLimitResponses[keyof SetTeamBotLimitResponses];
 
 export type ListTeamComputersData = {
     body?: never;
@@ -6581,10 +7081,11 @@ export type ClaimHandleData = {
 };
 
 export type ClaimHandleErrors = {
-    400: ErrorResponse;
-    401: ErrorResponse;
-    409: ErrorResponse;
-    500: ErrorResponse;
+    400: HandleErrorResponse;
+    401: HandleErrorResponse;
+    403: HandleErrorResponse;
+    409: HandleErrorResponse;
+    500: HandleErrorResponse;
 };
 
 export type ClaimHandleError = ClaimHandleErrors[keyof ClaimHandleErrors];
@@ -6951,7 +7452,6 @@ export type GetUserQuotaError = GetUserQuotaErrors[keyof GetUserQuotaErrors];
 
 export type GetUserQuotaResponses = {
     200: UserQuota;
-    204: void;
 };
 
 export type GetUserQuotaResponse = GetUserQuotaResponses[keyof GetUserQuotaResponses];

@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "12204fa73218ee2f0067ce1327ce4d9f7da392d15b74d36c2f6ed9aee4978226",
+    "size": 5813,
+    "unpackedSize": 9040
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:49137ae0cc566fabf1cfb7e6fd93708b71e46393630ecbf13365d0d568d5999c",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-client-file.json",
+      "sha256": "5d07b32d87e96e751cb09249912167070c5a8a66d15fd32db2c00ab0b6af1bb3",
+      "size": 233
+    },
+    {
+      "path": "locale/ru/ext-bots-client-file.json",
+      "sha256": "20273ba80fa48e00849a89c5bd73b89ae197eb7e32c8266b3398451a4a541e9e",
+      "size": 383
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "f73b27333621cbfb819a5ff559d82747226a64afad76d884142310cac22d1439",
+      "size": 8424
+    }
+  ],
+  "id": "rox.bots.client-file",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

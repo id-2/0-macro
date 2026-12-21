@@ -34,6 +34,10 @@ export const AgentScreenRouteView = lazyNamed(
   () => import('@app/features/agent-screen/route-views'),
   'AgentScreenRouteView'
 );
+export const BotProfileRouteView = lazyNamed(
+  () => import('@app/features/bot-profile/route-views'),
+  'BotProfileRouteView'
+);
 export const CallDetailRouteView = lazyNamed(
   () => import('@app/features/block-call/route-views'),
   'CallDetailRouteView'
@@ -219,6 +223,7 @@ export const LIKELY_NEXT_VIEWS = [
  */
 export const OTHER_APP_VIEWS = [
   AgentScreenRouteView,
+  BotProfileRouteView,
   ForYouRouteView,
   SearchRouteView,
   NotificationsRouteView,

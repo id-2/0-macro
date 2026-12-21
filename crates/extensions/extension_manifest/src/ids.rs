@@ -198,6 +198,41 @@ checked_string!(
     "an exact remote MCP tool name without spaces or wildcards"
 );
 
+checked_string!(
+    /// The `@` handle a bot template asks for.
+    BotHandle,
+    r"^[a-z0-9][a-z0-9_-]{0,63}$",
+    "a handle of 1 to 64 lower-case letters, digits, hyphens and underscores"
+);
+
+checked_string!(
+    /// A picture inside the manifest, so the release hash covers it.
+    AvatarData,
+    r"^data:image/(png|webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$",
+    "a base64 data URL of a PNG, WebP or JPEG image"
+);
+
+checked_string!(
+    /// The slug of an app a person connects, such as `gmail`.
+    ConnectionId,
+    r"^[a-z0-9][a-z0-9_-]{0,63}$",
+    "an app slug of lower-case letters, digits, hyphens and underscores"
+);
+
+checked_string!(
+    /// The id of a skill every person has: a built-in one or a package's.
+    SkillId,
+    r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+    "a skill id as a lower-case UUID"
+);
+
+checked_string!(
+    /// A cron expression as routines store it.
+    CronExpression,
+    r"^[0-9A-Za-z*?/,-]+( [0-9A-Za-z*?/,-]+){5,6}$",
+    "a cron expression of 6 or 7 fields: second minute hour day month weekday [year]"
+);
+
 impl PackageId {
     /// The publisher part, before the dot.
     pub fn publisher(&self) -> &str {

@@ -561,7 +561,7 @@ async fn run_server() -> anyhow::Result<()> {
                 messages_core::ports::NoMessageEventPublisher,
                 channels_core::message_delivery::ChannelMessageDelivery::new(
                     PgChannelsRepo::new(db.clone()),
-                    channel_event_dispatcher,
+                    channel_event_dispatcher.clone(),
                     PgChannelReferenceSharePermissions::new(
                         db.clone(),
                         entity_access_service_impl.clone(),
@@ -616,10 +616,6 @@ async fn run_server() -> anyhow::Result<()> {
             redis: redis_client,
         },
     };
-    let user_language_service = Arc::new(UserLanguageServiceImpl::new(PgUserLanguageRepo::new(
-        db.clone(),
-    )));
-
     // Invites that turn into teammates and referrals that sign up earn the
     // inviter AI credit (or more free allowance).
     let invite_rewards = crate::outbound::invite_rewards::BillingInviteRewards::new(
@@ -1097,19 +1093,35 @@ async fn run_server() -> anyhow::Result<()> {
             ),
         ),
     ));
-    // Only to authorize changes to an agent's API key, with the agents' own
-    // rule; agents themselves are created and edited in document storage.
-    let bots = Arc::new(bots_core::service::BotServiceImpl::new(
+    // To authorize changes to an agent's API key with the agents' own rule, and
+    // to give a new user their default bot. Every other agent is created and
+    // edited in document storage.
+    let bots = bots_core::service::BotServiceImpl::new(
         PgBotsRepo::new(db.clone()),
         rox_event_broker.clone(),
         harnesses_core::service::HarnessServiceImpl::new(
             harnesses_outbound::pg_harness_repo::PgHarnessRepo::new(db.clone()),
             hosted_runtimes_outbound::pg::PgComputerAgents::new(db.clone()),
         ),
+    );
+    let favorites_service = Arc::new(favorites_service);
+    let default_bots = Arc::new(bots_core::default_bot::DefaultBotSetup::new(
+        bots.clone(),
+        Arc::new(channels_core::agent_dm::AgentDmService::new(
+            PgChannelsRepo::new(db.clone()),
+            bots_core::service::BotServiceDmAuthorizer(bots.clone()),
+            channel_event_dispatcher,
+        )),
+        favorites_service.clone(),
     ));
+    let bots = Arc::new(bots);
+    let user_language_service =
+        Arc::new(crate::service::default_bot::LanguageNamesDefaultBot::new(
+            UserLanguageServiceImpl::new(PgUserLanguageRepo::new(db.clone())),
+            bots.clone(),
+        ));
 
     let channel_service = Arc::new(channel_service);
-    let favorites_service = Arc::new(favorites_service);
 
     // Background resource provisioning worker: polls `domain_outbox` and
     // `provisioning_operations` across replicas with `FOR UPDATE SKIP LOCKED`,
@@ -1188,6 +1200,7 @@ async fn run_server() -> anyhow::Result<()> {
             cursor_api_key_cipher,
             agent_api_keys,
             bots,
+            default_bots,
             codex_connection,
             rox_cache_client: Arc::new(rox_cache_client),
             stripe_client,

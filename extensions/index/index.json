@@ -1,7 +1,7 @@
 {
   "catalogId": "rox",
-  "expiresAt": "2027-12-16T01:00:00Z",
-  "generatedAt": "2026-12-16T01:00:00Z",
+  "expiresAt": "2027-12-16T15:42:39Z",
+  "generatedAt": "2026-12-21T15:42:39Z",
   "packages": [
     {
       "card": {
@@ -1491,6 +1491,1446 @@
           "path": "packages/experimental/session-auto-resume",
           "repository": "https://github.com/deepseek-ai/deepseek-harness"
         }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Calendar Keeper",
+            "summary": "Notices overlaps, days without a break and meetings that have lost their purpose."
+          },
+          "ru": {
+            "name": "Порядок в календаре",
+            "summary": "Замечает накладки, дни без перерыва и встречи, которые потеряли смысл."
+          }
+        }
+      },
+      "id": "rox.bots.calendar-keeper",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:69c31491c7f70557cf56ab4eed7735126f3f88627adc541b8f5bab3a6d6bac22",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Change Notes",
+            "summary": "Tells you what colleagues changed in shared documents and why it matters."
+          },
+          "ru": {
+            "name": "Что изменилось",
+            "summary": "Рассказывает, что коллеги поменяли в общих документах и почему это важно."
+          }
+        }
+      },
+      "id": "rox.bots.change-notes",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:c58f59b5cf237c67d200ec22bc73de0bb25dc6ca5828fc32363605e6e747051b",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Channel Echo",
+            "summary": "Retells what happened in your channels and where people are waiting for you."
+          },
+          "ru": {
+            "name": "Эхо каналов",
+            "summary": "Пересказывает, что было в каналах, и показывает, где ждут именно вас."
+          }
+        }
+      },
+      "id": "rox.bots.channel-echo",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:68a2c343a4e13dc8f0e233c7bea9eb96b9f409c7771bbc294ff2e4d94841653f",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Client Care",
+            "summary": "Reminds you about clients you have not talked to for a while and suggests a good reason to write."
+          },
+          "ru": {
+            "name": "После сделки",
+            "summary": "Напоминает о клиентах, с которыми вы давно не общались, и предлагает хороший повод написать."
+          }
+        }
+      },
+      "id": "rox.bots.client-care",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:77d29d2ff13552a05db60904821869bc47219017d4d0f0514b02748f945a9f5c",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Client File",
+            "summary": "Puts everything you know about a client on one page before you talk to them."
+          },
+          "ru": {
+            "name": "Досье клиента",
+            "summary": "Собирает на одной странице всё, что вы знаете о клиенте, перед разговором с ним."
+          }
+        }
+      },
+      "id": "rox.bots.client-file",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:49137ae0cc566fabf1cfb7e6fd93708b71e46393630ecbf13365d0d568d5999c",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Day Outline",
+            "summary": "Makes a realistic plan for the day from your meetings, tasks and mail."
+          },
+          "ru": {
+            "name": "План дня",
+            "summary": "Составляет выполнимый план дня из встреч, задач и писем."
+          }
+        }
+      },
+      "id": "rox.bots.day-outline",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:281aa48bb5cc3c5b092dab779ef9a3b708194c37841b0af0ea60ee3c42ffef48",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Deadline Guard",
+            "summary": "Warns about deadlines in time and helps you decide: finish, move or drop."
+          },
+          "ru": {
+            "name": "Страж сроков",
+            "summary": "Вовремя предупреждает о сроках и помогает решить: сделать, перенести или снять."
+          }
+        }
+      },
+      "id": "rox.bots.deadline-guard",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:4233c3a98a0e2686d28acc9fb0195105cd256e9e04e41202947f0b2b989eb07a",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Deal Radar",
+            "summary": "Shows deals that have gone quiet and suggests how to move each one."
+          },
+          "ru": {
+            "name": "Радар сделок",
+            "summary": "Показывает сделки, которые затихли, и подсказывает, как сдвинуть каждую."
+          }
+        }
+      },
+      "id": "rox.bots.deal-radar",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:5aac9a125172d8355435b4a3e3e9b538aecb704b8cbfd5990bc9a342d9cb3609",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Document Digest",
+            "summary": "Reads a long document and gives you the point, the numbers and the catches."
+          },
+          "ru": {
+            "name": "Суть документа",
+            "summary": "Читает длинный документ и выписывает главное: суть, цифры и подводные камни."
+          }
+        }
+      },
+      "id": "rox.bots.document-digest",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:b1b5781f8329ce34622c9771e0f431464ea3a0ec3ff7dd0cb396c76f1dc2c8ec",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Evening Wrap",
+            "summary": "Helps you close the working day: what got done and what to carry over to tomorrow."
+          },
+          "ru": {
+            "name": "Итог дня",
+            "summary": "Помогает закончить рабочий день: что сделано и что перенести на завтра."
+          }
+        }
+      },
+      "id": "rox.bots.evening-wrap",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3dd970cc8847483c2e6cba0832cae877606a53f0ccaa71420e1e37a64c1b5527",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Fact Checker",
+            "summary": "Checks names, numbers and claims in your text before other people see them."
+          },
+          "ru": {
+            "name": "Сверка фактов",
+            "summary": "Проверяет имена, цифры и утверждения в вашем тексте, пока его не увидели другие."
+          }
+        }
+      },
+      "id": "rox.bots.fact-checker",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:f9e86141acc0474ec76b6e3a2f18ce8bc8b51a52439ae8f0129f552faf6a9662",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Home Errands",
+            "summary": "Keeps bills, shopping and household chores in one list and reminds you in time."
+          },
+          "ru": {
+            "name": "Домашние дела",
+            "summary": "Держит счета, покупки и домашние дела в одном списке и вовремя о них напоминает."
+          }
+        }
+      },
+      "id": "rox.bots.home-errands",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:953f37d22ba464e86114de560cb0d78a7f0bb11754d0cd21099eca851d539e8a",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Knowledge Keeper",
+            "summary": "Finds outdated and duplicate pages in your notes and answers questions from them."
+          },
+          "ru": {
+            "name": "Хранитель знаний",
+            "summary": "Находит в заметках устаревшее и повторы и отвечает на вопросы по вашим записям."
+          }
+        }
+      },
+      "id": "rox.bots.knowledge-keeper",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:39aa3a399cff91c70bc4846b77fd3006e81ac8de5f062d6041f2306c5864122f",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "sales"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Lead Greeter",
+            "summary": "Meets a new enquiry: finds out who wrote and prepares the first reply."
+          },
+          "ru": {
+            "name": "Первый ответ",
+            "summary": "Встречает новое обращение: выясняет, кто пишет, и готовит первый ответ."
+          }
+        }
+      },
+      "id": "rox.bots.lead-greeter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:23e9f1b35e4c484b511ac9920c31df040bc46333278c3497ac38ca62322d961f",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Letter Sorter",
+            "summary": "Sorts new mail into what needs an answer today, what can wait and what needs nothing."
+          },
+          "ru": {
+            "name": "Разборщик писем",
+            "summary": "Раскладывает новую почту: что требует ответа сегодня, что подождёт, а что можно не открывать."
+          }
+        }
+      },
+      "id": "rox.bots.letter-sorter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:225f762cbe3cb431e00220a0874c82eced36000ab38ab1253a33507bf8bdab2e",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Meeting Brief",
+            "summary": "Collects who you are meeting, what you agreed last time and what to decide now."
+          },
+          "ru": {
+            "name": "Справка к встрече",
+            "summary": "Собирает к встрече главное: кто придёт, о чём договорились в прошлый раз и что решить сейчас."
+          }
+        }
+      },
+      "id": "rox.bots.meeting-brief",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:04422bc67e63d7429623104ff9de3ec8b50ee7a978f59338c84ad7360cdae133",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Minute Taker",
+            "summary": "Turns a finished call into decisions, assignments and open questions."
+          },
+          "ru": {
+            "name": "Протокол",
+            "summary": "Превращает завершённый звонок в решения, поручения и открытые вопросы."
+          }
+        }
+      },
+      "id": "rox.bots.minute-taker",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:78b39d4cd40f1484750cf37249d7ca45a4595acd2cd5041f2e0ebec24c805b98",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Project Pulse",
+            "summary": "Writes an honest weekly status of a project: done, stuck and next."
+          },
+          "ru": {
+            "name": "Пульс проекта",
+            "summary": "Пишет честный недельный отчёт о проекте: что сделано, что застряло и что дальше."
+          }
+        }
+      },
+      "id": "rox.bots.project-pulse",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:3fe0bd0b3ec35e72a6364999b07cf9abf20c16453920e91743dde99b0520a7dc",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Reply Drafter",
+            "summary": "Prepares a draft reply in your own style for letters that expect one. You send it."
+          },
+          "ru": {
+            "name": "Черновик ответа",
+            "summary": "Готовит черновик ответа в вашем стиле на письма, которые его ждут. Отправляете вы сами."
+          }
+        }
+      },
+      "id": "rox.bots.reply-drafter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:d840427d8ee00d1044108f82cfedac8bcc12f4d489f632bcdf341ea1e1336051",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "mail"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Silence Watcher",
+            "summary": "Finds letters you sent that nobody answered and suggests a polite reminder."
+          },
+          "ru": {
+            "name": "Кто не ответил",
+            "summary": "Находит ваши письма, на которые никто не ответил, и предлагает вежливое напоминание."
+          }
+        }
+      },
+      "id": "rox.bots.silence-watcher",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:80a409d4de166b4d1a1f6f18b293ed414273e35849877c3bf6412b9f98fa2149",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Step Splitter",
+            "summary": "Breaks a big or vague task into clear steps, starting with one you can do now."
+          },
+          "ru": {
+            "name": "По шагам",
+            "summary": "Разбивает большую или неясную задачу на понятные шаги, и первый можно сделать сразу."
+          }
+        }
+      },
+      "id": "rox.bots.step-splitter",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:49ccb54a47d5a0f18bfb7c8fd890fac4f07e2fb1e48e996b615e30f7433dd199",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Task Catcher",
+            "summary": "Finds promises and requests in mail, channels and calls and offers to make them tasks."
+          },
+          "ru": {
+            "name": "Ловец поручений",
+            "summary": "Находит просьбы и обещания в письмах, каналах и звонках и предлагает завести по ним задачи."
+          }
+        }
+      },
+      "id": "rox.bots.task-catcher",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:0a77a6545cf0005c46c627096fea2b1d901e3a01e515b37a484760c0308b16e9",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "calendar"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Time Finder",
+            "summary": "Finds a time that suits everyone and prepares the invitation."
+          },
+          "ru": {
+            "name": "Свободное окно",
+            "summary": "Находит время, которое подходит всем, и готовит приглашение."
+          }
+        }
+      },
+      "id": "rox.bots.time-finder",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:239b172db4da9e0a60efdd32c69a298e03893b90f36d4d12560fe178444c2506",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "personal"
+        ],
+        "icon": "robot",
+        "locales": {
+          "en": {
+            "name": "Trip Folder",
+            "summary": "Collects tickets, bookings and addresses for a trip and checks that nothing clashes."
+          },
+          "ru": {
+            "name": "Папка поездки",
+            "summary": "Собирает билеты, брони и адреса для поездки и проверяет, что ничего не расходится."
+          }
+        }
+      },
+      "id": "rox.bots.trip-folder",
+      "license": "Apache-2.0",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2028.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.3.0",
+              "min": "0.2.0"
+            }
+          },
+          "contentHash": "sha256:e97cfd9b36bb0f373b8686dcec28ba62116a268bebad54b8a9e9b17e2e1a35be",
+          "decision": {
+            "curator": "catalog-curator",
+            "decidedAt": "2026-12-21T15:42:39Z",
+            "evidenceSha256": "91c6024c66ba9ffe9d28d9e0ce5bcd2b8fc931ff3e3c8b9ee94c8e316308c677"
+          },
+          "dependencies": [],
+          "execution": "declarative",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-21T15:42:39Z",
+          "state": "published",
+          "version": "1.0.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
       }
     },
     {
@@ -8410,8 +9850,8 @@
       }
     }
   ],
-  "previousSha256": "8a52e8c66c9f028c9335d1a97468aa13f17c20352d05dab0dc32c1cf83a06025",
+  "previousSha256": "721038bd3e45e63633f4acf31bb7e275d9fdd7881834808c3fb25262927c8966",
   "schemaVersion": 1,
-  "sequence": 3,
+  "sequence": 5,
   "trustDomain": "production"
 }

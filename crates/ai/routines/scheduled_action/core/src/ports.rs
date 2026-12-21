@@ -1,4 +1,6 @@
 use super::appearance::{AppearanceSet, ChangeAppearance};
+use super::block_reasons::RoutinePreferences;
+use super::dry_run::{DryRunView, NewDryRun};
 use super::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision};
 use super::event_trigger::{EventName, EventReference};
 use super::execution::ExecutionHandle;
@@ -82,12 +84,14 @@ impl KnobEntities for NoKnobEntities {
 /// `Arc<dyn RoutineSkills>`.
 #[async_trait::async_trait]
 pub trait RoutineSkills: Send + Sync + 'static {
-    /// The routine's bound skills as one instructions block for its agent,
-    /// `None` when it has none. `Err` when they could not be resolved; a
-    /// skill whose digest no longer matches is left out, not an error.
+    /// The routine's bound skills as one instructions block for `bot`, which
+    /// runs it, `None` when it has none. `Err` when they could not be
+    /// resolved; a skill whose digest no longer matches, or that the owner
+    /// turned off for `bot`, is left out, not an error.
     async fn bound_instructions(
         &self,
         owner: &RoxUserIdStr<'static>,
+        bot: bot_id::BotId,
         routine: Uuid,
     ) -> Result<Option<String>>;
 }
@@ -110,7 +114,9 @@ pub trait LiveItems: Send + Sync + 'static {
 }
 
 pub trait ScheduledActionRepo: Send + Sync + 'static {
-    /// Insert `action`. `activation` is set when the new routine is active
+    /// Insert `action`, under its id when it has one; an id in use fails.
+    /// A routine of a paused bot is stored with that reason. `activation` is
+    /// set when the new routine is active
     /// ([`ScheduledAction::is_active`]): the insert is then refused with
     /// `RoutineLimitReached` when its owner already has the limit's number of
     /// active routines, counted under a per-owner lock so concurrent
@@ -183,6 +189,15 @@ pub trait ScheduledActionRepo: Send + Sync + 'static {
         id: &Uuid,
         revision: ConfigurationRevision,
         expected_next_run_at: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> impl Future<Output = Result<ClaimToken>> + Send;
+
+    /// [`Self::claim_action`] for a trial of a bot's routine: one that waits
+    /// to be tried out can be claimed, one that anything else blocks can't.
+    /// Whatever firing is due stays due.
+    fn claim_dry_run(
+        &self,
+        id: &Uuid,
+        revision: ConfigurationRevision,
     ) -> impl Future<Output = Result<ClaimToken>> + Send;
 
     /// Release only this execution's claim; stale tokens must not mutate a newer run.
@@ -277,7 +292,9 @@ pub trait SubRoutines: Send + Sync + 'static {
     ) -> impl Future<Output = Result<bool>> + Send;
 
     /// Make a sub-routine a top-level routine: it forgets its parent, the run
-    /// that created it and its key. `None` when it has no parent.
+    /// that created it and its key. A personal bot's is off then, waiting to
+    /// be tried out: its owner agreed to it only with its parent. `None` when
+    /// it has no parent.
     fn detach(&self, id: &Uuid) -> impl Future<Output = Result<Option<ScheduledAction>>> + Send;
 
     /// The sub-routines of `parent` that `runs` created, each with its run.
@@ -389,7 +406,7 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         input: ActionConfiguration,
         template_id: Uuid,
         appearance: EntityAppearance,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// `create_action` for a routine saved from routine suggestion
@@ -400,7 +417,7 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         principal: &CreationPrincipal,
         input: ActionConfiguration,
         suggestion_id: Uuid,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Actions `user_id` can access, within `scope`. Legacy clients see cron
@@ -413,11 +430,15 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         scope: ListScope,
     ) -> impl Future<Output = Result<Vec<ListedAction>>> + Send;
 
+    /// Replace the routine's configuration. A program can't switch on a
+    /// personal bot's routine, and its change of what one does waits for the
+    /// owner to try it out; a program that acts for a personal bot can't
+    /// change what any other routine does either (`NeedsOwner`).
     fn update_action(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Change the owner's routine presentation without changing its execution revision.
@@ -428,12 +449,26 @@ pub trait ScheduledActionService: Send + Sync + 'static {
     ) -> impl Future<Output = Result<EntityAppearance>> + Send;
 
     /// Change activation without touching configuration. Requesting the
-    /// current state returns the stored action unchanged.
+    /// current state returns the stored action unchanged, except that its
+    /// owner switching on a routine that repeated failures stopped resumes
+    /// it. The owner switching a personal bot's routine on agrees to pay for
+    /// its runs, each up to the cap on one run, and lets it do without asking
+    /// what its trial drafted; a program can't. `NotTriedOut` while it waits
+    /// to be tried out.
     fn set_enabled(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send;
+
+    /// Change the priority and notifications of a personal bot's routine,
+    /// for its owner alone. `NotBotRoutine` for any other routine.
+    fn set_preferences(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        preferences: RoutinePreferences,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     fn delete_action(
@@ -441,10 +476,29 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
     ) -> impl Future<Output = Result<()>> + Send;
 
+    /// Run the routine now. One that runs a personal bot takes no API key.
     fn execute_action_now(
         &self,
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// Try a personal bot's routine out now: it does its work and sends
+    /// nothing. Works while the routine waits to be tried out, and for no
+    /// other reason it is stopped. A routine that waits for events runs on the
+    /// last one that matches, or on a made-up one. A trial the owner starts
+    /// lets them switch the routine on; a program's doesn't.
+    fn execute_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// The routine's latest trial, with what it drafted.
+    fn latest_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<ViewAccessLevel>,
+    ) -> impl Future<Output = Result<Option<DryRunView>>> + Send;
 
     /// Stop the routine's run in progress, on whichever instance runs it.
     /// The run ends as stopped soon after; with none running, nothing happens.
@@ -912,7 +966,7 @@ pub trait RoutineTemplateService: Send + Sync + 'static {
         principal: &CreationPrincipal,
         template_id: Uuid,
         input: ActionConfiguration,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 }
 
@@ -989,6 +1043,16 @@ pub trait ScheduledActionExecutor {
         &self,
         action: ScheduledAction,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// Run `action` as a trial. A host that starts no runs refuses.
+    fn execute_dry_run(
+        &self,
+        action: ScheduledAction,
+        dry_run: NewDryRun,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send {
+        let _ = (action, dry_run);
+        async { anyhow::bail!("this host doesn't run routines") }
+    }
 }
 
 /// What started a routine run.
@@ -1054,6 +1118,15 @@ pub trait ScheduledAgentRunner: Send + Sync + 'static {
         action: &ScheduledAction,
         handle: &mut ExecutionHandle,
         firing: RoutineRun<'_>,
+    ) -> impl Future<Output = Result<()>> + Send;
+
+    /// Run the steps after the agent of a run that waited, whose handle holds a
+    /// record of every step up to the agent's and what its code reads. Bound by
+    /// all that binds [`Self::run`].
+    fn run_rest(
+        &self,
+        action: &ScheduledAction,
+        handle: &mut ExecutionHandle,
     ) -> impl Future<Output = Result<()>> + Send;
 
     /// Best-effort cleanup, including partially prepared sessions. Must be safe
@@ -1499,22 +1572,60 @@ pub enum RunEnd {
 pub struct FinishedRoutineRun {
     pub owner: RoxUserIdStr<'static>,
     pub routine_id: Uuid,
+    /// The run, which is also its agent session's id.
+    pub run_id: Uuid,
+    /// The personal bot the routine belongs to.
+    pub bot: Option<bot_id::BotId>,
     pub routine_name: String,
     /// The name of the routine it follows, when it is a sub-routine.
     pub parent_name: Option<String>,
     pub trigger: RunTrigger,
     pub target: RunTarget,
     pub end: RunEnd,
+    /// Why it didn't succeed, for its owner alone: it can quote their data.
+    pub error: Option<String>,
     pub duration: chrono::Duration,
     /// The apps the routine needs connected, by name, when the run failed
     /// because one of them is not; empty otherwise.
     pub apps_to_connect: Vec<String>,
+    /// It was a trial, which its owner follows as it runs.
+    pub dry_run: bool,
+}
+
+/// A run that asked its owner something and waits for the answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingRoutineRun {
+    pub owner: RoxUserIdStr<'static>,
+    pub routine_id: Uuid,
+    pub routine_name: String,
+    /// The run, which is also its agent session's id.
+    pub run_id: Uuid,
+    /// The bot that asks. `None` for a routine that belongs to none.
+    pub bot: Option<bot_id::BotId>,
 }
 
 /// Told about every finished routine run, e.g. for product analytics.
 /// Called on the run's task, so implementations must be quick or spawn.
 pub trait RoutineRunObserver: Send + Sync + 'static {
     fn run_finished(&self, run: FinishedRoutineRun);
+
+    /// A run of a routine whose owner wants no word of its successes.
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        self.run_finished(run);
+    }
+
+    /// A run began to wait for its owner. Told each time one does.
+    fn run_waits(&self, run: WaitingRoutineRun) {
+        let _ = run;
+    }
+
+    /// The failed run after which its bot's routine stopped, told once per
+    /// stop whether or not the routine is quiet. `error` is why this last run
+    /// failed, for its owner alone: it can quote their data.
+    fn stopped_after_failures(&self, run: FinishedRoutineRun, error: String) {
+        let _ = error;
+        self.run_finished(run);
+    }
 }
 
 impl RoutineRunObserver for () {
@@ -1526,5 +1637,20 @@ impl<First: RoutineRunObserver, Second: RoutineRunObserver> RoutineRunObserver f
     fn run_finished(&self, run: FinishedRoutineRun) {
         self.0.run_finished(run.clone());
         self.1.run_finished(run);
+    }
+
+    fn quiet_run_finished(&self, run: FinishedRoutineRun) {
+        self.0.quiet_run_finished(run.clone());
+        self.1.quiet_run_finished(run);
+    }
+
+    fn run_waits(&self, run: WaitingRoutineRun) {
+        self.0.run_waits(run.clone());
+        self.1.run_waits(run);
+    }
+
+    fn stopped_after_failures(&self, run: FinishedRoutineRun, error: String) {
+        self.0.stopped_after_failures(run.clone(), error.clone());
+        self.1.stopped_after_failures(run, error);
     }
 }

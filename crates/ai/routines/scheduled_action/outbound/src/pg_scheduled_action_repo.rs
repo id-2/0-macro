@@ -16,7 +16,9 @@ use std::collections::HashMap;
 use std::str::FromStr;
 
 use crate::stored_json::without_nul;
+use bot_id::BotId;
 use scheduled_action_core::appearance::{AppearanceChooser, AppearanceSet};
+use scheduled_action_core::block_reasons::{BlockReason, BotRoutine};
 use scheduled_action_core::event_runs::{ClaimToken, ConfigurationRevision};
 use scheduled_action_core::event_trigger::ActionTrigger;
 use scheduled_action_core::models::{
@@ -51,6 +53,43 @@ impl<B: BotFacts> PgScheduledActionRepo<B> {
 
 fn parse_timezone(s: &str) -> Result<Tz> {
     Tz::from_str(s).map_err(|e| anyhow::anyhow!("invalid timezone: {e}"))
+}
+
+/// A stored routine's trigger when it can have schedules; `None` when it only
+/// watches events.
+pub(crate) fn stored_schedule(
+    trigger_type: &str,
+    schedule: Option<String>,
+    timezone: Option<String>,
+    trigger_config: Option<Value>,
+) -> Result<Option<ActionTrigger>> {
+    Ok(match trigger_type {
+        "cron" => Some(ActionTrigger::Cron {
+            schedule: Schedule::from_cron(schedule.context("cron schedule missing")?)?,
+            timezone: parse_timezone(&timezone.context("cron timezone missing")?)?,
+        }),
+        "once" | "multiple" => Some(serde_json::from_value(
+            trigger_config.context("routine triggers missing")?,
+        )?),
+        _ => None,
+    })
+}
+
+/// A stored routine's trigger.
+pub(crate) fn stored_trigger(
+    trigger_type: &str,
+    schedule: Option<String>,
+    timezone: Option<String>,
+    event_filters: Option<Value>,
+    trigger_config: Option<Value>,
+) -> Result<ActionTrigger> {
+    if trigger_type == "events" {
+        return Ok(ActionTrigger::Events {
+            filters: serde_json::from_value(event_filters.context("event filters missing")?)?,
+        });
+    }
+    stored_schedule(trigger_type, schedule, timezone, trigger_config)?
+        .with_context(|| format!("unknown action trigger: {trigger_type}"))
 }
 
 fn parse_kind(s: &str) -> Result<ActionKind> {
@@ -102,6 +141,39 @@ pub(crate) struct ActionRow {
     pub(crate) created_by_run_id: Option<Uuid>,
     pub(crate) child_key: Option<String>,
     pub(crate) paused_by_parent: bool,
+    pub(crate) bot_id: Option<Uuid>,
+    pub(crate) bot_priority: String,
+    pub(crate) bot_quiet: bool,
+    pub(crate) block_reasons: Vec<String>,
+}
+
+/// The bot side of a stored routine. A reason this build doesn't know still
+/// blocks in SQL; here it is an error, never dropped as if nothing blocked.
+pub(crate) fn stored_bot(
+    bot_id: Option<Uuid>,
+    priority: &str,
+    quiet: bool,
+    reasons: &[String],
+) -> Result<Option<BotRoutine>> {
+    let Some(bot_id) = bot_id else {
+        return Ok(None);
+    };
+    let block_reasons = reasons
+        .iter()
+        .map(|reason| {
+            reason
+                .parse()
+                .map_err(|_| anyhow::anyhow!("unknown routine block reason {reason:?}"))
+        })
+        .collect::<Result<_>>()?;
+    Ok(Some(BotRoutine {
+        bot_id: BotId::new_from_uuid(bot_id),
+        priority: priority
+            .parse()
+            .map_err(|_| anyhow::anyhow!("unknown routine priority {priority:?}"))?,
+        quiet,
+        block_reasons,
+    }))
 }
 
 impl TryFrom<ActionRow> for ScheduledAction {
@@ -122,21 +194,13 @@ impl TryFrom<ActionRow> for ScheduledAction {
             (None, _) => None,
             (Some(_), None) => bail!("sub-routine without the run that created it"),
         };
-        let trigger = match row.trigger_type.as_str() {
-            "cron" => ActionTrigger::Cron {
-                schedule: Schedule::from_cron(row.schedule.context("cron schedule missing")?)?,
-                timezone: parse_timezone(&row.timezone.context("cron timezone missing")?)?,
-            },
-            "events" => ActionTrigger::Events {
-                filters: serde_json::from_value(
-                    row.event_filters.context("event filters missing")?,
-                )?,
-            },
-            "multiple" | "once" => {
-                serde_json::from_value(row.trigger_config.context("routine triggers missing")?)?
-            }
-            other => bail!("unknown action trigger: {other}"),
-        };
+        let trigger = stored_trigger(
+            &row.trigger_type,
+            row.schedule,
+            row.timezone,
+            row.event_filters,
+            row.trigger_config,
+        )?;
         Ok(Self {
             id: Some(row.id),
             owner: Owner::from_principal_str(&row.owner)?,
@@ -162,6 +226,12 @@ impl TryFrom<ActionRow> for ScheduledAction {
             suggestion_id: row.suggestion_id,
             description: row.description,
             sub_routine,
+            bot: stored_bot(
+                row.bot_id,
+                &row.bot_priority,
+                row.bot_quiet,
+                &row.block_reasons,
+            )?,
         })
     }
 }
@@ -260,13 +330,34 @@ async fn check_active_limit(
     Ok(())
 }
 
+/// Whether `action` belongs to a paused bot. The bot's row is held until the
+/// transaction ends, so a pause that begins meanwhile waits, and then finds
+/// the routine this transaction writes.
+async fn is_of_paused_bot(conn: &mut PgConnection, action: &ScheduledAction) -> Result<bool> {
+    let Some(bot) = &action.bot else {
+        return Ok(false);
+    };
+    let paused = sqlx::query_scalar!(
+        r#"SELECT paused_at IS NOT NULL AS "paused!" FROM bots WHERE id = $1 FOR SHARE"#,
+        bot.bot_id.as_uuid(),
+    )
+    .fetch_optional(conn)
+    .await?;
+    Ok(paused.unwrap_or(false))
+}
+
 /// Write `action`'s configuration over row `id`, fenced to the revision it
-/// was read at and to runs no longer in flight.
+/// was read at and to runs no longer in flight. What blocks the routine is
+/// written on its own ([`crate::pg_bot_routines`]), as it changes while
+/// `action` is being edited: only an edit that sends it back to be tried out
+/// adds that reason here, so what it now does never runs before it is, and so
+/// does one that gives it to a bot `of_paused_bot`.
 async fn update_row(
     conn: &mut PgConnection,
     action: &ScheduledAction,
     id: Uuid,
     spawned_by: Option<Uuid>,
+    of_paused_bot: bool,
 ) -> Result<ActionRow> {
     let trigger = TriggerColumns::try_from(&action.trigger)?;
     let kind = kind_to_str(&action.kind);
@@ -293,6 +384,16 @@ async fn update_row(
                 WHEN parent_id IS NULL THEN created_by_run_id
                 ELSE COALESCE($18, created_by_run_id)
             END,
+            bot_id = $19,
+            block_reasons = CASE
+                WHEN $20 AND NOT 'awaiting_dry_run' = ANY(block_reasons)
+                    THEN array_append(block_reasons, 'awaiting_dry_run')
+                ELSE block_reasons
+            END || CASE
+                WHEN $21 AND NOT 'bot_paused' = ANY(block_reasons)
+                    THEN ARRAY['bot_paused']
+                ELSE '{}'::text[]
+            END,
             updated_at = now()
         WHERE id = $12
           AND configuration_revision = $10::bigint - 1
@@ -312,7 +413,8 @@ async fn update_row(
         RETURNING id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                   updated_at, next_run_at, enabled, trigger_type, event_filters,
                   configuration_revision, event_activated_at, trigger_config, run_visibility, template_id, appearance AS "appearance: _", suggestion_id,
-               description, parent_id, created_by_run_id, child_key, paused_by_parent
+               description, parent_id, created_by_run_id, child_key, paused_by_parent,
+               bot_id, bot_priority, bot_quiet, block_reasons
         "#,
         action.name,
         trigger.schedule,
@@ -335,6 +437,12 @@ async fn update_row(
             .as_ref()
             .is_some_and(|link| link.paused_by_parent),
         spawned_by,
+        action.bot.as_ref().map(|bot| bot.bot_id.as_uuid()),
+        action
+            .bot
+            .as_ref()
+            .is_some_and(|bot| bot.is_blocked_by(BlockReason::AwaitingDryRun)),
+        of_paused_bot,
     )
     .fetch_optional(conn)
     .await?
@@ -348,7 +456,7 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         action: ScheduledAction,
         activation: Option<RoutineLimit>,
     ) -> Result<ScheduledAction> {
-        let id = generate_uuid_v7();
+        let id = action.id.unwrap_or_else(generate_uuid_v7);
         let owner = action.owner.principal_id();
         let trigger = TriggerColumns::try_from(&action.trigger)?;
         let kind = kind_to_str(&action.kind);
@@ -361,6 +469,16 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             sub_routines::admit_child(&mut tx, link.parent_id).await?;
         }
         let link = action.sub_routine.as_ref();
+        let mut reasons: Vec<String> = action
+            .bot
+            .iter()
+            .flat_map(|bot| &bot.block_reasons)
+            .map(|reason| reason.as_str().to_owned())
+            .collect();
+        let paused = BlockReason::BotPaused.as_str().to_owned();
+        if is_of_paused_bot(&mut tx, &action).await? && !reasons.contains(&paused) {
+            reasons.push(paused);
+        }
         // A new routine's look, its template's or an agent's pick, is not its
         // owner's choice yet, and no agent has changed it. Replicas built
         // before these columns leave them NULL, which `set_appearance` reads
@@ -373,14 +491,15 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
                  trigger_type, event_filters, configuration_revision, event_activated_at, trigger_config,
                  run_visibility, template_id, appearance, suggestion_id, description,
                  parent_id, created_by_run_id, child_key, paused_by_parent,
-                 appearance_chosen_by_owner, appearance_changes_by_agent)
+                 appearance_chosen_by_owner, appearance_changes_by_agent, bot_id, block_reasons)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-                    $19, $20, $21, $22, $23, false, 0)
+                    $19, $20, $21, $22, $23, false, 0, $24, $25)
             RETURNING id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                       updated_at, next_run_at, enabled, trigger_type, event_filters,
                       configuration_revision, event_activated_at, trigger_config, run_visibility, template_id,
                       appearance AS "appearance: _", suggestion_id, description,
-                      parent_id, created_by_run_id, child_key, paused_by_parent
+                      parent_id, created_by_run_id, child_key, paused_by_parent,
+                      bot_id, bot_priority, bot_quiet, block_reasons
             "#,
             id,
             owner,
@@ -405,6 +524,8 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             link.map(|link| link.created_by_run_id),
             link.and_then(|link| link.key.as_ref()).map(SubRoutineKey::as_str),
             link.is_some_and(|link| link.paused_by_parent),
+            action.bot.as_ref().map(|bot| bot.bot_id.as_uuid()),
+            &reasons,
         )
         .fetch_one(&mut *tx)
         .await
@@ -454,7 +575,8 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             SELECT id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                    updated_at, next_run_at, enabled, trigger_type, event_filters,
                    configuration_revision, event_activated_at, trigger_config, run_visibility, template_id, appearance AS "appearance: _", suggestion_id,
-                   description, parent_id, created_by_run_id, child_key, paused_by_parent
+                   description, parent_id, created_by_run_id, child_key, paused_by_parent,
+                   bot_id, bot_priority, bot_quiet, block_reasons
             FROM scheduled_action
             WHERE owner = $1
             "#,
@@ -472,7 +594,8 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             SELECT id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                    updated_at, next_run_at, enabled, trigger_type, event_filters, trigger_config,
                    configuration_revision, event_activated_at, run_visibility, template_id, appearance AS "appearance: _", suggestion_id,
-                   description, parent_id, created_by_run_id, child_key, paused_by_parent
+                   description, parent_id, created_by_run_id, child_key, paused_by_parent,
+                   bot_id, bot_priority, bot_quiet, block_reasons
             FROM scheduled_action
             WHERE id = ANY($1)
             "#,
@@ -490,7 +613,8 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             SELECT id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                    updated_at, next_run_at, enabled, trigger_type, event_filters,
                    configuration_revision, event_activated_at, trigger_config, run_visibility, template_id, appearance AS "appearance: _", suggestion_id,
-                   description, parent_id, created_by_run_id, child_key, paused_by_parent
+                   description, parent_id, created_by_run_id, child_key, paused_by_parent,
+                   bot_id, bot_priority, bot_quiet, block_reasons
             FROM scheduled_action
             WHERE id = $1
             "#,
@@ -510,10 +634,13 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             SELECT id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                    updated_at, next_run_at, enabled, trigger_type, event_filters,
                    configuration_revision, event_activated_at, trigger_config, run_visibility, template_id, appearance AS "appearance: _", suggestion_id,
-                   description, parent_id, created_by_run_id, child_key, paused_by_parent
+                   description, parent_id, created_by_run_id, child_key, paused_by_parent,
+                   bot_id, bot_priority, bot_quiet, block_reasons
             FROM scheduled_action
             WHERE enabled AND trigger_type IN ('cron', 'once', 'multiple') AND next_run_at IS NOT NULL
+              AND block_reasons = '{}'
               AND (claimed IS NULL OR claimed < $1)
+              AND (postponed_until IS NULL OR postponed_until <= now())
             ORDER BY next_run_at ASC, id ASC
             LIMIT $2
             "#,
@@ -534,17 +661,20 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         let Some(id) = action.id else {
             bail!("cannot update action without id");
         };
-        // Only an activation needs the locked count; any other update stays a
-        // single autocommitted statement.
-        let row = match activation {
-            Some(limit) => {
-                let mut tx = self.pool.begin().await?;
+        // Only an activation needs the locked count, and only a bot's routine
+        // its bot held; any other update stays a single autocommitted statement.
+        let row = if activation.is_some() || action.bot.is_some() {
+            let mut tx = self.pool.begin().await?;
+            if let Some(limit) = activation {
                 check_active_limit(&mut tx, &action.owner.principal_id(), id, limit).await?;
-                let row = update_row(&mut tx, &action, id, spawned_by).await?;
-                tx.commit().await?;
-                row
             }
-            None => update_row(&mut *self.pool.acquire().await?, &action, id, spawned_by).await?,
+            let of_paused_bot = is_of_paused_bot(&mut tx, &action).await?;
+            let row = update_row(&mut tx, &action, id, spawned_by, of_paused_bot).await?;
+            tx.commit().await?;
+            row
+        } else {
+            let mut conn = self.pool.acquire().await?;
+            update_row(&mut conn, &action, id, spawned_by, false).await?
         };
         ScheduledAction::try_from(row)
     }
@@ -683,6 +813,7 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             WHERE id = $2
               AND configuration_revision = $5
               AND next_run_at IS NOT DISTINCT FROM $6
+              AND block_reasons = '{}'
               AND (claimed IS NULL OR claimed < $3)
             "#,
             now,
@@ -699,6 +830,38 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             return Err(anyhow::Error::new(AlreadyRunningError { action_id: *id }));
         }
 
+        Ok(token)
+    }
+
+    async fn claim_dry_run(
+        &self,
+        id: &Uuid,
+        revision: ConfigurationRevision,
+    ) -> Result<ClaimToken> {
+        let token = ClaimToken::generate();
+        let now = Utc::now();
+        let claimed = sqlx::query!(
+            r#"
+            UPDATE scheduled_action
+            SET claimed = $1, claim_token = $4, updated_at = now()
+            WHERE id = $2
+              AND configuration_revision = $5
+              AND bot_id IS NOT NULL
+              AND block_reasons <@ ARRAY[$6]
+              AND (claimed IS NULL OR claimed < $3)
+            "#,
+            now,
+            *id,
+            now - MAX_ACTION_TIME,
+            token.as_uuid(),
+            revision.get(),
+            BlockReason::AwaitingDryRun.as_str(),
+        )
+        .execute(&self.pool)
+        .await?;
+        if claimed.rows_affected() == 0 {
+            return Err(AlreadyRunningError { action_id: *id }.into());
+        }
         Ok(token)
     }
 
@@ -848,15 +1011,12 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         .fetch_one(&mut *tx)
         .await?;
 
-        if matches!(row.trigger_type.as_str(), "cron" | "once" | "multiple") {
-            let trigger = if row.trigger_type == "cron" {
-                ActionTrigger::Cron {
-                    schedule: Schedule::from_cron(row.schedule.context("cron schedule missing")?)?,
-                    timezone: parse_timezone(&row.timezone.context("cron timezone missing")?)?,
-                }
-            } else {
-                serde_json::from_value(row.trigger_config.context("routine triggers missing")?)?
-            };
+        if let Some(trigger) = stored_schedule(
+            &row.trigger_type,
+            row.schedule,
+            row.timezone,
+            row.trigger_config,
+        )? {
             let next_run_at = trigger.next_run_after(Utc::now());
             sqlx::query!(
                 r#"

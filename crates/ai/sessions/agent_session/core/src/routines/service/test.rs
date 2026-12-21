@@ -194,6 +194,9 @@ impl AgentSessionNotificationRecipient for Controls {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         panic!("routine preserves runtime binding")
     }
+    async fn runs_personal_bot(&self, _: AgentSessionId) -> SessionResult<bool> {
+        panic!("routine prompts are a program's already")
+    }
 }
 
 #[derive(Clone, Default)]
@@ -247,6 +250,7 @@ impl Fixture {
                 mcp_servers: AgentMcpServers::OwnerConnections,
             }),
             selected_channels: false,
+            personal: false,
         }))));
         let repo = InMemoryAgentSessionRepo::new();
         repo.insert_session(session.clone());
@@ -338,6 +342,21 @@ async fn managed_preparation_preserves_persona_and_applies_override_without_prom
     assert_eq!(profile.mcp_servers, AgentMcpServers::OwnerConnections);
     assert!(fx.openings.external.lock().unwrap().is_empty());
     assert!(fx.controls.events.lock().unwrap().is_empty());
+}
+
+/// Rox chooses a personal bot's model, so a model an older routine still names
+/// neither runs nor fails the run.
+#[tokio::test]
+async fn a_personal_bots_routine_runs_without_the_model_it_names() {
+    let fx = Fixture::new(true);
+    fx.directory.0.lock().unwrap().as_mut().unwrap().personal = true;
+    let mut command = fx.prepare();
+    command.selection.model = Some("somebody/elses-model".to_owned());
+
+    let prepared = fx.service.prepare(command).await.unwrap();
+
+    assert_eq!(prepared.session_id, fx.session.id);
+    assert_eq!(fx.openings.managed.lock().unwrap()[0].model, None);
 }
 
 /// The opener's instructions are the session's, kept for its whole life.

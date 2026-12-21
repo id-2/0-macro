@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT b.id AS \"bot_id?\", d.completed_at IS NOT NULL AS \"completed!\"\n        FROM default_bots d\n        LEFT JOIN bots b\n          ON b.id = d.bot_id\n         AND b.owner_user_id = d.user_id\n         AND b.personal\n         AND b.deleted_at IS NULL\n        WHERE d.user_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bot_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "completed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "c4f5921f05c77786c43aa93f230c6c00fe19a1367861396fcb140f5eb0903887"
+}

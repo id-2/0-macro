@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_change_proposals\n            SET status = $3,\n                resolved_at = now(),\n                bot_id = COALESCE(bot_id, $4)\n            WHERE id = $1\n              AND user_id = $2\n              AND (status = 'pending' OR ($3 = 'applied' AND status <> 'applied'))\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d194ef87999f442094fdece62b3c08d03275ce8363af5c64412ac595de9a7a7"
+}

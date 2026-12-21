@@ -1,4 +1,5 @@
 import type { EntityAppearance } from '../../entity-appearance/core/appearance';
+import type { BlockReason } from './block-reasons';
 import { isClaimActive } from './claim';
 import type { ScheduleDraft } from './draft';
 import type { HistoryRecord } from './history';
@@ -23,6 +24,17 @@ export type RoutineSnapshot = {
   lastRun?: HistoryRecord;
   /** Set when one of another routine's runs created it. */
   parent?: RoutineParent;
+  /** The personal bot it belongs to; its owner can try it out. */
+  bot?: RoutineBot;
+  /** What keeps it from running while it is on; empty when nothing does. */
+  blockReasons?: readonly BlockReason[];
+};
+
+/** How a routine belongs to its owner's personal bot. */
+export type RoutineBot = {
+  id: string;
+  /** Runs that went well send no notification. */
+  quiet: boolean;
 };
 
 /** How a sub-routine belongs to the routine whose run created it. */
@@ -34,6 +46,13 @@ export type RoutineParent = {
   /** It is off because its parent was switched off. */
   pausedByParent: boolean;
 };
+
+/** Whether its owner has to try it out before turning it on. */
+export function awaitsDryRun(
+  routine: Pick<RoutineSnapshot, 'blockReasons'> | undefined
+): boolean {
+  return routine?.blockReasons?.includes('awaiting_dry_run') ?? false;
+}
 
 /**
  * A routine that only runs on schedules and has none left: a one-time

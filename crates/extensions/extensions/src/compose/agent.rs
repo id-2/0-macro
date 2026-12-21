@@ -111,6 +111,8 @@ fn domain_change(change: Change) -> Result<models::Change, ManagementError> {
         capabilities: change.capabilities,
         settings,
         ttl: change.ttl,
+        // An agent knows no interface language: its plan shows the English names.
+        bot: None,
     })
 }
 

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.evening-wrap",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Evening Wrap",
+        "summary": "Helps you close the working day: what got done and what to carry over to tomorrow."
+      },
+      "ru": {
+        "name": "Итог дня",
+        "summary": "Помогает закончить рабочий день: что сделано и что перенести на завтра."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "personal"
+    ]
+  }
+}

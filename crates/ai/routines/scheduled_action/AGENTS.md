@@ -47,4 +47,4 @@ before treating a gap as unintentional. Layers: [`core`](core/AGENTS.md), [`inbo
 ## Related
 
 - [Suggestions runbook](../../../../docs/runbooks/routine-suggestions.md),
-  [GitHub App setup](../../../integrations/github/README.md), `crates/email/AGENTS.md` (labels)
+  [GitHub App setup](../../../integrations/github/README.md), `crates/email/AGENTS.md` (labels), [personal bots](../../../../docs/architecture/personal-bots.md)

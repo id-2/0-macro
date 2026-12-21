@@ -14,6 +14,8 @@ ai_toolset = { workspace = true, optional = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true, optional = true }
 axum = {workspace = true}
+bot_id = { workspace = true }
+bots_core = { workspace = true, default-features = false }
 chrono = { workspace = true }
 schemars = { workspace = true, optional = true }
 serde = { workspace = true }
@@ -30,6 +32,7 @@ rox_authorization_inbound = {workspace = true, default-features = false}
 skills_core = { workspace = true, default-features = false, features = ["test-utils"] }
 async-trait = { workspace = true }
 axum = { workspace = true }
+bot_id = { workspace = true, features = ["test-utils"] }
 rox_user_id = { workspace = true }
 model_user = { workspace = true }
 rootcause = { workspace = true }

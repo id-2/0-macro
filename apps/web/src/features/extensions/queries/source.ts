@@ -35,6 +35,7 @@ import type {
   PlanDto,
   ProfileDto,
 } from '@queries/extensions/types';
+import type { ExtensionBotPreview } from '@service-storage/generated/schemas/extensionBotPreview';
 import { useQuery } from '@tanstack/solid-query';
 import { err, ok, type Result } from 'neverthrow';
 import type { Accessor } from 'solid-js';
@@ -61,6 +62,7 @@ import {
   type PlatformSupport,
   type ProfileList,
 } from '../core/types';
+import { invalidateBots } from './bot-cache';
 
 /** Codes after which the same request may succeed. */
 const RETRYABLE = new Set([
@@ -75,7 +77,7 @@ export function toFailure(error: ExtensionApiError): ExtensionFailure {
   return { code: error.code, retryable: RETRYABLE.has(error.code) };
 }
 
-function failureOf(error: unknown): ExtensionFailure | undefined {
+export function failureOf(error: unknown): ExtensionFailure | undefined {
   if (!error) return undefined;
   if (error instanceof ExtensionQueryError) return toFailure(error.failure);
   return { code: 'unknown', retryable: true };
@@ -339,6 +341,11 @@ function matchesFilters(
   return true;
 }
 
+/** A template becomes a bot, not a package of the profile, so it has its own tab. */
+function isBotTemplate(item: CatalogItemDto & { bot?: unknown }): boolean {
+  return item.bot != null;
+}
+
 export function toSummaries(
   deps: SourceDeps,
   view: CatalogView,
@@ -346,6 +353,7 @@ export function toSummaries(
 ): ExtensionSummary[] {
   const health = new Map(view.health.map((h) => [h.packageId, h]));
   return view.page.items
+    .filter((item) => !isBotTemplate(item))
     .map((item) => ({
       listing: toListing(deps, item),
       state: toInstallState(item, health.get(item.packageId)),
@@ -414,6 +422,8 @@ function deltaSpecs(
 }
 
 export function toPlan(deps: SourceDeps, dto: PlanDto): Plan {
+  const effect: PlanDto['effect'] & { bot?: ExtensionBotPreview | null } =
+    dto.effect;
   return {
     planId: dto.planId,
     profileId: dto.profileId,
@@ -441,6 +451,7 @@ export function toPlan(deps: SourceDeps, dto: PlanDto): Plan {
       restart: dto.effect.restart === 'none' ? 'none' : 'pending',
       dataKept: dto.effect.removalConsequences.includes('data_kept'),
       blockedBy: dto.effect.blockedBy.map(({ code }) => ({ code })),
+      bot: effect.bot ?? undefined,
     },
   };
 }
@@ -450,7 +461,9 @@ export function toPlan(deps: SourceDeps, dto: PlanDto): Plan {
  * person's apply without `confirmation_required`; if it does, the plan
  * needs a new consent and reads as refused with `consent_missing`.
  */
-export function toOutcome(dto: ApplyOutcomeDto): ApplyOutcome {
+export function toOutcome(
+  dto: ApplyOutcomeDto & { botId?: string | null }
+): ApplyOutcome {
   if (dto.application === 'confirmation_required')
     return { application: 'refused', code: 'consent_missing' };
   return {
@@ -458,11 +471,12 @@ export function toOutcome(dto: ApplyOutcomeDto): ApplyOutcome {
     code: dto.code ?? undefined,
     restored: dto.restored ?? undefined,
     activeVersion: dto.activeVersion ?? undefined,
+    botId: dto.botId ?? undefined,
   };
 }
 
 /** Queries over the shared TanStack cache; created under the consuming owner. */
-function loadable<T, D>(
+export function loadable<T, D>(
   query: {
     data: D | undefined;
     isPending: boolean;
@@ -483,7 +497,7 @@ function loadable<T, D>(
   };
 }
 
-async function settle<T, R>(
+export async function settle<T, R>(
   result: Promise<Result<T, ExtensionApiError>>,
   map: (value: T) => R
 ): ExtensionResult<R> {
@@ -517,6 +531,8 @@ export function createExtensionsSource(
     );
     // Whatever happened, the profile may have changed: re-read it.
     await invalidateExtensionState({ broadcast: result.isOk() });
+    if (result.isOk() && result.value.botId)
+      fireAndForget(invalidateBots(), 'extensions');
     return result;
   }
 
@@ -569,6 +585,7 @@ export function createExtensionsSource(
             kind: c.kind,
             packageId: c.packageId,
             version: c.version,
+            bot: c.bot,
           }))
         ),
         (dto) => toPlan(deps, dto)

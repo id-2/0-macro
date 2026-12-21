@@ -6,6 +6,10 @@
  */
 import type {
   AckTeammateEventsRequest,
+  ActionGrant,
+  ActionModeSetting,
+  ActionRequest,
+  ActionType,
   AgentActivityPage,
   AgentConversationsDto,
   AgentDefaultsBody,
@@ -21,6 +25,7 @@ import type {
   AgentSessionResponse,
   AgentUpdates,
   AiAdmissionErrorBody,
+  AnswerActionRequest,
   AnswerToolApprovalRequest,
   AnswerToolApprovalResponse,
   AppConnectedRequest,
@@ -65,6 +70,7 @@ import type {
   EditQueuedActionRequest,
   ErrorResponse,
   ExecutionRecord,
+  ExternalAction,
   ExtractInputRequest,
   ExtractInputResponse,
   GetAgentSessionActivityParams,
@@ -99,6 +105,7 @@ import type {
   SearchOwnConnectedAppToolsParams,
   SessionAutoArchiveResponse,
   SessionPullRequestsResponse,
+  SetActionModeRequest,
   SetAgentSessionArchivedRequest,
   SharePermissionV2,
   StartFreshAgentConversationRequest,
@@ -4436,6 +4443,8 @@ export const linkAgentSessionTask = async (
  * @summary Answer a tool call the agent made in a turn somebody other than the
 session's owner prompted. Approve and deny are the owner's; cancel is
 anyone's with edit access. Agent runs may deny or cancel, but never approve.
+A personal bot's owner approves and denies only in their own signed-in
+session: an API key may cancel.
  */
 export type answerAgentSessionToolApprovalResponse200 = {
   data: AnswerToolApprovalResponse;
@@ -4643,6 +4652,409 @@ export const presentSessionView = async (
     status: res.status,
     headers: res.headers,
   } as presentSessionViewResponse;
+};
+
+/**
+ * @summary The standing permissions a personal bot and its automations have.
+ */
+export type listBotActionGrantsResponse200 = {
+  data: ActionGrant[];
+  status: 200;
+};
+
+export type listBotActionGrantsResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type listBotActionGrantsResponseSuccess =
+  listBotActionGrantsResponse200 & {
+    headers: Headers;
+  };
+export type listBotActionGrantsResponseError =
+  listBotActionGrantsResponse404 & {
+    headers: Headers;
+  };
+
+export type listBotActionGrantsResponse =
+  | listBotActionGrantsResponseSuccess
+  | listBotActionGrantsResponseError;
+
+export const getListBotActionGrantsUrl = (botId: string) => {
+  return `/bots/${botId}/action-grants`;
+};
+
+export const listBotActionGrants = async (
+  botId: string,
+  options?: RequestInit
+): Promise<listBotActionGrantsResponse> => {
+  const res = await fetch(getListBotActionGrantsUrl(botId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listBotActionGrantsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listBotActionGrantsResponse;
+};
+
+/**
+ * @summary Take a standing permission back, from the bot's next action on.
+ */
+export type revokeBotActionGrantResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type revokeBotActionGrantResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type revokeBotActionGrantResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type revokeBotActionGrantResponseSuccess =
+  revokeBotActionGrantResponse204 & {
+    headers: Headers;
+  };
+export type revokeBotActionGrantResponseError = (
+  | revokeBotActionGrantResponse403
+  | revokeBotActionGrantResponse404
+) & {
+  headers: Headers;
+};
+
+export type revokeBotActionGrantResponse =
+  | revokeBotActionGrantResponseSuccess
+  | revokeBotActionGrantResponseError;
+
+export const getRevokeBotActionGrantUrl = (botId: string, grantId: string) => {
+  return `/bots/${botId}/action-grants/${grantId}`;
+};
+
+export const revokeBotActionGrant = async (
+  botId: string,
+  grantId: string,
+  options?: RequestInit
+): Promise<revokeBotActionGrantResponse> => {
+  const res = await fetch(getRevokeBotActionGrantUrl(botId, grantId), {
+    ...options,
+    method: 'DELETE',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: revokeBotActionGrantResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as revokeBotActionGrantResponse;
+};
+
+/**
+ * @summary The mode of every type of action of a personal bot.
+ */
+export type listBotActionModesResponse200 = {
+  data: ActionModeSetting[];
+  status: 200;
+};
+
+export type listBotActionModesResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type listBotActionModesResponseSuccess =
+  listBotActionModesResponse200 & {
+    headers: Headers;
+  };
+export type listBotActionModesResponseError = listBotActionModesResponse404 & {
+  headers: Headers;
+};
+
+export type listBotActionModesResponse =
+  | listBotActionModesResponseSuccess
+  | listBotActionModesResponseError;
+
+export const getListBotActionModesUrl = (botId: string) => {
+  return `/bots/${botId}/action-modes`;
+};
+
+export const listBotActionModes = async (
+  botId: string,
+  options?: RequestInit
+): Promise<listBotActionModesResponse> => {
+  const res = await fetch(getListBotActionModesUrl(botId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listBotActionModesResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listBotActionModesResponse;
+};
+
+/**
+ * @summary Choose what a personal bot does about one type of action, from its next
+action on. Choosing `do_it` for email, messages or the calendar lets it
+reach the owner's own addresses without asking.
+ */
+export type setBotActionModeResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type setBotActionModeResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type setBotActionModeResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type setBotActionModeResponseSuccess = setBotActionModeResponse204 & {
+  headers: Headers;
+};
+export type setBotActionModeResponseError = (
+  | setBotActionModeResponse403
+  | setBotActionModeResponse404
+) & {
+  headers: Headers;
+};
+
+export type setBotActionModeResponse =
+  | setBotActionModeResponseSuccess
+  | setBotActionModeResponseError;
+
+export const getSetBotActionModeUrl = (
+  botId: string,
+  actionType: ActionType
+) => {
+  return `/bots/${botId}/action-modes/${actionType}`;
+};
+
+export const setBotActionMode = async (
+  botId: string,
+  actionType: ActionType,
+  setActionModeRequest: SetActionModeRequest,
+  options?: RequestInit
+): Promise<setBotActionModeResponse> => {
+  const res = await fetch(getSetBotActionModeUrl(botId, actionType), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setActionModeRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setBotActionModeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as setBotActionModeResponse;
+};
+
+/**
+ * @summary What a personal bot waits for its owner to approve.
+ */
+export type listBotActionRequestsResponse200 = {
+  data: ActionRequest[];
+  status: 200;
+};
+
+export type listBotActionRequestsResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type listBotActionRequestsResponseSuccess =
+  listBotActionRequestsResponse200 & {
+    headers: Headers;
+  };
+export type listBotActionRequestsResponseError =
+  listBotActionRequestsResponse404 & {
+    headers: Headers;
+  };
+
+export type listBotActionRequestsResponse =
+  | listBotActionRequestsResponseSuccess
+  | listBotActionRequestsResponseError;
+
+export const getListBotActionRequestsUrl = (botId: string) => {
+  return `/bots/${botId}/action-requests`;
+};
+
+export const listBotActionRequests = async (
+  botId: string,
+  options?: RequestInit
+): Promise<listBotActionRequestsResponse> => {
+  const res = await fetch(getListBotActionRequestsUrl(botId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listBotActionRequestsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listBotActionRequestsResponse;
+};
+
+/**
+ * @summary Answer what a personal bot asked. An approval is good for exactly the
+content shown, one time, and for 24 hours from when the bot asked.
+ */
+export type answerBotActionRequestResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type answerBotActionRequestResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type answerBotActionRequestResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type answerBotActionRequestResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type answerBotActionRequestResponse410 = {
+  data: ErrorResponse;
+  status: 410;
+};
+
+export type answerBotActionRequestResponseSuccess =
+  answerBotActionRequestResponse204 & {
+    headers: Headers;
+  };
+export type answerBotActionRequestResponseError = (
+  | answerBotActionRequestResponse403
+  | answerBotActionRequestResponse404
+  | answerBotActionRequestResponse409
+  | answerBotActionRequestResponse410
+) & {
+  headers: Headers;
+};
+
+export type answerBotActionRequestResponse =
+  | answerBotActionRequestResponseSuccess
+  | answerBotActionRequestResponseError;
+
+export const getAnswerBotActionRequestUrl = (
+  botId: string,
+  requestId: string
+) => {
+  return `/bots/${botId}/action-requests/${requestId}`;
+};
+
+export const answerBotActionRequest = async (
+  botId: string,
+  requestId: string,
+  answerActionRequest: AnswerActionRequest,
+  options?: RequestInit
+): Promise<answerBotActionRequestResponse> => {
+  const res = await fetch(getAnswerBotActionRequestUrl(botId, requestId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(answerActionRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: answerBotActionRequestResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as answerBotActionRequestResponse;
+};
+
+/**
+ * @summary What a personal bot did outside its owner's workspace, newest first, with
+the permission or approval that allowed each.
+ */
+export type listBotExternalActionsResponse200 = {
+  data: ExternalAction[];
+  status: 200;
+};
+
+export type listBotExternalActionsResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type listBotExternalActionsResponseSuccess =
+  listBotExternalActionsResponse200 & {
+    headers: Headers;
+  };
+export type listBotExternalActionsResponseError =
+  listBotExternalActionsResponse404 & {
+    headers: Headers;
+  };
+
+export type listBotExternalActionsResponse =
+  | listBotExternalActionsResponseSuccess
+  | listBotExternalActionsResponseError;
+
+export const getListBotExternalActionsUrl = (botId: string) => {
+  return `/bots/${botId}/external-actions`;
+};
+
+export const listBotExternalActions = async (
+  botId: string,
+  options?: RequestInit
+): Promise<listBotExternalActionsResponse> => {
+  const res = await fetch(getListBotExternalActionsUrl(botId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listBotExternalActionsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listBotExternalActionsResponse;
 };
 
 /**

@@ -1,3 +1,5 @@
+import { SessionBotRequests } from '@app/features/bot-profile/activity/session-bot-requests';
+import { useOwnPersonalBot } from '@app/features/bot-profile/queries/bot';
 import { AgentChangesProvider } from '@app/features/changes/agent-session-changes';
 import {
   ChangesHandoff,
@@ -165,7 +167,9 @@ function AgentBlockContent(props: {
     retryLoad,
     startupError,
     retryStartup,
+    turn,
   } = useAgentSession();
+  const ownBot = useOwnPersonalBot(() => session()?.botId);
   const canAutofocusSplitContent = useCanAutofocusSplitContent();
   const { navigatedFromJK } = useNavigatedFromJK();
   const activityFlag = useFeatureFlag(enableAgentSessionActivity);
@@ -287,6 +291,11 @@ function AgentBlockContent(props: {
                       <ReviewNotesDock />
                       <StaleRuntimeCredentialNotice
                         stale={session()?.runtimeCredentialStale ?? false}
+                      />
+                      <SessionBotRequests
+                        botId={ownBot()?.id}
+                        sessionId={sessionId()}
+                        turn={turn()}
                       />
                       <AgentComposer
                         autofocus={

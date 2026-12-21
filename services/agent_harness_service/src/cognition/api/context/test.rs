@@ -671,6 +671,7 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         ),
         kb_tool_context,
         skill_tool_context: agent_tools::build_skill_tool_context(
+            pool.clone(),
             &skills_registry_tool_context,
             &document_tool_context,
         ),

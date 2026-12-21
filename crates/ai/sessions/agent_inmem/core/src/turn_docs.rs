@@ -115,13 +115,15 @@ impl SessionDocs {
     }
 }
 
-fn hash(text: &str) -> u64 {
+/// Tells one request's text from another's.
+pub(crate) fn hash(text: &str) -> u64 {
     let mut hasher = DefaultHasher::new();
     text.hash(&mut hasher);
     hasher.finish()
 }
 
-/// Append each request's documentation to its user message. Only the model's
+/// Append each request's documentation, or its bot's state
+/// ([`crate::bot_context`]), to its user message. Only the model's
 /// copy of the context changes; the session log keeps what the user wrote.
 pub fn inject(messages: &mut [ChatMessage], docs: &[(usize, String)]) {
     let requests = messages

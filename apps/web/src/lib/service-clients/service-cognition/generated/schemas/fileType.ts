@@ -415,6 +415,7 @@ export const FileType = {
   doc: 'doc',
   pptx: 'pptx',
   xlsx: 'xlsx',
+  eml: 'eml',
   db: 'db',
   sqlite: 'sqlite',
   sqlite3: 'sqlite3',

@@ -16,9 +16,13 @@ use {
 };
 
 #[derive(Default)]
-struct Controls {
-    deleted: Mutex<Vec<AgentSessionId>>,
-    controls: Mutex<Vec<(AgentSessionId, Option<RoxUserIdStr<'static>>)>>,
+pub(super) struct Controls {
+    pub(super) deleted: Mutex<Vec<AgentSessionId>>,
+    pub(super) controls: Mutex<Vec<(AgentSessionId, Option<RoxUserIdStr<'static>>)>>,
+    /// Who each control or edit counts as written by.
+    pub(super) prompters: Mutex<Vec<agent_session_core::model::PrompterKind>>,
+    /// The session runs its owner's personal bot.
+    pub(super) personal: bool,
 }
 impl AgentSessionNotificationRecipient for Controls {
     async fn purge_owned_session(
@@ -41,6 +45,7 @@ impl AgentSessionNotificationRecipient for Controls {
         event: ControlEvent,
     ) -> SessionResult<AcceptedControl> {
         self.controls.lock().unwrap().push((id, event.actor));
+        self.prompters.lock().unwrap().push(event.prompter);
         Ok(AcceptedControl {
             action_id: AgentActionId::mint(),
             disposition: agent_session_core::ports::ControlDisposition::Sent,
@@ -55,9 +60,10 @@ impl AgentSessionNotificationRecipient for Controls {
         _: AgentActionId,
         _: String,
         _: Option<RoxUserIdStr<'static>>,
-        _: agent_session_core::control::ControlPrincipal,
+        principal: agent_session_core::control::ControlPrincipal,
     ) -> SessionResult<()> {
-        unreachable!()
+        self.prompters.lock().unwrap().push(principal.prompter());
+        Ok(())
     }
     async fn remove_queued_control(
         &self,
@@ -84,11 +90,18 @@ impl AgentSessionNotificationRecipient for Controls {
     ) -> SessionResult<Option<harness_id::HarnessId>> {
         unreachable!()
     }
+
+    async fn runs_personal_bot(
+        &self,
+        _: AgentSessionId,
+    ) -> agent_session_core::error::Result<bool> {
+        Ok(self.personal)
+    }
 }
 
 #[derive(Clone)]
-struct FakeEntityAccessService {
-    access_level: Option<AccessLevel>,
+pub(super) struct FakeEntityAccessService {
+    pub(super) access_level: Option<AccessLevel>,
 }
 impl EntityAccessService for FakeEntityAccessService {
     async fn generate_entity_access_receipt<T: RequiredPermission>(
@@ -323,6 +336,30 @@ async fn internal_actions_require_user_identity_and_sufficient_entity_access() {
             Some(RoxUserIdStr::try_from(OWNER.to_owned()).unwrap())
         )]
     );
+}
+
+/// Another agent's tool prompts in the owner's name, not in their words.
+#[tokio::test]
+async fn a_tools_prompt_is_the_owners_word_for_no_personal_bot() {
+    use agent_session_core::model::PrompterKind;
+    for (personal, prompter) in [(true, PrompterKind::Program), (false, PrompterKind::User)] {
+        let controls = Arc::new(Controls {
+            personal,
+            ..Controls::default()
+        });
+        let status = request(
+            controls.clone(),
+            AccessLevel::Owner,
+            "POST",
+            "/control",
+            true,
+            true,
+            serde_json::json!({"type": "prompt", "prompt": "Send it"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(*controls.prompters.lock().unwrap(), [prompter]);
+    }
 }
 
 #[tokio::test]

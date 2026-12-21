@@ -12,6 +12,7 @@ use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use sqlx::PgPool;
 
+use scheduled_action_core::bot_limits::BotLimitGate;
 use scheduled_action_core::models::ScheduledAction;
 use scheduled_action_core::ports::ScheduledActionRepo;
 use scheduled_action_core::sponsorship::{
@@ -21,17 +22,26 @@ use scheduled_action_core::sponsorship::{
     SponsorshipTerm,
 };
 
+use crate::pg_bot_run_ledger::run_admission;
 use crate::pg_payer_resolver::PgPayerResolver;
 use crate::pg_scheduled_action_repo::PgScheduledActionRepo;
 
-/// Answers AI admission for routine code from the sponsorships in `db`, for
-/// every host that serves requests its code can make.
+/// Switches a schedule off, unless a personal bot runs it: whether that one is
+/// on is only its owner's to say, and no sponsorship pays for it.
+const DISABLE_SCHEDULE: &str =
+    "UPDATE scheduled_action SET enabled = false WHERE id = $1 AND bot_id IS NULL";
+
+/// Answers AI admission for routine code, for every host that serves requests
+/// its code can make: a personal bot's from its owner's daily limit, any other
+/// from the sponsorships in `db`.
 pub fn pg_routine_consents<B: entity_registry_core::BotFacts + 'static>(
     db: PgPool,
     registrar: entity_registry_db_utils::OwnedEntityRegistrar<B>,
 ) -> Arc<dyn ai_billing_core::admission::RoutineConsents> {
     let actions = Arc::new(PgScheduledActionRepo::new(db.clone(), registrar));
-    let gate = RepositorySponsorshipGate::new(Arc::new(PgSponsorshipRepo::new(db, actions)));
+    let sponsorship =
+        RepositorySponsorshipGate::new(Arc::new(PgSponsorshipRepo::new(db.clone(), actions)));
+    let gate = BotLimitGate::new(Arc::new(sponsorship), run_admission(db));
     Arc::new(SponsoredRoutines::new(Arc::new(gate)))
 }
 
@@ -319,7 +329,7 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
             .execute(&mut *tx)
             .await
             .context("could not pause paid runs")?;
-            sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+            sqlx::query(DISABLE_SCHEDULE)
                 .bind(action_id)
                 .execute(&mut *tx)
                 .await
@@ -349,7 +359,7 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
             .fetch_optional(&mut *tx)
             .await
             .context("could not revoke consent")?;
-            sqlx::query(r#"UPDATE scheduled_action SET enabled = false WHERE id = $1"#)
+            sqlx::query(DISABLE_SCHEDULE)
                 .bind(action_id)
                 .execute(&mut *tx)
                 .await

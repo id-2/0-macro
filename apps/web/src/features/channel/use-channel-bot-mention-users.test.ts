@@ -1,6 +1,7 @@
 import { CURSOR_BOT_ID } from '@core/constant/cursorAgent';
 import type { Agent } from '@service-storage/generated/schemas/agent';
 import type { Bot } from '@service-storage/generated/schemas/bot';
+import type { ChannelBot } from '@service-storage/generated/schemas/channelBot';
 import { createRoot, createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
 
 const flags = vi.hoisted(() => ({ cursor: (): boolean => false }));
 const offline = vi.hoisted(() => ({ ids: new Set<string>() }));
+const channel = vi.hoisted(() => ({ bots: [] as unknown[] }));
 vi.mock('@core/constant/featureFlags', () => ({
   enableCursorAgents: { key: 'enable-cursor-agents-v2' },
 }));
@@ -18,8 +20,9 @@ vi.mock('@app/lib/analytics/posthog', () => ({
 }));
 
 vi.mock('@queries/channel/channel-bots', () => ({
-  useChannelBotsQuery: () => ({ isSuccess: true, data: [] }),
+  useChannelBotsQuery: () => ({ isSuccess: true, data: channel.bots }),
 }));
+vi.mock('@core/context/user', () => ({ useUserId: () => () => 'macro|me' }));
 vi.mock('@queries/agents/agents', () => ({
   useAgentsQuery: () => ({
     isSuccess: true,
@@ -48,6 +51,10 @@ function bot(id: string, name: string, avatarUrl?: string): Bot {
   };
 }
 
+function inChannel(one: Bot, personal = false): ChannelBot {
+  return { ...one, personal };
+}
+
 function agent(
   id: string,
   name: string,
@@ -70,6 +77,31 @@ describe('availableBotMentionUsers', () => {
   beforeEach(() => {
     flags.cursor = () => false;
     offline.ids = new Set<string>();
+    channel.bots = [];
+  });
+
+  it("does not offer another person's personal bot from the channel", () => {
+    const ownedBy = (user_id: string, id: string): Bot => ({
+      ...bot(id, id),
+      owner: { type: 'user', user_id },
+    });
+    channel.bots = [
+      inChannel(ownedBy('macro|me', 'mine'), true),
+      inChannel(ownedBy('macro|other', 'theirs'), true),
+      inChannel(ownedBy('macro|other', 'their-computer')),
+    ];
+    createRoot((dispose) => {
+      const users = useMessageBotMentionUsers(() => ({
+        type: 'channel' as const,
+        id: 'channel-1',
+      }));
+      expect(users().map((user) => user.id)).toEqual([
+        'bot|mine',
+        'bot|their-computer',
+        'bot|codex-agent',
+      ]);
+      dispose();
+    });
   });
 
   it('marks an agent whose runtime is offline', () => {
@@ -121,7 +153,7 @@ describe('availableBotMentionUsers', () => {
     const codex = agent('codex', 'Codex', 'all', 'codex-cloud');
     expect(
       availableBotMentionUsers(
-        [bot(CURSOR_BOT_ID, 'Cursor'), installed.bot],
+        [inChannel(bot(CURSOR_BOT_ID, 'Cursor')), inChannel(installed.bot)],
         [global, installed, codex],
         false
       ).map((user) => user.id)
@@ -130,7 +162,10 @@ describe('availableBotMentionUsers', () => {
   it('hides the built-in Cursor bot before agent metadata is available', () => {
     expect(
       availableBotMentionUsers(
-        [bot(CURSOR_BOT_ID, 'Cursor'), bot('custom', 'Custom agent')],
+        [
+          inChannel(bot(CURSOR_BOT_ID, 'Cursor')),
+          inChannel(bot('custom', 'Custom agent')),
+        ],
         [],
         false
       ).map((user) => user.id)
@@ -154,7 +189,7 @@ describe('availableBotMentionUsers', () => {
       const installed = agent('installed', 'Installed', 'selected', harness);
       expect(
         availableBotMentionUsers(
-          [installed.bot],
+          [inChannel(installed.bot)],
           [global, installed],
           true
         ).map((user) => user.id)
@@ -164,7 +199,7 @@ describe('availableBotMentionUsers', () => {
   it('adds all-channel agents without adding selected agents from other channels', () => {
     expect(
       availableBotMentionUsers(
-        [bot('installed', 'Installed')],
+        [inChannel(bot('installed', 'Installed'))],
         [
           agent('global', 'Global', 'all'),
           agent('selected', 'Selected', 'selected'),
@@ -177,7 +212,7 @@ describe('availableBotMentionUsers', () => {
   it('deduplicates an agent that is also an installed channel bot', () => {
     expect(
       availableBotMentionUsers(
-        [bot('global', 'Global')],
+        [inChannel(bot('global', 'Global'))],
         [agent('global', 'Global', 'all')],
         true
       )

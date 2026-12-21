@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_run SET stop_requested_at = now()\n            WHERE run_id = $1 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6476f263ac2331c75e8dea066170075d7c3d6f8e3c38f3afa6614f25b5f161fd"
+}

@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "e24a7592f94117ff26ad841c40a5e1a23237959f5d3168a39dad7fe7948d81b9",
+    "size": 5879,
+    "unpackedSize": 9262
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:23e9f1b35e4c484b511ac9920c31df040bc46333278c3497ac38ca62322d961f",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-lead-greeter.json",
+      "sha256": "b805d31ccc70a6736c074b00af33d8333a809b1aae8aafad31dd3443288fca08",
+      "size": 222
+    },
+    {
+      "path": "locale/ru/ext-bots-lead-greeter.json",
+      "sha256": "a111a28a9013cb6eb42b755c96293cf37446ef065869d90fef9b9832322f1e95",
+      "size": 351
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "7d87735978cb7a90873071b07a7211aca2458e0285d57594f213444728054a2c",
+      "size": 8689
+    }
+  ],
+  "id": "rox.bots.lead-greeter",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

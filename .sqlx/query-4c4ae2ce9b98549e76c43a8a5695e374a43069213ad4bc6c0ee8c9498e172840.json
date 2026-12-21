@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_run\n            SET status = $2, waiting_since = now(), waiting_until = $3, waiting_state = $4\n            WHERE run_id = $1 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4c4ae2ce9b98549e76c43a8a5695e374a43069213ad4bc6c0ee8c9498e172840"
+}

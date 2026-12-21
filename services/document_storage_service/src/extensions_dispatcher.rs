@@ -586,7 +586,12 @@ pub(crate) async fn handle_extended_broker_call(
             }
             if let Err(error) = backends
                 .workspace
-                .post_message(&caller(user_id)?, channel_id, message_id, markdown.to_owned())
+                .post_message(
+                    &caller(user_id)?,
+                    channel_id,
+                    message_id,
+                    markdown.to_owned(),
+                )
                 .await
             {
                 sqlx::query(

@@ -4,6 +4,7 @@ import { ExtensionsProvider } from '../context/extensions-context';
 import type { ExtensionsSearch, ExtensionsTab } from '../core/route';
 import { ExtensionsRoot } from '../extensions-root';
 import type { ExtensionsHost } from '../primitives/screen';
+import { createFakeBots } from './fake-bots';
 import type { createFakeExtensionsService } from './fake-source';
 
 /**
@@ -18,6 +19,7 @@ export function renderSurface(
     packageId?: string;
     search?: ExtensionsSearch;
     packageLanguage?: string;
+    fakeBots?: ReturnType<typeof createFakeBots>;
   } = {}
 ) {
   const [tab, setTab] = createSignal<ExtensionsTab>(options.tab ?? 'browse');
@@ -26,6 +28,9 @@ export function renderSurface(
     options.search ?? {}
   );
   const opened: string[] = [];
+  const openedBots: [string, string | undefined][] = [];
+  const announced: [string, string | undefined][] = [];
+  const fakeBots = options.fakeBots ?? createFakeBots();
   let operations = 0;
   const host: ExtensionsHost = {
     go(nextTab, nextPackage) {
@@ -37,12 +42,15 @@ export function renderSurface(
     },
     openFirstRun: (id) => opened.push(id),
     openConnections: () => undefined,
+    openBot: (id, openTab) => openedBots.push([id, openTab]),
+    announceBot: (name, handle) => announced.push([name, handle]),
     restart: () => undefined,
   };
   const result = render(() => (
     <ExtensionsProvider
       value={{
-        source: service.source,
+        source: fakeBots.over(service.source),
+        bots: fakeBots.bots,
         language: () => options.packageLanguage ?? 'ru',
         device: 'web',
         newOperationId: () => `op-${++operations}`,
@@ -51,5 +59,13 @@ export function renderSurface(
       <ExtensionsRoot location={{ tab, packageId, search }} host={host} />
     </ExtensionsProvider>
   ));
-  return { ...result, tab, packageId, search, opened };
+  return {
+    ...result,
+    tab,
+    packageId,
+    search,
+    opened,
+    openedBots,
+    announced,
+  };
 }

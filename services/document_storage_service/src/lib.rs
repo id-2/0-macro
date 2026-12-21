@@ -4,6 +4,8 @@
 
 mod agent_approvals_delivery;
 mod api;
+mod bot_browsers;
+mod bot_changes;
 mod config;
 mod db_pools;
 mod extensions_dispatcher;

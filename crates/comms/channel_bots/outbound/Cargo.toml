@@ -6,6 +6,7 @@ version = "0.1.0"
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+agent_attribution = { workspace = true }
 agent_loop = { workspace = true }
 agent_prompts = { workspace = true }
 agent_tools = { workspace = true }

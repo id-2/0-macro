@@ -14,7 +14,7 @@ import { agentSessionWarmKeys } from './keys';
 const CLIENT_WARM_TTL_MS = 5 * 60 * 1000;
 type WarmSession = {
   id: string;
-  model: string;
+  model?: string;
   instructions?: string | null;
   expires: number;
 };
@@ -37,7 +37,7 @@ function warmAgentSessionQueryOptions(owner: string | undefined) {
       if (result.session) {
         return {
           id: result.session.id,
-          model: result.session.model,
+          model: result.session.model ?? undefined,
           instructions: result.session.instructions,
           expires: Date.now() + CLIENT_WARM_TTL_MS,
         } satisfies WarmSession;

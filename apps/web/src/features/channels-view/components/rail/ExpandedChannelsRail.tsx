@@ -762,7 +762,11 @@ function ExpandedBrowse() {
   );
 }
 
-export function ExpandedChannelsRail(props: { search: ChannelRailSearch }) {
+export function ExpandedChannelsRail(props: {
+  search: ChannelRailSearch;
+  /** Above the lists, out of their scroll; a search takes its place. */
+  top?: JSX.Element;
+}) {
   const listTarget = tourTarget(CHANNELS_TOUR.list);
   const rail = useChannelsRail();
   const activeDescendant = () => {
@@ -774,6 +778,7 @@ export function ExpandedChannelsRail(props: { search: ChannelRailSearch }) {
     <>
       <ExpandedHeader search={props.search} />
       <ChannelsLiveCallsSidebar />
+      <Show when={!props.search.isOpen()}>{props.top}</Show>
       <div class="flex min-h-0 flex-1 flex-col">
         <div
           ref={(element) => {

@@ -18,8 +18,13 @@ export interface RunInfo {
   /** When the run counts as happening: its trigger's time. */
   at: string;
   code_acts_as?: RunInfoCodeActsAs;
+  /** It was a trial: what it would have sent was only drafted. */
+  dry_run?: boolean;
   /** When the routine's previous finished run started. */
   previous_at?: RunInfoPreviousAt;
+  /** It was a trial of a routine that waits for an event, and none had
+happened: its agent worked on a made-up one. */
+  sample_event?: boolean;
   /** What started it. */
   started_by: RunStart;
   /** The IANA time zone code reads `at` in, when the run had one. */

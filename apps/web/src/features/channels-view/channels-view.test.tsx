@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(async () => {}),
   prefetchTarget: vi.fn(async () => {}),
   favoriteIds: (): string[] => [],
+  botChatIds: (): string[] => [],
   asideList: (): { open: boolean; onBack: () => void } | undefined => undefined,
 }));
 
@@ -256,6 +257,11 @@ vi.mock('./components/rail/next/mobile/MobileSectionsView', () => ({
     </div>
   ),
 }));
+vi.mock('./components/rail/bot-pin-strip', () => ({
+  RailBotStrip: () => null,
+  TouchBotStrip: () => null,
+  useBotChatIds: () => () => new Set(mocks.botChatIds()),
+}));
 vi.mock('./components/rail/ChannelsRail', () => ({
   ChannelsRail: () => <div data-testid="desktop-rail" />,
 }));
@@ -374,6 +380,7 @@ beforeEach(() => {
   mocks.sectionsLoading = () => false;
   mocks.tab = () => 'browse';
   mocks.favoriteIds = () => [];
+  mocks.botChatIds = () => [];
   mocks.active = () => true;
   mocks.searchOpen = () => false;
   mocks.searchText = () => '';
@@ -661,6 +668,15 @@ describe('mobile dock search wiring', () => {
       );
     }
   );
+
+  it('leaves chats the bot strip shows out of the pinned favorites', () => {
+    mocks.mobileLayout = () => true;
+    setRows(['a', 'bot-chat', 'b'].map((id) => row(id)));
+    mocks.favoriteIds = () => ['bot-chat', 'b', 'a'];
+    mocks.botChatIds = () => ['bot-chat'];
+    render(() => <ChannelsView />);
+    expect(screen.getByTestId('mobile-channels').dataset.pinned).toBe('b,a');
+  });
 });
 
 describe('channel selection loading and recovery', () => {

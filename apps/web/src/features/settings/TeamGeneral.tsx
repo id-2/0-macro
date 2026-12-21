@@ -30,6 +30,7 @@ import {
   getTeamSlugError,
   normalizeTeamSlugInput,
 } from './teamSlug';
+import { TeamBotLimits } from './views/team-bot-limits';
 
 /** Disabled field shown to non-owners, with a tooltip explaining why it's locked.
  *  The muted look comes from `settings-input`'s `:disabled` styling. */
@@ -439,6 +440,9 @@ export function TeamGeneral(props: { team: TeamSummary }) {
             </Show>
           </SettingsCard>
         </SettingsSection>
+        <Show when={isAdminOrOwner()}>
+          <TeamBotLimits teamId={props.team.id} />
+        </Show>
       </SettingsPage>
 
       <Dialog

@@ -25,7 +25,11 @@ import { registerClient } from '@core/util/mockClient';
 import { isTauri } from '@core/util/platform';
 import { platformFetch } from '@core/util/platformFetch';
 import type { ResultError } from '@core/util/result';
-import { type SafeFetchInit, statusError } from '@core/util/safeFetch';
+import {
+  type ErrorResponseHandler,
+  type SafeFetchInit,
+  statusError,
+} from '@core/util/safeFetch';
 import type { IDocumentStorageServiceFile } from '@filesystem/file';
 import type { SerializedEditorState } from 'lexical';
 import { err, ok, type Result } from 'neverthrow';
@@ -58,6 +62,7 @@ import type { CardPosition } from './generated/schemas/cardPosition';
 import type { ChannelAccessDecision } from './generated/schemas/channelAccessDecision';
 import type { ChannelAccessRequest } from './generated/schemas/channelAccessRequest';
 import type { ChannelAccessRequestState } from './generated/schemas/channelAccessRequestState';
+import type { ChannelBot } from './generated/schemas/channelBot';
 import type { ChannelJoinCodeResponse } from './generated/schemas/channelJoinCodeResponse';
 import { ChannelType } from './generated/schemas/channelType';
 import type { ClaimedAccountManagerToken } from './generated/schemas/claimedAccountManagerToken';
@@ -155,6 +160,7 @@ import type { OutsideTeamPeopleResponse } from './generated/schemas/outsideTeamP
 import type { PairingDetails } from './generated/schemas/pairingDetails';
 import type { PatchChannelRequest } from './generated/schemas/patchChannelRequest';
 import type { PatchHarnessRequest } from './generated/schemas/patchHarnessRequest';
+import type { PersonalBotRefused } from './generated/schemas/personalBotRefused';
 import type { PinRequest } from './generated/schemas/pinRequest';
 import type { PipelineRecordPreviews } from './generated/schemas/pipelineRecordPreviews';
 import type { PipelineRecordPreviewsRequest } from './generated/schemas/pipelineRecordPreviewsRequest';
@@ -255,6 +261,47 @@ export function dssFetch<T extends Record<string, any> | null = never>(
   | Promise<Result<void, ResultError<FetchWithTokenErrorCode>[]>> {
   return fetchWithToken<T>(`${dssHost}${url}`, init);
 }
+
+/** The caller has as many personal bots as one person may. */
+export const BOT_LIMIT_REACHED = 'bot_limit_reached';
+/** Another of the caller's bots has the tag. */
+export const HANDLE_TAKEN = 'handle_taken';
+/** The tag belongs to a built-in agent. */
+export const HANDLE_RESERVED = 'handle_reserved';
+
+type AgentRefusalCode =
+  | typeof BOT_LIMIT_REACHED
+  | typeof HANDLE_TAKEN
+  | typeof HANDLE_RESERVED;
+
+/** Why an agent was not saved, where the person can do something about it. The
+ *  service gives a built-in agent's tag no code of its own, only its words. */
+export function agentRefusalCode(
+  status: number,
+  refused: { code?: unknown; message?: unknown } | null
+): AgentRefusalCode | undefined {
+  if (status === 409) {
+    if (refused?.code === BOT_LIMIT_REACHED) return BOT_LIMIT_REACHED;
+    if (refused?.code === HANDLE_TAKEN) return HANDLE_TAKEN;
+  }
+  const isReserved =
+    status === 400 &&
+    typeof refused?.message === 'string' &&
+    refused.message.endsWith('is reserved for a built-in agent');
+  return isReserved ? HANDLE_RESERVED : undefined;
+}
+
+const agentRefusal: ErrorResponseHandler<AgentRefusalCode> = async (
+  response
+) => {
+  const refused: Partial<PersonalBotRefused> | null = await response
+    .json()
+    .catch(() => null);
+  const code = agentRefusalCode(response.status, refused);
+  return code
+    ? { code, message: refused?.message ?? '' }
+    : statusError(response.status);
+};
 
 /** Why the storage service refused to review or commit a merge. */
 export type CrmMergeErrorCode =
@@ -796,20 +843,28 @@ export const storageServiceClient = {
 
   async createAgent(args: CreateAgentRequest & WithHarnessId) {
     return (
-      await dssFetch<Agent & WithHarnessId>(`/agents`, {
-        method: 'POST',
-        body: JSON.stringify(args),
-      })
+      await fetchWithToken<Agent & WithHarnessId, AgentRefusalCode>(
+        `${dssHost}/agents`,
+        {
+          method: 'POST',
+          body: JSON.stringify(args),
+          errorResponseHandler: agentRefusal,
+        }
+      )
     ).map((result) => result);
   },
 
   async updateAgent(args: WithAgentId & UpdateAgentRequest & WithHarnessId) {
     const { agent_id, ...request } = args;
     return (
-      await dssFetch<Agent & WithHarnessId>(`/agents/${agent_id}`, {
-        method: 'PUT',
-        body: JSON.stringify(request),
-      })
+      await fetchWithToken<Agent & WithHarnessId, AgentRefusalCode>(
+        `${dssHost}/agents/${agent_id}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(request),
+          errorResponseHandler: agentRefusal,
+        }
+      )
     ).map((result) => result);
   },
 
@@ -1048,7 +1103,7 @@ export const storageServiceClient = {
 
   async getChannelBots(args: WithChannelId) {
     return (
-      await dssFetch<Bot[]>(`/channels/${args.channel_id}/bots`, {
+      await dssFetch<ChannelBot[]>(`/channels/${args.channel_id}/bots`, {
         method: 'GET',
       })
     ).map((result) => result);

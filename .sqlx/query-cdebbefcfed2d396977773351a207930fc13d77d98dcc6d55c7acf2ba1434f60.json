@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT (SELECT limit_micros FROM bot_daily_limit WHERE user_id = $1) AS of_user,\n                   (SELECT size.limit_micros\n                    FROM team_user AS member\n                    JOIN bot_daily_limit AS size ON size.team_id = member.team_id\n                    WHERE member.user_id = $1) AS of_team,\n                   (SELECT limit_micros FROM bot_daily_limit\n                    WHERE user_id IS NULL AND team_id IS NULL) AS of_platform,\n                   (SELECT size.limit_micros\n                    FROM team_user AS member\n                    JOIN bot_team_limit AS size\n                        ON size.team_id = member.team_id\n                        AND (size.user_id = member.user_id OR size.user_id IS NULL)\n                    WHERE member.user_id = $1\n                    ORDER BY size.user_id NULLS LAST\n                    LIMIT 1) AS by_team_admins\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "of_user",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "of_team",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "of_platform",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "by_team_admins",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "cdebbefcfed2d396977773351a207930fc13d77d98dcc6d55c7acf2ba1434f60"
+}

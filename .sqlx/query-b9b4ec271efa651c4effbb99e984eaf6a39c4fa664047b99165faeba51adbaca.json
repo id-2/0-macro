@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE scheduled_action\n                SET block_reasons = array_remove(block_reasons, $2),\n                    next_run_at = $3,\n                    event_activated_at = CASE\n                        WHEN $4 AND event_activated_at IS NOT NULL THEN $5\n                        ELSE event_activated_at\n                    END,\n                    updated_at = now()\n                WHERE id = $1\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9b4ec271efa651c4effbb99e984eaf6a39c4fa664047b99165faeba51adbaca"
+}

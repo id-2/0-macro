@@ -671,7 +671,10 @@ export const listAgentsResponseItem = zod
       ),
     default_model: zod
       .string()
-      .describe('Model selected specifically for this agent.'),
+      .nullish()
+      .describe(
+        'Model selected specifically for this agent. None for a personal bot:\nRox chooses its model and does not say which.'
+      ),
     harness: zod.string().describe('Harness used to run the agent.'),
     harness_id: zod.union([zod.null(), zod.string()]).optional(),
     instructions: zod
@@ -683,6 +686,12 @@ export const listAgentsResponseItem = zod
       .boolean()
       .describe(
         "Whether the agent works in a repository, which decides how it answers\na channel mention: a coding agent posts a magic chip into its live\nsession, a chat agent replies in the thread. Chosen in the agent's\nsettings; the persona's word, not the runtime's."
+      ),
+    is_default: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Whether this is the personal bot its owner was given to start with.'
       ),
     mcp: zod
       .union([
@@ -719,6 +728,37 @@ export const listAgentsResponseItem = zod
       ])
       .describe(
         "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+      ),
+    paused: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            at: zod.iso.datetime({}).describe('When it was paused.'),
+            by: zod
+              .union([
+                zod
+                  .object({
+                    type: zod.enum(['owner']),
+                  })
+                  .describe('Its owner in person.'),
+                zod
+                  .object({
+                    bot_id: zod.union([zod.null(), zod.string()]).optional(),
+                    type: zod.enum(['program']),
+                  })
+                  .describe("A program with the owner's access."),
+              ])
+              .describe('Who paused a bot.'),
+          })
+          .describe("A bot's pause."),
+      ])
+      .optional(),
+    personal: zod
+      .boolean()
+      .optional()
+      .describe(
+        "Whether this is its owner's personal bot, which counts toward their\nlimit and whose model and runtime Rox chooses."
       ),
     stopped_reason: zod
       .union([
@@ -760,7 +800,9 @@ export const createAgentBody = zod
       ),
     default_model: zod
       .string()
-      .describe('Model selected specifically for this agent.'),
+      .describe(
+        'Model selected specifically for this agent. Ignored for a personal bot.'
+      ),
     description: zod.string().nullish().describe('Optional description.'),
     handle: zod.string().describe('Stable `@` handle.'),
     harness: zod.string().describe('Harness used to run the agent.'),
@@ -852,10 +894,14 @@ export const updateAgentBody = zod
       ),
     default_model: zod
       .string()
-      .describe('Model selected specifically for this agent.'),
+      .describe(
+        'Model selected specifically for this agent. Ignored for a personal bot.'
+      ),
     description: zod.string().nullish().describe('Optional description.'),
     handle: zod.string().describe('Stable `@` handle.'),
-    harness: zod.string().describe('Harness used to run the agent.'),
+    harness: zod
+      .string()
+      .describe('Harness used to run the agent. Ignored for a personal bot.'),
     harness_id: zod.union([zod.null(), zod.string()]).optional(),
     instructions: zod
       .string()
@@ -980,7 +1026,10 @@ export const updateAgentResponse = zod
       ),
     default_model: zod
       .string()
-      .describe('Model selected specifically for this agent.'),
+      .nullish()
+      .describe(
+        'Model selected specifically for this agent. None for a personal bot:\nRox chooses its model and does not say which.'
+      ),
     harness: zod.string().describe('Harness used to run the agent.'),
     harness_id: zod.union([zod.null(), zod.string()]).optional(),
     instructions: zod
@@ -992,6 +1041,12 @@ export const updateAgentResponse = zod
       .boolean()
       .describe(
         "Whether the agent works in a repository, which decides how it answers\na channel mention: a coding agent posts a magic chip into its live\nsession, a chat agent replies in the thread. Chosen in the agent's\nsettings; the persona's word, not the runtime's."
+      ),
+    is_default: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Whether this is the personal bot its owner was given to start with.'
       ),
     mcp: zod
       .union([
@@ -1028,6 +1083,37 @@ export const updateAgentResponse = zod
       ])
       .describe(
         "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+      ),
+    paused: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            at: zod.iso.datetime({}).describe('When it was paused.'),
+            by: zod
+              .union([
+                zod
+                  .object({
+                    type: zod.enum(['owner']),
+                  })
+                  .describe('Its owner in person.'),
+                zod
+                  .object({
+                    bot_id: zod.union([zod.null(), zod.string()]).optional(),
+                    type: zod.enum(['program']),
+                  })
+                  .describe("A program with the owner's access."),
+              ])
+              .describe('Who paused a bot.'),
+          })
+          .describe("A bot's pause."),
+      ])
+      .optional(),
+    personal: zod
+      .boolean()
+      .optional()
+      .describe(
+        "Whether this is its owner's personal bot, which counts toward their\nlimit and whose model and runtime Rox chooses."
       ),
     stopped_reason: zod
       .union([
@@ -1078,7 +1164,10 @@ export const patchAgentBody = zod
           ),
       ])
       .optional(),
-    default_model: zod.string().nullish().describe('Replacement model.'),
+    default_model: zod
+      .string()
+      .nullish()
+      .describe('Replacement model. Refused for a personal bot.'),
     harness: zod
       .union([
         zod.null(),
@@ -1213,7 +1302,10 @@ export const patchAgentResponse = zod
       ),
     default_model: zod
       .string()
-      .describe('Model selected specifically for this agent.'),
+      .nullish()
+      .describe(
+        'Model selected specifically for this agent. None for a personal bot:\nRox chooses its model and does not say which.'
+      ),
     harness: zod.string().describe('Harness used to run the agent.'),
     harness_id: zod.union([zod.null(), zod.string()]).optional(),
     instructions: zod
@@ -1225,6 +1317,12 @@ export const patchAgentResponse = zod
       .boolean()
       .describe(
         "Whether the agent works in a repository, which decides how it answers\na channel mention: a coding agent posts a magic chip into its live\nsession, a chat agent replies in the thread. Chosen in the agent's\nsettings; the persona's word, not the runtime's."
+      ),
+    is_default: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Whether this is the personal bot its owner was given to start with.'
       ),
     mcp: zod
       .union([
@@ -1261,6 +1359,37 @@ export const patchAgentResponse = zod
       ])
       .describe(
         "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+      ),
+    paused: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            at: zod.iso.datetime({}).describe('When it was paused.'),
+            by: zod
+              .union([
+                zod
+                  .object({
+                    type: zod.enum(['owner']),
+                  })
+                  .describe('Its owner in person.'),
+                zod
+                  .object({
+                    bot_id: zod.union([zod.null(), zod.string()]).optional(),
+                    type: zod.enum(['program']),
+                  })
+                  .describe("A program with the owner's access."),
+              ])
+              .describe('Who paused a bot.'),
+          })
+          .describe("A bot's pause."),
+      ])
+      .optional(),
+    personal: zod
+      .boolean()
+      .optional()
+      .describe(
+        "Whether this is its owner's personal bot, which counts toward their\nlimit and whose model and runtime Rox chooses."
       ),
     stopped_reason: zod
       .union([
@@ -1673,6 +1802,20 @@ export const createBotBody = zod
   .describe('Request to create a bot.');
 
 /**
+ * @summary Handler for `POST /bots/default`: make sure the caller was given their
+default personal bot, with a pinned direct chat. Safe to repeat; call it
+again while the state is `creating`.
+ */
+export const ensureDefaultBotResponse = zod
+  .object({
+    bot_id: zod.union([zod.null(), zod.string()]).optional(),
+    state: zod
+      .enum(['creating', 'ready'])
+      .describe("How far a user's default bot has come."),
+  })
+  .describe("A user's default bot, as the request that ensures it answers.");
+
+/**
  * @summary Handler for `GET /bots/me`.
  */
 export const getSelfBotResponse = zod
@@ -1776,6 +1919,1038 @@ export const getBotOwnerProfilesResponse = zod.array(
 );
 
 /**
+ * @summary Handler for `GET /bots/proposals`: the changes to the caller's personal bots
+that wait for them, newest first.
+ */
+export const listBotProposalsQueryParams = zod.object({
+  bot_id: zod
+    .string()
+    .optional()
+    .describe(
+      "Only what waits in this bot's chat: changes to it, changes its own\nprograms asked for, and new bots asked for outside any bot's chat."
+    ),
+});
+
+export const listBotProposalsResponseItem = zod
+  .object({
+    bot_id: zod.union([zod.null(), zod.string()]).optional(),
+    change: zod
+      .union([
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod
+              .string()
+              .nullish()
+              .describe('Avatar URL. Empty for none.'),
+            channels: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    channel_ids: zod
+                      .array(zod.uuid())
+                      .optional()
+                      .describe(
+                        'Selected channels. Must be non-empty only for `selected` scope.'
+                      ),
+                    channel_scope: zod
+                      .enum(['all', 'selected'])
+                      .describe(
+                        'Whether an agent is available everywhere or only in selected channels.'
+                      ),
+                  })
+                  .describe(
+                    'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+                  ),
+              ])
+              .optional(),
+            description: zod
+              .string()
+              .nullish()
+              .describe('Description. Empty for none.'),
+            handle: zod.string().nullish().describe('Mention handle.'),
+            instructions: zod
+              .string()
+              .nullish()
+              .describe('Instructions, whole.'),
+            is_coding: zod
+              .boolean()
+              .nullish()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod.null(),
+                zod
+                  .union([
+                    zod
+                      .object({
+                        scope: zod.enum(['owner_connections']),
+                      })
+                      .describe(
+                        'Whatever apps the person running the session has connected.'
+                      ),
+                    zod
+                      .object({
+                        scope: zod.enum(['selected']),
+                        servers: zod
+                          .array(
+                            zod
+                              .object({
+                                app_slug: zod
+                                  .string()
+                                  .describe(
+                                    'Pipedream app slug, e.g. `linear`.'
+                                  ),
+                                server_name: zod
+                                  .string()
+                                  .describe('Display name, e.g. `Linear`.'),
+                              })
+                              .describe(
+                                'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                              )
+                          )
+                          .describe(
+                            "The apps, in the order the agent's author picked them."
+                          ),
+                      })
+                      .describe('Exactly these apps, connected or not.'),
+                  ])
+                  .describe(
+                    "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+                  ),
+              ])
+              .optional(),
+            name: zod.string().nullish().describe('Display name.'),
+          })
+          .describe(
+            'The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.'
+          )
+          .and(
+            zod.object({
+              kind: zod.enum(['edit_bot']),
+            })
+          )
+          .describe("Change the bot's profile, instructions or settings."),
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod.string().nullish().describe('Avatar URL.'),
+            channels: zod
+              .object({
+                channel_ids: zod
+                  .array(zod.uuid())
+                  .optional()
+                  .describe(
+                    'Selected channels. Must be non-empty only for `selected` scope.'
+                  ),
+                channel_scope: zod
+                  .enum(['all', 'selected'])
+                  .describe(
+                    'Whether an agent is available everywhere or only in selected channels.'
+                  ),
+              })
+              .describe(
+                'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+              ),
+            description: zod.string().nullish().describe('Description.'),
+            handle: zod.string().describe('Mention handle.'),
+            instructions: zod.string().describe('Instructions.'),
+            is_coding: zod
+              .boolean()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod
+                  .object({
+                    scope: zod.enum(['owner_connections']),
+                  })
+                  .describe(
+                    'Whatever apps the person running the session has connected.'
+                  ),
+                zod
+                  .object({
+                    scope: zod.enum(['selected']),
+                    servers: zod
+                      .array(
+                        zod
+                          .object({
+                            app_slug: zod
+                              .string()
+                              .describe('Pipedream app slug, e.g. `linear`.'),
+                            server_name: zod
+                              .string()
+                              .describe('Display name, e.g. `Linear`.'),
+                          })
+                          .describe(
+                            'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                          )
+                      )
+                      .describe(
+                        "The apps, in the order the agent's author picked them."
+                      ),
+                  })
+                  .describe('Exactly these apps, connected or not.'),
+              ])
+              .describe(
+                "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+              ),
+            name: zod.string().describe('Display name.'),
+          })
+          .describe('A personal bot to create.')
+          .and(
+            zod.object({
+              kind: zod.enum(['create_bot']),
+            })
+          )
+          .describe('Create another personal bot.'),
+        zod
+          .object({
+            channel_id: zod.uuid().describe('The channel.'),
+            kind: zod.enum(['join_channel']),
+          })
+          .describe('Add the bot to a channel.'),
+        zod
+          .object({
+            kind: zod.enum(['enable_skill']),
+            skill_id: zod.uuid().describe('The skill.'),
+          })
+          .describe('Turn a skill on for the bot.'),
+        zod
+          .object({
+            kind: zod.enum(['enable_routine']),
+            routine_id: zod.uuid().describe('The routine.'),
+          })
+          .describe("Turn one of the bot's routines on."),
+        zod
+          .object({
+            kind: zod.enum(['set_routine_priority']),
+            priority: zod
+              .enum(['normal', 'important'])
+              .describe(
+                "Which of a bot's routines stop first as its owner's daily limit runs out."
+              ),
+            routine_id: zod.uuid().describe('The routine.'),
+          })
+          .describe(
+            "Change which of the bot's routines stop first as the daily limit runs out."
+          ),
+      ])
+      .describe('A change to a personal bot waiting for its owner.'),
+    created_at: zod.iso.datetime({}).describe('When it was proposed.'),
+    expires_at: zod.iso
+      .datetime({})
+      .describe('When it can no longer be applied.'),
+    id: zod.uuid().describe('Proposal id.'),
+    previous: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod
+              .string()
+              .nullish()
+              .describe('Avatar URL. Empty for none.'),
+            channels: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    channel_ids: zod
+                      .array(zod.uuid())
+                      .optional()
+                      .describe(
+                        'Selected channels. Must be non-empty only for `selected` scope.'
+                      ),
+                    channel_scope: zod
+                      .enum(['all', 'selected'])
+                      .describe(
+                        'Whether an agent is available everywhere or only in selected channels.'
+                      ),
+                  })
+                  .describe(
+                    'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+                  ),
+              ])
+              .optional(),
+            description: zod
+              .string()
+              .nullish()
+              .describe('Description. Empty for none.'),
+            handle: zod.string().nullish().describe('Mention handle.'),
+            instructions: zod
+              .string()
+              .nullish()
+              .describe('Instructions, whole.'),
+            is_coding: zod
+              .boolean()
+              .nullish()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod.null(),
+                zod
+                  .union([
+                    zod
+                      .object({
+                        scope: zod.enum(['owner_connections']),
+                      })
+                      .describe(
+                        'Whatever apps the person running the session has connected.'
+                      ),
+                    zod
+                      .object({
+                        scope: zod.enum(['selected']),
+                        servers: zod
+                          .array(
+                            zod
+                              .object({
+                                app_slug: zod
+                                  .string()
+                                  .describe(
+                                    'Pipedream app slug, e.g. `linear`.'
+                                  ),
+                                server_name: zod
+                                  .string()
+                                  .describe('Display name, e.g. `Linear`.'),
+                              })
+                              .describe(
+                                'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                              )
+                          )
+                          .describe(
+                            "The apps, in the order the agent's author picked them."
+                          ),
+                      })
+                      .describe('Exactly these apps, connected or not.'),
+                  ])
+                  .describe(
+                    "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+                  ),
+              ])
+              .optional(),
+            name: zod.string().nullish().describe('Display name.'),
+          })
+          .describe(
+            'The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.'
+          ),
+      ])
+      .optional(),
+    proposed_by: zod.union([zod.null(), zod.string()]).optional(),
+    status: zod
+      .enum(['pending', 'applied', 'rejected', 'stale', 'expired'])
+      .describe('What became of a proposal.'),
+    subject: zod
+      .string()
+      .nullish()
+      .describe(
+        'The name of the skill, routine or channel the change is about.'
+      ),
+  })
+  .describe('A change waiting for, or answered by, the owner of the bot.');
+export const listBotProposalsResponse = zod.array(listBotProposalsResponseItem);
+
+/**
+ * @summary Handler for `POST /bots/proposals/{proposal_id}/apply`: make the proposed
+change. Only the owner in person may.
+ */
+export const applyBotProposalParams = zod.object({
+  proposal_id: zod.uuid().describe('Proposal ID'),
+});
+
+export const applyBotProposalResponse = zod
+  .object({
+    bot_id: zod.union([zod.null(), zod.string()]).optional(),
+    change: zod
+      .union([
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod
+              .string()
+              .nullish()
+              .describe('Avatar URL. Empty for none.'),
+            channels: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    channel_ids: zod
+                      .array(zod.uuid())
+                      .optional()
+                      .describe(
+                        'Selected channels. Must be non-empty only for `selected` scope.'
+                      ),
+                    channel_scope: zod
+                      .enum(['all', 'selected'])
+                      .describe(
+                        'Whether an agent is available everywhere or only in selected channels.'
+                      ),
+                  })
+                  .describe(
+                    'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+                  ),
+              ])
+              .optional(),
+            description: zod
+              .string()
+              .nullish()
+              .describe('Description. Empty for none.'),
+            handle: zod.string().nullish().describe('Mention handle.'),
+            instructions: zod
+              .string()
+              .nullish()
+              .describe('Instructions, whole.'),
+            is_coding: zod
+              .boolean()
+              .nullish()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod.null(),
+                zod
+                  .union([
+                    zod
+                      .object({
+                        scope: zod.enum(['owner_connections']),
+                      })
+                      .describe(
+                        'Whatever apps the person running the session has connected.'
+                      ),
+                    zod
+                      .object({
+                        scope: zod.enum(['selected']),
+                        servers: zod
+                          .array(
+                            zod
+                              .object({
+                                app_slug: zod
+                                  .string()
+                                  .describe(
+                                    'Pipedream app slug, e.g. `linear`.'
+                                  ),
+                                server_name: zod
+                                  .string()
+                                  .describe('Display name, e.g. `Linear`.'),
+                              })
+                              .describe(
+                                'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                              )
+                          )
+                          .describe(
+                            "The apps, in the order the agent's author picked them."
+                          ),
+                      })
+                      .describe('Exactly these apps, connected or not.'),
+                  ])
+                  .describe(
+                    "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+                  ),
+              ])
+              .optional(),
+            name: zod.string().nullish().describe('Display name.'),
+          })
+          .describe(
+            'The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.'
+          )
+          .and(
+            zod.object({
+              kind: zod.enum(['edit_bot']),
+            })
+          )
+          .describe("Change the bot's profile, instructions or settings."),
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod.string().nullish().describe('Avatar URL.'),
+            channels: zod
+              .object({
+                channel_ids: zod
+                  .array(zod.uuid())
+                  .optional()
+                  .describe(
+                    'Selected channels. Must be non-empty only for `selected` scope.'
+                  ),
+                channel_scope: zod
+                  .enum(['all', 'selected'])
+                  .describe(
+                    'Whether an agent is available everywhere or only in selected channels.'
+                  ),
+              })
+              .describe(
+                'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+              ),
+            description: zod.string().nullish().describe('Description.'),
+            handle: zod.string().describe('Mention handle.'),
+            instructions: zod.string().describe('Instructions.'),
+            is_coding: zod
+              .boolean()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod
+                  .object({
+                    scope: zod.enum(['owner_connections']),
+                  })
+                  .describe(
+                    'Whatever apps the person running the session has connected.'
+                  ),
+                zod
+                  .object({
+                    scope: zod.enum(['selected']),
+                    servers: zod
+                      .array(
+                        zod
+                          .object({
+                            app_slug: zod
+                              .string()
+                              .describe('Pipedream app slug, e.g. `linear`.'),
+                            server_name: zod
+                              .string()
+                              .describe('Display name, e.g. `Linear`.'),
+                          })
+                          .describe(
+                            'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                          )
+                      )
+                      .describe(
+                        "The apps, in the order the agent's author picked them."
+                      ),
+                  })
+                  .describe('Exactly these apps, connected or not.'),
+              ])
+              .describe(
+                "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+              ),
+            name: zod.string().describe('Display name.'),
+          })
+          .describe('A personal bot to create.')
+          .and(
+            zod.object({
+              kind: zod.enum(['create_bot']),
+            })
+          )
+          .describe('Create another personal bot.'),
+        zod
+          .object({
+            channel_id: zod.uuid().describe('The channel.'),
+            kind: zod.enum(['join_channel']),
+          })
+          .describe('Add the bot to a channel.'),
+        zod
+          .object({
+            kind: zod.enum(['enable_skill']),
+            skill_id: zod.uuid().describe('The skill.'),
+          })
+          .describe('Turn a skill on for the bot.'),
+        zod
+          .object({
+            kind: zod.enum(['enable_routine']),
+            routine_id: zod.uuid().describe('The routine.'),
+          })
+          .describe("Turn one of the bot's routines on."),
+        zod
+          .object({
+            kind: zod.enum(['set_routine_priority']),
+            priority: zod
+              .enum(['normal', 'important'])
+              .describe(
+                "Which of a bot's routines stop first as its owner's daily limit runs out."
+              ),
+            routine_id: zod.uuid().describe('The routine.'),
+          })
+          .describe(
+            "Change which of the bot's routines stop first as the daily limit runs out."
+          ),
+      ])
+      .describe('A change to a personal bot waiting for its owner.'),
+    created_at: zod.iso.datetime({}).describe('When it was proposed.'),
+    expires_at: zod.iso
+      .datetime({})
+      .describe('When it can no longer be applied.'),
+    id: zod.uuid().describe('Proposal id.'),
+    previous: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod
+              .string()
+              .nullish()
+              .describe('Avatar URL. Empty for none.'),
+            channels: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    channel_ids: zod
+                      .array(zod.uuid())
+                      .optional()
+                      .describe(
+                        'Selected channels. Must be non-empty only for `selected` scope.'
+                      ),
+                    channel_scope: zod
+                      .enum(['all', 'selected'])
+                      .describe(
+                        'Whether an agent is available everywhere or only in selected channels.'
+                      ),
+                  })
+                  .describe(
+                    'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+                  ),
+              ])
+              .optional(),
+            description: zod
+              .string()
+              .nullish()
+              .describe('Description. Empty for none.'),
+            handle: zod.string().nullish().describe('Mention handle.'),
+            instructions: zod
+              .string()
+              .nullish()
+              .describe('Instructions, whole.'),
+            is_coding: zod
+              .boolean()
+              .nullish()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod.null(),
+                zod
+                  .union([
+                    zod
+                      .object({
+                        scope: zod.enum(['owner_connections']),
+                      })
+                      .describe(
+                        'Whatever apps the person running the session has connected.'
+                      ),
+                    zod
+                      .object({
+                        scope: zod.enum(['selected']),
+                        servers: zod
+                          .array(
+                            zod
+                              .object({
+                                app_slug: zod
+                                  .string()
+                                  .describe(
+                                    'Pipedream app slug, e.g. `linear`.'
+                                  ),
+                                server_name: zod
+                                  .string()
+                                  .describe('Display name, e.g. `Linear`.'),
+                              })
+                              .describe(
+                                'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                              )
+                          )
+                          .describe(
+                            "The apps, in the order the agent's author picked them."
+                          ),
+                      })
+                      .describe('Exactly these apps, connected or not.'),
+                  ])
+                  .describe(
+                    "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+                  ),
+              ])
+              .optional(),
+            name: zod.string().nullish().describe('Display name.'),
+          })
+          .describe(
+            'The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.'
+          ),
+      ])
+      .optional(),
+    proposed_by: zod.union([zod.null(), zod.string()]).optional(),
+    status: zod
+      .enum(['pending', 'applied', 'rejected', 'stale', 'expired'])
+      .describe('What became of a proposal.'),
+    subject: zod
+      .string()
+      .nullish()
+      .describe(
+        'The name of the skill, routine or channel the change is about.'
+      ),
+  })
+  .describe('A change waiting for, or answered by, the owner of the bot.');
+
+/**
+ * @summary Handler for `POST /bots/proposals/{proposal_id}/reject`: turn the proposed
+change down. Only the owner in person may.
+ */
+export const rejectBotProposalParams = zod.object({
+  proposal_id: zod.uuid().describe('Proposal ID'),
+});
+
+export const rejectBotProposalResponse = zod
+  .object({
+    bot_id: zod.union([zod.null(), zod.string()]).optional(),
+    change: zod
+      .union([
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod
+              .string()
+              .nullish()
+              .describe('Avatar URL. Empty for none.'),
+            channels: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    channel_ids: zod
+                      .array(zod.uuid())
+                      .optional()
+                      .describe(
+                        'Selected channels. Must be non-empty only for `selected` scope.'
+                      ),
+                    channel_scope: zod
+                      .enum(['all', 'selected'])
+                      .describe(
+                        'Whether an agent is available everywhere or only in selected channels.'
+                      ),
+                  })
+                  .describe(
+                    'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+                  ),
+              ])
+              .optional(),
+            description: zod
+              .string()
+              .nullish()
+              .describe('Description. Empty for none.'),
+            handle: zod.string().nullish().describe('Mention handle.'),
+            instructions: zod
+              .string()
+              .nullish()
+              .describe('Instructions, whole.'),
+            is_coding: zod
+              .boolean()
+              .nullish()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod.null(),
+                zod
+                  .union([
+                    zod
+                      .object({
+                        scope: zod.enum(['owner_connections']),
+                      })
+                      .describe(
+                        'Whatever apps the person running the session has connected.'
+                      ),
+                    zod
+                      .object({
+                        scope: zod.enum(['selected']),
+                        servers: zod
+                          .array(
+                            zod
+                              .object({
+                                app_slug: zod
+                                  .string()
+                                  .describe(
+                                    'Pipedream app slug, e.g. `linear`.'
+                                  ),
+                                server_name: zod
+                                  .string()
+                                  .describe('Display name, e.g. `Linear`.'),
+                              })
+                              .describe(
+                                'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                              )
+                          )
+                          .describe(
+                            "The apps, in the order the agent's author picked them."
+                          ),
+                      })
+                      .describe('Exactly these apps, connected or not.'),
+                  ])
+                  .describe(
+                    "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+                  ),
+              ])
+              .optional(),
+            name: zod.string().nullish().describe('Display name.'),
+          })
+          .describe(
+            'The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.'
+          )
+          .and(
+            zod.object({
+              kind: zod.enum(['edit_bot']),
+            })
+          )
+          .describe("Change the bot's profile, instructions or settings."),
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod.string().nullish().describe('Avatar URL.'),
+            channels: zod
+              .object({
+                channel_ids: zod
+                  .array(zod.uuid())
+                  .optional()
+                  .describe(
+                    'Selected channels. Must be non-empty only for `selected` scope.'
+                  ),
+                channel_scope: zod
+                  .enum(['all', 'selected'])
+                  .describe(
+                    'Whether an agent is available everywhere or only in selected channels.'
+                  ),
+              })
+              .describe(
+                'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+              ),
+            description: zod.string().nullish().describe('Description.'),
+            handle: zod.string().describe('Mention handle.'),
+            instructions: zod.string().describe('Instructions.'),
+            is_coding: zod
+              .boolean()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod
+                  .object({
+                    scope: zod.enum(['owner_connections']),
+                  })
+                  .describe(
+                    'Whatever apps the person running the session has connected.'
+                  ),
+                zod
+                  .object({
+                    scope: zod.enum(['selected']),
+                    servers: zod
+                      .array(
+                        zod
+                          .object({
+                            app_slug: zod
+                              .string()
+                              .describe('Pipedream app slug, e.g. `linear`.'),
+                            server_name: zod
+                              .string()
+                              .describe('Display name, e.g. `Linear`.'),
+                          })
+                          .describe(
+                            'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                          )
+                      )
+                      .describe(
+                        "The apps, in the order the agent's author picked them."
+                      ),
+                  })
+                  .describe('Exactly these apps, connected or not.'),
+              ])
+              .describe(
+                "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+              ),
+            name: zod.string().describe('Display name.'),
+          })
+          .describe('A personal bot to create.')
+          .and(
+            zod.object({
+              kind: zod.enum(['create_bot']),
+            })
+          )
+          .describe('Create another personal bot.'),
+        zod
+          .object({
+            channel_id: zod.uuid().describe('The channel.'),
+            kind: zod.enum(['join_channel']),
+          })
+          .describe('Add the bot to a channel.'),
+        zod
+          .object({
+            kind: zod.enum(['enable_skill']),
+            skill_id: zod.uuid().describe('The skill.'),
+          })
+          .describe('Turn a skill on for the bot.'),
+        zod
+          .object({
+            kind: zod.enum(['enable_routine']),
+            routine_id: zod.uuid().describe('The routine.'),
+          })
+          .describe("Turn one of the bot's routines on."),
+        zod
+          .object({
+            kind: zod.enum(['set_routine_priority']),
+            priority: zod
+              .enum(['normal', 'important'])
+              .describe(
+                "Which of a bot's routines stop first as its owner's daily limit runs out."
+              ),
+            routine_id: zod.uuid().describe('The routine.'),
+          })
+          .describe(
+            "Change which of the bot's routines stop first as the daily limit runs out."
+          ),
+      ])
+      .describe('A change to a personal bot waiting for its owner.'),
+    created_at: zod.iso.datetime({}).describe('When it was proposed.'),
+    expires_at: zod.iso
+      .datetime({})
+      .describe('When it can no longer be applied.'),
+    id: zod.uuid().describe('Proposal id.'),
+    previous: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            auto_accept_permissions: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'Whether its sessions approve permission requests without asking.'
+              ),
+            avatar_url: zod
+              .string()
+              .nullish()
+              .describe('Avatar URL. Empty for none.'),
+            channels: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    channel_ids: zod
+                      .array(zod.uuid())
+                      .optional()
+                      .describe(
+                        'Selected channels. Must be non-empty only for `selected` scope.'
+                      ),
+                    channel_scope: zod
+                      .enum(['all', 'selected'])
+                      .describe(
+                        'Whether an agent is available everywhere or only in selected channels.'
+                      ),
+                  })
+                  .describe(
+                    'Where an agent can be mentioned: everywhere its owner can use it, or\nexactly the listed channels.'
+                  ),
+              ])
+              .optional(),
+            description: zod
+              .string()
+              .nullish()
+              .describe('Description. Empty for none.'),
+            handle: zod.string().nullish().describe('Mention handle.'),
+            instructions: zod
+              .string()
+              .nullish()
+              .describe('Instructions, whole.'),
+            is_coding: zod
+              .boolean()
+              .nullish()
+              .describe('Whether it works in a repository.'),
+            mcp: zod
+              .union([
+                zod.null(),
+                zod
+                  .union([
+                    zod
+                      .object({
+                        scope: zod.enum(['owner_connections']),
+                      })
+                      .describe(
+                        'Whatever apps the person running the session has connected.'
+                      ),
+                    zod
+                      .object({
+                        scope: zod.enum(['selected']),
+                        servers: zod
+                          .array(
+                            zod
+                              .object({
+                                app_slug: zod
+                                  .string()
+                                  .describe(
+                                    'Pipedream app slug, e.g. `linear`.'
+                                  ),
+                                server_name: zod
+                                  .string()
+                                  .describe('Display name, e.g. `Linear`.'),
+                              })
+                              .describe(
+                                'One Pipedream app an agent lists under [`AgentMcpServers::Selected`].\n\nOnly the catalog identity is stored. Whether a given person has connected\nthe app is theirs, resolved at call time by the egress proxy, never here.'
+                              )
+                          )
+                          .describe(
+                            "The apps, in the order the agent's author picked them."
+                          ),
+                      })
+                      .describe('Exactly these apps, connected or not.'),
+                  ])
+                  .describe(
+                    "Which Pipedream MCP servers an agent's sessions are handed.\n\nOne value for the whole choice, so a selection can never travel without\nits scope or a scope without its selection. Serialized with a `scope` tag,\nwhich the generated TypeScript sees as a discriminated union."
+                  ),
+              ])
+              .optional(),
+            name: zod.string().nullish().describe('Display name.'),
+          })
+          .describe(
+            'The parts of a personal bot a proposal changes; an absent one stays as it\nis. Its model and runtime are not among them: Rox chooses those.'
+          ),
+      ])
+      .optional(),
+    proposed_by: zod.union([zod.null(), zod.string()]).optional(),
+    status: zod
+      .enum(['pending', 'applied', 'rejected', 'stale', 'expired'])
+      .describe('What became of a proposal.'),
+    subject: zod
+      .string()
+      .nullish()
+      .describe(
+        'The name of the skill, routine or channel the change is about.'
+      ),
+  })
+  .describe('A change waiting for, or answered by, the owner of the bot.');
+
+/**
  * @summary Handler for `GET /bots/{bot_id}`.
  */
 export const getBotParams = zod.object({
@@ -1827,7 +3002,8 @@ export const getBotResponse = zod
   .describe('Bot row.\n\nClients deserialize this, so both derives are used.');
 
 /**
- * @summary Handler for `DELETE /bots/{bot_id}`.
+ * @summary Handler for `DELETE /bots/{bot_id}`. A user's own agent is out of use at
+once; deleting it again finishes removing what it kept.
  */
 export const deleteBotParams = zod.object({
   bot_id: zod.string().describe('Bot ID'),
@@ -1900,6 +3076,98 @@ export const patchBotResponse = zod
   .describe('Bot row.\n\nClients deserialize this, so both derives are used.');
 
 /**
+ * @summary The sites a personal bot is signed in to, and until when.
+ */
+export const listBotBrowserLoginsParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+});
+
+export const listBotBrowserLoginsResponseItem = zod
+  .object({
+    expiresAt: zod.iso.datetime({}).describe('When the bot stops using it.'),
+    savedAt: zod.iso.datetime({}).describe('When the owner last signed in.'),
+    site: zod
+      .string()
+      .describe(
+        'A website: a domain name in lowercase ASCII, standing for itself and\neverything under it. Never an address, a port or a single label.'
+      ),
+  })
+  .describe('A site a bot is signed in to, without the login itself.');
+export const listBotBrowserLoginsResponse = zod.array(
+  listBotBrowserLoginsResponseItem
+);
+
+/**
+ * @summary Forget a personal bot's login for a site. A browser the bot has open stops
+before its next step. The site itself is not told, so signing out of every
+device there also ends what it remembers.
+ */
+export const revokeBotBrowserLoginParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  site: zod.string().describe('The site'),
+});
+
+/**
+ * @summary Say that the owner has the screen of a bot's browser open. The app repeats
+it while they do; a minute after the last time they no longer count as
+watching.
+ */
+export const recordBotBrowserPresenceParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  browser_session_id: zod.string().describe('The browser on the screen'),
+});
+
+/**
+ * @summary The sites a personal bot's browser may visit.
+ */
+export const listBotBrowserSitesParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+});
+
+export const listBotBrowserSitesResponseItem = zod
+  .object({
+    addedAt: zod.iso.datetime({}).describe('When the owner added it.'),
+    site: zod
+      .string()
+      .describe(
+        'A website: a domain name in lowercase ASCII, standing for itself and\neverything under it. Never an address, a port or a single label.'
+      ),
+  })
+  .describe('A site a bot may visit.');
+export const listBotBrowserSitesResponse = zod.array(
+  listBotBrowserSitesResponseItem
+);
+
+/**
+ * @summary Let a personal bot's browser visit a site and everything under it, from the
+next browser it opens. Safe to repeat.
+ */
+export const addBotBrowserSiteParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  site: zod.string().describe("The site's domain name, in its ASCII form"),
+});
+
+export const addBotBrowserSiteResponse = zod
+  .object({
+    addedAt: zod.iso.datetime({}).describe('When the owner added it.'),
+    site: zod
+      .string()
+      .describe(
+        'A website: a domain name in lowercase ASCII, standing for itself and\neverything under it. Never an address, a port or a single label.'
+      ),
+  })
+  .describe('A site a bot may visit.');
+
+/**
+ * @summary Take a site off a personal bot's list and forget its login there. A browser
+the bot has open stops before its next step.
+ */
+export const removeBotBrowserSiteParams = zod.object({
+  bot_id: zod.uuid().describe('The personal bot'),
+  site: zod.string().describe('The site'),
+});
+
+/**
  * @summary Handler for `GET /bots/{bot_id}/channels`.
  */
 export const listBotChannelsParams = zod.object({
@@ -1926,6 +3194,82 @@ export const listBotChannelsResponse = zod.array(listBotChannelsResponseItem);
 export const removeBotFromChannelByBotParams = zod.object({
   bot_id: zod.string().describe('Bot ID'),
   channel_id: zod.uuid().describe('Channel ID'),
+});
+
+/**
+ * @summary Handler for `POST /bots/{bot_id}/pause`: stop a personal bot's work and hold
+its routines. It still answers in its chats. A program may pause a bot too.
+ */
+export const pauseBotParams = zod.object({
+  bot_id: zod.string().describe('Bot ID'),
+});
+
+export const pauseBotResponse = zod
+  .object({
+    at: zod.iso.datetime({}).describe('When it was paused.'),
+    by: zod
+      .union([
+        zod
+          .object({
+            type: zod.enum(['owner']),
+          })
+          .describe('Its owner in person.'),
+        zod
+          .object({
+            bot_id: zod.union([zod.null(), zod.string()]).optional(),
+            type: zod.enum(['program']),
+          })
+          .describe("A program with the owner's access."),
+      ])
+      .describe('Who paused a bot.'),
+  })
+  .describe("A bot's pause.");
+
+/**
+ * @summary Handler for `POST /bots/{bot_id}/proposals`: ask the bot's owner to turn a
+skill or routine on, or to change a routine's priority. Changes to the bot
+itself become proposals when a program sends them to their own routes.
+ */
+export const proposeBotChangeParams = zod.object({
+  bot_id: zod.string().describe('Bot ID'),
+});
+
+export const proposeBotChangeBody = zod
+  .union([
+    zod
+      .object({
+        kind: zod.enum(['enable_skill']),
+        skill_id: zod.uuid().describe('The skill.'),
+      })
+      .describe('Turn a skill on for the bot.'),
+    zod
+      .object({
+        kind: zod.enum(['enable_routine']),
+        routine_id: zod.uuid().describe('The routine.'),
+      })
+      .describe("Turn one of the bot's routines on."),
+    zod
+      .object({
+        kind: zod.enum(['set_routine_priority']),
+        priority: zod
+          .enum(['normal', 'important'])
+          .describe(
+            "Which of a bot's routines stop first as its owner's daily limit runs out."
+          ),
+        routine_id: zod.uuid().describe('The routine.'),
+      })
+      .describe("Change the priority of one of the bot's routines."),
+  ])
+  .describe(
+    'A request to propose something a bot may only be given by its owner.'
+  );
+
+/**
+ * @summary Handler for `POST /bots/{bot_id}/resume`: let a paused bot work again. Only
+its owner in person may; runs missed meanwhile are not made up.
+ */
+export const resumeBotParams = zod.object({
+  bot_id: zod.string().describe('Bot ID'),
 });
 
 /**
@@ -7582,7 +8926,17 @@ export const listChannelBotsResponseItem = zod
       .optional(),
     updated_at: zod.iso.datetime({}).describe('Update timestamp.'),
   })
-  .describe('Bot row.\n\nClients deserialize this, so both derives are used.');
+  .describe('Bot row.\n\nClients deserialize this, so both derives are used.')
+  .and(
+    zod.object({
+      personal: zod
+        .boolean()
+        .describe(
+          "Whether it is its owner's personal bot, which nobody else can summon."
+        ),
+    })
+  )
+  .describe("A bot in a channel's list.");
 export const listChannelBotsResponse = zod.array(listChannelBotsResponseItem);
 
 /**
@@ -45708,6 +47062,32 @@ export const extensionsCatalogResponse = zod
       .array(
         zod
           .object({
+            bot: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    avatar: zod.string().describe('Avatar as a data URL.'),
+                    description: zod
+                      .object({
+                        en: zod.string().describe('English.'),
+                        ru: zod.string().describe('Russian.'),
+                      })
+                      .describe(
+                        'A text of a bot template in both of its languages.'
+                      ),
+                    name: zod
+                      .object({
+                        en: zod.string().describe('English.'),
+                        ru: zod.string().describe('Russian.'),
+                      })
+                      .describe(
+                        'A text of a bot template in both of its languages.'
+                      ),
+                  })
+                  .describe('What the card of a bot template shows.'),
+              ])
+              .optional(),
             categories: zod.array(zod.string()).describe('Category ids.'),
             compatibility: zod
               .object({
@@ -45810,6 +47190,32 @@ export const extensionsPackageResponse = zod
       .describe('Package ids the release depends on.'),
     item: zod
       .object({
+        bot: zod
+          .union([
+            zod.null(),
+            zod
+              .object({
+                avatar: zod.string().describe('Avatar as a data URL.'),
+                description: zod
+                  .object({
+                    en: zod.string().describe('English.'),
+                    ru: zod.string().describe('Russian.'),
+                  })
+                  .describe(
+                    'A text of a bot template in both of its languages.'
+                  ),
+                name: zod
+                  .object({
+                    en: zod.string().describe('English.'),
+                    ru: zod.string().describe('Russian.'),
+                  })
+                  .describe(
+                    'A text of a bot template in both of its languages.'
+                  ),
+              })
+              .describe('What the card of a bot template shows.'),
+          ])
+          .optional(),
         categories: zod.array(zod.string()).describe('Category ids.'),
         compatibility: zod
           .object({
@@ -46303,6 +47709,7 @@ export const extensionsDisableResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
+    botId: zod.uuid().nullish().describe('The bot the operation created.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -46365,6 +47772,7 @@ export const extensionsEnableResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
+    botId: zod.uuid().nullish().describe('The bot the operation created.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -46427,6 +47835,7 @@ export const extensionsInstallResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
+    botId: zod.uuid().nullish().describe('The bot the operation created.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -46532,6 +47941,7 @@ export const extensionsRemoveResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
+    botId: zod.uuid().nullish().describe('The bot the operation created.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -46594,6 +48004,7 @@ export const extensionsRollbackResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
+    botId: zod.uuid().nullish().describe('The bot the operation created.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -46656,6 +48067,7 @@ export const extensionsUpdateResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
+    botId: zod.uuid().nullish().describe('The bot the operation created.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -46725,6 +48137,25 @@ export const extensionsPlanBody = zod
       .array(
         zod
           .object({
+            bot: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    locale: zod
+                      .enum(['en', 'ru'])
+                      .describe('A language a template is written in.'),
+                    timezone: zod
+                      .string()
+                      .describe(
+                        "IANA time zone the automations' schedules run in."
+                      ),
+                  })
+                  .describe(
+                    'What the interface tells about the person who installs a template.'
+                  ),
+              ])
+              .optional(),
             capabilities: zod
               .array(zod.string())
               .nullish()
@@ -46788,6 +48219,25 @@ export const extensionsPlanResponse = zod
       .array(
         zod
           .object({
+            bot: zod
+              .union([
+                zod.null(),
+                zod
+                  .object({
+                    locale: zod
+                      .enum(['en', 'ru'])
+                      .describe('A language a template is written in.'),
+                    timezone: zod
+                      .string()
+                      .describe(
+                        "IANA time zone the automations' schedules run in."
+                      ),
+                  })
+                  .describe(
+                    'What the interface tells about the person who installs a template.'
+                  ),
+              ])
+              .optional(),
             capabilities: zod
               .array(zod.string())
               .nullish()
@@ -46879,6 +48329,59 @@ export const extensionsPlanResponse = zod
               )
           )
           .describe('Reasons the plan cannot apply; empty when it can.'),
+        bot: zod
+          .union([
+            zod.null(),
+            zod
+              .object({
+                automations: zod
+                  .array(
+                    zod
+                      .object({
+                        id: zod.string().describe('Its id in the template.'),
+                        missingConnections: zod
+                          .array(zod.string())
+                          .describe(
+                            'Services it needs that the person has not connected.'
+                          ),
+                        name: zod
+                          .string()
+                          .describe("Name in the person's language."),
+                      })
+                      .describe(
+                        'One automation on the screen a person confirms.'
+                      )
+                  )
+                  .describe(
+                    'Automations the bot starts with, all off until the person tries each one.'
+                  ),
+                connections: zod
+                  .array(
+                    zod
+                      .object({
+                        app: zod.string().describe('App slug.'),
+                        connected: zod
+                          .boolean()
+                          .describe('Whether the person has connected it.'),
+                      })
+                      .describe('One service on the screen a person confirms.')
+                  )
+                  .describe('Services the bot uses.'),
+                description: zod
+                  .string()
+                  .describe("Description in the person's language."),
+                handle: zod
+                  .string()
+                  .describe(
+                    'Handle the bot asks for; it gets a suffix when the handle is taken.'
+                  ),
+                name: zod.string().describe("Name in the person's language."),
+              })
+              .describe(
+                'The bot a plan creates. The plan digest covers it, so a consent binds to what was shown.'
+              ),
+          ])
+          .optional(),
         dependentsAffected: zod
           .array(zod.string())
           .describe('Installed packages that depend on a changed one.'),

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.silence-watcher",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Silence Watcher",
+        "summary": "Finds letters you sent that nobody answered and suggests a polite reminder."
+      },
+      "ru": {
+        "name": "Кто не ответил",
+        "summary": "Находит ваши письма, на которые никто не ответил, и предлагает вежливое напоминание."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "mail"
+    ]
+  }
+}

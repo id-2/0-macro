@@ -1,5 +1,9 @@
 use super::*;
 use crate::config::{Environment, StaticFileServiceDynamodbTableName, StaticStorageBucket};
+use agent_correlation_core::{
+    Correlation, CorrelationError, CorrelationRepository, SessionScope,
+    program_actions::{ProgramActions, ProgramRefusal, ProgramRequest, ProgramVerdict},
+};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -64,7 +68,53 @@ fn service_with(
             user_api_keys,
         ))),
     };
-    app(state, jwt)
+    app(
+        state,
+        CorrelationState::new(Sessions, jwt).with_program_actions(Arc::new(PausedBot)),
+    )
+}
+
+/// Every credential below is of one agent's session.
+struct Sessions;
+
+#[async_trait::async_trait]
+impl CorrelationRepository for Sessions {
+    async fn create(
+        &self,
+        _: uuid::Uuid,
+        _: uuid::Uuid,
+        _: Option<SessionScope>,
+    ) -> Result<uuid::Uuid, CorrelationError> {
+        unreachable!("the service only reads correlations")
+    }
+
+    async fn find(&self, _: uuid::Uuid) -> Result<Option<Correlation>, CorrelationError> {
+        Ok(Some(Correlation {
+            session_id: uuid::Uuid::from_u128(2),
+            agent_id: uuid::Uuid::from_u128(3),
+            scope: None,
+        }))
+    }
+}
+
+/// The owner's choices for a bot they paused: it only reads.
+struct PausedBot;
+
+#[async_trait::async_trait]
+impl ProgramActions for PausedBot {
+    async fn review(
+        &self,
+        request: ProgramRequest<'_>,
+    ) -> Result<ProgramVerdict, rootcause::Report> {
+        if request.method == "GET" {
+            return Ok(ProgramVerdict::Allow);
+        }
+        Ok(ProgramVerdict::Refuse(ProgramRefusal {
+            code: "bot_paused",
+            message: "paused".to_owned(),
+            request_id: None,
+        }))
+    }
 }
 
 fn credential(scope: Option<&str>) -> String {
@@ -129,6 +179,17 @@ async fn a_scoped_credential_is_refused_outside_its_scope() {
         status("GET", "/api/health", Some(credential(Some("generation")))).await,
         StatusCode::OK
     );
+}
+
+/// A personal bot's code stores a file only while its owner's choices let it.
+#[tokio::test]
+async fn a_paused_bots_code_stores_no_file() {
+    let bot = || Some(credential(Some("personal_bot")));
+    assert_eq!(
+        status("PUT", "/api/file", bot()).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(status("GET", "/api/health", bot()).await, StatusCode::OK);
 }
 
 /// A file has no trash, so an artifact's page that may change things still

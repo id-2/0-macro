@@ -1563,7 +1563,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             &self,
             _: uuid::Uuid,
             _: Option<u16>,
-        ) -> futures::future::BoxFuture<'_, anyhow::Result<SponsorshipGrant>> {
+        ) -> futures::future::BoxFuture<'_, anyhow::Result<Option<SponsorshipGrant>>> {
             Box::pin(async { anyhow::bail!("the gateway asks for a queued action's grant") })
         }
 

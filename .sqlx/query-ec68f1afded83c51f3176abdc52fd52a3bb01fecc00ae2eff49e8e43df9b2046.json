@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_background_initiative\n            SET last_proposal = $2, last_proposed_at = $3\n            WHERE bot_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec68f1afded83c51f3176abdc52fd52a3bb01fecc00ae2eff49e8e43df9b2046"
+}

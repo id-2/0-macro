@@ -288,6 +288,7 @@ fn action_owned_by(owner: Owner) -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 

@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO bot_background_initiative (bot_id, enabled)\n            SELECT id, $3 FROM bots\n            WHERE id = $1 AND owner_user_id = $2 AND personal AND deleted_at IS NULL\n            ON CONFLICT (bot_id) DO UPDATE\n            SET enabled = EXCLUDED.enabled, updated_at = now()\n            RETURNING enabled, last_day, last_proposed_at\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_day",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_proposed_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "9d4bd485295448085bfb017d7ec748856eef9885eaa06986d2cdf34d326fcb01"
+}

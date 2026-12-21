@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO bot_browser_sites (bot_id, site, user_id)\n                VALUES ($1, $2, $3)\n                RETURNING added_at\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "added_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "51707f20f6bc0888f09398cf6b012304dbee0ed5bce7552969e84145e2d1e5b7"
+}

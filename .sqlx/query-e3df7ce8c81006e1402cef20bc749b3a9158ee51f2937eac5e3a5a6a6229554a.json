@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action\n            SET block_reasons = array_append(block_reasons, $2), updated_at = now()\n            WHERE id = ANY($1) AND bot_id IS NOT NULL AND NOT $2 = ANY(block_reasons)\n            RETURNING id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e3df7ce8c81006e1402cef20bc749b3a9158ee51f2937eac5e3a5a6a6229554a"
+}

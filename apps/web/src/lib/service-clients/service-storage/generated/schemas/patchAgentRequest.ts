@@ -27,7 +27,7 @@ prompt (`false`). A patch cannot clear the choice back to unset; an
 explicit `false` prompts exactly as unset does. */
   auto_accept_permissions?: PatchAgentRequestAutoAcceptPermissions;
   channels?: PatchAgentRequestChannels;
-  /** Replacement model. */
+  /** Replacement model. Refused for a personal bot. */
   default_model?: PatchAgentRequestDefaultModel;
   harness?: PatchAgentRequestHarness;
   /** Replacement instructions, whole. */

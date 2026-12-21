@@ -115,14 +115,45 @@ fn api_router(api_context: ApiContext) -> Router {
         authorization_state.clone(),
     );
 
-    let skill_state = skills_inbound::axum_router::SkillRouterState::new(
+    let skill_service = api_context
+        .tool_service_context
+        .skill_tool_context
+        .service
+        .clone();
+    // Routine changes are proposed by the routine routes, not by these.
+    let skill_proposals = bots_core::proposals::BotProposalService::new(
         api_context
             .tool_service_context
-            .skill_tool_context
+            .bot_tool_context
             .service
+            .as_ref()
             .clone(),
-        authorization_state.clone(),
+        bots_outbound::pg_bots_repo::PgBotsRepo::new(api_context.db.clone()),
+        std::sync::Arc::new(bots_outbound::approved_changes::ApprovedSkills(
+            skill_service.clone(),
+        )),
+        std::sync::Arc::new(bots_core::proposals::RoutineChangesUnavailable),
     );
+    let skill_state = skills_inbound::axum_router::SkillRouterState::new(
+        skill_service,
+        authorization_state.clone(),
+    )
+    .with_proposals(std::sync::Arc::new(skill_proposals));
+
+    // The rates the bots' daily limit is held against, so both read the same.
+    let prices = ai_billing_core::FALLBACK_TOKEN_PRICES;
+    let bot_spend_state = ai_usage_inbound::BotSpendRouterState {
+        spend: std::sync::Arc::new(ai_usage_outbound::PgBotSpend::new(
+            api_context.db.clone(),
+            ai_usage_core::FallbackTokenRates {
+                input: prices.input,
+                output: prices.output,
+                cache_read: prices.cache_read,
+                cache_write: prices.cache_write,
+            },
+        )),
+        authorization_state: authorization_state.clone(),
+    };
 
     // Legacy MCP clients received unscoped upstream tokens. Those grants
     // must be retired before we expose new owner-only actions.
@@ -192,6 +223,7 @@ fn api_router(api_context: ApiContext) -> Router {
                 authorization_state: authorization_state.clone(),
             },
         ))
+        .merge(ai_usage_inbound::bot_spend_router(bot_spend_state))
         .merge(
             image_generation_inbound::axum_router::image_generation_router(image_generation_state),
         )

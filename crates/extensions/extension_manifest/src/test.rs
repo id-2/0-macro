@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 const TEAM_TASKS: &str = include_str!("../fixtures/rox.team-tasks.json");
 const INTERACTIVE_ANSWERS: &str = include_str!("../fixtures/rox.interactive-answers.json");
 const WORK_PROGRESS: &str = include_str!("../fixtures/rox.work-progress.json");
+const INBOX_BOT: &str = include_str!("../fixtures/rox.bots.inbox.json");
 
 fn fixture(text: &str) -> Value {
     serde_json::from_str(text).expect("fixtures are JSON")
@@ -109,6 +110,82 @@ fn an_unknown_member_is_schema_invalid() {
     });
     fails_with(ProblemCode::SchemaInvalid, |value| {
         value["extra"] = json!(true)
+    });
+}
+
+/// The bot template with one change; it must fail with `schema_invalid` at `place`.
+fn template_fails_at(place: &str, change: impl FnOnce(&mut Value)) {
+    let mut value = fixture(INBOX_BOT);
+    change(&mut value);
+    let problems = decode_manifest(&value).expect_err("the change breaks a rule");
+    let found: Vec<(ProblemCode, &str)> = problems
+        .iter()
+        .map(|problem| (problem.code, problem.place.as_str()))
+        .collect();
+    assert_eq!(found, [(ProblemCode::SchemaInvalid, place)]);
+}
+
+#[test]
+fn a_bot_template_validates_without_a_contribution() {
+    assert_eq!(codes_with(&fixture(INBOX_BOT), &[]), vec![]);
+
+    let template = decoded(INBOX_BOT).bot_template.expect("a template");
+    assert_eq!(template.name.ru, "Помощник по почте");
+    assert_eq!(template.automations.len(), 2);
+}
+
+#[test]
+fn a_bot_template_cannot_set_what_belongs_to_the_owner() {
+    let template = "/botTemplate";
+    for (member, value) in [
+        ("permissionModes", json!({ "email.send": "allow" })),
+        ("autoAcceptPermissions", json!(true)),
+        ("memory", json!(["The owner likes short replies."])),
+        ("logins", json!([])),
+        ("history", json!([])),
+    ] {
+        template_fails_at(&format!("botTemplate.{member}"), |manifest| {
+            at(manifest, template)[member] = value;
+        });
+    }
+    template_fails_at("botTemplate.automations[0].enabled", |manifest| {
+        at(manifest, "/botTemplate/automations/0")["enabled"] = json!(true);
+    });
+    template_fails_at("botTemplate.automations[0].blockReasons", |manifest| {
+        at(manifest, "/botTemplate/automations/0")["blockReasons"] = json!([]);
+    });
+}
+
+#[test]
+fn a_bot_template_carries_no_code_and_no_capability() {
+    template_fails_at("execution", |manifest| {
+        manifest["execution"] = json!({ "kind": "bundled", "web": true });
+    });
+    template_fails_at("permissions", |manifest| {
+        manifest["permissions"] =
+            json!([{ "capability": "tasks.read", "reasonKey": "perm_tasks_read_reason" }]);
+    });
+    template_fails_at("display.categories", |manifest| {
+        manifest["display"]["categories"] = json!([]);
+    });
+}
+
+#[test]
+fn a_bot_template_is_whole() {
+    template_fails_at("botTemplate.name.ru", |manifest| {
+        *at(manifest, "/botTemplate/name/ru") = json!(" ");
+    });
+    template_fails_at("botTemplate.automations", |manifest| {
+        *at(manifest, "/botTemplate/automations/1/id") = json!("morning-digest");
+    });
+    template_fails_at("botTemplate.automations[1].connections", |manifest| {
+        at(manifest, "/botTemplate/automations/1")["connections"] = json!(["slack"]);
+    });
+    template_fails_at("botTemplate.avatar", |manifest| {
+        *at(manifest, "/botTemplate/avatar") = json!("https://example.com/bot.png");
+    });
+    template_fails_at("botTemplate.automations[0].trigger", |manifest| {
+        *at(manifest, "/botTemplate/automations/0/trigger/cron") = json!("every morning");
     });
 }
 
@@ -845,7 +922,10 @@ fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
         "slot": "chat-code-block", "mode": "exclusive", "qualifiers": ["sql"],
         "handler": "sqlBlock"
     });
-    assert_eq!(surface_codes(code_block.clone(), &["messages.read"]), vec![]);
+    assert_eq!(
+        surface_codes(code_block.clone(), &["messages.read"]),
+        vec![]
+    );
 
     // The place fixes the mode.
     let mut additive = code_block.clone();
@@ -874,7 +954,10 @@ fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
     );
     let mut untyped = badge;
     untyped.as_object_mut().unwrap().remove("objectTypes");
-    assert_eq!(surface_codes(untyped, &[]), vec![ProblemCode::SchemaInvalid]);
+    assert_eq!(
+        surface_codes(untyped, &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 
     // An overlay reads no host data; it takes no qualifiers.
     let overlay = json!({
@@ -884,7 +967,10 @@ fn a_slot_names_its_mode_and_the_capabilities_of_its_props() {
     assert_eq!(surface_codes(overlay.clone(), &[]), vec![]);
     let mut qualified = overlay;
     qualified["qualifiers"] = json!(["sql"]);
-    assert_eq!(surface_codes(qualified, &[]), vec![ProblemCode::SchemaInvalid]);
+    assert_eq!(
+        surface_codes(qualified, &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 }
 
 #[test]
@@ -905,9 +991,15 @@ fn every_slot_place_has_a_wire_name_and_a_mode() {
         );
     }
     for target in TransformTarget::ALL {
-        assert_eq!(serde_json::to_value(target).unwrap(), json!(target.as_str()));
+        assert_eq!(
+            serde_json::to_value(target).unwrap(),
+            json!(target.as_str())
+        );
     }
-    assert_eq!(holder_key(SlotId::ChatCodeBlock, Some("sql")), "chat-code-block:sql");
+    assert_eq!(
+        holder_key(SlotId::ChatCodeBlock, Some("sql")),
+        "chat-code-block:sql"
+    );
     assert_eq!(holder_key(SlotId::TaskCard, None), "task-card");
 }
 
@@ -1007,7 +1099,11 @@ fn an_mcp_server_is_https_and_names_its_remote_mcp_entry() {
     ] {
         let mut plain = server.clone();
         plain["url"] = json!(url);
-        assert_eq!(agent_codes(plain), vec![ProblemCode::SchemaInvalid], "{url}");
+        assert_eq!(
+            agent_codes(plain),
+            vec![ProblemCode::SchemaInvalid],
+            "{url}"
+        );
     }
     let mut unknown = server;
     unknown["connection"] = json!("other");
@@ -1024,15 +1120,25 @@ fn chat_and_app_places_fix_their_mode_and_capabilities() {
     };
     // Message places read messages; a package without messages.read is refused.
     for slot in ["chat-message-action", "chat-message-meta"] {
-        assert_eq!(surface_codes(place(slot, "additive"), &["messages.read"]), vec![]);
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &["messages.read"]),
+            vec![]
+        );
         assert_eq!(
             surface_codes(place(slot, "additive"), &[]),
             vec![ProblemCode::ToolRequiresUndeclared]
         );
     }
     // Session places read sessions.
-    for slot in ["approval-detail", "session-row-status", "session-row-action"] {
-        assert_eq!(surface_codes(place(slot, "additive"), &["sessions.read"]), vec![]);
+    for slot in [
+        "approval-detail",
+        "session-row-status",
+        "session-row-action",
+    ] {
+        assert_eq!(
+            surface_codes(place(slot, "additive"), &["sessions.read"]),
+            vec![]
+        );
         assert_eq!(
             surface_codes(place(slot, "additive"), &[]),
             vec![ProblemCode::ToolRequiresUndeclared]

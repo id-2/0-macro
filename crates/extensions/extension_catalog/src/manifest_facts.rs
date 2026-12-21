@@ -12,7 +12,7 @@ use crate::error::CatalogError;
 use crate::model::{Compatibility, DeclaredDependency, ExecutionKind, Platform, Source};
 
 /// Catalog-relevant facts of one manifest.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManifestFacts {
     /// `<publisher>.<name>`.
@@ -38,6 +38,19 @@ pub struct ManifestFacts {
     pub source: Source,
     /// `{ namespace, supported }`.
     pub locales: LocaleFacts,
+    /// `{ categories?, ... }`.
+    pub display: DisplayFacts,
+    /// Present for a bot template; `extension_manifest` checks what is inside.
+    #[serde(default)]
+    pub bot_template: Option<serde::de::IgnoredAny>,
+}
+
+/// The part of the manifest's `display` the catalog card repeats.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct DisplayFacts {
+    /// Category ids.
+    #[serde(default)]
+    pub categories: Vec<String>,
 }
 
 /// Manifest publisher.

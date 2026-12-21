@@ -661,6 +661,7 @@ pub async fn build_tool_service_context_from_env(
     let skills_registry_tool_context =
         crate::tool_context::build_skills_registry_tool_context(pool.clone());
     let skill_tool_context = crate::tool_context::build_skill_tool_context(
+        pool.clone(),
         &skills_registry_tool_context,
         &document_tool_context,
     );

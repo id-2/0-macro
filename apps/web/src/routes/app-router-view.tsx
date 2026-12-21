@@ -65,6 +65,7 @@ import {
   AgentScreenRouteView,
   AgentsRouteView,
   BookingLinksRouteView,
+  BotProfileRouteView,
   CalendarRouteView,
   CalendarSearchRouteView,
   CalendarSettingsRouteView,
@@ -145,6 +146,7 @@ import {
   baseRoute,
   bookingLinksRoute,
   bookingReceiptRoute,
+  botProfileRoute,
   calendarSearchRoute,
   calendarSettingsRoute,
   calendarShareAcceptRoute,
@@ -460,6 +462,11 @@ export function appRouteElements(): JSX.Element {
           definition={agentDmsRoute}
           component={AgentsRouteView}
           loading={AgentsViewSkeleton}
+        />
+        <Route
+          definition={botProfileRoute}
+          component={BotProfileRouteView}
+          loading={SettingsViewSkeleton}
         />
         <Route
           definition={homeSplitRoute}

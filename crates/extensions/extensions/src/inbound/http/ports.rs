@@ -5,6 +5,7 @@
 //! layer has no dependency on storage or domain internals. Adapters map their domain types into
 //! these and map every failure to one [`ErrorCode`].
 use super::model::*;
+use crate::domain::bot_template::TemplateBot;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -105,6 +106,8 @@ pub enum ErrorCode {
     RoxTooNew,
     /// The package does not support this platform.
     PlatformUnsupported,
+    /// The person has as many bots as they may.
+    BotLimitReached,
     /// Request syntax or a violated input invariant.
     InvalidInput,
     /// The operation or host-mediated call was cancelled.
@@ -211,6 +214,15 @@ pub trait ExtensionLifecycle: Send + Sync {
     ) -> Result<SafeModeState, PortError>;
     /// Leave safe mode. The router calls it only for a person's session, after the consent dialog.
     async fn exit_safe_mode(&self, caller: &Caller) -> Result<SafeModeState, PortError>;
+    /// The caller's bots made from templates, with what newer releases offer them.
+    async fn template_bots(&self, caller: &Caller) -> Result<Vec<TemplateBot>, PortError>;
+    /// Give one of them the chosen parts of a newer release. Idempotent on the release.
+    async fn update_template_bot(
+        &self,
+        caller: &Caller,
+        bot: Uuid,
+        request: BotUpdateRequest,
+    ) -> Result<(), PortError>;
 }
 
 /// Authority service (role P4): team roles, grants, revocation and the audit journal.

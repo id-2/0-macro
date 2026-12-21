@@ -2,7 +2,7 @@ import { throwOnErr } from '@core/util/result';
 import { invalidateBotChannels, invalidateBots } from '@queries/bots/bots';
 import { queryClient } from '@queries/client';
 import { storageServiceClient } from '@service-storage/client';
-import type { Bot } from '@service-storage/generated/schemas/bot';
+import type { ChannelBot } from '@service-storage/generated/schemas/channelBot';
 import type { CreateChannelScopedBotRequest } from '@service-storage/generated/schemas/createChannelScopedBotRequest';
 import { queryOptions, useMutation, useQuery } from '@tanstack/solid-query';
 import { channelKeys } from './keys';
@@ -32,7 +32,7 @@ function channelBotsQueryOptions(channelId: string) {
   return queryOptions({
     queryKey: channelKeys.channelBots(channelId).queryKey,
     enabled: !!channelId,
-    queryFn: (): Promise<Bot[]> =>
+    queryFn: (): Promise<ChannelBot[]> =>
       throwOnErr(() =>
         storageServiceClient.getChannelBots({ channel_id: channelId })
       ),

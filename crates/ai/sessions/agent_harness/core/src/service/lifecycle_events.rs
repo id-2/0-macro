@@ -138,12 +138,20 @@ where
 
     /// Publish `agent_session.opened` for a row just created.
     pub(super) async fn publish_opened(&self, session: &AgentSession) {
-        match self.identity_of(session).await {
-            Ok(identity) => {
+        let known = tokio::try_join!(self.identity_of(session), async {
+            Ok::<_, HarnessError>(self.sessions.session_bot(session.bot_id).await?)
+        });
+        match known {
+            Ok((identity, bot)) => {
+                // Never left out: instances of the last release need the field.
+                let model = match bot.personal_owner {
+                    Some(_) => String::new(),
+                    None => session.model.clone(),
+                };
                 self.lifecycle_publisher
                     .publish(AgentSessionLifecycleEvent::Opened(SessionOpenedMetadata {
                         identity,
-                        model: session.model.clone(),
+                        model,
                         harness: session.harness.clone(),
                     }))
                     .await;

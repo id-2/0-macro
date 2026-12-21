@@ -2,6 +2,8 @@
 //! agent transport are adapter concerns; admission and authorization policy are
 //! domain concerns.
 
+use ai_usage_core::{AiFeature, RoutineUsage, UsageContext};
+use bot_id::BotId;
 use chrono::{DateTime, Utc};
 use entity_access_core::models::{
     EntityAccessReceipt, EntityType, RequiredPermission, ViewAccessLevel, ViewOnly,
@@ -150,6 +152,12 @@ pub enum CancellationReason {
     ConditionUnavailable,
     /// The owner is not in the event routines rollout.
     NotEnabled,
+    /// A bot's routine was busy and already held as many events as it takes
+    /// ([`crate::run_lifecycle::MAX_QUEUED_EVENTS`]).
+    QueueFull,
+    /// It waited while a bot's routine was busy, and the next run took it with
+    /// the others that did instead of it getting a run of its own.
+    JoinedRun,
 }
 
 /// All outcomes are terminal. In particular, failure and interruption never
@@ -185,6 +193,7 @@ pub enum EventRunState {
 pub struct EventActionConfiguration {
     pub action_id: Uuid,
     pub owner: Owner,
+    /// Its owner has it on and nothing blocks it.
     pub enabled: bool,
     pub revision: ConfigurationRevision,
     pub filters: EventFilters,
@@ -192,6 +201,10 @@ pub struct EventActionConfiguration {
     /// The routine this one follows, when a routine's run created it: its
     /// AI spend totals under that one.
     pub parent_id: Option<Uuid>,
+    /// The personal bot it belongs to. One run of such a routine takes every
+    /// event that waited while it was busy. Any other routine runs once per
+    /// event: its code reads a single triggering item.
+    pub bot: Option<BotId>,
 }
 
 #[derive(Debug, Clone)]
@@ -199,7 +212,12 @@ pub struct PendingEventRun {
     pub action_id: Uuid,
     pub revision: ConfigurationRevision,
     pub event: EventReference,
-    pub admitted_at: DateTime<Utc>,
+    /// Since when what can't be checked about it now is tried again: its
+    /// admission or, if later, when a run of its routine was last put off.
+    pub retried_since: DateTime<Utc>,
+    /// Its routine's conditions were found to hold for it, and the run that
+    /// took it was put off.
+    pub condition_met: bool,
     /// The trace the event was admitted in, which its run joins.
     pub traceparent: Option<String>,
 }
@@ -304,14 +322,21 @@ impl AuthorizedEventRun {
 }
 
 impl EventActionConfiguration {
-    /// What run `run`'s AI, its condition check's too, is recorded against.
-    pub fn usage(&self, run: ClaimToken) -> ai_usage_core::RoutineUsage {
-        ai_usage_core::RoutineUsage {
-            routine_id: self.action_id,
-            root_id: self.parent_id.unwrap_or(self.action_id),
-            run_id: Some(run.as_uuid()),
-            step: None,
-        }
+    /// What `owner`'s condition check for run `run` is recorded as. A personal
+    /// bot's is its background work, which the daily limit for bots pays for.
+    pub fn condition_usage(&self, owner: RoxUserIdStr<'static>, run: ClaimToken) -> UsageContext {
+        let feature = match self.bot {
+            Some(_) => AiFeature::BotBackground,
+            None => AiFeature::RoutineCondition,
+        };
+        UsageContext::new(feature, owner)
+            .with_bot(self.bot.map(|bot| bot.as_uuid()))
+            .with_routine(Some(RoutineUsage {
+                routine_id: self.action_id,
+                root_id: self.parent_id.unwrap_or(self.action_id),
+                run_id: Some(run.as_uuid()),
+                step: None,
+            }))
     }
 
     fn check_pending(&self, pending: &PendingEventRun) -> Result<(), CancellationReason> {
@@ -335,6 +360,8 @@ impl EventActionConfiguration {
 /// transition do not retroactively undo a run. Execution must not claim again.
 pub struct ClaimedEventRun {
     pub run: AuthorizedEventRun,
+    /// The other events this run takes, oldest first; its owner may read them.
+    pub joined: Vec<EventReference>,
     pub action: ScheduledAction,
     pub token: ClaimToken,
     pub started_at: DateTime<Utc>,
@@ -345,8 +372,10 @@ pub struct ClaimedEventRun {
 pub enum AdmissionResult {
     Admitted,
     AlreadyPresent,
-    /// Deleted, disabled, changed trigger/revision or outside activation.
+    /// Deleted, disabled, blocked, changed trigger/revision or outside activation.
     Ineligible,
+    /// Recorded as dropped: the routine holds as many events as it takes.
+    QueueFull,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -362,6 +391,18 @@ pub enum FinalizationResult {
 pub struct EventExecutionResult {
     pub outcome: EventRunOutcome,
     pub record: Option<ActionExecutionRecord>,
+    /// Set when the run is not over, so there is nothing to finalize.
+    pub unfinished: Option<Unfinished>,
+}
+
+/// Why an event's run is not over although its execution is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unfinished {
+    /// It keeps its claim until its owner answers ([`crate::waiting_runs`]).
+    WaitsForOwner,
+    /// It never started: its events are pending again
+    /// ([`crate::run_lifecycle::RunLog::postpone`]).
+    Postponed,
 }
 
 pub struct FinalizeEventRun {
@@ -398,7 +439,9 @@ pub trait EventRunRepository: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Option<EventActionConfiguration>, Report>> + Send;
 
     /// Atomically recheck enabled/event trigger/revision/activation and insert
-    /// ON CONFLICT DO NOTHING. Redelivery after partial fan-out is safe.
+    /// ON CONFLICT DO NOTHING. Redelivery after partial fan-out is safe. A new
+    /// event past [`crate::run_lifecycle::MAX_QUEUED_EVENTS`] pending ones of a
+    /// personal bot's routine is recorded as cancelled, `QueueFull`.
     fn admit(
         &self,
         action_id: Uuid,
@@ -422,6 +465,24 @@ pub trait EventRunRepository: Send + Sync + 'static {
         &self,
         limit: PageSize,
     ) -> impl Future<Output = Result<Vec<PendingEventRun>, Report>> + Send;
+
+    /// One action's pending runs, oldest first.
+    fn queued_runs(
+        &self,
+        action_id: Uuid,
+        limit: PageSize,
+    ) -> impl Future<Output = Result<Vec<PendingEventRun>, Report>> + Send;
+
+    /// End the pending runs of `events` as taken by the action's run under
+    /// claim `token`, which must be the one in progress. The events taken: one
+    /// that is no longer pending is left out. They keep an external delivery's
+    /// payload until that run ends, as it may still be postponed.
+    fn join_queued(
+        &self,
+        action_id: Uuid,
+        token: ClaimToken,
+        events: &[EventId],
+    ) -> impl Future<Output = Result<Vec<EventId>, Report>> + Send;
 
     /// Atomically claim action + oldest pending run and transition to started.
     /// Recheck revision, enabled/event trigger and no other active execution

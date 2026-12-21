@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "e1f066dc198e5b69f57eb6bde3d2e7453563730aa7466186de457b4e1bb59aa2",
+    "size": 6233,
+    "unpackedSize": 9827
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:d840427d8ee00d1044108f82cfedac8bcc12f4d489f632bcdf341ea1e1336051",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-reply-drafter.json",
+      "sha256": "1f0c1df3d1392eeaac50dae9da6a6340601bb220633aba304a840a88b8721847",
+      "size": 247
+    },
+    {
+      "path": "locale/ru/ext-bots-reply-drafter.json",
+      "sha256": "0b515a3947ab7df08b3bcf83902ecc878a157b47d0f4cbd8f6f42b475d3b1d69",
+      "size": 415
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "45e753394ca91903c0dc57e9bff7a0f0e0a50a576aab1bf6f128a675096d7206",
+      "size": 9165
+    }
+  ],
+  "id": "rox.bots.reply-drafter",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

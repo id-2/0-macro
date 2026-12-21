@@ -1,6 +1,6 @@
 //! SDK discovery and one awaited code execution exposed as ordinary tools.
 use agent_code_mode_core::{
-    CodeModeError, ExecutionId, ExecutionReceipt, Program, ProgramRequest, Revision,
+    CodeFor, CodeModeError, ExecutionId, ExecutionReceipt, Program, ProgramRequest, Revision,
     SessionCodeMode, SymbolReferences, TaskDocumentation, UserCodeMode, UserExecutionReceipt,
     documentation_for_task, read_symbols, with_attached_skill,
 };
@@ -27,6 +27,8 @@ pub struct CodeModeToolContext {
     pub service: Arc<dyn SessionCodeMode>,
     /// The session authenticated by the request's bearer credential.
     pub session: AgentSession,
+    /// Whose code the session runs, for what the SDK catalog lists.
+    pub code_for: CodeFor,
     /// Jev, for selecting documentation by task; absent falls back to the catalog.
     pub cognition: Option<Arc<dyn Cognition>>,
 }
@@ -359,6 +361,7 @@ impl AsyncTool<CodeModeToolContext> for DescribeCodeTools {
             &request.user_id,
             context.cognition.as_ref(),
             &request.cancel,
+            context.code_for,
         )
         .await
         .map_err(tool_error)
@@ -379,6 +382,7 @@ impl AsyncTool<UserCodeModeToolContext> for DescribeCodeTools {
             &request.user_id,
             context.cognition.as_ref(),
             &request.cancel,
+            CodeFor::Anyone,
         )
         .await
         .map_err(tool_error)
@@ -392,6 +396,7 @@ impl DescribeCodeTools {
         user: &RoxUserIdStr<'static>,
         cognition: Option<&Arc<dyn Cognition>>,
         cancel: &CancellationToken,
+        code_for: CodeFor,
     ) -> Result<CodeToolsDescription, CodeModeError> {
         if self.names.len() > 5 {
             return Err(CodeModeError::Invalid(
@@ -415,14 +420,14 @@ impl DescribeCodeTools {
         }
         let task_documentation = match self.task.as_deref().map(str::trim) {
             Some(task) if !task.is_empty() => {
-                Some(documentation_for_task(user, task, cognition, cancel).await)
+                Some(documentation_for_task(user, task, cognition, cancel, code_for).await)
             }
             _ => None,
         };
         let selected = task_documentation
             .as_ref()
             .is_some_and(|task| !task.entities.is_empty());
-        let catalog = sdk_documentation();
+        let catalog = code_for.entities();
         let tools = if !self.names.is_empty() {
             self.names
                 .iter()
@@ -430,7 +435,7 @@ impl DescribeCodeTools {
                     catalog
                         .iter()
                         .find(|doc| &doc.name == name)
-                        .map(with_attached_skill)
+                        .map(|doc| with_attached_skill(doc))
                         .ok_or_else(|| {
                             CodeModeError::Invalid(format!(
                                 "Unknown SDK entity {name}; request the catalog first."
@@ -444,7 +449,7 @@ impl DescribeCodeTools {
                 .map(|doc| CodeToolDescription {
                     index: None,
                     guide: None,
-                    ..doc.clone()
+                    ..(*doc).clone()
                 })
                 .collect()
         } else {

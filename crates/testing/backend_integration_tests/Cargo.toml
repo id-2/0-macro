@@ -68,6 +68,8 @@ harnesses_core = { workspace = true, features = ["test-utils"] }
 jev_classifier_core = { workspace = true }
 jev_classifier_outbound = { workspace = true }
 github_outbound = { workspace = true, features = ["installation_claims"] }
+routines_core = { workspace = true }
+routines_outbound = { workspace = true }
 rox_authorization_core = { workspace = true }
 rox_authorization_inbound = { workspace = true }
 rox_db_migrator = { workspace = true }
@@ -92,7 +94,7 @@ system_properties_core = { workspace = true }
 system_skills = { workspace = true }
 task_date_firings_core = { workspace = true }
 tempfile = { workspace = true }
-tokio = { workspace = true, features = ["macros", "process", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
+tokio = { workspace = true, features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tower = { workspace = true, features = ["util"] }
 tracing = { workspace = true }

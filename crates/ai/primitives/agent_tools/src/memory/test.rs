@@ -1,6 +1,8 @@
 //! Daily memory against the real activity log: a user whose agents work every
 //! day but who has not used Macro is passed over; one who has is generated for.
+//! And the memory tools against the real store: each agent reaches only its own.
 use super::*;
+use ai_toolset::ToolSet as _;
 use chrono::{Duration, NaiveTime, Utc};
 use memory_core::models::MemoryKind;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
@@ -14,6 +16,8 @@ use {
 
 const ADA: &str = "macro|ada@example.com";
 const BEA: &str = "macro|bea@example.com";
+const AGENT_A: bot_id::BotId = bot_id::BotId::new_from_uuid(Uuid::from_u128(0xA));
+const AGENT_B: bot_id::BotId = bot_id::BotId::new_from_uuid(Uuid::from_u128(0xB));
 
 fn user(id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(id.to_owned()).unwrap()
@@ -149,4 +153,98 @@ async fn an_away_user_with_daily_agent_work_gets_no_memory_and_an_active_one_doe
     assert_eq!(ada.content, "");
     assert!(bea.days >= 2, "each of Bea's due days has a report");
     assert_eq!(bea.content, "Reviewed the launch plan");
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn the_memory_tools_reach_only_the_running_agents_own_memory(pool: PgPool) {
+    insert_user(&pool, ADA).await;
+    for (bot, name) in [(AGENT_A, "a"), (AGENT_B, "b")] {
+        sqlx::query!(
+            "INSERT INTO bots (id, kind, owner_user_id, name, handle) VALUES ($1, 'owned', $2, $3, $3)",
+            bot.as_uuid(),
+            ADA,
+            name,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let tools = memory_inbound::toolset::memory_toolset::<PgMemoryRepo>();
+    let context = ToolMemoryContext {
+        actor: None,
+        session: None,
+        service: Arc::new(MemoryServiceImpl::new(
+            PgMemoryRepo::new(pool.clone()),
+            Arc::new(Generator::default()),
+            Arc::new(Passing),
+            Arc::new(MemoryTeamRepository(
+                teams_outbound::team_repo::TeamRepositoryImpl::new(pool.clone()),
+            )),
+            memory_activity(pool.clone()),
+        )),
+    };
+    let call = async |context: &ToolMemoryContext, name: &str, arguments: serde_json::Value| {
+        tools
+            .try_tool_call(
+                context.clone(),
+                ai_toolset::RequestContext::new(user(ADA)),
+                name,
+                &arguments,
+            )
+            .await
+            .unwrap()
+            .map_err(|error| error.description)
+    };
+    let session = Uuid::now_v7();
+    let a = context
+        .clone()
+        .with_actor(AGENT_A)
+        .with_session(Some(session));
+    let b = context.clone().with_actor(AGENT_B);
+
+    let empty = call(&a, "ReadMemory", serde_json::json!({ "scope": "own" }))
+        .await
+        .unwrap();
+    call(
+        &a,
+        "UpdateMemory",
+        serde_json::json!({
+            "scope": "own",
+            "revision": empty["revision"],
+            "edit": { "action": "insert", "line": 1, "content": "Reports on Fridays" },
+        }),
+    )
+    .await
+    .unwrap();
+
+    let own = call(&a, "ReadMemory", serde_json::json!({ "scope": "own" }))
+        .await
+        .unwrap();
+    assert_eq!(own["content"], "Reports on Fridays");
+    // Naming another agent changes nothing.
+    let forged = serde_json::json!({
+        "scope": "own",
+        "bot_id": AGENT_A.as_uuid(),
+        "botId": AGENT_A.as_uuid(),
+    });
+    let other = call(&b, "ReadMemory", forged).await.unwrap();
+    assert_eq!(other["content"], "");
+    // The general memory is untouched, and is what a call without a scope reads.
+    let general = call(&a, "ReadMemory", serde_json::json!({})).await.unwrap();
+    assert_eq!(general["content"], "");
+    assert_eq!(
+        call(
+            &context,
+            "ReadMemory",
+            serde_json::json!({ "scope": "own" })
+        )
+        .await,
+        Err("this agent has no memory of its own".to_owned())
+    );
+
+    let source = sqlx::query_scalar!("SELECT source_session_id FROM bot_memory_entries")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(source, Some(session));
 }

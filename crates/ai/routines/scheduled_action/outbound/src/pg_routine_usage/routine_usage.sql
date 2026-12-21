@@ -2,7 +2,8 @@
 -- routine and step, by model, by day, and its heaviest runs.
 --
 -- Stamped rows come from two indexes: by root, the routine's own rows and
--- its sub-routines'; by routine, a sub-routine's own rows. Ask AI turns
+-- its sub-routines'; by routine, a sub-routine's own rows. The Ask AI turns
+-- of a user-owned bot (feature 'bot_background') are stamped; other ones
 -- carry no routine, so they are found through the runs that started them (a
 -- run's id is its session's): the session's rows from the window's start
 -- to 30 seconds after the run ended, a range of the session index, so
@@ -195,6 +196,7 @@ WITH children AS MATERIALIZED (
            CASE
                WHEN s.feature IN ('routine_condition', 'automation') THEN 'condition'
                WHEN s.feature = 'routine_code_upgrade' THEN 'sdk_upgrade'
+               WHEN s.feature = 'bot_background' THEN 'ask_ai'
                ELSE 'code'
            END AS source,
            s.feature, s.model, s.routine_step AS step, s.created_at, s.count_usage,

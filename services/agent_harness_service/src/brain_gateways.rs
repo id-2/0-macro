@@ -19,9 +19,7 @@ use {
     brain_gateway_core::ports::WakeStamps,
 };
 
-use crate::anthropic_gateway::brain::{
-    BindingRefusal, BrainAccess, BrainRefusal, SponsoredBrains,
-};
+use crate::anthropic_gateway::brain::{BindingRefusal, BrainAccess, BrainRefusal, SponsoredBrains};
 use crate::computers::screen::Screens;
 
 /// Agents checked by [`BrainAccess`]. These routes cannot hold and bill a

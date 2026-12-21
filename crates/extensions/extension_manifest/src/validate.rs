@@ -389,8 +389,7 @@ pub fn check_capabilities(manifest: &ExtensionManifest) -> Vec<Problem> {
         for capability in contribution.surface_requirements() {
             let declared = manifest.permissions.iter().any(|permission| {
                 permission.capability == capability
-                    && (!permission.optional
-                        || capability.status() == CapabilityStatus::Reserved)
+                    && (!permission.optional || capability.status() == CapabilityStatus::Reserved)
             });
             if !declared {
                 problems.push(Problem::new(

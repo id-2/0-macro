@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1 FROM comms_channel_agents\n            WHERE channel_id = ANY($1) AND kind = 'direct' AND bot_id <> $2\n        ) AS \"any!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "any!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "15badb43e1fc8f47f3efc5847021af363713bffadb260949d0601e4b37514975"
+}

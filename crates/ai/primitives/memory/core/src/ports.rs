@@ -22,6 +22,11 @@ pub enum MemoryError {
     InvalidDate,
     #[error("activity is only available to its owner or a current teammate")]
     Forbidden,
+    /// The agent does not exist, is not the user's own, or is built in.
+    #[error("this agent has no memory of its own")]
+    NoBotMemory,
+    #[error("memory entry not found")]
+    EntryNotFound,
     #[error("Nothing was generated")]
     NoGeneration,
     #[error("memory rejected by privacy review: {0}")]

@@ -1,6 +1,8 @@
 import type { Accessor, Component } from 'solid-js';
 import type { EntityAppearance } from '../../entity-appearance/core/appearance';
 import type { RoutineApp } from '../core/draft';
+import type { DraftedAction, DryRun } from '../core/dry-run';
+import type { RoutineBot } from '../core/routine';
 import type {
   AddedStep,
   CodeStepDraft,
@@ -71,7 +73,22 @@ export type StepAuthor = {
     instruction: string
   ): Promise<CodeStepDraft | string>;
 };
+
+export type RoutineBotDetailsProps = {
+  routineId: string;
+  bot: RoutineBot;
+  triggers: readonly RoutineTriggerDraft[];
+  /** Its latest trial. */
+  run: DryRun | undefined;
+};
+
 export type RoutineDetailSlots = RoutineEditorSlots & {
+  /** What a bot's routine costs, does and shares with other bots. */
+  BotDetails: Component<RoutineBotDetailsProps>;
+  /** Says why there is no trial when one of the agents is a personal bot. */
+  MixedBotNotice: Component<{ agentIds: readonly string[] }>;
+  /** One line saying what a trial would have done. */
+  DraftLine: Component<{ draft: DraftedAction }>;
   createChatMetadata(id: string): Accessor<HistoryMetadata>;
   createAgentMetadata(id: string): Accessor<HistoryMetadata>;
 };
