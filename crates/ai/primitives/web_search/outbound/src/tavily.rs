@@ -50,7 +50,9 @@ impl TavilyClient {
         let api_key = TavilyApiKey::new().unwrap_or(TavilyApiKey::Unset);
         let client = Self::new(&api_key);
         if client.api_key.is_none() {
-            tracing::error!("{KEY_NAME} is not set; WebSearch and WebFetch will fail");
+            tracing::error!(
+                "Neither EXA_API_KEY nor {KEY_NAME} is set; WebSearch and WebFetch will fail"
+            );
         }
         client
     }

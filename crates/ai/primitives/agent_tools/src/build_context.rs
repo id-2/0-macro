@@ -944,9 +944,12 @@ pub fn import_rollout(
     }
 }
 
-/// The vendor behind `WebSearch` and `WebFetch`: Tavily, keyed by
-/// `TAVILY_API_KEY`. Without the key the host still boots, logs an error, and
+/// The vendor behind `WebSearch` and `WebFetch`: Exa when `EXA_API_KEY` is set,
+/// otherwise Tavily, keyed by `TAVILY_API_KEY`. Without a key the host still boots, logs an error, and
 /// every web call fails with a "not configured" error.
 pub fn build_web_search_provider_from_env() -> Arc<dyn web_search_core::ports::SearchProvider> {
-    Arc::new(web_search_outbound::tavily::TavilyClient::from_env())
+    match web_search_outbound::exa::ExaClient::from_env() {
+        Some(exa) => Arc::new(exa),
+        None => Arc::new(web_search_outbound::tavily::TavilyClient::from_env()),
+    }
 }
