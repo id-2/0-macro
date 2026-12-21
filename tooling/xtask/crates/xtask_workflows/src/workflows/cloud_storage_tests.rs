@@ -39,7 +39,7 @@ pub fn cloud_storage_tests() -> Workflow {
         .map(vars::with_global_env)
         .add_job(
             code_check_cloud_storage::PATH_CHECK,
-            code_check_cloud_storage::path_check_against(Some(input::<Str>(BASE_INPUT))),
+            code_check_cloud_storage::path_check_against(Some(input::<Str>(BASE_INPUT)), None),
         )
         .add_job(
             code_check_cloud_storage::TEST,

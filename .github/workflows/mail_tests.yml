@@ -20,7 +20,7 @@ jobs:
   path-check:
     runs-on: ubuntu-latest
     outputs:
-      should_run: ${{ steps.filter.outputs.should_run == 'true' && 'true' || 'false' }}
+      should_run: ${{ (steps.filter.outputs.should_run == 'true' || steps.filter.outputs.suite_changed == 'true') && 'true' || 'false' }}
       doppler_candidates: ${{ steps.filter.outputs.doppler_candidates }}
       rpc_kms_interop: ${{ steps.filter.outputs.rpc_kms_interop }}
       query_data: ${{ steps.filter.outputs.query_data }}
@@ -97,8 +97,10 @@ jobs:
               - .github/workflows/code_check_cloud_storage.yml
             query_data:
               - '**/.sqlx/**'
+            suite_changed:
+              - '.github/workflows/mail_tests.yml'
       - name: compute changed files
-        if: steps.filter.outputs.should_run == 'true'
+        if: steps.filter.outputs.should_run == 'true' || steps.filter.outputs.suite_changed == 'true'
         run: |
           set -euo pipefail
 
@@ -149,7 +151,7 @@ jobs:
         shell: bash
       - id: nextest-filter
         name: compute nextest package filter
-        if: steps.filter.outputs.should_run == 'true'
+        if: steps.filter.outputs.should_run == 'true' || steps.filter.outputs.suite_changed == 'true'
         run: |
           set -euo pipefail
 
@@ -285,6 +287,14 @@ jobs:
               || echo "::warning::Could not save cargo metadata to the remote cache"
           fi
 
+          # A caller's suite (`Mail Tests`) always tests its own packages as well.
+          if [ -n "${SUITE_PACKAGES:-}" ] && [ "$packages" != all ]; then
+            if [ "$packages" = none ]; then
+              packages=""
+            fi
+            packages="$(printf '%s %s\n' "$packages" "$SUITE_PACKAGES" | tr ' ' '\n' | grep -v '^$' | sort -u | paste -sd' ' -)"
+          fi
+
           # One package list drives both clippy and tests, so a clippy.toml edit can
           # only skip tests when nothing else selected a package.
           if [ "$clippy_config_changed" = true ]; then
@@ -306,6 +316,7 @@ jobs:
         shell: bash
         env:
           FILTER_CACHE_DIR: /home/runner/.cache/macro-nextest-filter
+          SUITE_PACKAGES: email_service email_outbound
   test:
     needs:
       - path-check

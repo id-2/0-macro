@@ -22,7 +22,7 @@ use gh_workflow::expr::typed::{
     github, steps as steps_context,
 };
 use gh_workflow::{Container, Env, Event, Job, Port, Run, Step, Workflow, WorkflowCall};
-use xtask_paths::RuntimePath;
+use xtask_paths::{RepoGlob, RuntimePath};
 
 use crate::workflows::actions::{DenolandSetupDeno, DornyPathsFilter};
 use crate::workflows::{
@@ -148,13 +148,39 @@ const FILTER_CACHE_DIR: RuntimePath<'static> =
 /// filter. Deliberately light: no Nix, and a cached release binary for the filter.
 /// The sccache step supplies only that cache's credentials; nothing compiles through
 /// it here.
-pub(crate) fn path_check() -> Job {
-    path_check_against(None)
+fn path_check() -> Job {
+    path_check_against(None, None)
+}
+
+/// A calling workflow's own test suite on a pull request.
+pub(crate) struct Suite {
+    /// The files that decide how the suite runs; a change to one runs it.
+    pub(crate) paths: &'static [RepoGlob<'static>],
+    /// The packages it always tests, space-separated, besides those the
+    /// changes select.
+    pub(crate) packages: &'static str,
+}
+
+/// [`path_check`] for `suite`: it runs when the suite's own files change too,
+/// and its packages join the selection.
+pub(crate) fn path_check_for(suite: &Suite) -> Job {
+    path_check_against(None, Some(suite))
+}
+
+/// The `suite_changed` filter for `suite`'s files.
+fn suite_filter(suite: &Suite) -> String {
+    suite
+        .paths
+        .iter()
+        .fold("suite_changed:\n".to_owned(), |filter, path| {
+            format!("{filter}  - '{}'\n", path.as_str())
+        })
 }
 
 /// [`path_check`], against `base` instead of the pull request's base: with
-/// none (`""`), everything runs.
-pub(crate) fn path_check_against(base: Option<Expr<Str>>) -> Job {
+/// none (`""`), everything runs. A `suite` on a pull request adds its files
+/// and packages ([`path_check_for`]).
+pub(crate) fn path_check_against(base: Option<Expr<Str>>, suite: Option<&Suite>) -> Job {
     let every = base.clone().map(|base| base.eq(""));
     let should_run = match &every {
         Some(every) => every.clone().or(FILTER.outputs.should_run.read().is_set()),
@@ -181,13 +207,15 @@ pub(crate) fn path_check_against(base: Option<Expr<Str>>) -> Job {
             .r#ref(github().sha())
             .step()
             .if_condition(!every.clone()),
-        _ => paths_filter("").step(),
+        _ => paths_filter(&suite.map(suite_filter).unwrap_or_default()).step(),
     };
     // A change to how `Main Tests` runs this suite runs all of it, so a broken
-    // test command cannot pass by selecting nothing.
-    let should_run = match &base {
-        Some(_) => should_run.or(FILTER.outputs.suite_changed.read().is_set()),
-        None => should_run,
+    // test command cannot pass by selecting nothing; a change to a caller's
+    // suite runs that suite's packages.
+    let should_run = if base.is_some() || suite.is_some() {
+        should_run.or(FILTER.outputs.suite_changed.read().is_set())
+    } else {
+        should_run
     };
     let changed_files = match &base {
         Some(base) => compute_changed_files().add_env(("MAIN_TESTS_BASE", base.clone())),
@@ -200,6 +228,10 @@ pub(crate) fn path_check_against(base: Option<Expr<Str>>) -> Job {
             compute_nextest_filter().add_env(("SUITE_CHANGED", FILTER.outputs.suite_changed.read()))
         }
         None => compute_nextest_filter(),
+    };
+    let selector = match suite {
+        Some(suite) => selector.add_env(("SUITE_PACKAGES", suite.packages)),
+        None => selector,
     };
     let sccache = match &base {
         Some(_) => None,
