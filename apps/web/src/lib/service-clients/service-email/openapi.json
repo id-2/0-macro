@@ -2942,6 +2942,90 @@
       }
     },
     "/email/imports/{id}/items/{key}": {
+      "get": {
+        "tags": ["Mail imports"],
+        "summary": "Read one durable occurrence without downloading the rest of its manifest.",
+        "operationId": "get_mail_import_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Occurrence key from the frozen manifest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportItemReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "tags": ["Mail imports"],
         "summary": "Upload one exact RFC 822 occurrence. Retries use its immutable manifest key.",
@@ -2965,6 +3049,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "receipt",
+            "in": "query",
+            "description": "Omit for the legacy full job. Use `item` for the compact ImportItemReceipt.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["item"]
+            }
           }
         ],
         "requestBody": {
@@ -2979,7 +3073,7 @@
         },
         "responses": {
           "200": {
-            "description": "",
+            "description": "Full job by default. With receipt=item, returns ImportItemReceipt (the keyed GET response).",
             "content": {
               "application/json": {
                 "schema": {
@@ -8765,6 +8859,37 @@
           "thread_id": {
             "type": ["string", "null"],
             "format": "uuid"
+          }
+        }
+      },
+      "ImportItemReceipt": {
+        "type": "object",
+        "description": "The authoritative outcome of one occurrence in a frozen archive.",
+        "required": [
+          "job_id",
+          "target_link_id",
+          "job_state",
+          "item",
+          "updated_at"
+        ],
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ImportItem"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_state": {
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "target_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

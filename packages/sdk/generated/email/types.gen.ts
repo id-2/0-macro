@@ -1771,6 +1771,17 @@ export type ImportItem = {
     thread_id?: string | null;
 };
 
+/**
+ * The authoritative outcome of one occurrence in a frozen archive.
+ */
+export type ImportItemReceipt = {
+    item: ImportItem;
+    job_id: string;
+    job_state: ImportState;
+    target_link_id: string;
+    updated_at: string;
+};
+
 export type ImportItemState = 'pending' | 'imported' | 'failed';
 
 export type ImportJob = {
@@ -4374,6 +4385,45 @@ export type ControlMailImportResponses = {
 
 export type ControlMailImportResponse = ControlMailImportResponses[keyof ControlMailImportResponses];
 
+export type GetMailImportItemData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+        /**
+         * Occurrence key from the frozen manifest
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/items/{key}';
+};
+
+export type GetMailImportItemErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type GetMailImportItemError = GetMailImportItemErrors[keyof GetMailImportItemErrors];
+
+export type GetMailImportItemResponses = {
+    200: ImportItemReceipt;
+};
+
+export type GetMailImportItemResponse = GetMailImportItemResponses[keyof GetMailImportItemResponses];
+
 export type UploadMailImportItemData = {
     body: EmlFile;
     path: {
@@ -4386,7 +4436,12 @@ export type UploadMailImportItemData = {
          */
         key: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Omit for the legacy full job. Use `item` for the compact ImportItemReceipt.
+         */
+        receipt?: 'item';
+    };
     url: '/email/imports/{id}/items/{key}';
 };
 
@@ -4409,6 +4464,9 @@ export type UploadMailImportItemErrors = {
 export type UploadMailImportItemError = UploadMailImportItemErrors[keyof UploadMailImportItemErrors];
 
 export type UploadMailImportItemResponses = {
+    /**
+     * Full job by default. With receipt=item, returns ImportItemReceipt (the keyed GET response).
+     */
     200: ImportJob;
 };
 
