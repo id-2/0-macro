@@ -16,6 +16,9 @@ metering; the email service reads the thread and saves the draft
   `instruction` guides the reply; `current_draft` rewrites the composer’s latest
   text. The email service returns rewrites without persisting them; the mounted
   web composer applies and saves them in place. Older writers ignore these fields.
+  `routine_run` names the routine run asking, since the call carries the
+  internal key, not the run's token: the reply is admitted and metered as the
+  run's, so it needs the routine's consent.
 - `ReplyWriterService::choose`: the chosen model while it is in the host's
   catalog and the person is on a paid plan, billed (`AiFeature::EmailDraftReply`,
   admitted before the call, 402 on a used-up allowance); otherwise the free

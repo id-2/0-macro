@@ -88,11 +88,10 @@ async fn consent_revoked_during_a_step_stops_its_next_call() {
 async fn free_ai_needs_no_consent() {
     let (admission, consents) = admission(Err(AiAdmissionError::RoutineConsent));
     let user = RoxUserIdStr::parse_from_str(USER).unwrap();
-    let free = scope_attribution(
-        routine_step(),
-        admission.admit(&user, AiFeature::AgentModeChoice),
-    );
-    // Admitted inside the scope: the context is read when admission starts.
+    // `admit` reads the run when it is called, so call it inside the scope.
+    let free = scope_attribution(routine_step(), async {
+        admission.admit(&user, AiFeature::AgentModeChoice).await
+    });
     assert_eq!(free.await, Ok(()));
     assert_eq!(consents.0.lock().unwrap().1, 0);
 }

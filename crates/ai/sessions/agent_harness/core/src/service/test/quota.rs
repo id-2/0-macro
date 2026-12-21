@@ -1158,7 +1158,7 @@ impl AiAdmissionService for NoRoutineSpending {
 }
 
 #[tokio::test]
-async fn a_routine_steps_prompt_is_admitted_as_the_routines_before_it_queues() {
+async fn a_routine_steps_turn_is_admitted_as_the_routines_before_it_queues() {
     use agent_attribution::context::{Attribution, RoutineRun, scope_attribution};
 
     let repo = InMemoryAgentSessionRepo::new();
@@ -1187,19 +1187,26 @@ async fn a_routine_steps_prompt_is_admitted_as_the_routines_before_it_queues() {
         ..Attribution::default()
     };
 
-    let prompt = ControlEvent {
-        action: AgentAction::prompt("keep going"),
-        action_id: None,
-        actor: Some(staff_sender()),
-        context: None,
-        client: None,
-        prompter: agent_session_core::model::PrompterKind::User,
-    };
-    assert!(
-        scope_attribution(step, service.control_event(id, prompt))
-            .await
-            .is_err()
-    );
+    for action in [AgentAction::prompt("keep going"), AgentAction::Compact] {
+        let turn = ControlEvent {
+            action,
+            action_id: None,
+            actor: Some(staff_sender()),
+            context: None,
+            client: None,
+            prompter: agent_session_core::model::PrompterKind::User,
+        };
+        let refused = scope_attribution(step, service.control_event(id, turn)).await;
+        assert!(
+            matches!(
+                refused,
+                Err(AgentSessionError::Admission(
+                    AiAdmissionError::RoutineConsent
+                ))
+            ),
+            "{refused:?}"
+        );
+    }
     assert!(service.queued_controls(id).await.unwrap().is_empty());
     assert_no_provisioning(&service);
 }

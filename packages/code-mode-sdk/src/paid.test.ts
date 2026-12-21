@@ -2,10 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript6';
 import { describe, expect, it } from 'vitest';
-import {
-  OTHER_PAYMENT_OPERATIONS,
-  PAID_OPERATIONS,
-} from '../scripts/paid';
+import { OTHER_PAYMENT_OPERATIONS, PAID_OPERATIONS } from '../scripts/paid';
 
 const SPECS = join(import.meta.dirname, '../../sdk/specs');
 const types: {
@@ -79,7 +76,10 @@ describe('paid SDK methods', () => {
       'a direct call',
       "await macro.ai.decide({ input: 'x', questions: { a: 'Is it?' } });",
     ],
-    ['a renamed namespace', "const { web: w } = macro; await w.search('news');"],
+    [
+      'a renamed namespace',
+      "const { web: w } = macro; await w.search('news');",
+    ],
     [
       'a method taken off its object',
       "const { generate } = macro.images; await generate({ prompt: 'a cat' });",

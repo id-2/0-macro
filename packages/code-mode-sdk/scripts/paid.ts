@@ -183,6 +183,8 @@ export function withoutPaid(
       );
   }
   if (left.size)
-    throw new Error(`paid members with no declaration: ${[...left].join(', ')}`);
+    throw new Error(
+      `paid members with no declaration: ${[...left].join(', ')}`
+    );
   return changed;
 }

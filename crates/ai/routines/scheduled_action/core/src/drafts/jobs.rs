@@ -747,7 +747,7 @@ impl<Code: RoutineCode, Sessions: RoutineSessions, Updates: RoutineDraftUpdates>
         span.record("routine.draft.background", true);
         let (admitted, admission) = oneshot::channel();
         let answered: Answer = Arc::new(Mutex::new(Some(admitted)));
-        self.tasks.spawn(
+        self.tasks.spawn(agent_attribution::context::capture(
             Job {
                 drafts: Arc::clone(&self.drafts),
                 store: Arc::clone(&self.store),
@@ -762,7 +762,7 @@ impl<Code: RoutineCode, Sessions: RoutineSessions, Updates: RoutineDraftUpdates>
             }
             .run()
             .instrument(span),
-        );
+        ));
         let job = match admission.await {
             Ok(Admission::Writing(progress)) => DraftJob {
                 id,

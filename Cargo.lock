@@ -11416,6 +11416,7 @@ dependencies = [
 name = "email_reply_writer_core"
 version = "0.1.0"
 dependencies = [
+ "agent_attribution",
  "ai_billing_core",
  "ai_usage_core",
  "async-trait",
