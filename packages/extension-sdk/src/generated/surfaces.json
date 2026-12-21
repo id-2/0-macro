@@ -1,1011 +1,801 @@
 {
-  "sdkVersion": "0.2.2",
-  "manifestVersion": 1,
-  "contributionKinds": [
-    {
-      "kind": "panel",
-      "runsOn": "web",
-      "summary": "A Solid component or declarative view mounted in the rail, a split pane, or an object side panel.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "placement",
-        "handler | view"
-      ],
-      "fallbackRule": "Render errors stay inside ExtensionBoundary; rail panels respect the per-profile rail cap.",
-      "exampleJson": "{\"kind\":\"panel\",\"id\":\"inspector\",\"titleKey\":\"panelTitle\",\"placement\":\"side-panel\",\"objectTypes\":[\"agent-session\"],\"handler\":\"InspectorPanel\"}"
-    },
-    {
-      "kind": "objectAction",
-      "runsOn": "web",
-      "summary": "An action item in the context or header menu for declared workspace object types.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "objectTypes",
-        "selection",
-        "handler"
-      ],
-      "fallbackRule": "Throws and timeouts charge the package error budget without blocking host menus.",
-      "exampleJson": "{\"kind\":\"objectAction\",\"id\":\"export-task\",\"titleKey\":\"exportTask\",\"objectTypes\":[\"task\"],\"selection\":\"single\",\"handler\":\"exportTask\"}"
-    },
-    {
-      "kind": "command",
-      "runsOn": "web",
-      "summary": "A command palette action invoked by user search or shortcut.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "handler"
-      ],
-      "fallbackRule": "Removed immediately on disable; handler throws report to health without closing the palette.",
-      "exampleJson": "{\"kind\":\"command\",\"id\":\"open-board\",\"titleKey\":\"openBoard\",\"handler\":\"openBoard\"}"
-    },
-    {
-      "kind": "settingsPage",
-      "runsOn": "web",
-      "summary": "A custom configuration section rendered inside the package detail view.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "handler"
-      ],
-      "fallbackRule": "Isolated inside ExtensionBoundary so package detail actions remain usable.",
-      "exampleJson": "{\"kind\":\"settingsPage\",\"id\":\"preferences\",\"titleKey\":\"prefsTitle\",\"handler\":\"PreferencesSection\"}"
-    },
-    {
-      "kind": "chatCard",
-      "runsOn": "web",
-      "summary": "Interactive or declarative renderer for one of the package's own agentTool results.",
-      "requiredFields": [
-        "id",
-        "tool",
-        "render"
-      ],
-      "fallbackRule": "Falls back to the standard tool call summary if the card component throws.",
-      "exampleJson": "{\"kind\":\"chatCard\",\"id\":\"cost-card\",\"tool\":\"cost-status\",\"render\":\"component\",\"handler\":\"CostCard\"}"
-    },
-    {
-      "kind": "eventHandler",
-      "runsOn": "web | server",
-      "summary": "At-least-once listener for allowlisted host or session lifecycle events.",
-      "requiredFields": [
-        "id",
-        "events",
-        "runsOn",
-        "handler"
-      ],
-      "fallbackRule": "Handlers must be idempotent by eventId; repeated throws charge the error budget.",
-      "exampleJson": "{\"kind\":\"eventHandler\",\"id\":\"on-turn\",\"events\":[\"session.turn-finished\"],\"runsOn\":\"server\",\"handler\":\"onTurnFinished\"}"
-    },
-    {
-      "kind": "agentTool",
-      "runsOn": "server",
-      "summary": "Model-callable tool exposed as ext__<package>__<tool> after schema and capability checks.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "description",
-        "hint",
-        "inputSchema",
-        "requires",
-        "handler"
-      ],
-      "fallbackRule": "Tools without a server handler report handler_missing in health and are omitted from agent turns.",
-      "exampleJson": "{\"kind\":\"agentTool\",\"id\":\"cost-status\",\"titleKey\":\"costStatus\",\"description\":\"Read session cost totals\",\"hint\":\"readonly\",\"inputSchema\":{\"type\":\"object\"},\"requires\":[\"usage.read\"],\"handler\":\"toolCostStatus\"}"
-    },
-    {
-      "kind": "backgroundTask",
-      "runsOn": "server",
-      "summary": "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities.",
-      "requiredFields": [
-        "id",
-        "everySeconds",
-        "requires",
-        "handler"
-      ],
-      "fallbackRule": "Stopped immediately on disable, revocation, expiry, or safe mode.",
-      "exampleJson": "{\"kind\":\"backgroundTask\",\"id\":\"refresh\",\"everySeconds\":300,\"requires\":[\"sessions.read\"],\"handler\":\"runRefresh\"}"
-    },
-    {
-      "kind": "executorAdapter",
-      "runsOn": "executor",
-      "summary": "Exclusive holder for a runtime or resource scheme within a profile.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "scheme",
-        "handler"
-      ],
-      "fallbackRule": "Requires an online executor advertising the matching accept token and lease verification.",
-      "exampleJson": "{\"kind\":\"executorAdapter\",\"id\":\"terminal\",\"titleKey\":\"terminalAdapter\",\"scheme\":\"pty\",\"handler\":\"terminalAdapter\"}"
-    },
-    {
-      "kind": "beforeToolCallAdvisor",
-      "runsOn": "server",
-      "summary": "Advisory pre-tool-call hook over redacted call metadata (500 ms ceiling).",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "handler"
-      ],
-      "fallbackRule": "Can only narrow or recommend hold; timeouts or throws pass without weakening host policy.",
-      "exampleJson": "{\"kind\":\"beforeToolCallAdvisor\",\"id\":\"review\",\"titleKey\":\"actionReview\",\"timeoutMs\":300,\"handler\":\"onBeforeToolCall\"}"
-    },
-    {
-      "kind": "styleSlot",
-      "runsOn": "web",
-      "summary": "Reversible CSS custom-property overrides restricted to --rox-chat-* and --rox-ext-* tokens.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "slot",
-        "allowedTokens",
-        "tokens | handler"
-      ],
-      "fallbackRule": "Disabling the package restores every modified CSS custom property to its prior value.",
-      "exampleJson": "{\"kind\":\"styleSlot\",\"id\":\"surface\",\"titleKey\":\"chatTheme\",\"slot\":\"chat-surface\",\"allowedTokens\":[\"--rox-chat-accent\"],\"tokens\":{\"--rox-chat-accent\":\"#2563eb\"}}"
-    },
-    {
-      "kind": "sidebarGroup",
-      "runsOn": "web",
-      "summary": "Projects custom groups and optional bulk actions onto conversations, agents, or tasks sidebars.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "target",
-        "handler"
-      ],
-      "fallbackRule": "Provider throws are isolated and leave the built-in sidebar grouping intact.",
-      "exampleJson": "{\"kind\":\"sidebarGroup\",\"id\":\"by-repo\",\"titleKey\":\"groupByRepo\",\"target\":\"conversations\",\"handler\":\"groupConversations\"}"
-    },
-    {
-      "kind": "slot",
-      "runsOn": "web",
-      "summary": "Mounts a component or view in one of 19 closed host UI places (additive or exclusive).",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "slot",
-        "mode",
-        "handler | view"
-      ],
-      "fallbackRule": "Exclusive slots render the built-in view while loading or after a render throw; 5 throws in 60s disable that contribution.",
-      "exampleJson": "{\"kind\":\"slot\",\"id\":\"sql-block\",\"titleKey\":\"sqlRenderer\",\"slot\":\"chat-code-block\",\"mode\":\"exclusive\",\"qualifiers\":[\"sql\"],\"handler\":\"SqlCodeBlock\"}"
-    },
-    {
-      "kind": "contentTransform",
-      "runsOn": "web",
-      "summary": "Declarative list operations (hideWhere, badgeWhere, relabel, sortBy, groupBy) interpreted by the host.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "target",
-        "ops"
-      ],
-      "fallbackRule": "No package JS executes; hidden items display a Hidden N notice with a Show toggle, and id violations revert.",
-      "exampleJson": "{\"kind\":\"contentTransform\",\"id\":\"hide-done\",\"titleKey\":\"hideDone\",\"target\":\"task-list\",\"ops\":[{\"op\":\"hideWhere\",\"when\":{\"field\":\"status\",\"values\":[\"completed\"]}}]}"
-    },
-    {
-      "kind": "composerSource",
-      "runsOn": "web",
-      "summary": "Supplies mention rows, slash commands, plus-menu items, or banners to host composer menus.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "role",
-        "handler"
-      ],
-      "fallbackRule": "Capped at 20 rows and 300 ms; inserted links remain plain Markdown after package removal.",
-      "exampleJson": "{\"kind\":\"composerSource\",\"id\":\"issues\",\"titleKey\":\"linearIssues\",\"role\":\"mention\",\"handler\":\"queryIssues\"}"
-    },
-    {
-      "kind": "agentSkill",
-      "runsOn": "server",
-      "summary": "Static Markdown skill (up to 64 KiB) reviewed at consent time and listed to agents.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "name",
-        "description",
-        "markdown"
-      ],
-      "fallbackRule": "User-authored skills take precedence on name collision; omitted in safe mode.",
-      "exampleJson": "{\"kind\":\"agentSkill\",\"id\":\"cost-guide\",\"titleKey\":\"costSkill\",\"name\":\"work-cost\",\"description\":\"Check session token spend\",\"markdown\":\"Use cost-status before large runs.\"}"
-    },
-    {
-      "kind": "agentInstructions",
-      "runsOn": "server",
-      "summary": "Static instruction text (up to 2 KiB, 8 KiB per profile) appended for new sessions.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "text"
-      ],
-      "fallbackRule": "Applies to new sessions only and never overrides host ToolGate decisions.",
-      "exampleJson": "{\"kind\":\"agentInstructions\",\"id\":\"glossary-note\",\"titleKey\":\"glossaryHint\",\"text\":\"Preserve backticked CLI flags when translating.\"}"
-    },
-    {
-      "kind": "mcpServer",
-      "runsOn": "server",
-      "summary": "HTTPS remote MCP server routed through a declared remoteMcp connection allowlist.",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "url",
-        "connection"
-      ],
-      "fallbackRule": "Requires HTTPS and an enabled connection grant; disconnected servers are skipped.",
-      "exampleJson": "{\"kind\":\"mcpServer\",\"id\":\"docs-mcp\",\"titleKey\":\"docsServer\",\"url\":\"https://mcp.example.com/sse\",\"connection\":\"docs\"}"
-    },
-    {
-      "kind": "documentProvider",
-      "runsOn": "web",
-      "summary": "Editor or viewer for documents of declared file types, opened in the file pane of Chat, Drive and split layout (needs compatibility.requires documentProvider).",
-      "requiredFields": [
-        "id",
-        "titleKey",
-        "formats",
-        "capabilities",
-        "handler"
-      ],
-      "fallbackRule": "Edit mode needs the person's edit access and documents.write; otherwise preview. When off or disabled, the document opens in the built-in file view with its original download.",
-      "exampleJson": "{\"kind\":\"documentProvider\",\"id\":\"deck\",\"titleKey\":\"deckEditor\",\"formats\":[{\"fileType\":\"html\",\"version\":1}],\"capabilities\":[\"preview\",\"edit\"],\"handler\":\"deckEditor\"}"
-    }
-  ],
-  "slots": [
-    {
-      "id": "object-header-badge",
-      "mode": "additive",
-      "summary": "Badge beside an object's title in a split pane header.",
-      "propsSummary": "{ target: ObjectRef }",
-      "requiredCapabilities": [],
-      "takesObjectTypes": true,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "entity-row-badge",
-      "mode": "additive",
-      "summary": "Badge at the trailing end of an entity row in a list.",
-      "propsSummary": "{ target: ObjectRef }",
-      "requiredCapabilities": [],
-      "takesObjectTypes": true,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "pane-header-action",
-      "mode": "additive",
-      "summary": "Action control in the right-hand toolbar of a split pane header.",
-      "propsSummary": "{ target: ObjectRef }",
-      "requiredCapabilities": [],
-      "takesObjectTypes": true,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "pane-inspector-section",
-      "mode": "additive",
-      "summary": "Section inside the side-panel inspector of a split pane.",
-      "propsSummary": "{ target: ObjectRef }",
-      "requiredCapabilities": [],
-      "takesObjectTypes": true,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "chat-message-footer",
-      "mode": "additive",
-      "summary": "Row rendered beneath a finished message in conversation views.",
-      "propsSummary": "{ sessionId: string, messageId: string, role: 'user' | 'assistant' }",
-      "requiredCapabilities": [
-        "messages.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "composer-accessory",
-      "mode": "additive",
-      "summary": "Accessory control beside the composer action bar.",
-      "propsSummary": "{ sessionId?: string }",
-      "requiredCapabilities": [
-        "messages.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "status-bar-item",
-      "mode": "additive",
-      "summary": "Status item in the application status bar.",
-      "propsSummary": "{}",
-      "requiredCapabilities": [],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "app-overlay",
-      "mode": "additive",
-      "summary": "Floating overlay above the application frame.",
-      "propsSummary": "{}",
-      "requiredCapabilities": [],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "chat-code-block",
-      "mode": "exclusive",
-      "summary": "Exclusive renderer for fenced Markdown code blocks, optionally narrowed by language qualifier.",
-      "propsSummary": "{ language: string, code: string }",
-      "requiredCapabilities": [
-        "messages.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": true,
-      "fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
-    },
-    {
-      "id": "document-preview",
-      "mode": "exclusive",
-      "summary": "Exclusive preview renderer for documents and files, optionally narrowed by documentType qualifier.",
-      "propsSummary": "{ target: ObjectRef<'document'>, documentType: string }",
-      "requiredCapabilities": [
-        "documents.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": true,
-      "fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
-    },
-    {
-      "id": "task-card",
-      "mode": "exclusive",
-      "summary": "Exclusive task card body renderer.",
-      "propsSummary": "{ target: ObjectRef<'task'> }",
-      "requiredCapabilities": [
-        "tasks.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
-    },
-    {
-      "id": "chat-message-action",
-      "mode": "additive",
-      "summary": "Action button in a message action bar across channel and agent conversations.",
-      "propsSummary": "{ conversation: 'channel' | 'agent', conversationId: string, messageId: string, authorId?: string }",
-      "requiredCapabilities": [
-        "messages.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "chat-message-meta",
-      "mode": "additive",
-      "summary": "Metadata item beneath a message across channel and agent conversations.",
-      "propsSummary": "{ conversation: 'channel' | 'agent', conversationId: string, messageId: string, authorId?: string }",
-      "requiredCapabilities": [
-        "messages.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "tool-result-view",
-      "mode": "exclusive",
-      "summary": "Exclusive renderer for an agent tool call result, narrowed by normalized tool name qualifier.",
-      "propsSummary": "{ sessionId: string, callId: string, toolName: string, input: unknown, output: unknown, error?: string }",
-      "requiredCapabilities": [
-        "messages.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": true,
-      "fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
-    },
-    {
-      "id": "approval-detail",
-      "mode": "additive",
-      "summary": "Supplemental detail beneath a pending approval request; host keeps the decision buttons.",
-      "propsSummary": "{ sessionId?: string, requestId: string, toolName?: string, summary: string }",
-      "requiredCapabilities": [
-        "sessions.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "home-section",
-      "mode": "additive",
-      "summary": "Section on the workspace Home screen.",
-      "propsSummary": "{}",
-      "requiredCapabilities": [],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "settings-section",
-      "mode": "additive",
-      "summary": "Section on the general Settings screen.",
-      "propsSummary": "{}",
-      "requiredCapabilities": [],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "session-row-status",
-      "mode": "additive",
-      "summary": "Status indicator on an agent session row in the sidebar.",
-      "propsSummary": "{ sessionId: string, state: string }",
-      "requiredCapabilities": [
-        "sessions.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    },
-    {
-      "id": "session-row-action",
-      "mode": "additive",
-      "summary": "Trailing action on an agent session row in the sidebar.",
-      "propsSummary": "{ sessionId: string, state: string }",
-      "requiredCapabilities": [
-        "sessions.read"
-      ],
-      "takesObjectTypes": false,
-      "takesQualifiers": false,
-      "fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
-    }
-  ],
-  "capabilities": [
-    {
-      "capability": "tasks.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "project",
-        "team"
-      ],
-      "summary": "Read visible tasks and task metadata."
-    },
-    {
-      "capability": "tasks.write",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "project",
-        "team"
-      ],
-      "summary": "Update task status, assignee, or session links."
-    },
-    {
-      "capability": "projects.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "team"
-      ],
-      "summary": "Read visible project metadata."
-    },
-    {
-      "capability": "sessions.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "team"
-      ],
-      "summary": "Read visible agent sessions, plans, and redacted journals."
-    },
-    {
-      "capability": "sessions.write",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities"
-      ],
-      "summary": "Submit answers or rename editable agent sessions."
-    },
-    {
-      "capability": "sessions.start",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "team"
-      ],
-      "summary": "Start, fork, or import agent sessions."
-    },
-    {
-      "capability": "sessions.link",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "team"
-      ],
-      "summary": "Link an agent session to a task."
-    },
-    {
-      "capability": "sessions.share",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities"
-      ],
-      "summary": "Grant or revoke non-escalating session shares."
-    },
-    {
-      "capability": "messages.write",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities"
-      ],
-      "summary": "Post messages to authorized discussions."
-    },
-    {
-      "capability": "model.call",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "team"
-      ],
-      "summary": "Complete bounded prompts with the session's selected model."
-    },
-    {
-      "capability": "usage.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "team"
-      ],
-      "summary": "Read per-session token and cost aggregates."
-    },
-    {
-      "capability": "documents.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "project",
-        "team"
-      ],
-      "summary": "Read authorized workspace documents."
-    },
-    {
-      "capability": "documents.write",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "project",
-        "team"
-      ],
-      "summary": "Write markdown revisions to editable documents."
-    },
-    {
-      "capability": "memory.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "project"
-      ],
-      "summary": "Read project-scoped memory entries."
-    },
-    {
-      "capability": "memory.write",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "project"
-      ],
-      "summary": "Write project-scoped memory entries."
-    },
-    {
-      "capability": "attachments.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "project",
-        "team"
-      ],
-      "summary": "Read authorized attachment metadata and bounded bytes."
-    },
-    {
-      "capability": "runtimes.read",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "team",
-        "machine"
-      ],
-      "summary": "Read credential-free runtime availability and status."
-    },
-    {
-      "capability": "messages.read",
-      "status": "reserved",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "team"
-      ],
-      "summary": "Read message text and composer query prefixes."
-    },
-    {
-      "capability": "files.read",
-      "status": "executor",
-      "allowsStandingGrant": true,
-      "isExecutor": true,
-      "scopeForms": [
-        "pathPrefix"
-      ],
-      "summary": "Read files under an authorized path prefix on a paired machine."
-    },
-    {
-      "capability": "files.write",
-      "status": "executor",
-      "allowsStandingGrant": true,
-      "isExecutor": true,
-      "scopeForms": [
-        "pathPrefix"
-      ],
-      "summary": "Write files under an authorized path prefix on a paired machine."
-    },
-    {
-      "capability": "network.connect",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "hosts"
-      ],
-      "summary": "Make SSRF-guarded HTTPS requests to allowlisted hosts."
-    },
-    {
-      "capability": "network.publish",
-      "status": "reserved",
-      "allowsStandingGrant": false,
-      "isExecutor": true,
-      "scopeForms": [
-        "machine"
-      ],
-      "summary": "Publish a local port lease on a paired machine."
-    },
-    {
-      "capability": "process.launch",
-      "status": "executor",
-      "allowsStandingGrant": false,
-      "isExecutor": true,
-      "scopeForms": [
-        "machineTool",
-        "machine"
-      ],
-      "summary": "Launch an allowlisted CLI tool lease on a paired machine."
-    },
-    {
-      "capability": "computer.control",
-      "status": "reserved",
-      "allowsStandingGrant": false,
-      "isExecutor": true,
-      "scopeForms": [
-        "machine"
-      ],
-      "summary": "Control an interactive desktop session under a verified lease."
-    },
-    {
-      "capability": "connections.use",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "connection"
-      ],
-      "summary": "Call allowlisted tools on an enabled remote MCP connection."
-    },
-    {
-      "capability": "connections.manage",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "connection"
-      ],
-      "summary": "Inspect, test, toggle, or disconnect connections without reading secrets."
-    },
-    {
-      "capability": "secrets.use",
-      "status": "reserved",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "secretOperation"
-      ],
-      "summary": "Not served yet: the host has no secret store for opaque references, so calls refuse with capability_unavailable."
-    },
-    {
-      "capability": "catalog.propose",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "curatorQueue"
-      ],
-      "summary": "Stage verified external catalog drafts into the curator review queue."
-    },
-    {
-      "capability": "dictation.transcribe",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "team"
-      ],
-      "summary": "Submit audio bytes to the trusted dictation transcription route."
-    },
-    {
-      "capability": "ui.split",
-      "status": "enforced",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [],
-      "summary": "Open a host-minted ObjectRef in an adjacent split pane."
-    },
-    {
-      "capability": "profile.read",
-      "status": "reserved",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "team"
-      ],
-      "summary": "Reserved: read extension profile metadata."
-    },
-    {
-      "capability": "profile.write",
-      "status": "reserved",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "team"
-      ],
-      "summary": "Reserved: propose extension profile changes."
-    },
-    {
-      "capability": "agents.delegate",
-      "status": "reserved",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "team"
-      ],
-      "summary": "Reserved: delegate subtasks across specialist agents."
-    },
-    {
-      "capability": "journal.read",
-      "status": "reserved",
-      "allowsStandingGrant": true,
-      "isExecutor": false,
-      "scopeForms": [
-        "entities",
-        "team"
-      ],
-      "summary": "Reserved: raw unredacted journal access (extensions use sessions.read)."
-    }
-  ],
-  "transforms": {
-    "maxOpsPerContribution": 16,
-    "operations": [
-      "hideWhere",
-      "badgeWhere",
-      "relabel",
-      "sortBy",
-      "groupBy"
-    ],
-    "contractRule": "Transforms run declaratively in key order; visible and hidden ids must remain a duplicate-free subset of input ids.",
-    "targets": [
-      {
-        "target": "task-list",
-        "summary": "Workspace and project task list views.",
-        "fields": [
-          "status",
-          "priority",
-          "assigneeId",
-          "projectId",
-          "title",
-          "dueDate"
-        ],
-        "requiredCapabilities": [
-          "tasks.read"
-        ]
-      },
-      {
-        "target": "conversation-list",
-        "summary": "Agent conversation list in the sidebar.",
-        "fields": [
-          "title",
-          "status",
-          "pinned",
-          "updatedAt",
-          "agentId"
-        ],
-        "requiredCapabilities": [
-          "sessions.read"
-        ]
-      },
-      {
-        "target": "message-list",
-        "summary": "Messages rendered inside a conversation.",
-        "fields": [
-          "role",
-          "authorId",
-          "createdAt"
-        ],
-        "requiredCapabilities": [
-          "messages.read"
-        ]
-      }
-    ]
-  },
-  "hooks": {
-    "events": [
-      {
-        "name": "notification.received",
-        "runsOn": "web",
-        "payloadSummary": "{ notificationId: string, entityId?: string }"
-      },
-      {
-        "name": "object.opened",
-        "runsOn": "web",
-        "payloadSummary": "{ type: ObjectType, id: string }"
-      },
-      {
-        "name": "session.updated",
-        "runsOn": "web | server",
-        "payloadSummary": "{ sessionId: string, status: string }"
-      },
-      {
-        "name": "session.opened",
-        "runsOn": "server",
-        "payloadSummary": "{ sessionId: string, status: 'idle' }"
-      },
-      {
-        "name": "session.turn-started",
-        "runsOn": "server",
-        "payloadSummary": "{ sessionId: string, status: 'running' }"
-      },
-      {
-        "name": "session.turn-finished",
-        "runsOn": "server",
-        "payloadSummary": "{ sessionId: string, status: 'done' }"
-      },
-      {
-        "name": "session.closed",
-        "runsOn": "server",
-        "payloadSummary": "{ sessionId: string, status: 'done' }"
-      }
-    ],
-    "composerRoles": [
-      {
-        "role": "mention",
-        "summary": "Adds a section to the @ mentions menu.",
-        "requiredCapabilities": [
-          "messages.read"
-        ],
-        "maxRows": 20,
-        "deadlineMs": 300
-      },
-      {
-        "role": "slash",
-        "summary": "Appends commands to the / slash menu after host commands.",
-        "requiredCapabilities": [
-          "messages.read"
-        ],
-        "maxRows": 20,
-        "deadlineMs": 300
-      },
-      {
-        "role": "plus",
-        "summary": "Adds items to the composer + attachment/action menu.",
-        "requiredCapabilities": [],
-        "maxRows": 20,
-        "deadlineMs": 300
-      },
-      {
-        "role": "banner",
-        "summary": "Renders a status banner above the composer surface.",
-        "requiredCapabilities": [],
-        "maxRows": 20,
-        "deadlineMs": 300
-      }
-    ],
-    "styleSlots": [
-      {
-        "slot": "chat-surface",
-        "tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
-        "summary": "Conversation container custom properties."
-      },
-      {
-        "slot": "chat-message",
-        "tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
-        "summary": "Per-message bubble and typography custom properties."
-      },
-      {
-        "slot": "chat-code-block",
-        "tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
-        "summary": "Fenced code block custom properties."
-      },
-      {
-        "slot": "theme-preview",
-        "tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
-        "summary": "Theme preview swatch custom properties."
-      }
-    ],
-    "sidebarTargets": [
-      {
-        "target": "conversations",
-        "summary": "Agent and chat conversation list."
-      },
-      {
-        "target": "agents",
-        "summary": "Owned and teammate agent list."
-      },
-      {
-        "target": "tasks",
-        "summary": "Tasks sidebar list."
-      }
-    ],
-    "advisorTimeoutMs": 500,
-    "maxAlwaysListedTools": 2,
-    "maxAgentSkillBytes": 65536,
-    "maxAgentInstructionsBytes": 2048
-  },
-  "safeMode": {
-    "contributionErrorLimit": 5,
-    "contributionErrorWindowMs": 60000,
-    "temporaryEnableMaxTtlSeconds": 3600,
-    "reasons": [
-      "manual",
-      "launch",
-      "crash_loop",
-      "agent"
-    ],
-    "tabQueryParam": "?safe=1",
-    "agentCanEnter": true,
-    "agentCanExit": false,
-    "summary": "Safe mode suspends all web and server extensions for the user without clearing per-package settings. Agents may enter safe mode; only a person can exit via the app banner."
-  }
+	"sdkVersion": "0.2.2",
+	"manifestVersion": 1,
+	"contributionKinds": [
+		{
+			"kind": "panel",
+			"runsOn": "web",
+			"summary": "A Solid component or declarative view mounted in the rail, a split pane, or an object side panel.",
+			"requiredFields": ["id", "titleKey", "placement", "handler | view"],
+			"fallbackRule": "Render errors stay inside ExtensionBoundary; rail panels respect the per-profile rail cap.",
+			"exampleJson": "{\"kind\":\"panel\",\"id\":\"inspector\",\"titleKey\":\"panelTitle\",\"placement\":\"side-panel\",\"objectTypes\":[\"agent-session\"],\"handler\":\"InspectorPanel\"}"
+		},
+		{
+			"kind": "objectAction",
+			"runsOn": "web",
+			"summary": "An action item in the context or header menu for declared workspace object types.",
+			"requiredFields": [
+				"id",
+				"titleKey",
+				"objectTypes",
+				"selection",
+				"handler"
+			],
+			"fallbackRule": "Throws and timeouts charge the package error budget without blocking host menus.",
+			"exampleJson": "{\"kind\":\"objectAction\",\"id\":\"export-task\",\"titleKey\":\"exportTask\",\"objectTypes\":[\"task\"],\"selection\":\"single\",\"handler\":\"exportTask\"}"
+		},
+		{
+			"kind": "command",
+			"runsOn": "web",
+			"summary": "A command palette action invoked by user search or shortcut.",
+			"requiredFields": ["id", "titleKey", "handler"],
+			"fallbackRule": "Removed immediately on disable; handler throws report to health without closing the palette.",
+			"exampleJson": "{\"kind\":\"command\",\"id\":\"open-board\",\"titleKey\":\"openBoard\",\"handler\":\"openBoard\"}"
+		},
+		{
+			"kind": "settingsPage",
+			"runsOn": "web",
+			"summary": "A custom configuration section rendered inside the package detail view.",
+			"requiredFields": ["id", "titleKey", "handler"],
+			"fallbackRule": "Isolated inside ExtensionBoundary so package detail actions remain usable.",
+			"exampleJson": "{\"kind\":\"settingsPage\",\"id\":\"preferences\",\"titleKey\":\"prefsTitle\",\"handler\":\"PreferencesSection\"}"
+		},
+		{
+			"kind": "chatCard",
+			"runsOn": "web",
+			"summary": "Interactive or declarative renderer for one of the package's own agentTool results.",
+			"requiredFields": ["id", "tool", "render"],
+			"fallbackRule": "Falls back to the standard tool call summary if the card component throws.",
+			"exampleJson": "{\"kind\":\"chatCard\",\"id\":\"cost-card\",\"tool\":\"cost-status\",\"render\":\"component\",\"handler\":\"CostCard\"}"
+		},
+		{
+			"kind": "eventHandler",
+			"runsOn": "web | server",
+			"summary": "At-least-once listener for allowlisted host or session lifecycle events.",
+			"requiredFields": ["id", "events", "runsOn", "handler"],
+			"fallbackRule": "Handlers must be idempotent by eventId; repeated throws charge the error budget.",
+			"exampleJson": "{\"kind\":\"eventHandler\",\"id\":\"on-turn\",\"events\":[\"session.turn-finished\"],\"runsOn\":\"server\",\"handler\":\"onTurnFinished\"}"
+		},
+		{
+			"kind": "agentTool",
+			"runsOn": "server",
+			"summary": "Model-callable tool exposed as ext__<package>__<tool> after schema and capability checks.",
+			"requiredFields": [
+				"id",
+				"titleKey",
+				"description",
+				"hint",
+				"inputSchema",
+				"requires",
+				"handler"
+			],
+			"fallbackRule": "Tools without a server handler report handler_missing in health and are omitted from agent turns.",
+			"exampleJson": "{\"kind\":\"agentTool\",\"id\":\"cost-status\",\"titleKey\":\"costStatus\",\"description\":\"Read session cost totals\",\"hint\":\"readonly\",\"inputSchema\":{\"type\":\"object\"},\"requires\":[\"usage.read\"],\"handler\":\"toolCostStatus\"}"
+		},
+		{
+			"kind": "backgroundTask",
+			"runsOn": "server",
+			"summary": "Periodic server task scheduled every 60 to 86400 seconds under granted capabilities.",
+			"requiredFields": ["id", "everySeconds", "requires", "handler"],
+			"fallbackRule": "Stopped immediately on disable, revocation, expiry, or safe mode.",
+			"exampleJson": "{\"kind\":\"backgroundTask\",\"id\":\"refresh\",\"everySeconds\":300,\"requires\":[\"sessions.read\"],\"handler\":\"runRefresh\"}"
+		},
+		{
+			"kind": "executorAdapter",
+			"runsOn": "executor",
+			"summary": "Exclusive holder for a runtime or resource scheme within a profile.",
+			"requiredFields": ["id", "titleKey", "scheme", "handler"],
+			"fallbackRule": "Requires an online executor advertising the matching accept token and lease verification.",
+			"exampleJson": "{\"kind\":\"executorAdapter\",\"id\":\"terminal\",\"titleKey\":\"terminalAdapter\",\"scheme\":\"pty\",\"handler\":\"terminalAdapter\"}"
+		},
+		{
+			"kind": "beforeToolCallAdvisor",
+			"runsOn": "server",
+			"summary": "Advisory pre-tool-call hook over redacted call metadata (500 ms ceiling).",
+			"requiredFields": ["id", "titleKey", "handler"],
+			"fallbackRule": "Can only narrow or recommend hold; timeouts or throws pass without weakening host policy.",
+			"exampleJson": "{\"kind\":\"beforeToolCallAdvisor\",\"id\":\"review\",\"titleKey\":\"actionReview\",\"timeoutMs\":300,\"handler\":\"onBeforeToolCall\"}"
+		},
+		{
+			"kind": "styleSlot",
+			"runsOn": "web",
+			"summary": "Reversible CSS custom-property overrides restricted to --rox-chat-* and --rox-ext-* tokens.",
+			"requiredFields": [
+				"id",
+				"titleKey",
+				"slot",
+				"allowedTokens",
+				"tokens | handler"
+			],
+			"fallbackRule": "Disabling the package restores every modified CSS custom property to its prior value.",
+			"exampleJson": "{\"kind\":\"styleSlot\",\"id\":\"surface\",\"titleKey\":\"chatTheme\",\"slot\":\"chat-surface\",\"allowedTokens\":[\"--rox-chat-accent\"],\"tokens\":{\"--rox-chat-accent\":\"#2563eb\"}}"
+		},
+		{
+			"kind": "sidebarGroup",
+			"runsOn": "web",
+			"summary": "Projects custom groups and optional bulk actions onto conversations, agents, or tasks sidebars.",
+			"requiredFields": ["id", "titleKey", "target", "handler"],
+			"fallbackRule": "Provider throws are isolated and leave the built-in sidebar grouping intact.",
+			"exampleJson": "{\"kind\":\"sidebarGroup\",\"id\":\"by-repo\",\"titleKey\":\"groupByRepo\",\"target\":\"conversations\",\"handler\":\"groupConversations\"}"
+		},
+		{
+			"kind": "slot",
+			"runsOn": "web",
+			"summary": "Mounts a component or view in one of 19 closed host UI places (additive or exclusive).",
+			"requiredFields": ["id", "titleKey", "slot", "mode", "handler | view"],
+			"fallbackRule": "Exclusive slots render the built-in view while loading or after a render throw; 5 throws in 60s disable that contribution.",
+			"exampleJson": "{\"kind\":\"slot\",\"id\":\"sql-block\",\"titleKey\":\"sqlRenderer\",\"slot\":\"chat-code-block\",\"mode\":\"exclusive\",\"qualifiers\":[\"sql\"],\"handler\":\"SqlCodeBlock\"}"
+		},
+		{
+			"kind": "contentTransform",
+			"runsOn": "web",
+			"summary": "Declarative list operations (hideWhere, badgeWhere, relabel, sortBy, groupBy) interpreted by the host.",
+			"requiredFields": ["id", "titleKey", "target", "ops"],
+			"fallbackRule": "No package JS executes; hidden items display a Hidden N notice with a Show toggle, and id violations revert.",
+			"exampleJson": "{\"kind\":\"contentTransform\",\"id\":\"hide-done\",\"titleKey\":\"hideDone\",\"target\":\"task-list\",\"ops\":[{\"op\":\"hideWhere\",\"when\":{\"field\":\"status\",\"values\":[\"completed\"]}}]}"
+		},
+		{
+			"kind": "composerSource",
+			"runsOn": "web",
+			"summary": "Supplies mention rows, slash commands, plus-menu items, or banners to host composer menus.",
+			"requiredFields": ["id", "titleKey", "role", "handler"],
+			"fallbackRule": "Capped at 20 rows and 300 ms; inserted links remain plain Markdown after package removal.",
+			"exampleJson": "{\"kind\":\"composerSource\",\"id\":\"issues\",\"titleKey\":\"linearIssues\",\"role\":\"mention\",\"handler\":\"queryIssues\"}"
+		},
+		{
+			"kind": "agentSkill",
+			"runsOn": "server",
+			"summary": "Static Markdown skill (up to 64 KiB) reviewed at consent time and listed to agents.",
+			"requiredFields": ["id", "titleKey", "name", "description", "markdown"],
+			"fallbackRule": "User-authored skills take precedence on name collision; omitted in safe mode.",
+			"exampleJson": "{\"kind\":\"agentSkill\",\"id\":\"cost-guide\",\"titleKey\":\"costSkill\",\"name\":\"work-cost\",\"description\":\"Check session token spend\",\"markdown\":\"Use cost-status before large runs.\"}"
+		},
+		{
+			"kind": "agentInstructions",
+			"runsOn": "server",
+			"summary": "Static instruction text (up to 2 KiB, 8 KiB per profile) appended for new sessions.",
+			"requiredFields": ["id", "titleKey", "text"],
+			"fallbackRule": "Applies to new sessions only and never overrides host ToolGate decisions.",
+			"exampleJson": "{\"kind\":\"agentInstructions\",\"id\":\"glossary-note\",\"titleKey\":\"glossaryHint\",\"text\":\"Preserve backticked CLI flags when translating.\"}"
+		},
+		{
+			"kind": "mcpServer",
+			"runsOn": "server",
+			"summary": "HTTPS remote MCP server routed through a declared remoteMcp connection allowlist.",
+			"requiredFields": ["id", "titleKey", "url", "connection"],
+			"fallbackRule": "Requires HTTPS and an enabled connection grant; disconnected servers are skipped.",
+			"exampleJson": "{\"kind\":\"mcpServer\",\"id\":\"docs-mcp\",\"titleKey\":\"docsServer\",\"url\":\"https://mcp.example.com/sse\",\"connection\":\"docs\"}"
+		},
+		{
+			"kind": "documentProvider",
+			"runsOn": "web",
+			"summary": "Editor or viewer for documents of declared file types, opened in the file pane of Chat, Drive and split layout (needs compatibility.requires documentProvider).",
+			"requiredFields": [
+				"id",
+				"titleKey",
+				"formats",
+				"capabilities",
+				"handler"
+			],
+			"fallbackRule": "Edit mode needs the person's edit access and documents.write; otherwise preview. When off or disabled, the document opens in the built-in file view with its original download.",
+			"exampleJson": "{\"kind\":\"documentProvider\",\"id\":\"deck\",\"titleKey\":\"deckEditor\",\"formats\":[{\"fileType\":\"html\",\"version\":1}],\"capabilities\":[\"preview\",\"edit\"],\"handler\":\"deckEditor\"}"
+		}
+	],
+	"slots": [
+		{
+			"id": "object-header-badge",
+			"mode": "additive",
+			"summary": "Badge beside an object's title in a split pane header.",
+			"propsSummary": "{ target: ObjectRef }",
+			"requiredCapabilities": [],
+			"takesObjectTypes": true,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "entity-row-badge",
+			"mode": "additive",
+			"summary": "Badge at the trailing end of an entity row in a list.",
+			"propsSummary": "{ target: ObjectRef }",
+			"requiredCapabilities": [],
+			"takesObjectTypes": true,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "pane-header-action",
+			"mode": "additive",
+			"summary": "Action control in the right-hand toolbar of a split pane header.",
+			"propsSummary": "{ target: ObjectRef }",
+			"requiredCapabilities": [],
+			"takesObjectTypes": true,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "pane-inspector-section",
+			"mode": "additive",
+			"summary": "Section inside the side-panel inspector of a split pane.",
+			"propsSummary": "{ target: ObjectRef }",
+			"requiredCapabilities": [],
+			"takesObjectTypes": true,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "chat-message-footer",
+			"mode": "additive",
+			"summary": "Row rendered beneath a finished message in conversation views.",
+			"propsSummary": "{ sessionId: string, messageId: string, role: 'user' | 'assistant' }",
+			"requiredCapabilities": ["messages.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "composer-accessory",
+			"mode": "additive",
+			"summary": "Accessory control beside the composer action bar.",
+			"propsSummary": "{ sessionId?: string }",
+			"requiredCapabilities": ["messages.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "status-bar-item",
+			"mode": "additive",
+			"summary": "Status item in the application status bar.",
+			"propsSummary": "{}",
+			"requiredCapabilities": [],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "app-overlay",
+			"mode": "additive",
+			"summary": "Floating overlay above the application frame.",
+			"propsSummary": "{}",
+			"requiredCapabilities": [],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "chat-code-block",
+			"mode": "exclusive",
+			"summary": "Exclusive renderer for fenced Markdown code blocks, optionally narrowed by language qualifier.",
+			"propsSummary": "{ language: string, code: string }",
+			"requiredCapabilities": ["messages.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": true,
+			"fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
+		},
+		{
+			"id": "document-preview",
+			"mode": "exclusive",
+			"summary": "Exclusive preview renderer for documents and files, optionally narrowed by documentType qualifier.",
+			"propsSummary": "{ target: ObjectRef<'document'>, documentType: string }",
+			"requiredCapabilities": ["documents.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": true,
+			"fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
+		},
+		{
+			"id": "task-card",
+			"mode": "exclusive",
+			"summary": "Exclusive task card body renderer.",
+			"propsSummary": "{ target: ObjectRef<'task'> }",
+			"requiredCapabilities": ["tasks.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
+		},
+		{
+			"id": "chat-message-action",
+			"mode": "additive",
+			"summary": "Action button in a message action bar across channel and agent conversations.",
+			"propsSummary": "{ conversation: 'channel' | 'agent', conversationId: string, messageId: string, authorId?: string }",
+			"requiredCapabilities": ["messages.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "chat-message-meta",
+			"mode": "additive",
+			"summary": "Metadata item beneath a message across channel and agent conversations.",
+			"propsSummary": "{ conversation: 'channel' | 'agent', conversationId: string, messageId: string, authorId?: string }",
+			"requiredCapabilities": ["messages.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "tool-result-view",
+			"mode": "exclusive",
+			"summary": "Exclusive renderer for an agent tool call result, narrowed by normalized tool name qualifier.",
+			"propsSummary": "{ sessionId: string, callId: string, toolName: string, input: unknown, output: unknown, error?: string }",
+			"requiredCapabilities": ["messages.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": true,
+			"fallbackRule": "Service picks one deterministic holder in slotHolders; built-in host view renders while pending, on throw, or after 5 errors in 60s."
+		},
+		{
+			"id": "approval-detail",
+			"mode": "additive",
+			"summary": "Supplemental detail beneath a pending approval request; host keeps the decision buttons.",
+			"propsSummary": "{ sessionId?: string, requestId: string, toolName?: string, summary: string }",
+			"requiredCapabilities": ["sessions.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "home-section",
+			"mode": "additive",
+			"summary": "Section on the workspace Home screen.",
+			"propsSummary": "{}",
+			"requiredCapabilities": [],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "settings-section",
+			"mode": "additive",
+			"summary": "Section on the general Settings screen.",
+			"propsSummary": "{}",
+			"requiredCapabilities": [],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "session-row-status",
+			"mode": "additive",
+			"summary": "Status indicator on an agent session row in the sidebar.",
+			"propsSummary": "{ sessionId: string, state: string }",
+			"requiredCapabilities": ["sessions.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		},
+		{
+			"id": "session-row-action",
+			"mode": "additive",
+			"summary": "Trailing action on an agent session row in the sidebar.",
+			"propsSummary": "{ sessionId: string, state: string }",
+			"requiredCapabilities": ["sessions.read"],
+			"takesObjectTypes": false,
+			"takesQualifiers": false,
+			"fallbackRule": "Renders all live contributions in <packageId>/<contributionId> order; throwing contributions isolate and disable after 5 errors in 60s."
+		}
+	],
+	"capabilities": [
+		{
+			"capability": "tasks.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "project", "team"],
+			"summary": "Read visible tasks and task metadata."
+		},
+		{
+			"capability": "tasks.write",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "project", "team"],
+			"summary": "Update task status, assignee, or session links."
+		},
+		{
+			"capability": "projects.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "team"],
+			"summary": "Read visible project metadata."
+		},
+		{
+			"capability": "sessions.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "team"],
+			"summary": "Read visible agent sessions, plans, and redacted journals."
+		},
+		{
+			"capability": "sessions.write",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities"],
+			"summary": "Submit answers or rename editable agent sessions."
+		},
+		{
+			"capability": "sessions.start",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["team"],
+			"summary": "Start, fork, or import agent sessions."
+		},
+		{
+			"capability": "sessions.link",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "team"],
+			"summary": "Link an agent session to a task."
+		},
+		{
+			"capability": "sessions.share",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities"],
+			"summary": "Grant or revoke non-escalating session shares."
+		},
+		{
+			"capability": "messages.write",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities"],
+			"summary": "Post messages to authorized discussions."
+		},
+		{
+			"capability": "model.call",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "team"],
+			"summary": "Complete bounded prompts with the session's selected model."
+		},
+		{
+			"capability": "usage.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "team"],
+			"summary": "Read per-session token and cost aggregates."
+		},
+		{
+			"capability": "documents.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "project", "team"],
+			"summary": "Read authorized workspace documents."
+		},
+		{
+			"capability": "documents.write",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "project", "team"],
+			"summary": "Write markdown revisions to editable documents."
+		},
+		{
+			"capability": "memory.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["project"],
+			"summary": "Read project-scoped memory entries."
+		},
+		{
+			"capability": "memory.write",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["project"],
+			"summary": "Write project-scoped memory entries."
+		},
+		{
+			"capability": "attachments.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "project", "team"],
+			"summary": "Read authorized attachment metadata and bounded bytes."
+		},
+		{
+			"capability": "runtimes.read",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["team", "machine"],
+			"summary": "Read credential-free runtime availability and status."
+		},
+		{
+			"capability": "messages.read",
+			"status": "reserved",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "team"],
+			"summary": "Read message text and composer query prefixes."
+		},
+		{
+			"capability": "files.read",
+			"status": "executor",
+			"allowsStandingGrant": true,
+			"isExecutor": true,
+			"scopeForms": ["pathPrefix"],
+			"summary": "Read files under an authorized path prefix on a paired machine."
+		},
+		{
+			"capability": "files.write",
+			"status": "executor",
+			"allowsStandingGrant": true,
+			"isExecutor": true,
+			"scopeForms": ["pathPrefix"],
+			"summary": "Write files under an authorized path prefix on a paired machine."
+		},
+		{
+			"capability": "network.connect",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["hosts"],
+			"summary": "Make SSRF-guarded HTTPS requests to allowlisted hosts."
+		},
+		{
+			"capability": "network.publish",
+			"status": "reserved",
+			"allowsStandingGrant": false,
+			"isExecutor": true,
+			"scopeForms": ["machine"],
+			"summary": "Publish a local port lease on a paired machine."
+		},
+		{
+			"capability": "process.launch",
+			"status": "executor",
+			"allowsStandingGrant": false,
+			"isExecutor": true,
+			"scopeForms": ["machineTool", "machine"],
+			"summary": "Launch an allowlisted CLI tool lease on a paired machine."
+		},
+		{
+			"capability": "computer.control",
+			"status": "reserved",
+			"allowsStandingGrant": false,
+			"isExecutor": true,
+			"scopeForms": ["machine"],
+			"summary": "Control an interactive desktop session under a verified lease."
+		},
+		{
+			"capability": "connections.use",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["connection"],
+			"summary": "Call allowlisted tools on an enabled remote MCP connection."
+		},
+		{
+			"capability": "connections.manage",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["connection"],
+			"summary": "Inspect, test, toggle, or disconnect connections without reading secrets."
+		},
+		{
+			"capability": "secrets.use",
+			"status": "reserved",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["secretOperation"],
+			"summary": "Not served yet: the host has no secret store for opaque references, so calls refuse with capability_unavailable."
+		},
+		{
+			"capability": "catalog.propose",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["curatorQueue"],
+			"summary": "Stage verified external catalog drafts into the curator review queue."
+		},
+		{
+			"capability": "dictation.transcribe",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["team"],
+			"summary": "Submit audio bytes to the trusted dictation transcription route."
+		},
+		{
+			"capability": "ui.split",
+			"status": "enforced",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": [],
+			"summary": "Open a host-minted ObjectRef in an adjacent split pane."
+		},
+		{
+			"capability": "profile.read",
+			"status": "reserved",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["team"],
+			"summary": "Reserved: read extension profile metadata."
+		},
+		{
+			"capability": "profile.write",
+			"status": "reserved",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["team"],
+			"summary": "Reserved: propose extension profile changes."
+		},
+		{
+			"capability": "agents.delegate",
+			"status": "reserved",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["team"],
+			"summary": "Reserved: delegate subtasks across specialist agents."
+		},
+		{
+			"capability": "journal.read",
+			"status": "reserved",
+			"allowsStandingGrant": true,
+			"isExecutor": false,
+			"scopeForms": ["entities", "team"],
+			"summary": "Reserved: raw unredacted journal access (extensions use sessions.read)."
+		}
+	],
+	"transforms": {
+		"maxOpsPerContribution": 16,
+		"operations": ["hideWhere", "badgeWhere", "relabel", "sortBy", "groupBy"],
+		"contractRule": "Transforms run declaratively in key order; visible and hidden ids must remain a duplicate-free subset of input ids.",
+		"targets": [
+			{
+				"target": "task-list",
+				"summary": "Workspace and project task list views.",
+				"fields": [
+					"status",
+					"priority",
+					"assigneeId",
+					"projectId",
+					"title",
+					"dueDate"
+				],
+				"requiredCapabilities": ["tasks.read"]
+			},
+			{
+				"target": "conversation-list",
+				"summary": "Agent conversation list in the sidebar.",
+				"fields": ["title", "status", "pinned", "updatedAt", "agentId"],
+				"requiredCapabilities": ["sessions.read"]
+			},
+			{
+				"target": "message-list",
+				"summary": "Messages rendered inside a conversation.",
+				"fields": ["role", "authorId", "createdAt"],
+				"requiredCapabilities": ["messages.read"]
+			}
+		]
+	},
+	"hooks": {
+		"events": [
+			{
+				"name": "notification.received",
+				"runsOn": "web",
+				"payloadSummary": "{ notificationId: string, entityId?: string }"
+			},
+			{
+				"name": "object.opened",
+				"runsOn": "web",
+				"payloadSummary": "{ type: ObjectType, id: string }"
+			},
+			{
+				"name": "session.updated",
+				"runsOn": "web | server",
+				"payloadSummary": "{ sessionId: string, status: string }"
+			},
+			{
+				"name": "session.opened",
+				"runsOn": "server",
+				"payloadSummary": "{ sessionId: string, status: 'idle' }"
+			},
+			{
+				"name": "session.turn-started",
+				"runsOn": "server",
+				"payloadSummary": "{ sessionId: string, status: 'running' }"
+			},
+			{
+				"name": "session.turn-finished",
+				"runsOn": "server",
+				"payloadSummary": "{ sessionId: string, status: 'done' }"
+			},
+			{
+				"name": "session.closed",
+				"runsOn": "server",
+				"payloadSummary": "{ sessionId: string, status: 'done' }"
+			}
+		],
+		"composerRoles": [
+			{
+				"role": "mention",
+				"summary": "Adds a section to the @ mentions menu.",
+				"requiredCapabilities": ["messages.read"],
+				"maxRows": 20,
+				"deadlineMs": 300
+			},
+			{
+				"role": "slash",
+				"summary": "Appends commands to the / slash menu after host commands.",
+				"requiredCapabilities": ["messages.read"],
+				"maxRows": 20,
+				"deadlineMs": 300
+			},
+			{
+				"role": "plus",
+				"summary": "Adds items to the composer + attachment/action menu.",
+				"requiredCapabilities": [],
+				"maxRows": 20,
+				"deadlineMs": 300
+			},
+			{
+				"role": "banner",
+				"summary": "Renders a status banner above the composer surface.",
+				"requiredCapabilities": [],
+				"maxRows": 20,
+				"deadlineMs": 300
+			}
+		],
+		"styleSlots": [
+			{
+				"slot": "chat-surface",
+				"tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
+				"summary": "Conversation container custom properties."
+			},
+			{
+				"slot": "chat-message",
+				"tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
+				"summary": "Per-message bubble and typography custom properties."
+			},
+			{
+				"slot": "chat-code-block",
+				"tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
+				"summary": "Fenced code block custom properties."
+			},
+			{
+				"slot": "theme-preview",
+				"tokenPattern": "^--rox-(chat|ext)-[a-z0-9-]{1,48}$",
+				"summary": "Theme preview swatch custom properties."
+			}
+		],
+		"sidebarTargets": [
+			{
+				"target": "conversations",
+				"summary": "Agent and chat conversation list."
+			},
+			{
+				"target": "agents",
+				"summary": "Owned and teammate agent list."
+			},
+			{
+				"target": "tasks",
+				"summary": "Tasks sidebar list."
+			}
+		],
+		"advisorTimeoutMs": 500,
+		"maxAlwaysListedTools": 2,
+		"maxAgentSkillBytes": 65536,
+		"maxAgentInstructionsBytes": 2048
+	},
+	"safeMode": {
+		"contributionErrorLimit": 5,
+		"contributionErrorWindowMs": 60000,
+		"temporaryEnableMaxTtlSeconds": 3600,
+		"reasons": ["manual", "launch", "crash_loop", "agent"],
+		"tabQueryParam": "?safe=1",
+		"agentCanEnter": true,
+		"agentCanExit": false,
+		"summary": "Safe mode suspends all web and server extensions for the user without clearing per-package settings. Agents may enter safe mode; only a person can exit via the app banner."
+	}
 }
