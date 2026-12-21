@@ -109,9 +109,11 @@ pub async fn checked_task(
     if !fields.contains_key("steps") {
         return Ok(checked);
     }
+    // Only a check may record these, and this one finds no paid steps. Storing
+    // an author's list would also leave a task older replicas can't read.
+    fields.remove(PAID_CODE);
     if !program.has_code() {
         fields.remove(SDK);
-        fields.remove(PAID_CODE);
         return Ok(checked);
     }
     let version = code.sdk().ok_or_else(|| {
