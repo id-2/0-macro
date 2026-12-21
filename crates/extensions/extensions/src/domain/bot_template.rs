@@ -190,6 +190,8 @@ pub struct NewAutomation {
     pub id: Uuid,
     /// What it does.
     pub content: AutomationContent,
+    /// Slugs of the apps it needs, connected or not.
+    pub connections: BTreeSet<String>,
     /// What keeps it from running.
     pub blocks: BTreeSet<AutomationBlock>,
 }
@@ -714,6 +716,7 @@ fn new_automation(automation: &RenderedAutomation, connected: &BTreeSet<String>)
     NewAutomation {
         id: automation.id,
         content: automation.content.clone(),
+        connections: automation.connections.clone(),
         blocks,
     }
 }

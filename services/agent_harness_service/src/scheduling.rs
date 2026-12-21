@@ -186,6 +186,9 @@ const HOLD_SWEEP_LIMIT: i64 = 100;
 /// How often owners whose bots' automations a limit stopped are checked, so
 /// they resume within a minute of midnight UTC.
 const BOT_LIMIT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+/// How often bots' automations that wait for an app are checked, for how long
+/// one stays stopped after its owner connected it.
+const MISSING_APP_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 /// How often the generation sweep marks generations whose process died
 /// interrupted and deletes the sessions left behind.
 const GENERATION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
@@ -1020,7 +1023,7 @@ where
     // their owner's daily limit instead, whatever the AI usage switches say.
     let bot_routines = PgBotRoutines::new(db.clone());
     let bot_limits = Arc::new(BotLimitKeeper::new(
-        bot_limits(&db),
+        crate::bot_turn_context::bot_limits(&db),
         Arc::new(PgBotRunLedger::new(db.clone())),
         Arc::new(bot_routines.clone()),
         Arc::new(bot_limit_notices::IngressBotLimitNotices(Arc::clone(
@@ -1049,6 +1052,20 @@ where
         &lifecycle.workers,
         lifecycle.stop_workers.clone(),
     );
+    {
+        let routines = bot_routines.clone();
+        let apps = crate::routine_sessions::RoutineConnectedApps::new(Arc::clone(&connectors));
+        spawn_sweep(&lifecycle, MISSING_APP_SWEEP_INTERVAL, move || {
+            let (routines, apps) = (routines.clone(), apps.clone());
+            async move {
+                // Its span records a failure; the next pass tries again.
+                let _ = scheduled_action_core::missing_apps::resume_connected(
+                    &routines, &routines, &apps,
+                )
+                .await;
+            }
+        });
+    }
     // Expired holds stop counting toward the payer's ceiling even when the
     // provider send that reserved them never settled or released.
     {
@@ -1719,10 +1736,25 @@ where
         settings: InitiativeSettings::new(initiative_store),
         authorization_state: authorization_state.clone(),
     };
+    // Skill changes are proposed by the skill routes, not by these.
+    let routine_proposals = bots_core::proposals::BotProposalService::new(
+        bots_core::service::BotServiceImpl::new(
+            PgBotsRepo::new(db.clone()),
+            rox_event_broker_core::NoopMacroEventBroker,
+            crate::computers::harness_service(&db),
+        ),
+        PgBotsRepo::new(db.clone()),
+        Arc::new(bots_core::proposals::SkillChangesUnavailable),
+        Arc::new(bots_outbound::approved_changes::ApprovedRoutines::new(
+            Arc::clone(&service),
+            access.as_ref().clone(),
+        )),
+    );
     let state = ScheduledActionRouterState {
         service,
         access_service: access,
         authorization_state,
+        proposals: Some(Arc::new(routine_proposals)),
     };
     let authed_routes = scheduled_action_router::<_, _, _, ()>(state)
         .merge(routine_template_router::<_, _, _, ()>(template_state))
@@ -1751,23 +1783,6 @@ where
         binding_signer,
         sponsored_runs,
     })
-}
-
-/// Users' daily limits for their bots, read against recorded usage at the
-/// prices billing uses.
-fn bot_limits(db: &sqlx::PgPool) -> ai_admission::bot_limit::BotLimits {
-    let prices = ai_billing_core::FALLBACK_TOKEN_PRICES;
-    let spend = ai_usage_outbound::PgBotSpend::new(
-        db.clone(),
-        ai_usage_core::FallbackTokenRates {
-            input: prices.input,
-            output: prices.output,
-            cache_read: prices.cache_read,
-            cache_write: prices.cache_write,
-        },
-    );
-    let store = ai_admission::pg_bot_limits::PgBotLimits::new(db.clone(), spend);
-    ai_admission::bot_limit::BotLimits::new(Arc::new(store))
 }
 
 fn mount_router(routes: Router) -> Router {

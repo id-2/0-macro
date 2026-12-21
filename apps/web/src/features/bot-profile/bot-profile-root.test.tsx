@@ -215,6 +215,28 @@ describe('settings', () => {
     );
   });
 
+  it('lets the bot suggest things only once its owner turns that on', async () => {
+    const service = createFakeService();
+    const first = renderProfile(service, 'settings');
+    const suggesting = () =>
+      screen.getByRole<HTMLInputElement>('switch', {
+        name: 'Look for things to suggest',
+      });
+    expect(suggesting().checked).toBe(false);
+
+    service.refuseNext(500);
+    fireEvent.click(suggesting());
+    await waitFor(() => expect(suggesting().disabled).toBe(false));
+    expect(suggesting().checked).toBe(false);
+
+    fireEvent.click(suggesting());
+    await waitFor(() => expect(service.stored().initiative).toBe(true));
+
+    first.unmount();
+    renderProfile(service, 'settings');
+    expect(suggesting().checked).toBe(true);
+  });
+
   it('offers no choice of model', () => {
     renderProfile(createFakeService(), 'settings');
     expect(screen.queryByLabelText(/model/i)).toBeNull();
@@ -329,6 +351,36 @@ describe('activity', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(screen.queryByRole('article')).toBeNull());
     expect(service.answers).toEqual([['r1', 'approve']]);
+  });
+
+  it('shows an automation’s run that waits for an answer once, by its name', async () => {
+    const service = createFakeService({
+      requests: [request('a', HOUR_MS)],
+      sessions: [
+        {
+          id: 'session-a',
+          title: 'Weekly invoices',
+          state: 'finished',
+          scheduled: true,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+    const { openedSessions } = renderProfile(service);
+
+    const card = screen.getByRole('article');
+    expect(card.textContent).toContain('Weekly invoices');
+    expect(screen.queryByRole('button', { name: /^Weekly invoices/ })).toBe(
+      null
+    );
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'Open conversation' })
+    );
+    expect(openedSessions).toEqual(['session-a']);
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(service.answers).toEqual([['a', 'approve']]));
+    expect(button(/^Weekly invoices/)).toBeTruthy();
   });
 
   it('does not let a request be answered after it ran out', () => {

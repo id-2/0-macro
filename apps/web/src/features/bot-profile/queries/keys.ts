@@ -6,6 +6,7 @@ export const botProfileKeys = createQueryKeys('bot-profile', {
   skillSwitches: (botId: string) => ({ queryKey: [botId] }),
   modes: (botId: string) => ({ queryKey: [botId] }),
   grants: (botId: string) => ({ queryKey: [botId] }),
+  initiative: (botId: string) => ({ queryKey: [botId] }),
   requests: (botId: string) => ({ queryKey: [botId] }),
   externalActions: (botId: string) => ({ queryKey: [botId] }),
   /** The owner's daily limit for all their bots, with each bot's caps. */

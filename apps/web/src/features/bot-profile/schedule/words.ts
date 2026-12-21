@@ -1,6 +1,6 @@
 import type { RoutineEventName } from '@app/features/routines/core/routine-triggers';
 import { formatLocale, t } from '@app/lib/i18n';
-import type { AutomationTrigger, DayRuns } from './automations';
+import type { AutomationTrigger, DayRuns, Overlap } from './automations';
 import { type Day, dayBounds } from './days';
 
 /** What each event is called where the interface language matters. */
@@ -39,6 +39,18 @@ export function eventNames(triggers: readonly AutomationTrigger[]): string {
     trigger.kind === 'event' ? trigger.events : []
   );
   return [...new Set(events)].map(eventName).join(', ');
+}
+
+/** Says that another bot's automation runs on the same event. */
+export function overlapInWords({ automation, other, event }: Overlap): string {
+  const names = {
+    name: automation.name,
+    other: other.name,
+    event: eventName(event),
+  };
+  return other.botName
+    ? t('botSchedule.overlap', { ...names, bot: other.botName })
+    : t('botSchedule.overlapUnnamed', names);
 }
 
 export function clock(instant: number, zone: string): string {

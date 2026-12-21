@@ -4,6 +4,8 @@ use ai_usage_core::AiFeature;
 use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 
+mod bot_runs;
+
 #[derive(Default)]
 struct AdmissionMock {
     failure: Mutex<Option<AiAdmissionError>>,

@@ -1,7 +1,10 @@
 //! What a program may do to its owner's routines, through the routine routes
 //! and the proposals it leaves.
 
+use bots_core::proposals::SkillChangesUnavailable;
 use bots_outbound::approved_changes::ApprovedRoutines;
+use routines_core::RoutineService as _;
+use routines_outbound::RoutineClient;
 use scheduled_action_core::{
     block_reasons::{BlockReason, BlockScope, BotRoutineRepo},
     knob_entities::UnusableKnob,
@@ -63,11 +66,22 @@ fn app_with_routines(pool: &PgPool) -> Router {
         routines.clone(),
         access.as_ref().clone(),
     ));
+    let proposals = BotProposalService::new(
+        BotServiceImpl::new(
+            PgBotsRepo::new(pool.clone()),
+            NoopMacroEventBroker,
+            bots_core::testing::TeamAgentHarnesses::default(),
+        ),
+        PgBotsRepo::new(pool.clone()),
+        Arc::new(SkillChangesUnavailable),
+        approved.clone(),
+    );
     app_changing_routines(pool, approved).merge(scheduled_action_router(
         ScheduledActionRouterState {
             service: routines,
             access_service: access,
             authorization_state: authorization_state(),
+            proposals: Some(Arc::new(proposals)),
         },
     ))
 }
@@ -141,11 +155,14 @@ async fn a_program_leaves_switching_a_bots_routine_on_to_its_owner(
     let on = json!({ "enabled": true });
 
     for program in PROGRAMS {
-        let (status, _) = as_program(&app, program, "PUT", &switch, on.clone()).await;
+        let (status, held) = as_program(&app, program, "PUT", &switch, on.clone()).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{program:?}");
+        assert_eq!(held["proposal"]["change"]["routine_id"], json!(id));
     }
-    let (status, _) = as_tool_of(&app, &bot, "PUT", &switch, on.clone()).await;
+    let (status, held) = as_tool_of(&app, &bot, "PUT", &switch, on.clone()).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(held["proposal"]["status"], "pending");
+    assert_eq!(held["proposal"]["proposed_by"], json!(bot));
     assert_eq!(routine(&app, &id).await["enabled"], false);
 
     let ask = json!({ "kind": "enable_routine", "routine_id": id });
@@ -186,6 +203,7 @@ async fn a_personal_bot_cannot_act_through_a_routine_that_is_not_its_own(
 
     let (status, refused) = as_tool_of(&app, &bot, "PUT", &switch, on.clone()).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{refused}");
+    assert_eq!(refused["proposal"], Value::Null);
     assert_eq!(routine(&app, &id).await["enabled"], false);
 
     // It is no bot's, so no bot's owner is asked about it either.
@@ -198,5 +216,48 @@ async fn a_personal_bot_cannot_act_through_a_routine_that_is_not_its_own(
     let assistant = bot_id::ROX_AI_BOT_ID.as_uuid().to_string();
     let (status, switched) = as_tool_of(&app, &assistant, "PUT", &switch, on).await;
     assert_eq!(status, StatusCode::OK, "{switched}");
+    Ok(())
+}
+
+/// The bot's own schedule tools, over HTTP as its sessions call them.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_personal_bots_schedule_tools_switch_no_routine_on(pool: PgPool) -> anyhow::Result<()> {
+    insert_user(&pool, OWNER).await?;
+    let app = app_with_routines(&pool);
+    let bot = create_bot(&app).await;
+    let unbound = create_routine(&app, None).await;
+    let own = create_routine(&app, Some(&bot)).await;
+    PgBotRoutines::new(pool.clone())
+        .clear_reason(
+            &BlockScope::Routine(own.parse()?),
+            BlockReason::AwaitingDryRun,
+        )
+        .await?;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}", listener.local_addr()?);
+    let served = app.clone();
+    tokio::spawn(async move { axum::serve(listener, served).await });
+    let tools = RoutineClient::new(&url, "test-internal-key")?.acting_as(bot.parse()?);
+    let owner = RoxUserIdStr::try_from(OWNER.to_owned())?;
+
+    let refused = tools
+        .set_enabled(&owner, unbound.parse()?, true)
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("only the owner"), "{refused}");
+    // The bot is told that the change to its own routine waits, in words.
+    let held = tools
+        .set_enabled(&owner, own.parse()?, true)
+        .await
+        .unwrap_err();
+    assert!(!held.to_string().contains(['{', '}']), "{held}");
+    for id in [&unbound, &own] {
+        assert_eq!(routine(&app, id).await["enabled"], false);
+    }
+
+    let (_, waiting) = as_person(&app, "GET", "/bots/proposals", Value::Null).await;
+    let waiting = waiting.as_array().unwrap();
+    assert_eq!(waiting.len(), 1, "{waiting:?}");
+    assert_eq!(waiting[0]["change"]["routine_id"], json!(own));
     Ok(())
 }

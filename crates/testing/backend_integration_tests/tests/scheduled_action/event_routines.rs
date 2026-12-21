@@ -411,6 +411,7 @@ impl Harness {
             service: Arc::new(service),
             access_service: access,
             authorization_state: RoxAuthorizationState::new(Arc::new(FakeAuth)),
+            proposals: None,
         });
         Self {
             pool,
@@ -473,12 +474,7 @@ impl Harness {
     async fn create(&self, body: Value) -> Value {
         let (status, action) = request(&self.app, "POST", "/scheduled-actions", body).await;
         assert_eq!(status, StatusCode::CREATED, "{action}");
-        // UUIDv7 publication times have millisecond precision, while API activation
-        // uses PostgreSQL timestamps. Publish strictly after the activation tick.
-        let activation = Utc::now().timestamp_millis();
-        while Utc::now().timestamp_millis() <= activation {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
+        after_activation().await;
         action
     }
     async fn ingest(&self, event: &IncomingEvent, inserted: u64) {
@@ -605,6 +601,15 @@ fn cron_action() -> Value {
 fn event_action() -> Value {
     json!({"name":"events", "kind":"Agent", "trigger":{"type":"events", "filters":[{"events":["document.updated", "channel.message_posted"]}]}, "task":{"model":"model", "prompt":"instructions", "user_prompt":"task"}, "enabled":true})
 }
+/// UUIDv7 publication times have millisecond precision, while API activation
+/// uses PostgreSQL timestamps. Publish strictly after the activation tick.
+async fn after_activation() {
+    let activation = Utc::now().timestamp_millis();
+    while Utc::now().timestamp_millis() <= activation {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+}
+
 fn action_id(action: &Value) -> Uuid {
     action["id"].as_str().unwrap().parse().unwrap()
 }

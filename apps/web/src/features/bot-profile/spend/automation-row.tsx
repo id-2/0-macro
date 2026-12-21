@@ -24,7 +24,8 @@ const PARTS = [
   'cacheWriteTokens',
 ] as const satisfies readonly (keyof SpendTotals)[];
 
-function PrioritySelect(props: {
+/** Chooses whether an automation stops early or late as the limit runs out. */
+export function PrioritySelect(props: {
   automation: Automation;
   source: AutomationsSource;
 }) {

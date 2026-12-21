@@ -1,5 +1,7 @@
 /** Something a trial would have done outside Rox. */
 export type DraftedAction = {
+  /** The type of action; absent for one no type names. */
+  type?: string;
   /** What it would do, in one line. */
   summary: string;
   recipients: readonly string[];
@@ -36,6 +38,30 @@ export function dryRunOutcome(run: DryRun): DryRunOutcome {
   if (!run.current) return 'outdated';
   if (run.state === 'failed') return 'failed';
   return run.byPerson ? 'ready' : 'agents';
+}
+
+/** Whether what the trial drafted is what the routine would do now. */
+export function showsDrafts(run: DryRun): boolean {
+  const outcome = dryRunOutcome(run);
+  return outcome === 'ready' || outcome === 'agents';
+}
+
+/** One type of action a trial drafted, with everyone it would reach. */
+export type DraftedKind = { type?: string; recipients: string[] };
+
+/** The types of action among `drafts`, each once, in the order they came. */
+export function draftedKinds(drafts: readonly DraftedAction[]): DraftedKind[] {
+  const kinds: DraftedKind[] = [];
+  for (const { type, recipients } of drafts) {
+    let kind = kinds.find((one) => one.type === type);
+    if (!kind) {
+      kind = { type, recipients: [] };
+      kinds.push(kind);
+    }
+    for (const recipient of recipients)
+      if (!kind.recipients.includes(recipient)) kind.recipients.push(recipient);
+  }
+  return kinds;
 }
 
 /** Where the words of an email, message or event are, most telling first. */

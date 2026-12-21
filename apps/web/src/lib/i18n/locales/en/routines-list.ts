@@ -83,4 +83,39 @@ export default {
   dryRunNoDrafts: 'It would send and change nothing outside your workspace.',
   drafts: 'What it would do',
   draftDetails: 'Show everything it would send',
+  // What a bot's routine costs and does, on its page.
+  about: 'What to expect',
+  cost: 'Cost of one run',
+  costEstimate: 'Estimate',
+  costLoading: 'Reading what its runs cost',
+  costFailed: 'Couldn’t read what its runs cost.',
+  costUsual: 'Usually about {{amount}}',
+  costRange: {
+    one: 'From {{lowest}} to {{highest}}, by its last run',
+    other: 'From {{lowest}} to {{highest}}, by its last {{count}} runs',
+  },
+  costAtMost: 'No more than {{amount}}',
+  costUnknown:
+    'It hasn’t run yet. Its usual cost shows here after the first run.',
+  actions: 'What it does outside your workspace',
+  actionsUnknown:
+    'Try it out to see which actions it takes and whom it reaches.',
+  actionsNone: 'Nothing',
+  actionsAsked: 'Something else, which it asks you about each time',
+  frequency: 'How often it can run',
+  frequency_one: { other: 'One run at a time.' },
+  frequency_events: {
+    one: 'Events that come during a run wait for the next one, which takes them together. {{count}} can wait; more are dropped.',
+    other:
+      'Events that come during a run wait for the next one, which takes them together. Up to {{count}} can wait; more are dropped.',
+  },
+  frequency_failures: {
+    one: 'It stops after {{count}} failed run, until you resume it.',
+    other:
+      'It stops after {{count}} failed runs in a row, until you resume it.',
+  },
+  quiet: 'Quiet mode',
+  quietDescription:
+    'Don’t notify me about runs that went well. Failures always notify.',
+  quietFailed: 'Couldn’t change quiet mode',
 };

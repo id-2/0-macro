@@ -74,6 +74,14 @@ async fn a_day_is_taken_once_and_what_was_proposed_is_kept(pool: PgPool) {
     assert_eq!(kept.last_proposal.as_deref(), Some("Answer Bea"));
     let view = store.get(&user(USER_A), bot).await.unwrap().unwrap();
     assert_eq!(view.last_proposed_at, Some(at));
+    assert_eq!(
+        store.last_proposal(bot).await.unwrap().as_deref(),
+        Some("Answer Bea")
+    );
+
+    store.delete_for_bot(bot).await.unwrap();
+    assert_eq!(store.last_proposal(bot).await.unwrap(), None);
+    assert!(!store.is_on(bot).await.unwrap());
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

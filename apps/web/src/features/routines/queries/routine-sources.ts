@@ -93,7 +93,9 @@ function toRoutine(schedule: ScheduledActionResponse): RoutineSnapshot {
           pausedByParent: schedule.sub_routine.paused_by_parent ?? false,
         }
       : undefined,
-    hasBot: Boolean(schedule.bot),
+    bot: schedule.bot
+      ? { id: schedule.bot.bot_id, quiet: schedule.bot.quiet }
+      : undefined,
     blockReasons: readBlockReasons(schedule),
   };
 }

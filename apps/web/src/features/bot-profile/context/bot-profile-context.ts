@@ -96,6 +96,12 @@ export type PermissionsSource = {
   revoke(grantId: string): Promise<Outcome>;
 };
 
+/** Whether the bot looks for things to suggest on its own. */
+export type InitiativeSource = {
+  initiative: Read<{ enabled: boolean }>;
+  setEnabled(enabled: boolean): Promise<Outcome>;
+};
+
 export type AutomationsSource = {
   automations: Read<BotAutomations>;
   /** Which automations stop first as the daily limit runs out. */
@@ -140,6 +146,7 @@ export type BotProfileCapabilities = {
   memory(botId: Accessor<string>): MemorySource;
   skills(botId: Accessor<string>, search: Accessor<string>): SkillsSource;
   permissions(botId: Accessor<string>): PermissionsSource;
+  initiative(botId: Accessor<string>): InitiativeSource;
   belongings(botId: Accessor<string>): Read<Belongings>;
   /** The names of the apps the viewer connected. */
   connectedApps(): Read<string[]>;

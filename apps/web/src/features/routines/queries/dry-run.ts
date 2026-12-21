@@ -23,6 +23,7 @@ const dryRunSchema = z.object({
   current: z.boolean(),
   drafts: z.array(
     z.object({
+      action_type: z.string().optional(),
       summary: z.string(),
       recipients: z.array(z.string()),
       content: z.unknown().optional(),
@@ -41,9 +42,10 @@ function toDryRun(sent: unknown): DryRun | null {
       .otherwise(() => 'failed' as const),
     byPerson: run.by_person,
     current: run.current,
-    drafts: run.drafts.map(({ summary, recipients, content }) => {
+    drafts: run.drafts.map(({ action_type, summary, recipients, content }) => {
       const text = draftText(content);
       return {
+        type: action_type,
         summary,
         recipients,
         text,

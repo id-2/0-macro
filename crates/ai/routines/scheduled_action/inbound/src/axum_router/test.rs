@@ -415,6 +415,7 @@ fn router_with<S: ScheduledActionService>(
         service,
         access_service: Arc::new(access),
         authorization_state: RoxAuthorizationState::new(Arc::new(FakeAuth)),
+        proposals: None,
     })
 }
 

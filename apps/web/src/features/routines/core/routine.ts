@@ -24,10 +24,17 @@ export type RoutineSnapshot = {
   lastRun?: HistoryRecord;
   /** Set when one of another routine's runs created it. */
   parent?: RoutineParent;
-  /** It belongs to a personal bot, so its owner can try it out. */
-  hasBot?: boolean;
+  /** The personal bot it belongs to; its owner can try it out. */
+  bot?: RoutineBot;
   /** What keeps it from running while it is on; empty when nothing does. */
   blockReasons?: readonly BlockReason[];
+};
+
+/** How a routine belongs to its owner's personal bot. */
+export type RoutineBot = {
+  id: string;
+  /** Runs that went well send no notification. */
+  quiet: boolean;
 };
 
 /** How a sub-routine belongs to the routine whose run created it. */

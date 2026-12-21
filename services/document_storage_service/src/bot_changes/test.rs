@@ -34,6 +34,7 @@ use rox_event_broker_core::NoopMacroEventBroker;
 use scheduled_action_core::{
     block_reasons::{BlockReason, BlockScope, BotRoutine, BotRoutineRepo, RoutinePriority},
     event_rollout::EventRoutinesOn,
+    initiative::InitiativeStore as _,
     models::ScheduledAction,
     ports::ScheduledActionRepo,
 };
@@ -201,6 +202,7 @@ async fn save_routine(
                 timezone: chrono_tz::UTC,
             },
         },
+        connections: BTreeSet::new(),
         blocks: BTreeSet::from_iter(blocks.iter().copied()),
     };
     let mut routine = new_routine(&owner(), bot_id, &automation)?;
@@ -360,7 +362,12 @@ async fn deleting_a_bot_removes_what_it_kept_and_nothing_of_its_owners(
     let memory = PgMemoryRepo::new(pool.clone());
     let skills = PgBotSkillSets::new(pool.clone());
     let skill_id = Uuid::from_u128(1);
+    let initiatives = PgInitiatives::new(pool.clone());
     for bot_id in BOTS {
+        initiatives.set_enabled(&owner(), bot_id, true).await?;
+        initiatives
+            .proposed(bot_id, "1. Answer Bea.", chrono::Utc::now())
+            .await?;
         memory
             .add_bot_entry(&owner(), bot_id, "Reads mail at nine.", None)
             .await
@@ -442,6 +449,8 @@ async fn deleting_a_bot_removes_what_it_kept_and_nothing_of_its_owners(
             "{bot_id}"
         );
         assert_eq!(left.usage, 1, "{bot_id}");
+        let proposed = initiatives.last_proposal(bot_id).await?;
+        assert_eq!(proposed.is_some(), bot_id == kept, "{bot_id}");
         assert_eq!(skills.entries(bot_id).await?.len() as i64, entries);
     }
     let shared = sqlx::query_scalar!("SELECT memory FROM memory WHERE user_id = $1", OWNER)

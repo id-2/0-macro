@@ -58,8 +58,9 @@ export type Work = {
 
 /**
  * The bot's work: what waits for the owner, what it is doing and what it
- * finished, newest first. A session whose request is shown for an answer
- * isn't listed as waiting too. An action from a session that isn't listed
+ * finished, newest first. A session whose request is shown for an answer isn't
+ * listed as waiting too, nor as finished: a run that asked goes on once it is
+ * answered. An action from a session that isn't listed
  * stands for it, so nothing the bot sent goes missing.
  */
 export function groupWork(input: {
@@ -94,12 +95,11 @@ export function groupWork(input: {
   items.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 
   const asking = new Set(input.requests.map((request) => request.sessionId));
+  const settled = items.filter((item) => !asking.has(item.id));
   return {
-    waiting: items.filter(
-      (item) => item.state === 'waiting' && !asking.has(item.id)
-    ),
+    waiting: settled.filter((item) => item.state === 'waiting'),
     running: items.filter((item) => item.state === 'running'),
-    finished: items.filter(
+    finished: settled.filter(
       (item) => item.state === 'finished' || item.state === 'failed'
     ),
   };

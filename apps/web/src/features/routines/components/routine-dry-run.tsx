@@ -3,7 +3,7 @@ import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import PlayIcon from '@icon/system/regular/play.svg';
 import { Button } from '@ui';
 import { For, Show } from 'solid-js';
-import { type DryRun, dryRunOutcome } from '../core/dry-run';
+import { type DryRun, dryRunOutcome, showsDrafts } from '../core/dry-run';
 
 /**
  * Trying a bot's routine out: what it would do is drafted here and nothing is
@@ -20,8 +20,6 @@ export function RoutineDryRun(props: {
 }) {
   const outcome = () => props.run && dryRunOutcome(props.run);
   const running = () => outcome() === 'running';
-  /** Whether what the trial drafted is what the routine would do now. */
-  const showsDrafts = () => outcome() === 'ready' || outcome() === 'agents';
 
   return (
     <section
@@ -74,7 +72,7 @@ export function RoutineDryRun(props: {
           </Button>
         </div>
       </div>
-      <Show when={props.run && showsDrafts() && props.run}>
+      <Show when={props.run && showsDrafts(props.run) && props.run}>
         {(run) => (
           <Show
             when={run().drafts.length > 0}

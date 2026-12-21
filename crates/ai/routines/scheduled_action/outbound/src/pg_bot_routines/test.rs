@@ -258,6 +258,37 @@ async fn a_routine_saved_while_its_bot_is_paused_waits_for_the_bot(pool: PgPool)
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn routines_that_wait_for_an_app_are_found_with_their_task(pool: PgPool) {
+    insert_user(&pool, USER_A).await;
+    let bot = insert_agent(&pool, USER_A, "mail", "in-memory").await;
+    let gone = insert_agent(&pool, USER_A, "gone", "in-memory").await;
+    let missing = [BlockReason::AwaitingDryRun, BlockReason::MissingConnection];
+    let waits = bots_routine(&pool, USER_A, bot, &missing).await;
+    bots_routine(&pool, USER_A, bot, &missing[..1]).await;
+    bots_routine(&pool, USER_A, gone, &missing).await;
+    sqlx::query!(
+        "UPDATE bots SET deleted_at = now() WHERE id = $1",
+        gone.as_uuid(),
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let found = PgBotRoutines::new(pool.clone())
+        .waiting_for_apps()
+        .await
+        .unwrap();
+    assert_eq!(
+        found,
+        [WaitingForApps {
+            id: waits.id.unwrap(),
+            owner: user(USER_A),
+            task: waits.task,
+        }]
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_routine_is_stored_once_under_the_id_it_has(pool: PgPool) {
     insert_user(&pool, USER_A).await;
     let routine = ScheduledAction {

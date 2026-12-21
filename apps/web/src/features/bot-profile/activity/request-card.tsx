@@ -1,7 +1,12 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { Button } from '@ui';
 import { For, Show } from 'solid-js';
-import { type ActionRequest, contentRows, timeLeft } from '../core/activity';
+import {
+  type ActionRequest,
+  contentRows,
+  timeLeft,
+  type WorkSession,
+} from '../core/activity';
 
 function expiryText(expiresAt: string, now: number): string | undefined {
   const left = timeLeft(expiresAt, now);
@@ -17,11 +22,14 @@ function expiryText(expiresAt: string, now: number): string | undefined {
  *  approve or reject while there is time. */
 export function RequestCard(props: {
   request: ActionRequest;
+  /** The work that waits for the answer; undefined while it isn't listed. */
+  work: WorkSession | undefined;
   /** The current time, which moves the expiry along. */
   now: number;
   answering: boolean;
   onApprove(): void;
   onDeny(): void;
+  onOpenWork(): void;
 }) {
   const expiry = () => expiryText(props.request.expiresAt, props.now);
   const answerable = () => !!expiry() && !props.answering;
@@ -44,6 +52,15 @@ export function RequestCard(props: {
               recipients: props.request.recipients.join(', '),
             })}
           </p>
+        </Show>
+        <Show when={props.work?.scheduled && props.work}>
+          {(run) => (
+            <p class="text-sm break-words text-ink-muted">
+              {t('botProfile.requestRun', {
+                name: run().title || t('botProfile.untitled'),
+              })}
+            </p>
+          )}
         </Show>
         <p class="text-sm text-ink-muted" role="status">
           {expiry() ?? t('botProfile.requestExpired')}
@@ -87,6 +104,9 @@ export function RequestCard(props: {
           onClick={() => props.onDeny()}
         >
           {t('botProfile.deny')}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => props.onOpenWork()}>
+          {t('botProfile.openWork')}
         </Button>
       </div>
     </article>

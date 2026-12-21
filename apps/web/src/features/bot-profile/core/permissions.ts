@@ -9,6 +9,7 @@ export type ActionType =
   | 'manage_people'
   | 'start_work'
   | 'use_connected_app'
+  | 'act_on_website'
   | 'change_settings';
 
 /** How far the bot goes on its own, from most to least. */

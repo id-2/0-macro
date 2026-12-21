@@ -158,7 +158,17 @@ impl RoutineClient {
                     ),
                 }
             }
-            401 | 403 | 404 => bail!(
+            403 => {
+                let body = read_prefix(&mut response, MAX_REFUSAL_BYTES).await;
+                match serde_json::from_slice::<HeldForOwner>(&body) {
+                    Ok(HeldForOwner { message }) => bail!("{message}"),
+                    Err(_) => bail!(
+                        "Routine or target is unavailable to this user ({}).",
+                        reason_text(&body)
+                    ),
+                }
+            }
+            401 | 404 => bail!(
                 "Routine or target is unavailable to this user ({}).",
                 rejection_reason(response).await
             ),
@@ -209,6 +219,13 @@ async fn read_bounded(response: &mut reqwest::Response, max: usize) -> Result<Ve
         body.extend_from_slice(&chunk);
     }
     Ok(body)
+}
+
+/// A 403 the scheduler sends for a change it kept as a proposal for the owner
+/// of a personal bot. Any other refusal is plain text.
+#[derive(Deserialize)]
+struct HeldForOwner {
+    message: String,
 }
 
 /// A 402 the scheduler sends for a plan limit rather than an AI allowance.

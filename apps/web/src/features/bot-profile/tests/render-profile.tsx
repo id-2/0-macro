@@ -42,6 +42,7 @@ type Stored = {
   skills: BotSkill[];
   modes: ModeSetting[];
   grants: Grant[];
+  initiative: boolean;
   automations: number;
   timeZone: string;
   schedule: BotAutomations;
@@ -74,6 +75,7 @@ const EMPTY: Stored = {
   skills: [],
   modes: [],
   grants: [],
+  initiative: false,
   automations: 0,
   timeZone: 'UTC',
   schedule: { own: [], others: [] },
@@ -217,6 +219,10 @@ export function createFakeService(initial: Partial<Stored> = {}) {
         change(({ grants }) => ({
           grants: grants.filter((grant) => grant.id !== grantId),
         })),
+    }),
+    initiative: () => ({
+      initiative: read(({ initiative }) => ({ enabled: initiative })),
+      setEnabled: (enabled) => change(() => ({ initiative: enabled })),
     }),
     belongings: () =>
       read(({ automations, memory }) => ({

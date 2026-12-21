@@ -22,6 +22,28 @@ impl PgInitiatives {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
+
+    /// What `bot` last proposed to its owner on its own.
+    pub async fn last_proposal(&self, bot: BotId) -> Result<Option<String>> {
+        let kept = sqlx::query_scalar!(
+            "SELECT last_proposal FROM bot_background_initiative WHERE bot_id = $1",
+            bot.as_uuid(),
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(kept.flatten())
+    }
+
+    /// Forget a deleted bot's initiative and what it proposed.
+    pub async fn delete_for_bot(&self, bot: BotId) -> Result<()> {
+        sqlx::query!(
+            "DELETE FROM bot_background_initiative WHERE bot_id = $1",
+            bot.as_uuid(),
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
 }
 
 #[async_trait::async_trait]

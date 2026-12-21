@@ -13,11 +13,13 @@ use scheduled_action_core::block_reasons::{
     BlockReason, BlockScope, BotRoutineRepo, PersonalBots, RoutinePreferences,
 };
 use scheduled_action_core::event_runs::{CancellationReason, EventRunOutcome};
+use scheduled_action_core::missing_apps::{RoutinesWaitingForApps, WaitingForApps};
 
 #[cfg(test)]
 pub(crate) mod test;
 
-/// Postgres-backed [`BotRoutineRepo`] and [`PersonalBots`].
+/// Postgres-backed [`BotRoutineRepo`], [`RoutinesWaitingForApps`] and
+/// [`PersonalBots`].
 #[derive(Clone)]
 pub struct PgBotRoutines {
     pool: PgPool,
@@ -188,6 +190,33 @@ impl BotRoutineRepo for PgBotRoutines {
         )
         .fetch_all(&self.pool)
         .await?)
+    }
+}
+
+#[async_trait::async_trait]
+impl RoutinesWaitingForApps for PgBotRoutines {
+    async fn waiting_for_apps(&self) -> Result<Vec<WaitingForApps>> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT routine.id, routine.owner, routine.task
+            FROM scheduled_action AS routine
+            JOIN bots AS bot ON bot.id = routine.bot_id AND bot.deleted_at IS NULL
+            WHERE $1 = ANY(routine.block_reasons)
+            ORDER BY routine.owner, routine.id
+            "#,
+            BlockReason::MissingConnection.as_str(),
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(WaitingForApps {
+                    id: row.id,
+                    owner: RoxUserIdStr::try_from(row.owner)?,
+                    task: row.task,
+                })
+            })
+            .collect()
     }
 }
 

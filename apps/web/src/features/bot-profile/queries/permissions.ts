@@ -35,7 +35,7 @@ function grantsQueryOptions(botId: string) {
 
 /** Names whom a permission reaches: the server keeps an email address, or a
  *  place as `kind:id`. */
-function useRecipientNames() {
+export function useRecipientNames() {
   const directory = useChannelDirectory();
 
   return (recipient: string) => {

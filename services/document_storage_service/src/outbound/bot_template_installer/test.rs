@@ -141,6 +141,7 @@ fn mail_automation() -> NewAutomation {
                 filters: serde_json::json!({ "events": ["email.message_received"] }),
             },
         },
+        connections: BTreeSet::from(["gmail".to_owned()]),
         blocks: BTreeSet::from([
             AutomationBlock::AwaitingDryRun,
             AutomationBlock::MissingConnection,
@@ -159,6 +160,7 @@ fn automation() -> NewAutomation {
                 timezone: "Europe/Moscow".parse().unwrap(),
             },
         },
+        connections: BTreeSet::new(),
         blocks: BTreeSet::from([AutomationBlock::AwaitingDryRun]),
     }
 }
@@ -317,6 +319,13 @@ async fn a_template_with_two_automations_is_installed_once_with_both_held(pool: 
         assert_eq!(binding.bot_id.as_uuid(), bot.id);
         assert_eq!(binding.block_reasons, reasons);
         assert!(!routine.enabled);
+        let program = routine_program::RoutineProgram::from_task(&routine.task).unwrap();
+        let required: BTreeSet<String> = program
+            .mcp_servers
+            .into_iter()
+            .map(|app| app.app_slug)
+            .collect();
+        assert_eq!(required, automation.connections);
     }
     let contents = installer.contents(&owner(), bot.id).await.unwrap().unwrap();
     for automation in &bot.automations {

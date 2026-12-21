@@ -467,16 +467,26 @@ export function RoutineDetailView(props: {
                   onResume={() => props.source.setEnabled(true)}
                 />
               </Show>
-              <Show when={isOwned() && routine().hasBot}>
-                <RoutineDryRun
-                  run={props.source.dryRun?.()}
-                  required={awaitsDryRun(routine())}
-                  disabled={dryRunDisabled()}
-                  onStart={() => props.source.startDryRun?.()}
-                  onOpenRun={(id) =>
-                    props.onOpenRun({ type: 'agent', id }, false)
-                  }
-                />
+              <Show when={isOwned() && routine().bot}>
+                {(bot) => (
+                  <>
+                    <RoutineDryRun
+                      run={props.source.dryRun?.()}
+                      required={awaitsDryRun(routine())}
+                      disabled={dryRunDisabled()}
+                      onStart={() => props.source.startDryRun?.()}
+                      onOpenRun={(id) =>
+                        props.onOpenRun({ type: 'agent', id }, false)
+                      }
+                    />
+                    <props.slots.BotDetails
+                      routineId={routine().id}
+                      bot={bot()}
+                      triggers={routine().draft?.triggers ?? []}
+                      run={props.source.dryRun?.()}
+                    />
+                  </>
+                )}
               </Show>
               <Show when={isOwned() && props.source.codeReview()}>
                 {(review) => (

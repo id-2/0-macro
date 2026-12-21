@@ -1,6 +1,8 @@
 //! Routines of a personal bot, from the API through the event queue and the
 //! shared executor to their stored runs.
 
+use scheduled_action_core::block_reasons::{BlockReason, BlockScope, BotRoutineRepo as _};
+
 use super::*;
 
 /// `USER`'s personal bot named `handle`.
@@ -32,7 +34,25 @@ async fn personal_bot(pool: &PgPool, handle: &str) -> Uuid {
 fn asking(bot: Uuid, events: Value) -> Value {
     json!({"name":"bot's", "kind":"Agent",
         "trigger":{"type":"events", "filters":[{"events": events}]},
-        "task":{"agent":{"bot_id": bot}, "prompt":"", "user_prompt":"task"}, "enabled":true})
+        "task":{"agent":{"bot_id": bot}, "prompt":"", "user_prompt":"task"}, "enabled":false})
+}
+
+/// Create the routine, try it out as its owner does, and switch it on.
+async fn create_tried(h: &Harness, routine: Value) -> Value {
+    let id = action_id(&h.create(routine).await);
+    let url = format!("/scheduled-actions/{id}/enabled");
+    let on = json!({"enabled": true});
+    let (status, refused) = request(&h.app, "PUT", &url, on.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{refused}");
+
+    PgBotRoutines::new(h.pool.clone())
+        .clear_reason(&BlockScope::Routine(id), BlockReason::AwaitingDryRun)
+        .await
+        .unwrap();
+    let (status, switched) = request(&h.app, "PUT", &url, on).await;
+    assert_eq!(status, StatusCode::OK, "{switched}");
+    after_activation().await;
+    switched
 }
 
 fn mentioning_the_owner() -> IncomingEvent {
@@ -96,7 +116,7 @@ async fn each_kind_of_event_a_bot_watches_gives_one_run(pool: PgPool) {
     ];
     let mut expected = Vec::new();
     for (name, event) in &events {
-        let routine = h.create(asking(bot, json!([name]))).await;
+        let routine = create_tried(&h, asking(bot, json!([name]))).await;
         assert_eq!(routine["bot"]["bot_id"], json!(bot), "{routine}");
         let event = IncomingEvent {
             // Published after the routine was switched on.
@@ -110,7 +130,7 @@ async fn each_kind_of_event_a_bot_watches_gives_one_run(pool: PgPool) {
         expected.push(key(action_id(&routine), &event));
     }
 
-    let due = action_id(&h.create(asking(bot, json!(["task.due"]))).await);
+    let due = action_id(&create_tried(&h, asking(bot, json!(["task.due"]))).await);
     let firing = TaskDateFiring {
         task_id: generate_uuid_v7(),
         kind: TaskDateKind::Due,
@@ -142,7 +162,7 @@ async fn events_that_come_during_a_run_go_to_the_next_run_together(pool: PgPool)
     )
     .await;
     let bot = personal_bot(&h.pool, "docs").await;
-    let id = action_id(&h.create(asking(bot, json!(["document.updated"]))).await);
+    let id = action_id(&create_tried(&h, asking(bot, json!(["document.updated"]))).await);
     let first = incoming("document.updated", ACTOR);
     h.ingest(&first, 1).await;
     let worker = h.dispatch();
@@ -195,7 +215,7 @@ async fn two_bots_watching_one_event_both_run(pool: PgPool) {
     for handle in ["first", "second"] {
         let bot = personal_bot(&h.pool, handle).await;
         routines.push(action_id(
-            &h.create(asking(bot, json!(["document.updated"]))).await,
+            &create_tried(&h, asking(bot, json!(["document.updated"]))).await,
         ));
     }
     let event = incoming("document.updated", ACTOR);
@@ -215,7 +235,7 @@ async fn two_bots_watching_one_event_both_run(pool: PgPool) {
 async fn a_bots_routine_stops_after_three_failures_until_a_person_resumes_it(pool: PgPool) {
     let h = Harness::new(pool, FakeRunner::default()).await;
     let bot = personal_bot(&h.pool, "docs").await;
-    let id = action_id(&h.create(asking(bot, json!(["document.updated"]))).await);
+    let id = action_id(&create_tried(&h, asking(bot, json!(["document.updated"]))).await);
     for _ in 0..3 {
         let event = incoming("document.updated", ACTOR);
         *h.runner.fail_event.lock().unwrap() = Some(key(id, &event).event_id);

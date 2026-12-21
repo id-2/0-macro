@@ -444,6 +444,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         // documents, which a run that sends nothing may do.
         "storage.getDocumentPermissionsToken",
         "storage.validateDocumentPermissionsToken",
+        // Taking an extension's permission back reaches nobody.
+        "storage.extensionsRevoke",
     ];
     let looks_like_a_send = |key: &str, path: &str| {
         let text = format!("{key} {path}").to_lowercase();
@@ -769,6 +771,8 @@ fn an_artifact_page_deletes_nothing_for_good() {
         "storage.deleteWebhook",
         // A bot leaving a channel; a page's credential is no bot's.
         "storage.removeBotFromChannelByBot",
+        // An extension the person can install again; its data is kept.
+        "storage.extensionsRemove",
         // Refused by their routes to every scoped credential
         // (`AccountHolderOrInternal`).
         "auth.deleteGithubLink",

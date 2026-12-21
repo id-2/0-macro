@@ -19,6 +19,7 @@ The domain: models, ports and services. No I/O. Family guide: [`scheduled_action
 - `initiative`: Lets a personal bot look around with read-only tools each working morning and post proposals in its chat.
 - `knob_entities`: The items a routine's entity knobs name, checked as its owner: on save, so a routine never stores one they can…
 - `lambda`: Tracked, cancellable cron actions implemented by Rust closures.
+- `missing_apps`: Lets a bot's routine run again once its owner connected every app it requires.
 - `models`
 - `ports`
 - `program_runner`: Run a routine's program: its steps in order, running code and handing off to its agent.

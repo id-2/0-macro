@@ -8,6 +8,9 @@ use axum::response::IntoResponse;
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use bots_core::models::{AgentMcpServer, BotId};
+use bots_core::proposals::{
+    BotChangeProposed, BotProposals, BotRoutinePriority, ProposeBotChangeRequest,
+};
 use chrono_tz::Tz;
 use entity_access_core::ports::EntityAccessService;
 use entity_access_inbound::axum_extractors::ScheduledActionAccessExtractor;
@@ -15,7 +18,7 @@ use entity_kind::EntityAppearance;
 use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
-use scheduled_action_core::block_reasons::RoutinePreferences;
+use scheduled_action_core::block_reasons::{OwnerDecision, RoutinePreferences, RoutinePriority};
 use scheduled_action_core::catalog::CatalogEntry;
 use scheduled_action_core::code_check::CodeCheckError;
 use scheduled_action_core::code_upgrade::CodeUpgrade;
@@ -47,7 +50,8 @@ use {
     ai_billing_inbound::admission::AiAdmissionErrorBody,
 };
 use {
-    entity_access_core::models::EditAccessLevel, entity_access_core::models::OwnerAccessLevel,
+    entity_access_core::models::EditAccessLevel, entity_access_core::models::EntityAccessReceipt,
+    entity_access_core::models::OwnerAccessLevel, entity_access_core::models::RequiredPermission,
     entity_access_core::models::ViewAccessLevel,
 };
 use {
@@ -178,6 +182,9 @@ pub struct ScheduledActionRouterState<S, Svc, Auth> {
     pub service: Arc<S>,
     pub access_service: Arc<Svc>,
     pub authorization_state: RoxAuthorizationState<Auth>,
+    /// Where a program's change to a personal bot's routine waits for the
+    /// bot's owner. Without it the change is only refused.
+    pub proposals: Option<Arc<dyn BotProposals>>,
 }
 
 impl<S, Svc, Auth> Clone for ScheduledActionRouterState<S, Svc, Auth> {
@@ -186,6 +193,70 @@ impl<S, Svc, Auth> Clone for ScheduledActionRouterState<S, Svc, Auth> {
             service: Arc::clone(&self.service),
             access_service: Arc::clone(&self.access_service),
             authorization_state: self.authorization_state.clone(),
+            proposals: self.proposals.clone(),
+        }
+    }
+}
+
+/// A personal bot's routine a program asks to change, and who asks.
+struct ProgramsRoutine {
+    owner: RoxUserIdStr<'static>,
+    bot_id: BotId,
+    routine_id: Uuid,
+    proposed_by: Option<BotId>,
+}
+
+impl<S: ScheduledActionService, Svc, Auth> ScheduledActionRouterState<S, Svc, Auth> {
+    /// The routine as a proposal needs it, when a program asks and it belongs
+    /// to a personal bot.
+    async fn programs_routine<T: RequiredPermission>(
+        &self,
+        receipt: &EntityAccessReceipt<T>,
+        caller: RunCaller,
+        user: Option<&UserOrInternalAuthorization>,
+    ) -> Result<Option<ProgramsRoutine>, ScheduledActionApiError> {
+        if self.proposals.is_none() || caller.requester == Requester::Person {
+            return Ok(None);
+        }
+        let routine = self.service.get_action(receipt).await?;
+        let (Some(bot), Some(routine_id)) = (&routine.bot, routine.id) else {
+            return Ok(None);
+        };
+        Ok(Some(ProgramsRoutine {
+            owner: routine.owner_user().map_err(anyhow::Error::from)?.clone(),
+            bot_id: bot.bot_id,
+            routine_id,
+            proposed_by: caller.agent.or(user.and_then(|user| user.user.agent_id)),
+        }))
+    }
+
+    /// Leave a refused change to the bot's owner. When it cannot be proposed,
+    /// the program gets the refusal itself.
+    async fn propose(
+        &self,
+        routine: Option<ProgramsRoutine>,
+        refusal: anyhow::Error,
+        change: impl FnOnce(OwnerDecision, Uuid) -> Option<ProposeBotChangeRequest>,
+    ) -> ScheduledActionApiError {
+        let decision = match refusal.downcast_ref::<ActionPolicyError>() {
+            Some(ActionPolicyError::NeedsOwner(decision)) => *decision,
+            _ => return refusal.into(),
+        };
+        let (Some(proposals), Some(routine)) = (&self.proposals, routine) else {
+            return refusal.into();
+        };
+        let Some(change) = change(decision, routine.routine_id) else {
+            return refusal.into();
+        };
+        let proposed = proposals
+            .propose(routine.owner, routine.proposed_by, routine.bot_id, change)
+            .await;
+        match proposed {
+            Ok(proposal) => ScheduledActionApiError::Proposed(Box::new(proposal.into())),
+            Err(error) => {
+                tracing::warn!(?error, "could not propose a change to a bot's routine");
+                refusal.into()
+            }
         }
     }
 }
@@ -749,6 +820,7 @@ where
         (status = 200, body = ScheduledActionResponse),
         (status = 400, body = String),
         (status = 402, body = RoutineLimitErrorBody, description = "The owner's plan allows no more active routines"),
+        (status = 403, body = BotChangeProposed, description = "A program asked to switch a personal bot's routine on: nothing changed, and the change waits for the bot's owner"),
         (status = 409, body = String, description = "Configuration changed or execution is active"),
         (status = 401, body = String),
         (status = 404, body = String),
@@ -774,15 +846,27 @@ where
     Auth: RoxAuthorizationService,
 {
     let Json(req) = body.map_err(ScheduledActionApiError::InvalidRequest)?;
-    let action = state
-        .service
-        .set_enabled(
-            entity_access_receipt,
-            req.enabled,
-            caller(user.as_ref().ok().map(|user| &user.authorization), &headers),
-        )
+    let user = user.as_ref().ok().map(|user| &user.authorization);
+    let caller = caller(user, &headers);
+    let routine = state
+        .programs_routine(&entity_access_receipt, caller, user)
         .await?;
-    Ok(Json(ScheduledActionResponse::from(action)))
+    let set = state
+        .service
+        .set_enabled(entity_access_receipt, req.enabled, caller)
+        .await;
+    match set {
+        Ok(action) => Ok(Json(ScheduledActionResponse::from(action))),
+        Err(refusal) => Err(state
+            .propose(routine, refusal, |decision, routine_id| {
+                matches!(
+                    decision,
+                    OwnerDecision::EnableRoutine | OwnerDecision::ResumeRoutine
+                )
+                .then_some(ProposeBotChangeRequest::EnableRoutine { routine_id })
+            })
+            .await),
+    }
 }
 
 #[utoipa::path(
@@ -796,7 +880,7 @@ where
         (status = 200, body = ScheduledActionResponse),
         (status = 400, body = String, description = "Not a personal bot's routine"),
         (status = 401, body = String),
-        (status = 403, body = String, description = "Only the owner may change them, in their own session"),
+        (status = 403, body = BotChangeProposed, description = "A program asked for another priority: nothing changed, and the change waits for the bot's owner"),
         (status = 404, body = String),
         (status = 500, body = String),
     )
@@ -822,15 +906,32 @@ where
     Auth: RoxAuthorizationService,
 {
     let Json(req) = body.map_err(ScheduledActionApiError::InvalidRequest)?;
-    let action = state
-        .service
-        .set_preferences(
-            entity_access_receipt,
-            req,
-            caller(user.as_ref().ok().map(|user| &user.authorization), &headers),
-        )
+    let user = user.as_ref().ok().map(|user| &user.authorization);
+    let caller = caller(user, &headers);
+    let routine = state
+        .programs_routine(&entity_access_receipt, caller, user)
         .await?;
-    Ok(Json(ScheduledActionResponse::from(action)))
+    let set = state
+        .service
+        .set_preferences(entity_access_receipt, req, caller)
+        .await;
+    match set {
+        Ok(action) => Ok(Json(ScheduledActionResponse::from(action))),
+        // A proposal carries a priority alone, so one that would leave out
+        // the rest of what was asked is not made.
+        Err(refusal) => Err(state
+            .propose(routine, refusal, |_, routine_id| {
+                let priority = req.priority.filter(|_| req.quiet.is_none())?;
+                Some(ProposeBotChangeRequest::SetRoutinePriority {
+                    routine_id,
+                    priority: match priority {
+                        RoutinePriority::Normal => BotRoutinePriority::Normal,
+                        RoutinePriority::Important => BotRoutinePriority::Important,
+                    },
+                })
+            })
+            .await),
+    }
 }
 
 #[utoipa::path(
@@ -1318,6 +1419,8 @@ pub enum ScheduledActionApiError {
     InvalidBody(String),
     /// A program asked for what only a person may do.
     OnlyOwner(&'static str),
+    /// A program's change to a personal bot's routine waits for its owner.
+    Proposed(Box<BotChangeProposed>),
     Service(anyhow::Error),
 }
 
@@ -1373,6 +1476,9 @@ impl IntoResponse for ScheduledActionApiError {
             }
             Self::OnlyOwner(message) => {
                 return (StatusCode::FORBIDDEN, message).into_response();
+            }
+            Self::Proposed(proposed) => {
+                return (StatusCode::FORBIDDEN, Json(proposed)).into_response();
             }
             Self::Service(error) => error,
         };

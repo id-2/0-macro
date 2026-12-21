@@ -26,6 +26,7 @@ use email_core::ports::EmailUserService as _;
 use memory_core::BotMemoryService as _;
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
+use scheduled_action_outbound::pg_initiatives::PgInitiatives;
 use skills_core::ports::{BotSkillSetService as _, SkillService as _};
 use sqlx::PgPool;
 use trigger_context::origin::{RoutineCause, TriggerOrigin};
@@ -37,6 +38,11 @@ mod test;
 
 /// How long one part may take. A turn runs without a part that is late.
 const PART_DEADLINE: Duration = Duration::from_secs(3);
+
+/// Heads what a bot last proposed on its own, which its owner may answer with
+/// a number alone.
+const PROPOSED: &str = "What you last proposed to your owner in your chat, by number. None of it \
+is done or approved until your owner asks for it there:";
 
 /// What a bot's background work may still spend.
 #[async_trait]
@@ -332,7 +338,7 @@ impl<Sessions: AgentSessionRepo> BotTurnContexts<Sessions> {
             );
             Some((run.map(|run| run_kind(run, &row.origin)), services))
         };
-        let (session_parts, paused, modes, budget, skills, memory, profile, time_zone) = tokio::join!(
+        let (session_parts, paused, modes, budget, skills, memory, proposal, profile, time_zone) = tokio::join!(
             session_parts,
             part("pause", async {
                 self.pauses
@@ -349,12 +355,24 @@ impl<Sessions: AgentSessionRepo> BotTurnContexts<Sessions> {
             part("budget", self.budgets.budget(owner, bot)),
             part("skills", self.resources.skills(owner, bot)),
             part("memory", self.resources.memory(owner, bot)),
+            part("proposal", async {
+                PgInitiatives::new(self.pool.clone())
+                    .last_proposal(bot)
+                    .await
+                    .map_err(|error| rootcause::report!("{error:?}").into_dynamic())
+            }),
             part("profile", self.profile(owner)),
             part("time zone", async {
                 Ok(self.time_zones.time_zone(owner).await)
             }),
         );
         let (run, services) = session_parts.unwrap_or_default();
+        // Told as one of the bot's notes, which it reads as data: it was
+        // written from what other people sent.
+        let mut memory = memory.unwrap_or_default();
+        if let Some(proposal) = proposal.flatten() {
+            memory.push(format!("{PROPOSED}\n{proposal}"));
+        }
 
         BotContext {
             bot,
@@ -374,7 +392,7 @@ impl<Sessions: AgentSessionRepo> BotTurnContexts<Sessions> {
             budget: budget.flatten(),
             skills,
             services,
-            memory: memory.unwrap_or_default(),
+            memory,
         }
     }
 }

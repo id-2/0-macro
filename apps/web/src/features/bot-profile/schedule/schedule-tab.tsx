@@ -31,7 +31,7 @@ import {
 } from './automations';
 import { addDays, type Day, dayOf, daysFrom, weekStart } from './days';
 import { RibbonAxis, RibbonLane, type RibbonView } from './lane';
-import { dayInWords, daysInWords, eventName } from './words';
+import { dayInWords, daysInWords, overlapInWords } from './words';
 
 type Range = 'day' | 'week';
 
@@ -142,23 +142,12 @@ function ForecastPanel(props: {
 function OverlapNotices(props: { automations: BotAutomations }) {
   return (
     <For each={overlaps(props.automations)}>
-      {({ automation, other, event }) => (
+      {(overlap) => (
         <p
           role="note"
           class="rounded-xl border border-edge bg-warning-bg px-4 py-3 text-sm break-words text-ink"
         >
-          {other.botName
-            ? t('botSchedule.overlap', {
-                name: automation.name,
-                other: other.name,
-                bot: other.botName,
-                event: eventName(event),
-              })
-            : t('botSchedule.overlapUnnamed', {
-                name: automation.name,
-                other: other.name,
-                event: eventName(event),
-              })}
+          {overlapInWords(overlap)}
         </p>
       )}
     </For>

@@ -254,6 +254,7 @@ vi.mock('./routine-apps', () => ({
   RoutineConnectApp: () => null,
   createRoutineConnectedApps: () => () => new Set(),
 }));
+vi.mock('./routine-bot-details', () => ({ RoutineBotDetails: () => null }));
 vi.mock('./routine-execution-picker', () => ({
   RoutineExecutionPicker: (props: {
     target: RoutineTarget;
@@ -1310,7 +1311,7 @@ describe('routine icon', () => {
   });
 
   it('draws the same icon on the owner’s Change icon button', () => {
-    mocks.flags = () => ['enable-entity-appearance'];
+    mocks.flags = () => ['enable-entity-appearance-v2'];
     setSchedules([{ ...cron, appearance: satellite }]);
     render(() => <Routine />);
     const { page, top } = icons();
@@ -1323,7 +1324,7 @@ describe('routine icon', () => {
 
 describe('routine toolbar on touch', () => {
   it('lets taps reach every control in the top bar', () => {
-    mocks.flags = () => ['enable-entity-appearance'];
+    mocks.flags = () => ['enable-entity-appearance-v2'];
     setSchedules([cron]);
     render(() => <Routine />);
     const toolbar = screen.getByLabelText('Routine toolbar');

@@ -40,7 +40,7 @@ function WorkList(props: { items: readonly WorkItem[] }) {
 /** What the bot needs from its owner, then what it is doing, then what it
  *  finished. */
 export function ActivityTab(props: ProfileTabProps) {
-  const { capabilities, slots } = useBotProfile();
+  const { capabilities, host, slots } = useBotProfile();
   const source = capabilities.activity(() => props.bot.id);
   const answering = createChange();
   const [now, setNow] = createSignal(Date.now());
@@ -98,6 +98,9 @@ export function ActivityTab(props: ProfileTabProps) {
           {(request) => (
             <RequestCard
               request={request()}
+              work={source.sessions
+                .data()
+                ?.find(({ id }) => id === request().sessionId)}
               now={now()}
               answering={answering.pending()}
               onApprove={() =>
@@ -106,6 +109,7 @@ export function ActivityTab(props: ProfileTabProps) {
               onDeny={() =>
                 fireAndForget(answer(request().id, 'deny'), 'bot-profile')
               }
+              onOpenWork={() => host.openSession(request().sessionId)}
             />
           )}
         </Key>

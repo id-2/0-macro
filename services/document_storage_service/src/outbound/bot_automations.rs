@@ -81,9 +81,21 @@ fn block_reasons(blocks: &BTreeSet<AutomationBlock>) -> Vec<BlockReason> {
         .collect()
 }
 
-/// The task of a routine that only asks its bot, as the app saves one.
-fn task(bot_id: BotId, prompt: &str) -> Value {
-    json!({ "agent": { "bot_id": bot_id }, "prompt": "", "user_prompt": prompt })
+/// The task of a routine that only asks its bot, as the app saves one. It
+/// names the apps it requires: once they are all connected, the harness service
+/// lifts what holds it.
+fn task(bot_id: BotId, automation: &NewAutomation) -> Value {
+    let apps: Vec<Value> = automation
+        .connections
+        .iter()
+        .map(|app| json!({ "app_slug": app, "server_name": app }))
+        .collect();
+    json!({
+        "agent": { "bot_id": bot_id },
+        "prompt": "",
+        "user_prompt": automation.content.prompt,
+        "mcp_servers": apps,
+    })
 }
 
 fn trigger(installed: &InstalledTrigger) -> anyhow::Result<ActionTrigger> {
@@ -143,7 +155,7 @@ pub(crate) fn new_routine(
 ) -> anyhow::Result<ScheduledAction> {
     let now = Utc::now();
     let trigger = trigger(&automation.content.trigger)?;
-    let task = task(bot_id, &automation.content.prompt);
+    let task = task(bot_id, automation);
     RoutineProgram::from_task(&task)?.validate()?;
     let is_event = trigger.event_filters().is_some();
     Ok(ScheduledAction {

@@ -20,6 +20,7 @@ use bots_outbound::{
 use memory_core::BotMemoryRepo;
 use memory_outbound::pg_memory_repo::PgMemoryRepo;
 use rox_user_id::user_id::RoxUserIdStr;
+use scheduled_action_outbound::pg_initiatives::PgInitiatives;
 use skills_core::ports::{BotSkillSetRepo, BotSkillSetService};
 use skills_outbound::pg_bot_skill_sets::PgBotSkillSets;
 use sqlx::PgPool;
@@ -59,6 +60,7 @@ where
         Arc::new(BotMemoryCleanup(PgMemoryRepo::new(db.clone()))),
         Arc::new(BotSkillCleanup(Arc::new(PgBotSkillSets::new(db.clone())))),
         Arc::new(BotBrowserCleanup(PgBrowserAccess::new(db.clone()))),
+        Arc::new(BotInitiativeCleanup(PgInitiatives::new(db.clone()))),
     ];
     BotChanges {
         proposals: Arc::new(BotProposalService::new(
@@ -151,5 +153,19 @@ impl<Access: BrowserAccessRepo> BotCleanupStep for BotBrowserCleanup<Access> {
             .delete_all_for_bot(bot_id)
             .await
             .map_err(|error| anyhow::anyhow!("failed to delete the bot's logins: {error:?}"))
+    }
+}
+
+/// Removes whether a deleted bot brought proposals, and what it proposed.
+struct BotInitiativeCleanup(PgInitiatives);
+
+#[async_trait::async_trait]
+impl BotCleanupStep for BotInitiativeCleanup {
+    fn name(&self) -> &'static str {
+        "initiative"
+    }
+
+    async fn run(&self, _: &RoxUserIdStr<'static>, bot_id: BotId) -> Result<(), anyhow::Error> {
+        self.0.delete_for_bot(bot_id).await
     }
 }

@@ -15,6 +15,7 @@ pub mod execution;
 pub mod initiative;
 pub mod knob_entities;
 pub mod lambda;
+pub mod missing_apps;
 pub mod models;
 mod nul_characters;
 pub mod ports;

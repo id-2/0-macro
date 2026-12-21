@@ -2517,6 +2517,8 @@ pub async fn run() -> anyhow::Result<()> {
         Arc::clone(&routine_sessions),
     )
     .await?;
+    scheduling_runtime.go_on_with_waiting_runs((*harness).clone());
+    scheduling_runtime.bring_proposals(&pool, tool_context.clone(), message_service.clone())?;
     let scheduling_router = scheduling_runtime.router.clone();
     let anthropic_gateway = anthropic_gateway::router(
         anthropic_gateway::GatewayState::new(

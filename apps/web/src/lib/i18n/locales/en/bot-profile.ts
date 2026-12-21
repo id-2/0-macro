@@ -43,6 +43,7 @@ export default {
     "Couldn't check what waits for you. The list below may be incomplete.",
   requestTo: 'To: {{recipients}}',
   requestContent: 'Exactly what it will do',
+  requestRun: 'Automation “{{name}}” waits for your answer and then goes on.',
   requestExpires: 'Expires {{when}}',
   requestExpired: 'Expired. Nothing was done.',
   requestAnswered: 'This was already answered.',
@@ -153,6 +154,7 @@ export default {
   action_manage_people: 'Change people and channels',
   action_start_work: 'Start agents and automations',
   action_use_connected_app: 'Use connected apps',
+  action_act_on_website: 'Act on a website',
   action_change_settings: 'Change settings',
   doItReachesYou:
     'On its own it reaches only your own addresses. For anybody else it asks.',
@@ -161,6 +163,14 @@ export default {
   hard_password: 'Changing passwords',
   hard_payment: 'Paying',
   hard_deletion: 'Deleting something for good',
+
+  initiative: 'Suggestions on its own',
+  initiativeLabel: 'Look for things to suggest',
+  initiativeDescription:
+    'On weekday mornings the bot looks through your mail, messages, calendar and tasks and writes in its chat what it could do for you. It only reads: it does nothing until you ask.',
+  initiativeCost:
+    'Each look spends from the daily limit of your bots, and stops first when the limit runs low.',
+  initiativeLoading: 'Loading suggestions',
 
   grants: 'Standing permissions',
   grantsDescription: 'What the bot may send without asking you each time.',

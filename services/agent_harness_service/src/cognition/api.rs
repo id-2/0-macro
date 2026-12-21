@@ -111,14 +111,30 @@ fn api_router(api_context: ApiContext) -> Router {
         authorization_state.clone(),
     );
 
-    let skill_state = skills_inbound::axum_router::SkillRouterState::new(
+    let skill_service = api_context
+        .tool_service_context
+        .skill_tool_context
+        .service
+        .clone();
+    // Routine changes are proposed by the routine routes, not by these.
+    let skill_proposals = bots_core::proposals::BotProposalService::new(
         api_context
             .tool_service_context
-            .skill_tool_context
+            .bot_tool_context
             .service
+            .as_ref()
             .clone(),
-        authorization_state.clone(),
+        bots_outbound::pg_bots_repo::PgBotsRepo::new(api_context.db.clone()),
+        std::sync::Arc::new(bots_outbound::approved_changes::ApprovedSkills(
+            skill_service.clone(),
+        )),
+        std::sync::Arc::new(bots_core::proposals::RoutineChangesUnavailable),
     );
+    let skill_state = skills_inbound::axum_router::SkillRouterState::new(
+        skill_service,
+        authorization_state.clone(),
+    )
+    .with_proposals(std::sync::Arc::new(skill_proposals));
 
     // The rates the bots' daily limit is held against, so both read the same.
     let prices = ai_billing_core::FALLBACK_TOKEN_PRICES;

@@ -3,7 +3,7 @@ import { queryClient } from '@queries/client';
 import type { BotLimit } from '@service-scheduled-action/generated/schemas/botLimit';
 import { queryOptions, useQuery } from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
-import type { SpendSource } from '../context/bot-profile-context';
+import type { Read, SpendSource } from '../context/bot-profile-context';
 import type { SpendLimit, SpendReport } from '../spend/spend';
 import { outcomeOf, read, readOf, send } from './http';
 import { botProfileKeys } from './keys';
@@ -58,15 +58,21 @@ function toSpendLimit(limit: BotLimit, botId: string): SpendLimit {
   };
 }
 
+/** The owner's daily limit, with the bot's own caps. */
+export function useBotSpendLimit(botId: Accessor<string>): Read<SpendLimit> {
+  const limit = useQuery(limitQueryOptions);
+  return readOf(limit, (all) => toSpendLimit(all, botId()));
+}
+
 export function useSpendSource(
   botId: Accessor<string>,
   days: Accessor<number>
 ): SpendSource {
-  const limit = useQuery(limitQueryOptions);
+  const limit = useBotSpendLimit(botId);
   const report = useQuery(() => reportQueryOptions(botId(), days()));
 
   return {
-    limit: readOf(limit, (all) => toSpendLimit(all, botId())),
+    limit,
     report: readOf(report, (all) => all),
     saveCaps: async ({ dailyMicros, runMicros }) => {
       const saved = await send<BotLimit>(
