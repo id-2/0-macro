@@ -2,6 +2,7 @@
 //! on: the routines whose runs they hold, and the programs whose requests they
 //! answer.
 
+mod agents;
 mod permissions;
 mod program;
 mod runs;

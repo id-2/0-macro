@@ -24,11 +24,11 @@ mod test;
 
 use crate::{lifecycle::BotPauses, personal_settings::every_mode};
 use ai_toolset::action_policy::{
-    self, Action, ActionClass, ActionMode, ActionType, Circumstances, Decision, HandOver,
-    HardAction, Refusal, RunMode, normalize_recipient,
+    self, Action, ActionClass, ActionDetails, ActionMode, ActionType, Circumstances, Decision,
+    HandOver, HardAction, Refusal, RunMode, normalize_recipient,
 };
 use async_trait::async_trait;
-use bot_id::BotId;
+use bot_id::{BotId, is_system_bot};
 use chrono::{DateTime, Utc};
 use models::{
     ActionGrant, ActionModeSetting, ActionOutcome, ActionRequest, AutomationAction, Caller,
@@ -38,7 +38,8 @@ use ports::{ActionModesRepo, AutomationRuns, BotRun, Skills, mode_or_default};
 use rootcause::Report;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
+use system_properties_core::model::SystemPropertyKey;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -82,6 +83,7 @@ pub struct Permit {
     action_type: Option<ActionType>,
     kind: &'static str,
     summary: String,
+    details: ActionDetails,
     recipients: Vec<String>,
     external: bool,
     in_automation: bool,
@@ -103,6 +105,7 @@ impl Permit {
             action_type: None,
             kind: "other",
             summary: String::new(),
+            details: ActionDetails::default(),
             recipients: Vec::new(),
             external: true,
             in_automation: false,
@@ -304,7 +307,8 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             }));
         }
         let run = self.runs.run_of(session).await?;
-        let decision = self.decide(&bot, run, action).await?;
+        let (action, decision) = self.decide(&bot, run, action).await?;
+        let action = action.as_ref();
         if decision != Decision::Ask {
             // A trial opens web pages rather than draft them, so they are
             // put on its automation's card here.
@@ -433,7 +437,8 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         }
 
         let run = self.runs.run_of(session).await?;
-        let decision = self.decide(&bot, run, action).await?;
+        let (action, decision) = self.decide(&bot, run, action).await?;
+        let action = action.as_ref();
         if !matches!(decision, Decision::Ask | Decision::Run { .. }) {
             return self.settle(session, &bot, run, action, decision).await;
         }
@@ -699,7 +704,71 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             .ok_or(ActionModesError::NotFound)
     }
 
-    async fn decide(&self, bot: &SessionBot, run: BotRun, action: &Action) -> Result<Decision> {
+    /// Decide `action`, and say what it is: a message or an edit that starts
+    /// another agent is decided, asked about and recorded as that. What the
+    /// owner chose for it as a message or an edit still holds it back.
+    async fn decide<'a>(
+        &self,
+        bot: &SessionBot,
+        run: BotRun,
+        action: &'a Action,
+    ) -> Result<(Cow<'a, Action>, Decision)> {
+        let decision = self.decide_as_named(bot, run, action).await?;
+        let goes_on = matches!(
+            decision,
+            Decision::Run { .. } | Decision::Ask | Decision::Draft
+        );
+        if goes_on && self.starts_agent(bot, action).await? {
+            let work = action.starting_agent();
+            let decision = self.decide_as_named(bot, run, &work).await?;
+            return Ok((Cow::Owned(work), decision));
+        }
+        Ok((Cow::Borrowed(action), decision))
+    }
+
+    /// Whether `action` hands work to an agent without saying so: a message
+    /// that mentions one or goes to its chat, an agent put in Assignees, and
+    /// a task that gets one from its project or its template.
+    async fn starts_agent(&self, bot: &SessionBot, action: &Action) -> Result<bool> {
+        let is_message = match action.class {
+            ActionClass::Typed(ActionType::SendMessage | ActionType::ShareAccess) => true,
+            ActionClass::Typed(ActionType::EditWorkspace) => false,
+            _ => return Ok(false),
+        };
+        let mut ids = action.named_ids();
+        if is_message {
+            // A message never wakes its own author.
+            ids.remove(&bot.bot_id.as_uuid());
+        }
+        if ids.is_empty() {
+            return Ok(false);
+        }
+        let assigns = ids.contains(&SystemPropertyKey::ASSIGNEES_UUID);
+        let joins_project = ids.contains(&SystemPropertyKey::PROJECT_UUID);
+        let built_in = ids
+            .iter()
+            .any(|id| is_system_bot(BotId::new_from_uuid(*id)));
+        let ids: Vec<Uuid> = ids.into_iter().collect();
+
+        if (is_message || assigns) && (built_in || self.repo.any_agent(&ids).await?) {
+            return Ok(true);
+        }
+        if is_message {
+            return Ok(self.repo.any_agent_chat(&ids, bot.bot_id).await?);
+        }
+        if joins_project && self.repo.any_agent_project(&ids).await? {
+            return Ok(true);
+        }
+        Ok(self.repo.any_agent_template(&ids).await?)
+    }
+
+    /// Decide `action` as the type the tables give it.
+    async fn decide_as_named(
+        &self,
+        bot: &SessionBot,
+        run: BotRun,
+        action: &Action,
+    ) -> Result<Decision> {
         // The session's own parts are the busiest, and no choice bears on them.
         if action.class == ActionClass::Session {
             return Ok(Decision::Run { grant: None });
@@ -819,6 +888,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             action_type: action.action_type(),
             kind: action.action_type().map_or(OTHER, ActionType::as_str),
             summary,
+            details: action.details(),
             recipients: action.recipients.names().to_vec(),
             external,
             in_automation: run.automation.is_some() && run.mode == RunMode::Execute,
@@ -945,6 +1015,7 @@ fn external_action(permit: &Permit, outcome: ActionOutcome) -> ExternalAction {
         session_id: permit.session,
         action_type: permit.action_type,
         summary: permit.summary.clone(),
+        details: permit.details.clone(),
         recipients: permit.recipients.clone(),
         outcome,
         grant_id: permit.grant,

@@ -1076,8 +1076,9 @@ fn personal_bot_app(actions: Option<Arc<Actions>>) -> axum::Router {
     axum::Router::new()
         .fallback(|body: String| async move {
             format!(
-                "{body} allowed={} scope={:?}",
+                "{body} allowed={} approved={} scope={:?}",
                 agent_attribution::context::owner_allowed(),
+                agent_attribution::context::owner_approved(),
                 agent_attribution::context::current_scope().map(SessionScope::as_str),
             )
         })
@@ -1124,12 +1125,19 @@ async fn a_personal_bots_requests_wait_for_its_owners_choice() {
             (
                 ProgramVerdict::Allow,
                 StatusCode::OK,
-                r#"{"message":1} allowed=false scope=Some("personal_bot")"#,
+                r#"{"message":1} allowed=false approved=false scope=Some("personal_bot")"#,
             ),
+            // A mode or a grant allows this kind of request; only an answer to
+            // this very one is an approval, which another agent may start on.
             (
                 ProgramVerdict::AllowAsOwner,
                 StatusCode::OK,
-                r#"{"message":1} allowed=true scope=None"#,
+                r#"{"message":1} allowed=true approved=false scope=None"#,
+            ),
+            (
+                ProgramVerdict::Approved,
+                StatusCode::OK,
+                r#"{"message":1} allowed=true approved=true scope=None"#,
             ),
             (
                 ProgramVerdict::Refuse(refusal.clone()),
@@ -1188,7 +1196,7 @@ async fn only_personal_bots_are_asked_about_and_nobody_to_ask_means_no() {
         send(personal_bot_app(Some(actions.clone())), &team, "POST").await,
         (
             StatusCode::OK,
-            r#"{"message":1} allowed=false scope=None"#.to_owned()
+            r#"{"message":1} allowed=false approved=false scope=None"#.to_owned()
         )
     );
     assert!(actions.asked.lock().unwrap().is_empty());

@@ -30,8 +30,11 @@ pub struct ProgramRequest<'a> {
 pub enum ProgramVerdict {
     /// Handle it within the bot's scope: it may not share, or start tools.
     Allow,
-    /// The owner allowed exactly this, so handle it as theirs.
+    /// What the owner chose for the bot allows this, so handle it as theirs.
     AllowAsOwner,
+    /// The owner approved exactly this, so handle it as theirs, and it may
+    /// start another agent.
+    Approved,
     /// Don't handle it.
     Refuse(ProgramRefusal),
 }

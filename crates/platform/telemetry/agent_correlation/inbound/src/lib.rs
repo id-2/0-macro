@@ -410,14 +410,16 @@ async fn propagate_request(
         session_id: correlation.map(|(_, correlation)| correlation.session_id),
         scope: match allowed {
             // The owner allowed this very request.
-            Some(Allowed::AsOwner) => others_scope,
+            Some(Allowed::AsOwner { .. }) => others_scope,
             _ => narrowest(stored_scope.or(signed.known()), others_scope),
         },
         verb: correlation_id.and_then(|_| sdk_verb(request.headers())),
+        owner_approved: allowed == Some(Allowed::AsOwner { approved: true }),
     };
+    let as_owner = matches!(allowed, Some(Allowed::AsOwner { .. }));
     let handling = answer_sharing_refusals(next.run(request));
     let handling = agent_attribution::context::scope_attribution(attribution, handling);
-    agent_attribution::context::with_owner_allowed(allowed == Some(Allowed::AsOwner), handling)
+    agent_attribution::context::with_owner_allowed(as_owner, handling)
         .instrument(tracing::info_span!(
             "agent_sdk_request",
             agent_correlation_id = correlation_id.map(|id| id.to_string()),

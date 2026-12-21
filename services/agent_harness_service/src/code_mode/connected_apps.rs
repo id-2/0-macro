@@ -148,8 +148,13 @@ where
         arguments[ai_toolset::actor::ACTING_AS] = json!(usage.acting_as);
         match self.gate.check(usage.session, tool, &arguments).await {
             NativeToolVerdict::Run => Ok(()),
-            NativeToolVerdict::RunAs(user) if user == usage.user => Ok(()),
-            NativeToolVerdict::RunAs(_) => Err(CodeModeError::Forbidden),
+            NativeToolVerdict::RunAs(user) | NativeToolVerdict::RunApproved(user) => {
+                if user == usage.user {
+                    Ok(())
+                } else {
+                    Err(CodeModeError::Forbidden)
+                }
+            }
             NativeToolVerdict::Refuse(reason) => Err(CodeModeError::Invalid(reason)),
         }
     }

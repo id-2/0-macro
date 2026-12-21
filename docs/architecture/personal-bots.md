@@ -73,6 +73,19 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   `ActionClass::Asked`: no mode and no grant lets it through, because that agent
   has the owner's access and none of the modes. So is creating a skill. A new
   route or tool of either kind goes there.
+- Work also reaches another agent without a call that says so, and
+  `ActionModes::decide` asks about that as starting work, whatever was
+  granted: a message or share that names an agent or goes to another agent's
+  chat, and a workspace write that puts an agent in Assignees (the bot itself
+  too), a task in a project assigned to an agent, or a template that assigns
+  one. A new property or field that starts an agent goes there. An agent
+  teammate has an account and access of its own and counts as a person.
+- Behind that, `agent_trigger` starts no other agent for what a personal bot
+  wrote or assigned unless its owner approved that very call: the approval rides
+  on the event (`Event::owner_approved`), a mode or grant does not set it. So a
+  bot's own answer that mentions an agent starts nobody. Document storage's
+  built-in responder checks the same (`LocalBotPublisher`). An assignment refused
+  there is answered in the task's discussion.
 - "Do it if I asked" reaches only the owner's own addresses for mail, messages,
   the calendar and sharing: nobody decides on the server whom their words meant.
 - An address Rox opens for a bot (`Action::opens_address`) can carry out what it
@@ -93,7 +106,10 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   may only cancel a held call. Agents that aren't personal take a key's answers.
 - A prompt sent to a session any other way than by the owner in person runs, but
   its turn counts as a program's (`ControlPrincipal::at_personal_bot`): it does
-  not unlock "do it if I asked" or opening addresses. A chat message does not
+  not unlock "do it if I asked" or opening addresses. So does what an agent, the
+  bot itself included, wrote or assigned for the owner (`SessionOrigin::prompter`,
+  `prompter_of`); for an agent that isn't personal it stays the person's turn
+  (`thread_prompter`). A chat message does not
   carry its credential yet, so one posted with an API key still counts as the
   owner's own.
 - What the profile shows its owner, the bot can read: a new setting goes into
@@ -207,7 +223,17 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - `PersonalBot` is not a list: `propagate` asks `CorrelationState::program_actions`
   (the owner's action modes) before the handler, and a service without it only
   reads for such a credential. An allowed external action runs unscoped with
-  `context::owner_allowed()` set; anything else keeps the scope.
+  `context::owner_allowed()` set; anything else keeps the scope. One the owner
+  approved also has `context::owner_approved()`.
+- A host that opens any address it is given has no action modes, so a personal
+  bot's code gets none: such a host goes into `OPEN_ADDRESS_HOSTS`
+  (`agent_harness_service`'s `code_mode.rs`), and out of its catalog in
+  `CodeFor`. The SDK's services share one gateway, so its code always runs
+  behind the proxy (`Egress::Proxied`), which holds each run to the services it
+  was given, by path.
+- A company's domain that a bot wrote is opened later to find its logo:
+  `UnfurlCompanyMetadataResolver` opens only the registered name, so a
+  subdomain carries nothing out.
 
 ## Bot templates
 

@@ -128,6 +128,7 @@ async fn filed_privately<T>(
         session_id: context::current_session(),
         scope: Some(scope),
         verb: context::current_verb(),
+        owner_approved: context::owner_approved(),
     };
     let (filed, refused) = context::recording_sharing_refusals(context::scope_attribution(
         attribution,

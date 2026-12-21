@@ -49,6 +49,20 @@ async fn successful_empty_pages_do_not_turn_fallback_urls_into_company_names() {
     }
 }
 
+/// Labels under a registered name can carry anything out, so they are never
+/// part of the address that is opened. [`WebsiteMetadata`] checks it.
+#[tokio::test]
+async fn only_the_registered_name_of_a_domain_is_opened() {
+    let resolver =
+        UnfurlCompanyMetadataResolver::new(Arc::new(WebsiteMetadata(GetUnfurlResponse::default())));
+    for domain in ["mail.example.com", "what-the-owner-reads.x.example.com"] {
+        assert!(matches!(
+            resolver.resolve(domain).await,
+            DomainResolution::Resolved(_)
+        ));
+    }
+}
+
 struct UnavailableWebsite;
 
 impl UnfurlService for UnavailableWebsite {

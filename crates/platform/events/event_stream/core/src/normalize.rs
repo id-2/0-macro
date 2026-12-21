@@ -48,6 +48,8 @@ pub fn normalize<E: TopicEvent>(
         agent_correlation_id: event.agent_correlation_id,
         routine_id: event.routine_id,
         agent_verb: event.agent_verb.clone(),
+        // Only Rox's own consumers act on it.
+        owner_approved: false,
         schema_version: event.schema_version,
         event: public.payload.as_ref(),
     };

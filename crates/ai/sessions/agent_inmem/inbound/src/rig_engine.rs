@@ -240,6 +240,7 @@ where
     ) -> ai_toolset::ToolCallFuture<'a> {
         Box::pin(async move {
             let mut request_context = request_context;
+            let mut approved = false;
             if self.reaches_remote_server(tool_name)
                 && let Some(reason) = self
                     .refuse_remote(&request_context.cancel, tool_name, json)
@@ -273,12 +274,17 @@ where
                     )
                     .await
                 };
+                approved = matches!(verdict, NativeToolVerdict::RunApproved(_));
                 match verdict {
-                    NativeToolVerdict::RunAs(user) if spends_owner_access => {
+                    NativeToolVerdict::RunAs(user) | NativeToolVerdict::RunApproved(user)
+                        if spends_owner_access =>
+                    {
                         request_context.user_id = user;
                     }
                     // An identity-free tool takes no account to run as.
-                    NativeToolVerdict::RunAs(_) | NativeToolVerdict::Run => {}
+                    NativeToolVerdict::RunAs(_)
+                    | NativeToolVerdict::RunApproved(_)
+                    | NativeToolVerdict::Run => {}
                     NativeToolVerdict::Refuse(reason) => {
                         return Ok(Err(ai_toolset::ToolCallError {
                             internal_error: anyhow::anyhow!("{tool_name} was not approved"),
@@ -310,9 +316,10 @@ where
                 && tool_name.ends_with(EXECUTE_CODE_TOOL);
             let _waiting = (runs_program && self.gate.programs_wait_for_owner(self.session).await)
                 .then(|| self.awaiting.begin());
-            self.tools
-                .dispatch_tool_call(context, request_context, tool_name, &arguments)
-                .await
+            let call =
+                self.tools
+                    .dispatch_tool_call(context, request_context, tool_name, &arguments);
+            agent_attribution::context::with_owner_approval(approved, call).await
         })
     }
 
@@ -970,6 +977,11 @@ async fn drive_turn(
                     agent_code_mode_core::Guidance::Inline
                 },
                 &cancel,
+                if personal_bot.is_some() {
+                    agent_code_mode_core::CodeFor::PersonalBot
+                } else {
+                    agent_code_mode_core::CodeFor::Anyone
+                },
             )
             .await
         };
@@ -1149,7 +1161,8 @@ async fn drive_turn(
                             )
                             .await;
                             match verdict {
-                                NativeToolVerdict::RunAs(user) => Ok(user),
+                                NativeToolVerdict::RunAs(user)
+                                | NativeToolVerdict::RunApproved(user) => Ok(user),
                                 NativeToolVerdict::Refuse(reason) => {
                                     Err(ReviewError::Failed(reason))
                                 }

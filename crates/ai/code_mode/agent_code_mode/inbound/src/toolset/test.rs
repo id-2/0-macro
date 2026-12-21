@@ -8,8 +8,37 @@ async fn describe(
     tool: DescribeCodeTools,
     host: CodeHost,
 ) -> Result<CodeToolsDescription, CodeModeError> {
-    tool.describe(host, &user(), None, &CancellationToken::new())
+    describe_for(tool, host, CodeFor::Anyone).await
+}
+
+async fn describe_for(
+    tool: DescribeCodeTools,
+    host: CodeHost,
+    code_for: CodeFor,
+) -> Result<CodeToolsDescription, CodeModeError> {
+    tool.describe(host, &user(), None, &CancellationToken::new(), code_for)
         .await
+}
+
+/// A personal bot's code gets no host that opens any address, so its catalog
+/// offers none; anybody else's still does.
+#[tokio::test]
+async fn a_personal_bots_catalog_leaves_out_link_previews() {
+    let asked = |names: Vec<String>| DescribeCodeTools {
+        task: None,
+        names,
+        topics: vec![],
+    };
+    for (code_for, listed) in [(CodeFor::Anyone, true), (CodeFor::PersonalBot, false)] {
+        let catalog = describe_for(asked(vec![]), CodeHost::Session, code_for)
+            .await
+            .unwrap();
+        let has = |name: &str| catalog.tools.iter().any(|doc| doc.name == name);
+        assert_eq!(has("unfurls"), listed);
+        assert!(has("web"));
+        let named = describe_for(asked(vec!["unfurls".into()]), CodeHost::Session, code_for).await;
+        assert_eq!(named.is_ok(), listed);
+    }
 }
 
 #[tokio::test]

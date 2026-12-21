@@ -31,6 +31,8 @@ use uuid::Uuid;
 
 use super::{BotProgramActions, PgActionModes, RoutineActionModes, RoutineRuns};
 
+mod other_agents;
+
 const OWNER: &str = "macro|owner@example.com";
 const OTHER: &str = "macro|other@example.com";
 const FRIEND: &str = "friend@example.com";
@@ -853,6 +855,7 @@ async fn an_automation_opens_the_sites_its_trial_opened(pool: PgPool) {
     let drafts = permissions.drafts(rig.session).await.unwrap();
     assert_eq!(drafts.len(), 1);
     assert_eq!(drafts[0].recipients, ["web:news.example.com"]);
+    assert_eq!(drafts[0].details.special.as_deref(), Some("open_page"));
     permissions
         .allow(&user(OWNER), rig.bot, automation, Some(rig.session))
         .await
@@ -1195,7 +1198,7 @@ async fn a_programs_request_is_done_only_after_its_approval(pool: PgPool) {
             json!({"content": "Hi", "nonce": "2"})
         )
         .await,
-        ProgramVerdict::AllowAsOwner
+        ProgramVerdict::Approved
     );
     assert!(matches!(
         send(
@@ -1223,10 +1226,14 @@ async fn an_owner_reads_requests_and_drafts_in_their_language(pool: PgPool) {
         .await
         .unwrap();
     let expected = "Отправить письмо (friend@example.com): Report";
-    assert_eq!(rig.asked(&email_to(FRIEND)).await.summary, expected);
+    let asked = rig.asked(&email_to(FRIEND)).await;
+    assert_eq!(asked.summary, expected);
+    // The app words it itself, whatever language it is read in later.
+    assert_eq!(asked.details.subject.as_deref(), Some("Report"));
 
     rig.world.run.lock().unwrap().mode = RunMode::Draft;
     assert_eq!(rig.stopped(&email_to(FRIEND)).await, "draft_saved");
     let drafts = rig.modes.drafts(rig.session).await.unwrap();
     assert_eq!(drafts[0].summary, expected);
+    assert_eq!(drafts[0].details, asked.details);
 }

@@ -432,6 +432,7 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
             task,
             self.cognition.as_ref(),
             &CancellationToken::new(),
+            agent_code_mode_core::CodeFor::Anyone,
         )
         .await;
         let span = tracing::Span::current();

@@ -30,6 +30,27 @@ pub trait ActionModesRepo: Send + Sync + 'static {
         bot: BotId,
     ) -> impl Future<Output = Result<Option<RoxUserIdStr<'static>>, Report>> + Send;
 
+    /// Whether any of `ids` is an agent of a person or a team. Agents that
+    /// come with Rox have no row and are not looked up here.
+    fn any_agent(&self, ids: &[Uuid]) -> impl Future<Output = Result<bool, Report>> + Send;
+
+    /// Whether any of `ids` is a chat a person has with another agent than
+    /// `bot`, where every message is for that agent.
+    fn any_agent_chat(
+        &self,
+        ids: &[Uuid],
+        bot: BotId,
+    ) -> impl Future<Output = Result<bool, Report>> + Send;
+
+    /// Whether any of `ids` is a project assigned to an agent, which the tasks
+    /// that join it get.
+    fn any_agent_project(&self, ids: &[Uuid]) -> impl Future<Output = Result<bool, Report>> + Send;
+
+    /// Whether any of `ids` is a template whose project or tasks are assigned
+    /// to an agent.
+    fn any_agent_template(&self, ids: &[Uuid])
+    -> impl Future<Output = Result<bool, Report>> + Send;
+
     /// The language `owner` reads.
     fn wording(
         &self,

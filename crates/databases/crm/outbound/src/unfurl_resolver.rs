@@ -1,8 +1,8 @@
 //! [`CompanyMetadataResolver`] adapter that fetches metadata via the
 //! [`unfurl`] crate.
 //!
-//! Resolves `https://{domain}` through an [`UnfurlService`] and maps the
-//! response onto a [`DomainMetadata`]:
+//! Resolves the homepage of the domain's registered name through an
+//! [`UnfurlService`] and maps the response onto a [`DomainMetadata`]:
 //!
 //! | unfurl field           | DomainMetadata field |
 //! |------------------------|----------------------|
@@ -66,7 +66,11 @@ where
     // The domain stays out of the span: it can come from an imported record.
     #[tracing::instrument(skip_all)]
     async fn resolve(&self, domain: &str) -> DomainResolution {
-        let url = format!("https://{domain}");
+        // Only the name somebody registered is opened. The labels under it are
+        // whatever the record's author wrote, and an agent that read something
+        // private could carry it out in them to the domain's owner.
+        let site = psl::domain_str(domain).unwrap_or(domain);
+        let url = format!("https://{site}");
         match self.unfurl_service.unfurl(&url).await {
             Ok(response) => {
                 // `get_title` returns the URL string itself when no

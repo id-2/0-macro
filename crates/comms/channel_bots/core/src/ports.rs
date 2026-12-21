@@ -1,6 +1,7 @@
 //! Port definitions for built-in message agent dependencies.
 
 use async_trait::async_trait;
+use bot_id::BotId;
 use entity_access_core::models::EntityAccessReceipt;
 use messages_core::{events::MessagePostedMetadata, models::MessageParent, service::MessageWrite};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -42,6 +43,13 @@ pub trait TriggerDetector: Send + Sync {
     /// Resolve the bot invocations for a candidate message. An empty result
     /// means the message triggers nothing.
     async fn detect(&self, candidate: &MessagePostedMetadata) -> Vec<BotInvocation>;
+}
+
+/// Says which bots are held to limits their owner set.
+#[async_trait]
+pub trait PersonalBots: Send + Sync {
+    /// Whether `bot` is a person's own bot.
+    async fn is_personal(&self, bot: BotId) -> Result<bool, rootcause::Report>;
 }
 
 /// Classifies whether a thread message expects an agent response without an

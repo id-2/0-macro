@@ -13,7 +13,7 @@ mod tools;
 mod wording;
 
 pub use tools::is_listed as is_listed_tool;
-pub use wording::Wording;
+pub use wording::{ActionDetails, SpecialAction, Wording};
 
 #[cfg(test)]
 mod test;
@@ -347,6 +347,16 @@ impl Action {
                     .filter_map(|start| run[start..start + ID_DIGITS].parse().ok())
             })
             .collect()
+    }
+
+    /// The same action, as what it is once it is known to start another agent.
+    #[must_use]
+    pub fn starting_agent(&self) -> Self {
+        Self {
+            class: ActionClass::Asked(ActionType::StartWork),
+            recipients: Recipients::None,
+            ..self.clone()
+        }
     }
 
     /// Whether it affects anything but the owner's own workspace, so it is

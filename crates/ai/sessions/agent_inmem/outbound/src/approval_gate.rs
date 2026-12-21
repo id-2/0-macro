@@ -171,7 +171,7 @@ where
             .is_some_and(|permit| permit.request().is_some());
         let verdict = match resolved {
             Resolved::Nobody => NativeToolVerdict::Run,
-            Resolved::Account(account) if approved => NativeToolVerdict::RunAs(account.user),
+            Resolved::Account(account) if approved => NativeToolVerdict::RunApproved(account.user),
             Resolved::Account(account) => {
                 self.ask_for_access(session, tool, arguments, *account)
                     .await?

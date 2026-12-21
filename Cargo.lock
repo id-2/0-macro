@@ -1548,6 +1548,7 @@ dependencies = [
 name = "agent_inmem_inbound"
 version = "0.1.0"
 dependencies = [
+ "agent_attribution",
  "agent_code_mode_core",
  "agent_code_mode_inbound",
  "agent_egress_core",
@@ -5550,6 +5551,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "strum 0.27.2",
+ "system_properties_core",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
@@ -5627,6 +5629,7 @@ dependencies = [
  "serde_json",
  "skills_core",
  "sqlx",
+ "system_properties_core",
  "tokio",
  "tracing",
  "uuid",
@@ -6644,6 +6647,7 @@ dependencies = [
 name = "channel_bots_outbound"
 version = "0.1.0"
 dependencies = [
+ "agent_attribution",
  "agent_loop",
  "agent_prompts",
  "agent_tools",
@@ -8505,6 +8509,7 @@ dependencies = [
  "properties_core",
  "properties_outbound",
  "properties_types",
+ "psl",
  "readonly_pool",
  "reqwest 0.13.4",
  "rootcause",

@@ -1320,6 +1320,66 @@ async fn native_dispatch_uses_the_resolved_account_and_strips_routing_arguments(
     );
 }
 
+/// Answers whether the call runs as one its owner approved.
+struct SaysWhetherApproved;
+
+impl AiToolSet<String> for SaysWhetherApproved {
+    fn dispatch_tool_call<'a>(
+        &'a self,
+        _: String,
+        _: RequestContext,
+        _: &'a str,
+        _: &'a serde_json::Value,
+    ) -> ai_toolset::ToolCallFuture<'a> {
+        Box::pin(async {
+            Ok(Ok(serde_json::json!(
+                agent_attribution::context::owner_approved()
+            )))
+        })
+    }
+
+    fn request_schemas(&self) -> Option<Vec<ai_toolset::RequestSchema>> {
+        None
+    }
+}
+
+/// What a tool writes counts as approved only when its owner approved that
+/// call: another agent starts by it. A mode or a grant is no such approval.
+#[tokio::test]
+async fn only_an_approved_call_runs_as_approved() {
+    let owner = RoxUserIdStr::try_from_email("owner@example.com").unwrap();
+    for (verdict, approved) in [
+        (NativeToolVerdict::RunApproved(owner.clone()), true),
+        (NativeToolVerdict::RunAs(owner.clone()), false),
+        (NativeToolVerdict::Run, false),
+    ] {
+        let (answer, answered) = tokio::sync::oneshot::channel();
+        assert!(answer.send(verdict).is_ok());
+        let tools = GatedToolSet {
+            tools: Arc::new(SaysWhetherApproved),
+            gate: Arc::new(HeldForOwner {
+                held: tokio::sync::Notify::new(),
+                answer: tokio::sync::Mutex::new(Some(answered)),
+            }),
+            session: AgentSessionId::new(),
+            awaiting: Arc::default(),
+            reviewed_tools: Vec::new(),
+            remote: None,
+        };
+        let result = tools
+            .dispatch_tool_call(
+                "context".into(),
+                RequestContext::new(owner.clone()),
+                "SetEntityProperty",
+                &serde_json::json!({"acting_as": "requester"}),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(result, serde_json::json!(approved));
+    }
+}
+
 /// Holds every call until the owner's answer arrives on `answer`.
 struct HeldForOwner {
     held: tokio::sync::Notify,

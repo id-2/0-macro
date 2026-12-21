@@ -18,6 +18,9 @@ pub enum NativeToolVerdict {
     Run,
     /// Run with this verified user's access, preserving the session's billing identity.
     RunAs(rox_user_id::user_id::RoxUserIdStr<'static>),
+    /// As [`Self::RunAs`], for a personal bot's call its owner approved: what
+    /// it does counts as approved, so it may start another agent.
+    RunApproved(rox_user_id::user_id::RoxUserIdStr<'static>),
     /// Do not; this is what the model is told instead.
     Refuse(String),
 }

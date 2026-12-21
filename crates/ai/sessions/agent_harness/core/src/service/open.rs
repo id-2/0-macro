@@ -621,11 +621,11 @@ where
                     AgentActionId::mint()
                 },
                 context: origin.context().cloned(),
+                prompter: origin.prompter(),
                 action: origin.into_action(),
                 actor: Some(actor),
                 announce: Some(announcement),
                 client: None,
-                prompter: agent_session_core::model::PrompterKind::User,
             },
         )
         .await?;

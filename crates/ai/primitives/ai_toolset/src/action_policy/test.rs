@@ -707,3 +707,39 @@ fn a_summary_is_in_its_readers_language() {
         }
     }
 }
+
+/// A client words an action from these, never from its summary.
+#[test]
+fn an_action_says_apart_what_its_type_and_recipients_do_not() {
+    let message = json!({ "channelId": id(1), "title": " Lunch " });
+    for (action, details) in [
+        (email_to(FRIEND), json!({ "subject": "Report" })),
+        (
+            Action::tool("WebFetch", &json!({ "url": "https://news.example.com" })),
+            json!({ "special": "open_page" }),
+        ),
+        (
+            Action::tool("SendMessage", &message).starting_agent(),
+            json!({ "special": "start_agent", "subject": "Lunch" }),
+        ),
+        (
+            Action {
+                class: ActionClass::Asked(ActionType::EditWorkspace),
+                ..Action::tool("CreateSkill", &json!({ "name": "Brief" }))
+            },
+            json!({ "special": "change_skill", "subject": "Brief" }),
+        ),
+        (
+            Action::connected_tool("notion", "create-page", &json!({})),
+            json!({ "tool": "notion/create-page" }),
+        ),
+        // Asked about whatever the mode, as its name says it reaches people.
+        (
+            Action::connected_tool("gmail", "send", &json!({ "subject": "Hi" })),
+            json!({ "tool": "gmail/send", "subject": "Hi" }),
+        ),
+        (Action::tool("ReadThread", &json!({})), json!({})),
+    ] {
+        assert_eq!(json!(action.details()), details, "{}", action.operation);
+    }
+}

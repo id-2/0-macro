@@ -2,7 +2,7 @@
 
 use std::str::FromStr;
 
-use ai_toolset::action_policy::{ActionMode, ActionType, Grant, Wording};
+use ai_toolset::action_policy::{ActionDetails, ActionMode, ActionType, Grant, Wording};
 use bot_id::BotId;
 use bots_core::action_modes::{
     models::{
@@ -14,9 +14,10 @@ use bots_core::action_modes::{
 use chrono::{DateTime, Utc};
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::{PgPool, Postgres, Transaction, types::Json};
 use uuid::Uuid;
 
+use super::agents;
 use crate::owner_language::wording_of;
 
 /// The most requests listed for a bot at once.
@@ -53,6 +54,7 @@ struct RequestRow {
     action_type: Option<String>,
     operation: String,
     summary: String,
+    details: Json<ActionDetails>,
     recipients: Vec<String>,
     content: serde_json::Value,
     status: String,
@@ -72,6 +74,7 @@ impl RequestRow {
                 .and_then(|name| ActionType::from_str(&name).ok()),
             operation: self.operation,
             summary: self.summary,
+            details: self.details.0,
             recipients: self.recipients,
             content: self.content,
             status: known(&self.status)?,
@@ -87,6 +90,7 @@ struct ExternalActionRow {
     agent_session_id: Uuid,
     action_type: Option<String>,
     summary: String,
+    details: Json<ActionDetails>,
     recipients: Vec<String>,
     outcome: String,
     grant_id: Option<Uuid>,
@@ -105,6 +109,7 @@ impl ExternalActionRow {
                 .action_type
                 .and_then(|name| ActionType::from_str(&name).ok()),
             summary: self.summary,
+            details: self.details.0,
             recipients: self.recipients,
             outcome: known::<ActionOutcome>(&self.outcome)?,
             grant_id: self.grant_id,
@@ -169,6 +174,28 @@ impl ActionModesRepo for PgActionModes {
         .fetch_optional(&self.pool)
         .await
         .map_err(storage)
+    }
+
+    async fn any_agent(&self, ids: &[Uuid]) -> Result<bool, Report> {
+        agents::any_agent(&self.pool, ids).await.map_err(storage)
+    }
+
+    async fn any_agent_chat(&self, ids: &[Uuid], bot: BotId) -> Result<bool, Report> {
+        agents::any_agent_chat(&self.pool, ids, bot)
+            .await
+            .map_err(storage)
+    }
+
+    async fn any_agent_project(&self, ids: &[Uuid]) -> Result<bool, Report> {
+        agents::any_agent_project(&self.pool, ids)
+            .await
+            .map_err(storage)
+    }
+
+    async fn any_agent_template(&self, ids: &[Uuid]) -> Result<bool, Report> {
+        agents::any_agent_template(&self.pool, ids)
+            .await
+            .map_err(storage)
     }
 
     async fn wording(&self, owner: &RoxUserIdStr<'static>) -> Result<Wording, Report> {
@@ -462,8 +489,9 @@ impl ActionModesRepo for PgActionModes {
         let waiting = sqlx::query_as!(
             RequestRow,
             r#"
-            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,
-                   content, status, created_at, expires_at
+            SELECT id, bot_id, agent_session_id, action_type, operation, summary,
+                   details AS "details: Json<ActionDetails>", recipients, content, status,
+                   created_at, expires_at
             FROM bot_action_requests
             WHERE bot_id = $1 AND digest = $2 AND agent_session_id = $3
               AND status = 'pending' AND expires_at > $4
@@ -486,11 +514,12 @@ impl ActionModesRepo for PgActionModes {
             r#"
             INSERT INTO bot_action_requests (
                 id, bot_id, user_id, agent_session_id, action_type, operation, summary,
-                recipients, content, digest, from_program, created_at, expires_at
+                recipients, content, digest, from_program, created_at, expires_at, details
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-            RETURNING id, bot_id, agent_session_id, action_type, operation, summary, recipients,
-                      content, status, created_at, expires_at
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            RETURNING id, bot_id, agent_session_id, action_type, operation, summary,
+                      details AS "details: Json<ActionDetails>", recipients, content, status,
+                      created_at, expires_at
             "#,
             request.id,
             request.bot_id.as_uuid(),
@@ -505,6 +534,7 @@ impl ActionModesRepo for PgActionModes {
             request.from_program,
             request.created_at,
             request.expires_at,
+            Json(request.action.details()) as _,
         )
         .fetch_one(&self.pool)
         .await
@@ -516,8 +546,9 @@ impl ActionModesRepo for PgActionModes {
         sqlx::query_as!(
             RequestRow,
             r#"
-            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,
-                   content, status, created_at, expires_at
+            SELECT id, bot_id, agent_session_id, action_type, operation, summary,
+                   details AS "details: Json<ActionDetails>", recipients, content, status,
+                   created_at, expires_at
             FROM bot_action_requests
             WHERE id = $1 AND bot_id = $2
             "#,
@@ -539,8 +570,9 @@ impl ActionModesRepo for PgActionModes {
         sqlx::query_as!(
             RequestRow,
             r#"
-            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,
-                   content, status, created_at, expires_at
+            SELECT id, bot_id, agent_session_id, action_type, operation, summary,
+                   details AS "details: Json<ActionDetails>", recipients, content, status,
+                   created_at, expires_at
             FROM bot_action_requests
             WHERE bot_id = $1 AND status = 'pending' AND expires_at > $2
             ORDER BY created_at DESC, id DESC
@@ -566,8 +598,9 @@ impl ActionModesRepo for PgActionModes {
         sqlx::query_as!(
             RequestRow,
             r#"
-            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,
-                   content, status, created_at, expires_at
+            SELECT id, bot_id, agent_session_id, action_type, operation, summary,
+                   details AS "details: Json<ActionDetails>", recipients, content, status,
+                   created_at, expires_at
             FROM bot_action_requests
             WHERE agent_session_id = $1 AND created_at >= $2
               AND status = 'pending' AND from_program
@@ -592,8 +625,9 @@ impl ActionModesRepo for PgActionModes {
         sqlx::query_as!(
             RequestRow,
             r#"
-            SELECT id, bot_id, agent_session_id, action_type, operation, summary, recipients,
-                   content, status, created_at, expires_at
+            SELECT id, bot_id, agent_session_id, action_type, operation, summary,
+                   details AS "details: Json<ActionDetails>", recipients, content, status,
+                   created_at, expires_at
             FROM bot_action_requests
             WHERE agent_session_id = $1
               AND (status = 'pending' OR (status IN ('approved', 'denied') AND answered_at >= $2))
@@ -691,9 +725,9 @@ impl ActionModesRepo for PgActionModes {
             r#"
             INSERT INTO bot_external_actions (
                 id, bot_id, agent_session_id, action_type, summary, recipients, outcome,
-                grant_id, request_id, created_at, content
+                grant_id, request_id, created_at, content, details
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             "#,
             action.id,
             action.bot_id.as_uuid(),
@@ -706,6 +740,7 @@ impl ActionModesRepo for PgActionModes {
             action.request_id,
             action.created_at,
             action.content,
+            Json(&action.details) as _,
         )
         .execute(&self.pool)
         .await
@@ -721,8 +756,9 @@ impl ActionModesRepo for PgActionModes {
         sqlx::query_as!(
             ExternalActionRow,
             r#"
-            SELECT id, bot_id, agent_session_id, action_type, summary, recipients, outcome,
-                   grant_id, request_id, content, created_at
+            SELECT id, bot_id, agent_session_id, action_type, summary,
+                   details AS "details: Json<ActionDetails>", recipients, outcome, grant_id,
+                   request_id, content, created_at
             FROM bot_external_actions
             WHERE bot_id = $1
             ORDER BY created_at DESC, id DESC
@@ -743,8 +779,9 @@ impl ActionModesRepo for PgActionModes {
         sqlx::query_as!(
             ExternalActionRow,
             r#"
-            SELECT id, bot_id, agent_session_id, action_type, summary, recipients, outcome,
-                   grant_id, request_id, content, created_at
+            SELECT id, bot_id, agent_session_id, action_type, summary,
+                   details AS "details: Json<ActionDetails>", recipients, outcome, grant_id,
+                   request_id, content, created_at
             FROM bot_external_actions
             WHERE agent_session_id = $1 AND outcome = 'draft'
             ORDER BY created_at, id
