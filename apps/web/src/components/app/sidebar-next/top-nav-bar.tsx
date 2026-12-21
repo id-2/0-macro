@@ -9,11 +9,9 @@ import { useSettingsState } from '@core/constant/SettingsState';
 import { useEmail, useUserId } from '@core/context/user';
 import { hotkeyScopeNeutralAttribute } from '@core/dom-selectors';
 import { TOKENS } from '@core/hotkey/tokens';
-import { isPlatform } from '@core/util/platform';
 import GearFillIcon from '@icon/system/fill/gear-fill.svg';
 import GearIcon from '@icon/system/regular/gear.svg';
 import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
-import { type as osType } from '@tauri-apps/plugin-os';
 import { Button, cn, pressHandlers } from '@ui';
 import { createMemo, For, Match, Show, Suspense, Switch } from 'solid-js';
 import { useNavigationUnread } from '../use-navigation-unread';
@@ -69,7 +67,6 @@ export const TopNavBar = () => {
   const density = () => prefs().density;
   const iconSet = () => prefs().iconSet;
   const topSpec = () => getTopDensity(density());
-  const hasOverlayTitleBar = isPlatform('desktop') && osType() === 'macos';
 
   const accountName = createMemo(() => {
     const name = userName();
@@ -97,8 +94,7 @@ export const TopNavBar = () => {
       data-icon-set={iconSet()}
       style={{ height: `${topSpec().height}px` }}
       class={cn(
-        'relative flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[var(--color-rail-edge)] bg-[var(--color-rail-bg)] pr-3',
-        hasOverlayTitleBar ? 'pl-[76px]' : 'pl-3'
+        'relative flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[var(--color-rail-edge)] bg-[var(--color-rail-bg)] px-3'
       )}
     >
       {/* Left: Create & Search */}
@@ -120,6 +116,7 @@ export const TopNavBar = () => {
       {/* Center: Primary navigation items (overflows cleanly) */}
       <nav
         aria-label={t('nav.home')}
+        data-tauri-drag-region
         class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <ul class="flex min-w-0 items-center gap-1">

@@ -7,7 +7,7 @@ import {
   Show,
   Switch,
 } from 'solid-js';
-import { MacStatusStrip } from './MacStatusStrip';
+import { MacStatusStrip, type MacStatusStripProps } from './MacStatusStrip';
 import type { HomeWidgetId, HomeWidgetSpan } from './types';
 import {
   HOME_WIDGET_CATALOG,
@@ -31,6 +31,7 @@ import {
 import {
   AgentsMailWidget,
   CrmPipelineWidget,
+  type DenseWidgetItem,
   DrivePinnedWidget,
   MyTasksWidget,
   PasswordsQuickWidget,
@@ -57,7 +58,17 @@ const SPAN_LABEL: Record<HomeWidgetSpan, string> = {
 export type HomeBentoViewProps = {
   renderNewsDock?: () => JSX.Element;
   renderActivityDock?: () => JSX.Element;
+  statusMetrics?: MacStatusStripProps;
   recentSessions?: RecentSessionItem[];
+  driveItems?: DenseWidgetItem[];
+  chatItems?: DenseWidgetItem[];
+  taskItems?: DenseWidgetItem[];
+  agentsMailItems?: DenseWidgetItem[];
+  pinnedBaseItems?: DenseWidgetItem[];
+  prReviewItems?: DenseWidgetItem[];
+  crmItems?: DenseWidgetItem[];
+  passwordItems?: DenseWidgetItem[];
+  calendarItems?: DenseWidgetItem[];
   onAskRoxSubmit?: (payload: AskRoxSubmitPayload) => void;
   onOpenSession?: (session: RecentSessionItem) => void;
   onOpenLesson?: (lesson: VideoLessonMeta) => void;
@@ -162,7 +173,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   const renderWidget = (id: HomeWidgetId) => (
     <Switch>
       <Match when={id === 'mac-status'}>
-        <MacStatusStrip />
+        <MacStatusStrip {...props.statusMetrics} />
       </Match>
       <Match when={id === 'ask-rox'}>
         <AskRoxWidget onSubmit={props.onAskRoxSubmit} />
@@ -186,6 +197,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'drive-pinned'}>
         <DrivePinnedWidget
+          items={props.driveItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('documents')
@@ -195,6 +207,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'team-chats'}>
         <TeamChatsWidget
+          items={props.chatItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('channels')
@@ -204,6 +217,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'my-tasks'}>
         <MyTasksWidget
+          items={props.taskItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('tasks')
@@ -213,6 +227,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'agents-mail'}>
         <AgentsMailWidget
+          items={props.agentsMailItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('agents')
@@ -222,6 +237,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'pinned-bases'}>
         <PinnedBasesWidget
+          items={props.pinnedBaseItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('documents')
@@ -231,6 +247,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'pr-reviews'}>
         <PrReviewsWidget
+          items={props.prReviewItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('reviews')
@@ -240,6 +257,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'crm-pipeline'}>
         <CrmPipelineWidget
+          items={props.crmItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('companies')
@@ -249,6 +267,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'passwords-quick'}>
         <PasswordsQuickWidget
+          items={props.passwordItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('passwords')
@@ -258,6 +277,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       </Match>
       <Match when={id === 'today-calendar'}>
         <TodayCalendarWidget
+          items={props.calendarItems}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('calendar')
@@ -286,7 +306,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   return (
     <div
       data-testid="home-bento-view"
-      class="flex size-full min-h-0 min-w-0 bg-canvas text-ink"
+      class="flex size-full min-h-0 min-w-0 bg-panel text-ink"
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted/60 px-4 py-2">

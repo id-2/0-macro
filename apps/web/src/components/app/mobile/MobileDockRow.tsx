@@ -17,13 +17,18 @@ import { createElementSize } from '@solid-primitives/resize-observer';
 import { cn } from '@ui';
 import { createMemo, createSignal, For, Show, Suspense } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { useSidebarPrefsOrFallback } from '../sidebar-next/use-sidebar-prefs';
 import { useNavigationUnread } from '../use-navigation-unread';
 
 import { MobileDockButton } from './MobileDockButton';
 import { MobileDockIsland } from './MobileDockIsland';
 import { MobileDrawer } from './MobileDrawer';
 import { MobileBottomEdgeFade } from './MobileEdgeFade';
-import { createMobileDockOrder, dockVisibleCount } from './mobile-dock-order';
+import {
+  applySharedSidebarOrder,
+  createMobileDockOrder,
+  dockVisibleCount,
+} from './mobile-dock-order';
 import {
   MOBILE_DOCK_VIEWS,
   type MobileDockView,
@@ -185,11 +190,15 @@ function MobileNavigationDockRow(props: { vertical?: boolean }) {
   const availableViews = useMobileDockViews();
   const hasUnread = useNavigationUnread();
   const userId = useUserId();
-  const preferences = createMemo(() =>
-    createMobileDockOrder(
-      userId(),
+  const { prefs: sidebarPrefs } = useSidebarPrefsOrFallback();
+  const syncedDefaults = createMemo(() =>
+    applySharedSidebarOrder(
+      sidebarPrefs().order,
       MOBILE_DOCK_VIEWS.map((view) => view.id)
     )
+  );
+  const preferences = createMemo(() =>
+    createMobileDockOrder(userId(), syncedDefaults())
   );
   const dockViews = createMemo(() => {
     const order = preferences().order();

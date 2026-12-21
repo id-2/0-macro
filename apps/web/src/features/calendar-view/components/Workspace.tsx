@@ -37,7 +37,6 @@ import {
 import { CALENDAR_TOUR, calendarTour } from '../tour';
 import { type CalendarMode, CalendarModePanel } from './CalendarModeTabs';
 import { CalendarSidebar } from './CalendarSidebar';
-import { CurrentTimeLine } from './CurrentTimeLine';
 import { Header } from './Header';
 import { Page } from './Page';
 import { SelectedEventDetails } from './SelectedEventDetails';
@@ -151,6 +150,7 @@ function CalendarPages(props: {
         />
         <div
           ref={setViewport}
+          data-calendar-overhaul={overhaulEnabled ? 'true' : undefined}
           class="relative flex min-w-0 min-h-0 flex-1 overflow-hidden"
           role="region"
           aria-label="Calendar periods"
@@ -175,9 +175,6 @@ function CalendarPages(props: {
               )}
             </For>
           </Pager.Viewport>
-          <Show when={overhaulEnabled && activeMode() === 'calendar'}>
-            <CurrentTimeLine class="z-10" />
-          </Show>
           <Show when={overhaulEnabled && activeMode() !== 'calendar'}>
             <CalendarModePanel
               mode={activeMode() as Exclude<CalendarMode, 'calendar'>}

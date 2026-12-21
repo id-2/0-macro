@@ -4,7 +4,7 @@ import PlusIcon from '@icon/system/regular/plus.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { cn } from '@ui';
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 
 export const CHANNEL_TABS_PREFERENCE_KEY = 'macro:channels:tabs:v1';
 export const MAX_CHANNEL_TAB_TITLE_LENGTH = 64;
@@ -36,6 +36,7 @@ export type CreateChannelTabPayload = {
 
 /** Optional remote API adapter so server-backed persistence can plug in cleanly. */
 export type ChannelTabsApiAdapter = {
+  listTabs?: (channelId: string) => Promise<ChannelTabItem[] | undefined>;
   createTab?: (payload: CreateChannelTabPayload) => Promise<ChannelTabItem>;
   deleteTab?: (channelId: string, tabId: string) => Promise<void>;
   reorderTabs?: (channelId: string, orderedIds: string[]) => Promise<void>;
@@ -100,6 +101,28 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
   const [draftTitle, setDraftTitle] = createSignal('');
   const [draftTarget, setDraftTarget] = createSignal('');
   const [formError, setFormError] = createSignal<string | undefined>();
+
+  createEffect(() => {
+    const channelId = props.channelId;
+    const listTabs = props.apiAdapter?.listTabs;
+    if (!listTabs) return;
+    let cancelled = false;
+    void listTabs(channelId)
+      .then((remoteTabs) => {
+        if (cancelled || !remoteTabs) return;
+        const customRemote = remoteTabs.filter((tab) => !tab.builtin);
+        setTabsByChannel((prev) => ({
+          ...prev,
+          [channelId]: customRemote,
+        }));
+      })
+      .catch(() => {
+        // Offline / local dev fallback: keep local preference cache.
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   const customTabs = createMemo(() => tabsByChannel()[props.channelId] ?? []);
 

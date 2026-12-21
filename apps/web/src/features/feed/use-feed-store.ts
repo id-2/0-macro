@@ -1,5 +1,17 @@
 import { usePreference } from '@app/preferences/use-preference';
+import { getGraphqlSoupNetworkClient } from '@service-storage/graphql-soup';
+import { createRoxFeedApiClient } from './feed-api';
 import type { FeedCategoryGroupId } from './feed-categories';
+
+function getFeedApi() {
+  return createRoxFeedApiClient(() => {
+    try {
+      return getGraphqlSoupNetworkClient();
+    } catch {
+      return undefined;
+    }
+  });
+}
 
 export type FeedViewMode = 'rss' | 'cards';
 export type FeedSourceFilter = 'curated' | 'community';
@@ -513,8 +525,10 @@ export function useFeedStore() {
       };
     });
 
-  const vote = (itemId: string, direction: -1 | 1) =>
+  const vote = (itemId: string, direction: -1 | 1) => {
     setState((prev) => applyVoteToItem(prev, itemId, direction));
+    void getFeedApi().voteItem(itemId, direction);
+  };
 
   const toggleLike = (itemId: string) =>
     setState((prev) => toggleFeedLike(prev, itemId));
@@ -522,8 +536,10 @@ export function useFeedStore() {
   const toggleReaction = (itemId: string, emoji: string) =>
     setState((prev) => toggleFeedReaction(prev, itemId, emoji));
 
-  const toggleBookmark = (itemId: string) =>
+  const toggleBookmark = (itemId: string) => {
     setState((prev) => toggleFeedBookmark(prev, itemId));
+    void getFeedApi().toggleBookmark(itemId);
+  };
 
   const addView = (itemId: string) =>
     setState((prev) => incrementFeedViews(prev, itemId));
@@ -534,7 +550,15 @@ export function useFeedStore() {
     authorName: string;
     body: string;
     visibility: FeedCommentVisibility;
-  }) => setState((prev) => addFeedComment(prev, input));
+  }) => {
+    setState((prev) => addFeedComment(prev, input));
+    void getFeedApi().addComment({
+      itemId: input.itemId,
+      authorName: input.authorName,
+      body: input.body,
+      visibility: input.visibility,
+    });
+  };
 
   const publishPost = (input: {
     sourceType: 'org' | 'user';

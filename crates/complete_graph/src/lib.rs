@@ -8,14 +8,27 @@
 #![deny(clippy::missing_docs_in_private_items)]
 
 /// Cross-domain fields composed onto Soup entities.
+mod channel_tabs;
 mod edges;
 mod mail_cache_profile;
 mod realtime;
+mod rox_feed;
 mod saved_view;
 /// Complete schema types and construction helpers.
 mod schema;
 #[cfg(test)]
 mod sdl_test;
+
+pub use channel_tabs::{
+    ChannelTabsApi, ChannelTabsMutationRoot, CreateChannelTabInput, GraphqlChannelTab,
+    InMemoryChannelTabsService, PgChannelTabsService, ReorderChannelTabsInput,
+    list_channel_tabs,
+};
+pub use rox_feed::{
+    AddFeedCommentInput, CreateFeedPostInput, GraphqlFeedComment, GraphqlFeedItem,
+    InMemoryRoxFeedService, PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput,
+    list_feed_comments, list_feed_items,
+};
 
 pub use edges::{
     AgentSessionBotDataLoader, AgentSessionBotLoader, GraphqlSessionBot, SoupAgentSessionEdges,

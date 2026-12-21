@@ -56,15 +56,6 @@ export function CallsView() {
   const navigate = useNavigate();
   const history = usePaneHistory();
   const layout = useSplitLayout();
-  const featuredMeeting: UpcomingMeeting = {
-    id: 'upcoming-standup',
-    title: 'Ежедневный синк команды',
-    timeRange: '14:00 – 14:30',
-    startsInMinutes: 12,
-    attendeeCount: 6,
-    aiNotesEnabled: true,
-    channelName: '#product',
-  };
   const handleQuickAction = (actionId: CallsQuickActionId) => {
     switch (actionId) {
       case 'schedule':
@@ -147,7 +138,7 @@ export function CallsView() {
               </div>
               <div class="lg:col-span-7">
                 <UpcomingMeetingCard
-                  meeting={featuredMeeting}
+                  meeting={null}
                   onJoin={handleJoinMeeting}
                 />
               </div>

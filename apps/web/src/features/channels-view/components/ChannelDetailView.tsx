@@ -12,10 +12,20 @@ import {
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
 import type { ChannelEntity } from '@entity';
+import { getGraphqlSoupNetworkClient } from '@service-storage/graphql-soup';
 import { Show } from 'solid-js';
 import { channelsSearch } from '../channels-route';
 import { useChannelsView } from '../channels-view-context';
+import { createChannelTabsApiAdapter } from '../queries/channel-tabs-api';
 import { ChannelTabsBar } from './ChannelTabsBar';
+
+const channelTabsApi = createChannelTabsApiAdapter(() => {
+  try {
+    return getGraphqlSoupNetworkClient();
+  } catch {
+    return undefined;
+  }
+});
 
 /** Adapts a resolved conversation and navigation intent to the shared surface. */
 export function ChannelDetailView(props: {
@@ -39,7 +49,10 @@ export function ChannelDetailView(props: {
   return (
     <div class="flex size-full min-h-0 flex-col">
       <Show when={isFeatureEnabled(enableRoxOverhaulChatTabs)}>
-        <ChannelTabsBar channelId={props.channel.id} />
+        <ChannelTabsBar
+          channelId={props.channel.id}
+          apiAdapter={channelTabsApi}
+        />
       </Show>
       <ChannelDetail
         channelId={props.channel.id}

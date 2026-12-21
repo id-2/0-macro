@@ -5,6 +5,8 @@ use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 
 use crate::edges::GraphqlAgentSessionLogEntry;
 use crate::realtime::{AgentSessionActivitySubscriptions, AgentSessionLogSubscriptions};
+use crate::channel_tabs::ChannelTabsMutationRoot;
+use crate::rox_feed::RoxFeedMutationRoot;
 use crate::saved_view::{GraphqlSavedView, GraphqlSavedViewPage, SavedViewMutationRoot};
 use agent_session::domain::model::AgentSessionId;
 use async_graphql::{Context, ID, MergedObject, MergedSubscription, Object, Schema, Subscription};
@@ -118,6 +120,8 @@ pub struct CompleteMutationRoot<
     WorkFeedMutationRoot<E>,
     NotificationInboxMutationRoot<E>,
     SavedViewMutationRoot,
+    ChannelTabsMutationRoot,
+    RoxFeedMutationRoot,
 );
 
 impl<
@@ -146,6 +150,8 @@ impl<
             WorkFeedMutationRoot::<E>::default(),
             NotificationInboxMutationRoot::<E>::default(),
             SavedViewMutationRoot,
+            ChannelTabsMutationRoot,
+            RoxFeedMutationRoot,
         )
     }
 }
@@ -624,6 +630,35 @@ where
             _marker: PhantomData,
             user_id,
         })
+    }
+
+    /// Custom tabs attached to a channel.
+    async fn channel_tabs(
+        &self,
+        ctx: &Context<'_>,
+        channel_id: ID,
+    ) -> async_graphql::Result<Vec<crate::channel_tabs::GraphqlChannelTab>> {
+        crate::channel_tabs::list_channel_tabs(ctx, channel_id).await
+    }
+
+    /// Curated and community items in Rox Feed.
+    async fn rox_feed_items(
+        &self,
+        ctx: &Context<'_>,
+        source_type: Option<String>,
+        category_slug: Option<String>,
+        limit: Option<i32>,
+    ) -> async_graphql::Result<Vec<crate::rox_feed::GraphqlFeedItem>> {
+        crate::rox_feed::list_feed_items(ctx, source_type, category_slug, limit).await
+    }
+
+    /// ACL-sanitized comments for a Rox Feed item.
+    async fn rox_feed_comments(
+        &self,
+        ctx: &Context<'_>,
+        item_id: ID,
+    ) -> async_graphql::Result<Vec<crate::rox_feed::GraphqlFeedComment>> {
+        crate::rox_feed::list_feed_comments(ctx, item_id).await
     }
 }
 

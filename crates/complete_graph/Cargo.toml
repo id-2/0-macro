@@ -66,6 +66,8 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 saved_views = { path = "../saved_views" }
+channels = { path = "../channels", default-features = false }
+rox_feed = { path = "../rox_feed" }
 
 [dev-dependencies]
 contacts = { path = "../contacts", default-features = false, features = ["ports"] }
