@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from 'bun:test';
-import { createJobs } from './jobs';
+import { createJobs, JOB_LIFETIME_MS, MAX_OPEN_PER_CLIENT } from './jobs';
 
 function client() {
   const sent: Record<string, unknown>[] = [];
@@ -60,6 +60,33 @@ describe('word upload jobs', () => {
     }
     expect(browser.sent).toEqual([]);
     expect(saved).toEqual([]);
+  });
+
+  test('one browser cannot hold jobs without bound', async () => {
+    let time = 0;
+    const jobs = createJobs({ save: async () => {}, now: () => time });
+    const browser = client();
+    for (let i = 0; i <= MAX_OPEN_PER_CLIENT; i++) {
+      await jobs.submit(browser, request);
+    }
+    expect(browser.sent.at(-1)).toMatchObject({ status: 'Error' });
+    expect(await jobs.submit(client(), request)).toBe(true);
+
+    time = JOB_LIFETIME_MS + 1;
+    await jobs.submit(browser, request);
+    expect(browser.sent.at(-1)).toMatchObject({ status: 'Success' });
+  });
+
+  test('a browser that leaves while its job is recorded is forgotten', async () => {
+    const saving = Promise.withResolvers<void>();
+    const jobs = createJobs({ newId: () => 'job-1', save: () => saving.promise });
+    const browser = client();
+    const submitted = jobs.submit(browser, request);
+    jobs.drop(browser);
+    saving.resolve();
+    await submitted;
+    expect(browser.sent).toEqual([]);
+    expect(jobs.finish('{"jobId":"job-1"}')).toBe(false);
   });
 
   test('a browser that left hears nothing', async () => {

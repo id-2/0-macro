@@ -23,6 +23,14 @@ const PRESET_COLORS: Record<string, string> = {
   '5': '#06b6d4',
   '6': '#a855f7',
 };
+/** Node types only our own files have. */
+const OWN_TYPES = new Set([
+  'shape',
+  'pencil',
+  'image',
+  'video',
+  'entitymention',
+]);
 const DEFAULT_STROKE = '#9ca3af';
 const PADDING = 12;
 const TEXT_SIZE = 16;
@@ -37,9 +45,16 @@ const records = (value: unknown): Raw[] =>
 /** Whether a canvas file without a version is JSON Canvas and not ours. */
 export function isJsonCanvas(value: unknown): value is Raw {
   if (!isRecord(value) || value.version !== undefined) return false;
+  const nodes = records(value.nodes);
+  const edges = records(value.edges);
+  if (
+    edges.some((edge) => 'from' in edge) ||
+    nodes.some((node) => OWN_TYPES.has(str(node.type)))
+  )
+    return false;
   return (
-    records(value.edges).some((edge) => 'fromNode' in edge) ||
-    records(value.nodes).some(
+    edges.some((edge) => 'fromNode' in edge) ||
+    nodes.some(
       (node) =>
         node.type === 'group' ||
         node.type === 'link' ||
@@ -52,7 +67,9 @@ export function isJsonCanvas(value: unknown): value is Raw {
 function stroke(color: unknown): string {
   const value = str(color);
   if (/^#[0-9a-f]{6}$/i.test(value)) return value;
-  return PRESET_COLORS[value] ?? DEFAULT_STROKE;
+  return Object.hasOwn(PRESET_COLORS, value)
+    ? PRESET_COLORS[value]
+    : DEFAULT_STROKE;
 }
 
 function cardText(node: Raw): string {

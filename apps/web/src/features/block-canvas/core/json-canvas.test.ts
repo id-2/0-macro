@@ -52,6 +52,16 @@ describe('JSON Canvas', () => {
     expect(result.file.legacy?.source).toEqual(source);
   });
 
+  it('ignores a color that is not one', () => {
+    const nodes = [{ id: 'g', type: 'group', color: 'constructor', ...box }];
+    expect(loadCanvasFile({ nodes }, plainRichText)).toMatchObject({
+      kind: 'next',
+      file: {
+        document: { items: { g: { appearance: { stroke: '#9ca3af' } } } },
+      },
+    });
+  });
+
   it('leaves our own canvases alone', () => {
     const own = {
       nodes: [
@@ -61,6 +71,10 @@ describe('JSON Canvas', () => {
       edges: [{ id: 'e', from: { type: 'free', x: 0, y: 0 } }],
     };
     expect(isJsonCanvas(own)).toBe(false);
+    const link = { id: 'l', type: 'link', url: 'https://example.com', ...box };
+    const shape = { id: 's', type: 'shape', ...box };
+    expect(isJsonCanvas({ nodes: [link] })).toBe(true);
+    expect(isJsonCanvas({ nodes: [link, shape] })).toBe(false);
     expect(isJsonCanvas({ ...source, version: 1 })).toBe(false);
     expect(isJsonCanvas({})).toBe(false);
     expect(isJsonCanvas(null)).toBe(false);

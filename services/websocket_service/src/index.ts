@@ -7,6 +7,13 @@ const jobs = createJobs({
     sql`INSERT INTO "UploadJob" ("jobId", "jobType") VALUES (${jobId}, ${jobType})`,
 });
 
+// A job no document was attached to is of no use after its upload.
+const purge = () =>
+  sql`DELETE FROM "UploadJob" WHERE "documentId" IS NULL AND "createdAt" < now() - interval '1 day'`.catch(
+    (error: unknown) => console.error('Could not purge upload jobs', error)
+  );
+setInterval(purge, 60 * 60 * 1000);
+
 const server = Bun.serve({
   port: 6969,
   fetch(req, server) {

@@ -20,6 +20,8 @@ gateway with a Lambda behind it.
 
 - Port 6970 accepts job results in the shape of a Lambda invocation and checks no
   caller: never route it through the public proxy.
+- Connections are not authenticated, so `src/jobs.ts` bounds open jobs and the
+  service purges `UploadJob` rows no document was attached to.
 - The message format is the web app's, in
   `apps/web/src/lib/service-clients/service-storage/util/websocketPromiseChain.ts`.
 - Any other message is answered with `pong`: the app closes a connection whose

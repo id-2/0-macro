@@ -14,6 +14,9 @@ use crate::{context::Context, handler::handler};
 /// How long the worker waits after a failed receive before it tries again.
 const RECEIVE_RETRY_DELAY: Duration = Duration::from_secs(5);
 
+/// A message still here after this many receives ended the process each time.
+const MAX_RECEIVES: u32 = 3;
+
 env_vars! {
     struct DocxUploadQueueUrl;
 }
@@ -38,9 +41,12 @@ pub async fn run_local_sqs_worker(context: Context) -> anyhow::Result<()> {
         };
 
         for message in messages {
-            // The handler reports a document it could not process itself, as it
-            // does in production, so the message is done either way.
-            if let Some(event) = parse_event(message.body.as_deref()) {
+            // As in production, the handler logs a failure and tells the upload
+            // job, so the message is done either way. After a short outage the
+            // document stays pending until its object is written again.
+            if sqs_worker::receive_count(&message).is_some_and(|count| count > MAX_RECEIVES) {
+                tracing::error!("giving up on a docx upload that keeps ending the worker");
+            } else if let Some(event) = parse_event(message.body.as_deref()) {
                 let event = LambdaEvent::new(event, lambda_runtime::Context::default());
                 if let Err(error) = handler(context.clone(), event).await {
                     tracing::error!(error=?error, "failed to process a docx upload");
