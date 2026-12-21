@@ -9916,6 +9916,7 @@ dependencies = [
  "agent_correlation_inbound",
  "agent_correlation_outbound",
  "agent_credentials",
+ "agent_loop",
  "agent_mail_realtime_core",
  "agent_mail_realtime_inbound",
  "agent_session_core",

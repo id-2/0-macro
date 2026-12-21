@@ -81,6 +81,27 @@ impl ToolEntry {
     }
 }
 
+impl PartialEq for ToolEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.package_id == other.package_id
+            && self.contribution_id == other.contribution_id
+            && self.part == other.part
+            && self.description == other.description
+            && self.input_schema == other.input_schema
+            && self.hint == other.hint
+            && self.always_listed == other.always_listed
+            && self.requires == other.requires
+            && self.max_result_bytes == other.max_result_bytes
+            && match (&self.handler, &other.handler) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                _ => false,
+            }
+    }
+}
+
+impl Eq for ToolEntry {}
+
 impl std::fmt::Debug for ToolEntry {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ToolEntry")

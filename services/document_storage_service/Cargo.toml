@@ -229,6 +229,7 @@ activity_core = {workspace = true, features = ["consumer", "realtime"], default-
 activity_inbound = {workspace = true, features = ["consumer", "realtime"], default-features = true}
 activity_outbound = {workspace = true, features = ["consumer", "realtime"], default-features = true}
 ai_usage_core = {workspace = true, default-features = false}
+agent_loop = { workspace = true }
 ai_usage_outbound = {workspace = true, default-features = false}
 attention_feed_core = {workspace = true,  default-features = false}
 attention_feed_inbound = {workspace = true,  default-features = false}

@@ -6,6 +6,8 @@ mod agent_approvals_delivery;
 mod api;
 mod config;
 mod db_pools;
+mod extensions_dispatcher;
+mod extensions_host_calls;
 mod extensions_runtime;
 mod external_chat;
 mod imported_channel_updates;
