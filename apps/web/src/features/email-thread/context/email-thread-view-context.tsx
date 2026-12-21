@@ -81,6 +81,7 @@ export interface EmailThreadViewContext {
     /** Settles once the attachment's viewer has opened, or failed to. */
     openAttachment?: (attachment: EmailAttachment) => Promise<void>;
     downloadAttachment?: (attachment: EmailAttachment) => void;
+    saveMessageToKb?: (message: EmailMessage) => void;
   };
 }
 

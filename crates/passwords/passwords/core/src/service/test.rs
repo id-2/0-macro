@@ -437,6 +437,8 @@ fn two_members() -> (
     let repository = Arc::new(FakeRepository::new());
     let provider = Arc::new(FakeProvider::new());
     let service = PasswordService {
+        setup: Arc::new(crate::test_support::fakes::NoSetup),
+        changes: Arc::new(crate::ports::NoVaultChanges),
         repository: repository.clone(),
         provider: provider.clone(),
         availability: Arc::new(FakeAvailability),
@@ -1110,6 +1112,182 @@ async fn a_creators_initial_favorite_is_not_shared_with_a_viewer() {
         .remove(viewer.user_id.as_ref());
     assert!(matches!(
         service.set_favorite(&viewer, team, item.id, false).await,
+        Err(Error::NotFound)
+    ));
+}
+
+#[tokio::test]
+async fn solo_human_without_team_can_manage_personal_vault_while_isolated_from_strangers() {
+    let repository = Arc::new(FakeRepository::new());
+    let provider = Arc::new(FakeProvider::new());
+    let service = PasswordService {
+        setup: Arc::new(crate::test_support::fakes::NoSetup),
+        changes: Arc::new(crate::ports::NoVaultChanges),
+        repository: repository.clone(),
+        provider: provider.clone(),
+        availability: Arc::new(FakeAvailability),
+    };
+    let solo = Actor {
+        user_id: RoxUserIdStr::parse_from_str("macro|solo-user@example.test")
+            .expect("fixture")
+            .into_owned(),
+    };
+    let stranger = Actor {
+        user_id: RoxUserIdStr::parse_from_str("macro|stranger@example.test")
+            .expect("fixture")
+            .into_owned(),
+    };
+
+    assert!(service.teams(&solo).await.expect("solo teams").is_empty());
+    let personal_vault = personal_vault_id(solo.user_id.as_ref());
+    assert_eq!(personal_vault.0.get_version_num(), 5);
+    assert_eq!(
+        personal_vault,
+        personal_vault_id("  MACRO|Solo-User@Example.test ")
+    );
+    assert!(is_personal_vault_for_user(
+        solo.user_id.as_ref(),
+        personal_vault
+    ));
+    assert!(!is_personal_vault_for_user(
+        stranger.user_id.as_ref(),
+        personal_vault
+    ));
+
+    let folder = service
+        .create_folder(
+            &solo,
+            personal_vault,
+            Some(Uuid::now_v7()),
+            "Personal Accounts".into(),
+            None,
+        )
+        .await
+        .expect("create personal folder");
+
+    let created = service
+        .create(
+            &solo,
+            personal_vault,
+            WriteItem {
+                operation_id: Uuid::now_v7(),
+                name: "Personal Git".into(),
+                kind: ItemKind::Login,
+                url: Some(LoginUrl::try_from("https://git.example.test".to_owned()).unwrap()),
+                folder_id: Some(folder.id),
+                favorite: true,
+                private: false,
+                expected_version: None,
+                values: SecretValues {
+                    username: SecretString("solo".into()),
+                    password: SecretString("solo-secret-value".into()),
+                    notes: SecretString("solo notes".into()),
+                    fields: vec![],
+                },
+            },
+        )
+        .await
+        .expect("create personal item");
+
+    assert!(!created.shared);
+    assert_eq!(created.share_count, 0);
+    assert!(created.favorite);
+    assert!(created.can_manage);
+    assert!(created.can_edit);
+
+    let listed = service
+        .list(&solo, personal_vault, "")
+        .await
+        .expect("list personal vault");
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id, created.id);
+
+    let paged = service
+        .list_page(
+            &solo,
+            personal_vault,
+            ItemQuery {
+                limit: 50,
+                ..ItemQuery::default()
+            },
+        )
+        .await
+        .expect("page personal vault");
+    assert_eq!(paged.items.len(), 1);
+    assert_eq!(paged.items[0].view.id, created.id);
+
+    let revealed = service
+        .reveal(&solo, personal_vault, created.id, None, false)
+        .await
+        .expect("reveal personal item");
+    assert_eq!(revealed.values.password.0, "solo-secret-value");
+
+    // Personal vault items cannot be shared with teams or other users.
+    assert!(matches!(
+        service
+            .share(
+                &solo,
+                personal_vault,
+                created.id,
+                vec![Grant {
+                    kind: GranteeKind::Team,
+                    id: personal_vault.0.to_string(),
+                    permission: Permission::View,
+                }],
+            )
+            .await,
+        Err(Error::Invalid)
+    ));
+    assert!(matches!(
+        service
+            .share(
+                &solo,
+                personal_vault,
+                created.id,
+                vec![Grant {
+                    kind: GranteeKind::User,
+                    id: stranger.user_id.to_string(),
+                    permission: Permission::View,
+                }],
+            )
+            .await,
+        Err(Error::Invalid)
+    ));
+
+    // Another user is completely isolated from this personal vault.
+    assert!(matches!(
+        service.list(&stranger, personal_vault, "").await,
+        Err(Error::NotFound)
+    ));
+    assert!(matches!(
+        service.get(&stranger, personal_vault, created.id).await,
+        Err(Error::NotFound)
+    ));
+    assert!(matches!(
+        service
+            .reveal(&stranger, personal_vault, created.id, None, false)
+            .await,
+        Err(Error::NotFound)
+    ));
+
+    service
+        .delete(&solo, personal_vault, created.id)
+        .await
+        .expect("delete personal item");
+    assert!(
+        service
+            .list(&solo, personal_vault, "")
+            .await
+            .expect("empty after delete")
+            .is_empty()
+    );
+
+    repository
+        .close_team(personal_vault)
+        .await
+        .expect("close personal vault");
+    assert!(matches!(
+        service.list(&solo, personal_vault, "").await,
         Err(Error::NotFound)
     ));
 }

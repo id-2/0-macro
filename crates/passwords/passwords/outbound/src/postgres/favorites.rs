@@ -40,14 +40,24 @@ impl PgRepository {
             "SELECT deleting,deleted_at FROM password_item_entities WHERE team_id=$1 AND id=$2 FOR SHARE",
             team.0, item.0
         ).fetch_optional(&mut *transaction).await.map_err(|_| Error::Unavailable)?;
-        let member = sqlx::query_scalar!(
-            "SELECT user_id FROM team_user WHERE team_id=$1 AND user_id=$2 FOR KEY SHARE",
-            team.0,
-            actor.user_id.as_ref()
-        )
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| Error::Unavailable)?;
+        let member = if is_personal_vault_for_user(actor.user_id.as_ref(), team) {
+            sqlx::query_scalar::<_, String>(
+                r#"SELECT id FROM "User" WHERE id = $1 AND NOT "isAgent""#,
+            )
+            .bind(actor.user_id.as_ref())
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(|_| Error::Unavailable)?
+        } else {
+            sqlx::query_scalar!(
+                "SELECT user_id FROM team_user WHERE team_id=$1 AND user_id=$2 FOR KEY SHARE",
+                team.0,
+                actor.user_id.as_ref()
+            )
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(|_| Error::Unavailable)?
+        };
         if active.is_none_or(|row| row.deleting || row.deleted_at.is_some()) || member.is_none() {
             return Err(Error::NotFound);
         }

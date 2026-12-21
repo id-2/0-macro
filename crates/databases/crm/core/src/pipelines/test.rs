@@ -194,3 +194,324 @@ fn imported_activity_names_belong_to_the_imported_fields() {
         assert_eq!(found.data_type, DataType::Number);
     }
 }
+
+#[test]
+fn default_deals_pipeline_blueprint_seeds_sales_stages_and_team_sharing() {
+    use properties_types::service::property_option::PropertyOptionValue;
+
+    let team_id = Uuid::now_v7();
+    let creator = RoxUserIdStr::try_from("macro|founder@example.com".to_string()).unwrap();
+    let blueprint = default_deals_pipeline_blueprint(team_id, creator, None);
+
+    assert_eq!(blueprint.team_id, team_id);
+    assert_eq!(blueprint.name, "Deals");
+    assert_eq!(blueprint.record_type, Some(PipelineRecordType::Company));
+    assert_eq!(blueprint.sharing, PipelineSharing::Team);
+
+    let stage_col = blueprint
+        .database
+        .columns
+        .iter()
+        .find(|col| col.name == "Stage")
+        .expect("Stage column");
+    let stage_labels: Vec<&str> = stage_col
+        .options
+        .iter()
+        .map(|(_, opt)| match opt {
+            PropertyOptionValue::String(s) => s.as_str(),
+            _ => panic!("expected string option"),
+        })
+        .collect();
+    assert_eq!(
+        stage_labels,
+        vec![
+            "Lead",
+            "Qualified",
+            "Proposal",
+            "Negotiation",
+            "Won",
+            "Lost"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn ensure_default_pipeline_seeds_once_when_empty_and_skips_non_empty_or_denied_teams() {
+    use crate::auth::CrmMemberAccess;
+    use crate::model::{CrmError, TeamStage};
+    use entity_access_core::models::{Entity, EntityPermission, TeamRole};
+    use properties_types::service::property_option::PropertyOptionValue;
+    use rox_user_id::cowlike::CowLike;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct SeedStubRepo {
+        crm_access: bool,
+        crm_enabled: bool,
+        settled: Mutex<bool>,
+        seeded: Mutex<Vec<(String, PipelineSharing, Vec<String>)>>,
+    }
+
+    impl CrmMemberAccess for SeedStubRepo {
+        async fn member_has_crm_access(&self, _: Uuid, _: &str) -> Result<bool, CrmError> {
+            Ok(self.crm_access)
+        }
+    }
+
+    #[derive(Debug, thiserror::Error)]
+    #[error("stub repo error")]
+    struct StubRepoErr;
+
+    impl PipelineRepo for SeedStubRepo {
+        type Error = StubRepoErr;
+        type Guard = ();
+
+        async fn lock_live(&self, _: Uuid) -> Result<Option<()>, Self::Error> {
+            unimplemented!()
+        }
+        async fn lock_live_for_import(&self, _: Uuid) -> Result<PipelineLock<()>, Self::Error> {
+            unimplemented!()
+        }
+        async fn lock_live_many(&self, _: &[Uuid]) -> Result<((), Vec<Pipeline>), Self::Error> {
+            unimplemented!()
+        }
+        async fn lock_import_write(
+            &self,
+            _: Uuid,
+            _: Uuid,
+        ) -> Result<ImportWriteLock<()>, Self::Error> {
+            unimplemented!()
+        }
+        async fn lock_write(&self, _: Uuid) -> Result<PipelineLock<()>, Self::Error> {
+            unimplemented!()
+        }
+        async fn set_activity_column(
+            &self,
+            _: &mut (),
+            _: Uuid,
+            _: ColumnId,
+        ) -> Result<(), Self::Error> {
+            unimplemented!()
+        }
+        async fn company_activity(
+            &self,
+            _: &str,
+            _: &[Uuid],
+        ) -> Result<HashMap<Uuid, DateTime<Utc>>, Self::Error> {
+            unimplemented!()
+        }
+        async fn stage_requirements(&self, _: Uuid) -> Result<Vec<StageRequirement>, Self::Error> {
+            unimplemented!()
+        }
+        async fn set_stage_requirement(
+            &self,
+            _: Uuid,
+            _: &StageRequirement,
+        ) -> Result<(), Self::Error> {
+            unimplemented!()
+        }
+        async fn rename(&self, _: Uuid, _: &str) -> Result<(), Self::Error> {
+            unimplemented!()
+        }
+        async fn set_trashed(&self, _: Uuid, _: bool) -> Result<(), Self::Error> {
+            unimplemented!()
+        }
+        async fn crm_enabled(&self, _: Uuid) -> Result<bool, Self::Error> {
+            Ok(self.crm_enabled)
+        }
+        async fn default_pipeline_pending(&self, _: Uuid) -> Result<bool, Self::Error> {
+            Ok(!*self.settled.lock().unwrap())
+        }
+        async fn seed_default_pipeline(
+            &self,
+            _: Uuid,
+            blueprint: &PipelineBlueprint,
+        ) -> Result<bool, Self::Error> {
+            let mut settled = self.settled.lock().unwrap();
+            if *settled {
+                return Ok(false);
+            }
+            *settled = true;
+            let mut seeded = self.seeded.lock().unwrap();
+            let stages = blueprint
+                .database
+                .columns
+                .iter()
+                .find(|col| col.name == "Stage")
+                .unwrap()
+                .options
+                .iter()
+                .map(|(_, opt)| match opt {
+                    PropertyOptionValue::String(s) => s.clone(),
+                    _ => unreachable!(),
+                })
+                .collect();
+            seeded.push((blueprint.name.clone(), blueprint.sharing, stages));
+            Ok(true)
+        }
+        async fn get_many(&self, _: &[Uuid]) -> Result<Vec<Pipeline>, Self::Error> {
+            unimplemented!()
+        }
+        async fn referencing_rows(
+            &self,
+            _: PipelineRecordType,
+            _: &[Uuid],
+            _: Option<Uuid>,
+        ) -> Result<Vec<PipelineReference>, Self::Error> {
+            unimplemented!()
+        }
+        async fn rows_referencing(
+            &self,
+            _: databases_types::EntityKind,
+            _: &[String],
+            _: u16,
+        ) -> Result<Vec<PipelineRowMatch>, Self::Error> {
+            unimplemented!()
+        }
+        async fn record_names(
+            &self,
+            _: PipelineRecordType,
+            _: &str,
+            _: &[Uuid],
+        ) -> Result<Vec<PipelineRecord>, Self::Error> {
+            unimplemented!()
+        }
+        async fn current_member_access(&self, _: &str) -> Result<Option<(Uuid, bool)>, CrmError> {
+            unimplemented!()
+        }
+        async fn create(&self, _: &PipelineBlueprint) -> Result<PipelineCreated, Self::Error> {
+            unimplemented!()
+        }
+        async fn reserve_import_request(
+            &self,
+            _: &ImportRequest,
+            _: ImportRecordKind,
+        ) -> Result<Reservation, Self::Error> {
+            unimplemented!()
+        }
+        async fn read_import_request(
+            &self,
+            _: &ImportRequest,
+        ) -> Result<Option<ImportReceipt>, Self::Error> {
+            unimplemented!()
+        }
+        async fn lock_import_request_in(
+            &self,
+            _: &mut (),
+            _: &ImportRequest,
+        ) -> Result<LockedImportRequest, Self::Error> {
+            unimplemented!()
+        }
+        async fn lock_member_in(&self, _: &mut (), _: &str) -> Result<LockedMember, Self::Error> {
+            unimplemented!()
+        }
+        async fn mark_import_in(&self, _: &mut (), _: &ImportMark) -> Result<bool, Self::Error> {
+            unimplemented!()
+        }
+        async fn commit_write(&self, _: ()) -> Result<(), Self::Error> {
+            unimplemented!()
+        }
+        async fn share(&self, _: &Pipeline, _: PipelineSharing) -> Result<(), Self::Error> {
+            unimplemented!()
+        }
+        async fn channel_grants(
+            &self,
+            _: Uuid,
+        ) -> Result<Vec<ChannelSharePermission>, Self::Error> {
+            unimplemented!()
+        }
+        async fn update_channel_grants(
+            &self,
+            _: Uuid,
+            _: &[UpdateChannelSharePermission],
+        ) -> Result<bool, Self::Error> {
+            unimplemented!()
+        }
+    }
+
+    struct StubStages(Option<Vec<TeamStage>>);
+    impl DefaultStageStore for StubStages {
+        async fn default_stages(
+            &self,
+            _: &CrmTeamReceipt<MemberTeamRole>,
+        ) -> Result<Option<Vec<TeamStage>>, CrmError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    let user = RoxUserIdStr::parse_from_str("macro|owner@example.com")
+        .unwrap()
+        .into_owned();
+    let team_id = Uuid::now_v7();
+    let team_receipt = CrmTeamReceipt::from_team_receipt(
+        EntityAccessReceipt::<MemberTeamRole>::try_new_authenticated_user(
+            user.clone(),
+            Entity {
+                entity_id: team_id.to_string(),
+                entity_type: EntityType::Team,
+            },
+            EntityPermission::TeamRole {
+                role: TeamRole::Owner,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+
+    // Denied member does not seed a pipeline.
+    let denied_service = PipelineServiceImpl::new(
+        SeedStubRepo {
+            crm_access: false,
+            crm_enabled: true,
+            ..SeedStubRepo::default()
+        },
+        Arc::new(()),
+        Arc::new(()),
+        StubStages(None),
+    );
+    assert!(
+        !denied_service
+            .ensure_default_pipeline(&team_receipt, &user)
+            .await
+            .unwrap()
+    );
+
+    // Authorized member on an empty team seeds "Deals" once; second call is a no-op.
+    let service = PipelineServiceImpl::new(
+        SeedStubRepo {
+            crm_access: true,
+            crm_enabled: true,
+            ..SeedStubRepo::default()
+        },
+        Arc::new(()),
+        Arc::new(()),
+        StubStages(None),
+    );
+    assert!(
+        service
+            .ensure_default_pipeline(&team_receipt, &user)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !service
+            .ensure_default_pipeline(&team_receipt, &user)
+            .await
+            .unwrap()
+    );
+    let seeded = service.repo.seeded.lock().unwrap().clone();
+    assert_eq!(seeded.len(), 1);
+    assert_eq!(seeded[0].0, "Deals");
+    assert_eq!(seeded[0].1, PipelineSharing::Team);
+    assert_eq!(
+        seeded[0].2,
+        vec![
+            "Lead",
+            "Qualified",
+            "Proposal",
+            "Negotiation",
+            "Won",
+            "Lost"
+        ]
+    );
+}

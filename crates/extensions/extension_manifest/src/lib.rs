@@ -5,6 +5,7 @@
 //! stable [`ProblemCode`]; no check reads a database or the network.
 
 mod capability;
+mod catalog;
 mod contribution;
 mod decode;
 mod ids;
@@ -15,6 +16,7 @@ mod validate;
 mod version;
 
 pub use capability::*;
+pub use catalog::*;
 pub use contribution::*;
 pub use decode::{MAX_MANIFEST_BYTES, decode_manifest, decode_manifest_bytes};
 pub use ids::*;

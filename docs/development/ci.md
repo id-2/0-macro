@@ -6,11 +6,12 @@ reports the result as the `CI gate` commit status on that commit. Each push
 leaves the new commit at `Not run on this commit`, so a PR can merge only after
 a passing run on its latest commit.
 
-This repository has no Namespace runners, so `PR CI`, the workflows it calls and
-`PR Privacy Check` run on GitHub-hosted ones: `render_on_github` in
-`xtask_workflows` changes their labels and drops the Namespace cache steps. They
-start cold on smaller machines, so they take longer. Everything else, including
-`Main Tests`, still asks for Namespace and waits in the queue.
+This repository has no Namespace runners, so `PR CI`, `Main Tests`, the
+workflows they call and `PR Privacy Check` run on GitHub-hosted ones:
+`render_on_github` in `xtask_workflows` changes their labels and drops the
+Namespace cache steps. They start cold on smaller machines, so they take longer.
+Everything else, including the end-to-end suites, still asks for Namespace and
+waits in the queue.
 
 Run CI deliberately: at a checkpoint, a coherent locally tested chunk you want
 real CI on before building further, or when you think the PR is done. Never
@@ -79,6 +80,17 @@ does not unblock a merge. It starts by listing the jobs it leaves out: those on
 macOS and Windows, and those in `NOT_HERE`, which need KVM, a GitHub token or
 Doppler.
 
+`Main Tests` has two suites, each a build of its own, so start one or both:
+
+```bash
+gcloud builds submit --no-source --config tooling/cloudbuild/main-tests.yaml --substitutions=_SUITE=rust,_REF=main --project <project>
+gcloud builds submit --no-source --config tooling/cloudbuild/main-tests.yaml --substitutions=_SUITE=web,_REF=main --project <project>
+```
+
+`_REF` is the branch, tag or commit to test; push it first. A build runs every
+test of its suite, never only those a change affects, for up to six hours. It
+posts no alert, and `Main Tests` does not count its pass.
+
 ## Main tests
 
 `Main Tests` (`main_tests.yml`) runs the suites that used to run on every pull
@@ -101,6 +113,9 @@ one that changes `main_tests.yml`, the workflow generator or a composite
 action runs every suite. The nightly run, a run by
 hand, a push with no pass to compare with, and a run that cannot read its
 own history run every suite.
+
+The caches below exist only on Namespace runners; on GitHub-hosted ones the
+suites build cold, apart from the Vitest module cache in the Actions cache.
 
 On `main` the suites use caches no pull request job writes, so a pull
 request cannot leave files there that `main`'s verdict reads: runner volumes

@@ -24,6 +24,16 @@ export default {
   navSmartRules: 'Smart Rules',
   navManageSmartRules: 'Manage Smart Rules',
   navAllTagsEmpty: 'No tags yet',
+  navLocalFolders: 'Local Folders',
+  navAddLocalFolder: 'Index a local folder',
+  navLocalFoldersEmpty: 'Index a folder to keep its files in sync',
+  navRemoveLocalFolder: 'Stop indexing {{folder}}',
+  localFolderFileCount: {
+    one: '{{count}} file',
+    other: '{{count}} files',
+  },
+  localFolderSyncError: 'Could not sync the local folder.',
+  localFolderSyncing: 'Syncing local folders…',
 
   actionCapture: 'Capture',
   actionUploadFiles: 'Upload files',
@@ -89,6 +99,8 @@ export default {
     other: 'Captured {{count}} records into Knowledge Base',
   },
   listCaptureError: 'Failed to capture file or note.',
+  sourceCaptureError: 'Could not fetch or read that source.',
+  sourceCaptureInvalidUrl: 'Enter an http or https URL.',
 
   inspectorNoSelection: 'Select a record to inspect',
   inspectorNoSelectionDescription:
@@ -163,6 +175,9 @@ export default {
   dialogCaptureFileTypeLabel: 'Format',
   dialogCaptureSourceUrlLabel: 'Origin URL (optional)',
   dialogCaptureSourceUrlPlaceholder: 'https://example.com/article',
+  dialogCaptureSourceUrlHint:
+    'Leave Content empty to fetch the article, feed, X post, YouTube video, arXiv paper, or Reddit thread at this URL.',
+  dialogCaptureTelegramExport: 'Telegram export',
   dialogCaptureContentLabel: 'Content',
   dialogCaptureContentPlaceholder:
     'Paste Markdown, HTML, plain text, or raw RFC 5322 email…',

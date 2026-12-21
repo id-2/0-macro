@@ -223,6 +223,19 @@ pub const MAX_REFERENCING_PIPELINE_ROWS: usize = 200;
 /// the [`MAX_REFERENCING_PIPELINE_ROWS`] it can.
 pub const MAX_REFERENCING_PIPELINE_CANDIDATES: u16 = 2_000;
 
+/// Default sales pipeline name seeded idempotently when a team's CRM has zero pipelines.
+pub const DEFAULT_DEALS_PIPELINE_NAME: &str = "Deals";
+
+/// Default sales pipeline stages seeded out of the box when a team has not customized stages.
+pub const DEFAULT_DEALS_PIPELINE_STAGES: [&str; 6] = [
+    "Lead",
+    "Qualified",
+    "Proposal",
+    "Negotiation",
+    "Won",
+    "Lost",
+];
+
 /// A row of a pipeline the viewer can see, for the company or contact it references.
 #[derive(Debug, Clone)]
 pub struct PipelineEntry {
@@ -485,6 +498,22 @@ pub trait PipelineRepo: Send + Sync + 'static + super::auth::CrmMemberAccess {
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
     /// Facts used by creation policy.
     fn crm_enabled(&self, team: Uuid) -> impl Future<Output = Result<bool, Self::Error>> + Send;
+    /// Whether `team` still waits for its default `"Deals"` pipeline: no
+    /// earlier call settled it, by seeding it or by finding the team's own
+    /// pipelines. A settled team is never seeded again, even after it deletes
+    /// every pipeline.
+    fn default_pipeline_pending(
+        &self,
+        team: Uuid,
+    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
+    /// Settle `team`'s default pipeline once: create `blueprint` when the team
+    /// has no pipeline, otherwise only record that it needs none. Returns
+    /// whether `blueprint` was created; concurrent callers settle it once.
+    fn seed_default_pipeline(
+        &self,
+        team: Uuid,
+        blueprint: &PipelineBlueprint,
+    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
     /// Read pipeline metadata for a known set of accessible identities.
     fn get_many(
         &self,
@@ -1000,6 +1029,30 @@ pub(crate) fn pipeline_blueprint(
     }
 }
 
+/// Build the default team-shared `"Deals"` company sales pipeline blueprint.
+pub fn default_deals_pipeline_blueprint(
+    team_id: Uuid,
+    creator: RoxUserIdStr<'static>,
+    custom_stages: Option<Vec<String>>,
+) -> PipelineBlueprint {
+    let labels = custom_stages.unwrap_or_else(|| {
+        DEFAULT_DEALS_PIPELINE_STAGES
+            .iter()
+            .map(|stage| (*stage).to_owned())
+            .collect()
+    });
+    pipeline_blueprint(
+        team_id,
+        creator,
+        CreatePipeline {
+            name: DEFAULT_DEALS_PIPELINE_NAME.to_owned(),
+            record_type: Some(PipelineRecordType::Company),
+            sharing: PipelineSharing::Team,
+        },
+        labels,
+    )
+}
+
 /// An import request is made for one team; a caller now in another team
 /// (their membership changed since the import read it) is refused.
 fn check_request_team(
@@ -1049,6 +1102,47 @@ pub fn import_blueprint(
     }
     blueprint.import = Some(import);
     blueprint
+}
+
+impl<R: PipelineRepo, D, A, S: DefaultStageStore> PipelineServiceImpl<R, D, A, S> {
+    /// Seed the default team-shared `"Deals"` sales pipeline the first time an
+    /// authorized CRM member lists the pipelines of a team that has none.
+    pub(crate) async fn ensure_default_pipeline(
+        &self,
+        team: &CrmTeamReceipt<MemberTeamRole>,
+        user: &RoxUserIdStr<'static>,
+    ) -> Result<bool, PipelineError> {
+        if !self
+            .repo
+            .default_pipeline_pending(team.team_id())
+            .await
+            .map_err(storage)?
+        {
+            return Ok(false);
+        }
+        if team.check_access(&self.repo).await.is_err() {
+            return Ok(false);
+        }
+        if !self
+            .repo
+            .crm_enabled(team.team_id())
+            .await
+            .map_err(storage)?
+        {
+            return Ok(false);
+        }
+        let custom_stages = self
+            .stages
+            .default_stages(team)
+            .await?
+            .map(|stages| stages.into_iter().map(|stage| stage.label).collect());
+        let blueprint =
+            default_deals_pipeline_blueprint(team.team_id(), user.clone(), custom_stages);
+        self.repo
+            .seed_default_pipeline(team.team_id(), &blueprint)
+            .await
+            .map_err(storage)
+    }
 }
 
 impl<R: PipelineRepo, D, A: AccessiblePipelines, S> PipelineServiceImpl<R, D, A, S> {
@@ -1600,6 +1694,7 @@ where
         team: CrmTeamReceipt<MemberTeamRole>,
     ) -> Result<Vec<AccessiblePipeline>, PipelineError> {
         let user = actor(team.receipt())?;
+        self.ensure_default_pipeline(&team, &user).await?;
         let grants: HashMap<_, _> = self
             .access
             .accessible_pipelines(&user)

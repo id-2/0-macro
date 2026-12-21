@@ -10,23 +10,15 @@ import { useSettingsState } from '@core/constant/SettingsState';
 import { getDisplayName, tryRoxId } from '@core/user';
 import { idToDisplayName } from '@core/user/util';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { lazy } from '@core/util/lazy';
 import { useUserNames } from '@queries/auth';
 import { isCurrentQueryAccount } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import { getGraphqlSoupClient } from '@service-storage/graphql-soup';
-import {
-  createMemo,
-  createSignal,
-  Match,
-  onCleanup,
-  Show,
-  Suspense,
-  Switch,
-} from 'solid-js';
+import { createMemo, Match, onCleanup, Show, Suspense, Switch } from 'solid-js';
 import { VaultBlockedState } from './components/vault-blocked-state';
 import { PasswordsProvider } from './context/passwords-context';
+import { personalVaultId } from './core/personal-vault';
 import { PasswordsSkeleton } from './passwords-view-skeleton';
 import { createAgentRequestSource } from './queries/agent-requests';
 import { createSessionImportResume } from './queries/import-resume';
@@ -42,42 +34,11 @@ import {
   VaultView,
 } from './views/vault-view';
 
-// The team creation dialog of team settings, loaded when it is first opened.
-// ast-grep-ignore: tsx-route-views-static-view -- Only opened from the no-team fallback when creating a first team; keeps settings/Team off the Passwords route chunk.
-const CreateTeamDialog = lazy(async () => ({
-  default: (await import('@app/features/settings/Team')).CreateTeamDialog,
-}));
-
 /**
- * An account without a team: how to start, with both ways to get a team.
- * "Create a team" opens the dialog team settings uses; a created team
- * refreshes the team query, and the vault of that team opens. No Passwords
- * request is sent and no vault is created while this shows.
- */
-function NoTeamState(props: { onOpenTeamSettings: () => void }) {
-  const [creatingTeam, setCreatingTeam] = createSignal(false);
-  return (
-    <>
-      <VaultBlockedState
-        reason="noTeam"
-        onCreateTeam={() => setCreatingTeam(true)}
-        onOpenTeamSettings={props.onOpenTeamSettings}
-      />
-      {/* Its own boundary: loading the dialog never swaps the panel for the
-          skeleton. */}
-      <Show when={creatingTeam()}>
-        <Suspense fallback={null}>
-          <CreateTeamDialog open onClose={() => setCreatingTeam(false)} />
-        </Suspense>
-      </Show>
-    </>
-  );
-}
-
-/**
- * Passwords for every signed-in account. The team decides which vault opens,
- * never whether the view exists: an account without a team is told how to
- * start, and no vault is created for it.
+ * Passwords for every signed-in account. A member of a team opens that team's
+ * shared vault; an account without a team opens its own personal vault, whose
+ * id is derived from the account (`personalVaultId`), so no team is needed to
+ * start.
  */
 function PasswordsTeamView() {
   const team = useCurrentTeamQuery();
@@ -101,18 +62,21 @@ function PasswordsTeamView() {
   );
   const account = useQueryAccount();
   // Remount the vault, and drop its drafts, whenever the viewer's account,
-  // sign-in session or team changes; nothing carries across viewers.
+  // sign-in session or vault (team or personal) changes; nothing carries
+  // across viewers. A team that never loaded opens no vault: the account may
+  // belong to one, so its personal vault would be the wrong one.
   const scope = createMemo(
     () => {
       const viewer = account();
-      const teamId = team.isPending ? undefined : team.data?.team.id;
-      return viewer && teamId
-        ? {
-            account: viewer,
-            teamId,
-            key: `${viewer.userId}:${viewer.session}:${teamId}`,
-          }
-        : undefined;
+      if (!viewer || team.isPending || team.data === undefined) return;
+      const teamId = team.data?.team.id;
+      const vaultId = teamId ?? personalVaultId(viewer.userId);
+      return {
+        account: viewer,
+        personal: !teamId,
+        vaultId,
+        key: `${viewer.userId}:${viewer.session}:${vaultId}`,
+      };
     },
     undefined,
     { equals: (previous, next) => previous?.key === next?.key }
@@ -123,16 +87,16 @@ function PasswordsTeamView() {
   const { openSettings } = useSettingsState();
   const openTeamSettings = () => openSettings('Team');
   // A notification opens Passwords on one of its items; a request for another
-  // team than the viewer's current one opens the vault without a selection.
+  // vault than the viewer's current one opens the vault without a selection.
   const panel = useSplitPanel();
   let focusRequests = 0;
   const focus = createMemo((): PasswordsFocus | undefined => {
     const content = panel?.handle.content();
     if (content?.type !== 'component' || content.id !== 'passwords') return;
-    return focusFromParams(content.params, scope()?.teamId, ++focusRequests);
+    return focusFromParams(content.params, scope()?.vaultId, ++focusRequests);
   });
   return (
-    // One panel frame for every state: loading, no team, failure and vault.
+    // One panel frame for every state: loading, failure and vault.
     <SplitPanel.Root>
       <SplitPanel.Body>
         <Suspense fallback={<PasswordsSkeleton />}>
@@ -146,14 +110,11 @@ function PasswordsTeamView() {
                 <Match when={team.isPending || !account()}>
                   <PasswordsSkeleton />
                 </Match>
-                <Match when={team.isError && team.data === undefined}>
+                <Match when={team.isError}>
                   <VaultBlockedState
                     reason="failed"
                     onRetry={() => fireAndForget(team.refetch(), 'passwords')}
                   />
-                </Match>
-                <Match when={true}>
-                  <NoTeamState onOpenTeamSettings={openTeamSettings} />
                 </Match>
               </Switch>
             }
@@ -164,10 +125,9 @@ function PasswordsTeamView() {
               const viewer = new AbortController();
               onCleanup(() => viewer.abort());
               const isCurrent = () => isCurrentQueryAccount(current.account);
-              // A team's vault id is its team's id.
               const metadata = createGraphqlVaultMetadata(
                 getGraphqlSoupClient(),
-                current.teamId,
+                current.vaultId,
                 hasLiveGraphqlCache
               );
               return (
@@ -177,17 +137,20 @@ function PasswordsTeamView() {
                       key: current.key,
                       isCurrent: () => !viewer.signal.aborted && isCurrent(),
                     },
-                    source: createPasswordSource(current.teamId, {
+                    source: createPasswordSource(current.vaultId, {
                       isCurrent,
                       signal: viewer.signal,
                     }),
                     metadata,
                     recipients,
+                    // A personal vault is shared with no one.
                     recipientsLoading: () =>
-                      team.isLoading || names().some((name) => name.loading),
+                      !current.personal &&
+                      (team.isLoading || names().some((name) => name.loading)),
                     recipientsError: () =>
-                      team.isError ||
-                      names().some((name) => Boolean(name.error)),
+                      !current.personal &&
+                      (team.isError ||
+                        names().some((name) => Boolean(name.error))),
                     writeClipboard: (value) =>
                       navigator.clipboard.writeText(value),
                     displayName: (accountId) =>
@@ -204,7 +167,7 @@ function PasswordsTeamView() {
                     onGuard={(next) => {
                       guard = next;
                     }}
-                    agentRequests={createAgentRequestSource(current.teamId, {
+                    agentRequests={createAgentRequestSource(current.vaultId, {
                       isCurrent,
                       signal: viewer.signal,
                     })}

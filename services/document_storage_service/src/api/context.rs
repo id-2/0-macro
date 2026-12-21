@@ -799,6 +799,13 @@ pub(crate) type DssKbService = KbServiceImpl<
 /// Type alias for the Knowledge Base router state.
 pub(crate) type DssKbState = KbRouterState<DssKbService, AuthorizationService>;
 
+/// Type alias for the Knowledge Base external source capture router state.
+pub(crate) type DssKbCaptureState = kb_inbound::capture_router::KbCaptureRouterState<
+    DssKbService,
+    kb_outbound::http_source_fetcher::HttpKbSourceFetcher,
+    AuthorizationService,
+>;
+
 /// Type alias for the account manager service.
 pub(crate) type AccountManagerServiceType = AccountManagerServiceImpl<
     PgAccountManagerRepo,
@@ -1156,6 +1163,7 @@ pub(crate) struct ApiContext {
     pub graphql_entity_mutation_service: Arc<DssEntityMutationService>,
     pub favorites_state: DssFavoritesState,
     pub kb_state: DssKbState,
+    pub kb_capture_state: DssKbCaptureState,
     pub favorites_service: Arc<FavoritesServiceType>,
     pub favorites_mutation_service: Arc<FavoritesMutationServiceType>,
     pub channel_labels_state: DssChannelLabelsState,

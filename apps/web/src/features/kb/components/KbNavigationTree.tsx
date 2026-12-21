@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { isDesktopPlatform } from '@core/util/platform';
 import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import FunnelIcon from '@icon/system/regular/funnel.svg';
 import PencilSimpleIcon from '@icon/system/regular/pencil-simple.svg';
@@ -20,6 +21,7 @@ import {
   type KbScope,
   useDeleteKbSmartGroupMutation,
 } from '../queries/use-kb';
+import { KbLocalFolders } from './KbLocalFolders';
 
 export interface KbNavigationTreeModel {
   scope: Accessor<KbScope>;
@@ -396,6 +398,10 @@ export function KbNavigationTree(props: {
           )}
         </Show>
       </div>
+
+      <Show when={isDesktopPlatform()}>
+        <KbLocalFolders />
+      </Show>
 
       {/* Database-wide Tags */}
       <div class="flex flex-col gap-1">

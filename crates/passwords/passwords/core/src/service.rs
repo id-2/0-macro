@@ -115,12 +115,19 @@ impl PasswordService {
         }
         self.repository.teams(actor).await
     }
-    /// Human admission to one team: a configured provider, a human account and
-    /// current membership. A nonmember gets `NotFound` for any team id.
+    /// Human admission to one team or personal vault: a configured provider,
+    /// a human account, and either current team membership or the caller's own
+    /// deterministic personal vault scope. Any foreign id answers `NotFound`.
     pub(crate) async fn membership(&self, actor: &Actor, team: TeamId) -> Result<(), Error> {
         self.availability.require_provider()?;
         if !self.repository.is_human(&actor.user_id).await? {
             return Err(Error::Forbidden);
+        }
+        if is_personal_vault_for_user(actor.user_id.as_ref(), team) {
+            if self.repository.is_vault_closed(team).await? {
+                return Err(Error::NotFound);
+            }
+            return Ok(());
         }
         if !self.repository.teams(actor).await?.contains(&team) {
             return Err(Error::NotFound);
@@ -570,9 +577,10 @@ impl PasswordService {
             Err(error) => return Err(error),
         }
         let now = Utc::now();
+        let personal_vault = is_personal_vault_for_user(actor.user_id.as_ref(), team);
         let record = Record {
             user_id: actor.user_id.clone(),
-            grants: if command.private {
+            grants: if command.private || personal_vault {
                 vec![]
             } else {
                 vec![Grant {
@@ -844,6 +852,9 @@ impl PasswordService {
             return Err(Error::Forbidden);
         }
         if grants.len() > 100 {
+            return Err(Error::Invalid);
+        }
+        if is_personal_vault_for_user(actor.user_id.as_ref(), team) && !grants.is_empty() {
             return Err(Error::Invalid);
         }
         for grant in &mut grants {

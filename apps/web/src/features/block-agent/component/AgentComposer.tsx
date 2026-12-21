@@ -1,5 +1,5 @@
-import { t } from '@app/lib/i18n';
 import { UnifiedModelSelector } from '@app/features/agents-view/model-selector';
+import { t } from '@app/lib/i18n';
 import {
   resolveSelection,
   selectionForModel,
@@ -394,6 +394,7 @@ export function AgentComposer(props: {
             : t('common.agentComposerPlaceholder')
         }
         readOnly={readOnly()}
+        sessionId={session() ? sessionId() : undefined}
         autofocus={props.autofocus}
         busy={busy()}
         // Prompts go straight to the service, so sending needs a session to

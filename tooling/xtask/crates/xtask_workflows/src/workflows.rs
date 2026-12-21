@@ -359,7 +359,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "cloud_storage_tests",
         file_name: "cloud_storage_tests.yml",
-        render_yaml: || render_gh_workflow(cloud_storage_tests::cloud_storage_tests)(),
+        render_yaml: || render_on_github(cloud_storage_tests::cloud_storage_tests)(),
     },
     WorkflowFile {
         slug: "code_check_conventions",
@@ -596,7 +596,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "main_tests",
         file_name: "main_tests.yml",
-        render_yaml: || render_gh_workflow(main_tests::main_tests)(),
+        render_yaml: || render_on_github(main_tests::main_tests)(),
     },
     WorkflowFile {
         slug: "web_app_check_main",
@@ -606,7 +606,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "web_app_tests",
         file_name: "web-app-tests.yml",
-        render_yaml: || render_gh_workflow(web_app_tests::web_app_tests)(),
+        render_yaml: || render_on_github(web_app_tests::web_app_tests)(),
     },
     WorkflowFile {
         slug: "web_preview",

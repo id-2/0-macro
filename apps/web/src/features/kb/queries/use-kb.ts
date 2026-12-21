@@ -2,6 +2,7 @@ import { throwOnErr } from '@core/util/result';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { queryClient } from '@queries/client';
 import { storageServiceClient } from '@service-storage/client';
+import type { CaptureKbSourceCommand } from '@service-storage/generated/schemas/captureKbSourceCommand';
 import type { CreateKbDatabaseCommand } from '@service-storage/generated/schemas/createKbDatabaseCommand';
 import type { CreateKbGroupCommand } from '@service-storage/generated/schemas/createKbGroupCommand';
 import type { CreateKbRecordCommand } from '@service-storage/generated/schemas/createKbRecordCommand';
@@ -371,6 +372,14 @@ export function useCreateKbGroupMutation() {
 export function useCreateKbRecordMutation() {
   return useMutation(() => ({
     mutationFn: (body: CreateKbRecordCommand) => createKbRecord(body),
+    onSuccess: invalidateKbAll,
+  }));
+}
+
+export function useCaptureKbSourceMutation() {
+  return useMutation(() => ({
+    mutationFn: (body: CaptureKbSourceCommand) =>
+      throwOnErr(() => storageServiceClient.kb.captureSource(body)),
     onSuccess: invalidateKbAll,
   }));
 }

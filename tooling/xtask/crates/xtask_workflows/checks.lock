@@ -150,6 +150,7 @@ check	ensure_daytona_snapshot.yml	ensure-snapshot	Ensure macro-agent-harness sna
 check	ensure_daytona_snapshot.yml	publish-image	Publish sandbox image to GHCR
 check	export-ci-telemetry.yml	export	export
 check	export-datadog-observability.yml	export	export
+check	extensions_catalog_renewal.yml	renew	Renew the signed extensions catalog
 check	firecracker-image-rollout.yml	validate	Validate the inputs
 check	firecracker-image-rollout.yml	check-teammate	Check the teammate package
 check	firecracker-image-rollout.yml	build	Build and publish the image
@@ -248,6 +249,7 @@ check	reusable_deploy_service.yml	build-lambda-artifacts	Build ${{ inputs.servic
 check	reusable_deploy_service.yml	check-migrations	Check ${{ inputs.service-name }} migrations are applied
 check	reusable_deploy_service.yml	deploy	Deploy ${{ inputs.service-name }}
 check	reusable_preview_service.yml	preview	preview
+check	rox_ext_e2e.yml	suite	Extensions end-to-end
 check	sdk-check.yml	check-package	SDK Package Check
 check	teammate-runtime-release.yml	release	Publish the teammate runtime release
 check	test_macro_box_vm.yml	vm-tests	macro box VM tests

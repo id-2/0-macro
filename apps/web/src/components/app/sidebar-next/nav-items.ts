@@ -34,6 +34,7 @@ import PlugIcon from '@icon/system/regular/plug.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
 import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
+import UsersIcon from '@icon/system/regular/users.svg';
 import BooksIcon from '@phosphor/books.svg';
 import BooksFillIcon from '@phosphor-fill/books-fill.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
@@ -208,6 +209,18 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: BuildingsFillIcon,
     hotkey: 'o',
     hotkeyToken: TOKENS.sidebar.goTo.companies,
+  },
+  {
+    // Ungated: every solo or team user gets their personal address book.
+    id: 'contacts',
+    get label() {
+      return t('nav.contacts');
+    },
+    href: '/contacts',
+    icon: UsersIcon,
+    iconActive: UsersIcon,
+    hotkey: 'b',
+    hotkeyToken: TOKENS.sidebar.goTo.contacts,
   },
   {
     id: 'calls',

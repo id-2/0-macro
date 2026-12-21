@@ -1398,8 +1398,12 @@ async fn run_server() -> anyhow::Result<()> {
         )),
     ));
     let extensions_state = extensions_platform.router_state(authorization_state.clone());
+    let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
+        db.clone(),
+        extensions_platform.catalog(),
+    );
     let extensions_agent_link = extensions::inbound::agent_link::agent_link_router(
-        extensions_platform.management(),
+        extensions_platform.management_with_tools(extensions_tools),
         extensions_platform.tool_decision(),
         dss_auth_key.as_ref(),
     );
@@ -1421,10 +1425,6 @@ async fn run_server() -> anyhow::Result<()> {
         transcriber: Arc::new(
             extensions::inbound::http::dictation::UnconfiguredDictationTranscriber,
         ),
-        authorization: authorization_state.clone(),
-    };
-    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
-        pool: db.clone(),
         authorization: authorization_state.clone(),
     };
     consumer_tracker.spawn(crate::extensions_runtime::run_lifecycle_consumer(
@@ -2232,6 +2232,27 @@ async fn run_server() -> anyhow::Result<()> {
         document_files.clone(),
         config.document_permission_jwt.as_ref().to_string(),
     ));
+    // Extension host calls act through the same document, task, message and
+    // model services the app uses, with the caller's own access.
+    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
+        pool: db.clone(),
+        authorization: authorization_state.clone(),
+        host_calls: Arc::new(crate::extensions_host_calls::HostCallBackends {
+            workspace: Arc::new(crate::extensions_host_calls::ServiceWorkspace {
+                documents: document_service.clone(),
+                access: entity_access_service.clone(),
+                editing_worker: editing_worker.clone(),
+                document_permission_jwt: config.document_permission_jwt.as_ref().to_string(),
+                properties: system_properties_service.clone(),
+                messages: message_service.clone(),
+            }),
+            platform: extensions_platform.clone(),
+            recorder: ai_usage_outbound::composition::pg_recorder_with_enforcement(
+                db.clone(),
+                config.enable_ai_usage_enforcement,
+            ),
+        }),
+    };
     let bot_trigger_router = channel_bots_inbound::BotTriggerRouter::new_with_admission(
         message_service.clone(),
         conversation_access.clone(),
@@ -3274,6 +3295,9 @@ async fn run_server() -> anyhow::Result<()> {
             event_broker_tracker.clone(),
         ),
     ));
+    // The KB REST routes and the external source capture route write through one service.
+    let kb_source_fetcher = kb_outbound::http_source_fetcher::HttpKbSourceFetcher::new()
+        .context("failed to build the knowledge base capture HTTP client")?;
     let api_context = ApiContext {
         search_term_matching,
         search_lanes: Arc::new(search_service_core::search_lanes::SearchLanes::new(
@@ -3301,8 +3325,12 @@ async fn run_server() -> anyhow::Result<()> {
             entity_access_service.clone(),
             authorization_state.clone(),
         ),
-        kb_state: KbRouterState::new(
-            kb_service,
+        kb_state: KbRouterState::new(kb_service.clone(), authorization_state.clone()),
+        kb_capture_state: kb_inbound::capture_router::KbCaptureRouterState::new(
+            Arc::new(kb_core::capture::KbCaptureService::new(
+                kb_service,
+                kb_source_fetcher,
+            )),
             authorization_state.clone(),
         ),
         favorites_service,
