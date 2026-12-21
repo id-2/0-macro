@@ -2125,7 +2125,7 @@ async fn queued_prompts_are_editable_and_removable_until_dispatch() {
             second.action_id,
             "second, rewritten".to_owned(),
             Some(staff_sender()),
-            agent_session_core::model::PrompterKind::User,
+            agent_session_core::control::ControlPrincipal::Runtime(Some(staff_sender())),
         )
         .await
         .expect("a waiting prompt is editable");
@@ -2164,7 +2164,7 @@ async fn queued_prompts_are_editable_and_removable_until_dispatch() {
             third.action_id,
             "resurrect".to_owned(),
             Some(sender()),
-            agent_session_core::model::PrompterKind::User,
+            agent_session_core::control::ControlPrincipal::User,
         )
         .await
         .expect_err("a removed prompt is gone");

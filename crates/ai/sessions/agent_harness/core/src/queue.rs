@@ -387,6 +387,7 @@ impl SessionQueues {
         prompt: String,
         actor: Option<RoxUserIdStr<'static>>,
         prompter: PrompterKind,
+        direct_user: bool,
     ) -> Result<(), QueueError> {
         let mut queue = self.queues.get_mut(&session).ok_or(QueueError::NotFound)?;
         let entry = queue
@@ -395,6 +396,14 @@ impl SessionQueues {
             .ok_or(QueueError::NotFound)?;
         match &mut entry.action {
             AgentAction::Prompt(action) => {
+                if action.turn_options.is_some()
+                    && (!direct_user
+                        || actor.is_none()
+                        || actor != entry.actor
+                        || prompter != PrompterKind::User)
+                {
+                    return Err(QueueError::NotEditable);
+                }
                 action.prompt = prompt;
                 entry.actor = actor;
                 entry.prompter = entry.prompter.after_edit(prompter);

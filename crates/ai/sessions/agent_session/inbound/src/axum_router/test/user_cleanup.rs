@@ -37,7 +37,7 @@ impl AgentSessionNotificationRecipient for Recipient {
         _: AgentActionId,
         _: String,
         _: Option<RoxUserIdStr<'static>>,
-        _: agent_session_core::model::PrompterKind,
+        _: agent_session_core::control::ControlPrincipal,
     ) -> SessionResult<()> {
         unreachable!()
     }

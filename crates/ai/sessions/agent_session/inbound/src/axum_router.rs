@@ -1268,7 +1268,7 @@ pub async fn edit_queued_action_handler<
             AgentActionId::from_uuid(action_id),
             request.prompt,
             actor,
-            control_principal(&caller.authorization, &headers).prompter(),
+            control_principal(&caller.authorization, &headers),
         )
         .await?;
     Ok(StatusCode::NO_CONTENT)

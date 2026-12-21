@@ -31,6 +31,21 @@ describe('the prompt action', () => {
     });
   });
 
+  it('places the one-turn option on this prompt only, alongside attachments', () => {
+    expect(
+      promptActionOf('look', [uploaded], { reasoningEffort: 'high' })
+    ).toMatchObject({
+      type: 'prompt',
+      prompt: 'look',
+      turnOptions: { reasoningEffort: 'high' },
+      attachments: [{ name: 'screenshot.png' }],
+    });
+    expect(promptActionOf('next', [])).toEqual({
+      type: 'prompt',
+      prompt: 'next',
+    });
+  });
+
   it('omits the field entirely when nothing is attached', () => {
     expect(promptActionOf('look', [])).toEqual({
       type: 'prompt',

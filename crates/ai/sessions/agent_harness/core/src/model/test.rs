@@ -364,6 +364,35 @@ fn an_edit_without_a_prompter_reads_as_a_persons() {
 }
 
 #[test]
+fn a_queue_edit_must_prove_direct_user_across_forwarding() {
+    let payload = serde_json::json!({"EditQueued": {
+        "action_id": AgentActionId::mint(),
+        "prompt": "revised",
+        "actor": "macro|owner@example.com",
+    }});
+    let old: HarnessCommand = serde_json::from_value(payload.clone()).unwrap();
+    assert!(matches!(
+        old,
+        HarnessCommand::EditQueued {
+            direct_user: false,
+            ..
+        }
+    ));
+    let mut payload = payload;
+    payload["EditQueued"]["direct_user"] = serde_json::json!(true);
+    let direct: HarnessCommand = serde_json::from_value(payload).unwrap();
+    let forwarded: HarnessCommand =
+        serde_json::from_value(serde_json::to_value(direct).unwrap()).unwrap();
+    assert!(matches!(
+        forwarded,
+        HarnessCommand::EditQueued {
+            direct_user: true,
+            ..
+        }
+    ));
+}
+
+#[test]
 fn a_session_slug_resolves_its_runtime_and_a_blank_one_is_an_error() {
     let persona = BotId::new_from_uuid(Uuid::from_u128(0xa6e17));
     assert_eq!(

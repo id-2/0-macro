@@ -118,9 +118,9 @@ pub fn without_sponsorship_binding(message: &ToRuntimeMessage) -> Cow<'_, ToRunt
             params.remove("_meta");
         }
     }
-    Cow::Owned(ToRuntimeMessage::Acp(AcpMessage(RawJsonRpcMessage::Request(
-        request,
-    ))))
+    Cow::Owned(ToRuntimeMessage::Acp(AcpMessage(
+        RawJsonRpcMessage::Request(request),
+    )))
 }
 
 /// Identifies one accepted [`AgentAction`] end to end: returned by the
@@ -269,6 +269,38 @@ impl PromptAttachment {
     }
 }
 
+/// Namespaced ACP metadata on a single `session/prompt`.
+const TURN_OPTIONS_META: &str = "roxTurnOptions";
+
+/// Supported one-turn reasoning override, independent of session configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum PromptReasoningEffort {
+    /// Ask the current model for high reasoning effort, if it supports it.
+    High,
+}
+
+/// The allowlist of caller-controlled options for one prompt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PromptTurnOptions {
+    /// Reasoning effort for this prompt only.
+    pub reasoning_effort: PromptReasoningEffort,
+}
+
+impl PromptTurnOptions {
+    /// Read and validate the one-turn options from a runtime request.
+    pub fn from_runtime_meta(
+        meta: Option<&serde_json::Map<String, serde_json::Value>>,
+    ) -> Result<Option<Self>, serde_json::Error> {
+        meta.and_then(|meta| meta.get(TURN_OPTIONS_META))
+            .map(Self::deserialize)
+            .transpose()
+    }
+}
+
 /// Ask the agent to work on something.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -284,6 +316,9 @@ pub struct AgentPromptAction {
     /// Delivered after the text as one `resource_link` block each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<PromptAttachment>,
+    /// Options serialized with this prompt (including while it is queued).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_options: Option<PromptTurnOptions>,
     /// Record none of this turn's content on traces: no prompt, output, tool
     /// arguments or results, whatever the process's GenAI content policy
     /// says. For turns whose prompt carries what must not be kept outside the
@@ -591,6 +626,7 @@ impl AgentAction {
         Self::Prompt(AgentPromptAction {
             prompt: prompt.into(),
             attachments,
+            turn_options: None,
             notifications: None,
             withhold_content: false,
             name_source: None,
@@ -710,6 +746,11 @@ impl AgentAction {
     ) -> Result<ToRuntimeMessage, ActionError> {
         match self {
             Self::Prompt(action) => {
+                if action.turn_options.is_some() && action.sponsorship_binding.is_some() {
+                    return Err(ActionError::Acp(
+                        "a sponsored prompt cannot carry one-turn options".into(),
+                    ));
+                }
                 // Text first, then one link per attachment: agents read the
                 // prompt in order, and the text is what the links are about.
                 // A file-only send carries no text block at all: an empty one
@@ -742,6 +783,10 @@ impl AgentAction {
                 }
                 if action.withhold_content {
                     params["_meta"][WITHHOLD_CONTENT_META] = serde_json::Value::Bool(true);
+                }
+                if let Some(options) = action.turn_options {
+                    params["_meta"][TURN_OPTIONS_META] = serde_json::to_value(options)
+                        .map_err(|error| ActionError::Acp(error.to_string()))?;
                 }
                 if let Some(binding) = &action.sponsorship_binding {
                     params["_meta"][SPONSORSHIP_BINDING_META] =

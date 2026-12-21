@@ -5616,6 +5616,17 @@
           "prompt": {
             "type": "string",
             "description": "What to tell the agent."
+          },
+          "turnOptions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PromptTurnOptions",
+                "description": "Options serialized with this prompt (including while it is queued)."
+              }
+            ]
           }
         }
       },
@@ -9042,6 +9053,23 @@
             "description": "Where the agent can fetch the file."
           }
         }
+      },
+      "PromptReasoningEffort": {
+        "type": "string",
+        "description": "Supported one-turn reasoning override, independent of session configuration.",
+        "enum": ["high"]
+      },
+      "PromptTurnOptions": {
+        "type": "object",
+        "description": "The allowlist of caller-controlled options for one prompt.",
+        "required": ["reasoningEffort"],
+        "properties": {
+          "reasoningEffort": {
+            "$ref": "#/components/schemas/PromptReasoningEffort",
+            "description": "Reasoning effort for this prompt only."
+          }
+        },
+        "additionalProperties": false
       },
       "ProxyCountry": {
         "type": "string",

@@ -42,6 +42,7 @@ import { useTouchOutsideToDismissKeyboard } from '@core/mobile/useTouchOutsideTo
 import { fireAndForget } from '@core/util/fireAndForget';
 import { handleFileFolderDrop } from '@core/util/upload';
 import { $insertReferencedPaste } from '@rox-one/lexical-core';
+import type { PromptTurnOptions } from '@service-agent-harness/generated/schemas';
 import { Button, ComposerSurface, SendButton } from '@ui';
 import {
   createEffect,
@@ -92,7 +93,13 @@ export interface AgentInputProps {
    * tags, and the attachments as they stood when Send was pressed. Either
    * may be empty, never both.
    */
-  onSend: (markdown: string, attachments: InputAttachmentData[]) => void;
+  onSend: (
+    markdown: string,
+    attachments: InputAttachmentData[],
+    options?: PromptTurnOptions
+  ) => void;
+  /** An active built-in session whose current model supports the override. */
+  turnOptionsSessionId?: string;
   onStop?: () => void;
   /**
    * A plain Enter with nothing to send: no text, no attachments, no
