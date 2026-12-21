@@ -1679,3 +1679,44 @@ impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
         .unwrap();
     }
 }
+
+#[tokio::test]
+async fn routine_code_is_admitted_only_under_a_live_consent() {
+    use crate::sponsorship::{RepositorySponsorshipGate, SponsoredRoutines, SponsorshipRepository};
+    use ai_billing_core::admission::RoutineConsents;
+
+    let paid = action();
+    let id = paid.id.unwrap();
+    let repo = Arc::new(InMemorySponsorshipRepo::active(paid.clone()));
+    let gate = Arc::new(RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let routines = SponsoredRoutines::new(gate.clone());
+    let refused = Err(AiAdmissionError::RoutineConsent);
+    assert_eq!(routines.check(id).await, refused);
+
+    gate.confirm_current_test_helper(&paid).await;
+    assert_eq!(routines.check(id).await, Ok(()));
+
+    let owner = RoxUserIdStr::parse_from_str(USER).unwrap();
+    repo.revoke_consent(id, &owner).await.unwrap();
+    assert_eq!(routines.check(id).await, refused);
+}
+
+#[tokio::test]
+async fn code_that_hides_a_paid_call_from_its_check_is_refused() {
+    use crate::sponsorship::{RepositorySponsorshipGate, SponsoredRoutines};
+    use ai_billing_core::admission::RoutineConsents;
+
+    let mut judged_free = action();
+    judged_free.task = json!({ "steps": [{
+        "type": "code",
+        "title": "Decide",
+        "source": "await (macro as any).ai.decide({})",
+    }] });
+    let id = judged_free.id.unwrap();
+    let repo = Arc::new(InMemorySponsorshipRepo::active(judged_free));
+    let routines = SponsoredRoutines::new(Arc::new(RepositorySponsorshipGate::new(repo)));
+    assert_eq!(
+        routines.check(id).await,
+        Err(AiAdmissionError::RoutineConsent)
+    );
+}

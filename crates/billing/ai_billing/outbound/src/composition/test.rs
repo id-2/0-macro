@@ -152,6 +152,7 @@ async fn configured_composition_skips_billing_only_for_disabled_or_exempt_work()
         NoTeams,
         AiUsageEnforcement::Disabled,
         crate::pricing_fixture::pricing(),
+        Arc::new(ai_billing_core::admission::NoRoutineRequests),
     );
     assert_eq!(disabled.admit(&user, AiFeature::Chat).await, Ok(()));
 
@@ -160,6 +161,7 @@ async fn configured_composition_skips_billing_only_for_disabled_or_exempt_work()
         NoTeams,
         AiUsageEnforcement::Enabled,
         crate::pricing_fixture::pricing(),
+        Arc::new(ai_billing_core::admission::NoRoutineRequests),
     );
     for feature in ai_usage_core::NON_BILLABLE_AI_FEATURES {
         assert_eq!(enabled.admit(&user, feature).await, Ok(()));
