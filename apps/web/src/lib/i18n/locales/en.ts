@@ -10,6 +10,7 @@ import agentNotificationSettings from './en/agent-notification-settings';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
 import agentSetup from './en/agent-setup';
+import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
 import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
@@ -23,15 +24,19 @@ import botSpend from './en/bot-spend';
 import calendar from './en/calendar';
 import calendarPrompt from './en/calendar-prompt';
 import calls from './en/calls';
+import changesView from './en/changes-view';
 import channelComposer from './en/channel-composer';
 import channelLabels from './en/channel-labels';
 import channelNotificationStacks from './en/channel-notification-stacks';
 import channelSections from './en/channel-sections';
+import channelUi from './en/channel-ui';
+import channelsUi from './en/channels-ui';
 import commandMenu from './en/command-menu';
 import commands from './en/commands';
 import common from './en/common';
 import computers from './en/computers';
 import connectorCallback from './en/connector-callback';
+import connectorImport from './en/connector-import';
 import connectorRemoval from './en/connector-removal';
 import create from './en/create';
 import crm from './en/crm';
@@ -72,6 +77,7 @@ import extDeepseekChatImport from './en/extDeepseekChatImport';
 import extExternalTaskboard from './en/extExternalTaskboard';
 import extensionHost from './en/extension-host';
 import extensions from './en/extensions';
+import externalChat from './en/external-chat';
 import extGithubAgent from './en/extGithubAgent';
 import extGitlabMergeRequests from './en/extGitlabMergeRequests';
 import extGitWorktrees from './en/extGitWorktrees';
@@ -117,12 +123,15 @@ import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
+import reviewsView from './en/reviews-view';
+import routineCatalog from './en/routine-catalog';
 import routineDrafts from './en/routine-drafts';
 import routineFilters from './en/routine-filters';
 import routineMenu from './en/routine-menu';
 import routineSuggestions from './en/routine-suggestions';
 import routineTemplates from './en/routine-templates';
 import routinesList from './en/routines-list';
+import routinesUi from './en/routines-ui';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
 import scheduling from './en/scheduling';
@@ -137,6 +146,7 @@ import settingsLanguage from './en/settings-language';
 import settingsNativeApp from './en/settings-native-app';
 import settingsNav from './en/settings-nav';
 import settingsTasks from './en/settings-tasks';
+import skills from './en/skills';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
@@ -151,8 +161,16 @@ import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
 import video from './en/video';
 import viewMenus from './en/view-menus';
-
 export default {
+  agentUi,
+  channelUi,
+  routinesUi,
+  routineCatalog,
+  connectorImport,
+  channelsUi,
+  externalChat,
+  changesView,
+  reviewsView,
   accountManager,
   activity,
   agentAssignee,
@@ -292,6 +310,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  skills,
   splitMenu,
   subRoutines,
   suggestions,

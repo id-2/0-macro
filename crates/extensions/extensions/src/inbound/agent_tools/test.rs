@@ -14,7 +14,8 @@ use super::events::{EVENT_NAMES, EventEnvelope, PackageEvent, is_subscribable, i
 use super::management::{
     ApplyExtensionChange, DeleteExtensionData, ExtensionAgentToolContext, ListProfileExtensions,
     MANAGEMENT_TOOLS, PlanExtensionChange, ReadExtension, ReadExtensionHealth,
-    RevokeExtensionPermissions, SearchExtensions, SetExtensionSafeMode, management_toolset,
+    ReadExtensionSurfaces, RevokeExtensionPermissions, SearchExtensions, SetExtensionSafeMode,
+    management_toolset,
 };
 use super::package_tools::{
     ExtensionToolSet, MAX_RESULT_TEXT_BYTES, PackageToolSource, cut, package_tool_name,
@@ -185,6 +186,43 @@ impl ExtensionManagement for Fake {
 
     async fn health(&self, _: &Caller, _: HealthQuery) -> Result<HealthReport, ManagementError> {
         unused()
+    }
+
+    async fn surfaces(
+        &self,
+        caller: &Caller,
+        _: SurfacesQuery,
+    ) -> Result<SurfacesReport, ManagementError> {
+        let mut state = self.0.lock().unwrap();
+        state.callers.push(caller.clone());
+        let catalog = extension_manifest::surface_catalog();
+        if state.safe_mode {
+            return Ok(SurfacesReport {
+                catalog,
+                slot_holders: std::collections::BTreeMap::new(),
+                enabled_packages: Vec::new(),
+                safe_mode: true,
+            });
+        }
+        let has_enabled = state
+            .installs
+            .iter()
+            .any(|install| install.user_id == caller.user_id && install.enabled);
+        let mut slot_holders = std::collections::BTreeMap::new();
+        let mut enabled_packages = Vec::new();
+        if has_enabled {
+            slot_holders.insert(
+                "chat-code-block".to_owned(),
+                format!("{PACKAGE}/code-block"),
+            );
+            enabled_packages.push(PACKAGE.to_owned());
+        }
+        Ok(SurfacesReport {
+            catalog,
+            slot_holders,
+            enabled_packages,
+            safe_mode: false,
+        })
     }
 
     async fn plan(&self, caller: &Caller, request: PlanRequest) -> Result<Plan, ManagementError> {
@@ -446,6 +484,7 @@ fn every_management_tool_declares_its_contract_class() {
         <ReadExtension as ToolAnnotated>::ANNOTATIONS.kind,
         <ListProfileExtensions as ToolAnnotated>::ANNOTATIONS.kind,
         <ReadExtensionHealth as ToolAnnotated>::ANNOTATIONS.kind,
+        <ReadExtensionSurfaces as ToolAnnotated>::ANNOTATIONS.kind,
         <PlanExtensionChange as ToolAnnotated>::ANNOTATIONS.kind,
         <ApplyExtensionChange as ToolAnnotated>::ANNOTATIONS.kind,
         <RevokeExtensionPermissions as ToolAnnotated>::ANNOTATIONS.kind,
@@ -459,7 +498,7 @@ fn every_management_tool_declares_its_contract_class() {
             .iter()
             .filter(|kind| **kind == ToolKind::ReadOnly)
             .count(),
-        4
+        5
     );
     // A plan writes an operation row, so it is never read-only.
     assert_eq!(
@@ -477,7 +516,7 @@ fn every_management_tool_declares_its_contract_class() {
     for (name, _) in MANAGEMENT_TOOLS {
         assert!(toolset.tools.contains_key(name), "{name} is not registered");
     }
-    assert_eq!(toolset.tools.len(), 9);
+    assert_eq!(toolset.tools.len(), 10);
 }
 
 #[tokio::test]
@@ -1088,4 +1127,83 @@ async fn an_unreachable_platform_leaves_the_turn_without_package_tools() {
             code: codes::HOST_UNAVAILABLE
         }
     );
+}
+
+#[tokio::test]
+async fn link_forwards_surfaces_and_safe_mode_end_to_end() {
+    let (fake, _) = Fake::with_install(owner());
+    let (url, server) = serve_link(&fake).await;
+    let client = link_client(&url, LINK_KEY);
+    let link_context = ExtensionAgentToolContext::new(client).with_session(Some(Uuid::now_v7()));
+    let toolset = management_toolset();
+
+    let surfaces = toolset
+        .try_tool_call(
+            link_context.clone(),
+            RequestContext::new(owner()),
+            "ReadExtensionSurfaces",
+            &json!({}),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(surfaces["catalog"]["sdkVersion"], "0.2.0");
+    assert_eq!(surfaces["catalog"]["slots"].as_array().unwrap().len(), 19);
+    assert_eq!(
+        surfaces["catalog"]["contributionKinds"]
+            .as_array()
+            .unwrap()
+            .len(),
+        18
+    );
+    assert_eq!(
+        surfaces["slotHolders"]["chat-code-block"],
+        format!("{PACKAGE}/code-block")
+    );
+    assert_eq!(surfaces["safeMode"], false);
+
+    let entered = toolset
+        .try_tool_call(
+            link_context.clone(),
+            RequestContext::new(owner()),
+            "SetExtensionSafeMode",
+            &json!({ "on": true }),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(entered["status"], "on");
+    assert_eq!(entered["reason"], "agent");
+
+    let after_safe_mode = toolset
+        .try_tool_call(
+            link_context.clone(),
+            RequestContext::new(owner()),
+            "ReadExtensionSurfaces",
+            &json!({}),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after_safe_mode["safeMode"], true);
+    assert!(
+        after_safe_mode["slotHolders"]
+            .as_object()
+            .unwrap()
+            .is_empty()
+    );
+
+    let exit = toolset
+        .try_tool_call(
+            link_context,
+            RequestContext::new(owner()),
+            "SetExtensionSafeMode",
+            &json!({ "on": false }),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(exit["status"], "confirmation_required");
+
+    server.abort();
 }

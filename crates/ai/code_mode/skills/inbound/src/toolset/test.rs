@@ -1,9 +1,7 @@
 use ai_toolset::{RequestContext, ToolSet};
 use bot_id::BotId;
 use skills_core::service::SkillServiceImpl;
-use skills_core::service::test::{
-    FakeLister, FakeReader, FakeSearcher, FakeSkillSets, skill, user,
-};
+use skills_core::service::test::{FakeCatalog, FakeReader, FakeSkillSets, skill, user};
 
 use super::{SkillToolContext, skill_toolset};
 
@@ -11,9 +9,8 @@ use super::{SkillToolContext, skill_toolset};
 async fn discovery_and_reading_work_through_json_tool_dispatch() {
     let id = uuid::Uuid::from_u128(1);
     let service = SkillServiceImpl::new(
-        FakeSearcher::unused(),
-        FakeLister::returning(vec![skill(1, "Review code", Some(100))]),
-        FakeReader::skill(),
+        FakeCatalog::returning(vec![skill(1, "Review code", Some(100))]),
+        FakeReader::unused(),
         FakeSkillSets::empty(),
     );
     let context = SkillToolContext::new(service);
@@ -41,7 +38,7 @@ async fn discovery_and_reading_work_through_json_tool_dispatch() {
         .unwrap()
         .unwrap();
     assert_eq!(read["name"], "Review code");
-    assert_eq!(read["content"], "# Review\n\nFollow every step.\n");
+    assert_eq!(read["content"], "# Review code\n");
     assert!(
         tools
             .try_tool_call(
@@ -62,9 +59,8 @@ async fn an_agents_tools_leave_out_and_refuse_the_skill_it_has_off() {
     sets.store(BotId::TEST_A, id, false);
     let context = |bot| {
         SkillToolContext::new(SkillServiceImpl::new(
-            FakeSearcher::unused(),
-            FakeLister::returning(vec![skill(1, "Review code", Some(100))]),
-            FakeReader::skill(),
+            FakeCatalog::returning(vec![skill(1, "Review code", Some(100))]),
+            FakeReader::unused(),
             sets.clone(),
         ))
         .with_actor(bot)

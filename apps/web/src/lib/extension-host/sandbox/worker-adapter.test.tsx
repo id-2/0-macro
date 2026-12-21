@@ -1,10 +1,14 @@
 /**
  * @vitest-environment jsdom
  */
-
+import nativeThemeCheck from '@app/extensions/rox.theme-check';
+import themeCheckManifest from '@app/extensions/rox.theme-check/rox-extension.json';
+import { themeCheckWorker } from '@app/extensions/rox.theme-check/worker-definition';
 import {
   type Capability,
   exposeWorkerExtension,
+  type Host,
+  type HostToWorkerMessage,
   type ObjectRef,
   type SandboxUiNode,
   type WorkerExtensionDefinition,
@@ -30,9 +34,11 @@ import {
   createFakeCommands,
   createFakeEnablement,
   createFakeNotifications,
+  profileSet,
 } from '../tests/control-package';
 import { AdditiveSlot, ExclusiveSlot } from '../views/extension-slot';
 import { RenderedContribution } from '../views/rendered-contribution';
+import { bindBuiltInWorkerEntry } from './built-in-worker';
 import {
   createMessagePortConnection,
   createWorkerExtensionEntry,
@@ -187,7 +193,11 @@ const activeGuests: WorkerGuestHandle[] = [];
 
 function createSandboxHarness(
   initialPackages: readonly EnabledPackage[] = [],
-  slotHolders?: Readonly<Record<string, string>>
+  slotHolders?: Readonly<Record<string, string>>,
+  builtIn?: Pick<
+    Parameters<typeof createExtensionHost>[0],
+    'entries' | 'manifests' | 'openPanel' | 'settings'
+  >
 ): TestHarness {
   const enablement = createFakeEnablement({
     status: 'ready',
@@ -234,9 +244,9 @@ function createSandboxHarness(
       notifications: notifications.feed,
       transport,
       surfacesEnabled: () => true,
+      ...builtIn,
     });
   });
-
   const harness: TestHarness = {
     host,
     enablement,
@@ -328,6 +338,253 @@ afterEach(async () => {
     const guest = activeGuests.pop();
     guest?.dispose();
   }
+  vi.unstubAllGlobals();
+});
+
+function stubThemeCheckWorker(definition: WorkerExtensionDefinition) {
+  const spawned = vi.fn();
+  const terminated = vi.fn();
+  const messages: HostToWorkerMessage[] = [];
+  vi.stubGlobal(
+    'Worker',
+    class extends EventTarget {
+      readonly channel = new MessageChannel();
+      readonly guest = exposeWorkerExtension(definition, {
+        endpoint: this.channel.port2,
+      });
+
+      constructor(url: string, options: WorkerOptions) {
+        super();
+        spawned(url, options);
+        this.channel.port1.onmessage = (event) =>
+          this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+      }
+
+      postMessage(message: HostToWorkerMessage) {
+        messages.push(message);
+        this.channel.port1.postMessage(message);
+      }
+
+      terminate() {
+        this.guest.dispose();
+        this.channel.port1.close();
+        this.channel.port2.close();
+        terminated();
+      }
+    }
+  );
+  return { spawned, terminated, messages };
+}
+
+const { id: themeCheckId, version: themeCheckVersion } = themeCheckManifest;
+const themeCheckEnabled: EnabledPackage = {
+  id: themeCheckId,
+  version: themeCheckVersion,
+  installId: 'theme-check-install',
+  grantedCapabilities: ['profile.read'],
+};
+const themeCheckCommand = `${themeCheckId}/open-theme-check`;
+
+describe('bundled Theme Check Worker', () => {
+  it('keeps settings and grants native while the command opens the panel', async () => {
+    const { spawned, terminated, messages } =
+      stubThemeCheckWorker(themeCheckWorker);
+    const openPanel = vi.fn();
+    const onNativeActivate = vi.fn<(host: Host) => void>();
+    let threshold = 'aaa-70';
+    const row = {
+      id: themeCheckId,
+      version: themeCheckVersion,
+      bundleUrl: 'https://example.invalid/not-a-bundled-script.js',
+      async load() {
+        return {
+          default: {
+            ...nativeThemeCheck,
+            activate(host: Host) {
+              onNativeActivate(host);
+              return nativeThemeCheck.activate?.(host);
+            },
+          },
+        };
+      },
+    };
+    const { host, enablement, brokerRequests } = createSandboxHarness(
+      [],
+      undefined,
+      {
+        entries: [bindBuiltInWorkerEntry(row)],
+        manifests: [themeCheckManifest as unknown as HostManifest],
+        openPanel,
+        settings: {
+          get: (_id, key) => key === 'threshold' ? threshold : undefined,
+          set: async (_id, key, value) => {
+            if (key === 'threshold') threshold = String(value);
+          },
+        },
+      }
+    );
+
+    await host.runCommand(themeCheckCommand);
+    expect(spawned).not.toHaveBeenCalled();
+    enablement.setEffectiveSet(profileSet('profile-1', [themeCheckEnabled]));
+    await vi.waitFor(() =>
+      expect(host.health(themeCheckId)?.state).toBe('enabled')
+    );
+    expect(spawned).not.toHaveBeenCalled();
+
+    await host.runCommand(themeCheckCommand);
+    expect(openPanel).toHaveBeenCalledExactlyOnceWith(
+      themeCheckId,
+      'theme-check'
+    );
+    expect(spawned).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      type: 'module',
+      name: `rox-ext:${themeCheckId}@${themeCheckVersion}`,
+    });
+    const workerUrl = new URL(spawned.mock.calls[0]![0], location.href);
+    expect(workerUrl.origin).toBe(location.origin);
+    expect(workerUrl.pathname).toContain('rox.theme-check/worker');
+    expect(messages.filter((message) => message.kind === 'activate')).toEqual([
+      expect.objectContaining({
+        declaredCapabilities: [],
+        grantedCapabilities: [],
+        declaredSettings: [],
+        settings: {},
+      }),
+    ]);
+
+    const nativeHost = onNativeActivate.mock.calls[0]![0];
+    expect(nativeHost.permissions.has('profile.read')).toBe(true);
+    expect(nativeHost.settings.get('threshold')).toBe('aaa-70');
+    const view = render(() => (
+      <RenderedContribution
+        host={host}
+        contributionKey={`${themeCheckId}/theme-check`}
+        props={{}}
+      />
+    ));
+    const panel = { name: 'extThemeCheck.panel_theme_check: Rox Light Sample' };
+    expect(await screen.findByRole('heading', panel)).toBeTruthy();
+    await nativeHost.settings.set('threshold', 'aa-45');
+    enablement.setEffectiveSet(
+      profileSet('profile-1', [
+        { ...themeCheckEnabled, grantedCapabilities: [] },
+      ])
+    );
+    await vi.waitFor(() =>
+      expect(nativeHost.permissions.has('profile.read')).toBe(false)
+    );
+    expect(nativeHost.settings.get('threshold')).toBe('aa-45');
+    expect(messages.some((message) => message.kind === 'updateState'))
+      .toBe(false);
+
+    enablement.setEffectiveSet(profileSet('profile-1', []));
+    await vi.waitFor(() =>
+      expect(host.health(themeCheckId)?.state).toBe('disabled')
+    );
+    expect(screen.queryByRole('heading', panel)).toBeNull();
+    expect(terminated).toHaveBeenCalledOnce();
+    expect(host.stats().liveRegistrations).toBe(0);
+    await host.runCommand(themeCheckCommand);
+    expect(openPanel).toHaveBeenCalledOnce();
+    expect(brokerRequests).toEqual([]);
+    view.unmount();
+  });
+
+  it('does not forward an unrelated storage request to the broker', async () => {
+    const storageError = vi.fn();
+    const { terminated } = stubThemeCheckWorker({
+      commands: {
+        async openThemeCheck(host) {
+          try {
+            await host.storage.list();
+          } catch (error) {
+            storageError(error);
+          }
+          await host.ui.open('theme-check');
+        },
+      },
+    });
+    const openPanel = vi.fn();
+    const { host, brokerRequests } = createSandboxHarness(
+      [themeCheckEnabled],
+      undefined,
+      {
+        entries: [
+          bindBuiltInWorkerEntry({
+            id: themeCheckId,
+            version: themeCheckVersion,
+            load: async () => ({ default: nativeThemeCheck }),
+          }),
+        ],
+        manifests: [themeCheckManifest as unknown as HostManifest],
+        openPanel,
+      }
+    );
+
+    await vi.waitFor(() =>
+      expect(host.health(themeCheckId)?.state).toBe('enabled')
+    );
+    await host.runCommand(themeCheckCommand);
+    expect(storageError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'forbidden' })
+    );
+    expect(brokerRequests).toEqual([]);
+    expect(openPanel).toHaveBeenCalledExactlyOnceWith(
+      themeCheckId,
+      'theme-check'
+    );
+    expect(terminated).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'missing command',
+    'worker activation',
+    'native activation',
+  ] as const)(
+    'terminates the Worker without opening a panel on %s failure',
+    async (failure) => {
+      const fail = () => {
+        throw new Error('activation rejected');
+      };
+      const { spawned, terminated } = stubThemeCheckWorker(
+        failure === 'missing command'
+          ? {}
+          : {
+              ...themeCheckWorker,
+              ...(failure === 'worker activation' ? { activate: fail } : {}),
+            }
+      );
+      const openPanel = vi.fn();
+      const { host } = createSandboxHarness([themeCheckEnabled], undefined, {
+        entries: [
+          bindBuiltInWorkerEntry({
+            id: themeCheckId,
+            version: themeCheckVersion,
+            async load() {
+              return {
+                default:
+                  failure === 'native activation'
+                    ? { ...nativeThemeCheck, activate: fail }
+                    : nativeThemeCheck,
+              };
+            },
+          }),
+        ],
+        manifests: [themeCheckManifest as unknown as HostManifest],
+        openPanel,
+      });
+
+      await vi.waitFor(() =>
+        expect(host.health(themeCheckId)?.state).toBe('enabled')
+      );
+      await host.runCommand(themeCheckCommand);
+      expect(host.health(themeCheckId)?.state).toBe('failed');
+      expect(spawned).toHaveBeenCalledOnce();
+      expect(terminated).toHaveBeenCalledOnce();
+      expect(openPanel).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('sandbox URL policy and SHA-256 bundle integrity', () => {

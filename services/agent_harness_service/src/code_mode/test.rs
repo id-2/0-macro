@@ -371,6 +371,10 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.resyncLink",
         "email.updateThreadProject",
         "email.updateThreadState",
+        // Copying the person's own mail into their own mailbox; none is sent.
+        "email.createMailImport",
+        "email.controlMailImport",
+        "email.uploadMailImportItem",
         // Registers only the caller's expected mail; no mail or channel content is shared.
         "email.expectAgentMailboxMail",
         "storage.setCrmContactEmail",
@@ -712,6 +716,7 @@ fn an_artifact_page_deletes_nothing_for_good() {
         "storage.deleteAnchor",
         "properties.deleteEntityProperty",
         "properties.removeEntityPropertyOption",
+        "storage.kbRemoveReplicant",
         "email.addRemoveLabel",
         "email.addRemoveThreadLabel",
         "email.removeDraftAttachment",
@@ -766,6 +771,7 @@ fn an_artifact_page_deletes_nothing_for_good() {
         "notification.removeUnsubscribeItems",
         "notification.resetChannelNotificationSettings",
         "storage.unblockCrmDomain",
+        "auth.clearTeamRuntimePresets",
         "scheduled-action.unshareScheduledActionTemplate",
         "storage.deleteDatabaseWebhook",
         "storage.deleteWebhook",

@@ -87479,7 +87479,7 @@ export const kbBootstrapResponse = zod
             recordCount: zod
               .number()
               .describe(
-                'Count of non-deleted KB records currently filed in this group.'
+                'Count of non-deleted KB records currently filed or replicated in this group.'
               ),
             updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
           })
@@ -87593,6 +87593,196 @@ export const kbBootstrapResponse = zod
   );
 
 /**
+ * @summary Fetch a web page, feed, X post, YouTube video, arXiv paper, Reddit thread, or inline
+Telegram export and store every unique item as a Markdown Knowledge Base record.
+ */
+export const kbCaptureSourceBody = zod
+  .object({
+    databaseId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Target KB database ID (defaults to the caller's Universal Inbox database)."
+      ),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe(
+        'Target Group `\"Project\".\"id\"` (if omitted, records land in `inbox` state).'
+      ),
+    kind: zod
+      .enum([
+        'web_page',
+        'feed',
+        'x_post',
+        'youtube',
+        'arxiv',
+        'reddit',
+        'telegram_export',
+      ])
+      .describe('External knowledge source a capture request reads from.'),
+    payload: zod
+      .string()
+      .nullish()
+      .describe('Inline Telegram export JSON (`telegram_export` only).'),
+    tags: zod
+      .array(zod.string())
+      .optional()
+      .describe('Extra tag names applied to every captured record.'),
+    transcriptUrl: zod
+      .string()
+      .nullish()
+      .describe('Optional timed-text transcript URL (`youtube` only).'),
+    url: zod
+      .string()
+      .nullish()
+      .describe(
+        'Public `http(s)` URL of the page, feed, post, video, paper, or thread (all kinds except `telegram_export`).'
+      ),
+  })
+  .describe('Request body for `POST \/kb\/v1\/capture`.');
+
+export const kbCaptureSourceResponseDuplicateCountMin = 0;
+
+export const kbCaptureSourceResponseFetchedCountMin = 0;
+
+export const kbCaptureSourceResponseTruncatedCountMin = 0;
+
+export const kbCaptureSourceResponse = zod
+  .object({
+    duplicateCount: zod
+      .number()
+      .min(kbCaptureSourceResponseDuplicateCountMin)
+      .describe('Items dropped because their body duplicated an earlier item.'),
+    fetchedCount: zod
+      .number()
+      .min(kbCaptureSourceResponseFetchedCountMin)
+      .describe(
+        'Items the source returned before de-duplication and the item cap.'
+      ),
+    records: zod
+      .array(
+        zod
+          .object({
+            byteSize: zod
+              .number()
+              .describe('Raw byte length of captured payload.'),
+            captureSource: zod
+              .enum([
+                'upload',
+                'drag_drop',
+                'quick_capture',
+                'web_clipper',
+                'mail_forward',
+                'share',
+                'mcp',
+                'seed',
+              ])
+              .describe(
+                'Provenance channel through which a KB record entered the workspace.'
+              ),
+            contentLocation: zod
+              .string()
+              .nullish()
+              .describe(
+                'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            fileType: zod
+              .string()
+              .describe(
+                'Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).'
+              ),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe(
+                'Current primary Group `\"Project\".\"id\"` when filed.'
+              ),
+            groupName: zod
+              .string()
+              .nullish()
+              .describe('Current primary Group name.'),
+            id: zod.string().describe('`\"Document\".\"id\"`.'),
+            inboxState: zod
+              .enum(['inbox', 'filed', 'archived'])
+              .describe('Inbox triage lifecycle state for a KB record.'),
+            isReplicant: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when this record has one or more Replicant group memberships.'
+              ),
+            kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            mimeType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+              ),
+            name: zod.string().describe('Record title \/ filename.'),
+            rank: zod
+              .number()
+              .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            replicantGroupIds: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+              ),
+            snippet: zod
+              .string()
+              .describe('Short preview snippet from extracted text.'),
+            sourceUrl: zod
+              .string()
+              .nullish()
+              .describe('Optional origin URL (Web Clipper).'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Applied tags.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uploaded: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+              ),
+            uri: zod
+              .string()
+              .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
+          })
+          .describe(
+            'Condensed KB record row returned in search, Inbox, and Smart Group lists.'
+          )
+      )
+      .describe('Records created, in source order.'),
+    truncatedCount: zod
+      .number()
+      .min(kbCaptureSourceResponseTruncatedCountMin)
+      .describe(
+        'Items dropped because the source returned more than [`MAX_CAPTURE_ITEMS`].'
+      ),
+  })
+  .describe('Response body for `POST \/kb\/v1\/capture`.');
+
+/**
  * @summary Create a personal or team-shared Knowledge Base database.
  */
 export const kbCreateDatabaseBody = zod
@@ -87622,6 +87812,115 @@ export const kbCreateDatabaseResponse = zod
     userId: zod.string().describe('Creator user ID.'),
   })
   .describe('A Knowledge Base container backed by a root `\"Project\"`.');
+
+/**
+ * @summary List Smart Rules configured on a Knowledge Base database.
+ */
+export const kbListSmartRulesParams = zod.object({
+  id: zod.uuid().describe('KB Database ID'),
+});
+
+export const kbListSmartRulesResponse = zod
+  .object({
+    rules: zod
+      .array(
+        zod
+          .object({
+            actions: zod
+              .array(
+                zod
+                  .union([
+                    zod
+                      .object({
+                        kind: zod.enum(['add_tags']),
+                        tags: zod
+                          .array(zod.string())
+                          .describe('Tag names to add.'),
+                      })
+                      .describe(
+                        'Apply one or more tags to the matching record.'
+                      ),
+                    zod
+                      .object({
+                        groupId: zod
+                          .string()
+                          .describe('Target Group `\"Project\".\"id\"`.'),
+                        kind: zod.enum(['replicate_to_group']),
+                      })
+                      .describe(
+                        'Replicate the matching record into an additional Group in the same database.'
+                      ),
+                    zod
+                      .object({
+                        groupId: zod
+                          .string()
+                          .describe('Target Group `\"Project\".\"id\"`.'),
+                        kind: zod.enum(['move_to_group']),
+                      })
+                      .describe(
+                        'Move the matching record into a primary Group in the database (`filed`).'
+                      ),
+                    zod
+                      .object({
+                        kind: zod.enum(['run_routine']),
+                        routineId: zod
+                          .uuid()
+                          .describe('Routine (scheduled action) ID.'),
+                      })
+                      .describe(
+                        "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+                      ),
+                  ])
+                  .describe(
+                    'An automated action executed by a KB Smart Rule on matching records.'
+                  )
+              )
+              .describe(
+                'Ordered actions executed when a record matches `filter_query`.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+            createdBy: zod.string().describe('Creator user ID.'),
+            databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+            enabled: zod
+              .boolean()
+              .describe(
+                'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+              ),
+            filterQuery: zod
+              .string()
+              .describe(
+                'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+              ),
+            id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+            lastRunAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe('When a `scheduled` rule last ran.'),
+            name: zod.string().describe('Rule display name.'),
+            nextRunAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe('When an enabled `scheduled` rule runs next.'),
+            scheduleIntervalMinutes: zod
+              .number()
+              .nullish()
+              .describe(
+                'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+              ),
+            triggerKind: zod
+              .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+              .describe('Trigger lifecycle event for a KB Smart Rule.'),
+            updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+          })
+          .describe(
+            'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+          )
+      )
+      .describe('Smart Rules configured on the database.'),
+  })
+  .describe(
+    'Response wrapper for listing Smart Rules on a KB database (`GET \/kb\/v1\/databases\/{id}\/smart-rules`).'
+  );
 
 /**
  * @summary Create a Group folder inside a Knowledge Base database.
@@ -87657,7 +87956,7 @@ export const kbCreateGroupResponse = zod
     recordCount: zod
       .number()
       .describe(
-        'Count of non-deleted KB records currently filed in this group.'
+        'Count of non-deleted KB records currently filed or replicated in this group.'
       ),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
   })
@@ -87788,6 +88087,12 @@ export const kbCreateRecordResponse = zod
       .describe(
         'Provenance channel through which a KB record entered the workspace.'
       ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
     createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
     fileType: zod
       .string()
@@ -87797,17 +88102,35 @@ export const kbCreateRecordResponse = zod
     groupId: zod
       .string()
       .nullish()
-      .describe('Current Group `\"Project\".\"id\"` when filed or scoped.'),
-    groupName: zod.string().nullish().describe('Current Group name.'),
+      .describe('Current primary Group `\"Project\".\"id\"` when filed.'),
+    groupName: zod.string().nullish().describe('Current primary Group name.'),
     id: zod.string().describe('`\"Document\".\"id\"`.'),
     inboxState: zod
       .enum(['inbox', 'filed', 'archived'])
       .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
     kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe(
+        'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+      ),
     name: zod.string().describe('Record title \/ filename.'),
     rank: zod
       .number()
       .describe('Deterministic relevance score in `0.0..=1.0`.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
     snippet: zod
       .string()
       .describe('Short preview snippet from extracted text.'),
@@ -87834,6 +88157,12 @@ export const kbCreateRecordResponse = zod
       )
       .describe('Applied tags.'),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
     uri: zod.string().describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
   })
   .describe(
@@ -87863,6 +88192,12 @@ export const kbGetRecordResponse = zod
       ])
       .describe(
         'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
       ),
     contentSha256: zod
       .string()
@@ -87895,8 +88230,8 @@ export const kbGetRecordResponse = zod
     groupId: zod
       .string()
       .nullish()
-      .describe('Group `\"Project\".\"id\"` if filed.'),
-    groupName: zod.string().nullish().describe('Group name if filed.'),
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
     id: zod.string().describe('`\"Document\".\"id\"`.'),
     inboundLinks: zod
       .array(
@@ -87928,7 +88263,17 @@ export const kbGetRecordResponse = zod
     inboxState: zod
       .enum(['inbox', 'filed', 'archived'])
       .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
     kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
     name: zod.string().describe('Title \/ filename.'),
     outboundLinks: zod
       .array(
@@ -87957,6 +88302,12 @@ export const kbGetRecordResponse = zod
           )
       )
       .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
     seeAlso: zod
       .array(
         zod
@@ -88025,6 +88376,12 @@ export const kbGetRecordResponse = zod
       )
       .describe('Applied tags.'),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
     uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
   })
   .describe(
@@ -88085,6 +88442,12 @@ export const kbUpdateRecordResponse = zod
       .describe(
         'Provenance channel through which a KB record entered the workspace.'
       ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
     contentSha256: zod
       .string()
       .nullish()
@@ -88116,8 +88479,8 @@ export const kbUpdateRecordResponse = zod
     groupId: zod
       .string()
       .nullish()
-      .describe('Group `\"Project\".\"id\"` if filed.'),
-    groupName: zod.string().nullish().describe('Group name if filed.'),
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
     id: zod.string().describe('`\"Document\".\"id\"`.'),
     inboundLinks: zod
       .array(
@@ -88149,7 +88512,17 @@ export const kbUpdateRecordResponse = zod
     inboxState: zod
       .enum(['inbox', 'filed', 'archived'])
       .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
     kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
     name: zod.string().describe('Title \/ filename.'),
     outboundLinks: zod
       .array(
@@ -88178,6 +88551,12 @@ export const kbUpdateRecordResponse = zod
           )
       )
       .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
     seeAlso: zod
       .array(
         zod
@@ -88246,6 +88625,531 @@ export const kbUpdateRecordResponse = zod
       )
       .describe('Applied tags.'),
     updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
+    uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+  })
+  .describe(
+    'Full Knowledge Base record detail returned by `GET \/kb\/v1\/records\/{id}` and `kb_get`.'
+  );
+
+/**
+ * @summary Stream or download the raw content-addressed file blob for a Knowledge Base record.
+ */
+export const kbGetRecordBlobParams = zod.object({
+  id: zod.string().describe('Document ID or canonical rox:\/\/kb\/<id> URI'),
+});
+
+export const kbGetRecordBlobQueryParams = zod.object({
+  download: zod
+    .boolean()
+    .optional()
+    .describe('Force attachment Content-Disposition when true'),
+});
+
+/**
+ * @summary Compute ranked destination Group and Tag auto-filing suggestions for a Knowledge Base record.
+ */
+export const kbClassifyRecordParams = zod.object({
+  id: zod.string().describe('Document ID or canonical rox:\/\/kb\/<id> URI'),
+});
+
+export const kbClassifyRecordResponse = zod
+  .object({
+    recordId: zod.string().describe('Classified record ID.'),
+    suggestedGroups: zod
+      .array(
+        zod
+          .object({
+            groupId: zod
+              .string()
+              .describe('Candidate Group `\"Project\".\"id\"`.'),
+            groupName: zod.string().describe('Candidate Group display name.'),
+            reasons: zod
+              .array(zod.string())
+              .describe(
+                'Signals contributing to this recommendation (`vector_similarity`, `lexical_overlap`, `tag_overlap`, `group_name_match`).'
+              ),
+            score: zod
+              .number()
+              .describe('Similarity \/ confidence score in `0.0..=1.0`.'),
+          })
+          .describe('A candidate destination Group ranked by KB Classify.')
+      )
+      .describe("Top ranked destination Groups in the record's KB database."),
+    suggestedTags: zod
+      .array(
+        zod
+          .object({
+            color: zod.string().nullish().describe('Optional hex color.'),
+            name: zod.string().describe('Tag display name.'),
+            optionId: zod
+              .uuid()
+              .nullish()
+              .describe(
+                'Existing `property_options.id`, when present in an accessible Tag Set.'
+              ),
+            score: zod
+              .number()
+              .describe('Similarity \/ confidence score in `0.0..=1.0`.'),
+          })
+          .describe('A candidate Tag ranked by KB Classify.')
+      )
+      .describe('Top ranked Tags not yet applied to the record.'),
+  })
+  .describe(
+    'Ranked auto-filing recommendations returned by `POST \/kb\/v1\/records\/{id}\/classify`.'
+  );
+
+/**
+ * @summary Replicate a Knowledge Base record into an additional Group in the same KB database.
+ */
+export const kbAddReplicantParams = zod.object({
+  id: zod.string().describe('Document ID'),
+});
+
+export const kbAddReplicantBody = zod
+  .object({
+    groupId: zod
+      .string()
+      .describe(
+        'Target Group `\"Project\".\"id\"` within the record\'s KB database.'
+      ),
+  })
+  .describe(
+    'Command to replicate a KB record into another Group inside the same KB database.'
+  );
+
+export const kbAddReplicantResponse = zod
+  .object({
+    byteSize: zod.number().describe('Payload size in bytes.'),
+    captureSource: zod
+      .enum([
+        'upload',
+        'drag_drop',
+        'quick_capture',
+        'web_clipper',
+        'mail_forward',
+        'share',
+        'mcp',
+        'seed',
+      ])
+      .describe(
+        'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
+    contentSha256: zod
+      .string()
+      .nullish()
+      .describe('SHA-256 hex digest of captured bytes\/text.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    emlHeaders: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            bodyHtml: zod
+              .string()
+              .nullish()
+              .describe('Optional raw HTML part when present.'),
+            bodyText: zod.string().describe('Extracted plain-text body.'),
+            date: zod.string().nullish().describe('`Date` header.'),
+            from: zod.string().nullish().describe('`From` header.'),
+            messageId: zod.string().nullish().describe('`Message-ID` header.'),
+            subject: zod.string().nullish().describe('`Subject` header.'),
+            to: zod.string().nullish().describe('`To` header.'),
+          })
+          .describe(
+            'Parsed RFC 5322 email headers and body for `.eml` previews.'
+          ),
+      ])
+      .optional(),
+    extractedText: zod.string().describe('Synchronously extracted plain text.'),
+    fileType: zod.string().describe('Normalized file type.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
+    id: zod.string().describe('`\"Document\".\"id\"`.'),
+    inboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referencing this record (`Backlinks`).'),
+    inboxState: zod
+      .enum(['inbox', 'filed', 'archived'])
+      .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
+    kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
+    name: zod.string().describe('Title \/ filename.'),
+    outboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
+    seeAlso: zod
+      .array(
+        zod
+          .object({
+            fileType: zod.string().describe('Document file type.'),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Group `\"Project\".\"id\"` if filed.'),
+            groupName: zod.string().nullish().describe('Group name if filed.'),
+            id: zod.string().describe('Related `\"Document\".\"id\"`.'),
+            name: zod.string().describe('Document title.'),
+            rank: zod.number().describe('Similarity rank in `0.0..=1.0`.'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Shared\/record tags.'),
+            uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+          })
+          .describe(
+            'Ranked related record surfaced in the `See Also` inspector tab.'
+          )
+      )
+      .describe('Top 10 ranked related KB records.'),
+    sourceMeta: zod
+      .unknown()
+      .describe(
+        'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Origin URL when captured from the web.'),
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Applied tags.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
+    uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+  })
+  .describe(
+    'Full Knowledge Base record detail returned by `GET \/kb\/v1\/records\/{id}` and `kb_get`.'
+  );
+
+/**
+ * @summary Remove a secondary Replicant Group membership from a Knowledge Base record.
+ */
+export const kbRemoveReplicantParams = zod.object({
+  id: zod.string().describe('Document ID'),
+  group_id: zod.string().describe('Replicant Group Project ID'),
+});
+
+export const kbRemoveReplicantResponse = zod
+  .object({
+    byteSize: zod.number().describe('Payload size in bytes.'),
+    captureSource: zod
+      .enum([
+        'upload',
+        'drag_drop',
+        'quick_capture',
+        'web_clipper',
+        'mail_forward',
+        'share',
+        'mcp',
+        'seed',
+      ])
+      .describe(
+        'Provenance channel through which a KB record entered the workspace.'
+      ),
+    contentLocation: zod
+      .string()
+      .nullish()
+      .describe(
+        'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+      ),
+    contentSha256: zod
+      .string()
+      .nullish()
+      .describe('SHA-256 hex digest of captured bytes\/text.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    emlHeaders: zod
+      .union([
+        zod.null(),
+        zod
+          .object({
+            bodyHtml: zod
+              .string()
+              .nullish()
+              .describe('Optional raw HTML part when present.'),
+            bodyText: zod.string().describe('Extracted plain-text body.'),
+            date: zod.string().nullish().describe('`Date` header.'),
+            from: zod.string().nullish().describe('`From` header.'),
+            messageId: zod.string().nullish().describe('`Message-ID` header.'),
+            subject: zod.string().nullish().describe('`Subject` header.'),
+            to: zod.string().nullish().describe('`To` header.'),
+          })
+          .describe(
+            'Parsed RFC 5322 email headers and body for `.eml` previews.'
+          ),
+      ])
+      .optional(),
+    extractedText: zod.string().describe('Synchronously extracted plain text.'),
+    fileType: zod.string().describe('Normalized file type.'),
+    groupId: zod
+      .string()
+      .nullish()
+      .describe('Primary Group `\"Project\".\"id\"` if filed.'),
+    groupName: zod.string().nullish().describe('Primary Group name if filed.'),
+    id: zod.string().describe('`\"Document\".\"id\"`.'),
+    inboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referencing this record (`Backlinks`).'),
+    inboxState: zod
+      .enum(['inbox', 'filed', 'archived'])
+      .describe('Inbox triage lifecycle state for a KB record.'),
+    isReplicant: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when this record has one or more Replicant group memberships.'
+      ),
+    kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+    mimeType: zod
+      .string()
+      .nullish()
+      .describe('Detected or supplied MIME type.'),
+    name: zod.string().describe('Title \/ filename.'),
+    outboundLinks: zod
+      .array(
+        zod
+          .object({
+            entityId: zod.string().describe('Referenced entity ID.'),
+            entityType: zod
+              .string()
+              .describe('Entity type (`document`, `channel`, `task`, etc.).'),
+            fileType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Optional file type if the linked entity is a document.'
+              ),
+            name: zod.string().describe('Display title of the linked entity.'),
+            uri: zod
+              .string()
+              .nullish()
+              .describe(
+                'Canonical `rox:\/\/kb\/<id>` URI when the target is a document.'
+              ),
+          })
+          .describe(
+            'Bidirectional `@link` neighbor from `comms_entity_mentions`.'
+          )
+      )
+      .describe('Accessible entities referenced by this record.'),
+    replicantGroupIds: zod
+      .array(zod.string())
+      .optional()
+      .describe(
+        'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+      ),
+    seeAlso: zod
+      .array(
+        zod
+          .object({
+            fileType: zod.string().describe('Document file type.'),
+            groupId: zod
+              .string()
+              .nullish()
+              .describe('Group `\"Project\".\"id\"` if filed.'),
+            groupName: zod.string().nullish().describe('Group name if filed.'),
+            id: zod.string().describe('Related `\"Document\".\"id\"`.'),
+            name: zod.string().describe('Document title.'),
+            rank: zod.number().describe('Similarity rank in `0.0..=1.0`.'),
+            tags: zod
+              .array(
+                zod
+                  .object({
+                    color: zod
+                      .string()
+                      .nullish()
+                      .describe('Optional hex color (`#RRGGBB`).'),
+                    name: zod
+                      .string()
+                      .describe(
+                        'Human-readable tag name (`property_options.string_value`).'
+                      ),
+                    optionId: zod.uuid().describe('`property_options.id`.'),
+                  })
+                  .describe(
+                    'A tag applied to a KB record via `properties` Tag Sets.'
+                  )
+              )
+              .describe('Shared\/record tags.'),
+            uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
+          })
+          .describe(
+            'Ranked related record surfaced in the `See Also` inspector tab.'
+          )
+      )
+      .describe('Top 10 ranked related KB records.'),
+    sourceMeta: zod
+      .unknown()
+      .describe(
+        'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceUrl: zod
+      .string()
+      .nullish()
+      .describe('Origin URL when captured from the web.'),
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod
+              .string()
+              .describe(
+                'Human-readable tag name (`property_options.string_value`).'
+              ),
+            optionId: zod.uuid().describe('`property_options.id`.'),
+          })
+          .describe('A tag applied to a KB record via `properties` Tag Sets.')
+      )
+      .describe('Applied tags.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+    uploaded: zod
+      .boolean()
+      .optional()
+      .describe(
+        'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+      ),
     uri: zod.string().describe('Canonical `rox:\/\/kb\/<id>` URI.'),
   })
   .describe(
@@ -88391,6 +89295,12 @@ export const kbSearchResponse = zod
               .describe(
                 'Provenance channel through which a KB record entered the workspace.'
               ),
+            contentLocation: zod
+              .string()
+              .nullish()
+              .describe(
+                'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+              ),
             createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
             fileType: zod
               .string()
@@ -88401,18 +89311,39 @@ export const kbSearchResponse = zod
               .string()
               .nullish()
               .describe(
-                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+                'Current primary Group `\"Project\".\"id\"` when filed.'
               ),
-            groupName: zod.string().nullish().describe('Current Group name.'),
+            groupName: zod
+              .string()
+              .nullish()
+              .describe('Current primary Group name.'),
             id: zod.string().describe('`\"Document\".\"id\"`.'),
             inboxState: zod
               .enum(['inbox', 'filed', 'archived'])
               .describe('Inbox triage lifecycle state for a KB record.'),
+            isReplicant: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when this record has one or more Replicant group memberships.'
+              ),
             kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            mimeType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+              ),
             name: zod.string().describe('Record title \/ filename.'),
             rank: zod
               .number()
               .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            replicantGroupIds: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+              ),
             snippet: zod
               .string()
               .describe('Short preview snippet from extracted text.'),
@@ -88441,6 +89372,12 @@ export const kbSearchResponse = zod
               )
               .describe('Applied tags.'),
             updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uploaded: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+              ),
             uri: zod
               .string()
               .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
@@ -88820,6 +89757,12 @@ export const kbRunSmartGroupResponse = zod
               .describe(
                 'Provenance channel through which a KB record entered the workspace.'
               ),
+            contentLocation: zod
+              .string()
+              .nullish()
+              .describe(
+                'Content-addressed blob location (`kb\/blobs\/<sha256>`) when `uploaded` is true.'
+              ),
             createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
             fileType: zod
               .string()
@@ -88830,18 +89773,39 @@ export const kbRunSmartGroupResponse = zod
               .string()
               .nullish()
               .describe(
-                'Current Group `\"Project\".\"id\"` when filed or scoped.'
+                'Current primary Group `\"Project\".\"id\"` when filed.'
               ),
-            groupName: zod.string().nullish().describe('Current Group name.'),
+            groupName: zod
+              .string()
+              .nullish()
+              .describe('Current primary Group name.'),
             id: zod.string().describe('`\"Document\".\"id\"`.'),
             inboxState: zod
               .enum(['inbox', 'filed', 'archived'])
               .describe('Inbox triage lifecycle state for a KB record.'),
+            isReplicant: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when this record has one or more Replicant group memberships.'
+              ),
             kbDatabaseId: zod.uuid().describe('Owning KB database ID.'),
+            mimeType: zod
+              .string()
+              .nullish()
+              .describe(
+                'Detected or supplied MIME type (`application\/pdf`, `image\/png`, `text\/markdown`, etc.).'
+              ),
             name: zod.string().describe('Record title \/ filename.'),
             rank: zod
               .number()
               .describe('Deterministic relevance score in `0.0..=1.0`.'),
+            replicantGroupIds: zod
+              .array(zod.string())
+              .optional()
+              .describe(
+                'Secondary Group `\"Project\".\"id\"`s where this record is replicated.'
+              ),
             snippet: zod
               .string()
               .describe('Short preview snippet from extracted text.'),
@@ -88870,6 +89834,12 @@ export const kbRunSmartGroupResponse = zod
               )
               .describe('Applied tags.'),
             updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+            uploaded: zod
+              .boolean()
+              .optional()
+              .describe(
+                'True when the raw file blob is stored in object storage and retrievable via `\/blob`.'
+              ),
             uri: zod
               .string()
               .describe('Canonical item link (`rox:\/\/kb\/<id>`).'),
@@ -88971,6 +89941,506 @@ export const kbRunSmartGroupResponse = zod
     totalCount: zod.number().describe('Total accessible matching count.'),
   })
   .describe('Paginated Smart Group execution result.');
+
+/**
+ * @summary Create an automated Smart Rule on a Knowledge Base database.
+ */
+export const kbCreateSmartRuleBody = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .describe('Actions executed on matching records.'),
+    databaseId: zod.uuid().describe('Target KB database UUID.'),
+    enabled: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Whether the rule is active for automatic triggers (`true` by default).'
+      ),
+    filterQuery: zod
+      .string()
+      .optional()
+      .describe('Filter query expression matching records in `database_id`.'),
+    name: zod.string().describe('Display name for the Smart Rule.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe(
+        'Minutes between runs; required for `scheduled` and rejected otherwise.'
+      ),
+    triggerKind: zod
+      .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+      .describe('Trigger lifecycle event for a KB Smart Rule.'),
+  })
+  .describe(
+    'Command to create an automated KB Smart Rule inside a KB database.'
+  );
+
+export const kbCreateSmartRuleResponse = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .describe(
+        'Ordered actions executed when a record matches `filter_query`.'
+      ),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    createdBy: zod.string().describe('Creator user ID.'),
+    databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+    enabled: zod
+      .boolean()
+      .describe(
+        'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+      ),
+    filterQuery: zod
+      .string()
+      .describe(
+        'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+      ),
+    id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+    lastRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When a `scheduled` rule last ran.'),
+    name: zod.string().describe('Rule display name.'),
+    nextRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When an enabled `scheduled` rule runs next.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe(
+        'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+      ),
+    triggerKind: zod
+      .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+      .describe('Trigger lifecycle event for a KB Smart Rule.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+  })
+  .describe(
+    'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+  );
+
+/**
+ * @summary Delete a Knowledge Base Smart Rule.
+ */
+export const kbDeleteSmartRuleParams = zod.object({
+  id: zod.uuid().describe('Smart Rule ID'),
+});
+
+export const kbDeleteSmartRuleResponseDefault = null;
+
+export const kbDeleteSmartRuleResponse = zod.unknown();
+
+/**
+ * @summary Update an existing Knowledge Base Smart Rule.
+ */
+export const kbUpdateSmartRuleParams = zod.object({
+  id: zod.uuid().describe('Smart Rule ID'),
+});
+
+export const kbUpdateSmartRuleBody = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .nullish()
+      .describe('Optional replacement action list.'),
+    enabled: zod.boolean().nullish().describe('Optional enabled toggle.'),
+    filterQuery: zod
+      .string()
+      .nullish()
+      .describe('Optional replacement filter query.'),
+    name: zod.string().nullish().describe('Optional replacement display name.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe('Optional replacement run interval for a `scheduled` rule.'),
+    triggerKind: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+          .describe('Trigger lifecycle event for a KB Smart Rule.'),
+      ])
+      .optional(),
+  })
+  .describe('Command to update an existing KB Smart Rule.');
+
+export const kbUpdateSmartRuleResponse = zod
+  .object({
+    actions: zod
+      .array(
+        zod
+          .union([
+            zod
+              .object({
+                kind: zod.enum(['add_tags']),
+                tags: zod.array(zod.string()).describe('Tag names to add.'),
+              })
+              .describe('Apply one or more tags to the matching record.'),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['replicate_to_group']),
+              })
+              .describe(
+                'Replicate the matching record into an additional Group in the same database.'
+              ),
+            zod
+              .object({
+                groupId: zod
+                  .string()
+                  .describe('Target Group `\"Project\".\"id\"`.'),
+                kind: zod.enum(['move_to_group']),
+              })
+              .describe(
+                'Move the matching record into a primary Group in the database (`filed`).'
+              ),
+            zod
+              .object({
+                kind: zod.enum(['run_routine']),
+                routineId: zod
+                  .uuid()
+                  .describe('Routine (scheduled action) ID.'),
+              })
+              .describe(
+                "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+              ),
+          ])
+          .describe(
+            'An automated action executed by a KB Smart Rule on matching records.'
+          )
+      )
+      .describe(
+        'Ordered actions executed when a record matches `filter_query`.'
+      ),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+    createdBy: zod.string().describe('Creator user ID.'),
+    databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+    enabled: zod
+      .boolean()
+      .describe(
+        'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+      ),
+    filterQuery: zod
+      .string()
+      .describe(
+        'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+      ),
+    id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+    lastRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When a `scheduled` rule last ran.'),
+    name: zod.string().describe('Rule display name.'),
+    nextRunAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('When an enabled `scheduled` rule runs next.'),
+    scheduleIntervalMinutes: zod
+      .number()
+      .nullish()
+      .describe(
+        'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+      ),
+    triggerKind: zod
+      .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+      .describe('Trigger lifecycle event for a KB Smart Rule.'),
+    updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+  })
+  .describe(
+    'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+  );
+
+/**
+ * @summary Manually execute a Knowledge Base Smart Rule across all matching records in its database.
+ */
+export const kbRunSmartRuleParams = zod.object({
+  id: zod.uuid().describe('Smart Rule ID'),
+});
+
+export const kbRunSmartRuleResponse = zod
+  .object({
+    failedRoutineIds: zod
+      .array(zod.uuid())
+      .optional()
+      .describe(
+        'Routines this run could not start; the record actions still applied.'
+      ),
+    matchedCount: zod
+      .number()
+      .describe(
+        'Count of accessible records in the database that matched `filter_query`.'
+      ),
+    modifiedRecordIds: zod
+      .array(zod.string())
+      .describe('IDs of records on which rule actions were applied.'),
+    rule: zod
+      .object({
+        actions: zod
+          .array(
+            zod
+              .union([
+                zod
+                  .object({
+                    kind: zod.enum(['add_tags']),
+                    tags: zod.array(zod.string()).describe('Tag names to add.'),
+                  })
+                  .describe('Apply one or more tags to the matching record.'),
+                zod
+                  .object({
+                    groupId: zod
+                      .string()
+                      .describe('Target Group `\"Project\".\"id\"`.'),
+                    kind: zod.enum(['replicate_to_group']),
+                  })
+                  .describe(
+                    'Replicate the matching record into an additional Group in the same database.'
+                  ),
+                zod
+                  .object({
+                    groupId: zod
+                      .string()
+                      .describe('Target Group `\"Project\".\"id\"`.'),
+                    kind: zod.enum(['move_to_group']),
+                  })
+                  .describe(
+                    'Move the matching record into a primary Group in the database (`filed`).'
+                  ),
+                zod
+                  .object({
+                    kind: zod.enum(['run_routine']),
+                    routineId: zod
+                      .uuid()
+                      .describe('Routine (scheduled action) ID.'),
+                  })
+                  .describe(
+                    "Start a routine once per rule run that matched one or more records. The\nroutine runs as the rule's creator, who must own it."
+                  ),
+              ])
+              .describe(
+                'An automated action executed by a KB Smart Rule on matching records.'
+              )
+          )
+          .describe(
+            'Ordered actions executed when a record matches `filter_query`.'
+          ),
+        createdAt: zod.iso.datetime({}).describe('Creation timestamp.'),
+        createdBy: zod.string().describe('Creator user ID.'),
+        databaseId: zod.uuid().describe('Owning `kb_databases.id`.'),
+        enabled: zod
+          .boolean()
+          .describe(
+            'Whether automatic triggers (`on_import`, `on_tag`, `scheduled`) evaluate this rule.'
+          ),
+        filterQuery: zod
+          .string()
+          .describe(
+            'Filter query (`tag:...`, `type:...`, `state:...`, and keyword terms).'
+          ),
+        id: zod.uuid().describe('`kb_smart_rules.id` (UUIDv7).'),
+        lastRunAt: zod.iso
+          .datetime({})
+          .nullish()
+          .describe('When a `scheduled` rule last ran.'),
+        name: zod.string().describe('Rule display name.'),
+        nextRunAt: zod.iso
+          .datetime({})
+          .nullish()
+          .describe('When an enabled `scheduled` rule runs next.'),
+        scheduleIntervalMinutes: zod
+          .number()
+          .nullish()
+          .describe(
+            'Minutes between runs of a `scheduled` rule; `None` for every other trigger.'
+          ),
+        triggerKind: zod
+          .enum(['on_import', 'on_tag', 'scheduled', 'manual'])
+          .describe('Trigger lifecycle event for a KB Smart Rule.'),
+        updatedAt: zod.iso.datetime({}).describe('Last update timestamp.'),
+      })
+      .describe(
+        'A persisted Smart Rule automating tagging, replication, and filing inside a KB database.'
+      ),
+    startedRoutineIds: zod
+      .array(zod.uuid())
+      .optional()
+      .describe('Routines this run started through `run_routine` actions.'),
+  })
+  .describe(
+    'Execution summary returned after manually running a KB Smart Rule.'
+  );
+
+/**
+ * @summary List all tags applied across accessible Knowledge Base records (optionally scoped to a database) with counts.
+ */
+export const kbListTagsQueryParams = zod.object({
+  databaseId: zod
+    .uuid()
+    .optional()
+    .describe('Optional KB database UUID filter'),
+});
+
+export const kbListTagsResponse = zod
+  .object({
+    tags: zod
+      .array(
+        zod
+          .object({
+            color: zod
+              .string()
+              .nullish()
+              .describe('Optional hex color (`#RRGGBB`).'),
+            name: zod.string().describe('Human-readable tag name.'),
+            optionId: zod
+              .uuid()
+              .describe('Representative `property_options.id`.'),
+            recordCount: zod
+              .number()
+              .describe(
+                'Number of accessible non-deleted KB records carrying this tag in scope.'
+              ),
+          })
+          .describe(
+            'Database-wide tag entry with live record count for sidebar navigation.'
+          )
+      )
+      .describe('Tags applied across accessible KB records with live counts.'),
+  })
+  .describe(
+    'Response wrapper for database-wide tag listing (`GET \/kb\/v1\/tags`).'
+  );
 
 /**
  * @summary Read a bounded timeline with lazy thread previews.
@@ -104473,6 +105943,1269 @@ export const patchViewHandlerBody = zod.object({
   config: zod.unknown().optional(),
   name: zod.string().nullish(),
 });
+
+/**
+ * @summary List versioned skill bindings filtered by target kind, target ID, or skill ID.
+ */
+export const skillsV1ListBindingsQueryParams = zod.object({
+  targetKind: zod
+    .union([
+      zod.null(),
+      zod
+        .enum(['agent', 'routine', 'teammate'])
+        .describe(
+          'Entity target kind that a versioned skill revision can be bound to.'
+        ),
+    ])
+    .optional()
+    .describe('Optional target entity kind filter.'),
+  targetId: zod
+    .string()
+    .nullish()
+    .describe('Optional target entity ID filter.'),
+  skillId: zod.uuid().nullish().describe('Optional skill UUID filter.'),
+});
+
+export const skillsV1ListBindingsResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Matching version-pinned bindings visible to the caller.'),
+  })
+  .describe('Response from `GET \/skills\/v1\/bindings`.');
+
+/**
+ * @summary Bind a versioned skill revision with verified SHA-256 digest to a Custom Agent, Routine, Teammate, or Project.
+ */
+export const skillsV1CreateBindingBody = zod
+  .object({
+    expectedSha256: zod
+      .string()
+      .nullish()
+      .describe(
+        'Optional expected 64-character hex SHA-256 digest verified before persisting the binding.'
+      ),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional specific revision UUID to pin (defaults to the skill's latest revision)."
+      ),
+    skillId: zod.uuid().describe('Skill UUID to bind.'),
+    targetId: zod.string().describe('Target entity identifier.'),
+    targetKind: zod
+      .enum(['agent', 'routine', 'teammate'])
+      .describe(
+        'Entity target kind that a versioned skill revision can be bound to.'
+      ),
+  })
+  .describe('Request payload for `POST \/skills\/v1\/bindings`.');
+
+export const skillsV1CreateBindingResponse = zod
+  .object({
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    createdBy: zod.string().describe('User ID that created the binding.'),
+    id: zod.uuid().describe('Binding UUID.'),
+    pinnedRevisionId: zod.uuid().describe('Pinned immutable revision UUID.'),
+    pinnedRevisionNumber: zod
+      .number()
+      .describe('Pinned 1-based revision number.'),
+    pinnedSha256: zod
+      .string()
+      .describe(
+        'Verified 64-character hex SHA-256 digest of the pinned revision.'
+      ),
+    skillId: zod.uuid().describe('Bound skill UUID.'),
+    skillSlug: zod
+      .string()
+      .describe('Bound skill slug for display and routing.'),
+    skillTitle: zod.string().describe('Bound skill title.'),
+    targetId: zod.string().describe('Bound target entity identifier.'),
+    targetKind: zod
+      .enum(['agent', 'routine', 'teammate'])
+      .describe(
+        'Entity target kind that a versioned skill revision can be bound to.'
+      ),
+  })
+  .describe(
+    'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+  );
+
+/**
+ * @summary Unbind a versioned skill binding by binding UUID.
+ */
+export const skillsV1DeleteBindingParams = zod.object({
+  binding_id: zod.uuid().describe('Skill binding UUID'),
+});
+
+export const skillsV1DeleteBindingResponse = zod
+  .object({
+    bindingId: zod.uuid().describe('Deleted binding UUID.'),
+    deleted: zod.boolean().describe('Always `true` once removed.'),
+  })
+  .describe('Response from `DELETE \/skills\/v1\/bindings\/{binding_id}`.');
+
+/**
+ * @summary Resolve durable loaded and effective active skills for a runtime session.
+ */
+export const skillsV1GetSessionParams = zod.object({
+  session_id: zod.string().describe('Runtime session identifier'),
+});
+
+export const skillsV1GetSessionResponse = zod
+  .object({
+    effectiveSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.'
+      ),
+    journal: zod
+      .array(
+        zod
+          .object({
+            action: zod
+              .enum(['loaded', 'unloaded'])
+              .describe(
+                'Durable journal action recorded when a session loads or unloads a skill.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Event timestamp (UTC).'),
+            id: zod.uuid().describe('Journal entry UUID.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) a routed load rode with; absent for explicit loads.'
+              ),
+            revisionId: zod
+              .uuid()
+              .describe('Skill revision UUID associated with the event.'),
+            sessionId: zod.string().describe('Runtime session identifier.'),
+            skillId: zod.uuid().describe('Skill UUID loaded or unloaded.'),
+          })
+          .describe('Single durable event row in `skill_session_journal`.')
+      )
+      .describe('Chronological durable load\/unload journal for this session.'),
+    loadedSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Skills currently in `loaded` state after folding the durable journal.'
+      ),
+    sessionId: zod.string().describe('Runtime session identifier.'),
+  })
+  .describe('Resolved durable skill state for a runtime session.');
+
+/**
+ * @summary Durably load a skill revision into a runtime session and return updated effective session state.
+ */
+export const skillsV1LoadSessionSkillParams = zod.object({
+  session_id: zod.string().describe('Runtime session identifier'),
+});
+
+export const skillsV1LoadSessionSkillBody = zod
+  .object({
+    revisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Optional explicit revision UUID to load (defaults to pinned installation revision or latest).'
+      ),
+    skillId: zod
+      .uuid()
+      .nullish()
+      .describe('Skill UUID to load (provide `skill_id` or `slug`).'),
+    slug: zod
+      .string()
+      .nullish()
+      .describe('Skill slug to load when `skill_id` is omitted.'),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/sessions\/{session_id}\/load`.'
+  );
+
+export const skillsV1LoadSessionSkillResponse = zod
+  .object({
+    effectiveSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.'
+      ),
+    journal: zod
+      .array(
+        zod
+          .object({
+            action: zod
+              .enum(['loaded', 'unloaded'])
+              .describe(
+                'Durable journal action recorded when a session loads or unloads a skill.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Event timestamp (UTC).'),
+            id: zod.uuid().describe('Journal entry UUID.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) a routed load rode with; absent for explicit loads.'
+              ),
+            revisionId: zod
+              .uuid()
+              .describe('Skill revision UUID associated with the event.'),
+            sessionId: zod.string().describe('Runtime session identifier.'),
+            skillId: zod.uuid().describe('Skill UUID loaded or unloaded.'),
+          })
+          .describe('Single durable event row in `skill_session_journal`.')
+      )
+      .describe('Chronological durable load\/unload journal for this session.'),
+    loadedSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Skills currently in `loaded` state after folding the durable journal.'
+      ),
+    sessionId: zod.string().describe('Runtime session identifier.'),
+  })
+  .describe('Resolved durable skill state for a runtime session.');
+
+/**
+ * @summary Durably unload a skill from a runtime session and return updated effective session state.
+ */
+export const skillsV1UnloadSessionSkillParams = zod.object({
+  session_id: zod.string().describe('Runtime session identifier'),
+});
+
+export const skillsV1UnloadSessionSkillBody = zod
+  .object({
+    skillId: zod
+      .uuid()
+      .nullish()
+      .describe('Skill UUID to unload (provide `skill_id` or `slug`).'),
+    slug: zod
+      .string()
+      .nullish()
+      .describe('Skill slug to unload when `skill_id` is omitted.'),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/sessions\/{session_id}\/unload`.'
+  );
+
+export const skillsV1UnloadSessionSkillResponse = zod
+  .object({
+    effectiveSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Subset of `loaded_skills` whose live runtime toggle is currently enabled and SHA-256 verified.'
+      ),
+    journal: zod
+      .array(
+        zod
+          .object({
+            action: zod
+              .enum(['loaded', 'unloaded'])
+              .describe(
+                'Durable journal action recorded when a session loads or unloads a skill.'
+              ),
+            createdAt: zod.iso.datetime({}).describe('Event timestamp (UTC).'),
+            id: zod.uuid().describe('Journal entry UUID.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) a routed load rode with; absent for explicit loads.'
+              ),
+            revisionId: zod
+              .uuid()
+              .describe('Skill revision UUID associated with the event.'),
+            sessionId: zod.string().describe('Runtime session identifier.'),
+            skillId: zod.uuid().describe('Skill UUID loaded or unloaded.'),
+          })
+          .describe('Single durable event row in `skill_session_journal`.')
+      )
+      .describe('Chronological durable load\/unload journal for this session.'),
+    loadedSkills: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Verified SHA-256 digest of `markdown_body`.'),
+            description: zod.string().describe('Skill short description.'),
+            loadedAt: zod.iso
+              .datetime({})
+              .describe(
+                'Timestamp of the most recent `loaded` journal entry for this skill.'
+              ),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown instructions for the loaded revision.'),
+            requestIndex: zod
+              .number()
+              .nullish()
+              .describe(
+                'The user message (counted from 0) the skill rides with; absent when loaded explicitly.'
+              ),
+            revisionId: zod.uuid().describe('Loaded immutable revision UUID.'),
+            revisionNumber: zod
+              .number()
+              .describe('Loaded 1-based revision number.'),
+            runtimeEnabled: zod
+              .boolean()
+              .describe(
+                'Live runtime toggle state (`false` removes the skill from `effective_skills` immediately).'
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            skillId: zod.uuid().describe('Skill UUID.'),
+            slug: zod.string().describe('Skill slug.'),
+            title: zod.string().describe('Skill title.'),
+          })
+          .describe('Folded skill entry currently loaded in a session.')
+      )
+      .describe(
+        'Skills currently in `loaded` state after folding the durable journal.'
+      ),
+    sessionId: zod.string().describe('Runtime session identifier.'),
+  })
+  .describe('Resolved durable skill state for a runtime session.');
+
+/**
+ * @summary List merged starter, personal, team, and extension skills with effective `enabled` state and active bindings count.
+ */
+export const skillsV1ListQueryParams = zod.object({
+  scopeKind: zod
+    .union([
+      zod.null(),
+      zod
+        .enum(['system', 'personal', 'team', 'extension'])
+        .describe('Ownership and visibility scope for a registered skill.'),
+    ])
+    .optional()
+    .describe(
+      'Optional scope filter (`system`, `personal`, `team`, or `extension`).'
+    ),
+  enabledOnly: zod
+    .boolean()
+    .nullish()
+    .describe(
+      'When `true`, return only skills whose effective runtime `enabled` flag is `true`.'
+    ),
+  query: zod
+    .string()
+    .nullish()
+    .describe(
+      'Case-insensitive substring filter over title, slug, description, and tags.'
+    ),
+  tag: zod.string().nullish().describe('Optional exact lowercase tag filter.'),
+  teamId: zod.uuid().nullish().describe('Optional team UUID filter.'),
+  includeArchived: zod
+    .boolean()
+    .nullish()
+    .describe('Include archived personal\/team skills when `true`.'),
+});
+
+export const skillsV1ListResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            activeBindingsCount: zod
+              .number()
+              .describe(
+                'Count of active target bindings referencing this skill.'
+              ),
+            archivedAt: zod.iso
+              .datetime({})
+              .nullish()
+              .describe('Archive timestamp when soft-deleted.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            description: zod
+              .string()
+              .describe(
+                'Short summary description used in catalog cards and routing.'
+              ),
+            enabled: zod
+              .boolean()
+              .describe('Effective runtime enabled state for the caller.'),
+            extensionPackageId: zod
+              .string()
+              .nullish()
+              .describe('Extension package ID for `extension` skills.'),
+            forkedFromSkillId: zod
+              .uuid()
+              .nullish()
+              .describe(
+                'Source skill UUID when forked from a starter or shared skill.'
+              ),
+            id: zod.uuid().describe('Skill UUID.'),
+            latestContentSha256: zod
+              .string()
+              .describe(
+                "SHA-256 digest of the latest revision's markdown body."
+              ),
+            latestRevisionId: zod
+              .uuid()
+              .describe('Latest immutable revision UUID.'),
+            latestRevisionNumber: zod
+              .number()
+              .describe('Latest 1-based revision number.'),
+            ownerTeamId: zod
+              .uuid()
+              .nullish()
+              .describe('Owner team UUID for `team` skills.'),
+            ownerUserId: zod
+              .string()
+              .nullish()
+              .describe('Owner user ID for `personal` skills.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .nullish()
+              .describe(
+                "Optional revision UUID pinned by the caller's installation preference."
+              ),
+            scopeKind: zod
+              .enum(['system', 'personal', 'team', 'extension'])
+              .describe(
+                'Ownership and visibility scope for a registered skill.'
+              ),
+            slug: zod
+              .string()
+              .describe('URL-safe slug unique within its active scope.'),
+            tags: zod
+              .array(zod.string())
+              .describe('Normalized lowercase tags.'),
+            title: zod.string().describe('Human-readable title.'),
+            updatedAt: zod.iso
+              .datetime({})
+              .describe('Last metadata or revision update timestamp (UTC).'),
+          })
+          .describe(
+            'Summary card row for a registered skill in `\/skills\/v1\/skills`.'
+          )
+      )
+      .describe(
+        'Merged starter, personal, team, and extension skills visible to the caller.'
+      ),
+  })
+  .describe('Catalog response from `GET \/skills\/v1\/skills`.');
+
+/**
+ * @summary Create a personal or team skill, or fork a starter/shared skill, persisting revision 1 with verified SHA-256 digest.
+ */
+export const skillsV1CreateBody = zod
+  .object({
+    description: zod
+      .string()
+      .nullish()
+      .describe(
+        'Short description (inherits source description when forking if omitted).'
+      ),
+    forkFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Optional source skill UUID to fork from (starter, personal, team, or extension).'
+      ),
+    frontmatterJson: zod
+      .unknown()
+      .optional()
+      .describe('Optional structured frontmatter JSON object.'),
+    markdownBody: zod
+      .string()
+      .nullish()
+      .describe(
+        'Initial revision 1 markdown instructions (inherits source markdown when forking if omitted).'
+      ),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owning team UUID when creating or forking a `team` skill.'),
+    scopeKind: zod
+      .union([
+        zod.null(),
+        zod
+          .enum(['system', 'personal', 'team', 'extension'])
+          .describe('Ownership and visibility scope for a registered skill.'),
+      ])
+      .optional(),
+    slug: zod
+      .string()
+      .nullish()
+      .describe('Optional explicit slug; derived from `title` when omitted.'),
+    tags: zod
+      .array(zod.string())
+      .nullish()
+      .describe(
+        'Tags applied to the skill (inherits source tags when forking if omitted).'
+      ),
+    title: zod
+      .string()
+      .nullish()
+      .describe(
+        'Skill title (optional when forking; defaults to `<Source Title> (Fork)`).'
+      ),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/skills` (create from scratch or fork an existing skill).'
+  );
+
+export const skillsV1CreateResponse = zod
+  .object({
+    activeBindingsCount: zod
+      .number()
+      .describe('Count of active target bindings referencing this skill.'),
+    archivedAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('Archive timestamp when soft-deleted.'),
+    bindings: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Active bindings referencing this skill.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    description: zod.string().describe('Short summary description.'),
+    enabled: zod
+      .boolean()
+      .describe('Effective runtime enabled state for the caller.'),
+    extensionPackageId: zod
+      .string()
+      .nullish()
+      .describe('Extension package ID for `extension` skills.'),
+    forkedFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Source skill UUID when forked from a starter or shared skill.'
+      ),
+    id: zod.uuid().describe('Skill UUID.'),
+    latestContentSha256: zod
+      .string()
+      .describe("SHA-256 digest of the latest revision's markdown body."),
+    latestFrontmatterJson: zod
+      .unknown()
+      .describe("Latest revision's frontmatter JSON metadata."),
+    latestMarkdownBody: zod
+      .string()
+      .describe("Latest revision's full markdown instructions."),
+    latestRevisionId: zod.uuid().describe('Latest immutable revision UUID.'),
+    latestRevisionNumber: zod
+      .number()
+      .describe('Latest 1-based revision number.'),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owner team UUID for `team` skills.'),
+    ownerUserId: zod
+      .string()
+      .nullish()
+      .describe('Owner user ID for `personal` skills.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional revision UUID pinned by the caller's installation preference."
+      ),
+    revisions: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Lowercase hex SHA-256 digest of `markdown_body`.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe(
+                'Actor user ID or `\"system\"` that published this revision.'
+              ),
+            frontmatterJson: zod
+              .unknown()
+              .describe(
+                'Structured frontmatter metadata captured with this revision.'
+              ),
+            id: zod.uuid().describe('Revision UUID.'),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown body for this revision.'),
+            revisionNumber: zod
+              .number()
+              .describe('Monotonically increasing 1-based revision number.'),
+            skillId: zod.uuid().describe('Owning skill UUID.'),
+          })
+          .describe(
+            "Immutable append-only revision of a skill's markdown instructions."
+          )
+      )
+      .describe('Immutable revision history ordered newest first.'),
+    scopeKind: zod
+      .enum(['system', 'personal', 'team', 'extension'])
+      .describe('Ownership and visibility scope for a registered skill.'),
+    slug: zod
+      .string()
+      .describe('URL-safe slug unique within its active scope.'),
+    tags: zod.array(zod.string()).describe('Normalized lowercase tags.'),
+    title: zod.string().describe('Human-readable title.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Last metadata or revision update timestamp (UTC).'),
+  })
+  .describe(
+    'Full skill detail including latest markdown instructions, revision history, and target bindings.'
+  );
+
+/**
+ * @summary Fetch full skill detail including latest markdown instructions, immutable revision history, and target bindings.
+ */
+export const skillsV1GetParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1GetResponse = zod
+  .object({
+    activeBindingsCount: zod
+      .number()
+      .describe('Count of active target bindings referencing this skill.'),
+    archivedAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('Archive timestamp when soft-deleted.'),
+    bindings: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Active bindings referencing this skill.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    description: zod.string().describe('Short summary description.'),
+    enabled: zod
+      .boolean()
+      .describe('Effective runtime enabled state for the caller.'),
+    extensionPackageId: zod
+      .string()
+      .nullish()
+      .describe('Extension package ID for `extension` skills.'),
+    forkedFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Source skill UUID when forked from a starter or shared skill.'
+      ),
+    id: zod.uuid().describe('Skill UUID.'),
+    latestContentSha256: zod
+      .string()
+      .describe("SHA-256 digest of the latest revision's markdown body."),
+    latestFrontmatterJson: zod
+      .unknown()
+      .describe("Latest revision's frontmatter JSON metadata."),
+    latestMarkdownBody: zod
+      .string()
+      .describe("Latest revision's full markdown instructions."),
+    latestRevisionId: zod.uuid().describe('Latest immutable revision UUID.'),
+    latestRevisionNumber: zod
+      .number()
+      .describe('Latest 1-based revision number.'),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owner team UUID for `team` skills.'),
+    ownerUserId: zod
+      .string()
+      .nullish()
+      .describe('Owner user ID for `personal` skills.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional revision UUID pinned by the caller's installation preference."
+      ),
+    revisions: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Lowercase hex SHA-256 digest of `markdown_body`.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe(
+                'Actor user ID or `\"system\"` that published this revision.'
+              ),
+            frontmatterJson: zod
+              .unknown()
+              .describe(
+                'Structured frontmatter metadata captured with this revision.'
+              ),
+            id: zod.uuid().describe('Revision UUID.'),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown body for this revision.'),
+            revisionNumber: zod
+              .number()
+              .describe('Monotonically increasing 1-based revision number.'),
+            skillId: zod.uuid().describe('Owning skill UUID.'),
+          })
+          .describe(
+            "Immutable append-only revision of a skill's markdown instructions."
+          )
+      )
+      .describe('Immutable revision history ordered newest first.'),
+    scopeKind: zod
+      .enum(['system', 'personal', 'team', 'extension'])
+      .describe('Ownership and visibility scope for a registered skill.'),
+    slug: zod
+      .string()
+      .describe('URL-safe slug unique within its active scope.'),
+    tags: zod.array(zod.string()).describe('Normalized lowercase tags.'),
+    title: zod.string().describe('Human-readable title.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Last metadata or revision update timestamp (UTC).'),
+  })
+  .describe(
+    'Full skill detail including latest markdown instructions, revision history, and target bindings.'
+  );
+
+/**
+ * @summary Soft-archive a personal or team skill.
+ */
+export const skillsV1ArchiveParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1ArchiveResponse = zod
+  .object({
+    archivedAt: zod.iso.datetime({}).describe('Archive timestamp (UTC).'),
+    skillId: zod.uuid().describe('Archived skill UUID.'),
+  })
+  .describe('Response from `DELETE \/skills\/v1\/skills\/{skill_id}`.');
+
+/**
+ * @summary Update skill metadata or publish a new immutable `skill_revisions` entry with verified SHA-256 digest.
+ */
+export const skillsV1UpdateParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1UpdateBody = zod
+  .object({
+    description: zod.string().nullish().describe('Optional new description.'),
+    frontmatterJson: zod
+      .unknown()
+      .optional()
+      .describe(
+        'Optional frontmatter JSON stored with a newly published revision.'
+      ),
+    markdownBody: zod
+      .string()
+      .nullish()
+      .describe(
+        'When set, appends a new immutable `skill_revisions` entry with verified SHA-256 digest.'
+      ),
+    slug: zod.string().nullish().describe('Optional new slug.'),
+    tags: zod
+      .array(zod.string())
+      .nullish()
+      .describe('Optional replacement tag list.'),
+    title: zod.string().nullish().describe('Optional new title.'),
+  })
+  .describe('Request payload for `PATCH \/skills\/v1\/skills\/{skill_id}`.');
+
+export const skillsV1UpdateResponse = zod
+  .object({
+    activeBindingsCount: zod
+      .number()
+      .describe('Count of active target bindings referencing this skill.'),
+    archivedAt: zod.iso
+      .datetime({})
+      .nullish()
+      .describe('Archive timestamp when soft-deleted.'),
+    bindings: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe('User ID that created the binding.'),
+            id: zod.uuid().describe('Binding UUID.'),
+            pinnedRevisionId: zod
+              .uuid()
+              .describe('Pinned immutable revision UUID.'),
+            pinnedRevisionNumber: zod
+              .number()
+              .describe('Pinned 1-based revision number.'),
+            pinnedSha256: zod
+              .string()
+              .describe(
+                'Verified 64-character hex SHA-256 digest of the pinned revision.'
+              ),
+            skillId: zod.uuid().describe('Bound skill UUID.'),
+            skillSlug: zod
+              .string()
+              .describe('Bound skill slug for display and routing.'),
+            skillTitle: zod.string().describe('Bound skill title.'),
+            targetId: zod.string().describe('Bound target entity identifier.'),
+            targetKind: zod
+              .enum(['agent', 'routine', 'teammate'])
+              .describe(
+                'Entity target kind that a versioned skill revision can be bound to.'
+              ),
+          })
+          .describe(
+            'Version-pinned, SHA-256-verified binding between a skill revision and a target entity.'
+          )
+      )
+      .describe('Active bindings referencing this skill.'),
+    createdAt: zod.iso.datetime({}).describe('Creation timestamp (UTC).'),
+    description: zod.string().describe('Short summary description.'),
+    enabled: zod
+      .boolean()
+      .describe('Effective runtime enabled state for the caller.'),
+    extensionPackageId: zod
+      .string()
+      .nullish()
+      .describe('Extension package ID for `extension` skills.'),
+    forkedFromSkillId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Source skill UUID when forked from a starter or shared skill.'
+      ),
+    id: zod.uuid().describe('Skill UUID.'),
+    latestContentSha256: zod
+      .string()
+      .describe("SHA-256 digest of the latest revision's markdown body."),
+    latestFrontmatterJson: zod
+      .unknown()
+      .describe("Latest revision's frontmatter JSON metadata."),
+    latestMarkdownBody: zod
+      .string()
+      .describe("Latest revision's full markdown instructions."),
+    latestRevisionId: zod.uuid().describe('Latest immutable revision UUID.'),
+    latestRevisionNumber: zod
+      .number()
+      .describe('Latest 1-based revision number.'),
+    ownerTeamId: zod
+      .uuid()
+      .nullish()
+      .describe('Owner team UUID for `team` skills.'),
+    ownerUserId: zod
+      .string()
+      .nullish()
+      .describe('Owner user ID for `personal` skills.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        "Optional revision UUID pinned by the caller's installation preference."
+      ),
+    revisions: zod
+      .array(
+        zod
+          .object({
+            contentSha256: zod
+              .string()
+              .describe('Lowercase hex SHA-256 digest of `markdown_body`.'),
+            createdAt: zod.iso
+              .datetime({})
+              .describe('Creation timestamp (UTC).'),
+            createdBy: zod
+              .string()
+              .describe(
+                'Actor user ID or `\"system\"` that published this revision.'
+              ),
+            frontmatterJson: zod
+              .unknown()
+              .describe(
+                'Structured frontmatter metadata captured with this revision.'
+              ),
+            id: zod.uuid().describe('Revision UUID.'),
+            markdownBody: zod
+              .string()
+              .describe('Full markdown body for this revision.'),
+            revisionNumber: zod
+              .number()
+              .describe('Monotonically increasing 1-based revision number.'),
+            skillId: zod.uuid().describe('Owning skill UUID.'),
+          })
+          .describe(
+            "Immutable append-only revision of a skill's markdown instructions."
+          )
+      )
+      .describe('Immutable revision history ordered newest first.'),
+    scopeKind: zod
+      .enum(['system', 'personal', 'team', 'extension'])
+      .describe('Ownership and visibility scope for a registered skill.'),
+    slug: zod
+      .string()
+      .describe('URL-safe slug unique within its active scope.'),
+    tags: zod.array(zod.string()).describe('Normalized lowercase tags.'),
+    title: zod.string().describe('Human-readable title.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Last metadata or revision update timestamp (UTC).'),
+  })
+  .describe(
+    'Full skill detail including latest markdown instructions, revision history, and target bindings.'
+  );
+
+/**
+ * @summary Toggle runtime `enabled` state for a skill immediately without restarting active sessions.
+ */
+export const skillsV1ToggleParams = zod.object({
+  skill_id: zod.uuid().describe('Registered skill UUID'),
+});
+
+export const skillsV1ToggleBody = zod
+  .object({
+    enabled: zod
+      .boolean()
+      .describe(
+        'Desired runtime enabled state (`true` = active immediately, `false` = disabled immediately).'
+      ),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe('Optional pinned revision UUID for this installation.'),
+    teamId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Optional team UUID to toggle at team installation level instead of personal level.'
+      ),
+  })
+  .describe(
+    'Request payload for `POST \/skills\/v1\/skills\/{skill_id}\/toggle`.'
+  );
+
+export const skillsV1ToggleResponse = zod
+  .object({
+    enabled: zod
+      .boolean()
+      .describe('Effective enabled state after the toggle.'),
+    pinnedRevisionId: zod
+      .uuid()
+      .nullish()
+      .describe('Optional pinned revision UUID on the installation record.'),
+    skillId: zod.uuid().describe('Toggled skill UUID.'),
+    updatedAt: zod.iso
+      .datetime({})
+      .describe('Timestamp of the toggle mutation (UTC).'),
+  })
+  .describe('Response from `POST \/skills\/v1\/skills\/{skill_id}\/toggle`.');
 
 /**
  * @summary List this administrator's team receipts, effective server limits and source binding.

@@ -147,6 +147,7 @@ EXCLUSIONS: dict[str, str | tuple[str, ...]] = {
     "crates/databases/saved_views": "no_inbound",
     "crates/databases/system_properties": "no_inbound",
     "crates/documents/document_sync": "no_outbound",
+    "crates/documents/kb_capture": "not_hexagonal",
     "crates/documents/lexical_mention_extractor": "not_hexagonal",
     "crates/email/email_api_client": "no_inbound",
     "crates/email/email_db_client": "not_hexagonal",

@@ -11,7 +11,7 @@ use super::*;
 use crate::model::{SkillContent, SkillMatchType};
 use crate::ports::BotSkillSetService;
 use crate::service::SkillServiceImpl;
-use crate::service::test::{FakeLister, FakeReader, FakeSearcher, FakeSkillSets, skill, user};
+use crate::service::test::{FakeCatalog, FakeReader, FakeSkillSets, skill, user};
 
 /// The numbered skill a question asks about (`Skills::numbered` names them
 /// "Skill <id>").
@@ -442,12 +442,11 @@ async fn a_skill_turned_off_for_the_bot_is_not_even_asked_about() {
     let sets = FakeSkillSets::owning(&[bot_id::BotId::TEST_A]);
     sets.store(bot_id::BotId::TEST_A, Uuid::from_u128(1), false);
     let skills = SkillServiceImpl::new(
-        FakeSearcher::unused(),
-        FakeLister::returning(vec![
+        FakeCatalog::returning(vec![
             skill(1, "Skill 1", Some(100)),
             skill(2, "Skill 2", Some(50)),
         ]),
-        FakeReader::skill(),
+        FakeReader::unused(),
         sets,
     )
     .for_bot(bot_id::BotId::TEST_A);

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM email_labels WHERE id=$1 AND link_id=$2 AND type='User'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1c8b0fc33caf682a9d844554f211344a1e37a928d889f261fe4534c992f9a962"
+}

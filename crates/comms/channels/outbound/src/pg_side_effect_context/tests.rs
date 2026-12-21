@@ -128,16 +128,16 @@ async fn only_a_personal_bot_is_named_after_its_owner(pool: Pool<Postgres>) -> a
     .execute(&pool)
     .await?;
     for (bot, owner, harness) in [
-        (personal, "macro|team-owner-a@test.com", "in-memory"),
-        (in_cursor, "macro|team-owner-a@test.com", "cursor"),
-        (nameless, "macro|team-owner-b@test.com", "in-memory"),
+        (personal, "a", "in-memory"),
+        (in_cursor, "a", "cursor"),
+        (nameless, "b", "in-memory"),
     ] {
         sqlx::query!(
             "INSERT INTO bots (id, kind, name, handle, has_agent, owner_user_id)
              VALUES ($1, 'owned', 'Assistant', $2, true, $3)",
             bot,
             format!("assistant-{bot}"),
-            owner,
+            format!("macro|team-owner-{owner}@test.com"),
         )
         .execute(&pool)
         .await?;

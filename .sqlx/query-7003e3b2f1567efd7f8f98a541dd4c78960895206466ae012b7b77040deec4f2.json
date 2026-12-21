@@ -1,0 +1,113 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            SELECT\n                j.id,\n                j.session_id,\n                j.skill_id,\n                j.revision_id,\n                j.action,\n                j.request_index,\n                j.created_at,\n                s.slug,\n                s.title,\n                s.description,\n                s.scope_kind,\n                s.archived_at,\n                r.revision_number,\n                r.content_sha256,\n                r.markdown_body,\n                COALESCE(ui.enabled, ti.enabled, TRUE) AS \"runtime_enabled!\"\n            FROM skill_session_journal j\n            JOIN skills s ON s.id = j.skill_id\n            JOIN skill_revisions r ON r.id = j.revision_id\n            LEFT JOIN skill_installations ui\n                ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1\n            LEFT JOIN LATERAL (\n                SELECT si.enabled\n                FROM skill_installations si\n                WHERE si.skill_id = s.id\n                  AND si.installer_kind = 'team'\n                  AND si.team_id IN (SELECT team_id FROM caller_teams)\n                ORDER BY si.updated_at DESC\n                LIMIT 1\n            ) ti ON TRUE\n            WHERE j.session_id = $2\n              AND j.user_id = $1\n            ORDER BY j.created_at ASC, j.id ASC\n            LIMIT 2000\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "session_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "skill_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "revision_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "action",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "request_index",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "scope_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "archived_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "revision_number",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "content_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "markdown_body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "runtime_enabled!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7003e3b2f1567efd7f8f98a541dd4c78960895206466ae012b7b77040deec4f2"
+}

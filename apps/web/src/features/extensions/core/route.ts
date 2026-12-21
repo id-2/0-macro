@@ -8,6 +8,7 @@ export const EXTENSIONS_TABS = [
   'installed',
   'updates',
   'profiles',
+  'guide',
 ] as const;
 export type ExtensionsTab = (typeof EXTENSIONS_TABS)[number];
 

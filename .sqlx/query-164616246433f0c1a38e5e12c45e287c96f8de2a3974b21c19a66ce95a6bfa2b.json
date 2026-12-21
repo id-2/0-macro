@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            SELECT\n                s.id,\n                s.slug,\n                s.scope_kind,\n                s.owner_user_id,\n                s.owner_team_id,\n                s.extension_package_id,\n                s.forked_from_skill_id,\n                s.title,\n                s.description,\n                s.tags,\n                r.id AS latest_revision_id,\n                r.revision_number AS latest_revision_number,\n                r.content_sha256 AS latest_content_sha256,\n                COALESCE(ui.enabled, ti.enabled, TRUE) AS \"effective_enabled!\",\n                COALESCE(ui.pinned_revision_id, ti.pinned_revision_id) AS effective_pinned_revision_id,\n                (\n                    SELECT COUNT(*) FROM skill_bindings sb\n                    WHERE sb.skill_id = s.id AND sb.created_by = $1\n                ) AS \"active_bindings_count!\",\n                s.created_at,\n                s.updated_at,\n                s.archived_at\n            FROM skills s\n            JOIN skill_revisions r ON r.id = s.latest_revision_id\n            LEFT JOIN skill_installations ui\n                ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1\n            LEFT JOIN LATERAL (\n                SELECT si.enabled, si.pinned_revision_id\n                FROM skill_installations si\n                WHERE si.skill_id = s.id\n                  AND si.installer_kind = 'team'\n                  AND si.team_id IN (SELECT team_id FROM caller_teams)\n                ORDER BY si.updated_at DESC\n                LIMIT 1\n            ) ti ON TRUE\n            WHERE (\n                s.scope_kind IN ('system', 'extension')\n                OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)\n                OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))\n            )\n              AND ($2::boolean OR s.archived_at IS NULL)\n              AND ($3::text IS NULL OR s.scope_kind = $3)\n              AND ($4::uuid IS NULL OR s.owner_team_id = $4)\n              AND ($5::text IS NULL OR $5 = ANY(s.tags))\n              AND (\n                  $6::text IS NULL\n                  OR lower(s.title) LIKE $6\n                  OR lower(s.slug) LIKE $6\n                  OR lower(s.description) LIKE $6\n                  OR EXISTS (SELECT 1 FROM unnest(s.tags) AS t WHERE lower(t) LIKE $6)\n              )\n              AND (NOT $7::boolean OR COALESCE(ui.enabled, ti.enabled, TRUE))\n            ORDER BY\n                CASE s.scope_kind\n                    WHEN 'personal' THEN 0\n                    WHEN 'team' THEN 1\n                    WHEN 'extension' THEN 2\n                    ELSE 3\n                END ASC,\n                s.updated_at DESC,\n                s.slug ASC\n            LIMIT 500\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "scope_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "owner_user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "owner_team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "extension_package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "forked_from_skill_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "tags",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 10,
+        "name": "latest_revision_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 11,
+        "name": "latest_revision_number",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "latest_content_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "effective_enabled!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 14,
+        "name": "effective_pinned_revision_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 15,
+        "name": "active_bindings_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 18,
+        "name": "archived_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "164616246433f0c1a38e5e12c45e287c96f8de2a3974b21c19a66ce95a6bfa2b"
+}

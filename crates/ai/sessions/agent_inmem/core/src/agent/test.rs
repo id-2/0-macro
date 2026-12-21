@@ -728,6 +728,49 @@ async fn changing_reasoning_effort_applies_to_the_next_turn() {
 }
 
 #[tokio::test]
+async fn scoped_prompt_options_override_only_one_actual_engine_request() {
+    let engine = Arc::new(ScriptedEngine::new(vec![]));
+    with_agent(Arc::clone(&engine), async |connection, session| {
+        connection
+            .send_request(SetSessionConfigOptionRequest::new(
+                session.clone(),
+                REASONING_EFFORT_CONFIG_ID,
+                SessionConfigValueId::new("low"),
+            ))
+            .block_task()
+            .await
+            .unwrap();
+        let invalid = text_prompt(&session, "invalid").meta(serde_json::Map::from_iter([(
+            "roxTurnOptions".into(),
+            serde_json::json!({"reasoningEffort": "invalid"}),
+        )]));
+        assert!(connection.send_request(invalid).block_task().await.is_err());
+        let high = text_prompt(&session, "careful").meta(serde_json::Map::from_iter([(
+            "roxTurnOptions".into(),
+            serde_json::json!({"reasoningEffort": "high"}),
+        )]));
+        connection.send_request(high).block_task().await.unwrap();
+        connection
+            .send_request(text_prompt(&session, "default again"))
+            .block_task()
+            .await
+            .unwrap();
+    })
+    .await;
+
+    let requests = engine.requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        requests[0].reasoning_effort,
+        agent_loop::ReasoningEffort::High
+    );
+    assert_eq!(
+        requests[1].reasoning_effort,
+        agent_loop::ReasoningEffort::Low
+    );
+}
+
+#[tokio::test]
 async fn new_session_advertises_its_slash_commands() {
     let (notifications, _config_options, ()) = with_agent(
         Arc::new(ScriptedEngine::new(vec![])),

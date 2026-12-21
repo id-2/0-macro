@@ -28,11 +28,13 @@ use sqlx::PgPool;
 use crate::domain::authority::capability::{Capability, CapabilityStatus, Target};
 use crate::domain::authority::consent::{ConsentPorts, ConsentService};
 use crate::domain::authority::decide::Broker;
-use crate::domain::authority::ids::InstallId as AuthorityInstallId;
+use crate::domain::authority::ids::{InstallId as AuthorityInstallId, LeaseId};
+use crate::domain::authority::lease::{LeasePorts, LeaseService};
 use crate::domain::authority::model::AuthorityError;
 use crate::domain::authority::model_call::{InFlightRegistry, ModelBackend, ModelMediator};
 use crate::domain::authority::ports::{
-    AdapterAvailability, CallerRights, InFlightCalls, ListenerRegistry,
+    AdapterAvailability, CallerRights, ExecutorAnswer, ExecutorChannel, InFlightCalls,
+    ListenerRegistry, Observation, ResourceObserver,
 };
 use crate::domain::bot_template::BotTemplateInstaller;
 use crate::domain::models::{ErrorCode, InstallId, PackageId, ReleaseFacts, Settings, Version};
@@ -108,6 +110,8 @@ pub struct PackageCatalogMeta {
     pub agent_context: BTreeMap<Version, agent_context::AgentContextDecl>,
     /// The bot template of each release version that is one.
     pub bot_templates: BTreeMap<Version, BotTemplate>,
+    /// Declared `agentTool` entries of each release version, from its manifest.
+    pub tool_entries: BTreeMap<Version, Vec<dispatch::ToolEntry>>,
 }
 
 /// The releases this build carries, with the verified index sequence they came from.
@@ -241,6 +245,33 @@ impl BuiltinCatalog {
         self.metadata
             .get(package_id)
             .and_then(|meta| meta.bot_templates.get(version))
+    }
+
+    /// Declared `agentTool` entries of `(package_id, version)` from its manifest.
+    #[must_use]
+    pub fn tool_entries_of(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> &[dispatch::ToolEntry] {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.tool_entries.get(version))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// Every `agentTool` entry declared across current releases in this catalog.
+    #[must_use]
+    pub fn current_tool_entries(&self) -> Vec<dispatch::ToolEntry> {
+        self.releases
+            .iter()
+            .filter(|release| release.current)
+            .flat_map(|release| {
+                self.tool_entries_of(&release.facts.package_id, &release.facts.version)
+                    .iter()
+                    .cloned()
+            })
+            .collect()
     }
 
     /// Every bundled release.
@@ -433,6 +464,38 @@ fn lifecycle(
     )
 }
 
+/// Fail-safe executor channel until the runtime gateway transport is attached: unreachable cleanups stay `cleanup_due`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoExecutorChannel;
+
+#[async_trait]
+impl ExecutorChannel for NoExecutorChannel {
+    async fn stop(
+        &self,
+        _machine: harness_id::HarnessId,
+        _lease: LeaseId,
+        _cleanup: &serde_json::Value,
+    ) -> ExecutorAnswer {
+        ExecutorAnswer::Unreachable
+    }
+}
+
+/// Fail-closed resource observer until the runtime gateway observer is attached.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoResourceObserver;
+
+#[async_trait]
+impl ResourceObserver for NoResourceObserver {
+    async fn observe(
+        &self,
+        _machine: harness_id::HarnessId,
+        _lease: LeaseId,
+        _resource_key: &str,
+    ) -> Result<Observation, AuthorityError> {
+        Err(AuthorityError::HostUnavailable)
+    }
+}
+
 /// Every port of the platform over one pool.
 pub struct Platform {
     pool: PgPool,
@@ -565,6 +628,19 @@ impl Platform {
     #[must_use]
     pub fn in_flight(&self) -> &Arc<InFlightRegistry> {
         &self.in_flight
+    }
+
+    /// Lease engine over the platform's store, authority, and clock.
+    #[must_use]
+    pub fn leases(&self) -> LeaseService {
+        LeaseService::new(LeasePorts {
+            store: Arc::new(self.authority.clone()),
+            installs: Arc::new(self.store.clone()),
+            executor: Arc::new(NoExecutorChannel),
+            observer: Arc::new(NoResourceObserver),
+            audit: Arc::new(self.authority.clone()),
+            clock: Arc::clone(&self.clock),
+        })
     }
 
     /// Broker-enforced `model.complete` mediator (C1..C4) over `backend`.

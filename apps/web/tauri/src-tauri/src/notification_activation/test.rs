@@ -22,6 +22,9 @@ fn repeated_deliveries_of_a_notification_are_distinct() {
 #[test]
 fn other_links_name_no_notification() {
     for link in [
+        "rox:///notification",
+        "rox:///notification?notificationId=",
+        "rox:///app/channel/01a2?notificationId=01a2",
         "macro:///notification",
         "macro:///notification?notificationId=",
         "macro:///app/channel/01a2?notificationId=01a2",

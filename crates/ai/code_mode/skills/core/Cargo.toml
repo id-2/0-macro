@@ -14,11 +14,9 @@ anyhow = { workspace = true }
 bot_id = { workspace = true }
 chrono = { workspace = true }
 cognition_core = { workspace = true }
-document_sub_type = { workspace = true, default-features = true }
 entity_access_core = { workspace = true  }
 futures = { workspace = true }
 rox_user_id = { workspace = true }
-system_skills = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["macros", "time"] }
 tokio-util = { workspace = true }

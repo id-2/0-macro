@@ -10,6 +10,7 @@ import { CalendarViewSkeleton } from '@app/features/calendar-view/calendar-view-
 import { CallsViewSkeleton } from '@app/features/calls-view/calls-view-skeleton';
 import { ChannelInviteAcceptance } from '@app/features/channel-invitations/ChannelInviteAcceptance';
 import { ChannelsViewSkeleton } from '@app/features/channels-view/channels-view-skeleton';
+import { ContactsViewSkeleton } from '@app/features/contacts/contacts-view-skeleton';
 import { CrmViewSkeleton } from '@app/features/crm/crm-view-skeleton';
 import { findAddressedCrmRecord } from '@app/features/crm/record-adapter';
 import { DriveViewSkeleton } from '@app/features/drive-view/drive-view-skeleton';
@@ -74,6 +75,7 @@ import {
   ChannelDetailRouteView,
   ChannelsRouteView,
   CompaniesRouteView,
+  ContactsRouteView,
   DriveCallRouteView,
   DriveDetailView,
   DriveRouteView,
@@ -102,6 +104,7 @@ import {
   ReviewsRouteView,
   SearchRouteView,
   SettingsRouteView,
+  SkillsRouteView,
   TasksDetailRouteView,
   TasksRouteView,
   TasksTimeTaskRouteView,
@@ -155,6 +158,7 @@ import {
   codersRoute,
   companiesRoute,
   connectorCallbackRoute,
+  contactsRoute,
   crmItemRoute,
   crmPipelineItemRoute,
   crmPipelineRecordFileItemRoute,
@@ -225,6 +229,7 @@ import {
   searchRoute,
   settingsRoute,
   signupRoute,
+  skillsRoute,
   taskDetailRoute,
   taskSlugRoute,
   tasksProjectsRoute,
@@ -502,7 +507,13 @@ export function appRouteElements(): JSX.Element {
           component={PasswordsRouteView}
           loading={PasswordsViewSkeleton}
         />
+        <Route
+          definition={contactsRoute}
+          component={ContactsRouteView}
+          loading={ContactsViewSkeleton}
+        />
         <Route definition={kbRoute} component={KbRouteView} />
+        <Route definition={skillsRoute} component={SkillsRouteView} />
         <Route definition={extensionsRoute} component={ExtensionsRouteView} />
         <Route definition={extensionViewRoute} component={ExtensionRouteView} />
         <Route

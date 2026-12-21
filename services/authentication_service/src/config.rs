@@ -102,6 +102,31 @@ maybe_env_vars! {
     pub struct StripeBusinessYearlyPriceId;
 }
 
+maybe_env_vars! {
+    /// `1` turns on owner supply delivery (account allocations and pool
+    /// configuration) from this service to OmniRoute Core. Read at startup
+    /// only, outside [`Config`]: deployments that leave it unset need no
+    /// Doppler key.
+    pub struct RoxOwnerSupplySyncEnabled;
+}
+
+/// Whether owner supply sync to Core is on: unset, blank or `0` is off, `1`
+/// is on, and any other value fails startup instead of silently disabling it.
+pub(crate) fn owner_supply_sync_enabled() -> anyhow::Result<bool> {
+    let setting = RoxOwnerSupplySyncEnabled::new();
+    resolve_owner_supply_sync_enabled(setting.as_ref().and_then(RoxOwnerSupplySyncEnabled::value))
+}
+
+fn resolve_owner_supply_sync_enabled(value: Option<&str>) -> anyhow::Result<bool> {
+    match value.map(str::trim) {
+        None | Some("" | "0") => Ok(false),
+        Some("1") => Ok(true),
+        Some(other) => {
+            anyhow::bail!("ROX_OWNER_SUPPLY_SYNC_ENABLED must be 0 or 1, not {other:?}")
+        }
+    }
+}
+
 /// The configuration parameters for the application.
 ///
 /// These can either be passed on the command line, or pulled from environment variables.
@@ -528,3 +553,20 @@ fn resolve_cursor_api_key_kms_key_id(
 
 #[cfg(test)]
 mod test;
+
+#[cfg(test)]
+mod owner_supply_sync_flag_test {
+    use super::resolve_owner_supply_sync_enabled as resolve;
+
+    #[test]
+    fn only_one_enables_and_unknown_values_fail_startup() {
+        for off in [None, Some(""), Some("  "), Some("0")] {
+            assert!(!resolve(off).unwrap());
+        }
+        assert!(resolve(Some("1")).unwrap());
+        assert!(resolve(Some(" 1 ")).unwrap());
+        for invalid in ["true", "yes", "2"] {
+            assert!(resolve(Some(invalid)).is_err());
+        }
+    }
+}

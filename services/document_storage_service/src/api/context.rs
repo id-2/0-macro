@@ -98,6 +98,11 @@ use {
     rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
 use {
+    skills_registry_core::service::SkillsRegistryServiceImpl,
+    skills_registry_inbound::axum_router::SkillsRegistryRouterState,
+    skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
+};
+use {
     user_api_key_core::service::UserApiKeyServiceImpl,
     user_api_key_inbound::axum_router::UserApiKeyRouterState,
     user_api_key_outbound::pg_user_api_keys_repo::PgUserApiKeysRepo,
@@ -793,10 +798,31 @@ pub(crate) type DssFavoritesState =
     FavoritesRouterState<FavoritesServiceType, EntityAccessService, AuthorizationService>;
 
 /// Type alias for the Knowledge Base service.
-pub(crate) type DssKbService = KbServiceImpl<PgKbRepo>;
+pub(crate) type DssKbService = KbServiceImpl<
+    PgKbRepo,
+    kb_outbound::s3_blob_store::S3KbBlobStore,
+    kb_outbound::model_embedder::ModelKbEmbedder<
+        embedding::embedding_provider::openai::TextEmbedding3Small,
+    >,
+    kb_outbound::routine_runner::RoutineServiceKbRunner,
+>;
 
 /// Type alias for the Knowledge Base router state.
 pub(crate) type DssKbState = KbRouterState<DssKbService, AuthorizationService>;
+
+/// Type alias for the standalone Skills registry service.
+pub(crate) type DssSkillsRegistryService = SkillsRegistryServiceImpl<PgSkillsRegistryRepo>;
+
+/// Type alias for the standalone Skills registry router state.
+pub(crate) type DssSkillsRegistryState =
+    SkillsRegistryRouterState<DssSkillsRegistryService, AuthorizationService>;
+
+/// Type alias for the Knowledge Base external source capture router state.
+pub(crate) type DssKbCaptureState = kb_inbound::capture_router::KbCaptureRouterState<
+    DssKbService,
+    kb_outbound::http_source_fetcher::HttpKbSourceFetcher,
+    AuthorizationService,
+>;
 
 /// Type alias for the account manager service.
 pub(crate) type AccountManagerServiceType = AccountManagerServiceImpl<
@@ -1155,6 +1181,8 @@ pub(crate) struct ApiContext {
     pub graphql_entity_mutation_service: Arc<DssEntityMutationService>,
     pub favorites_state: DssFavoritesState,
     pub kb_state: DssKbState,
+    pub skills_registry_state: DssSkillsRegistryState,
+    pub kb_capture_state: DssKbCaptureState,
     pub favorites_service: Arc<FavoritesServiceType>,
     pub favorites_mutation_service: Arc<FavoritesMutationServiceType>,
     pub channel_labels_state: DssChannelLabelsState,

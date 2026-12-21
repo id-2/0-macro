@@ -6,7 +6,7 @@
 //! `owner_upstream_sources` or returned by read endpoints; only a masked `secret_hint`
 //! and a SHA-256 digest live in Postgres.
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -44,6 +44,37 @@ const ALLOWED_POOL_UNITS: &[&str] = &["ru", "usd", "rpm"];
 const ALLOWED_WINDOW_KINDS: &[&str] = &["5h", "24h", "7d", "30d", "unlimited"];
 const ALLOWED_ROUTING_STRATEGIES: &[&str] =
     &["least_used", "fill_first", "priority_order", "round_robin"];
+const MAX_SAFE_MICRO_USD: i64 = 9_007_199_254_740_991;
+const MICRO_USD_PER_USD: f64 = 1_000_000.0;
+
+/// A rolling window ceiling in USD, kept at whole micro-dollar precision so the
+/// Core snapshot can publish it as a safe integer.
+fn valid_window_cap_usd(usd: f64) -> bool {
+    let micro = usd * MICRO_USD_PER_USD;
+    usd.is_finite()
+        && micro.round() >= 1.0
+        && micro.round() <= MAX_SAFE_MICRO_USD as f64
+        && (micro - micro.round()).abs() <= micro.abs().max(1.0) * 1e-9
+}
+
+/// Distinguishes an omitted field (`None`: keep the stored value) from an
+/// explicit `null` (`Some(None)`: clear it).
+fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+fn valid_route_provider(route: &str) -> bool {
+    // Use the narrower namespace of the supply snapshot, not arbitrary model IDs or URLs.
+    (1..=128).contains(&route.len())
+        && route.as_bytes()[0].is_ascii_alphanumeric()
+        && route
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+}
 
 // ---------------------------------------------------------------------------
 // Pure domain math (unit-tested without database)
@@ -101,15 +132,12 @@ pub fn compute_pool_capacity(
     }
 }
 
-/// Masks a raw API key or OAuth reference into a display-safe hint.
+/// Masks a credential into a display-safe hint regardless of its prefix.
 /// Plaintext secrets must never be persisted in Postgres or returned to the UI.
 pub fn mask_secret_hint(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return "unset".to_owned();
-    }
-    if trimmed.starts_with("oauth:") || trimmed.starts_with("free:") {
-        return trimmed.chars().take(24).collect();
     }
     let chars: Vec<char> = trimmed.chars().collect();
     if chars.len() <= 10 {
@@ -241,7 +269,10 @@ async fn read_pools_and_sources(
         "SELECT source_id, pool_id, provider, source_kind, display_name, secret_hint,
                 models_json, hard_cap_amount, observed_cap_amount, used_in_window,
                 hard_cap_rpm, max_concurrency, priority, status, cooldown_until,
-                last_429_at, window_reset_at, updated_at
+                last_429_at, window_reset_at, updated_at,
+                route_provider, zero_provider_tariff, max_request_micro_usd,
+                daily_cap_usd::float8 AS daily_cap_usd,
+                monthly_cap_usd::float8 AS monthly_cap_usd
          FROM owner_upstream_sources
          WHERE ($1::text IS NULL OR pool_id = $1)
          ORDER BY priority ASC, created_at ASC",
@@ -311,11 +342,16 @@ async fn read_pools_and_sources(
                 .try_get("used_in_window")
                 .map_err(ChangeError::Database)?;
 
-            if status != "paused" {
-                raw_cap += observed_cap.unwrap_or(hard_cap);
-            }
-            if status == "healthy" {
-                healthy_count += 1;
+            let route_provider = srow
+                .try_get::<Option<String>, _>("route_provider")
+                .map_err(ChangeError::Database)?;
+            if route_provider.is_some() {
+                if status != "paused" {
+                    raw_cap += observed_cap.unwrap_or(hard_cap);
+                }
+                if status == "healthy" {
+                    healthy_count += 1;
+                }
             }
             used_sum += used;
 
@@ -323,6 +359,11 @@ async fn read_pools_and_sources(
                 "source_id": srow.try_get::<Uuid, _>("source_id").map_err(ChangeError::Database)?,
                 "pool_id": spid,
                 "provider": srow.try_get::<String, _>("provider").map_err(ChangeError::Database)?,
+                "route_provider": route_provider,
+                "zero_provider_tariff": srow.try_get::<bool, _>("zero_provider_tariff").map_err(ChangeError::Database)?,
+                "max_request_micro_usd": srow.try_get::<Option<i64>, _>("max_request_micro_usd").map_err(ChangeError::Database)?,
+                "daily_cap_usd": srow.try_get::<Option<f64>, _>("daily_cap_usd").map_err(ChangeError::Database)?,
+                "monthly_cap_usd": srow.try_get::<Option<f64>, _>("monthly_cap_usd").map_err(ChangeError::Database)?,
                 "source_kind": srow.try_get::<String, _>("source_kind").map_err(ChangeError::Database)?,
                 "display_name": srow.try_get::<String, _>("display_name").map_err(ChangeError::Database)?,
                 "secret_hint": srow.try_get::<String, _>("secret_hint").map_err(ChangeError::Database)?,
@@ -412,9 +453,18 @@ enum SupplyCommand {
         source_id: Option<Uuid>,
         pool_id: String,
         provider: String,
+        route_provider: Option<String>,
+        zero_provider_tariff: Option<bool>,
+        max_request_micro_usd: Option<i64>,
+        /// Rolling 24h hard ceiling in USD: omitted keeps, `null` clears.
+        #[serde(default, deserialize_with = "present")]
+        daily_cap_usd: Option<Option<f64>>,
+        /// Rolling 30d hard ceiling in USD: omitted keeps, `null` clears.
+        #[serde(default, deserialize_with = "present")]
+        monthly_cap_usd: Option<Option<f64>>,
         source_kind: String,
         display_name: String,
-        /// Optional raw API key or OAuth label; immediately masked and hashed.
+        /// Legacy optional credential input; immediately masked and hashed.
         #[serde(default)]
         secret_input: Option<String>,
         #[serde(default)]
@@ -424,8 +474,7 @@ enum SupplyCommand {
         hard_cap_rpm: Option<i32>,
         #[serde(default = "default_concurrency")]
         max_concurrency: i32,
-        #[serde(default = "default_priority")]
-        priority: i32,
+        priority: Option<i32>,
     },
     SetSourceStatus {
         source_id: Uuid,
@@ -469,9 +518,6 @@ enum SupplyCommand {
 fn default_concurrency() -> i32 {
     2
 }
-fn default_priority() -> i32 {
-    100
-}
 fn default_strategy() -> String {
     "least_used".to_owned()
 }
@@ -485,11 +531,32 @@ fn default_true() -> bool {
     true
 }
 
+#[derive(Serialize, sqlx::FromRow)]
+struct SourceUpsertBefore {
+    source_id: Uuid,
+    display_name: String,
+    secret_hint: String,
+    hard_cap_amount: f64,
+    max_concurrency: i32,
+    priority: i32,
+    status: String,
+    route_provider: Option<String>,
+    zero_provider_tariff: bool,
+    max_request_micro_usd: Option<i64>,
+    daily_cap_usd: Option<f64>,
+    monthly_cap_usd: Option<f64>,
+}
+
 pub(crate) enum Prepared {
     UpsertSource {
         source_id: Uuid,
         pool_id: String,
         provider: String,
+        route_provider: Option<String>,
+        zero_provider_tariff: bool,
+        max_request_micro_usd: Option<i64>,
+        daily_cap_usd: Option<f64>,
+        monthly_cap_usd: Option<f64>,
         source_kind: String,
         display_name: String,
         secret_hint: String,
@@ -503,8 +570,7 @@ pub(crate) enum Prepared {
     SetSourceStatus {
         source_id: Uuid,
         status: String,
-        cooldown_until: Option<DateTime<Utc>>,
-        last_429_at: Option<DateTime<Utc>>,
+        cooldown_minutes: Option<i64>,
         observed_cap_amount: Option<f64>,
     },
     DeleteSource {
@@ -539,6 +605,11 @@ pub(crate) async fn prepare(
             source_id,
             pool_id,
             provider,
+            route_provider,
+            zero_provider_tariff,
+            max_request_micro_usd,
+            daily_cap_usd,
+            monthly_cap_usd,
             source_kind,
             display_name,
             secret_input,
@@ -558,28 +629,40 @@ pub(crate) async fn prepare(
                 || hard_cap_amount < 0.0
                 || !(1..=200).contains(&max_concurrency)
                 || hard_cap_rpm.is_some_and(|r| r <= 0)
+                || max_request_micro_usd
+                    .is_some_and(|amount| !(1..=MAX_SAFE_MICRO_USD).contains(&amount))
+                || [daily_cap_usd, monthly_cap_usd]
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .any(|usd| !valid_window_cap_usd(usd))
+                || route_provider.as_deref().is_some_and(|route| {
+                    source_id.is_none_or(|id| id.is_nil()) || !valid_route_provider(route)
+                })
             {
                 return Err(ChangeError::Invalid);
             }
 
-            let pool_exists: bool = sqlx::query(
-                "SELECT EXISTS(SELECT 1 FROM owner_capacity_pools WHERE pool_id = $1) AS present",
-            )
-            .bind(&pool_id)
-            .fetch_one(&mut *conn)
-            .await
-            .map_err(ChangeError::Database)?
-            .try_get("present")
-            .map_err(ChangeError::Database)?;
-            if !pool_exists {
-                return Err(ChangeError::Missing);
-            }
+            let (pool_kind, unit, pool_role, runtime_cap): (String, String, String, Option<Value>) =
+                sqlx::query_as(
+                    "SELECT pool_kind, unit, pool_role, owner_supply_runtime_amount($2, unit)
+                     FROM owner_capacity_pools WHERE pool_id = $1 FOR SHARE",
+                )
+                .bind(&pool_id)
+                .bind(hard_cap_amount)
+                .fetch_optional(&mut *conn)
+                .await
+                .map_err(ChangeError::Database)?
+                .ok_or(ChangeError::Missing)?;
 
             let resolved_id = source_id.unwrap_or_else(|| {
                 deterministic_target_uuid("owner_source", &format!("{pool_id}:{display_name}"))
             });
-            let existing = sqlx::query(
-                "SELECT display_name, secret_hint, hard_cap_amount, max_concurrency, status
+            let existing: Option<SourceUpsertBefore> = sqlx::query_as(
+                "SELECT source_id, display_name, secret_hint, hard_cap_amount, max_concurrency, priority, status,
+                        route_provider, zero_provider_tariff, max_request_micro_usd,
+                        daily_cap_usd::float8 AS daily_cap_usd,
+                        monthly_cap_usd::float8 AS monthly_cap_usd
                  FROM owner_upstream_sources WHERE source_id = $1 FOR UPDATE",
             )
             .bind(resolved_id)
@@ -587,38 +670,76 @@ pub(crate) async fn prepare(
             .await
             .map_err(ChangeError::Database)?;
 
-            let (secret_hint, secret_digest) = match secret_input
+            let prior = existing.as_ref();
+            let route_provider = route_provider.or_else(|| prior?.route_provider.clone());
+            let zero_provider_tariff = zero_provider_tariff
+                .unwrap_or_else(|| prior.is_some_and(|row| row.zero_provider_tariff));
+            let max_request_micro_usd =
+                max_request_micro_usd.or_else(|| prior?.max_request_micro_usd);
+            // A window the command omits keeps its stored ceiling.
+            let daily_cap_usd =
+                daily_cap_usd.unwrap_or_else(|| prior.and_then(|row| row.daily_cap_usd));
+            let monthly_cap_usd =
+                monthly_cap_usd.unwrap_or_else(|| prior.and_then(|row| row.monthly_cap_usd));
+            // Window ceilings are spend limits: only USD pools can hold them.
+            if unit != "usd" && (daily_cap_usd.is_some() || monthly_cap_usd.is_some()) {
+                return Err(ChangeError::Invalid);
+            }
+            let priority = priority.unwrap_or_else(|| prior.map_or(100, |row| row.priority));
+            let raw_secret = secret_input
                 .as_deref()
                 .map(str::trim)
-                .filter(|s| !s.is_empty())
-            {
+                .filter(|s| !s.is_empty());
+
+            if route_provider.is_some() {
+                let cap_in_core_units = runtime_cap
+                    .as_ref()
+                    .and_then(Value::as_f64)
+                    .ok_or(ChangeError::Invalid)?;
+                if source_kind != pool_kind
+                    || raw_secret.is_some()
+                    || cap_in_core_units > MAX_SAFE_MICRO_USD as f64
+                    || (unit == "usd"
+                        && max_request_micro_usd
+                            .is_none_or(|amount| amount as f64 > cap_in_core_units))
+                    || (unit == "usd"
+                        && [daily_cap_usd, monthly_cap_usd]
+                            .into_iter()
+                            .flatten()
+                            .any(|usd| {
+                                max_request_micro_usd.is_some_and(|amount| {
+                                    amount as f64 > (usd * MICRO_USD_PER_USD).round()
+                                })
+                            }))
+                    || (unit == "rpm" && cap_in_core_units.fract() != 0.0)
+                    || (pool_role == "fallback_free" && !zero_provider_tariff)
+                    || !(0..=1_000_000).contains(&priority)
+                    || hard_cap_rpm.is_some_and(|rpm| rpm > 1_000_000)
+                {
+                    return Err(ChangeError::Invalid);
+                }
+            }
+
+            let (secret_hint, secret_digest) = match raw_secret {
                 Some(raw) => (mask_secret_hint(raw), Some(sha256_hex(raw))),
                 None => match &existing {
-                    Some(row) => (
-                        row.try_get::<String, _>("secret_hint")
-                            .map_err(ChangeError::Database)?,
-                        None,
-                    ),
+                    Some(row) => (row.secret_hint.clone(), None),
                     None => (format!("oauth:{provider}"), None),
                 },
             };
 
-            let before = match existing {
-                Some(row) => json!({
-                    "source_id": resolved_id,
-                    "display_name": row.try_get::<String, _>("display_name").map_err(ChangeError::Database)?,
-                    "secret_hint": row.try_get::<String, _>("secret_hint").map_err(ChangeError::Database)?,
-                    "hard_cap_amount": row.try_get::<f64, _>("hard_cap_amount").map_err(ChangeError::Database)?,
-                    "max_concurrency": row.try_get::<i32, _>("max_concurrency").map_err(ChangeError::Database)?,
-                    "status": row.try_get::<String, _>("status").map_err(ChangeError::Database)?,
-                }),
-                None => json!(null),
-            };
+            let before = json!(existing);
             let models_val = json!(models);
             let after = json!({
                 "source_id": resolved_id,
                 "pool_id": pool_id,
+                "pool_unit": unit,
                 "provider": provider,
+                "route_provider": route_provider,
+                "zero_provider_tariff": zero_provider_tariff,
+                "max_request_micro_usd": max_request_micro_usd,
+                "daily_cap_usd": daily_cap_usd,
+                "monthly_cap_usd": monthly_cap_usd,
                 "source_kind": source_kind,
                 "display_name": display_name,
                 "secret_hint": secret_hint,
@@ -638,6 +759,11 @@ pub(crate) async fn prepare(
                     source_id: resolved_id,
                     pool_id,
                     provider,
+                    route_provider,
+                    zero_provider_tariff,
+                    max_request_micro_usd,
+                    daily_cap_usd,
+                    monthly_cap_usd,
                     source_kind,
                     display_name,
                     secret_hint,
@@ -664,7 +790,7 @@ pub(crate) async fn prepare(
                 return Err(ChangeError::Invalid);
             }
             let row = sqlx::query(
-                "SELECT display_name, status, hard_cap_amount, observed_cap_amount, cooldown_until
+                "SELECT display_name, status, observed_cap_amount, cooldown_until
                  FROM owner_upstream_sources WHERE source_id = $1 FOR UPDATE",
             )
             .bind(source_id)
@@ -673,29 +799,28 @@ pub(crate) async fn prepare(
             .map_err(ChangeError::Database)?
             .ok_or(ChangeError::Missing)?;
 
-            let now = Utc::now();
-            let cooldown_until = if status == "cooldown" {
-                Some(now + Duration::minutes(cooldown_minutes.unwrap_or(45).max(1)))
-            } else {
+            let cooldown_minutes =
+                (status == "cooldown").then(|| cooldown_minutes.unwrap_or(45).max(1));
+            let current_observed_cap = row
+                .try_get::<Option<f64>, _>("observed_cap_amount")
+                .map_err(ChangeError::Database)?;
+            let observed_cap_amount = if status == "healthy" {
                 None
-            };
-            let last_429_at = if status == "cooldown" {
-                Some(now)
             } else {
-                None
+                observed_cap_amount.or(current_observed_cap)
             };
             let before = json!({
                 "source_id": source_id,
                 "display_name": row.try_get::<String, _>("display_name").map_err(ChangeError::Database)?,
                 "status": row.try_get::<String, _>("status").map_err(ChangeError::Database)?,
-                "observed_cap_amount": row.try_get::<Option<f64>, _>("observed_cap_amount").map_err(ChangeError::Database)?,
+                "observed_cap_amount": current_observed_cap,
                 "cooldown_until": row.try_get::<Option<DateTime<Utc>>, _>("cooldown_until").map_err(ChangeError::Database)?,
             });
             let after = json!({
                 "source_id": source_id,
                 "status": status,
                 "observed_cap_amount": observed_cap_amount,
-                "cooldown_until": cooldown_until,
+                "cooldown_minutes": cooldown_minutes,
             });
             Ok((
                 Change {
@@ -706,8 +831,7 @@ pub(crate) async fn prepare(
                 Prepared::SetSourceStatus {
                     source_id,
                     status,
-                    cooldown_until,
-                    last_429_at,
+                    cooldown_minutes,
                     observed_cap_amount,
                 },
             ))
@@ -717,7 +841,7 @@ pub(crate) async fn prepare(
                 return Err(ChangeError::Invalid);
             }
             let row = sqlx::query(
-                "SELECT pool_id, display_name, secret_hint, hard_cap_amount
+                "SELECT pool_id, display_name, secret_hint, hard_cap_amount, route_provider
                  FROM owner_upstream_sources WHERE source_id = $1 FOR UPDATE",
             )
             .bind(source_id)
@@ -728,6 +852,7 @@ pub(crate) async fn prepare(
             let before = json!({
                 "source_id": source_id,
                 "pool_id": row.try_get::<String, _>("pool_id").map_err(ChangeError::Database)?,
+                "route_provider": row.try_get::<Option<String>, _>("route_provider").map_err(ChangeError::Database)?,
                 "display_name": row.try_get::<String, _>("display_name").map_err(ChangeError::Database)?,
                 "secret_hint": row.try_get::<String, _>("secret_hint").map_err(ChangeError::Database)?,
                 "hard_cap_amount": row.try_get::<f64, _>("hard_cap_amount").map_err(ChangeError::Database)?,
@@ -779,7 +904,8 @@ pub(crate) async fn prepare(
                 return Err(ChangeError::Invalid);
             }
             let existing = sqlx::query(
-                "SELECT name, target_overcommit_pct, safe_buffer_pct, fallback_pool_id, enabled
+                "SELECT name, pool_role, pool_kind, unit, window_kind, target_overcommit_pct,
+                        safe_buffer_pct, fallback_pool_id, enabled
                  FROM owner_capacity_pools WHERE pool_id = $1 FOR UPDATE",
             )
             .bind(&pool_id)
@@ -788,14 +914,38 @@ pub(crate) async fn prepare(
             .map_err(ChangeError::Database)?;
             let target = deterministic_target_uuid("owner_pool", &pool_id);
             let before = match existing {
-                Some(row) => json!({
-                    "pool_id": pool_id,
-                    "name": row.try_get::<String, _>("name").map_err(ChangeError::Database)?,
-                    "target_overcommit_pct": row.try_get::<i32, _>("target_overcommit_pct").map_err(ChangeError::Database)?,
-                    "safe_buffer_pct": row.try_get::<i32, _>("safe_buffer_pct").map_err(ChangeError::Database)?,
-                    "fallback_pool_id": row.try_get::<Option<String>, _>("fallback_pool_id").map_err(ChangeError::Database)?,
-                    "enabled": row.try_get::<bool, _>("enabled").map_err(ChangeError::Database)?,
-                }),
+                Some(row) => {
+                    let current_role: &str =
+                        row.try_get("pool_role").map_err(ChangeError::Database)?;
+                    let current_kind: &str =
+                        row.try_get("pool_kind").map_err(ChangeError::Database)?;
+                    let current_unit: &str = row.try_get("unit").map_err(ChangeError::Database)?;
+                    let current_window: &str =
+                        row.try_get("window_kind").map_err(ChangeError::Database)?;
+                    // Existing snapshots and usage already have meaning under this identity.
+                    if (current_role, current_kind, current_unit, current_window)
+                        != (
+                            pool_role.as_str(),
+                            pool_kind.as_str(),
+                            unit.as_str(),
+                            window_kind.as_str(),
+                        )
+                    {
+                        return Err(ChangeError::Conflict);
+                    }
+                    json!({
+                        "pool_id": pool_id,
+                        "name": row.try_get::<String, _>("name").map_err(ChangeError::Database)?,
+                        "pool_role": current_role,
+                        "pool_kind": current_kind,
+                        "unit": current_unit,
+                        "window_kind": current_window,
+                        "target_overcommit_pct": row.try_get::<i32, _>("target_overcommit_pct").map_err(ChangeError::Database)?,
+                        "safe_buffer_pct": row.try_get::<i32, _>("safe_buffer_pct").map_err(ChangeError::Database)?,
+                        "fallback_pool_id": row.try_get::<Option<String>, _>("fallback_pool_id").map_err(ChangeError::Database)?,
+                        "enabled": row.try_get::<bool, _>("enabled").map_err(ChangeError::Database)?,
+                    })
+                }
                 None => json!(null),
             };
             let after = json!({
@@ -855,6 +1005,11 @@ impl Prepared {
                 source_id,
                 pool_id,
                 provider,
+                route_provider,
+                zero_provider_tariff,
+                max_request_micro_usd,
+                daily_cap_usd,
+                monthly_cap_usd,
                 source_kind,
                 display_name,
                 secret_hint,
@@ -869,8 +1024,11 @@ impl Prepared {
                     "INSERT INTO owner_upstream_sources (
                         source_id, pool_id, provider, source_kind, display_name,
                         secret_hint, secret_digest_sha256, models_json, hard_cap_amount,
-                        hard_cap_rpm, max_concurrency, priority, updated_by_command_id, updated_at
-                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now())
+                        hard_cap_rpm, max_concurrency, priority, updated_by_command_id,
+                        route_provider, zero_provider_tariff, max_request_micro_usd,
+                        daily_cap_usd, monthly_cap_usd, updated_at
+                    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
+                        round($17::float8::numeric, 6), round($18::float8::numeric, 6), now())
                     ON CONFLICT (source_id) DO UPDATE SET
                         pool_id = EXCLUDED.pool_id,
                         provider = EXCLUDED.provider,
@@ -883,6 +1041,11 @@ impl Prepared {
                         hard_cap_rpm = EXCLUDED.hard_cap_rpm,
                         max_concurrency = EXCLUDED.max_concurrency,
                         priority = EXCLUDED.priority,
+                        route_provider = EXCLUDED.route_provider,
+                        zero_provider_tariff = EXCLUDED.zero_provider_tariff,
+                        max_request_micro_usd = EXCLUDED.max_request_micro_usd,
+                        daily_cap_usd = EXCLUDED.daily_cap_usd,
+                        monthly_cap_usd = EXCLUDED.monthly_cap_usd,
                         updated_by_command_id = EXCLUDED.updated_by_command_id,
                         updated_at = now()",
                 )
@@ -899,6 +1062,11 @@ impl Prepared {
                 .bind(max_concurrency)
                 .bind(priority)
                 .bind(command_id)
+                .bind(&route_provider)
+                .bind(zero_provider_tariff)
+                .bind(max_request_micro_usd)
+                .bind(daily_cap_usd)
+                .bind(monthly_cap_usd)
                 .execute(&mut *conn)
                 .await
                 .map_err(ChangeError::Database)?;
@@ -907,6 +1075,11 @@ impl Prepared {
                     "source_id": source_id,
                     "pool_id": pool_id,
                     "display_name": display_name,
+                    "route_provider": route_provider,
+                    "zero_provider_tariff": zero_provider_tariff,
+                    "max_request_micro_usd": max_request_micro_usd,
+                    "daily_cap_usd": daily_cap_usd,
+                    "monthly_cap_usd": monthly_cap_usd,
                     "secret_hint": secret_hint,
                     "hard_cap_amount": hard_cap_amount,
                     "owner_account_id": owner,
@@ -916,30 +1089,26 @@ impl Prepared {
             Prepared::SetSourceStatus {
                 source_id,
                 status,
-                cooldown_until,
-                last_429_at,
+                cooldown_minutes,
                 observed_cap_amount,
             } => {
-                sqlx::query(
+                let cooldown_until: Option<DateTime<Utc>> = sqlx::query_scalar(
                     "UPDATE owner_upstream_sources
                      SET status = $2,
-                         cooldown_until = $3,
-                         last_429_at = COALESCE($4, last_429_at),
-                         observed_cap_amount = CASE
-                             WHEN $2 = 'healthy' THEN NULL
-                             ELSE COALESCE($5, observed_cap_amount)
-                         END,
-                         updated_by_command_id = $6,
+                         cooldown_until = statement_timestamp()+$3::bigint*interval '1 minute',
+                         last_429_at = CASE WHEN $3 IS NULL THEN last_429_at ELSE statement_timestamp() END,
+                         observed_cap_amount = $4,
+                         updated_by_command_id = $5,
                          updated_at = now()
-                     WHERE source_id = $1",
+                     WHERE source_id = $1
+                     RETURNING cooldown_until",
                 )
                 .bind(source_id)
                 .bind(&status)
-                .bind(cooldown_until)
-                .bind(last_429_at)
+                .bind(cooldown_minutes)
                 .bind(observed_cap_amount)
                 .bind(command_id)
-                .execute(&mut *conn)
+                .fetch_one(&mut *conn)
                 .await
                 .map_err(ChangeError::Database)?;
 
@@ -982,7 +1151,7 @@ impl Prepared {
                 soft_rpm_per_user,
                 enabled,
             } => {
-                sqlx::query(
+                let applied = sqlx::query(
                     "INSERT INTO owner_capacity_pools (
                         pool_id, name, pool_role, pool_kind, unit, window_kind,
                         routing_strategy, target_overcommit_pct, safe_buffer_pct,
@@ -991,10 +1160,6 @@ impl Prepared {
                     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,now())
                     ON CONFLICT (pool_id) DO UPDATE SET
                         name = EXCLUDED.name,
-                        pool_role = EXCLUDED.pool_role,
-                        pool_kind = EXCLUDED.pool_kind,
-                        unit = EXCLUDED.unit,
-                        window_kind = EXCLUDED.window_kind,
                         routing_strategy = EXCLUDED.routing_strategy,
                         target_overcommit_pct = EXCLUDED.target_overcommit_pct,
                         safe_buffer_pct = EXCLUDED.safe_buffer_pct,
@@ -1005,7 +1170,11 @@ impl Prepared {
                         soft_rpm_per_user = EXCLUDED.soft_rpm_per_user,
                         enabled = EXCLUDED.enabled,
                         updated_by_command_id = EXCLUDED.updated_by_command_id,
-                        updated_at = now()",
+                        updated_at = now()
+                    WHERE owner_capacity_pools.pool_role = EXCLUDED.pool_role
+                      AND owner_capacity_pools.pool_kind = EXCLUDED.pool_kind
+                      AND owner_capacity_pools.unit = EXCLUDED.unit
+                      AND owner_capacity_pools.window_kind = EXCLUDED.window_kind",
                 )
                 .bind(&pool_id)
                 .bind(&name)
@@ -1026,6 +1195,9 @@ impl Prepared {
                 .execute(&mut *conn)
                 .await
                 .map_err(ChangeError::Database)?;
+                if applied.rows_affected() != 1 {
+                    return Err(ChangeError::Conflict);
+                }
 
                 Ok(json!({
                     "pool_id": pool_id,
@@ -1042,6 +1214,9 @@ impl Prepared {
 }
 
 #[cfg(test)]
+mod window_caps_test;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1051,7 +1226,8 @@ mod tests {
             mask_secret_hint("sk-ant-api03-secret-token-9f2a"),
             "sk-ant...9f2a"
         );
-        assert_eq!(mask_secret_hint("oauth:claude-max-1"), "oauth:claude-max-1");
+        assert_eq!(mask_secret_hint("oauth:credential-token"), "oauth:...oken");
+        assert_eq!(mask_secret_hint("free:token"), "***");
         assert_eq!(mask_secret_hint("short"), "***");
         assert_eq!(mask_secret_hint(""), "unset");
     }

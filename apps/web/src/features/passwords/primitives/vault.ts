@@ -212,7 +212,7 @@ export function createVault(options: { entry?: PasswordListViewEntry } = {}) {
    * Why the vault cannot be shown when the initial list load failed with no
    * cached data; any later failed reload keeps the loaded list on screen.
    */
-  const blocked = (): Exclude<VaultBlock, 'noTeam'> | undefined => {
+  const blocked = (): VaultBlock | undefined => {
     if (metadata.items().t !== 'failed') return undefined;
     const problem = metadata.connectionProblem();
     if (problem === 'unreachable') return 'unreachable';

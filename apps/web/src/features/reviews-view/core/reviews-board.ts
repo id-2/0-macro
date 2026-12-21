@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { FAILING_CHECK_CONCLUSIONS } from '@block-pr/data/checks';
 import {
   type PullRequestCheck,
@@ -24,33 +25,57 @@ export const REVIEWS_BOARD_STAGES: readonly {
 }[] = [
   {
     id: 'draft',
-    label: 'Draft',
-    description: 'Drop a pull request here to convert it to a draft',
+    get label() {
+      return t('reviewsView.stageDraft');
+    },
+    get description() {
+      return t('reviewsView.stageDraftDescription');
+    },
   },
   {
     id: 'review',
-    label: 'In review',
-    description: 'Open, with checks running or none reported yet',
+    get label() {
+      return t('reviewsView.stageReview');
+    },
+    get description() {
+      return t('reviewsView.stageReviewDescription');
+    },
   },
   {
     id: 'failing',
-    label: 'Checks failing',
-    description: 'A check failed on the latest commit',
+    get label() {
+      return t('reviewsView.stageFailing');
+    },
+    get description() {
+      return t('reviewsView.stageFailingDescription');
+    },
   },
   {
     id: 'conflicts',
-    label: 'Conflicts',
-    description: 'The branch conflicts with its base',
+    get label() {
+      return t('reviewsView.stageConflicts');
+    },
+    get description() {
+      return t('reviewsView.stageConflictsDescription');
+    },
   },
   {
     id: 'ready',
-    label: 'Ready to merge',
-    description: 'Every check passed',
+    get label() {
+      return t('reviewsView.stageReady');
+    },
+    get description() {
+      return t('reviewsView.stageReadyDescription');
+    },
   },
   {
     id: 'merged',
-    label: 'Merged',
-    description: 'Drop a pull request here to merge it',
+    get label() {
+      return t('reviewsView.stageMerged');
+    },
+    get description() {
+      return t('reviewsView.stageMergedDescription');
+    },
   },
 ];
 

@@ -11,6 +11,10 @@ import {
   SoupEntityContextMenu,
 } from '@app/features/soup';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
+import {
+  TransformHiddenNotice,
+  useContentTransform,
+} from '@app/lib/extension-host/views/content-transform';
 import { t } from '@app/lib/i18n';
 import { makePersistedState } from '@app/lib/persistence';
 import {
@@ -278,7 +282,60 @@ export function TaskList(props: TaskListProps) {
     { storages: createTasksListEntryStorage(panel.handle, scopeKey) }
   );
 
-  const visibleRows = source.items;
+  const entityRows = createMemo(() =>
+    source.items().flatMap((row) => (row.kind === 'entity' ? [row] : []))
+  );
+  const transformedTasks = useContentTransform({
+    target: 'task-list',
+    items: entityRows,
+    idOf: (row) => row.id,
+    read: (row, field) => {
+      switch (field) {
+        case 'title':
+          return row.entity.name;
+        case 'status':
+          return getTaskStatusOptionId(row.entity);
+        case 'priority':
+        case 'assigneeId':
+        case 'projectId':
+        case 'dueDate': {
+          const prop = row.entity.properties?.find((p) => {
+            const name = p.definition.display_name.toLowerCase();
+            return (
+              p.definition.id === field ||
+              name === field.toLowerCase() ||
+              (field === 'assigneeId' && name.includes('assignee')) ||
+              (field === 'projectId' && name.includes('project')) ||
+              (field === 'dueDate' && name.includes('due'))
+            );
+          });
+          return prop ? String(prop.id) : undefined;
+        }
+        default:
+          return undefined;
+      }
+    },
+  });
+  const visibleRows = createMemo<readonly TasksDataSourceItem[]>(() => {
+    const raw = source.items();
+    const view = transformedTasks();
+    const rawEntities = entityRows();
+    const unchanged =
+      view.hidden.length === 0 &&
+      view.items.length === rawEntities.length &&
+      view.items.every((item, index) => item.id === rawEntities[index]?.id);
+    if (unchanged) return raw;
+    const ordered = view.items;
+    let entityCursor = 0;
+    const keptIds = new Set(ordered.map((item) => item.id));
+    return raw.flatMap<TasksDataSourceItem>((row) => {
+      if (row.kind !== 'entity') return [row];
+      if (!keptIds.has(row.id)) return [];
+      const replacement = ordered[entityCursor];
+      entityCursor += 1;
+      return replacement ? [replacement] : [];
+    });
+  });
   const columns = () =>
     TASK_LIST_COLUMNS.filter(
       (column) =>
@@ -689,6 +746,10 @@ export function TaskList(props: TaskListProps) {
                             onTimestampWidthChange={setTimestampHeaderWidth}
                           />
                         </Show>
+                        <TransformHiddenNotice
+                          target="task-list"
+                          view={transformedTasks()}
+                        />
                         {props.listStart}
                       </>
                     }

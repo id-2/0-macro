@@ -77,6 +77,7 @@ env_var! {
         DocumentPermissionJwt,
         InternalApiKey,
         KafkaBrokers,
+        OpenaiApiKey,
     }
 }
 
@@ -163,7 +164,8 @@ pub fn build_cognition_tool_context() -> anyhow::Result<crate::ToolCognitionTool
 /// `DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PUBLIC_KEY_ID`,
 /// `DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PRIVATE_KEY_SECRET_NAME`,
 /// `INTERNAL_API_KEY` (presented to the lexical service and to the
-/// connection gateway for realtime channel side effects), `KAFKA_BROKERS`.
+/// connection gateway for realtime channel side effects), `KAFKA_BROKERS`,
+/// `OPENAI_API_KEY` (Knowledge Base embeddings).
 ///
 /// Import and connector tools run on `connectors`; a host without them
 /// leaves those tools unwired.
@@ -395,6 +397,13 @@ pub async fn build_tool_service_context_from_env(
         env.document_storage_bucket.to_string(),
         service_urls::ConvertServiceUrl::new()?.to_string(),
         env.internal_api_key.to_string(),
+    )?;
+    let kb_tool_context = crate::tool_context::build_kb_tool_context(
+        pool.clone(),
+        s3_client.clone(),
+        env.document_storage_bucket.to_string(),
+        env.openai_api_key.to_string(),
+        env.internal_api_key.as_ref(),
     )?;
     let s3_upload_adapter = S3UploadUrlAdapter::new(
         s3_client,
@@ -649,10 +658,11 @@ pub async fn build_tool_service_context_from_env(
         (*entity_access_service).clone(),
     );
 
+    let skills_registry_tool_context =
+        crate::tool_context::build_skills_registry_tool_context(pool.clone());
     let skill_tool_context = crate::tool_context::build_skill_tool_context(
         pool.clone(),
-        search_client.clone(),
-        soup_service.clone(),
+        &skills_registry_tool_context,
         &document_tool_context,
     );
 
@@ -906,7 +916,8 @@ pub async fn build_tool_service_context_from_env(
             favorites_service,
             entity_access_service.clone(),
         ),
-        kb_tool_context: crate::tool_context::build_kb_tool_context(pool.clone()),
+        kb_tool_context,
+        skills_registry_tool_context,
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: crate::tool_context::build_team_tool_context(pool.clone()),
@@ -934,9 +945,12 @@ pub fn import_rollout(
     }
 }
 
-/// The vendor behind `WebSearch` and `WebFetch`: Tavily, keyed by
-/// `TAVILY_API_KEY`. Without the key the host still boots, logs an error, and
+/// The vendor behind `WebSearch` and `WebFetch`: Exa when `EXA_API_KEY` is set,
+/// otherwise Tavily, keyed by `TAVILY_API_KEY`. Without a key the host still boots, logs an error, and
 /// every web call fails with a "not configured" error.
 pub fn build_web_search_provider_from_env() -> Arc<dyn web_search_core::ports::SearchProvider> {
-    Arc::new(web_search_outbound::tavily::TavilyClient::from_env())
+    match web_search_outbound::exa::ExaClient::from_env() {
+        Some(exa) => Arc::new(exa),
+        None => Arc::new(web_search_outbound::tavily::TavilyClient::from_env()),
+    }
 }

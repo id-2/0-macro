@@ -521,6 +521,27 @@ describe('Chat session input', () => {
     ).toBe(true);
   });
 
+  it('keeps the draft when toggled and consumes the effort in only one send', () => {
+    const send = vi.fn();
+    render(() => (
+      <ChatSessionInput turnOptionsSessionId="session" onSend={send} />
+    ));
+    type('Keep this draft');
+    const effort = screen.getByRole('button', { name: 'Глубже' });
+    fireEvent.click(effort);
+    expect(effort.getAttribute('aria-pressed')).toBe('true');
+    expect(editor.clear).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenNthCalledWith(1, 'Keep this draft', [], {
+      reasoningEffort: 'high',
+    });
+    expect(effort.getAttribute('aria-pressed')).toBe('false');
+    type('Next message');
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    expect(send).toHaveBeenNthCalledWith(2, 'Next message', []);
+  });
+
   it('restores an unsent session message after the composer remounts', () => {
     localStorage.clear();
     const View = () => {

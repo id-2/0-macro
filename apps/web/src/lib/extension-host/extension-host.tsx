@@ -68,9 +68,11 @@ import {
   tabSafeMode,
   withLoadMarks,
 } from './primitives/load-marks';
+import { bindBuiltInWorkerEntry } from './sandbox/built-in-worker';
 import { AdditiveSlot } from './views/extension-slot';
 import { SafeModeBanner } from './views/safe-mode-banner';
 
+const APP_ENTRIES = EXTENSION_ENTRIES.map(bindBuiltInWorkerEntry);
 const DEVICE_ID_KEY = 'rox.extensions.device-id';
 
 /** A random id of this browser profile, so a safe mode record names the device that reported it. */
@@ -396,7 +398,7 @@ export function ExtensionHostProvider(
   });
   const host = createExtensionHost({
     enablement: enablement.source,
-    entries: withLoadMarks(EXTENSION_ENTRIES, localStorage),
+    entries: withLoadMarks(APP_ENTRIES, localStorage),
     manifests: EXTENSION_MANIFESTS,
     platform: getPlatform(),
     commands: HOTKEY_COMMAND_SINK,

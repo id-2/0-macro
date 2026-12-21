@@ -1,17 +1,14 @@
 //! Loading the user's skills a turn needs: who has it, what a session has
 //! loaded, and where loaded skills sit in the turn's context.
 
-use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use std::{future::Future, pin::Pin};
 
 use agent_loop::types::{ChatMessage, ChatMessageContent, Role};
-use agent_session_core::model::AgentSessionId;
 use feature_flags_core::FeatureFlags;
 use rox_user_id::user_id::RoxUserIdStr;
 use skills_core::selection::{LoadedSkill, render_loaded};
-use tokio::time::Instant;
+use skills_registry_core::models::SkillSessionState;
 use uuid::Uuid;
 
 #[cfg(test)]
@@ -22,7 +19,7 @@ pub use crate::entity_routing::AUTO_SKILLS;
 /// Most skills one session keeps loaded; the oldest go first.
 pub const SKILLS_PER_SESSION: usize = 8;
 
-/// How long a session's skills outlive its last turn.
+/// How long a session's in-memory turn state outlives its last turn.
 pub const SESSION_IDLE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Whether a turn loads skills on its own.
@@ -76,65 +73,53 @@ impl<F: FeatureFlags> SkillRoutingPolicy for FlaggedSkillRouting<F> {
     }
 }
 
-/// The skills each session has loaded, each with the request (the user
-/// message, counted from 0) that loaded it, so a skill stays in effect without
-/// being routed again and sits in the same place on every turn. Kept in
-/// memory: after a restart a session routes again from its next message.
-#[derive(Default)]
-pub struct SessionSkills {
-    sessions: Mutex<HashMap<AgentSessionId, Loaded>>,
+/// The ids of every skill a session's durable journal holds loaded, so
+/// routing does not ask about them again.
+pub fn loaded_ids(state: &SkillSessionState) -> Vec<Uuid> {
+    state
+        .loaded_skills
+        .iter()
+        .map(|skill| skill.skill_id)
+        .collect()
 }
 
-struct Loaded {
-    touched: Instant,
-    skills: Vec<(usize, LoadedSkill)>,
-}
-
-impl SessionSkills {
-    /// The skills `session` has loaded with their requests, oldest first.
-    pub fn loaded(&self, session: AgentSessionId) -> Vec<(usize, LoadedSkill)> {
-        self.sessions
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&session)
-            .map(|loaded| loaded.skills.clone())
-            .unwrap_or_default()
-    }
-
-    /// The ids of the skills `session` has loaded.
-    pub fn loaded_ids(&self, session: AgentSessionId) -> Vec<Uuid> {
-        self.loaded(session)
-            .iter()
-            .map(|(_, skill)| skill.id)
-            .collect()
-    }
-
-    /// Record that `request` loaded `skills` and return everything `session`
-    /// has loaded. Keeps the newest [`SKILLS_PER_SESSION`]; forgets sessions
-    /// idle for [`SESSION_IDLE`].
-    pub fn add(
-        &self,
-        session: AgentSessionId,
-        request: usize,
-        skills: Vec<LoadedSkill>,
-    ) -> Vec<(usize, LoadedSkill)> {
-        let now = Instant::now();
-        let mut sessions = self.sessions.lock().unwrap_or_else(PoisonError::into_inner);
-        sessions.retain(|_, loaded| now.duration_since(loaded.touched) < SESSION_IDLE);
-        let loaded = sessions.entry(session).or_insert_with(|| Loaded {
-            touched: now,
-            skills: Vec::new(),
-        });
-        loaded.touched = now;
-        for skill in skills {
-            if !loaded.skills.iter().any(|(_, known)| known.id == skill.id) {
-                loaded.skills.push((request, skill));
-            }
-        }
-        let excess = loaded.skills.len().saturating_sub(SKILLS_PER_SESSION);
-        loaded.skills.drain(..excess);
-        loaded.skills.clone()
-    }
+/// The routed skills in effect for a session, each with the request (the user
+/// message, counted from 0) that loaded it, read from the skills registry's
+/// durable session journal: a skill stays in effect across turns and restarts
+/// without being routed again, at the revision it was loaded with, and sits
+/// in the same place on every turn. A skill the user switched off drops out
+/// at once. Keeps the newest [`SKILLS_PER_SESSION`]; skills loaded explicitly
+/// (with no request) reached the model through their tool call instead.
+///
+/// `routed_now` carries this turn's routing scores; a skill loaded by an
+/// earlier turn already cleared the load threshold, and counts as certain.
+pub fn routed_skills(
+    state: &SkillSessionState,
+    routed_now: &[LoadedSkill],
+) -> Vec<(usize, LoadedSkill)> {
+    let mut routed: Vec<(usize, LoadedSkill)> = state
+        .effective_skills
+        .iter()
+        .filter_map(|skill| {
+            let request = usize::try_from(skill.request_index?).ok()?;
+            let score = routed_now
+                .iter()
+                .find(|now| now.id == skill.skill_id)
+                .map_or(1.0, |now| now.score);
+            Some((
+                request,
+                LoadedSkill {
+                    id: skill.skill_id,
+                    name: skill.title.clone(),
+                    score,
+                    content: skill.markdown_body.clone(),
+                },
+            ))
+        })
+        .collect();
+    let excess = routed.len().saturating_sub(SKILLS_PER_SESSION);
+    routed.drain(..excess);
+    routed
 }
 
 /// Append each loaded skill to the user message that loaded it, as one

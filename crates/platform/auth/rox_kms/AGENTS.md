@@ -1,6 +1,6 @@
 # rox_kms
 
-The one way to store a user or third-party secret in Postgres (CS-72): AWS KMS plus
+The one way to store a user or third-party secret in Postgres (CS-72): a KMS plus
 AES-256-GCM, bound to a `Purpose`, a scheme version and an owner. Model caller:
 `crates/ai/teammates/agent_api_keys/outbound/src/kms.rs` and its `kms/test.rs`.
 
@@ -9,9 +9,9 @@ AES-256-GCM, bound to a `Purpose`, a scheme version and an owner. Model caller:
 - `src/purpose.rs`: `Purpose`, `ContextKey` (kebab-case, checked at compile time).
   `src/context.rs`: `EncryptionContext` (`new`, `unmigrated`), its KMS map and
   associated data. `src/direct.rs`, `envelope.rs`, `wrapper.rs`: the three schemes.
-- Owns the `Kms` port, `AwsKms`, `FakeKms` (`fake` feature) and the column types.
-  Not here: each feature's purpose, keys, golden vectors, value normalization and
-  plaintext encoding; they live with the feature.
+- Owns the `Kms` and `KmsSigning` ports, `AwsKms`, `ScalewayKms` (`scaleway` feature,
+  not wired yet), `FakeKms` (`fake` feature) and the column types. Not here: each
+  feature's purpose, keys, golden vectors, value normalization and plaintext encoding.
 
 ## Recipes
 
@@ -40,7 +40,11 @@ AES-256-GCM, bound to a `Purpose`, a scheme version and an owner. Model caller:
 - `open` refuses a row whose version differs from the context's before calling KMS.
 - Decrypt uses the row's `kms_key_id` (`writer`/`reader`) or only the configured
   key (`pinned`, WhatsApp); keep each caller's choice.
+- Never change `ScalewayKms`'s associated-data encoding (purpose, version,
+  `kms_map()`): rows stop opening. It takes key UUIDs and `scw:` ids, not AWS
+  ARNs, reports no `invalid_ciphertext`, accepts only P-256 public keys and
+  canonical DER signatures, and refuses a non-`https` API URL override.
 - `KmsError` exposes retryability and explicit ciphertext rejection. Never log
-  the AWS error detail.
+  a provider's error detail.
 
 Rules: `.agents/rules/rust/security.md` (CS-72).

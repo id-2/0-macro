@@ -1,4 +1,6 @@
+import type { EffectiveSet } from '@app/lib/extension-host/core/types';
 import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
+import { mapEffectiveSetDto } from '@queries/extensions/effective-set';
 import {
   cleanup,
   fireEvent,
@@ -6,23 +8,40 @@ import {
   waitFor,
   within,
 } from '@solidjs/testing-library';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { createFakeExtensionsService } from '../tests/fake-source';
 import { AGENT_GRAPH_ID, installState } from '../tests/fixtures';
 import { renderSurface } from '../tests/render-surface';
 
+let surfacesFlagEnabled = false;
+let effectiveSetFixture: EffectiveSet | undefined;
+
 // The desktop view; the mobile view has its own entry branch.
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
-// No Posthog provider in tests: flagged surfaces stay off.
+// No Posthog provider in tests: flagged surfaces stay off unless a test enables them.
 vi.mock('@app/lib/analytics/posthog', () => ({
-  useFeatureFlag: () => () => false,
+  useFeatureFlag: () => () => ({
+    enabled: surfacesFlagEnabled,
+    payload: undefined,
+    loading: false,
+  }),
 }));
 vi.mock('@queries/extensions/effective-set', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useExtensionEffectiveSetQuery: () => ({ data: undefined }),
+  useExtensionEffectiveSetQuery: () => ({ data: effectiveSetFixture }),
 }));
 
 beforeEach(() => {
+  surfacesFlagEnabled = false;
+  effectiveSetFixture = undefined;
   setInterfaceLanguage('en');
   vi.stubGlobal(
     'ResizeObserver',
@@ -283,5 +302,204 @@ describe('Extensions: the owner scenario «Граф агентов»', () => {
 
     fireEvent.click(docsChip);
     expect(tiles()).toHaveLength(2);
+  });
+
+  it('hides TemporaryBadge when enableExtensionSurfacesV2 returns { enabled: false } and shows it when enabled', async () => {
+    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    effectiveSetFixture = mapEffectiveSetDto('u-1', {
+      identity: { userId: 'u-1', teamId: null, profileId: 'p-team' },
+      packages: [
+        {
+          id: AGENT_GRAPH_ID,
+          version: '1.2.0',
+          installId: 'inst-1',
+          profileId: 'p-team',
+          grantedCapabilities: ['tasks.read'],
+          expiresAt,
+          enabledByAgent: true,
+        },
+      ],
+      slotHolders: {},
+    });
+
+    const service = createFakeExtensionsService({
+      'p-team': {
+        [AGENT_GRAPH_ID]: installState(),
+      },
+    });
+
+    surfacesFlagEnabled = false;
+    renderSurface(service, {
+      tab: 'installed',
+      packageId: AGENT_GRAPH_ID,
+      search: { profile: 'p-team' },
+    });
+    await screen.findByRole('heading', { level: 1, name: NAME });
+    expect(screen.queryByTestId('temporary-enable')).toBeNull();
+    cleanup();
+
+    surfacesFlagEnabled = true;
+    renderSurface(service, {
+      tab: 'installed',
+      packageId: AGENT_GRAPH_ID,
+      search: { profile: 'p-team' },
+    });
+    await screen.findByRole('heading', { level: 1, name: NAME });
+    const badge = await screen.findByTestId('temporary-enable');
+    expect(badge.textContent).toContain('enabled by an agent');
+    expect(
+      within(badge).getByRole('button', { name: 'Keep enabled' })
+    ).toBeTruthy();
+  });
+
+  function setClipboard(clipboard: Pick<Clipboard, 'writeText'> | undefined) {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: clipboard,
+    });
+    onTestFinished(() => {
+      if (descriptor) {
+        Object.defineProperty(navigator, 'clipboard', descriptor);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    });
+  }
+
+  const guideEffectiveSet = {
+    identity: { userId: 'u-1', teamId: null, profileId: 'p-team' },
+    packages: [
+      {
+        id: AGENT_GRAPH_ID,
+        version: '1.2.0',
+        installId: 'inst-1',
+        profileId: 'p-team',
+        grantedCapabilities: ['tasks.read'],
+      },
+    ],
+    slotHolders: {
+      'chat-code-block': `${AGENT_GRAPH_ID}/sql-renderer`,
+    },
+  };
+
+  it('gates the 7-tab Plugin Guide behind enableExtensionSurfacesV2 and copies the agent catalog report', async () => {
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined);
+    setClipboard({ writeText });
+    effectiveSetFixture = mapEffectiveSetDto('u-1', guideEffectiveSet);
+
+    const service = createFakeExtensionsService();
+
+    // Flag off: tab absent and direct URL / tab='guide' falls back to browse.
+    surfacesFlagEnabled = false;
+    renderSurface(service, { tab: 'guide' });
+    expect(screen.queryByRole('radio', { name: 'Plugin Guide' })).toBeNull();
+    expect(screen.queryByTestId('plugin-guide')).toBeNull();
+    expect(tiles()).toHaveLength(2);
+    cleanup();
+
+    // Flag on: 7-tab Plugin Guide renders and Copy for agent copies the canonical payload.
+    surfacesFlagEnabled = true;
+    renderSurface(service, { tab: 'guide' });
+    const guide = await screen.findByTestId('plugin-guide');
+    for (const label of [
+      'Contributions',
+      'UI Slots',
+      'Capabilities',
+      'Transforms',
+      'Events & Hooks',
+      'Safe Mode',
+      'Live Holders',
+    ]) {
+      expect(within(guide).getByRole('radio', { name: label })).toBeTruthy();
+    }
+
+    fireEvent.click(within(guide).getByRole('radio', { name: 'Live Holders' }));
+    await waitFor(() =>
+      expect(
+        within(guide).getByText(`${AGENT_GRAPH_ID}/sql-renderer`)
+      ).toBeTruthy()
+    );
+
+    fireEvent.click(within(guide).getByTestId('copy-surfaces-for-agent'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    const copiedJson = JSON.parse(writeText.mock.calls[0]?.[0] as string) as {
+      catalog: { slots: unknown[]; contributionKinds: unknown[] };
+      slotHolders: Record<string, string>;
+      enabledPackages: string[];
+      safeMode: boolean;
+    };
+    expect(copiedJson.catalog.slots).toHaveLength(19);
+    expect(copiedJson.catalog.contributionKinds).toHaveLength(18);
+    expect(copiedJson.slotHolders['chat-code-block']).toBe(
+      `${AGENT_GRAPH_ID}/sql-renderer`
+    );
+    expect(copiedJson.enabledPackages).toEqual([AGENT_GRAPH_ID]);
+    expect(copiedJson.safeMode).toBe(false);
+  });
+
+  it('reports a failed Plugin Guide copy when Clipboard is unavailable', async () => {
+    setClipboard(undefined);
+    surfacesFlagEnabled = true;
+    renderSurface(createFakeExtensionsService(), { tab: 'guide' });
+    const guide = within(await screen.findByTestId('plugin-guide'));
+
+    fireEvent.click(guide.getByRole('button', { name: 'Copy for agent' }));
+
+    expect(guide.getByRole('button', { name: 'Copy for agent' })).toBeTruthy();
+    expect(guide.getByRole('status').textContent).toBe(
+      'Could not copy the report. Try again.'
+    );
+  });
+
+  it('announces Plugin Guide denial, then copies the safe-mode report on retry', async () => {
+    const retry = Promise.withResolvers<void>();
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockRejectedValueOnce(
+        new DOMException('Private details', 'NotAllowedError')
+      )
+      .mockReturnValueOnce(retry.promise);
+    setClipboard({ writeText });
+    surfacesFlagEnabled = true;
+    effectiveSetFixture = mapEffectiveSetDto('u-1', {
+      // Even stale package and slot entries must stay out of the report.
+      ...guideEffectiveSet,
+      safeMode: {
+        reason: 'manual',
+        suspects: [AGENT_GRAPH_ID],
+        enteredAt: '2026-12-21T00:00:00Z',
+      },
+    });
+    renderSurface(createFakeExtensionsService(), { tab: 'guide' });
+    const guide = within(await screen.findByTestId('plugin-guide'));
+    const button = guide.getByRole('button', { name: 'Copy for agent' });
+
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(guide.getByRole('status').textContent).toBe(
+        'Could not copy the report. Try again.'
+      )
+    );
+
+    fireEvent.click(button);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(guide.getByRole('status').textContent).toBe('');
+    retry.resolve();
+    await waitFor(() =>
+      expect(guide.getByRole('status').textContent).toBe('Copied for agent')
+    );
+    expect(JSON.parse(writeText.mock.calls[1]![0])).toEqual({
+      catalog: expect.objectContaining({
+        slots: expect.any(Array),
+        contributionKinds: expect.any(Array),
+      }),
+      slotHolders: {},
+      enabledPackages: [],
+      safeMode: true,
+    });
   });
 });

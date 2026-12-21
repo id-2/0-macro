@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO rox_mailboxes (account_id, handle, state, inbound_ready, outbound_ready, updated_at)\n        VALUES ($1, $2, 'outbound_ready', true, true, NOW())\n        ON CONFLICT (account_id) DO UPDATE\n        SET handle = EXCLUDED.handle,\n            state = CASE WHEN rox_mailboxes.state = 'blocked' THEN 'blocked' ELSE 'outbound_ready' END,\n            inbound_ready = CASE WHEN rox_mailboxes.state = 'blocked' THEN false ELSE true END,\n            outbound_ready = CASE WHEN rox_mailboxes.state = 'blocked' THEN false ELSE true END,\n            updated_at = NOW()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "41b5dc000bd7bb7705546812266ada1fb96d52f33787d283d8b3557df9992a8d"
+}

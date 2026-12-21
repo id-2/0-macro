@@ -32,8 +32,11 @@ use tokio::time::Instant;
 use uuid::Uuid;
 
 use super::context::ApiContext;
-use crate::service::webauthn::{self, AssertionInput, WebAuthnConfig, WebAuthnError};
+use crate::service::webauthn::{
+    self, AssertionInput, StoredCredential, WebAuthnConfig, WebAuthnError,
+};
 use crate::service::{
+    inference_keys::{AccountQuotasReadError, OmniRouteCoreClient},
     owner_admins, owner_allocations, owner_capacity,
     owner_change::{Change, ChangeError},
     owner_directory, owner_membership, owner_policy, owner_services, owner_supply,
@@ -54,6 +57,95 @@ struct OwnerState {
     passkey_sha256: Option<[u8; 32]>,
     webauthn: WebAuthnConfig,
     anonymous_audit_slots: Mutex<[Instant; ANONYMOUS_AUDIT_LIMIT]>,
+    account_quotas_core: Result<Arc<OmniRouteCoreClient>, AccountQuotasReadError>,
+}
+
+const CORE_READ_LIVE: &str = "live";
+const CORE_READ_NOT_CONFIGURED: &str = "not_configured";
+const CORE_READ_UNAVAILABLE: &str = "unavailable";
+
+/// A Core read as the owner console sees it: a state, and data only when live.
+fn core_read_state<T: Serialize>(read: Result<T, AccountQuotasReadError>) -> (&'static str, Value) {
+    match read.map(serde_json::to_value) {
+        Ok(Ok(value)) => (CORE_READ_LIVE, value),
+        Err(AccountQuotasReadError::NotConfigured) => (CORE_READ_NOT_CONFIGURED, Value::Null),
+        Ok(Err(_)) | Err(AccountQuotasReadError::Unavailable) => {
+            (CORE_READ_UNAVAILABLE, Value::Null)
+        }
+    }
+}
+
+const ACCOUNT_REQUEST_TRACE_LIMIT: usize = 20;
+/// Longest model name, pool name, reason or state the console will show.
+const ACCOUNT_REQUEST_TRACE_TEXT_MAX: usize = 256;
+
+/// Owner projection of one routed request: when, which model was asked for and
+/// served, through which pool, and why a fallback happened. Every other upstream
+/// field (request, key and account ids, token counts, payloads) is dropped.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AccountRequestTrace {
+    at: DateTime<Utc>,
+    model_requested: Option<String>,
+    model_served: Option<String>,
+    served_pool_id: Option<String>,
+    fallback_reason: Option<String>,
+    state: String,
+}
+
+impl AccountRequestTrace {
+    /// Short single-line labels only, so a request payload can never ride along.
+    fn is_bounded(&self) -> bool {
+        [
+            self.model_requested.as_deref(),
+            self.model_served.as_deref(),
+            self.served_pool_id.as_deref(),
+            self.fallback_reason.as_deref(),
+            Some(self.state.as_str()),
+        ]
+        .into_iter()
+        .flatten()
+        .all(|text| {
+            text.chars().count() <= ACCOUNT_REQUEST_TRACE_TEXT_MAX
+                && !text.chars().any(char::is_control)
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct AccountRequestTraces {
+    requests: Vec<AccountRequestTrace>,
+}
+
+/// Read the last routed requests of an account UUID the owner gate already
+/// resolved. Anything but a well-formed 200 is "unavailable", never an empty list.
+async fn read_account_request_traces(
+    core: &OmniRouteCoreClient,
+    account_id: Uuid,
+) -> Result<Vec<AccountRequestTrace>, AccountQuotasReadError> {
+    // The existing Core client owns the credential, timeout and no-redirect policy.
+    let response = core
+        .authenticated_request(
+            reqwest::Method::GET,
+            &format!("/rox/owner/supply/accounts/{account_id}/requests"),
+        )
+        .ok_or(AccountQuotasReadError::NotConfigured)?
+        .header(reqwest::header::CACHE_CONTROL, "no-cache, no-store")
+        .send()
+        .await
+        .map_err(|_| AccountQuotasReadError::Unavailable)?;
+    if response.status() != reqwest::StatusCode::OK {
+        return Err(AccountQuotasReadError::Unavailable);
+    }
+    let mut traces: AccountRequestTraces = response
+        .json()
+        .await
+        .map_err(|_| AccountQuotasReadError::Unavailable)?;
+    traces.requests.truncate(ACCOUNT_REQUEST_TRACE_LIMIT);
+    if !traces.requests.iter().all(AccountRequestTrace::is_bounded) {
+        return Err(AccountQuotasReadError::Unavailable);
+    }
+    Ok(traces.requests)
 }
 
 fn configured_owner(value: Option<&str>) -> Option<Uuid> {
@@ -85,6 +177,12 @@ impl OwnerState {
             None => vec![owner_admins::DEFAULT_BOOTSTRAP_OWNER_EMAIL.to_owned()],
         };
         state.check_db_admins = true;
+        state.account_quotas_core = OmniRouteCoreClient::from_env()
+            .map_err(|_| AccountQuotasReadError::Unavailable)
+            .and_then(|core| {
+                core.map(Arc::new)
+                    .ok_or(AccountQuotasReadError::NotConfigured)
+            });
         state
     }
 
@@ -113,7 +211,39 @@ impl OwnerState {
             }),
             webauthn,
             anonymous_audit_slots: Mutex::new([Instant::now(); ANONYMOUS_AUDIT_LIMIT]),
+            account_quotas_core: Err(AccountQuotasReadError::NotConfigured),
         }
+    }
+
+    /// Live remaining quotas and the last routed requests for an account the caller
+    /// has already authorized, validated and durably audited. The two Core reads
+    /// fail independently, and Core being down is reported as a state, never as
+    /// locally stored (stale or zero) amounts or an empty trace.
+    async fn overlay_account_quotas(&self, mut local: Value) -> Value {
+        let account = local
+            .get("account_id")
+            .and_then(Value::as_str)
+            .and_then(|id| Uuid::parse_str(id).ok());
+        let (snapshot, traces) = match (&self.account_quotas_core, account) {
+            (Ok(core), Some(account)) => tokio::join!(
+                core.read_account_quotas(account),
+                read_account_request_traces(core, account)
+            ),
+            (Err(error), _) => (Err(*error), Err(*error)),
+            (Ok(_), None) => (
+                Err(AccountQuotasReadError::Unavailable),
+                Err(AccountQuotasReadError::Unavailable),
+            ),
+        };
+        let (quota_state, quotas) = core_read_state(snapshot);
+        let (request_trace_state, request_traces) = core_read_state(traces);
+        if let Some(root) = local.as_object_mut() {
+            root.insert("quota_state".to_owned(), json!(quota_state));
+            root.insert("quotas".to_owned(), quotas);
+            root.insert("request_trace_state".to_owned(), json!(request_trace_state));
+            root.insert("request_traces".to_owned(), request_traces);
+        }
+        local
     }
 
     // Each slot admits one rejection per rolling minute, across all routes and
@@ -131,8 +261,11 @@ impl OwnerState {
         true
     }
 
-    fn command_key(&self) -> Result<&[u8; 32], Failure> {
-        self.passkey_sha256.as_ref().ok_or(Failure::Forbidden)
+    fn pinned_command_key(&self, owner: Uuid) -> Option<&[u8; 32]> {
+        // A legacy email/admin grant is not a deployment-pinned owner identity.
+        self.passkey_sha256
+            .as_ref()
+            .filter(|_| self.owner == Some(owner))
     }
 }
 
@@ -154,6 +287,8 @@ enum Endpoint {
     Read,
     Preview,
     Execute,
+    SudoPreview,
+    SudoActivate,
     Download,
 }
 
@@ -165,6 +300,8 @@ impl Endpoint {
             Self::Read => "read",
             Self::Preview => "preview",
             Self::Execute => "execute",
+            Self::SudoPreview => "sudo_preview",
+            Self::SudoActivate => "sudo_activate",
             Self::Download => "download",
         }
     }
@@ -190,6 +327,14 @@ fn router_with_state(state: OwnerState, correlation: CorrelationState) -> Router
         .route(
             "/owner/commands/execute",
             route(MethodFilter::POST, Execute),
+        )
+        .route(
+            "/owner/sudo/preview",
+            route(MethodFilter::POST, SudoPreview),
+        )
+        .route(
+            "/owner/sudo/activate",
+            route(MethodFilter::POST, SudoActivate),
         )
         .route("/owner/exports/{id}", route(MethodFilter::GET, Download))
         .layer(DefaultBodyLimit::max(32 * 1024))
@@ -375,7 +520,11 @@ impl DirectSession {
         }
         let protected = matches!(
             endpoint,
-            Endpoint::Read | Endpoint::Preview | Endpoint::Execute
+            Endpoint::Read
+                | Endpoint::Preview
+                | Endpoint::Execute
+                | Endpoint::SudoPreview
+                | Endpoint::SudoActivate
         );
         if protected || headers.contains_key(header::ORIGIN) {
             let mut origins = headers.get_all(header::ORIGIN).iter();
@@ -681,6 +830,32 @@ impl Command {
         }
         Ok(())
     }
+    fn allows_sudo(&self) -> bool {
+        matches!(
+            &self.action,
+            Action::Change { domain: Domain::Allocations, input }
+                if matches!(input["action"].as_str(), Some("set_allocation" | "grant_boost" | "set_ai_pause"))
+        )
+    }
+
+    fn preview_echo(&self) -> Result<Value, Failure> {
+        if matches!(
+            self.action,
+            Action::Change {
+                domain: Domain::Supply,
+                ..
+            }
+        ) {
+            // Only the reviewed projection may leave this boundary. Do not serialize
+            // the supply input, even transiently, or let newly added fields leak.
+            return Ok(json!({
+                "command_id":self.command_id,"reason":self.reason,
+                "action":{"kind":"change","domain":"supply","input":{}}
+            }));
+        }
+        serde_json::to_value(self).map_err(|_| Failure::Invalid)
+    }
+
     fn fingerprint(&self) -> Result<[u8; 32], Failure> {
         if matches!(self.action, Action::Change { .. }) {
             return fingerprint(self);
@@ -711,6 +886,28 @@ struct Confirmation {
     command: Command,
     preview_id: Uuid,
     version: i64,
+    assertion: Option<Assertion>,
+}
+
+impl Assertion {
+    fn input(&self) -> AssertionInput<'_> {
+        AssertionInput {
+            credential_id: &self.credential_id,
+            client_data_json: &self.client_data_json,
+            authenticator_data: &self.authenticator_data,
+            signature: &self.signature,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SudoPreviewBody {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SudoConfirmation {
+    preview_id: Uuid,
     assertion: Assertion,
 }
 
@@ -720,6 +917,8 @@ enum Operation {
     Read(DomainRead),
     Preview(Command),
     Execute(Confirmation),
+    SudoPreview,
+    SudoActivate(SudoConfirmation),
     Download(Uuid),
 }
 
@@ -773,6 +972,20 @@ impl Operation {
                 proof.command.validate()?;
                 Self::Execute(proof)
             }
+            Endpoint::SudoPreview => {
+                let Json(_) =
+                    Json::<SudoPreviewBody>::from_request(Request::from_parts(parts, body), &())
+                        .await
+                        .map_err(|_| Failure::Invalid)?;
+                Self::SudoPreview
+            }
+            Endpoint::SudoActivate => {
+                let Json(proof) =
+                    Json::<SudoConfirmation>::from_request(Request::from_parts(parts, body), &())
+                        .await
+                        .map_err(|_| Failure::Invalid)?;
+                Self::SudoActivate(proof)
+            }
         })
     }
 }
@@ -821,7 +1034,20 @@ impl Event {
                     event.scope = Some(json!(filter));
                 }
             }
-            Some(Operation::Read(read)) => event.action = read.domain.name(),
+            Some(Operation::SudoPreview | Operation::SudoActivate(_)) => {
+                event.scope = Some(json!("routine_allocations"));
+            }
+            Some(Operation::Read(read)) => {
+                event.action = read.domain.name();
+                if is_account_quotas_read(read) {
+                    // The journal names whose quotas the owner looked at.
+                    event.target_id = read
+                        .query
+                        .get("account_id")
+                        .and_then(Value::as_str)
+                        .and_then(|id| Uuid::parse_str(id).ok());
+                }
+            }
             Some(Operation::Download(id)) => event.target_id = Some(*id),
             Some(Operation::Audit(filter)) => event.scope = Some(json!(filter)),
             _ => {}
@@ -1010,6 +1236,12 @@ async fn is_admitted_owner(
     Ok(false)
 }
 
+fn is_account_quotas_read(read: &DomainRead) -> bool {
+    matches!(read.domain, Domain::Allocations)
+        && read.query.get("view").and_then(Value::as_str)
+            == Some(owner_allocations::ACCOUNT_QUOTAS_VIEW)
+}
+
 async fn transact(
     state: &OwnerState,
     endpoint: Endpoint,
@@ -1033,6 +1265,17 @@ async fn transact(
         Ok(Operation::Preview(command) | Operation::Execute(Confirmation { command, .. }))
             if matches!(command.action, Action::Change { domain: Domain::Policy, .. })
     );
+    let supply_dashboard = matches!(
+        &op,
+        Ok(Operation::Read(read))
+            if matches!(read.domain, Domain::Supply)
+                && read.query.get("pool_id").is_none_or(Value::is_null)
+                && matches!(
+                    read.query.get("view").and_then(Value::as_str),
+                    None | Some("dashboard" | "pools")
+                )
+    );
+    let account_quotas = matches!(&op, Ok(Operation::Read(read)) if is_account_quotas_read(read));
     let mut conn = state.db.acquire().await?;
     if policy {
         // Waiting inside REPEATABLE READ would freeze a pre-lock snapshot.
@@ -1097,7 +1340,19 @@ async fn transact(
     };
     event.record(&mut tx, "result", outcome).await?;
     tx.commit().await?;
-    result
+    drop(conn);
+    match result {
+        Ok(value) if supply_dashboard => Ok(
+            crate::service::owner_supply_telemetry::overlay_owner_supply_dashboard(
+                value,
+                state.account_quotas_core.as_deref().map_err(|error| *error),
+            )
+            .await,
+        ),
+        // Core is contacted only after the audited read committed and released its connection.
+        Ok(value) if account_quotas => Ok(state.overlay_account_quotas(value).await),
+        result => result,
+    }
 }
 
 async fn apply(
@@ -1109,9 +1364,11 @@ async fn apply(
     event: &mut Event,
 ) -> Result<Value, Failure> {
     match op {
-        Operation::Session => Ok(
-            json!({"owner_account_id":owner,"csrf_token":URL_SAFE_NO_PAD.encode(auth.csrf(owner).finalize().into_bytes())}),
-        ),
+        Operation::Session => Ok(json!({
+            "owner_account_id":owner,
+            "csrf_token":URL_SAFE_NO_PAD.encode(auth.csrf(owner).finalize().into_bytes()),
+            "sudo_expires_at":active_sudo(conn, state, auth, owner).await?,
+        })),
         Operation::Audit(filter) => {
             let (ids, next) = filter.snapshot(conn, event.request_id).await?;
             read_events(conn, &ids, next, false).await
@@ -1120,6 +1377,10 @@ async fn apply(
         Operation::Download(id) => download(conn, auth, owner, id).await,
         Operation::Preview(command) => preview(conn, state, auth, owner, &command, event).await,
         Operation::Execute(proof) => execute(conn, state, auth, owner, &proof, event).await,
+        Operation::SudoPreview => preview_sudo(conn, state, auth, owner).await,
+        Operation::SudoActivate(proof) => {
+            activate_sudo(conn, state, auth, owner, proof, event).await
+        }
     }
 }
 
@@ -1223,6 +1484,155 @@ fn effects(event: &mut Event, version: i64, count: usize) {
     event.after = Some(json!({"generation":version+1,"available":version==0,"events":count}));
 }
 
+async fn allowed_credentials(
+    conn: &mut PgConnection,
+    state: &OwnerState,
+    owner: Uuid,
+) -> Result<Vec<String>, Failure> {
+    let credentials: Vec<Vec<u8>> = if let Some(pin) = state.pinned_command_key(owner) {
+        sqlx::query_scalar(
+            "SELECT credential_id FROM webauthn_credentials
+             WHERE account_id=$1 AND revoked_at IS NULL AND sha256(public_key_cose)=$2
+             FOR SHARE",
+        )
+        .bind(owner)
+        .bind(pin.as_slice())
+        .fetch_all(&mut *conn)
+        .await?
+    } else if state.check_db_admins {
+        sqlx::query_scalar(
+            "SELECT credential_id FROM webauthn_credentials
+             WHERE account_id=$1 AND revoked_at IS NULL
+             FOR SHARE",
+        )
+        .bind(owner)
+        .fetch_all(&mut *conn)
+        .await?
+    } else {
+        return Err(Failure::Forbidden);
+    };
+    if credentials.is_empty() {
+        return Err(Failure::Forbidden);
+    }
+    Ok(credentials
+        .into_iter()
+        .map(|id| URL_SAFE_NO_PAD.encode(id))
+        .collect())
+}
+
+async fn active_sudo(
+    conn: &mut PgConnection,
+    state: &OwnerState,
+    auth: &DirectSession,
+    owner: Uuid,
+) -> Result<Option<DateTime<Utc>>, Failure> {
+    let Some(pin) = state.pinned_command_key(owner) else {
+        return Ok(None);
+    };
+    Ok(sqlx::query_scalar(
+        "SELECT s.expires_at FROM owner_sudo_sessions s
+         JOIN webauthn_credentials c ON c.id=s.credential_id AND c.account_id=s.owner_account_id
+         WHERE s.owner_account_id=$1 AND s.session_fingerprint=$2
+           AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+           AND c.revoked_at IS NULL AND sha256(c.public_key_cose)=$3
+         FOR SHARE OF s,c",
+    )
+    .bind(owner)
+    .bind(auth.fingerprint.as_slice())
+    .bind(pin.as_slice())
+    .fetch_optional(conn)
+    .await?)
+}
+
+async fn preview_sudo(
+    conn: &mut PgConnection,
+    state: &OwnerState,
+    auth: &DirectSession,
+    owner: Uuid,
+) -> Result<Value, Failure> {
+    state.pinned_command_key(owner).ok_or(Failure::Forbidden)?;
+    let allowed = allowed_credentials(conn, state, owner).await?;
+    let preview_id = Uuid::now_v7();
+    let challenge = webauthn::generate_challenge_b64();
+    sqlx::query("DELETE FROM owner_sudo_previews WHERE expires_at<=clock_timestamp()")
+        .execute(&mut *conn)
+        .await?;
+    let expires_at: DateTime<Utc> = sqlx::query_scalar(
+        "INSERT INTO owner_sudo_previews
+         (preview_id,owner_account_id,session_fingerprint,challenge,expires_at)
+         VALUES ($1,$2,$3,$4,LEAST(to_timestamp($5::bigint),clock_timestamp()+$6::bigint*interval '1 second'))
+         ON CONFLICT (owner_account_id,session_fingerprint) DO UPDATE SET
+           preview_id=EXCLUDED.preview_id, challenge=EXCLUDED.challenge, expires_at=EXCLUDED.expires_at
+         RETURNING expires_at",
+    )
+    .bind(preview_id)
+    .bind(owner)
+    .bind(auth.fingerprint.as_slice())
+    .bind(&challenge)
+    .bind(auth.expires_at)
+    .bind(webauthn::CHALLENGE_TTL_SECONDS)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(json!({
+        "preview_id":preview_id,"challenge":challenge,"rp_id":state.webauthn.rp_id,
+        "user_verification":"required","allow_credentials":allowed,"expires_at":expires_at
+    }))
+}
+
+async fn activate_sudo(
+    conn: &mut PgConnection,
+    state: &OwnerState,
+    auth: &DirectSession,
+    owner: Uuid,
+    proof: SudoConfirmation,
+    event: &mut Event,
+) -> Result<Value, Failure> {
+    let pin = state.pinned_command_key(owner).ok_or(Failure::Forbidden)?;
+    let credential =
+        webauthn::lock_owner_credential_in_tx(conn, owner, &proof.assertion.credential_id, pin)
+            .await?;
+    // Rollback restores the challenge if verification or activation fails.
+    let challenge: String = sqlx::query_scalar(
+        "DELETE FROM owner_sudo_previews WHERE preview_id=$1 AND owner_account_id=$2
+         AND session_fingerprint=$3 AND expires_at>clock_timestamp() RETURNING challenge",
+    )
+    .bind(proof.preview_id)
+    .bind(owner)
+    .bind(auth.fingerprint.as_slice())
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(Failure::Forbidden)?;
+    webauthn::verify_owner_assertion_in_tx(
+        conn,
+        &state.webauthn,
+        &credential,
+        &challenge,
+        &proof.assertion.input(),
+    )
+    .await?;
+    sqlx::query("DELETE FROM owner_sudo_sessions WHERE expires_at<=clock_timestamp()")
+        .execute(&mut *conn)
+        .await?;
+    let expires_at: DateTime<Utc> = sqlx::query_scalar(
+        "INSERT INTO owner_sudo_sessions (owner_account_id,session_fingerprint,credential_id,granted_at,expires_at)
+         SELECT $1,$2,$3,statement_timestamp(),LEAST(to_timestamp($4::bigint),statement_timestamp()+interval '15 minutes')
+         WHERE to_timestamp($4::bigint)>statement_timestamp()
+         ON CONFLICT (owner_account_id,session_fingerprint) DO UPDATE SET
+           credential_id=EXCLUDED.credential_id, granted_at=EXCLUDED.granted_at,
+           expires_at=EXCLUDED.expires_at, revoked_at=NULL
+         RETURNING expires_at",
+    )
+    .bind(owner)
+    .bind(auth.fingerprint.as_slice())
+    .bind(credential.id)
+    .bind(auth.expires_at)
+    .fetch_optional(conn)
+    .await?
+    .ok_or(Failure::Unauthorized)?;
+    event.after = Some(json!({"expires_at":expires_at}));
+    Ok(json!({"expires_at":expires_at}))
+}
+
 async fn preview(
     conn: &mut PgConnection,
     state: &OwnerState,
@@ -1241,36 +1651,9 @@ async fn preview(
     {
         return Err(Failure::Conflict);
     }
-    let credentials: Vec<Vec<u8>> = if Some(owner) == state.owner && state.passkey_sha256.is_some()
-    {
-        sqlx::query_scalar(
-            "SELECT credential_id FROM webauthn_credentials
-             WHERE account_id=$1 AND revoked_at IS NULL AND sha256(public_key_cose)=$2
-             FOR SHARE",
-        )
-        .bind(owner)
-        .bind(state.command_key()?.as_slice())
-        .fetch_all(&mut *conn)
-        .await?
-    } else if state.check_db_admins {
-        sqlx::query_scalar(
-            "SELECT credential_id FROM webauthn_credentials
-             WHERE account_id=$1 AND revoked_at IS NULL
-             FOR SHARE",
-        )
-        .bind(owner)
-        .fetch_all(&mut *conn)
-        .await?
-    } else {
-        return Err(Failure::Forbidden);
-    };
-    if credentials.is_empty() {
-        return Err(Failure::Forbidden);
-    }
-    let allowed: Vec<_> = credentials
-        .iter()
-        .map(|id| URL_SAFE_NO_PAD.encode(id))
-        .collect();
+    let allowed = allowed_credentials(conn, state, owner).await?;
+    let requires_assertion =
+        !command.allows_sudo() || active_sudo(conn, state, auth, owner).await?.is_none();
     // Freeze the exact records being authorized; later audit writes cannot
     // silently enlarge the preview or change its pagination boundary.
     let (ids, next) = match &command.action {
@@ -1309,23 +1692,21 @@ async fn preview(
         effects(event, version, ids.len());
     }
     Ok(
-        json!({"preview_id":preview_id,"command":command,"version":version,"challenge":challenge,
+        json!({"preview_id":preview_id,"command":command.preview_echo()?,"version":version,"challenge":challenge,
         "rp_id":state.webauthn.rp_id,"user_verification":"required","allow_credentials":allowed,
-        "expires_at":expires_at,"before":event.before,"after":event.after,"next_before":next}),
+        "requires_assertion":requires_assertion,"expires_at":expires_at,
+        "before":event.before,"after":event.after,"next_before":next}),
     )
 }
 
-async fn execute(
+async fn lock_command_credential(
     conn: &mut PgConnection,
     state: &OwnerState,
-    auth: &DirectSession,
     owner: Uuid,
-    proof: &Confirmation,
-    event: &mut Event,
-) -> Result<Value, Failure> {
-    let assertion = &proof.assertion;
-    let expected_key: [u8; 32] = if Some(owner) == state.owner && state.passkey_sha256.is_some() {
-        *state.command_key()?
+    assertion: &Assertion,
+) -> Result<StoredCredential, Failure> {
+    let expected_key: [u8; 32] = if let Some(pin) = state.pinned_command_key(owner) {
+        *pin
     } else if state.check_db_admins {
         let cred_bytes = URL_SAFE_NO_PAD
             .decode(assertion.credential_id.as_bytes())
@@ -1343,14 +1724,29 @@ async fn execute(
     } else {
         return Err(Failure::Forbidden);
     };
-    let credential = webauthn::lock_owner_credential_in_tx(
-        conn,
-        owner,
-        &assertion.credential_id,
-        &expected_key,
+    Ok(
+        webauthn::lock_owner_credential_in_tx(conn, owner, &assertion.credential_id, &expected_key)
+            .await?,
     )
-    .await?;
+}
+
+async fn execute(
+    conn: &mut PgConnection,
+    state: &OwnerState,
+    auth: &DirectSession,
+    owner: Uuid,
+    proof: &Confirmation,
+    event: &mut Event,
+) -> Result<Value, Failure> {
     let command = &proof.command;
+    let fresh = match &proof.assertion {
+        Some(assertion) => Some((
+            lock_command_credential(conn, state, owner, assertion).await?,
+            assertion,
+        )),
+        None if command.allows_sudo() => None,
+        None => return Err(Failure::Forbidden),
+    };
     let digest = command.fingerprint()?;
     let previous = sqlx::query!(
         "SELECT request_id,actor_account_id,session_fingerprint,command_fingerprint,preview_id,generation,
@@ -1361,7 +1757,10 @@ async fn execute(
     .fetch_optional(&mut *conn)
     .await?;
     if let Some(row) = previous {
-        if row.actor_account_id != owner || row.session_fingerprint != auth.fingerprint {
+        if row.actor_account_id != owner
+            || row.session_fingerprint != auth.fingerprint
+            || (fresh.is_none() && active_sudo(conn, state, auth, owner).await?.is_none())
+        {
             return Err(Failure::Forbidden);
         }
         if row.command_fingerprint != digest
@@ -1403,19 +1802,18 @@ async fn execute(
         return Err(Failure::Conflict);
     }
     let target = event.target_id.ok_or(Failure::Invalid)?;
-    webauthn::verify_owner_assertion_in_tx(
-        conn,
-        &state.webauthn,
-        &credential,
-        &row.challenge,
-        &AssertionInput {
-            credential_id: &assertion.credential_id,
-            client_data_json: &assertion.client_data_json,
-            authenticator_data: &assertion.authenticator_data,
-            signature: &assertion.signature,
-        },
-    )
-    .await?;
+    if let Some((credential, assertion)) = fresh {
+        webauthn::verify_owner_assertion_in_tx(
+            conn,
+            &state.webauthn,
+            &credential,
+            &row.challenge,
+            &assertion.input(),
+        )
+        .await?;
+    } else if active_sudo(conn, state, auth, owner).await?.is_none() {
+        return Err(Failure::Forbidden);
+    }
     let consumed = sqlx::query!(
         "DELETE FROM owner_command_previews WHERE preview_id=$1 AND expires_at>clock_timestamp()",
         proof.preview_id,

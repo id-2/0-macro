@@ -31,6 +31,40 @@ export interface KbSeeAlsoHit {
   tags: KbTag[];
 }
 
+/** Ranked Group suggestion returned by `record.classify()`. */
+export interface KbClassifyGroupHit {
+  /** Candidate destination Group handle. */
+  group: KbGroup;
+  /** Candidate Group display name. */
+  groupName: string;
+  /** Confidence score in `0.0..=1.0`. */
+  score: number;
+  /** Signals contributing to the recommendation (`vector_similarity`, `lexical_overlap`, `tag_overlap`, `group_name_match`). */
+  reasons: string[];
+}
+
+/** Ranked Tag suggestion returned by `record.classify()`. */
+export interface KbClassifyTagHit {
+  /** Existing Tag option UUID when present in an accessible Tag Set. */
+  optionId?: string;
+  /** Tag display name. */
+  name: string;
+  /** Optional hex color. */
+  color?: string | null;
+  /** Confidence score in `0.0..=1.0`. */
+  score: number;
+}
+
+/** Auto-filing group and tag recommendations computed by `record.classify()`. */
+export interface KbClassifyResult {
+  /** Classified record handle. */
+  record: KbRecord;
+  /** Top ranked destination Groups in the record's KB database. */
+  suggestedGroups: KbClassifyGroupHit[];
+  /** Top ranked Tags not yet applied to the record. */
+  suggestedTags: KbClassifyTagHit[];
+}
+
 /** Options for updating a KB record's title, filing Group, triage state, or content. */
 export interface UpdateKbRecordOptions {
   /** New record title or filename. */
@@ -94,8 +128,13 @@ export class KbRecord extends RoxEntity<KbRecordDetail> {
       kbDatabaseId: summary.kbDatabaseId,
       groupId: summary.groupId,
       groupName: summary.groupName,
+      replicantGroupIds: summary.replicantGroupIds,
+      isReplicant: summary.isReplicant,
       name: summary.name,
       fileType: summary.fileType,
+      mimeType: summary.mimeType,
+      uploaded: summary.uploaded,
+      contentLocation: summary.contentLocation,
       inboxState: summary.inboxState,
       captureSource: summary.captureSource,
       sourceUrl: summary.sourceUrl,
@@ -145,6 +184,18 @@ export class KbRecord extends RoxEntity<KbRecordDetail> {
 
   /** Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.). */
   readonly fileType = this.field('fileType');
+
+  /** Detected or supplied MIME type (`application/pdf`, `image/png`, `text/markdown`, etc.). */
+  readonly mimeType = this.field('mimeType');
+
+  /** True when the raw file blob is stored in content-addressed object storage. */
+  readonly uploaded = this.field('uploaded');
+
+  /** Content-addressed blob key (`kb/blobs/<sha256>`) when `uploaded` is true. */
+  readonly contentLocation = this.field('contentLocation');
+
+  /** True when this record is replicated into one or more secondary Groups. */
+  readonly isReplicant = this.field('isReplicant');
 
   /** Inbox triage lifecycle state. */
   readonly inboxState = this.field('inboxState');
@@ -197,6 +248,18 @@ export class KbRecord extends RoxEntity<KbRecordDetail> {
   readonly updatedAt = this.field('updatedAt');
 
   /**
+   * Read secondary Replicant Group handles where this record appears without duplication.
+   *
+   * @readonly
+   */
+  async replicantGroups(): Promise<KbGroup[]> {
+    const detail = await this.detail.get();
+    return (detail.replicantGroupIds ?? []).map((id) =>
+      KbGroup.byId(this.client, id),
+    );
+  }
+
+  /**
    * Read the top 10 related KB records surfaced in the `See Also` panel.
    *
    * @readonly
@@ -212,6 +275,63 @@ export class KbRecord extends RoxEntity<KbRecordDetail> {
       rank: item.rank,
       tags: item.tags,
     }));
+  }
+
+  /**
+   * Compute ranked destination Group and Tag auto-filing recommendations using lexical, tag, and vector similarity.
+   *
+   * @readonly
+   */
+  async classify(): Promise<KbClassifyResult> {
+    const res = unwrap(
+      await this.client.storage.kbClassifyRecord({ path: { id: this.id } }),
+    );
+    return {
+      record: this,
+      suggestedGroups: res.suggestedGroups.map((g) => ({
+        group: KbGroup.byId(this.client, g.groupId),
+        groupName: g.groupName,
+        score: g.score,
+        reasons: g.reasons,
+      })),
+      suggestedTags: res.suggestedTags.map((t) => ({
+        optionId: t.optionId ?? undefined,
+        name: t.name,
+        color: t.color,
+        score: t.score,
+      })),
+    };
+  }
+
+  /**
+   * Replicate this record into an additional Group in the same Knowledge Base database.
+   *
+   * @write
+   */
+  async addReplicant(group: KbGroup): Promise<KbRecordDetail> {
+    const detail = await this.mutate((c) =>
+      c.storage.kbAddReplicant({
+        path: { id: this.id },
+        body: { groupId: group.id },
+      }),
+    );
+    this.detail.set(detail);
+    return detail;
+  }
+
+  /**
+   * Remove a secondary Replicant Group membership from this record.
+   *
+   * @write
+   */
+  async removeReplicant(group: KbGroup): Promise<KbRecordDetail> {
+    const detail = await this.mutate((c) =>
+      c.storage.kbRemoveReplicant({
+        path: { id: this.id, group_id: group.id },
+      }),
+    );
+    this.detail.set(detail);
+    return detail;
   }
 
   /**

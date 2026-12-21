@@ -27,6 +27,7 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 | [`documents/inbound`](documents/inbound/AGENTS.md) (package `documents_inbound`) | Part of `documents`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`documents/outbound`](documents/outbound/AGENTS.md) (package `documents_outbound`) | Part of `documents`: the outbound adapters behind the core's ports: storage, queues and external clients. |
 | [`kb`](kb/AGENTS.md) (`kb_core`, `kb_inbound`, `kb_outbound`) | Knowledge Base Phase 1: Universal Inbox, FTS/vector search, Smart Groups, tagging, `@links`, and `See Also`. |
+| [`kb_capture`](kb_capture/AGENTS.md) | Multi-source Knowledge Base capture: Web Clipper readable extractor, external feed/social/paper normalizers, and in-place local folder indexing. |
 | `lexical_mention_extractor` |  |
 | [`static_file`](static_file/AGENTS.md) | Shared infrastructure for attachments and uploads — a hex crate for resolving static file (SFS) references into URLs or metadata without callers depending on … |
 | [`static_file/core`](static_file/core/AGENTS.md) (package `static_file_core`) | Part of `static_file`: the domain: models, ports and services. No I/O. |

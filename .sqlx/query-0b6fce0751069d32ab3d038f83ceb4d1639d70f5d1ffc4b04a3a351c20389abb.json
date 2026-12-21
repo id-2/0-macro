@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH target AS (SELECT embedding FROM voice WHERE id = $1)\n            SELECT muv.rox_user_id\n            FROM voice v\n            JOIN rox_user_voice muv ON muv.voice_id = v.id\n            WHERE (v.embedding <=> (SELECT embedding FROM target)) <= $2\n            ORDER BY v.embedding <=> (SELECT embedding FROM target) ASC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_user_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0b6fce0751069d32ab3d038f83ceb4d1639d70f5d1ffc4b04a3a351c20389abb"
+}

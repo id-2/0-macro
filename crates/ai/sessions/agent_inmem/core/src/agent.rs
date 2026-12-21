@@ -36,7 +36,10 @@ use agent_loop::current_model;
 use agent_loop::types::{AssistantMessagePart, ChatMessage};
 use agent_loop::{McpInfo, StreamAccumulator, StreamPart, ToolResponse};
 use agent_loop::{ModelSpeed, ReasoningEffort};
-use agent_runtime_protocol_core::action::{MODEL_CONFIG_ID, withholds_content};
+use agent_runtime_protocol_core::action::{
+    MODEL_CONFIG_ID, PromptReasoningEffort, PromptTurnOptions, SPONSORSHIP_BINDING_META,
+    withholds_content,
+};
 use agent_runtime_protocol_core::turn::{FailureNotice, FailureNoticeKind};
 use agent_session_core::model::AgentSessionId;
 use agent_tools::user_tool_review::{
@@ -858,6 +861,29 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                     genai_telemetry::propagation::set_parent(&span, request.meta.as_ref());
                     // A prompt may ask that its turn record no content on traces.
                     let withheld = withholds_content(request.meta.as_ref());
+                    let turn_effort =
+                        match PromptTurnOptions::from_runtime_meta(request.meta.as_ref()) {
+                            Ok(options) => options.map(|options| match options.reasoning_effort {
+                                PromptReasoningEffort::High => ReasoningEffort::High,
+                            }),
+                            Err(_) => {
+                                return responder.respond_with_error(
+                                    AcpError::invalid_params()
+                                        .data("Unsupported one-turn options."),
+                                );
+                            }
+                        };
+                    if turn_effort.is_some()
+                        && request
+                            .meta
+                            .as_ref()
+                            .is_some_and(|meta| meta.contains_key(SPONSORSHIP_BINDING_META))
+                    {
+                        return responder.respond_with_error(
+                            AcpError::invalid_params()
+                                .data("Sponsored turns do not support one-turn options."),
+                        );
+                    }
                     let prompt = UserPrompt::from_request(&request);
                     // The id the log keeps the request under, which the turn
                     // is known by from here on.
@@ -865,6 +891,12 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                     if state.enable_dev_commands
                         && let Some(question) = prompt.text.trim().strip_prefix(ASK_COMMAND)
                     {
+                        if turn_effort.is_some() {
+                            return responder.respond_with_error(
+                                AcpError::invalid_params()
+                                    .data("This command does not support one-turn options."),
+                            );
+                        }
                         let question = question.trim().to_owned();
                         let cancel = state.begin_turn();
                         connection.spawn({
@@ -903,6 +935,7 @@ pub async fn serve(state: Arc<AgentState>, acp: AcpChannel) -> Result<(), AcpErr
                                     request.session_id,
                                     request_id,
                                     prompt,
+                                    turn_effort,
                                     cancel,
                                 ),
                             )
@@ -1041,6 +1074,7 @@ async fn run_turn(
     acp_session_id: SessionId,
     request_id: RequestId,
     prompt: UserPrompt,
+    turn_effort: Option<ReasoningEffort>,
     cancel: CancellationToken,
 ) -> Result<StopReason, AcpError> {
     // Include lock and admission waits in time to first output.
@@ -1069,6 +1103,12 @@ async fn run_turn(
     } else {
         String::new()
     };
+    if let Some(effort) = turn_effort
+        && !ReasoningEffort::supported(&session_model).contains(&effort)
+    {
+        return Err(AcpError::invalid_params()
+            .data("This model does not support the requested one-turn reasoning effort."));
+    }
     let frontier_plan = if agent_loop::requires_gemini_4_client(&session_model) {
         let access = tokio::select! {
             biased;
@@ -1133,9 +1173,12 @@ async fn run_turn(
         gemini,
     } = state.turn_input(&prompt);
     // The Gemini 4 plan check above was for the model the session had then.
-    if agent_loop::requires_gemini_4_client(&model) && model != session_model {
+    if (turn_effort.is_some() || agent_loop::requires_gemini_4_client(&model))
+        && model != session_model
+    {
         return Err(AcpError::invalid_params().data("The model changed. Send the message again."));
     }
+    let reasoning_effort = turn_effort.unwrap_or(reasoning_effort);
     let gemini_replay = gemini.as_ref().map(|turn| turn.replay.clone());
     // The turn already holds the key, so its provider decides the models
     // without asking for the key again.

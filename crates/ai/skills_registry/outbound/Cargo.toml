@@ -1,0 +1,23 @@
+[package]
+edition = "2024"
+name = "skills_registry_outbound"
+publish = false
+version = "0.1.0"
+
+[features]
+default = ["postgres"]
+postgres = ["dep:sqlx"]
+
+[dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+serde_json = { workspace = true }
+skills_registry_core = { workspace = true }
+sqlx = { workspace = true, optional = true }
+uuid = { workspace = true, features = ["serde", "v7"] }
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+
+[dev-dependencies]
+rox_db_migrator = { workspace = true }
+skills_core = { workspace = true, default-features = false, features = ["test-utils"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

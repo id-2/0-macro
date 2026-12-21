@@ -231,6 +231,16 @@ pub(super) fn rights(
     at: Stamp,
     plan: Option<&str>,
 ) -> Value {
+    rights_for_channel(history, people, at, plan, None)
+}
+
+pub(super) fn rights_for_channel(
+    history: &[Edition],
+    people: &[&Identity],
+    at: Stamp,
+    plan: Option<&str>,
+    only_channel: Option<Channel>,
+) -> Value {
     let history = &history[..history.partition_point(|v| v.at <= at)];
     let (Some(first), false) = (people.first(), history.is_empty()) else {
         return account_plan_rights(None, Vec::new());
@@ -253,6 +263,9 @@ pub(super) fn rights(
             (Channel::Internal, who.team_id, who.team_id),
             (Channel::External, None, None),
         ] {
+            if only_channel.is_some_and(|only| only != channel) {
+                continue;
+            }
             let ctx = Context {
                 channel,
                 key_id: None,

@@ -24,6 +24,7 @@ use crate::domain::models::{
     LifecycleError, OperationId, PartId, PlanDigest, ProfileId, UserId, Version,
 };
 use crate::domain::safe_mode::{self, EnterSafeMode, ExitRefusal, SafeModeReason, SafeModeStore};
+use crate::domain::slot_holders::slot_holders;
 use crate::inbound::agent_tools::ports::{
     ApplyOutcome, ApplyRequest, Caller, CallerKind, Change, ChangeKind, ConsentNeed as WireConsent,
     DeleteDataOutcome, DeleteDataRequest, DeletedClass, ExtensionManagement, HealthQuery,
@@ -31,7 +32,8 @@ use crate::inbound::agent_tools::ports::{
     PackageAgentContext, PackageDetails, PackageToolCall, PackageToolRegistration,
     PackageToolResult, PartView, PermissionView, Plan, PlanEffect, PlanRequest, ProfileInstalls,
     ReadQuery, ReadSection, RegistrationCounts, RevokeOutcome, RevokeRequest, SafeModeOutcome,
-    SearchItem, SearchQuery, SearchResult, SettingValue, StoppedLease,
+    SearchItem, SearchQuery, SearchResult, SettingValue, StoppedLease, SurfacesQuery,
+    SurfacesReport,
 };
 
 fn kind_of(caller: &Caller) -> ActorKind {
@@ -648,6 +650,58 @@ impl ExtensionManagement for AgentManagement {
             tracing::warn!("extension tool call audit row was not written");
         }
         result
+    }
+
+    async fn surfaces(
+        &self,
+        caller: &Caller,
+        query: SurfacesQuery,
+    ) -> Result<SurfacesReport, ManagementError> {
+        let catalog = extension_manifest::surface_catalog();
+        if self
+            .platform
+            .store()
+            .active(&UserId::new(caller.user_id.as_ref()))
+            .await
+            .map_err(safe_mode_failure)?
+            .is_some()
+        {
+            return Ok(SurfacesReport {
+                catalog,
+                slot_holders: std::collections::BTreeMap::new(),
+                enabled_packages: Vec::new(),
+                safe_mode: true,
+            });
+        }
+        let view = self.profile_view(caller, query.profile_id).await?;
+        let mut enabled_installs: Vec<&models::Install> = view
+            .installs
+            .iter()
+            .map(|installed| &installed.install)
+            .filter(|install| {
+                install.enabled
+                    && install.removed_at.is_none()
+                    && install.state == InstallState::Installed
+            })
+            .collect();
+        enabled_installs.sort_by(|left, right| left.package_id.cmp(&right.package_id));
+        let platform_catalog = self.platform.catalog();
+        let holders = slot_holders(enabled_installs.iter().map(|install| {
+            (
+                install.package_id.as_str(),
+                platform_catalog.slot_claims_of(&install.package_id, &install.active_version),
+            )
+        }));
+        let enabled_packages = enabled_installs
+            .into_iter()
+            .map(|install| install.package_id.as_str().to_owned())
+            .collect();
+        Ok(SurfacesReport {
+            catalog,
+            slot_holders: holders,
+            enabled_packages,
+            safe_mode: false,
+        })
     }
 
     async fn set_safe_mode(

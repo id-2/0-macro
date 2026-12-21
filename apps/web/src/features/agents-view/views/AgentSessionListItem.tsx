@@ -1,5 +1,5 @@
 import { TextShimmer } from '@app/features/block-agent/ui';
-import { interfaceLanguage } from '@app/lib/i18n';
+import { displayAgentSessionTitle, interfaceLanguage } from '@app/lib/i18n';
 import { useSessionActivity } from '@core/agent-session/session-activity';
 import { openExternalUrl } from '@core/util/url';
 import type { AgentSessionEntity } from '@entity';
@@ -71,7 +71,7 @@ export function AgentSessionListItem(props: Props) {
     <AgentSessionRow
       id={props.entity.id}
       domId={props.domId}
-      title={props.entity.name || 'Untitled conversation'}
+      title={displayAgentSessionTitle(props.entity.name, 'agent_session')}
       kind={mode()}
       state={state()}
       failed={failed()}

@@ -11,6 +11,7 @@ import {
   type CreateKbDatabaseOptions,
   type CreateKbGroupOptions,
   KbDatabase,
+  type KbTagSummary,
 } from './database';
 import { KbGroup } from './group';
 import { KbRecord } from './record';
@@ -21,6 +22,7 @@ import {
   type KbSmartGroupFilter,
   serializeSmartGroupPredicate,
 } from './smart-group';
+import { type CreateKbSmartRuleOptions, KbSmartRule } from './smart-rule';
 
 /** Options for capturing or wrapping a record in the Knowledge Base. */
 export interface CaptureKbRecordOptions {
@@ -162,7 +164,7 @@ const CREATE_SMART_GROUP_KEYS: Record<keyof CreateKbSmartGroupOptions, true> = {
 };
 
 /**
- * @routing Use when capturing, filing, tagging, searching, or organizing items into Knowledge Base databases, Groups, Smart Groups, or `rox://kb/<id>` links; not for editing collaborative Markdown docs (`rox.documents`) or SQL tables (`rox.databases`).
+ * @routing Use when capturing, filing, tagging, classifying, replicating, searching, or automating items across Knowledge Base databases, Groups, Smart Groups, Smart Rules, or `rox://kb/<id>` links; not for editing collaborative Markdown docs (`rox.documents`) or SQL tables (`rox.databases`).
  */
 export class KbNamespace {
   constructor(private readonly client: RoxClient) {}
@@ -204,6 +206,15 @@ export class KbNamespace {
   }
 
   /**
+   * Construct a handle for a KB Smart Rule by id.
+   *
+   * @mcp-exclude Sync handle factory; operations accept the id directly.
+   */
+  smartRule(id: string): KbSmartRule {
+    return KbSmartRule.byId(this.client, id);
+  }
+
+  /**
    * Bootstrap the caller's Universal Inbox database and return all accessible KB
    * databases, Groups, and Smart Groups with live batched counts.
    *
@@ -226,6 +237,20 @@ export class KbNamespace {
         KbSmartGroup.fromDto(this.client, sg),
       ),
     };
+  }
+
+  /**
+   * List all tags applied across accessible Knowledge Base records (optionally scoped to a database) with live counts.
+   *
+   * @readonly
+   */
+  async tags(database?: KbDatabase): Promise<KbTagSummary[]> {
+    const res = unwrap(
+      await this.client.storage.kbListTags(
+        database ? { query: { databaseId: database.id } } : undefined,
+      ),
+    );
+    return res.tags;
   }
 
   /**
@@ -374,5 +399,17 @@ export class KbNamespace {
     opts?: { limit?: number; cursor?: string },
   ): Promise<KbSmartGroupExecution> {
     return smartGroup.run(opts);
+  }
+
+  /**
+   * Create an automated Smart Rule on an existing Knowledge Base database.
+   *
+   * @write
+   */
+  async createSmartRule(
+    database: KbDatabase,
+    opts: CreateKbSmartRuleOptions,
+  ): Promise<KbSmartRule> {
+    return database.createSmartRule(opts);
   }
 }

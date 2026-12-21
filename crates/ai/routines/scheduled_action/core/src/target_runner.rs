@@ -27,7 +27,7 @@ use super::{
         ExecutionResource, ExecutionResourceType, MAX_ACTION_TIME, ResolvedTaskTarget,
         RoutineAppsError, ScheduledAction,
     },
-    ports::RoutineAgents,
+    ports::{RoutineAgents, RoutineSkills},
     run_lifecycle::{NoRunLog, RunHalted, RunLog},
     sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
     waiting_runs::{OwnerAnswers, RunContinuations, SessionReplies, WaitsForOwner},
@@ -47,6 +47,7 @@ pub struct TargetRunner<Sessions> {
     runs: Arc<dyn RunLog>,
     limits: Option<Arc<BotLimitKeeper>>,
     answers: Option<Arc<dyn OwnerAnswers>>,
+    skills: Option<Arc<dyn RoutineSkills>>,
 }
 
 /// Where a sponsored step's run is recorded as open, and what signs the
@@ -66,6 +67,7 @@ impl<Sessions> TargetRunner<Sessions> {
             runs: Arc::new(NoRunLog),
             limits: None,
             answers: None,
+            skills: None,
         }
     }
 
@@ -89,6 +91,14 @@ impl<Sessions> TargetRunner<Sessions> {
     #[must_use]
     pub fn with_bot_limits(mut self, limits: Arc<BotLimitKeeper>) -> Self {
         self.limits = Some(limits);
+        self
+    }
+
+    /// Give each agent step the skills bound to its routine, resolved when
+    /// the step's session is prepared.
+    #[must_use]
+    pub fn with_skills(mut self, skills: Arc<dyn RoutineSkills>) -> Self {
+        self.skills = Some(skills);
         self
     }
 
@@ -120,9 +130,20 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         // Recorded before any await, so cleanup reaches a partially prepared session.
         handle.agent = Some(bot_id);
         let identity = session_action(owner, handle, bot_id);
+        // Resolved now, not when the routine was saved: the run uses the
+        // bindings as they stand, and a skill failing its digest check or
+        // turned off for the bot is left out. Nothing is prepared when they
+        // cannot be read.
+        let instructions = match (&self.skills, action.id) {
+            (Some(skills), Some(routine)) => skills
+                .bound_instructions(owner, bot_id, routine)
+                .await
+                .context("could not resolve the routine's bound skills")?,
+            _ => None,
+        };
         let session = PrepareRoutineSession {
             billing: Default::default(),
-            instructions: None,
+            instructions,
             selection: ValidateRoutineSession {
                 owner: identity.owner.clone(),
                 bot_id,

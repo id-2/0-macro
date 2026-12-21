@@ -21,6 +21,7 @@ import {
 } from '@app/features/dictation/components/dictation-controls';
 import { createComposerDictation } from '@app/features/dictation/composer-dictation';
 import { ComposerSourceBanner } from '@app/lib/extension-host/views/composer-banner';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { InputProvider } from '@channel/Input/context';
 import { Input } from '@channel/Input/Input';
 import type { InputAttachmentData, InputCommands } from '@channel/Input/types';
@@ -42,6 +43,7 @@ import { useTouchOutsideToDismissKeyboard } from '@core/mobile/useTouchOutsideTo
 import { fireAndForget } from '@core/util/fireAndForget';
 import { handleFileFolderDrop } from '@core/util/upload';
 import { $insertReferencedPaste } from '@rox-one/lexical-core';
+import type { PromptTurnOptions } from '@service-agent-harness/generated/schemas';
 import { Button, ComposerSurface, SendButton } from '@ui';
 import {
   createEffect,
@@ -64,6 +66,8 @@ export const AGENT_INPUT_TEXT_AREA_ID = 'agent-input-text-area';
 export type QuoteInsert = (text: string) => void;
 
 export interface AgentInputProps {
+  /** Session id for extension composer banners and accessories. */
+  sessionId?: string;
   /** Image capability of the selected model; unknown runtimes omit it. */
   supportsImages?: boolean | null;
   modelName?: string;
@@ -92,7 +96,13 @@ export interface AgentInputProps {
    * tags, and the attachments as they stood when Send was pressed. Either
    * may be empty, never both.
    */
-  onSend: (markdown: string, attachments: InputAttachmentData[]) => void;
+  onSend: (
+    markdown: string,
+    attachments: InputAttachmentData[],
+    options?: PromptTurnOptions
+  ) => void;
+  /** An active built-in session whose current model supports the override. */
+  turnOptionsSessionId?: string;
   onStop?: () => void;
   /**
    * A plain Enter with nothing to send: no text, no attachments, no
@@ -354,7 +364,7 @@ export function AgentInput(props: AgentInputProps) {
         class="flex flex-col gap-1.5"
         classList={{ 'opacity-50': props.readOnly }}
       >
-        <ComposerSourceBanner />
+        <ComposerSourceBanner sessionId={props.sessionId} />
         {/* h-auto beats Surface's size-full so the in-flow controls are not
             clipped over the editor (that was Auto sitting on the placeholder). */}
         <ComposerSurface
@@ -466,6 +476,10 @@ export function AgentInput(props: AgentInputProps) {
                   {/* Shrinkable, so a long model name truncates inside the
                       composer; dictation and Send or Stop never shrink. */}
                   <div class="ml-auto flex min-w-0 items-center gap-[3.75px]">
+                    <AdditiveSlot
+                      slot="composer-accessory"
+                      props={{ sessionId: props.sessionId }}
+                    />
                     <Show when={props.modelControl}>
                       <div class="min-w-0">{props.modelControl}</div>
                     </Show>

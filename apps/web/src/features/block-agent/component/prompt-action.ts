@@ -11,6 +11,7 @@ import { staticFileReferenceEndpoint } from '@core/constant/servers';
 import type {
   AgentPromptAction,
   PromptAttachment,
+  PromptTurnOptions,
 } from '@service-agent-harness/generated/schemas';
 
 /**
@@ -35,7 +36,8 @@ function promptAttachmentOf(attachment: InputAttachmentData): PromptAttachment {
  */
 export function promptActionOf(
   markdown: string,
-  attachments: InputAttachmentData[]
+  attachments: InputAttachmentData[],
+  turnOptions?: PromptTurnOptions
 ): AgentPromptAction & { type: 'prompt' } {
   const ready = attachments
     .filter((attachment) => !attachment.pending)
@@ -44,5 +46,6 @@ export function promptActionOf(
     type: 'prompt',
     prompt: markdown,
     ...(ready.length > 0 ? { attachments: ready } : {}),
+    ...(turnOptions ? { turnOptions } : {}),
   };
 }

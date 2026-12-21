@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.package_id, i.profile_id, i.enabled, i.generation, i.authority_epoch,\n                      (i.removed_at IS NOT NULL) AS \"removed!\",\n                      (SELECT t.expires_at FROM extension_temporary_enables t\n                       WHERE t.install_id = i.id AND t.closed_at IS NULL\n                         AND t.armed_generation = i.generation) AS expires_at\n               FROM extension_installs i WHERE i.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "profile_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "generation",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "authority_epoch",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "removed!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "b658603c3ccae065286aad76d7b20e83c5ac815226036b60b61352108189e25c"
+}

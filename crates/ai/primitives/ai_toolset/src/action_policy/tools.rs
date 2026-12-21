@@ -178,10 +178,16 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
             "SetExtensionSafeMode",
         ],
     ),
-    // An extension can bring tools and permissions of its own.
+    // An extension can bring tools and permissions of its own, and a skill
+    // can be loaded into another session, which then follows it.
     (
         ActionClass::AlwaysAsk,
-        &["ApplyExtensionChange", "MergeRecords"],
+        &[
+            "ApplyExtensionChange",
+            "MergeRecords",
+            "skills_load",
+            "skills_unload",
+        ],
     ),
     (
         ActionClass::Hard(HardAction::IrreversibleDeletion),
@@ -279,6 +285,7 @@ const READ: &[&str] = &[
     "ReadDiscussion",
     "ReadExtension",
     "ReadExtensionHealth",
+    "ReadExtensionSurfaces",
     "ReadForm",
     "ReadIllustratorDocument",
     "ReadInitiative",
@@ -306,6 +313,8 @@ const READ: &[&str] = &[
     "ext__rox_agent_browser__browser_read",
     "kb_get",
     "kb_search",
+    "skills_list",
+    "skills_read",
     "task_pull_requests",
 ];
 

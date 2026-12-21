@@ -4,7 +4,6 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use roles_and_permissions_core::model::PermissionId;
 use rox_user_id::user_id::RoxUserId;
 use user_quota::UserQuota;
 
@@ -12,15 +11,14 @@ use crate::api::{context::ApiContext, permissions_extractor::DbPermissionsExtrac
 
 use shared_types::response::ErrorResponse;
 
-/// Retrieves the users quota.
-/// Returns NO_CONTENT if the user is a premium user with no quota.
+/// Retrieves the user's storage byte quota contract (`storage_accounts`, 1 TB default)
+/// and entity usage counts without capping active users at a legacy 10-document limit.
 #[utoipa::path(
         get,
         path = "/user/quota",
         operation_id = "get_user_quota",
         responses(
             (status = 200, body=UserQuota),
-            (status = 204),
             (status = 401, body=String),
             (status = 500, body=ErrorResponse),
         ),
@@ -31,14 +29,6 @@ pub async fn handler(
     db_permissions: DbPermissionsExtractor,
 ) -> Result<Response, Response> {
     let user_context = &db_permissions.authorization.authorization.user.user_context;
-
-    // If the user is premium, return NO_CONTENT.
-    if db_permissions
-        .permissions
-        .contains(&PermissionId::ReadProfessionalFeatures.to_string())
-    {
-        return Ok(StatusCode::NO_CONTENT.into_response());
-    }
 
     let user_id = RoxUserId::parse_from_str(&user_context.user_id)
         .map_err(|e| {
@@ -61,4 +51,25 @@ pub async fn handler(
         })?;
 
     Ok((StatusCode::OK, Json(quota)).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use user_quota::{
+        CreateUserQuotaRequest, DEFAULT_STORAGE_QUOTA_BYTES, UNLIMITED_ENTITY_QUOTA, UserQuota,
+    };
+
+    #[test]
+    fn quota_payload_exposes_1tb_storage_contract_and_uncapped_documents() {
+        let fallback = UserQuota::from(CreateUserQuotaRequest {
+            documents: 18,
+            ai_chat_messages: 5,
+        });
+        let json = serde_json::to_value(&fallback).expect("serialize UserQuota");
+        assert_eq!(json["quota_bytes"], DEFAULT_STORAGE_QUOTA_BYTES);
+        assert_eq!(json["used_bytes"], 0);
+        assert_eq!(json["reserved_bytes"], 0);
+        assert_eq!(json["available_bytes"], DEFAULT_STORAGE_QUOTA_BYTES);
+        assert_eq!(json["max_documents"], UNLIMITED_ENTITY_QUOTA);
+    }
 }

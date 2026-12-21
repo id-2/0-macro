@@ -13,6 +13,7 @@ export default {
   tasks: 'Tasks',
   calendar: 'Calendar',
   agents: 'Agents',
+  skills: 'Skills',
   customers: 'Customers',
   contacts: 'Contacts',
   calls: 'Calls',

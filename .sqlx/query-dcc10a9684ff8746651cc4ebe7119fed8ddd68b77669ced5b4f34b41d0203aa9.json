@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO email_attachment_blobs (attachment_id, object_key, sha256, size_bytes)\n            VALUES ($1, $2, $3, $4)\n            ON CONFLICT (attachment_id) DO UPDATE\n            SET object_key = EXCLUDED.object_key,\n                sha256 = EXCLUDED.sha256,\n                size_bytes = EXCLUDED.size_bytes\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dcc10a9684ff8746651cc4ebe7119fed8ddd68b77669ced5b4f34b41d0203aa9"
+}

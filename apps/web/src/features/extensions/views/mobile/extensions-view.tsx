@@ -1,11 +1,14 @@
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { MobileHeader } from '@components/app/mobile-header/mobile-header';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
+import { enableExtensionSurfacesV2 } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { lazyNamed } from '@core/util/lazyNamed';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Tabs, TextField } from '@ui';
-import { createEffect, For, Match, Show, Switch } from 'solid-js';
+import { createEffect, For, Match, Show, Suspense, Switch } from 'solid-js';
 import { EditorialCollections } from '../../components/editorial-collections';
 import {
   actionLabel,
@@ -18,7 +21,7 @@ import { StateBadge } from '../../components/state-badge';
 import { TemporaryBadge } from '../../components/temporary-badge';
 import type { ExtensionsTab } from '../../core/route';
 import type { ExtensionsScreen } from '../../primitives/screen';
-import { BotTemplateInstall } from '../bot-template-install';
+import { BotTemplateInstall } from '../shared/bot-template-install';
 import { BotUpdatesList, onlyBotUpdates } from '../shared/bot-updates';
 import { BotsTab } from '../shared/bots-tab';
 import { CatalogResults } from '../shared/catalog-results';
@@ -28,12 +31,18 @@ import { PackageBanner, PackageSections } from '../shared/package-body';
 import { ProfilesList } from '../shared/profiles-list';
 import { RevokeConfirm } from '../shared/revoke-confirm';
 
+const PluginGuide = lazyNamed(
+  () => import('../shared/plugin-guide'),
+  'PluginGuide'
+);
+
 const TAB_KEYS = {
   browse: 'extensions.tabBrowse',
   bots: 'extensions.tabBots',
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
+  guide: 'extensions.tabGuide',
 } as const;
 
 /**
@@ -45,7 +54,15 @@ const TAB_KEYS = {
 export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
   const screen = () => props.screen;
   const panel = useSplitPanel();
-  const tab = () => screen().location.tab();
+  const surfacesFlag = useFeatureFlag(enableExtensionSurfacesV2);
+  const tab = () => {
+    const raw = screen().location.tab();
+    return raw === 'guide' && !surfacesFlag().enabled ? 'browse' : raw;
+  };
+  const visibleTabs = () =>
+    (Object.keys(TAB_KEYS) as ExtensionsTab[]).filter(
+      (value) => value !== 'guide' || surfacesFlag().enabled
+    );
   const ready = () => {
     const view = screen().detail();
     return view.t === 'ready' ? view : undefined;
@@ -276,9 +293,10 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
               aria-label={t('extensions.tabsLabel')}
               touch="pills"
               wrap
-              options={(Object.keys(TAB_KEYS) as ExtensionsTab[]).map(
-                (value) => ({ value, label: t(TAB_KEYS[value]) })
-              )}
+              options={visibleTabs().map((value) => ({
+                value,
+                label: t(TAB_KEYS[value]),
+              }))}
               value={tab()}
               onChange={(value) => screen().setTab(value)}
             />
@@ -289,7 +307,7 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                 onSelect={(id) => screen().profile.select(id)}
               />
             </Show>
-            <Show when={tab() !== 'profiles'}>
+            <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
               <TextField
                 value={screen().location.search().q ?? ''}
                 onChange={(value: string) => screen().setQuery(value)}
@@ -314,9 +332,11 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
             </Show>
           </div>
           <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
-            <Show
-              when={tab() !== 'profiles'}
-              fallback={
+            <Switch>
+              <Match when={tab() === 'bots'}>
+                <BotsTab screen={screen()} columns="list" />
+              </Match>
+              <Match when={tab() === 'profiles'}>
                 <ProfilesList
                   profiles={screen().profile.profiles()}
                   selectedId={screen().profile.selected()?.id}
@@ -326,21 +346,28 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                     screen().setTab('installed');
                   }}
                 />
-              }
-            >
-              <Show when={tab() === 'browse'}>
-                <EditorialCollections
-                  selected={screen().collection()}
-                  onSelect={(id) => screen().setCollection(id)}
-                />
-              </Show>
-              <Show when={tab() === 'updates'}>
-                <BotUpdatesList screen={screen()} />
-              </Show>
-              <Show
-                when={tab() !== 'bots'}
-                fallback={<BotsTab screen={screen()} columns="list" />}
-              >
+              </Match>
+              <Match when={tab() === 'guide'}>
+                <Suspense
+                  fallback={
+                    <p role="status" class="text-sm text-ink-muted">
+                      {t('extensions.loading')}
+                    </p>
+                  }
+                >
+                  <PluginGuide />
+                </Suspense>
+              </Match>
+              <Match when={true}>
+                <Show when={tab() === 'browse'}>
+                  <EditorialCollections
+                    selected={screen().collection()}
+                    onSelect={(id) => screen().setCollection(id)}
+                  />
+                </Show>
+                <Show when={tab() === 'updates'}>
+                  <BotUpdatesList screen={screen()} />
+                </Show>
                 <Show when={!onlyBotUpdates(screen())}>
                   <CatalogResults
                     view={screen().browse.view()}
@@ -352,8 +379,8 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                     columns="list"
                   />
                 </Show>
-              </Show>
-            </Show>
+              </Match>
+            </Switch>
           </main>
         </Match>
       </Switch>

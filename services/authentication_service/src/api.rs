@@ -53,7 +53,7 @@ pub(crate) mod signup_policy;
 mod user;
 
 pub use user::stripe::StripePrices;
-mod webhooks;
+pub(crate) mod webhooks;
 
 // Misc
 mod middleware;
@@ -213,8 +213,12 @@ fn api_router(state: ApiContext) -> Router {
     )
     .with_program_actions(bots_outbound::action_modes::program_actions(
         &state.db,
-        Arc::new(scheduled_action_outbound::PgBotSessions::new(state.db.clone())),
-        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(state.db.clone())),
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(
+            state.db.clone(),
+        )),
+        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            state.db.clone(),
+        )),
     ));
     let owner_routes = owner::router(&state, correlation.clone());
     // `enterprise_router` applies its own state and returns a `Router`, so it is

@@ -1,10 +1,13 @@
 //! PostgreSQL implementation of [`KbRepository`].
 
 mod access;
+mod classify;
 mod databases;
 mod records;
+mod replicants;
 mod search;
 mod smart_groups;
+mod smart_rules;
 mod tags;
 #[cfg(test)]
 mod test;
@@ -20,12 +23,14 @@ use tags::apply_tags_tx;
 pub(crate) use search::explain_search_query;
 
 use kb_core::{
+    classify::ClassifyInput,
     models::{
         CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
-        CreateKbSmartGroupCommand, ExtractedPayload, KbBootstrapResponse, KbDatabase, KbError,
-        KbGroup, KbRecordDetail, KbRecordSummary, KbSearchQuery, KbSearchResult, KbSmartGroup,
-        KbSmartGroupRunResult, KbTag, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
-        UpdateKbSmartGroupCommand,
+        CreateKbSmartGroupCommand, CreateKbSmartRuleCommand, ExtractedPayload, KbBootstrapResponse,
+        KbDatabase, KbError, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary,
+        KbSearchQuery, KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule,
+        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag, KbTagCount, UpdateKbRecordCommand,
+        UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand,
     },
     ports::KbRepository,
 };
@@ -81,15 +86,32 @@ impl KbRepository for PgKbRepo {
         self.get_record_impl(user_id, document_id).await
     }
 
+    async fn get_record_blob_meta(
+        &self,
+        user_id: &str,
+        document_id: &str,
+    ) -> Result<KbRecordBlobMeta, KbError> {
+        self.get_record_blob_meta_impl(user_id, document_id).await
+    }
+
     async fn update_record(
         &self,
         user_id: &str,
         document_id: &str,
         cmd: &UpdateKbRecordCommand,
         mentioned_document_ids: Option<&[String]>,
+        embedding: Option<&[f32]>,
+        content_location: Option<&str>,
     ) -> Result<KbRecordDetail, KbError> {
-        self.update_record_impl(user_id, document_id, cmd, mentioned_document_ids)
-            .await
+        self.update_record_impl(
+            user_id,
+            document_id,
+            cmd,
+            mentioned_document_ids,
+            embedding,
+            content_location,
+        )
+        .await
     }
 
     async fn update_record_tags(
@@ -105,6 +127,42 @@ impl KbRepository for PgKbRepo {
         let tags = apply_tags_tx(&mut tx, user_id, document_id, cmd).await?;
         tx.commit().await.map_err(anyhow::Error::from)?;
         Ok(tags)
+    }
+
+    async fn add_replicant(
+        &self,
+        user_id: &str,
+        document_id: &str,
+        group_id: &str,
+    ) -> Result<KbRecordDetail, KbError> {
+        self.add_replicant_impl(user_id, document_id, group_id)
+            .await
+    }
+
+    async fn remove_replicant(
+        &self,
+        user_id: &str,
+        document_id: &str,
+        group_id: &str,
+    ) -> Result<KbRecordDetail, KbError> {
+        self.remove_replicant_impl(user_id, document_id, group_id)
+            .await
+    }
+
+    async fn load_classify_input(
+        &self,
+        user_id: &str,
+        document_id: &str,
+    ) -> Result<ClassifyInput, KbError> {
+        self.load_classify_input_impl(user_id, document_id).await
+    }
+
+    async fn list_tags(
+        &self,
+        user_id: &str,
+        database_id: Option<Uuid>,
+    ) -> Result<Vec<KbTagCount>, KbError> {
+        self.list_tags_impl(user_id, database_id).await
     }
 
     async fn search(
@@ -145,6 +203,60 @@ impl KbRepository for PgKbRepo {
         cursor: Option<&str>,
     ) -> Result<KbSmartGroupRunResult, KbError> {
         self.run_smart_group_impl(user_id, smart_group_id, limit, cursor)
+            .await
+    }
+
+    async fn list_smart_rules(
+        &self,
+        user_id: &str,
+        database_id: Uuid,
+    ) -> Result<Vec<KbSmartRule>, KbError> {
+        self.list_smart_rules_impl(user_id, database_id).await
+    }
+
+    async fn create_smart_rule(
+        &self,
+        user_id: &str,
+        cmd: &CreateKbSmartRuleCommand,
+    ) -> Result<KbSmartRule, KbError> {
+        self.create_smart_rule_impl(user_id, cmd).await
+    }
+
+    async fn update_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+        cmd: &UpdateKbSmartRuleCommand,
+    ) -> Result<KbSmartRule, KbError> {
+        self.update_smart_rule_impl(user_id, rule_id, cmd).await
+    }
+
+    async fn delete_smart_rule(&self, user_id: &str, rule_id: Uuid) -> Result<(), KbError> {
+        self.delete_smart_rule_impl(user_id, rule_id).await
+    }
+
+    async fn run_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> Result<KbSmartRuleRunResult, KbError> {
+        self.run_smart_rule_impl(user_id, rule_id).await
+    }
+
+    async fn claim_due_scheduled_smart_rules(
+        &self,
+        limit: i64,
+    ) -> Result<Vec<(Uuid, String)>, KbError> {
+        self.claim_due_scheduled_smart_rules_impl(limit).await
+    }
+
+    async fn evaluate_triggered_smart_rules(
+        &self,
+        user_id: &str,
+        document_id: &str,
+        trigger: KbSmartRuleTrigger,
+    ) -> Result<kb_core::models::KbTriggeredSmartRules, KbError> {
+        self.evaluate_triggered_smart_rules_impl(user_id, document_id, trigger)
             .await
     }
 }

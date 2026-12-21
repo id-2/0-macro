@@ -40,11 +40,10 @@ use scheduled_action_core::{
 };
 use scheduled_action_outbound::pg_bot_routines::PgBotRoutines;
 use serde_json::json;
-use skills_core::{
-    model::{SkillDocumentMetadata, SkillError, SkillMatchType, SkillSummary},
-    ports::{SkillLister, SkillReader, SkillSearcher},
-    service::SkillServiceImpl,
-};
+use skills_core::{model::SkillError, ports::SkillReader, service::SkillServiceImpl};
+use skills_outbound::registry_skill_catalog::RegistrySkillCatalog;
+use skills_registry_core::service::SkillsRegistryServiceImpl;
+use skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo;
 use uuid::Uuid;
 
 use crate::extensions_runtime::{BotBrowser, rox_hosts};
@@ -87,30 +86,9 @@ async fn insert_owner_with_two_bots(pool: &PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The owner has no skill documents, only the built-in skills.
+/// The owner has no Drive skill documents to import.
 #[derive(Clone)]
 struct NoDocuments;
-
-impl SkillSearcher for NoDocuments {
-    async fn search_skills_by_name(
-        &self,
-        _: &RoxUserIdStr<'_>,
-        _: &str,
-        _: SkillMatchType,
-    ) -> Result<Vec<SkillSummary>, SkillError> {
-        Ok(Vec::new())
-    }
-}
-
-impl SkillLister for NoDocuments {
-    async fn list_skills(
-        &self,
-        _: &RoxUserIdStr<'_>,
-        _: u16,
-    ) -> Result<Vec<SkillSummary>, SkillError> {
-        Ok(Vec::new())
-    }
-}
 
 impl SkillReader for NoDocuments {
     async fn authorize(
@@ -119,20 +97,6 @@ impl SkillReader for NoDocuments {
         _: Uuid,
     ) -> Result<EntityAccessReceipt<ViewAccessLevel>, SkillError> {
         Err(SkillError::NotASkill)
-    }
-
-    async fn metadata(
-        &self,
-        _: &EntityAccessReceipt<ViewAccessLevel>,
-    ) -> Result<SkillDocumentMetadata, SkillError> {
-        Err(SkillError::NotASkill)
-    }
-
-    async fn descriptions(
-        &self,
-        _: &[Uuid],
-    ) -> Result<std::collections::HashMap<Uuid, String>, SkillError> {
-        Ok(std::collections::HashMap::new())
     }
 
     async fn markdown(
@@ -168,11 +132,14 @@ fn bot_changes(pool: &PgPool) -> BotChanges {
             PgComputerAgents::new(pool.clone()),
         ),
     );
+    let skill_sets = Arc::new(PgBotSkillSets::new(pool.clone()));
     let skills = SkillServiceImpl::new(
+        RegistrySkillCatalog::new(Arc::new(SkillsRegistryServiceImpl::new(
+            PgSkillsRegistryRepo::new(pool.clone()),
+            skill_sets.clone(),
+        ))),
         NoDocuments,
-        NoDocuments,
-        NoDocuments,
-        Arc::new(PgBotSkillSets::new(pool.clone())),
+        skill_sets,
     );
     let routines = approved_routines(
         pool,

@@ -1,7 +1,7 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button, Dialog, Panel } from '@ui';
-import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { createSignal, Match, Show, Switch } from 'solid-js';
 import { BotsRow } from '../../usage/components/bots-row';
 import type { BotsToday } from '../../usage/core/bot-limit';
 import { fetchBotsToday } from '../../usage/queries/bot-limit';
@@ -11,16 +11,13 @@ import {
   SettingsRow,
   SettingsSection,
 } from '../primitives';
+import { AccountQuotaSection } from './AccountQuotaSection';
 import {
   ScopeOwnershipNotice,
   useAccountScope,
   useScopedQuery,
 } from './AccountScopeContext';
-import type {
-  AccountQuotasSnapshot,
-  MailProvisionStatus,
-  OverviewSnapshot,
-} from './types';
+import type { MailProvisionStatus, OverviewSnapshot } from './types';
 import { formatBytes } from './types';
 
 function mailStatusText(status: MailProvisionStatus): string {
@@ -77,23 +74,6 @@ export function Overview(props: OverviewProps) {
   const overviewQuery = useScopedQuery<OverviewSnapshot>(
     () => 'overview',
     (ctx) => scope.client().fetchOverview(ctx)
-  );
-
-  const quotasQuery = useScopedQuery<AccountQuotasSnapshot>(
-    () => 'account-quotas',
-    async (ctx) => {
-      const fn = scope.client().fetchAccountQuotas;
-      if (!fn) {
-        return {
-          aiPaused: false,
-          freeFallbackEnabled: false,
-          freeFallbackModels: [],
-          anyFallbackActive: false,
-          pools: [],
-        };
-      }
-      return fn(ctx);
-    }
   );
 
   const handleRetryProvisioning = async () => {
@@ -337,36 +317,7 @@ export function Overview(props: OverviewProps) {
                     </Switch>
                   </div>
                 </SettingsRow>
-                <SettingsRow label={t('roxAccount.overviewNextResetLabel')}>
-                  <span class="text-sm text-ink-muted">
-                    {data().nextResetAt ?? t('roxAccount.noDataDash')}
-                  </span>
-                </SettingsRow>
                 <BotsLimit load={props.loadBots ?? fetchBotsToday} />
-                <Show when={quotasQuery.data()?.anyFallbackActive}>
-                  <SettingsRow
-                    label="Режим бесплатных моделей"
-                    description="Лимит основного окна исчерпан — запросы временно обслуживаются бесплатными моделями без списания."
-                  >
-                    <span class="rounded bg-edge-muted px-2 py-0.5 text-xs font-medium text-ink">
-                      Активен
-                    </span>
-                  </SettingsRow>
-                </Show>
-                <For each={quotasQuery.data()?.pools ?? []}>
-                  {(pool) => (
-                    <SettingsRow
-                      label={pool.familyLabel}
-                      description={`Окно: ${pool.windowKind}${pool.fallbackActive ? ' · активен резерв бесплатных моделей' : ''}`}
-                    >
-                      <span class="font-mono text-xs text-ink">
-                        {pool.unit === 'usd'
-                          ? `$${pool.remainingAmount.toFixed(2)} / $${pool.limitAmount.toFixed(2)}`
-                          : `${pool.remainingAmount} / ${pool.limitAmount} ${pool.unit.toUpperCase()}`}
-                      </span>
-                    </SettingsRow>
-                  )}
-                </For>
               </SettingsCard>
             </SettingsSection>
 
@@ -428,6 +379,9 @@ export function Overview(props: OverviewProps) {
             </Dialog>
           </>
         )}
+      </Show>
+      <Show when={scope.scopeKind() === 'personal'}>
+        <AccountQuotaSection />
       </Show>
     </SettingsPage>
   );

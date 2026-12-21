@@ -2,7 +2,8 @@
 //! Web search and page fetch for agents and the SDK, behind a vendor port.
 //!
 //! The domain admits each request against the caller's AI allowance and meters
-//! the vendor's credits to them; [`outbound::tavily`] is the vendor adapter.
+//! the vendor's credits to them; [`outbound::exa`] and [`outbound::tavily`] are
+//! the vendor adapters.
 //!
 //! Web search use cases, independent of HTTP and vendors.
 

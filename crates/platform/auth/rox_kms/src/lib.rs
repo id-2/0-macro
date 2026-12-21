@@ -1,4 +1,5 @@
-//! Secrets stored in Postgres, encrypted with AWS KMS.
+//! Secrets stored in Postgres, encrypted with a KMS: AWS KMS, or Scaleway Key
+//! Manager behind the `scaleway` feature.
 //!
 //! Every user or third-party secret goes through this crate (CS-72). A
 //! ciphertext is bound to an [`EncryptionContext`]: its [`Purpose`], scheme
@@ -28,7 +29,10 @@ mod error;
 mod fake;
 mod kms;
 mod purpose;
+#[cfg(feature = "scaleway")]
+mod scaleway;
 mod secret;
+mod signing;
 mod types;
 mod wrapper;
 
@@ -42,7 +46,10 @@ pub use error::{CipherError, ContextError, KmsError};
 pub use fake::{FakeKms, KmsCall, KmsOperation};
 pub use kms::{GeneratedDataKey, Kms};
 pub use purpose::{ContextKey, Purpose};
+#[cfg(feature = "scaleway")]
+pub use scaleway::{ScalewayConfigError, ScalewayKms, ScalewayRegion};
 pub use secret::{NotUtf8, Plaintext, SecretString};
+pub use signing::KmsSigning;
 pub use types::{
     AeadCiphertext, EmptyKmsKeyId, KmsCiphertext, KmsKeyArn, KmsKeyId, Nonce, SchemeVersion,
 };

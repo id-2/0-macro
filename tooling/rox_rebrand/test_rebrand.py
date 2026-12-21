@@ -546,6 +546,27 @@ checksum = "unchanged-third-party-checksum"
             self.assertNotIn("github.event_name == 'release'", release_jobs)
             self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
 
+    def test_disabled_workflow_keeps_manual_dispatch_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workflows = root / ".github" / "workflows"
+            workflows.mkdir(parents=True)
+            wf = workflows / "email_e2e.yml"
+            dispatch = (
+                "  workflow_dispatch:\n"
+                "    inputs:\n"
+                "      known_bugs:\n"
+                "        required: false\n"
+                "        type: boolean\n"
+            )
+            jobs = "jobs:\n  e2e:\n    if: inputs.known_bugs == true\n    runs-on: ubuntu-latest\n"
+            wf.write_text("on:\n  schedule:\n    - cron: '0 1 * * *'\n" + dispatch + "  pull_request: {}\n" + jobs)
+
+            run_engine(root)
+
+            self.assertEqual(wf.read_text(), "on:\n" + dispatch + "\n" + jobs)
+            self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
     def test_unreviewed_caller_cannot_automate_a_reusable_deploy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

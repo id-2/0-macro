@@ -1113,7 +1113,12 @@ where
             .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone())
             .with_run_log(Arc::clone(&run_log))
             .with_owner_answers(bot_permissions.clone())
-            .with_bot_limits(Arc::clone(&bot_limits)),
+            .with_bot_limits(Arc::clone(&bot_limits))
+            .with_skills(Arc::new(
+                scheduled_action_outbound::registry_routine_skills::RegistryRoutineSkills::new(
+                    agent_tools::build_skills_registry_tool_context(db.clone()).service,
+                ),
+            )),
     );
     let runner = Arc::new(
         ProgramRunner::new(Arc::clone(&target_runner), Arc::clone(&event_content))

@@ -6,7 +6,10 @@ use agent_attribution::{
 };
 use axum::{
     body::Body,
-    http::{Method, Request, StatusCode, header::CONTENT_TYPE},
+    http::{
+        Method, Request, StatusCode,
+        header::{CONTENT_DISPOSITION, CONTENT_TYPE, ETAG},
+    },
 };
 use chrono::Utc;
 use http_body_util::BodyExt as _;
@@ -26,10 +29,13 @@ use uuid::Uuid;
 use kb_core::{
     models::{
         CaptureSource, CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
-        CreateKbSmartGroupCommand, InboxState, KbBootstrapResponse, KbDatabase, KbError, KbGroup,
-        KbRecordDetail, KbRecordSummary, KbSearchQuery, KbSearchResult, KbSmartGroup,
-        KbSmartGroupConfig, KbSmartGroupRunResult, KbTag, UpdateKbRecordCommand,
-        UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand, kb_record_uri,
+        CreateKbReplicantCommand, CreateKbSmartGroupCommand, CreateKbSmartRuleCommand, InboxState,
+        KbBlobPayload, KbBootstrapResponse, KbClassifyGroupSuggestion, KbClassifyResponse,
+        KbClassifyTagSuggestion, KbDatabase, KbError, KbGroup, KbRecordDetail, KbRecordSummary,
+        KbSearchQuery, KbSearchResult, KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult,
+        KbSmartRule, KbSmartRuleAction, KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag,
+        KbTagCount, UpdateKbRecordCommand, UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand,
+        UpdateKbSmartRuleCommand, kb_record_uri,
     },
     ports::KbService,
 };
@@ -75,6 +81,42 @@ impl RoxAuthorizationService for FakeAuthorizationService {
 struct StubKbService {
     seen_record_ids: Arc<Mutex<Vec<String>>>,
     seen_run_limits: Arc<Mutex<Vec<Option<i64>>>>,
+    seen_tag_db_filters: Arc<Mutex<Vec<Option<Uuid>>>>,
+}
+
+impl StubKbService {
+    fn sample_detail(id: &str, replicants: Vec<String>) -> KbRecordDetail {
+        let now = Utc::now();
+        let is_replicant = !replicants.is_empty();
+        KbRecordDetail {
+            id: id.to_string(),
+            uri: kb_record_uri(id),
+            kb_database_id: Uuid::nil(),
+            group_id: Some("grp-primary".to_string()),
+            group_name: Some("Primary".to_string()),
+            replicant_group_ids: replicants,
+            is_replicant,
+            name: "Fetched".to_string(),
+            file_type: "pdf".to_string(),
+            mime_type: Some("application/pdf".to_string()),
+            uploaded: true,
+            content_location: Some("kb/blobs/deadbeef".to_string()),
+            inbox_state: InboxState::Filed,
+            capture_source: CaptureSource::Upload,
+            source_url: None,
+            source_meta: json!({}),
+            eml_headers: None,
+            byte_size: 8,
+            content_sha256: Some("deadbeef".to_string()),
+            extracted_text: String::new(),
+            tags: vec![],
+            inbound_links: vec![],
+            outbound_links: vec![],
+            see_also: vec![],
+            created_at: now,
+            updated_at: now,
+        }
+    }
 }
 
 impl KbService for StubKbService {
@@ -150,8 +192,13 @@ impl KbService for StubKbService {
             kb_database_id: cmd.database_id.unwrap_or_else(Uuid::nil),
             group_id: cmd.group_id,
             group_name: None,
+            replicant_group_ids: vec![],
+            is_replicant: false,
             name: cmd.title.unwrap_or_else(|| "untitled.md".to_string()),
             file_type: cmd.file_type.unwrap_or_else(|| "md".to_string()),
+            mime_type: Some("text/markdown; charset=utf-8".to_string()),
+            uploaded: true,
+            content_location: Some("kb/blobs/abc".to_string()),
             inbox_state: InboxState::Inbox,
             capture_source: cmd.capture_source.unwrap_or(CaptureSource::QuickCapture),
             source_url: cmd.source_url,
@@ -170,30 +217,30 @@ impl KbService for StubKbService {
         if id == "missing" {
             return Err(KbError::NotFound);
         }
-        let now = Utc::now();
-        Ok(KbRecordDetail {
-            id: id.clone(),
-            uri: kb_record_uri(&id),
-            kb_database_id: Uuid::nil(),
-            group_id: None,
-            group_name: None,
-            name: "Fetched".to_string(),
-            file_type: "md".to_string(),
-            inbox_state: InboxState::Inbox,
-            capture_source: CaptureSource::Upload,
-            source_url: None,
-            source_meta: json!({}),
-            eml_headers: None,
-            byte_size: 0,
-            content_sha256: None,
-            extracted_text: String::new(),
-            tags: vec![],
-            inbound_links: vec![],
-            outbound_links: vec![],
-            see_also: vec![],
-            created_at: now,
-            updated_at: now,
-        })
+        Ok(Self::sample_detail(&id, vec![]))
+    }
+
+    async fn get_record_blob(
+        &self,
+        _user_id: &str,
+        id_or_uri: &str,
+    ) -> Result<KbBlobPayload, KbError> {
+        let id = kb_core::models::parse_kb_record_id(id_or_uri)?;
+        match id.as_str() {
+            "missing" => Err(KbError::NotFound),
+            "xss-html" => Ok(KbBlobPayload {
+                bytes: b"<html><script>alert(1)</script></html>".to_vec(),
+                mime_type: "text/html; charset=utf-8".to_string(),
+                file_name: "clip\"evil\r\n.html".to_string(),
+                content_sha256: Some("sha-html".to_string()),
+            }),
+            _ => Ok(KbBlobPayload {
+                bytes: b"%PDF-1.4\n%%EOF".to_vec(),
+                mime_type: "application/pdf".to_string(),
+                file_name: "paper.pdf".to_string(),
+                content_sha256: Some("sha-pdf-123".to_string()),
+            }),
+        }
     }
 
     async fn update_record(
@@ -212,6 +259,66 @@ impl KbService for StubKbService {
         _cmd: UpdateKbRecordTagsCommand,
     ) -> Result<Vec<KbTag>, KbError> {
         Ok(vec![])
+    }
+
+    async fn add_replicant(
+        &self,
+        _user_id: &str,
+        id_or_uri: &str,
+        cmd: CreateKbReplicantCommand,
+    ) -> Result<KbRecordDetail, KbError> {
+        let id = kb_core::models::parse_kb_record_id(id_or_uri)?;
+        Ok(Self::sample_detail(&id, vec![cmd.group_id]))
+    }
+
+    async fn remove_replicant(
+        &self,
+        _user_id: &str,
+        id_or_uri: &str,
+        _group_id: &str,
+    ) -> Result<KbRecordDetail, KbError> {
+        let id = kb_core::models::parse_kb_record_id(id_or_uri)?;
+        Ok(Self::sample_detail(&id, vec![]))
+    }
+
+    async fn classify_record(
+        &self,
+        _user_id: &str,
+        id_or_uri: &str,
+    ) -> Result<KbClassifyResponse, KbError> {
+        let id = kb_core::models::parse_kb_record_id(id_or_uri)?;
+        Ok(KbClassifyResponse {
+            record_id: id,
+            suggested_groups: vec![KbClassifyGroupSuggestion {
+                group_id: "grp-research".to_string(),
+                group_name: "Research".to_string(),
+                score: 0.91,
+                reasons: vec![
+                    "vector_similarity".to_string(),
+                    "lexical_overlap".to_string(),
+                ],
+            }],
+            suggested_tags: vec![KbClassifyTagSuggestion {
+                option_id: Some(Uuid::nil()),
+                name: "architecture".to_string(),
+                color: Some("#6366F1".to_string()),
+                score: 0.87,
+            }],
+        })
+    }
+
+    async fn list_tags(
+        &self,
+        _user_id: &str,
+        database_id: Option<Uuid>,
+    ) -> Result<Vec<KbTagCount>, KbError> {
+        self.seen_tag_db_filters.lock().unwrap().push(database_id);
+        Ok(vec![KbTagCount {
+            option_id: Uuid::nil(),
+            name: "research".to_string(),
+            color: Some("#10B981".to_string()),
+            record_count: 7,
+        }])
     }
 
     async fn search(
@@ -287,6 +394,121 @@ impl KbService for StubKbService {
             total_count: 0,
             next_cursor: None,
         })
+    }
+
+    async fn list_smart_rules(
+        &self,
+        user_id: &str,
+        database_id: Uuid,
+    ) -> Result<Vec<KbSmartRule>, KbError> {
+        let now = Utc::now();
+        Ok(vec![KbSmartRule {
+            id: Uuid::nil(),
+            database_id,
+            name: "Auto Tag PDFs".to_string(),
+            enabled: true,
+            trigger_kind: KbSmartRuleTrigger::OnImport,
+            schedule_interval_minutes: None,
+            next_run_at: None,
+            last_run_at: None,
+            filter_query: "type:pdf".to_string(),
+            actions: vec![KbSmartRuleAction::AddTags {
+                tags: vec!["pdf".to_string()],
+            }],
+            created_by: user_id.to_string(),
+            created_at: now,
+            updated_at: now,
+        }])
+    }
+
+    async fn create_smart_rule(
+        &self,
+        user_id: &str,
+        cmd: CreateKbSmartRuleCommand,
+    ) -> Result<KbSmartRule, KbError> {
+        let now = Utc::now();
+        Ok(KbSmartRule {
+            id: Uuid::now_v7(),
+            database_id: cmd.database_id,
+            name: cmd.name,
+            enabled: cmd.enabled,
+            trigger_kind: cmd.trigger_kind,
+            schedule_interval_minutes: None,
+            next_run_at: None,
+            last_run_at: None,
+            filter_query: cmd.filter_query,
+            actions: cmd.actions,
+            created_by: user_id.to_string(),
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    async fn update_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+        cmd: UpdateKbSmartRuleCommand,
+    ) -> Result<KbSmartRule, KbError> {
+        let now = Utc::now();
+        Ok(KbSmartRule {
+            id: rule_id,
+            database_id: Uuid::nil(),
+            name: cmd.name.unwrap_or_else(|| "Updated Rule".to_string()),
+            enabled: cmd.enabled.unwrap_or(true),
+            trigger_kind: cmd.trigger_kind.unwrap_or(KbSmartRuleTrigger::Manual),
+            schedule_interval_minutes: None,
+            next_run_at: None,
+            last_run_at: None,
+            filter_query: cmd.filter_query.unwrap_or_default(),
+            actions: cmd.actions.unwrap_or_else(|| {
+                vec![KbSmartRuleAction::AddTags {
+                    tags: vec!["auto".to_string()],
+                }]
+            }),
+            created_by: user_id.to_string(),
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    async fn delete_smart_rule(&self, _user_id: &str, _rule_id: Uuid) -> Result<(), KbError> {
+        Ok(())
+    }
+
+    async fn run_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> Result<KbSmartRuleRunResult, KbError> {
+        let now = Utc::now();
+        Ok(KbSmartRuleRunResult {
+            rule: KbSmartRule {
+                id: rule_id,
+                database_id: Uuid::nil(),
+                name: "Auto Tag PDFs".to_string(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Manual,
+                schedule_interval_minutes: None,
+                next_run_at: None,
+                last_run_at: None,
+                filter_query: "type:pdf".to_string(),
+                actions: vec![KbSmartRuleAction::AddTags {
+                    tags: vec!["pdf".to_string()],
+                }],
+                created_by: user_id.to_string(),
+                created_at: now,
+                updated_at: now,
+            },
+            matched_count: 2,
+            started_routine_ids: Vec::new(),
+            failed_routine_ids: Vec::new(),
+            modified_record_ids: vec!["rec-1".to_string(), "rec-2".to_string()],
+        })
+    }
+
+    async fn run_due_scheduled_smart_rules(&self) -> Result<usize, KbError> {
+        Ok(0)
     }
 }
 
@@ -475,4 +697,244 @@ async fn router_handles_bootstrap_uri_decode_optional_run_body_and_sharing_refus
         assert_eq!(refused_sg.status(), StatusCode::FORBIDDEN);
     })
     .await;
+}
+
+#[tokio::test]
+async fn router_serves_blobs_replicants_classify_tags_and_smart_rules() {
+    let svc = Arc::new(StubKbService::default());
+
+    // 1. Inline safe PDF blob preview + nosniff + ETag
+    let blob_inline = app(svc.clone())
+        .oneshot(req_with_user(Method::GET, "/records/doc-pdf/blob", None))
+        .await
+        .unwrap();
+    assert_eq!(blob_inline.status(), StatusCode::OK);
+    assert_eq!(
+        blob_inline.headers().get(CONTENT_TYPE).unwrap(),
+        "application/pdf"
+    );
+    assert_eq!(
+        blob_inline.headers().get(CONTENT_DISPOSITION).unwrap(),
+        "inline; filename=\"paper.pdf\""
+    );
+    assert_eq!(
+        blob_inline.headers().get("x-content-type-options").unwrap(),
+        "nosniff"
+    );
+    assert_eq!(blob_inline.headers().get(ETAG).unwrap(), "\"sha-pdf-123\"");
+    let pdf_bytes = blob_inline.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(&pdf_bytes[..], b"%PDF-1.4\n%%EOF");
+
+    // 2. ?download=true forces attachment disposition
+    let blob_dl = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::GET,
+            "/records/doc-pdf/blob?download=true",
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        blob_dl.headers().get(CONTENT_DISPOSITION).unwrap(),
+        "attachment; filename=\"paper.pdf\""
+    );
+
+    // 3. HTML MIME is never served inline and control/quote characters in filename are stripped
+    let blob_html = app(svc.clone())
+        .oneshot(req_with_user(Method::GET, "/records/xss-html/blob", None))
+        .await
+        .unwrap();
+    assert_eq!(
+        blob_html.headers().get(CONTENT_DISPOSITION).unwrap(),
+        "attachment; filename=\"clipevil.html\""
+    );
+
+    // 4. Missing blob returns 404
+    let blob_missing = app(svc.clone())
+        .oneshot(req_with_user(Method::GET, "/records/missing/blob", None))
+        .await
+        .unwrap();
+    assert_eq!(blob_missing.status(), StatusCode::NOT_FOUND);
+
+    // 5. Replicant add & remove routes
+    let add_rep = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::POST,
+            "/records/doc-1/replicants",
+            Some(json!({ "groupId": "grp-secondary" })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(add_rep.status(), StatusCode::OK);
+    let add_rep_json: Value =
+        serde_json::from_slice(&add_rep.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(add_rep_json["isReplicant"], true);
+    assert_eq!(add_rep_json["replicantGroupIds"], json!(["grp-secondary"]));
+
+    let del_rep = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::DELETE,
+            "/records/doc-1/replicants/grp-secondary",
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(del_rep.status(), StatusCode::OK);
+    let del_rep_json: Value =
+        serde_json::from_slice(&del_rep.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(del_rep_json["isReplicant"], false);
+
+    // 6. Classify route
+    let classify_resp = app(svc.clone())
+        .oneshot(req_with_user(Method::POST, "/records/doc-1/classify", None))
+        .await
+        .unwrap();
+    assert_eq!(classify_resp.status(), StatusCode::OK);
+    let classify_json: Value = serde_json::from_slice(
+        &classify_resp
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes(),
+    )
+    .unwrap();
+    assert_eq!(classify_json["suggestedGroups"][0]["groupName"], "Research");
+    assert_eq!(classify_json["suggestedTags"][0]["name"], "architecture");
+
+    // 7. Database-wide tags route
+    let db_id = Uuid::now_v7();
+    let tags_resp = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::GET,
+            &format!("/tags?databaseId={db_id}"),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(tags_resp.status(), StatusCode::OK);
+    let tags_json: Value =
+        serde_json::from_slice(&tags_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(tags_json["tags"][0]["name"], "research");
+    assert_eq!(tags_json["tags"][0]["recordCount"], 7);
+    assert_eq!(*svc.seen_tag_db_filters.lock().unwrap(), vec![Some(db_id)]);
+
+    // 8. Smart Rules CRUD + manual run routes
+    let list_rules = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::GET,
+            &format!("/databases/{db_id}/smart-rules"),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(list_rules.status(), StatusCode::OK);
+
+    let create_rule = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::POST,
+            "/smart-rules",
+            Some(json!({
+                "databaseId": db_id,
+                "name": "Tag Invoices",
+                "enabled": true,
+                "triggerKind": "on_import",
+                "filterQuery": "invoice",
+                "actions": [{ "kind": "add_tags", "tags": ["finance"] }]
+            })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(create_rule.status(), StatusCode::OK);
+    let created_rule_json: Value =
+        serde_json::from_slice(&create_rule.into_body().collect().await.unwrap().to_bytes())
+            .unwrap();
+    let rule_id = created_rule_json["id"].as_str().unwrap();
+
+    let patch_rule = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::PATCH,
+            &format!("/smart-rules/{rule_id}"),
+            Some(json!({ "enabled": false })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(patch_rule.status(), StatusCode::OK);
+
+    let run_rule = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::POST,
+            &format!("/smart-rules/{rule_id}/run"),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(run_rule.status(), StatusCode::OK);
+    let run_rule_json: Value =
+        serde_json::from_slice(&run_rule.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(run_rule_json["matchedCount"], 2);
+
+    let del_rule = app(svc)
+        .oneshot(req_with_user(
+            Method::DELETE,
+            &format!("/smart-rules/{rule_id}"),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(del_rule.status(), StatusCode::OK);
+}
+
+#[test]
+fn kb_openapi_registers_all_routes_and_schemas() {
+    use utoipa::OpenApi;
+    let spec = serde_json::to_value(super::KbApi::openapi()).unwrap();
+    let paths = spec["paths"].as_object().unwrap();
+    for expected_path in [
+        "/kb/v1/bootstrap",
+        "/kb/v1/databases",
+        "/kb/v1/databases/{id}/smart-rules",
+        "/kb/v1/groups",
+        "/kb/v1/tags",
+        "/kb/v1/records",
+        "/kb/v1/records/{id}",
+        "/kb/v1/records/{id}/blob",
+        "/kb/v1/records/{id}/tags",
+        "/kb/v1/records/{id}/replicants",
+        "/kb/v1/records/{id}/replicants/{group_id}",
+        "/kb/v1/records/{id}/classify",
+        "/kb/v1/search",
+        "/kb/v1/smart-groups",
+        "/kb/v1/smart-groups/{id}",
+        "/kb/v1/smart-groups/{id}/run",
+        "/kb/v1/smart-rules",
+        "/kb/v1/smart-rules/{id}",
+        "/kb/v1/smart-rules/{id}/run",
+    ] {
+        assert!(
+            paths.contains_key(expected_path),
+            "missing path {expected_path}"
+        );
+    }
+
+    let schemas = spec["components"]["schemas"].as_object().unwrap();
+    for expected_schema in [
+        "KbRecordSummary",
+        "KbRecordDetail",
+        "KbClassifyResponse",
+        "KbSmartRule",
+        "KbSmartRuleAction",
+        "KbSmartRuleRunResult",
+        "KbTagCount",
+        "KbTagCountsResponse",
+        "KbSmartRulesResponse",
+        "CreateKbReplicantCommand",
+        "CreateKbSmartRuleCommand",
+        "UpdateKbSmartRuleCommand",
+    ] {
+        assert!(
+            schemas.contains_key(expected_schema),
+            "missing schema {expected_schema}"
+        );
+    }
 }

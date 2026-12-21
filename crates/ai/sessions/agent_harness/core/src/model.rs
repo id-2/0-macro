@@ -677,6 +677,10 @@ pub enum HarnessCommand {
         /// Whether a person or a program for them rewrote it.
         #[serde(default, skip_serializing_if = "PrompterKind::is_user")]
         prompter: PrompterKind,
+        /// A runtime can name the same actor but cannot make a direct edit.
+        /// Older senders do not establish this authority.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        direct_user: bool,
     },
     /// Remove a queued action before it dispatches.
     RemoveQueued {

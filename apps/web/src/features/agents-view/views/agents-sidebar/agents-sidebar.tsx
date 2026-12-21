@@ -6,12 +6,19 @@ import {
 } from '@app/components/view-shell';
 import { toEntityActionListState } from '@app/features/next-soup/actions';
 import { MaybeSoupEntityActionDrawerManager } from '@app/features/soup';
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import {
+  TransformHiddenNotice,
+  useContentTransform,
+} from '@app/lib/extension-host/views/content-transform';
+import { ExtensionSidebarGroups } from '@app/lib/extension-host/views/sidebar-groups';
 import { t } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { unreadFilterFn } from '@entity/utils/filter';
+import type { ObjectRef } from '@rox-one/extension-sdk';
 import { Key } from '@solid-primitives/keyed';
 import { Button, cn } from '@ui';
-import { children, createSignal, type JSX, Show } from 'solid-js';
+import { children, createMemo, createSignal, type JSX, Show } from 'solid-js';
 import { AgentCreateMenu } from '../../components/AgentsSidebar';
 import { AgentsSidebarFooter } from '../../components/agents-sidebar/footer';
 import { AgentsSidebarHeader } from '../../components/agents-sidebar/header';
@@ -72,6 +79,7 @@ export type DesktopAgentsSidebarProps = ConversationFiltersProps & {
 
 export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
   const panel = useSplitPanelOrThrow();
+  const extensionHost = useOptionalExtensionHost();
   const teammates = children(() => props.teammates);
   const [searchOpen, setSearchOpen] = createSignal(false);
   const [conversationsOpen, setConversationsOpen] = createSignal(true);
@@ -103,6 +111,38 @@ export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
     listState.openPullRequests().length +
     listState.conversations().length;
   const openPullRequests = listState.openPullRequests;
+  const transformedConversations = useContentTransform({
+    target: 'conversation-list',
+    items: listState.conversations,
+    idOf: (row) => row.id,
+    read: (row, field) => {
+      switch (field) {
+        case 'title':
+          return row.name ?? '';
+        case 'status':
+          return row.type === 'agent_session' ? row.status : 'idle';
+        case 'pinned':
+          return favoriteIdentities().has(`${row.type}:${row.id}`);
+        case 'updatedAt':
+          return row.updatedAt;
+        case 'agentId':
+          return row.type === 'agent_session' ? row.botId : undefined;
+        default:
+          return undefined;
+      }
+    },
+  });
+  const conversationRefs = createMemo<readonly ObjectRef[] | undefined>(() => {
+    if (!extensionHost) return undefined;
+    return transformedConversations().items.map((row) => ({
+      type: row.type === 'agent_session' ? 'agent-session' : 'channel',
+      id: row.id,
+      title: row.name ?? '',
+    }));
+  });
+  const conversationsById = createMemo(
+    () => new Map(transformedConversations().items.map((row) => [row.id, row]))
+  );
   // Open pinned sections share at most 75% of the height, so Conversations
   // keeps its header, controls and rows however many sections are pinned.
   const pinnedSectionCap = () => {
@@ -120,7 +160,7 @@ export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
           ...listState.waiting(),
           ...listState.favorites(),
           ...openPullRequests(),
-          ...listState.conversations(),
+          ...transformedConversations().items,
         ].map((row) => [row.id, row])
       ).values(),
     ],
@@ -330,7 +370,17 @@ export function DesktopAgentsSidebar(props: DesktopAgentsSidebarProps) {
                 aria-busy={props.loading || props.loadingNextPage}
                 onScroll={onScroll}
               >
-                {renderRows(listState.conversations())}
+                <TransformHiddenNotice
+                  target="conversation-list"
+                  view={transformedConversations()}
+                />
+                <ExtensionSidebarGroups
+                  target="conversations"
+                  refs={conversationRefs}
+                  rowOf={(id) => conversationsById().get(id)}
+                  renderRows={(rows) => renderRows(rows)}
+                />
+                {renderRows(transformedConversations().items)}
                 <Show when={props.loading && visibleCount() === 0}>
                   <ConversationSkeleton />
                 </Show>

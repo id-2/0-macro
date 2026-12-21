@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH per_speaker AS (\n                SELECT\n                    u.rox_user_id,\n                    COUNT(*) AS total_segments,\n                    COUNT(t.diarized_speaker_id) AS diarized_segments,\n                    COUNT(DISTINCT t.diarized_speaker_id) AS distinct_diarized_speaker_ids,\n                    ARRAY_AGG(DISTINCT t.voice_id) FILTER (WHERE t.voice_id IS NOT NULL) AS voice_ids,\n                    MIN(t.sequence_num) AS first_sequence_num\n                FROM call_record_transcripts t\n                JOIN \"User\" u\n                  ON u.id = t.speaker_id\n                 AND u.rox_user_id IS NOT NULL\n                WHERE t.call_record_id = $1\n                GROUP BY t.speaker_id, u.rox_user_id\n            )\n            SELECT rox_user_id AS \"rox_user_id!\", voices.voice_id AS \"voice_id!\"\n            FROM per_speaker\n            CROSS JOIN LATERAL UNNEST(voice_ids) AS voices(voice_id)\n            WHERE total_segments = diarized_segments\n              AND distinct_diarized_speaker_ids = 1\n            ORDER BY first_sequence_num ASC, voices.voice_id ASC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_user_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "voice_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "8a30649f3c3bba770efac93433a9667262b60bfc4df7cc63c17d7173bb0cca1f"
+}

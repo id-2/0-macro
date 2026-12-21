@@ -204,11 +204,7 @@ async fn timed_out_totp_erasure_preserves_quarantine_and_continues_the_pass() {
 }
 
 struct MaintenanceAvailability;
-#[async_trait::async_trait]
 impl crate::ports::Availability for MaintenanceAvailability {
-    async fn require_enabled(&self, _: &Actor) -> Result<(), Error> {
-        panic!("maintenance must not evaluate rollout flags")
-    }
     fn require_provider(&self) -> Result<(), Error> {
         Ok(())
     }

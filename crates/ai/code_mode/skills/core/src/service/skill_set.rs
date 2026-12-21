@@ -8,9 +8,9 @@ use uuid::Uuid;
 
 use super::SkillServiceImpl;
 use crate::model::{BotSkill, SkillError, SkillSetCaller, SkillSetError, SkillSummary};
-use crate::ports::{BotSkillSetService, SkillLister, SkillReader, SkillSearcher};
+use crate::ports::{BotSkillSetService, SkillCatalog, SkillReader};
 
-impl<S, L, R> SkillServiceImpl<S, L, R> {
+impl<C, R> SkillServiceImpl<C, R> {
     /// The skills turned off for the acting bot. A failed read is an error,
     /// never an empty set: the bot must not get back what its owner took away.
     pub(super) async fn acting_turned_off(&self) -> Result<HashSet<Uuid>, SkillError> {
@@ -46,10 +46,9 @@ impl<S, L, R> SkillServiceImpl<S, L, R> {
     }
 }
 
-impl<S, L, R> BotSkillSetService for SkillServiceImpl<S, L, R>
+impl<C, R> BotSkillSetService for SkillServiceImpl<C, R>
 where
-    S: SkillSearcher + Clone,
-    L: SkillLister + Clone,
+    C: SkillCatalog + Clone,
     R: SkillReader + Clone,
 {
     fn for_bot(&self, bot: BotId) -> Self {
@@ -57,10 +56,6 @@ where
         // First-party bots have no owner to choose their skills.
         service.skill_sets.acting = (!bot_id::is_system_bot(bot)).then_some(bot);
         service
-    }
-
-    async fn turned_off(&self) -> Result<HashSet<Uuid>, SkillError> {
-        self.acting_turned_off().await
     }
 
     #[tracing::instrument(skip(self), err)]

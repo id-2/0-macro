@@ -4,4 +4,5 @@ The outbound adapters behind the core's ports: storage, queues and external clie
 
 ## Map
 
+- `exa`: Exa (<https://exa.ai/docs>) search and contents adapter.
 - `tavily`: Tavily (<https://docs.tavily.com>) search and extract adapter.

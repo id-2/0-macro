@@ -7,6 +7,8 @@ version = "0.1.0"
 [features]
 ai_tools = ["dep:schemars"]
 default = ["ai_tools"]
+# In-memory blob store and no-op embedder for adapter tests.
+testing = []
 
 [dependencies]
 anyhow = { workspace = true }

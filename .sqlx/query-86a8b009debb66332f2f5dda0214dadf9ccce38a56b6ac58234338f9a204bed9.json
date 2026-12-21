@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE email_messages\n            SET global_id = $1,\n                headers_jsonb = $2,\n                sent_at = COALESCE(sent_at, NOW()),\n                has_attachments = has_attachments OR $3,\n                updated_at = NOW()\n            WHERE id = $4 AND link_id = $5\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb",
+        "Bool",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "86a8b009debb66332f2f5dda0214dadf9ccce38a56b6ac58234338f9a204bed9"
+}

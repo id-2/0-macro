@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO skill_revisions (\n                    id, skill_id, revision_number, content_sha256, markdown_body,\n                    frontmatter_json, created_by, created_at\n                )\n                SELECT $1, $2, COALESCE(MAX(revision_number), 0) + 1, $3, $4, $5, $6, $7\n                FROM skill_revisions\n                WHERE skill_id = $2\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "52199e8d67a5b0b733c653f27129b58f6583355f82569c44614e5361fe80f296"
+}

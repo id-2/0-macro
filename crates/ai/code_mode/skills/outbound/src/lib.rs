@@ -5,5 +5,4 @@
 
 pub mod document_skill_reader;
 pub mod pg_bot_skill_sets;
-pub mod search_service_searcher;
-pub mod soup_skill_lister;
+pub mod registry_skill_catalog;

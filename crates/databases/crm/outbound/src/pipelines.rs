@@ -240,6 +240,59 @@ where
         )
     }
 
+    async fn default_pipeline_pending(&self, team: Uuid) -> Result<bool, Self::Error> {
+        Ok(sqlx::query_scalar!(
+            r#"SELECT NOT EXISTS(SELECT 1 FROM crm_default_pipeline_seeds WHERE team_id = $1) AS "pending!""#,
+            team
+        )
+        .fetch_one(&self.pool)
+        .await?)
+    }
+
+    #[tracing::instrument(name = "crm.pipeline.seed_default", skip_all, err, fields(team_id = %team, created = tracing::field::Empty))]
+    async fn seed_default_pipeline(
+        &self,
+        team: Uuid,
+        blueprint: &PipelineBlueprint,
+    ) -> Result<bool, Self::Error> {
+        let mut transaction = self.pool.begin().await?;
+        // The team-share guard first, as every pipeline creation takes it; team
+        // deletion takes it too, so the team row below stays put.
+        entity_access_db_utils::team_share::acquire_guard(&mut transaction).await?;
+        if sqlx::query_scalar!("SELECT id FROM team WHERE id = $1 FOR KEY SHARE", team)
+            .fetch_optional(&mut *transaction)
+            .await?
+            .is_none()
+        {
+            return Ok(false);
+        }
+        // The settle row serializes concurrent callers: a second one waits here
+        // for the first to commit, then finds the team settled.
+        let settled_now = sqlx::query_scalar!(
+            "INSERT INTO crm_default_pipeline_seeds (team_id) VALUES ($1) ON CONFLICT (team_id) DO NOTHING RETURNING team_id",
+            team
+        )
+        .fetch_optional(&mut *transaction)
+        .await?
+        .is_some();
+        if !settled_now {
+            return Ok(false);
+        }
+        let has_pipelines = sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM crm_pipeline_entities WHERE team_id = $1) AS "exists!""#,
+            team
+        )
+        .fetch_one(&mut *transaction)
+        .await?;
+        let created = !has_pipelines
+            && self.create_in(&mut transaction, blueprint).await? == PipelineCreated::Created;
+        if has_pipelines || created {
+            transaction.commit().await?;
+        }
+        tracing::Span::current().record("created", created);
+        Ok(created)
+    }
+
     async fn get_many(&self, ids: &[Uuid]) -> Result<Vec<Pipeline>, Self::Error> {
         sqlx::query_as!(
             PipelineRow,

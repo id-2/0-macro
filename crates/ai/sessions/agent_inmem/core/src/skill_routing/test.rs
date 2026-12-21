@@ -2,6 +2,37 @@ use super::*;
 use agent_loop::types::{ChatMessage, ChatMessageContent, Role};
 use feature_flags_core::fake::FakeFeatureFlags;
 use feature_flags_core::{FlagSnapshot, FlagValue};
+use skills_registry_core::models::{ActiveSessionSkill, SkillScopeKind};
+
+fn journaled(id: u128, request: Option<i32>, enabled: bool) -> ActiveSessionSkill {
+    ActiveSessionSkill {
+        skill_id: Uuid::from_u128(id),
+        slug: format!("skill-{id}"),
+        title: format!("Skill {id}"),
+        description: String::new(),
+        scope_kind: SkillScopeKind::Personal,
+        revision_id: Uuid::from_u128(id + 1000),
+        revision_number: 1,
+        content_sha256: String::new(),
+        markdown_body: format!("Instructions {id}."),
+        runtime_enabled: enabled,
+        loaded_at: chrono::Utc::now(),
+        request_index: request,
+    }
+}
+
+fn state(skills: Vec<ActiveSessionSkill>) -> SkillSessionState {
+    SkillSessionState {
+        session_id: "session".to_owned(),
+        effective_skills: skills
+            .iter()
+            .filter(|skill| skill.runtime_enabled)
+            .cloned()
+            .collect(),
+        loaded_skills: skills,
+        journal: Vec::new(),
+    }
+}
 
 fn skill(id: u128) -> LoadedSkill {
     LoadedSkill {
@@ -64,46 +95,54 @@ async fn only_flagged_owners_route_and_failures_do_not() {
 }
 
 #[test]
-fn a_session_keeps_each_skill_with_the_request_that_loaded_it() {
-    let sessions = SessionSkills::default();
-    let session = AgentSessionId::new();
+fn journaled_skills_ride_with_the_request_that_loaded_them() {
+    let journal = state(vec![
+        journaled(1, Some(0), true),
+        journaled(2, Some(2), true),
+        journaled(3, None, true),
+    ]);
 
-    assert!(sessions.loaded(session).is_empty());
-    sessions.add(session, 0, vec![skill(1)]);
-    sessions.add(session, 2, vec![skill(2), skill(1)]);
+    let routed = routed_skills(&journal, &[]);
 
-    assert_eq!(ids(&sessions.loaded(session)), [(0, 1), (2, 2)]);
+    assert_eq!(ids(&routed), [(0, 1), (2, 2)]);
+    assert_eq!(routed[1].1.content, "Instructions 2.");
     assert_eq!(
-        sessions.loaded_ids(session),
-        [Uuid::from_u128(1), Uuid::from_u128(2)]
+        loaded_ids(&journal),
+        [1, 2, 3].map(Uuid::from_u128).to_vec()
     );
-    assert!(sessions.loaded(AgentSessionId::new()).is_empty());
 }
 
 #[test]
-fn a_session_keeps_its_newest_skills_past_the_limit() {
-    let sessions = SessionSkills::default();
-    let session = AgentSessionId::new();
+fn a_switched_off_skill_leaves_the_context_but_is_not_routed_again() {
+    let journal = state(vec![journaled(1, Some(0), false), journaled(2, Some(1), true)]);
 
-    for id in 1..=(SKILLS_PER_SESSION as u128 + 2) {
-        sessions.add(session, id as usize, vec![skill(id)]);
-    }
+    assert_eq!(ids(&routed_skills(&journal, &[])), [(1, 2)]);
+    assert!(loaded_ids(&journal).contains(&Uuid::from_u128(1)));
+}
 
-    let kept = ids(&sessions.loaded(session));
+#[test]
+fn a_session_keeps_its_newest_routed_skills_past_the_limit() {
+    let journal = state(
+        (1..=(SKILLS_PER_SESSION as u128 + 2))
+            .map(|id| journaled(id, Some(id as i32), true))
+            .collect(),
+    );
+
+    let kept = ids(&routed_skills(&journal, &[]));
     assert_eq!(kept.len(), SKILLS_PER_SESSION);
     assert_eq!(kept.first(), Some(&(3, 3)));
 }
 
-#[tokio::test(start_paused = true)]
-async fn idle_sessions_are_forgotten() {
-    let sessions = SessionSkills::default();
-    let idle = AgentSessionId::new();
-    sessions.add(idle, 0, vec![skill(1)]);
+#[test]
+fn this_turns_routing_score_is_kept() {
+    let journal = state(vec![journaled(1, Some(0), true), journaled(2, Some(1), true)]);
+    let mut now = skill(2);
+    now.score = 0.85;
 
-    tokio::time::advance(SESSION_IDLE + Duration::from_secs(1)).await;
-    sessions.add(AgentSessionId::new(), 0, vec![skill(2)]);
+    let routed = routed_skills(&journal, &[now]);
 
-    assert!(sessions.loaded(idle).is_empty());
+    assert_eq!(routed[0].1.score, 1.0);
+    assert_eq!(routed[1].1.score, 0.85);
 }
 
 #[test]

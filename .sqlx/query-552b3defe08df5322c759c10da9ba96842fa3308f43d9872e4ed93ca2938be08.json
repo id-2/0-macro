@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT (EXISTS(SELECT 1 FROM in_progress_user_link WHERE id = $1\n                AND rox_user_id = $2 AND email_provider = 'OUTLOOK') OR\n                EXISTS(SELECT 1 FROM email_link_initializations WHERE attempt_id = $1 AND actor_id = $3)) AS \"recognized!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "recognized!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "552b3defe08df5322c759c10da9ba96842fa3308f43d9872e4ed93ca2938be08"
+}

@@ -218,7 +218,8 @@ where
     }
 }
 
-fn record_outcome<Value>(result: &Result<Value, KmsError>) {
+/// Records `kms.outcome` on the current span, for every adapter.
+pub(crate) fn record_outcome<Value>(result: &Result<Value, KmsError>) {
     let outcome = match result {
         Ok(_) => "ok",
         Err(error) if error.is_retryable() => "unavailable",

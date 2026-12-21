@@ -106,12 +106,25 @@ where
         session_id: AgentSessionId,
         command: &DeliverAction,
     ) -> Result<()> {
+        let scoped =
+            matches!(&command.action, AgentAction::Prompt(prompt) if prompt.turn_options.is_some());
+        if scoped
+            && (command.context.is_some()
+                || command.announce.is_some()
+                || command.prompter != agent_session_core::model::PrompterKind::User
+                || command.action.sponsorship_binding().is_some())
+        {
+            return Err(AgentSessionError::Forbidden.into());
+        }
         let Some(reason) = self
             .runtime_refusal(session_id, &command.action, command.actor.as_ref())
             .await?
         else {
             return Ok(());
         };
+        if scoped {
+            return Err(AgentSessionError::Forbidden.into());
+        }
         self.refuse_prompt(
             session_id,
             command.id,
@@ -131,11 +144,21 @@ where
         action: &AgentAction,
         actor: Option<&RoxUserIdStr<'static>>,
     ) -> Result<Option<String>> {
-        if !matches!(action, AgentAction::Prompt(_)) {
+        let AgentAction::Prompt(prompt) = action else {
             return Ok(None);
-        }
+        };
         let session = self.sessions.get_session(session_id).await?;
-        if AgentKind::for_session(session.bot_id, &session.harness)? != AgentKind::External {
+        let kind = AgentKind::for_session(session.bot_id, &session.harness)?;
+        if prompt.turn_options.is_some()
+            && (kind != AgentKind::InMemory
+                || actor.is_none()
+                || actor != session.owner_id.as_user())
+        {
+            return Ok(Some(
+                "Only the owner of a built-in agent session can use one-turn options.".to_owned(),
+            ));
+        }
+        if kind != AgentKind::External {
             return Ok(None);
         }
         let facts = self

@@ -1,0 +1,25 @@
+export default {
+  reply: 'Ответить',
+  replyPlaceholder: 'Ответить…',
+  replyAll: 'Ответить всем',
+  forward: 'Переслать',
+  previousEmail: 'Предыдущее письмо',
+  nextEmail: 'Следующее письмо',
+  markDone: 'Выполнено',
+  markNotDone: 'Снять отметку о выполнении',
+  draftReply: 'Черновик ответа',
+  draftInstruction:
+    'Подскажите Rox, что написать, или нажмите Enter, чтобы решить автоматически',
+  rewriteInstruction: 'Как Rox должен изменить текст?',
+  cancelDraftInstruction: 'Отмена',
+  writingReply: 'Пишу ответ…',
+  draftReplyFailed: 'Не удалось создать черновик ответа',
+  draftReplyRetry: 'Повторить попытку',
+  draftReplyExists: 'В этой цепочке уже есть черновик',
+  deleteDraft: 'Удалить черновик',
+  deleteDraftFailed: 'Не удалось удалить черновик',
+  deleteDraftScheduled:
+    'Отмените запланированную отправку перед удалением черновика.',
+  showFullSubject: 'Показать тему полностью',
+  showLess: 'Свернуть',
+};

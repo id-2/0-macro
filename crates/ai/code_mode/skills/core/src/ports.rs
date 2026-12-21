@@ -9,41 +9,46 @@ use rox_user_id::user_id::RoxUserIdStr;
 use futures::future::BoxFuture;
 
 use crate::model::{
-    BotSkill, ExtensionSkill, SkillContent, SkillDocumentMetadata, SkillError, SkillMatchType,
+    BotSkill, ExtensionSkill, LegacySkillDocument, SkillContent, SkillError, SkillMatchType,
     SkillSetCaller, SkillSetError, SkillSummary,
 };
 
-/// Outbound port: searches the skill documents visible to a user by name.
-///
-/// Implementations are responsible for enforcing per-user access control:
-/// only skills the user can view may be returned.
-pub trait SkillSearcher: Send + Sync + 'static {
-    /// Search skills visible to `user_id` whose name matches `query`.
-    fn search_skills_by_name(
-        &self,
-        user_id: &RoxUserIdStr<'_>,
-        query: &str,
-        match_type: SkillMatchType,
-    ) -> impl Future<Output = Result<Vec<SkillSummary>, SkillError>> + Send;
-}
-
-/// Outbound port: lists the skill documents visible to a user.
-///
-/// Implementations are responsible for enforcing per-user access control:
-/// only skills the user can view may be returned.
-pub trait SkillLister: Send + Sync + 'static {
-    /// List up to `limit` skills visible to `user_id`, most recently updated
-    /// first.
+/// Outbound port: the skills registry, which holds system, personal, team,
+/// and imported Drive skills, each visible only to whoever may see it.
+pub trait SkillCatalog: Send + Sync + 'static {
+    /// Up to `limit` enabled skills visible to `user_id`, most recently
+    /// updated first, with their descriptions.
     fn list_skills(
         &self,
         user_id: &RoxUserIdStr<'_>,
         limit: u16,
     ) -> impl Future<Output = Result<Vec<SkillSummary>, SkillError>> + Send;
+
+    /// The instructions of a skill visible to `user_id`, or `None`.
+    fn read_skill(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        skill_id: uuid::Uuid,
+    ) -> impl Future<Output = Result<Option<SkillContent>, SkillError>> + Send;
+
+    /// `user_id`'s own Drive skill documents not yet imported.
+    fn legacy_skill_documents(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<Vec<LegacySkillDocument>, SkillError>> + Send;
+
+    /// Import a Drive skill document under its own id; a repeat changes nothing.
+    fn import_legacy_skill(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        document: LegacySkillDocument,
+        markdown: String,
+    ) -> impl Future<Output = Result<(), SkillError>> + Send;
 }
 
 /// Inbound port: skill use cases exposed to inbound adapters.
 pub trait SkillService: Send + Sync + 'static {
-    /// Read complete instructions from a visible skill document or a built-in skill.
+    /// Read the complete instructions of a visible skill.
     fn read_skill(
         &self,
         user_id: &RoxUserIdStr<'_>,
@@ -80,10 +85,6 @@ pub trait BotSkillSetService: SkillService + Sized {
     /// `bot` must come from the server's own session or a verified credential.
     #[must_use]
     fn for_bot(&self, bot: BotId) -> Self;
-
-    /// The skills turned off for the bot chosen with [`Self::for_bot`]; none
-    /// without one.
-    fn turned_off(&self) -> impl Future<Output = Result<HashSet<uuid::Uuid>, SkillError>> + Send;
 
     /// The skills `owner` turned on or off for their bot, by skill id.
     fn skill_set(
@@ -132,7 +133,7 @@ pub trait BotSkillSetRepo: Send + Sync + 'static {
     fn delete_all_for_bot(&self, bot: BotId) -> BoxFuture<'_, Result<u64, SkillSetError>>;
 }
 
-/// Capabilities for accessing skill documents and their current markdown.
+/// Reads a Drive skill document's markdown, only to import it into the registry.
 pub trait SkillReader: Send + Sync + 'static {
     /// Obtain proof that the caller can view the document through entity access.
     fn authorize(
@@ -140,19 +141,6 @@ pub trait SkillReader: Send + Sync + 'static {
         user_id: &RoxUserIdStr<'_>,
         document_id: uuid::Uuid,
     ) -> impl Future<Output = Result<EntityAccessReceipt<ViewAccessLevel>, SkillError>> + Send;
-
-    /// Read document facts only after access has been established.
-    fn metadata(
-        &self,
-        receipt: &EntityAccessReceipt<ViewAccessLevel>,
-    ) -> impl Future<Output = Result<SkillDocumentMetadata, SkillError>> + Send;
-
-    /// The descriptions of skills already listed for the caller, by id.
-    /// Skills with no description are left out.
-    fn descriptions(
-        &self,
-        document_ids: &[uuid::Uuid],
-    ) -> impl Future<Output = Result<std::collections::HashMap<uuid::Uuid, String>, SkillError>> + Send;
 
     /// Read the complete current markdown of an authorized document.
     fn markdown(

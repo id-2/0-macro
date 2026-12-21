@@ -5,7 +5,7 @@ use passwords_core::{
     models::*,
     ports::{IntentOrigin, ItemLock, Repository},
 };
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::{PgPool, Postgres, Row, Transaction};
 use std::sync::Arc;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
@@ -397,13 +397,37 @@ impl Repository for PgRepository {
         .fetch_all(&self.pool)
         .await
         .map_err(database_error)?;
-        Ok(due
+        let mut items: Vec<DueVaultSetup> = due
             .into_iter()
             .map(|row| DueVaultSetup {
                 team: TeamId(row.team_id),
                 requested_trace_id: row.requested_trace_id,
             })
-            .collect())
+            .collect();
+        if items.len() < 50 {
+            let remaining = i64::try_from(50 - items.len()).unwrap_or(0);
+            let personal_due = sqlx::query(
+                r#"SELECT setup.team_id, setup.requested_trace_id FROM password_vault_setup setup
+                   WHERE setup.state = 'setting_up' AND setup.next_attempt_at <= now()
+                     AND NOT EXISTS(SELECT 1 FROM team WHERE team.id = setup.team_id)
+                     AND NOT EXISTS(SELECT 1 FROM password_team_lifecycle closed WHERE closed.team_id = setup.team_id)
+                   ORDER BY setup.next_attempt_at LIMIT $1"#,
+            )
+            .bind(remaining)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(database_error)?;
+            for row in personal_due {
+                let team_id: Uuid = row.try_get("team_id").map_err(database_error)?;
+                let requested_trace_id: Option<String> =
+                    row.try_get("requested_trace_id").map_err(database_error)?;
+                items.push(DueVaultSetup {
+                    team: TeamId(team_id),
+                    requested_trace_id,
+                });
+            }
+        }
+        Ok(items)
     }
 
     async fn request_missing_vault_setups(&self, limit: i64) -> Result<u64, Error> {
@@ -428,6 +452,15 @@ impl Repository for PgRepository {
     async fn close_team(&self, team: TeamId) -> Result<(), Error> {
         sqlx::query!("INSERT INTO password_team_lifecycle(team_id) VALUES($1) ON CONFLICT(team_id) DO NOTHING", team.0).execute(&self.pool).await.map_err(|_|Error::Unavailable)?;
         Ok(())
+    }
+    async fn is_vault_closed(&self, team: TeamId) -> Result<bool, Error> {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM password_team_lifecycle WHERE team_id = $1)",
+        )
+        .bind(team.0)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(database_error)
     }
     async fn purge_team_metadata(&self, team: TeamId) -> Result<(), Error> {
         let mut transaction = self.bounded_transaction().await?;
@@ -618,19 +651,37 @@ impl Repository for PgRepository {
     ) -> Result<(), Error> {
         let mut transaction = self.bounded_transaction().await?;
         reserve_operation(&mut transaction, operation).await?;
-        // Match revocation's team -> member lock order. A publisher must commit
-        // before the revocation scan, or observe revoked admission after it.
-        let team = sqlx::query_scalar!(
-            "SELECT id FROM team WHERE id=$1 FOR KEY SHARE",
-            record.metadata.team_id.0
-        )
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(database_error)?;
-        let member=sqlx::query_scalar!(r#"SELECT membership.user_id FROM team_user membership JOIN "User" profile ON profile.id=membership.user_id WHERE membership.team_id=$1 AND membership.user_id=$2 AND NOT EXISTS(SELECT 1 FROM password_team_lifecycle closed WHERE closed.team_id=membership.team_id) AND NOT profile."isAgent" FOR KEY SHARE OF membership"#,record.metadata.team_id.0,publisher.as_ref()).fetch_optional(&mut *transaction).await.map_err(database_error)?;
-        if team.is_none() || member.is_none() {
-            tracing::Span::current().record("outcome", "admission_revoked");
-            return Err(Error::NotFound);
+        if is_personal_vault_for_user(publisher.as_ref(), record.metadata.team_id) {
+            let human = sqlx::query_scalar::<_, String>(
+                r#"SELECT profile.id FROM "User" profile
+                   WHERE profile.id = $1
+                     AND NOT profile."isAgent"
+                     AND NOT EXISTS(SELECT 1 FROM password_team_lifecycle closed WHERE closed.team_id = $2)"#,
+            )
+            .bind(publisher.as_ref())
+            .bind(record.metadata.team_id.0)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(database_error)?;
+            if human.is_none() {
+                tracing::Span::current().record("outcome", "admission_revoked");
+                return Err(Error::NotFound);
+            }
+        } else {
+            // Match revocation's team -> member lock order. A publisher must commit
+            // before the revocation scan, or observe revoked admission after it.
+            let team = sqlx::query_scalar!(
+                "SELECT id FROM team WHERE id=$1 FOR KEY SHARE",
+                record.metadata.team_id.0
+            )
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(database_error)?;
+            let member=sqlx::query_scalar!(r#"SELECT membership.user_id FROM team_user membership JOIN "User" profile ON profile.id=membership.user_id WHERE membership.team_id=$1 AND membership.user_id=$2 AND NOT EXISTS(SELECT 1 FROM password_team_lifecycle closed WHERE closed.team_id=membership.team_id) AND NOT profile."isAgent" FOR KEY SHARE OF membership"#,record.metadata.team_id.0,publisher.as_ref()).fetch_optional(&mut *transaction).await.map_err(database_error)?;
+            if team.is_none() || member.is_none() {
+                tracing::Span::current().record("outcome", "admission_revoked");
+                return Err(Error::NotFound);
+            }
         }
         // The id must not name an enrollment or another audit entry of the item,
         // so this update's own audit is never silently dropped; only the same
@@ -754,7 +805,59 @@ impl Repository for PgRepository {
                 .replace('_', "\\_")
         );
         let search = search.trim().to_lowercase();
-        let rows = if search.is_empty() {
+        let rows = if is_personal_vault_for_user(actor.user_id.as_ref(), team) {
+            let fetched = if search.is_empty() {
+                sqlx::query(
+                    r#"SELECT metadata, user_id, grants, deleting, revision, totp_key_id, credential_use
+                       FROM password_item_entities
+                       WHERE team_id = $1 AND deleted_at IS NULL AND NOT deleting
+                         AND EXISTS(SELECT 1 FROM "User" profile WHERE profile.id = $2 AND NOT profile."isAgent")
+                         AND user_id = $2
+                       ORDER BY id DESC LIMIT 500"#,
+                )
+                .bind(team.0)
+                .bind(actor.user_id.as_ref())
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(database_error)?
+            } else {
+                resemblance_threshold(&mut transaction).await?;
+                sqlx::query(
+                    r#"SELECT metadata, user_id, grants, deleting, revision, totp_key_id, credential_use
+                       FROM password_item_entities
+                       WHERE team_id = $1 AND deleted_at IS NULL AND NOT deleting
+                         AND EXISTS(SELECT 1 FROM "User" profile WHERE profile.id = $3 AND NOT profile."isAgent")
+                         AND user_id = $3
+                         AND ((lower(metadata->>'name') || ' ' || lower(COALESCE(metadata->>'url',''))) LIKE lower($2) ESCAPE '\' OR $4 <% (lower(metadata->>'name') || ' ' || lower(COALESCE(metadata->>'url',''))))
+                       ORDER BY (lower(metadata->>'name') || ' ' || lower(COALESCE(metadata->>'url',''))) LIKE lower($2) ESCAPE '\' DESC,
+                                word_similarity($4, lower(metadata->>'name') || ' ' || lower(COALESCE(metadata->>'url',''))) DESC,
+                                similarity($4, lower(metadata->>'name') || ' ' || lower(COALESCE(metadata->>'url',''))) DESC,
+                                id DESC
+                       LIMIT 500"#,
+                )
+                .bind(team.0)
+                .bind(&pattern)
+                .bind(actor.user_id.as_ref())
+                .bind(&search)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(database_error)?
+            };
+            fetched
+                .into_iter()
+                .map(|row| {
+                    Ok((
+                        row.try_get("metadata").map_err(database_error)?,
+                        row.try_get("user_id").map_err(database_error)?,
+                        row.try_get("grants").map_err(database_error)?,
+                        row.try_get("deleting").map_err(database_error)?,
+                        row.try_get("revision").map_err(database_error)?,
+                        row.try_get("totp_key_id").map_err(database_error)?,
+                        row.try_get("credential_use").map_err(database_error)?,
+                    ))
+                })
+                .collect::<Result<Vec<_>, Error>>()?
+        } else if search.is_empty() {
             // Everything visible, newest first: the primary key's order.
             sqlx::query!(r#"SELECT metadata,user_id,grants,deleting,revision,totp_key_id,credential_use FROM password_item_entities WHERE team_id=$1 AND deleted_at IS NULL AND NOT deleting AND EXISTS(SELECT 1 FROM team_user membership JOIN "User" profile ON profile.id=membership.user_id WHERE membership.team_id=$1 AND membership.user_id=$2 AND NOT profile."isAgent") AND (user_id=$2 OR grants @> $3 OR grants @> $4 OR EXISTS(SELECT 1 FROM team_user WHERE team_id=$1 AND user_id=$2 AND team_role IN ('owner','admin'))) ORDER BY id DESC LIMIT 500"#,team.0,actor.user_id.as_ref(),user_grant,team_grant)
                 .fetch_all(&mut *transaction)
@@ -808,6 +911,38 @@ impl Repository for PgRepository {
         names: &[String],
     ) -> Result<Vec<Record>, Error> {
         let mut transaction = self.bounded_transaction().await?;
+        if is_personal_vault_for_user(actor.user_id.as_ref(), team) {
+            let fetched = sqlx::query(
+                r#"SELECT metadata, user_id, grants, deleting, revision, totp_key_id, credential_use
+                   FROM password_item_entities
+                   WHERE team_id = $1 AND deleted_at IS NULL AND NOT deleting
+                     AND EXISTS(SELECT 1 FROM "User" profile WHERE profile.id = $3 AND NOT profile."isAgent")
+                     AND user_id = $3
+                     AND lower(metadata->>'name') = ANY($2::text[])
+                   ORDER BY id DESC LIMIT 500"#,
+            )
+            .bind(team.0)
+            .bind(names)
+            .bind(actor.user_id.as_ref())
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(database_error)?;
+            transaction.commit().await.map_err(database_error)?;
+            return fetched
+                .into_iter()
+                .map(|row| {
+                    decode(
+                        row.try_get("metadata").map_err(database_error)?,
+                        row.try_get("user_id").map_err(database_error)?,
+                        row.try_get("grants").map_err(database_error)?,
+                        row.try_get("deleting").map_err(database_error)?,
+                        row.try_get("revision").map_err(database_error)?,
+                        row.try_get("totp_key_id").map_err(database_error)?,
+                        row.try_get("credential_use").map_err(database_error)?,
+                    )
+                })
+                .collect();
+        }
         let user_grant = serde_json::json!([{"kind":"user","id":actor.user_id.as_ref()}]);
         let team_grant = serde_json::json!([{"kind":"team","id":team.0.to_string()}]);
         let rows=sqlx::query!(r#"SELECT metadata,user_id,grants,deleting,revision,totp_key_id,credential_use FROM password_item_entities WHERE team_id=$1 AND deleted_at IS NULL AND NOT deleting AND EXISTS(SELECT 1 FROM team_user membership JOIN "User" profile ON profile.id=membership.user_id WHERE membership.team_id=$1 AND membership.user_id=$3 AND NOT profile."isAgent") AND (user_id=$3 OR grants @> $4 OR grants @> $5 OR EXISTS(SELECT 1 FROM team_user WHERE team_id=$1 AND user_id=$3 AND team_role IN ('owner','admin'))) AND lower(metadata->>'name') = ANY($2::text[]) ORDER BY id DESC LIMIT 500"#,team.0,names,actor.user_id.as_ref(),user_grant,team_grant).fetch_all(&mut *transaction).await.map_err(database_error)?;

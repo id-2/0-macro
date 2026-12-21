@@ -81,6 +81,7 @@ fn editing_replaces_the_text_and_keeps_the_place() {
             "rewritten".to_owned(),
             None,
             PrompterKind::User,
+            false,
         )
         .unwrap();
 
@@ -105,12 +106,63 @@ fn editing_reattributes_the_entry_to_the_editor() {
             "rewritten".to_owned(),
             Some(editor.clone()),
             PrompterKind::User,
+            true,
         )
         .unwrap();
 
     let claimed = queues.claim_next(session).unwrap();
     assert_eq!(claimed.actor.as_ref(), Some(&editor));
     assert_eq!(prompt_text(&claimed.action), "rewritten");
+}
+
+#[test]
+fn editing_an_override_cannot_transfer_it_to_another_actor() {
+    let queues = SessionQueues::new();
+    let session = AgentSessionId::TEST_A;
+    let mut entry = prompt_entry("original");
+    entry.action = serde_json::from_value(serde_json::json!({
+        "type": "prompt", "prompt": "original", "turnOptions": {"reasoningEffort": "high"},
+    }))
+    .unwrap();
+    entry.actor = Some(RoxUserIdStr::try_from_email("owner@example.com").unwrap());
+    let owner = entry.actor.clone();
+    let id = entry.action_id;
+    queues.enqueue(session, entry).unwrap();
+    for (actor, prompter, direct_user) in [
+        (owner.clone(), PrompterKind::User, false),
+        (owner.clone(), PrompterKind::Program, false),
+        (
+            Some(RoxUserIdStr::try_from_email("editor@example.com").unwrap()),
+            PrompterKind::User,
+            true,
+        ),
+    ] {
+        assert!(matches!(
+            queues.edit_prompt(
+                session,
+                id,
+                "delegated".into(),
+                actor,
+                prompter,
+                direct_user
+            ),
+            Err(QueueError::NotEditable)
+        ));
+    }
+    assert_eq!(prompt_text(&queues.snapshot(session)[0].action), "original");
+    queues
+        .edit_prompt(
+            session,
+            id,
+            "direct owner".into(),
+            owner,
+            PrompterKind::User,
+            true,
+        )
+        .unwrap();
+    let claimed = queues.claim_next(session).unwrap();
+    assert_eq!(prompt_text(&claimed.action), "direct owner");
+    assert!(matches!(claimed.action, AgentAction::Prompt(prompt) if prompt.turn_options.is_some()));
 }
 
 #[test]
@@ -127,7 +179,8 @@ fn a_claimed_entry_is_gone_for_editing_and_removal() {
             entry.action_id,
             "late".to_owned(),
             None,
-            PrompterKind::User
+            PrompterKind::User,
+            true,
         ),
         Err(QueueError::NotFound)
     );
@@ -160,7 +213,8 @@ fn only_prompts_are_editable() {
             compact.action_id,
             "text".to_owned(),
             None,
-            PrompterKind::User
+            PrompterKind::User,
+            true,
         ),
         Err(QueueError::NotEditable)
     );
@@ -317,10 +371,12 @@ fn the_cap_refuses_the_overflowing_entry() {
             .unwrap();
     }
 
-    assert_eq!(
-        queues.enqueue(session, prompt_entry("one too many")),
-        Err(QueueError::Full)
-    );
+    let mut overflow = prompt_entry("one too many");
+    overflow.action = serde_json::from_value(serde_json::json!({
+        "type": "prompt", "prompt": "one too many", "turnOptions": {"reasoningEffort": "high"},
+    }))
+    .unwrap();
+    assert_eq!(queues.enqueue(session, overflow), Err(QueueError::Full));
     assert_eq!(
         queues.enqueue_front(session, prompt_entry("nor at the front")),
         Err(QueueError::Full)
@@ -410,6 +466,7 @@ fn a_programs_edit_makes_the_entry_a_programs_for_good() {
             "approve the review".to_owned(),
             Some(owner.clone()),
             PrompterKind::Program,
+            false,
         )
         .unwrap();
     assert_eq!(
@@ -424,6 +481,7 @@ fn a_programs_edit_makes_the_entry_a_programs_for_good() {
             "approve the review, really".to_owned(),
             Some(owner),
             PrompterKind::User,
+            true,
         )
         .unwrap();
     assert_eq!(

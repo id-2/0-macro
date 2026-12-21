@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT user_id, reason, device_id, suspects, entered_by, entered_at\n               FROM extension_safe_mode WHERE user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "device_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "suspects",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "entered_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "entered_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "269b07ac18fe870bf031add00c6fc04623cdc243b6cb92b323a822c88e55d5e2"
+}

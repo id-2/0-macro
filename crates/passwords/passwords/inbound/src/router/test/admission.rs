@@ -133,6 +133,98 @@ async fn a_human_without_a_team_gets_an_empty_team_list_and_not_found_elsewhere(
 }
 
 #[tokio::test]
+async fn solo_human_without_a_team_can_create_and_list_personal_vault_items_while_foreign_vaults_return_not_found()
+ {
+    let (app, _repository, _provider) = vault_app(true);
+    let personal = personal_vault_id("macro|synthetic@example.test");
+    let foreign = personal_vault_id("macro|other-solo@example.test");
+
+    let teams_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/teams")
+                .header("authorization", "Bearer session")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(teams_res.status(), StatusCode::OK);
+    assert_eq!(to_bytes(teams_res.into_body(), 262144).await.unwrap(), "[]");
+
+    let create_body = serde_json::json!({
+        "operationId": Uuid::now_v7(),
+        "name": "Personal Login",
+        "kind": "login",
+        "url": "https://example.test",
+        "folderId": null,
+        "favorite": true,
+        "private": false,
+        "expectedVersion": null,
+        "values": {
+            "username": "solo@example.test",
+            "password": "solo-secret-password",
+            "notes": "",
+            "fields": []
+        }
+    });
+    let create_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/teams/{}/items", personal.0))
+                .header("authorization", "Bearer session")
+                .header("x-rox-passwords", "1")
+                .header("content-type", "application/json")
+                .body(Body::from(create_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(create_res.status(), StatusCode::OK);
+    let created_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(create_res.into_body(), 262144).await.unwrap()).unwrap();
+    assert_eq!(created_json["name"], "Personal Login");
+    assert_eq!(created_json["shared"], false);
+    assert_eq!(created_json["favorite"], true);
+
+    let list_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(format!("/teams/{}/items", personal.0))
+                .header("authorization", "Bearer session")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list_res.status(), StatusCode::OK);
+    let listed_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(list_res.into_body(), 262144).await.unwrap()).unwrap();
+    assert_eq!(listed_json.as_array().unwrap().len(), 1);
+    assert_eq!(listed_json[0]["name"], "Personal Login");
+
+    let foreign_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(format!("/teams/{}/items", foreign.0))
+                .header("authorization", "Bearer session")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(foreign_res.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn unconfigured_provider_query_body_path_and_method_variants_never_perform_work() {
     use std::sync::atomic::Ordering;
     let (app, repository, provider) = vault_app(false);

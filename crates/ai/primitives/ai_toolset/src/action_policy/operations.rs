@@ -291,6 +291,8 @@ const EDIT_WORKSPACE: Operations = &[
     ("POST", "/kb/v1/groups"),
     ("POST", "/kb/v1/records"),
     ("PATCH", "/kb/v1/records/{id}"),
+    ("POST", "/kb/v1/records/{id}/replicants"),
+    ("DELETE", "/kb/v1/records/{id}/replicants/{group_id}"),
     ("POST", "/kb/v1/records/{id}/tags"),
     ("POST", "/kb/v1/smart-groups"),
     ("PATCH", "/kb/v1/smart-groups/{id}"),
@@ -356,6 +358,7 @@ const EDIT_WORKSPACE: Operations = &[
     ("POST", "/scheduled-actions/suggestions/{id}/retire"),
     ("PUT", "/scheduled-actions/{id}/appearance"),
     ("POST", "/scheduled-actions/{id}/stop"),
+    ("POST", "/skills/v1/skills"),
     ("POST", "/slack/imports/{job_id}/cancel"),
     ("POST", "/slack/imports/{job_id}/uploads"),
     ("POST", "/slack/imports/{job_id}/uploads/complete"),
@@ -608,6 +611,10 @@ const START_WORK: Operations = &[
     ("POST", "/import/notion/pages"),
     ("POST", "/import/run"),
     ("POST", "/import/runs/{source}/discover"),
+    // A smart rule starts a routine.
+    ("POST", "/kb/v1/smart-rules"),
+    ("PATCH", "/kb/v1/smart-rules/{id}"),
+    ("POST", "/kb/v1/smart-rules/{id}/run"),
     ("POST", "/scheduled-actions"),
     ("POST", "/scheduled-actions/spawn"),
     ("PUT", "/scheduled-actions/{id}"),
@@ -715,6 +722,7 @@ const CHANGE_SETTINGS: Operations = &[
     ("POST", "/onboarding/prompts/{prompt_id}/dismiss"),
     ("PATCH", "/properties/task_settings"),
     ("DELETE", "/scheduled-actions/{id}/template"),
+    ("POST", "/skills/v1/skills/{skill_id}/toggle"),
     ("PATCH", "/team"),
     ("POST", "/team/computers/{computer_id}/power"),
     ("POST", "/team/computers/{computer_id}/setup-complete"),
@@ -747,7 +755,18 @@ const CHANGE_SETTINGS: Operations = &[
 ];
 
 /// Writes no mode and no grant lets through without a question.
-const ALWAYS_ASK: Operations = &[("POST", "/crm/merges"), ("POST", "/properties/tags/merge")];
+const ALWAYS_ASK: Operations = &[
+    ("POST", "/crm/merges"),
+    // Fetches whatever address it is given and keeps the result.
+    ("POST", "/kb/v1/capture"),
+    ("POST", "/properties/tags/merge"),
+    // What other agents, routines and sessions follow, or a team's skill.
+    ("POST", "/skills/v1/bindings"),
+    ("DELETE", "/skills/v1/bindings/{binding_id}"),
+    ("POST", "/skills/v1/sessions/{session_id}/load"),
+    ("POST", "/skills/v1/sessions/{session_id}/unload"),
+    ("PATCH", "/skills/v1/skills/{skill_id}"),
+];
 
 /// Money.
 const PAYMENT: Operations = &[
@@ -850,6 +869,7 @@ const IRREVERSIBLE_DELETION: Operations = &[
     ("DELETE", "/harnesses/{harness_id}"),
     ("DELETE", "/initiatives/{initiative_id}"),
     ("DELETE", "/kb/v1/smart-groups/{id}"),
+    ("DELETE", "/kb/v1/smart-rules/{id}"),
     ("DELETE", "/messages/{parent_type}/{parent_id}/items/{id}"),
     ("DELETE", "/messages/{parent_type}/{parent_id}/threads/{id}"),
     ("DELETE", "/project_templates/{id}"),
@@ -862,6 +882,7 @@ const IRREVERSIBLE_DELETION: Operations = &[
     ("DELETE", "/saved_views/definitions/{saved_view_id}"),
     ("DELETE", "/saved_views/{saved_view_id}"),
     ("DELETE", "/scheduled-actions/{id}"),
+    ("DELETE", "/skills/v1/skills/{skill_id}"),
     ("DELETE", "/task_templates/{id}"),
     ("DELETE", "/team"),
     ("POST", "/team/computers/{computer_id}/release"),
@@ -925,8 +946,14 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/login/apple"),
     ("POST", "/login/password"),
     ("POST", "/login/passwordless"),
+    ("POST", "/login/passwordless/passkey"),
+    ("POST", "/login/passwordless/passkey/assert"),
+    ("POST", "/login/passwordless/passkey/challenge"),
+    ("POST", "/login/passwordless/passkey/lookup"),
     ("POST", "/logout"),
     ("POST", "/merge"),
+    ("POST", "/registration/complete"),
+    ("POST", "/registration/handles"),
     ("PUT", "/scheduled-actions/bot-limit/bots/{bot_id}"),
     ("POST", "/scheduled-actions/{id}/sponsorship/confirm"),
     ("POST", "/scheduled-actions/{id}/sponsorship/revoke"),

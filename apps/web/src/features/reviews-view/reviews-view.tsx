@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   SearchBar,
   useViewControlHotkeys,
@@ -92,16 +93,19 @@ import {
 import { ReviewsListHeader } from './views/ReviewsListHeader';
 import { ReviewsListTopBar } from './views/ReviewsListTopBar';
 
-const REVIEW_SCOPE_TITLES: Record<ReviewsScope, string> = {
-  all: 'Pull requests',
-  authored: 'Authored by me',
-  assigned: 'Assigned to me',
-  involving: 'Involves me',
-  review_requests: 'Review requests',
-};
-const REVIEW_SCOPE_TABS: PillTabItem<ReviewsScope>[] = REVIEWS_SCOPES.map(
-  (scope) => ({ value: scope, label: REVIEW_SCOPE_TITLES[scope] })
-);
+const reviewScopeTitle = (scope: ReviewsScope): string =>
+  ({
+    all: t('reviewsView.scopeAll'),
+    authored: t('reviewsView.scopeAuthored'),
+    assigned: t('reviewsView.scopeAssigned'),
+    involving: t('reviewsView.scopeInvolving'),
+    review_requests: t('reviewsView.scopeReviewRequests'),
+  })[scope];
+const reviewScopeTabs = (): PillTabItem<ReviewsScope>[] =>
+  REVIEWS_SCOPES.map((scope) => ({
+    value: scope,
+    label: reviewScopeTitle(scope),
+  }));
 /** The board's status filter: open pull requests on their way, and merged ones. */
 const BOARD_STATUSES = ['open', 'merged'];
 
@@ -131,7 +135,7 @@ function ReviewsRoot() {
   const params = useParams<{ foreignEntityId?: string }>();
   const [tabSearch] = createSearchParams(reviewsTabSearch);
   const scope = (): ReviewsScope => tabSearch.tab;
-  const scopeTitle = () => REVIEW_SCOPE_TITLES[scope()];
+  const scopeTitle = () => reviewScopeTitle(scope());
   const [search, setSearch] = createSignal('');
   const [reviewsLayout, setReviewsLayout] = makePersisted(
     createSignal<ReviewsLayout>('list'),
@@ -379,7 +383,7 @@ function ReviewsRoot() {
                 leading={
                   <ViewSidebar.Toggle action="expand" presentation="pill" />
                 }
-                items={REVIEW_SCOPE_TABS}
+                items={reviewScopeTabs()}
                 value={scope()}
                 onChange={selectScope}
               />

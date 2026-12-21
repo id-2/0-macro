@@ -1496,3 +1496,74 @@ async fn a_bots_run_whose_spend_cannot_be_read_does_not_go_on() {
     assert!(refused.is_err());
     assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
 }
+
+/// The skills bound to one routine, or a registry that cannot be read.
+struct Skills {
+    routine: rox_uuid::Uuid,
+    bound: std::result::Result<Option<String>, &'static str>,
+    asked: Mutex<Vec<(BotId, rox_uuid::Uuid)>>,
+}
+
+#[async_trait::async_trait]
+impl crate::ports::RoutineSkills for Skills {
+    async fn bound_instructions(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        bot: BotId,
+        routine: rox_uuid::Uuid,
+    ) -> anyhow::Result<Option<String>> {
+        assert_eq!(owner.to_string(), USER);
+        self.asked.lock().unwrap().push((bot, routine));
+        match &self.bound {
+            Ok(bound) if routine == self.routine => Ok(bound.clone()),
+            Ok(_) => Ok(None),
+            Err(error) => Err(anyhow::anyhow!(*error)),
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_routines_bound_skills_become_its_sessions_instructions() {
+    let action = action();
+    let skills = Arc::new(Skills {
+        routine: action.id.unwrap(),
+        bound: Ok(Some("<bound_skills>pinned</bound_skills>".into())),
+        asked: Mutex::default(),
+    });
+    let runner = runner(Sessions::default()).with_skills(skills.clone());
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+
+    let preparations = runner.sessions.preparations.lock().unwrap();
+    assert_eq!(
+        *skills.asked.lock().unwrap(),
+        [(preparations[0].selection.bot_id, action.id.unwrap())]
+    );
+    assert_eq!(
+        preparations[0].instructions.as_deref(),
+        Some("<bound_skills>pinned</bound_skills>")
+    );
+}
+
+#[tokio::test]
+async fn a_routine_whose_skills_cannot_be_read_prepares_no_session() {
+    let action = action();
+    let runner = runner(Sessions::default()).with_skills(Arc::new(Skills {
+        routine: action.id.unwrap(),
+        bound: Err("registry unavailable"),
+        asked: Mutex::default(),
+    }));
+    let mut handle = ExecutionHandle::default();
+
+    assert!(
+        runner
+            .prepare(&action, &step(&action), &[], &mut handle)
+            .await
+            .is_err()
+    );
+    assert!(runner.sessions.preparations.lock().unwrap().is_empty());
+    assert!(handle.resource.is_none());
+}

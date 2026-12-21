@@ -22,6 +22,7 @@
     "test": "bunx vitest run --fsModuleCache --testTimeout=15000",
     "test:functional": "just test-functional",
     "i18n:status": "bun scripts/i18n-status.ts",
+    "i18n:audit:ru": "bun scripts/i18n-audit-ru.ts",
     "flags:ledger": "bun scripts/feature-flag-ledger.ts",
     "gen-extension-entries": "bun scripts/generate-extension-entries.ts",
     "native:e2e:build": "bash tests/native/build.sh",

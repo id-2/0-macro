@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT rox_id, fingerprint AS \"fingerprint!\"\n                FROM import_entity_written\n                WHERE import_id = $1 AND fingerprint IS NOT NULL\n                  AND ((kind = 'document' AND rox_id::text <> $2) OR kind = 'stale_copy')\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "fingerprint!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "cc5217a356b8166e2f065806f6cde9c72fb31b281715424a3dd0c38cec50aad4"
+}

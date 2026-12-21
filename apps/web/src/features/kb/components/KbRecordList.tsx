@@ -269,6 +269,15 @@ export function KbRecordList() {
                           <Badge size="sm" variant="secondary">
                             {item.fileType.toUpperCase()}
                           </Badge>
+                          <Show when={item.isReplicant}>
+                            <Badge
+                              size="sm"
+                              variant="accent"
+                              data-testid={`kb-row-replicant-${item.id}`}
+                            >
+                              {t('kb.badgeReplicant')}
+                            </Badge>
+                          </Show>
                           <Show when={kb.sortField() === 'rank'}>
                             <span class="text-[11px] tabular-nums text-ink-extra-muted">
                               {item.rank.toFixed(2)}

@@ -67,10 +67,6 @@ impl BotSkillSetService for FakeSkills {
         }
     }
 
-    async fn turned_off(&self) -> Result<std::collections::HashSet<Uuid>, SkillError> {
-        unreachable!("turns read this, not routes")
-    }
-
     async fn skill_set(
         &self,
         _: &RoxUserIdStr<'_>,

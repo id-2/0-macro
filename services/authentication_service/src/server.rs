@@ -140,6 +140,16 @@ async fn run_server() -> anyhow::Result<()> {
 
     // Parse our configuration from the environment.
     let config = Config::from_env().context("expected to be able to generate config")?;
+    // Fail closed: once enabled, a missing Core URL or management token stops startup.
+    let owner_supply_core = if crate::config::owner_supply_sync_enabled()? {
+        Some(
+            crate::service::inference_keys::OmniRouteCoreClient::from_env()?
+                .filter(crate::service::inference_keys::OmniRouteCoreClient::has_management_token)
+                .context("owner supply sync requires the Core URL and management token")?,
+        )
+    } else {
+        None
+    };
     let account_link_state_key = config.account_link_state_key()?;
     let signup_policy = Arc::new(
         config
@@ -1110,12 +1120,23 @@ async fn run_server() -> anyhow::Result<()> {
     ));
     let bots = Arc::new(bots);
 
+    let channel_service = Arc::new(channel_service);
+
     // Background resource provisioning worker: polls `domain_outbox` and
     // `provisioning_operations` across replicas with `FOR UPDATE SKIP LOCKED`,
     // respecting `ROX_FLAG_RESOURCE_PROVISIONING` and `ROX_FLAG_DIAGNOSTIC_DRY_RUN`.
     let provisioning_worker_stop = CancellationToken::new();
-    let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker(
+    let provisioning_deps = crate::service::provisioning::ProvisioningDependencies::from_services(
         db.clone(),
+        document_storage_service_client.clone(),
+        channel_service.clone(),
+        channel_messages.clone(),
+        favorites_service.clone(),
+        entity_access_service_impl.clone(),
+    );
+    let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
+        db.clone(),
+        provisioning_deps,
         provisioning_worker_stop.clone(),
     );
     // Optional one-shot identity backfill controlled by
@@ -1146,6 +1167,21 @@ async fn run_server() -> anyhow::Result<()> {
             db.clone(),
             notification_ingress_service.clone(),
         ));
+    let owner_supply_sync_stop = CancellationToken::new();
+    let (mut owner_supply_sync, owner_supply_config_sync) = if let Some(core) = owner_supply_core {
+        (
+            crate::service::owner_supply_sync::spawn(db.clone(), owner_supply_sync_stop.clone()),
+            Some(
+                crate::service::owner_supply_config_sync::spawn_owner_supply_config_sync(
+                    db.clone(),
+                    core,
+                    owner_supply_sync_stop.clone(),
+                ),
+            ),
+        )
+    } else {
+        (tokio::task::JoinSet::new(), None)
+    };
     let server_result = api::setup_and_serve(
         ApiContext {
             inbox_connections: Arc::new(email_core::inbox_entitlement::InboxConnectionService(
@@ -1210,7 +1246,7 @@ async fn run_server() -> anyhow::Result<()> {
             team_agent_owner_time_zone,
             shown_emails,
             domain_notice_service,
-            channel_service: Arc::new(channel_service),
+            channel_service,
             channel_messages,
             favorites_service,
             entity_access_service: entity_access_service_impl,
@@ -1241,6 +1277,37 @@ async fn run_server() -> anyhow::Result<()> {
         config.port,
     )
     .await;
+
+    owner_supply_sync_stop.cancel();
+    // Bounded like every other worker: a Core call stuck past cancellation must not
+    // hold shutdown. Drain every task in the set, not only the first to finish.
+    let allocation_drain = async {
+        while let Some(joined) = owner_supply_sync.join_next().await {
+            if joined.is_err() {
+                tracing::warn!("owner supply allocation sync stopped unexpectedly");
+            }
+        }
+    };
+    if tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, allocation_drain)
+        .await
+        .is_err()
+    {
+        owner_supply_sync.abort_all();
+        tracing::warn!(
+            timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
+            "timed out draining owner supply allocation sync"
+        );
+    }
+    if let Some(mut worker) = owner_supply_config_sync {
+        match tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, &mut worker).await {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => tracing::warn!("owner supply configuration sync stopped unexpectedly"),
+            Err(_) => {
+                worker.abort();
+                tracing::warn!("timed out draining owner supply configuration sync");
+            }
+        }
+    }
 
     invitation_delivery.abort();
     let _ = invitation_delivery.await;

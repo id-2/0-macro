@@ -2,6 +2,7 @@
 //!
 //! Mounted under both `/` and `/auth` by `api.rs`. Covers:
 //! - Overview & provisioning retry (`GET /account/overview`, `POST /account/provisioning/retry`)
+//! - Live inference quotas (`GET /account/quotas`)
 //! - Profile & privacy (`GET /account/profile`, `PATCH /account/profile`)
 //! - Security, passkeys & sessions (`GET /account/security`, `POST /account/passkeys`,
 //!   `PATCH/DELETE /account/passkeys/{id}`, `DELETE /account/sessions/others`,
@@ -51,7 +52,9 @@ use crate::{
     service::{
         account_state::{self, AccountState},
         activation::record_team_created_outbox_in_tx,
-        inference_keys::validate_app_header_not_inference_key,
+        inference_keys::{
+            AccountQuotasReadError, OmniRouteCoreClient, validate_app_header_not_inference_key,
+        },
         owner_change::ChangeError,
         owner_membership,
         webauthn::{self, WebAuthnError},
@@ -81,6 +84,7 @@ pub struct AccountCabinetState<Auth> {
     pub invite_keyring: Option<InviteLinkV2Keyring>,
     pub diagnostic_dry_run_override: Option<bool>,
     pub flags_override: Option<RoxAccountFlags>,
+    account_quotas_core: Result<Arc<OmniRouteCoreClient>, AccountQuotasReadError>,
 }
 
 impl<Auth> Clone for AccountCabinetState<Auth> {
@@ -92,6 +96,7 @@ impl<Auth> Clone for AccountCabinetState<Auth> {
             invite_keyring: self.invite_keyring.clone(),
             diagnostic_dry_run_override: self.diagnostic_dry_run_override,
             flags_override: self.flags_override,
+            account_quotas_core: self.account_quotas_core.clone(),
         }
     }
 }
@@ -119,6 +124,7 @@ impl<Auth> AccountCabinetState<Auth> {
             invite_keyring,
             diagnostic_dry_run_override: None,
             flags_override: None,
+            account_quotas_core: Err(AccountQuotasReadError::NotConfigured),
         }
     }
 
@@ -147,11 +153,18 @@ impl<Auth> AccountCabinetState<Auth> {
 
 impl AccountCabinetState<AuthorizationService> {
     pub(crate) fn from_api_context(ctx: &ApiContext) -> Self {
-        Self::new(
+        let mut state = Self::new(
             ctx.db.clone(),
             ctx.authorization_state.clone(),
             Arc::new(PgAccountIdResolver::new(ctx.db.clone())),
-        )
+        );
+        state.account_quotas_core = OmniRouteCoreClient::from_env()
+            .map_err(|_| AccountQuotasReadError::Unavailable)
+            .and_then(|core| {
+                core.map(Arc::new)
+                    .ok_or(AccountQuotasReadError::NotConfigured)
+            });
+        state
     }
 }
 
@@ -807,10 +820,24 @@ where
         Err(err) => return err.into_response(),
     };
 
-    match crate::service::owner_allocations::read_account_quotas(&state.db, caller.account_id).await
-    {
+    let result = match state.account_quotas_core {
+        Ok(core) => core.read_account_quotas(caller.account_id).await,
+        Err(err) => Err(err),
+    };
+    match result {
         Ok(snapshot) => json_no_store(StatusCode::OK, snapshot),
-        Err(err) => CabinetError::internal("failed to load account quotas", err).into_response(),
+        Err(AccountQuotasReadError::NotConfigured) => CabinetError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "account_quotas_not_configured",
+            "account quota service is not configured",
+        )
+        .into_response(),
+        Err(AccountQuotasReadError::Unavailable) => CabinetError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "account_quotas_unavailable",
+            "account quota service is unavailable",
+        )
+        .into_response(),
     }
 }
 
@@ -1241,6 +1268,7 @@ fn format_provisioning_delay_reason(resource_kind: &str, error_code: Option<&str
         "drive_folder" => "Personal storage provisioning",
         "inference_key" => "Inference API key provisioning",
         "starter_content" => "Starter workspace setup",
+        "starter_channel" => "Welcome channel setup",
         _ => "Account resource provisioning",
     };
     match error_code.map(str::trim).filter(|s| !s.is_empty()) {
@@ -3795,7 +3823,7 @@ mod tests {
     use shared_types::user::UserContext;
     use tower::ServiceExt;
 
-    use crate::service::inference_keys::InferenceKeyError;
+    use crate::service::inference_keys::{InferenceKeyError, OmniRouteCoreConfig};
 
     use super::*;
 
@@ -4186,6 +4214,189 @@ mod tests {
             .await
             .expect("read body");
         serde_json::from_slice(&bytes).expect("decode json")
+    }
+
+    fn quota_app(
+        core: Option<(&wiremock::MockServer, &str)>,
+        account_id: Uuid,
+        other_account_id: Uuid,
+    ) -> Router {
+        let auth = TestAuthService::new(HashMap::from([
+            ("browser-token".to_owned(), "alice@example.com".to_owned()),
+            ("other-token".to_owned(), "bob@example.com".to_owned()),
+        ]));
+        let accounts = HashMap::from([
+            ("macro|alice@example.com".to_owned(), account_id),
+            ("macro|bob@example.com".to_owned(), other_account_id),
+        ]);
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://postgres@127.0.0.1/unused")
+            .unwrap();
+        let mut state = AccountCabinetState::new(
+            pool,
+            RoxAuthorizationState::new(Arc::new(auth)),
+            Arc::new(MapAccountResolver { accounts }),
+        );
+        if let Some((core, token)) = core {
+            state.account_quotas_core = Ok(Arc::new(
+                OmniRouteCoreClient::new(OmniRouteCoreConfig::new(core.uri(), token)).unwrap(),
+            ));
+        }
+        router_with_state(state)
+    }
+
+    #[tokio::test]
+    async fn quota_bridge_reads_only_self_live_and_never_exposes_source_metadata() {
+        use wiremock::{Mock, MockServer, ResponseTemplate, matchers::*};
+
+        let core = MockServer::start().await;
+        let self_id = Uuid::from_u128(1);
+        let other_id = Uuid::from_u128(2);
+        let app = quota_app(Some((&core, "management-token")), self_id, other_id);
+        let expected_pool = json!({
+            "familyLabel": "Семейство Claude",
+            "unit": "ru",
+            "windowKind": "5h",
+            "limitAmount": 32.0,
+            "usedAmount": 32.0,
+            "remainingAmount": 0.0,
+            "resetAt": "2026-12-21T14:00:00Z",
+            "fallbackActive": true
+        });
+        let mut generic_pool = expected_pool.clone();
+        generic_pool["familyLabel"] = json!("Модели ИИ");
+        let expected = json!({
+            "aiPaused": false,
+            "freeFallbackEnabled": true,
+            "freeFallbackModels": [],
+            "anyFallbackActive": true,
+            "pools": [expected_pool, generic_pool]
+        });
+        let mut upstream = expected.clone();
+        upstream["accountId"] = json!(self_id);
+        upstream["freeFallbackModels"] = json!(["private-connection/private-model"]);
+        upstream["pools"][0]["sourceId"] = json!("private-source-id");
+        upstream["pools"][0]["sourceName"] = json!("private-subscription");
+        upstream["pools"][0]["poolId"] = json!("internal-pool-id");
+        upstream["pools"][0]["overcommitPct"] = json!(175);
+        upstream["pools"][1]["familyLabel"] = json!("private-subscription");
+
+        Mock::given(method("GET"))
+            .and(path(format!("/rox/accounts/{self_id}/quotas")))
+            .and(header("authorization", "Bearer management-token"))
+            .and(header("cache-control", "no-cache, no-store"))
+            .and(|request: &wiremock::Request| request.url.query().is_none())
+            .respond_with(ResponseTemplate::new(200).set_body_json(upstream))
+            .expect(2)
+            .mount(&core)
+            .await;
+
+        let route = format!("/account/quotas?accountId={other_id}");
+        let unauthenticated = app
+            .clone()
+            .oneshot(
+                HttpRequest::get(route.as_str())
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unauthenticated.status(), StatusCode::UNAUTHORIZED);
+        let delegated = app
+            .clone()
+            .oneshot(
+                HttpRequest::get(route.as_str())
+                    .header("authorization", "Bearer browser-token")
+                    .header("x-rox-target-account-id", other_id.to_string())
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(delegated.status(), StatusCode::FORBIDDEN);
+
+        for _ in 0..2 {
+            let response = app
+                .clone()
+                .oneshot(
+                    HttpRequest::get(route.as_str())
+                        .header("authorization", "Bearer browser-token")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(response.headers()[CACHE_CONTROL], "no-store");
+            assert_eq!(read_json(response).await, expected);
+        }
+        assert_eq!(core.received_requests().await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn quota_bridge_distinguishes_missing_configuration_offline_and_live_empty() {
+        use wiremock::{Mock, MockServer, ResponseTemplate, matchers::*};
+
+        let core = MockServer::start().await;
+        let self_id = Uuid::from_u128(1);
+        let other_id = Uuid::from_u128(2);
+        let request = || {
+            HttpRequest::get("/account/quotas")
+                .header("authorization", "Bearer browser-token")
+                .body(Body::empty())
+                .unwrap()
+        };
+
+        for core_config in [None, Some((&core, " "))] {
+            let response = quota_app(core_config, self_id, other_id)
+                .oneshot(request())
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(response.headers()[CACHE_CONTROL], "no-store");
+            let body = read_json(response).await;
+            assert_eq!(body["code"], "account_quotas_not_configured");
+            assert!(body.get("pools").is_none());
+        }
+        assert!(core.received_requests().await.unwrap().is_empty());
+
+        let live_app = quota_app(Some((&core, "management-token")), self_id, other_id);
+        for unavailable in [
+            ResponseTemplate::new(503).set_body_json(json!({"error": "private-core-error"})),
+            ResponseTemplate::new(401).set_body_json(json!({"error": "private-core-error"})),
+            ResponseTemplate::new(200).set_body_json(json!({"pools": []})),
+        ] {
+            Mock::given(path(format!("/rox/accounts/{self_id}/quotas")))
+                .respond_with(unavailable)
+                .expect(1)
+                .mount(&core)
+                .await;
+            let response = live_app.clone().oneshot(request()).await.unwrap();
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(response.headers()[CACHE_CONTROL], "no-store");
+            let body = read_json(response).await;
+            assert_eq!(body["code"], "account_quotas_unavailable");
+            assert!(body.get("pools").is_none());
+            assert!(!body.to_string().contains("private-core-error"));
+            core.verify().await;
+            core.reset().await;
+        }
+
+        let empty = json!({
+            "aiPaused": false,
+            "freeFallbackEnabled": false,
+            "freeFallbackModels": [],
+            "anyFallbackActive": false,
+            "pools": []
+        });
+        Mock::given(path(format!("/rox/accounts/{self_id}/quotas")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&empty))
+            .expect(1)
+            .mount(&core)
+            .await;
+        let response = live_app.oneshot(request()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(read_json(response).await, empty);
     }
 
     #[test]

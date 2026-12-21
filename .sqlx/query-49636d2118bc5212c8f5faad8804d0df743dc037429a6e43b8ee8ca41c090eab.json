@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE skills\n                SET latest_revision_id = $1,\n                    title = $3,\n                    description = $4,\n                    tags = $5,\n                    updated_at = now()\n                WHERE id = $2\n                  AND latest_revision_id IS DISTINCT FROM $1\n                  AND EXISTS (SELECT 1 FROM skill_revisions WHERE id = $1 AND skill_id = $2)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "49636d2118bc5212c8f5faad8804d0df743dc037429a6e43b8ee8ca41c090eab"
+}

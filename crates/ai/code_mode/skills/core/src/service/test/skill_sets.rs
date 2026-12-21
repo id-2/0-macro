@@ -31,7 +31,8 @@ impl FakeSkillSets {
         })
     }
 
-    fn unavailable() -> Arc<Self> {
+    /// Sets that cannot be read.
+    pub fn unavailable() -> Arc<Self> {
         Arc::new(Self {
             owned: Vec::new(),
             entries: Mutex::default(),
@@ -111,18 +112,14 @@ impl BotSkillSetRepo for FakeSkillSets {
 
 const SKILL: Uuid = Uuid::from_u128(1);
 
-/// A service over skills 1 and 2, whose reader serves any document once.
-fn service(sets: &Arc<FakeSkillSets>) -> SkillServiceImpl<FakeSearcher, FakeLister, FakeReader> {
-    let skills = || {
-        vec![
-            skill(1, "Review code", Some(100)),
-            skill(2, "Notes", Some(50)),
-        ]
-    };
+/// A service over registry skills 1 and 2.
+fn service(sets: &Arc<FakeSkillSets>) -> SkillServiceImpl<FakeCatalog, FakeReader> {
     SkillServiceImpl::new(
-        FakeSearcher::returning(skills()),
-        FakeLister::returning(skills()),
-        FakeReader::skill(),
+        FakeCatalog::returning(vec![
+            skill(1, "Review code", Some(100)),
+            skill(2, "Review notes", Some(50)),
+        ]),
+        FakeReader::unused(),
         sets.clone(),
     )
 }
@@ -157,23 +154,52 @@ async fn a_bot_neither_finds_nor_reads_a_skill_turned_off_for_it() {
         refused.read_skill(&user(), SKILL).await,
         Err(SkillError::TurnedOff)
     ));
-    assert!(refused.reader.calls.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
-async fn a_built_in_skill_can_be_turned_off_too() {
-    let built_in = system_skills::catch_me_up::SKILL.id();
+async fn an_extension_skill_can_be_turned_off_too() {
+    let package = Uuid::from_u128(900);
     let sets = FakeSkillSets::owning(&[BotId::TEST_A]);
-    sets.store(BotId::TEST_A, built_in, false);
-    let service = service(&sets).for_bot(BotId::TEST_A);
+    sets.store(BotId::TEST_A, package, false);
+    let service = service(&sets)
+        .with_extension_skills(Arc::new(FakeExtensions(Some(vec![package_skill(
+            900,
+            "Work cost",
+        )]))))
+        .for_bot(BotId::TEST_A);
 
     let listed = service.list_skills(&user()).await.unwrap();
 
-    assert!(listed.iter().all(|skill| skill.document_id != built_in));
+    assert_eq!(ids(&listed), [1, 2]);
+    assert!(listed.iter().all(|skill| skill.document_id != package));
     assert!(matches!(
-        service.read_skill(&user(), built_in).await,
+        service.read_skill(&user(), package).await,
         Err(SkillError::TurnedOff)
     ));
+}
+
+#[tokio::test]
+async fn a_drive_skill_stays_off_once_it_is_imported() {
+    let drive = Uuid::from_u128(5);
+    let sets = FakeSkillSets::owning(&[BotId::TEST_A]);
+    let service = SkillServiceImpl::new(
+        FakeCatalog::default().with_legacy(legacy(5, "Review code")),
+        FakeReader::skill(),
+        sets,
+    );
+    service
+        .set_skill(&user(), SkillSetCaller::Owner, BotId::TEST_A, drive, false)
+        .await
+        .unwrap();
+
+    let bot = service.for_bot(BotId::TEST_A);
+
+    assert!(bot.list_skills(&user()).await.unwrap().is_empty());
+    assert!(matches!(
+        bot.read_skill(&user(), drive).await,
+        Err(SkillError::TurnedOff)
+    ));
+    assert_eq!(service.list_skills(&user()).await.unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -289,12 +315,7 @@ async fn nobody_sees_or_changes_the_skills_of_a_bot_they_do_not_own() {
 #[tokio::test]
 async fn a_skill_the_owner_cannot_read_is_not_recorded() {
     let sets = FakeSkillSets::owning(&[BotId::TEST_A]);
-    let service = SkillServiceImpl::new(
-        FakeSearcher::unused(),
-        FakeLister::unused(),
-        FakeReader::unused(),
-        sets.clone(),
-    );
+    let service = SkillServiceImpl::new(FakeCatalog::default(), FakeReader::unused(), sets.clone());
 
     let refused = service
         .set_skill(&user(), SkillSetCaller::Owner, BotId::TEST_A, SKILL, false)
@@ -302,7 +323,7 @@ async fn a_skill_the_owner_cannot_read_is_not_recorded() {
 
     assert!(matches!(
         refused,
-        Err(SkillSetError::Skill(SkillError::AccessDenied(_)))
+        Err(SkillSetError::Skill(SkillError::NotASkill))
     ));
     assert!(sets.entries.lock().unwrap().is_empty());
 }

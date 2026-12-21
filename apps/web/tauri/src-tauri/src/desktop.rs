@@ -9,7 +9,8 @@
 
 #[cfg(target_os = "macos")]
 pub(crate) mod app_menu;
-pub(crate) mod roxd;
+pub(crate) mod kb_local_index;
 pub(crate) mod main_window;
 pub(crate) mod pasteboard;
+pub(crate) mod roxd;
 pub(crate) mod upload_files;

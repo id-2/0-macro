@@ -1097,6 +1097,10 @@ async fn max_upgrade_stops_using_the_old_pro_funding_policy_but_preserves_histor
     repo.observe(&rollout, renewal.clone(), true).await.unwrap();
     let period = renewal.subscription.period;
     let at = period.start + Duration::days(1);
+    let rate = rate();
+    let request = member_request(&rate, &user("seat"), at, DOLLAR);
+    let funding = repo.authorize(request.clone(), rate.clone()).await.unwrap();
+
     billing
         .reset_usage(
             &user("seat"),
@@ -1108,6 +1112,34 @@ async fn max_upgrade_stops_using_the_old_pro_funding_policy_but_preserves_histor
         .await
         .unwrap();
     assert!(repo.period(user("seat"), at).await.unwrap().is_none());
+
+    // Recover when the hold committed but the usage journal missed its acknowledgement.
+    // The reset changes policy for new invocations, not the payer of this existing hold.
+    let replay = repo.authorize(request.clone(), rate.clone()).await.unwrap();
+    assert_eq!(replay, funding);
+    assert!(matches!(
+        repo.authorize(
+            member_request(&rate, &user("seat"), at, DOLLAR),
+            rate.clone(),
+        )
+        .await,
+        Err(FinancialError::FundingDenied)
+    ));
+    let id = request.invocation_id;
+    let completion = completed(
+        AuthorizedInvocation {
+            request,
+            rate,
+            funding,
+        },
+        DOLLAR,
+    );
+    repo.finalize(completion.clone()).await.unwrap();
+    let allocation = repo.allocation(id).await.unwrap().unwrap();
+    assert_eq!(allocation.included_public.units(), DOLLAR);
+    assert_eq!(allocation.customer_liability().units(), 0);
+    repo.finalize(completion).await.unwrap();
+    assert_eq!(repo.allocation(id).await.unwrap(), Some(allocation));
     assert_eq!(
         repo.period(user("seat"), at - Duration::seconds(1))
             .await

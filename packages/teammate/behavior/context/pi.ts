@@ -61,7 +61,7 @@ export const piSessions = ({
 }: {
   readonly runtime: () => Promise<ModelRuntime>;
   readonly agentDirectory: string;
-  /** Directories of skills (`<name>/SKILL.md`), listed in each session's system prompt; each must exist. */
+  /** Directories of skills (`<name>/SKILL.md`), listed in each session's system prompt; one that isn't there gives none. */
   readonly skills: readonly string[];
   readonly time: Now;
 }): OpenSession => {
@@ -75,9 +75,6 @@ export const piSessions = ({
     tools,
     hooks,
   }) => {
-    const missing = skills.filter((directory) => !existsSync(directory));
-    if (missing.length > 0)
-      throw new Error(`skills_missing: ${missing.join(', ')}`);
     made ??= runtime();
     const modelRuntime = await made;
     const found = modelRuntime.getModel(model.provider, model.id);
@@ -101,7 +98,7 @@ export const piSessions = ({
       settingsManager,
       noExtensions: true,
       noSkills: true,
-      additionalSkillPaths: [...skills],
+      additionalSkillPaths: skills.filter((directory) => existsSync(directory)),
       noPromptTemplates: true,
       noThemes: true,
       noContextFiles: true,

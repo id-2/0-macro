@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rox_user_email_verification (rox_user_id, email, is_verified)\n               VALUES ($1, $2, true)\n               ON CONFLICT (email) DO UPDATE SET\n                 rox_user_id = EXCLUDED.rox_user_id,\n                 is_verified = true",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "19d5fee2291e1d1029fda95e9acfc641d1d8acaa21afd49cf425773928faf286"
+}

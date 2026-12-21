@@ -354,6 +354,18 @@ impl FundingRepo for PgFundingRepo {
             if intent.identity != identity {
                 return Err(conflict(request.invocation_id, ReplayPhase::Begin));
             }
+            // A committed hold is the admission receipt, even if the usage journal
+            // missed the acknowledgement and current policy no longer admits the seat.
+            // The invocation lock serializes this lookup with the only insert.
+            if let Some(row) = sqlx::query!(
+                r#"SELECT admission AS "admission: Json<AdmissionData>" FROM ai_funding_reservation WHERE invocation_id = $1"#,
+                request.invocation_id.as_uuid(),
+            ).fetch_optional(&mut *tx).await.map_err(infrastructure_error)? {
+                if row.admission.identity != identity {
+                    return Err(conflict(request.invocation_id, ReplayPhase::Begin));
+                }
+                return row.admission.authorization();
+            }
             if intent.denied {
                 return Err(FinancialError::FundingDenied);
             }
@@ -364,15 +376,6 @@ impl FundingRepo for PgFundingRepo {
                 return reject(tx, request.invocation_id, FinancialError::FundingDenied).await;
             };
             lock_payer(&mut tx, period.payer.as_ref()).await?;
-            if let Some(row) = sqlx::query!(
-                r#"SELECT admission AS "admission: Json<AdmissionData>" FROM ai_funding_reservation WHERE invocation_id = $1"#,
-                request.invocation_id.as_uuid(),
-            ).fetch_optional(&mut *tx).await.map_err(infrastructure_error)? {
-                if row.admission.identity != identity {
-                    return Err(conflict(request.invocation_id, ReplayPhase::Begin));
-                }
-                return row.admission.authorization();
-            }
             sqlx::query!(
                 "INSERT INTO ai_funding_state (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
                 period.payer.as_ref()

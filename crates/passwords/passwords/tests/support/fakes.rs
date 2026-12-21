@@ -264,6 +264,10 @@ impl Repository for FakeRepository {
         self.closed_teams.lock().unwrap().insert(team.0);
         Ok(())
     }
+    async fn is_vault_closed(&self, team: TeamId) -> Result<bool, Error> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Ok(self.closed_teams.lock().unwrap().contains(&team.0))
+    }
     async fn purge_team_metadata(&self, team: TeamId) -> Result<(), Error> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         self.vault_setups.lock().unwrap().remove(&team.0);
@@ -443,17 +447,20 @@ impl Repository for FakeRepository {
         {
             return Err(Error::Busy);
         }
+        let personal = is_personal_vault_for_user(publisher.as_ref(), record.metadata.team_id)
+            && !self.agents.lock().unwrap().contains(publisher.as_ref());
         if self
             .closed_teams
             .lock()
             .unwrap()
             .contains(&record.metadata.team_id.0)
-            || !self
-                .memberships
-                .lock()
-                .unwrap()
-                .get(publisher.as_ref())
-                .is_some_and(|teams| teams.contains(&record.metadata.team_id))
+            || (!personal
+                && !self
+                    .memberships
+                    .lock()
+                    .unwrap()
+                    .get(publisher.as_ref())
+                    .is_some_and(|teams| teams.contains(&record.metadata.team_id)))
         {
             return Err(Error::NotFound);
         }
@@ -700,14 +707,21 @@ impl Repository for FakeRepository {
             (None, None) => {}
             _ => return Err(Error::Conflict),
         }
-        if expected.is_none()
-            && record.metadata.favorite
-            && self
-                .memberships
+        let personal = is_personal_vault_for_user(record.user_id.as_ref(), record.metadata.team_id)
+            && !self
+                .agents
                 .lock()
                 .expect("fixture")
-                .get(record.user_id.as_ref())
-                .is_some_and(|teams| teams.contains(&record.metadata.team_id))
+                .contains(record.user_id.as_ref());
+        if expected.is_none()
+            && record.metadata.favorite
+            && (personal
+                || self
+                    .memberships
+                    .lock()
+                    .expect("fixture")
+                    .get(record.user_id.as_ref())
+                    .is_some_and(|teams| teams.contains(&record.metadata.team_id)))
         {
             self.favorites.lock().expect("fixture").insert((
                 record.metadata.team_id,

@@ -177,6 +177,29 @@ pub async fn handler(
         if !just_signed_up && !agent_signup {
             revert_unconfirmed_agent(&ctx, user_id.as_ref(), user_id.email_str()).await;
         }
+        match crate::service::activation::converge_pending_sso_account_if_handle_ready(
+            &ctx.db,
+            user_id.as_ref(),
+        )
+        .await
+        {
+            Ok(Some(outcome)) => {
+                ctx.spawn_provisioning_tick_for_owner(outcome.completed.account_id);
+                if outcome.newly_activated && !outcome.is_agent {
+                    ctx.spawn_post_activation_human_effects(
+                        &outcome.user_profile_id,
+                        &outcome.email,
+                    );
+                }
+            }
+            Ok(None) => {}
+            Err(error) => {
+                tracing::warn!(
+                    ?error,
+                    "unable to auto-converge pending SSO account during oauth redirect"
+                );
+            }
+        }
     }
 
     // Only a brand-new account counts as referred: an existing user who signs
