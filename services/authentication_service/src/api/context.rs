@@ -473,6 +473,8 @@ pub(crate) struct ApiContext {
     pub agent_api_keys: Arc<AgentApiKeysType>,
     /// Who may change an agent, for its API key.
     pub bots: Arc<BotsServiceType>,
+    /// Gives a new user the personal bot they start with.
+    pub default_bots: Arc<dyn bots_core::ports::DefaultBots>,
     /// Owner-bound Codex OAuth lifecycle and cloud target settings.
     pub codex_connection: Option<Arc<dyn codex_connection_core::ConnectionService>>,
     pub rox_cache_client: Arc<RoxCache>,

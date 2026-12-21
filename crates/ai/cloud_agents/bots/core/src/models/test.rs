@@ -20,7 +20,9 @@ fn agent(owner: BotOwner) -> Agent {
         instructions: "Fix the root cause and add tests.".to_string(),
         harness: "roxd".to_string(),
         harness_id: Some(HarnessId::new_from_uuid(Uuid::new_v4())),
-        default_model: "claude-sonnet-5-5".to_string(),
+        default_model: Some("claude-sonnet-5-5".to_string()),
+        personal: false,
+        is_default: false,
         channel_scope: AgentChannelScope::Selected,
         channel_ids: vec![Uuid::new_v4()],
         mcp: AgentMcpServers::Selected {
@@ -50,7 +52,7 @@ fn empty_patch_reproduces_the_agent_under_its_current_owner() {
     assert_eq!(update.avatar_url, current.bot.avatar_url);
     assert_eq!(update.instructions, current.instructions);
     assert_eq!(update.harness, current.harness);
-    assert_eq!(update.default_model, current.default_model);
+    assert_eq!(update.default_model, "claude-sonnet-5-5");
     assert_eq!(update.channel_scope, current.channel_scope);
     assert_eq!(update.channel_ids, current.channel_ids);
     assert_eq!(update.mcp, current.mcp);

@@ -12,9 +12,10 @@ use bots_core::{
     models::{
         AddChannelBotRequest, Agent, Bot, BotChannel, BotChannelListCaller, BotId, BotOwnerProfile,
         BotToken, CreateAgentRequest, CreateBotRequest, CreateBotTokenRequest,
-        CreateBotTokenResponse, PatchAgentRequest, PatchBotRequest, UpdateAgentRequest,
+        CreateBotTokenResponse, DefaultBotStatus, PatchAgentRequest, PatchBotRequest,
+        UpdateAgentRequest,
     },
-    ports::{BotError, BotService},
+    ports::{BotError, BotService, DefaultBots},
 };
 use model_error_response::ErrorResponse;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -40,6 +41,7 @@ use {
 /// State for the bots router.
 pub struct BotsRouterState<S, Svc, Auth> {
     service: Arc<S>,
+    default_bots: Arc<dyn DefaultBots>,
     access_service: Arc<Svc>,
     authorization_state: RoxAuthorizationState<Auth>,
 }
@@ -48,6 +50,7 @@ impl<S, Svc, Auth> Clone for BotsRouterState<S, Svc, Auth> {
     fn clone(&self) -> Self {
         Self {
             service: self.service.clone(),
+            default_bots: self.default_bots.clone(),
             access_service: self.access_service.clone(),
             authorization_state: self.authorization_state.clone(),
         }
@@ -58,11 +61,13 @@ impl<S: BotService, Svc: EntityAccessService, Auth> BotsRouterState<S, Svc, Auth
     /// Create a router state.
     pub fn new(
         service: S,
+        default_bots: Arc<dyn DefaultBots>,
         access_service: Svc,
         authorization_state: RoxAuthorizationState<Auth>,
     ) -> Self {
         Self {
             service: Arc::new(service),
+            default_bots,
             access_service: Arc::new(access_service),
             authorization_state,
         }
@@ -158,6 +163,10 @@ where
         .route("/bots", post(create_bot_handler::<S, Svc, Auth>))
         .route("/bots/me", get(get_self_bot_handler::<S, Svc, Auth>))
         .route(
+            "/bots/default",
+            post(ensure_default_bot_handler::<S, Svc, Auth>),
+        )
+        .route(
             "/bots/profiles",
             get(get_bot_owner_profiles_handler::<S, Svc, Auth>),
         )
@@ -210,6 +219,7 @@ where
         (status = 201, body = Agent),
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
+        (status = 409, body = ErrorResponse, description = "The caller has no room for another personal bot, or its handle is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
@@ -272,6 +282,7 @@ pub async fn list_agents_handler<
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
         (status = 404, body = ErrorResponse),
+        (status = 409, body = ErrorResponse, description = "A personal bot rule refuses the change: the limit, or a handle that is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
@@ -313,6 +324,7 @@ pub async fn update_agent_handler<
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
         (status = 404, body = ErrorResponse),
+        (status = 409, body = ErrorResponse, description = "A personal bot rule refuses the change: the limit, or a handle that is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
@@ -435,6 +447,36 @@ pub async fn get_self_bot_handler<
     ))
 }
 
+/// Handler for `POST /bots/default`: make sure the caller was given their
+/// default personal bot, with a pinned direct chat. Safe to repeat; call it
+/// again while the state is `creating`.
+#[utoipa::path(
+    post,
+    tag = "bots",
+    operation_id = "ensure_default_bot",
+    path = "/bots/default",
+    responses(
+        (status = 200, body = DefaultBotStatus),
+        (status = 401, body = ErrorResponse),
+        (status = 500, body = ErrorResponse),
+    )
+)]
+pub async fn ensure_default_bot_handler<
+    S: BotService,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+>(
+    State(state): State<BotsRouterState<S, Svc, Auth>>,
+    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+) -> Result<Json<DefaultBotStatus>, BotsHandlerErr> {
+    Ok(Json(
+        state
+            .default_bots
+            .ensure_default_bot(authorization.authorization.user.rox_user_id)
+            .await?,
+    ))
+}
+
 /// Handler for `GET /bots/profiles`.
 ///
 /// Returns display fields and the sponsor for each requested bot. Not a
@@ -513,6 +555,7 @@ pub async fn get_bot_handler<
         (status = 400, body = ErrorResponse),
         (status = 401, body = ErrorResponse),
         (status = 404, body = ErrorResponse),
+        (status = 409, body = ErrorResponse, description = "A personal bot rule refuses the change: the limit, or a handle that is taken"),
         (status = 500, body = ErrorResponse),
     )
 )]
@@ -878,7 +921,9 @@ impl IntoResponse for BotsHandlerErr {
             Self::BadRequest(_) | Self::Bot(BotError::BadRequest(_)) => StatusCode::BAD_REQUEST,
             Self::Forbidden(_) => StatusCode::FORBIDDEN,
             Self::Bot(BotError::NotFound(_)) => StatusCode::NOT_FOUND,
-            Self::Bot(BotError::AgentTeammateComputer) => StatusCode::CONFLICT,
+            Self::Bot(BotError::AgentTeammateComputer | BotError::PersonalBotRefused(_)) => {
+                StatusCode::CONFLICT
+            }
             Self::Bot(BotError::Unauthorized) => StatusCode::UNAUTHORIZED,
             Self::Bot(BotError::Unavailable(_)) => StatusCode::SERVICE_UNAVAILABLE,
             Self::Bot(BotError::Repo(_)) => StatusCode::INTERNAL_SERVER_ERROR,

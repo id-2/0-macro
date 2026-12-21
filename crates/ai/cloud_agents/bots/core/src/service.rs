@@ -1,7 +1,11 @@
 //! Bot service implementation.
 
 mod agent_dm;
+mod default_bot;
 mod harness_agents;
+mod personal;
+
+pub use agent_dm::BotServiceDmAuthorizer;
 
 use super::{
     events::{BotCreatedMetadata, BotDeletedMetadata, BotMacroEvent, BotUpdatedMetadata},
@@ -13,7 +17,7 @@ use super::{
         MAX_BOT_OWNER_PROFILE_IDS, PatchAgentRequest, PatchBotRequest, ReplacedAgent,
         UpdateAgentRequest,
     },
-    ports::{BotError, BotRepo, BotService, HarnessRemoved, McpAppCatalog},
+    ports::{BotError, BotRepo, BotService, HarnessRemoved, McpAppCatalog, PersonalBotRefusal},
     tokens,
 };
 use bearer_token::HashedBotToken;
@@ -266,6 +270,25 @@ where
     fn publish_bot_event(&self, event: &BotMacroEvent) {
         drop(self.event_broker.send_event(event).inspect_err(|error| {
             tracing::error!(error=?error, "failed to schedule bot lifecycle event");
+        }));
+    }
+
+    fn publish_agent_created(&self, agent: &Agent, created_by_user_id: RoxUserIdStr<'static>) {
+        self.publish_bot_event(&BotMacroEvent::created(BotCreatedMetadata {
+            bot_id: agent.bot.id,
+            kind: agent.bot.kind,
+            owner: agent
+                .bot
+                .owner
+                .clone()
+                .expect("owned agent bot must have an owner"),
+            name: agent.bot.name.clone(),
+            handle: agent.bot.handle.clone(),
+            description: agent.bot.description.clone(),
+            avatar_url: agent.bot.avatar_url.clone(),
+            created_by_user_id,
+            channel_id: None,
+            created_at: agent.bot.created_at,
         }));
     }
 
@@ -573,6 +596,8 @@ where
         caller: RoxUserIdStr<'static>,
         req: CreateAgentRequest,
     ) -> Result<Agent, BotError> {
+        let mut req = req;
+        personal::settle_create(&mut req)?;
         validate_agent_request(&req)?;
         reject_unknown_mcp_apps(&self.mcp_apps, &req.mcp, &[]).await?;
         if req.channel_scope == AgentChannelScope::Selected
@@ -591,7 +616,6 @@ where
         let harness = self
             .ensure_harness_usable(&owner, req.harness_id, req.auto_accept_permissions)
             .await?;
-        let mut req = req;
         // A Macro computer is a sandbox the team bought for its agents, so an
         // agent on one runs without asking unless the request says otherwise.
         if req.auto_accept_permissions.is_none()
@@ -606,22 +630,7 @@ where
             .await
             .map_err(binding_error)?;
 
-        self.publish_bot_event(&BotMacroEvent::created(BotCreatedMetadata {
-            bot_id: agent.bot.id,
-            kind: agent.bot.kind,
-            owner: agent
-                .bot
-                .owner
-                .clone()
-                .expect("owned agent bot must have an owner"),
-            name: agent.bot.name.clone(),
-            handle: agent.bot.handle.clone(),
-            description: agent.bot.description.clone(),
-            avatar_url: agent.bot.avatar_url.clone(),
-            created_by_user_id: created_by_user_id.clone(),
-            channel_id: None,
-            created_at: agent.bot.created_at,
-        }));
+        self.publish_agent_created(&agent, created_by_user_id.clone());
         self.announce_bot_membership(&created_by_user_id, agent.channel_ids.clone())
             .await;
 
@@ -641,6 +650,8 @@ where
             .await
             .map_err(|err| BotError::Repo(err.into()))?
             .ok_or_else(|| BotError::NotFound("agent not found".to_string()))?;
+        let mut req = req;
+        personal::settle_update(&existing, &mut req)?;
         validate_runtime(&req.harness, req.harness_id)?;
         validate_update_agent_request(&req)?;
         reject_unknown_mcp_apps(&self.mcp_apps, &req.mcp, existing.mcp.servers()).await?;
@@ -673,10 +684,12 @@ where
             .await
             .map_err(|err| BotError::Repo(err.into()))?
             .ok_or_else(|| BotError::NotFound("agent not found".to_string()))?;
+        personal::refuse_runtime_choice(&agent, &req)?;
         if let Some(selection) = &req.harness {
             validate_runtime(&selection.harness, selection.harness_id)?;
         }
-        let update = req.apply_to(&agent);
+        let mut update = req.apply_to(&agent);
+        personal::settle_update(&agent, &mut update)?;
         validate_update_agent_request(&update)?;
         reject_unknown_mcp_apps(&self.mcp_apps, &update.mcp, agent.mcp.servers()).await?;
         self.replace_agent(caller, &current, update).await
@@ -814,8 +827,17 @@ where
         bot_id: BotId,
         req: PatchBotRequest,
     ) -> Result<Bot, BotError> {
-        self.ensure_manageable(caller.clone(), bot_id).await?;
-        if let Some(handle) = &req.handle {
+        let current = self.ensure_manageable(caller.clone(), bot_id).await?;
+        let mut req = req;
+        if let Some(handle) = &mut req.handle {
+            let agent = self
+                .repo
+                .get_agent(bot_id)
+                .await
+                .map_err(|err| BotError::Repo(err.into()))?;
+            if agent.is_some_and(|agent| agent.personal) {
+                *handle = personal::personal_handle(handle, Some(&current.handle))?;
+            }
             validate_handle(handle)?;
         }
         let requested_name = req.name.clone();
@@ -826,7 +848,7 @@ where
             .repo
             .patch_bot(bot_id, req)
             .await
-            .map_err(|err| BotError::Repo(err.into()))?
+            .map_err(binding_error)?
             .ok_or_else(|| BotError::NotFound("bot not found".to_string()))?;
 
         self.publish_bot_event(&BotMacroEvent::updated(BotUpdatedMetadata {
@@ -1092,17 +1114,20 @@ async fn reject_unknown_mcp_apps<C: McpAppCatalog>(
     Ok(())
 }
 
-/// A persona cannot override its harness operator's permission policy.
-/// A failed agent write, as a bad request when its harness was deleted while
-/// it was being bound.
+/// A failed bot write: a bad request when its harness was deleted while it was
+/// being bound, and the refusal when a personal bot broke a rule.
 fn binding_error(err: impl Into<anyhow::Error>) -> BotError {
     let err = err.into();
     if err.is::<HarnessRemoved>() {
         return BotError::BadRequest(HarnessRemoved.to_string());
     }
+    if let Some(refusal) = err.downcast_ref::<PersonalBotRefusal>() {
+        return BotError::PersonalBotRefused(*refusal);
+    }
     BotError::Repo(err)
 }
 
+/// A persona cannot override its harness operator's permission policy.
 fn validate_permission_bypass(allowed: bool, requested: Option<bool>) -> Result<(), BotError> {
     if requested == Some(true) && !allowed {
         return Err(BotError::BadRequest(

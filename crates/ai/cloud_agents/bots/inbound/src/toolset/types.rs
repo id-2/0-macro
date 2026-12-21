@@ -143,8 +143,11 @@ pub struct AgentSummary {
     pub harness: String,
     /// Registered harness the agent runs on when `harness` is `macrod`.
     pub harness_id: Option<Uuid>,
+    /// Whether this is its owner's personal bot, whose model and runtime Rox chooses.
+    pub personal: bool,
     /// Model id the agent's sessions open with. Valid ids depend on the harness.
-    pub default_model: String,
+    /// Absent for a personal bot.
+    pub default_model: Option<String>,
     /// Where the agent can be mentioned.
     pub channel_scope: AgentChannelScopeSummary,
     /// Selected channel ids; empty unless `channelScope` is `selected`.
@@ -185,6 +188,7 @@ impl TryFrom<Agent> for AgentSummary {
             instructions: agent.instructions,
             harness: agent.harness,
             harness_id: agent.harness_id.map(|id| id.as_uuid()),
+            personal: agent.personal,
             default_model: agent.default_model,
             channel_scope: agent.channel_scope.into(),
             channel_ids: agent.channel_ids,

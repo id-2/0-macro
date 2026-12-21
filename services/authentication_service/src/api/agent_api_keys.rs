@@ -181,6 +181,7 @@ async fn keyed_agent(
         .bots
         .manageable_agent(caller.authorization.rox_user_id.clone(), agent_id)
         .await?;
+    let model = agent.run_model().to_owned();
     let owner = match agent.bot.owner {
         Some(BotOwner::User { user_id }) => AgentOwner::User(
             RoxUserIdStr::try_from(user_id).map_err(|_| AgentApiKeyError::Internal)?,
@@ -192,7 +193,7 @@ async fn keyed_agent(
         bot_id: agent.bot.id.as_uuid(),
         owner,
         harness: agent.harness,
-        model: agent.default_model,
+        model,
     })
 }
 

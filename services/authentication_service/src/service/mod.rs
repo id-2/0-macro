@@ -1,6 +1,7 @@
 pub mod account_lifecycle;
 pub mod account_state;
 pub mod activation;
+pub mod default_bot;
 pub mod inference_keys;
 pub mod inference_usage;
 pub(crate) mod owner_admins;

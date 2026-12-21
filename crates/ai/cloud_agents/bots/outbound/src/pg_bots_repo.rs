@@ -4,6 +4,7 @@
 mod tests;
 
 mod owner_grants;
+mod personal_bots;
 mod team_roster;
 
 use anyhow::Context;
@@ -13,9 +14,9 @@ use bots_core::{
         Agent, AgentChannelScope, AgentMcpServer, AgentMcpServers, AgentStoppedReason,
         AuthenticatedBot, Bot, BotChannel, BotChannelType, BotId, BotKind, BotOwner,
         BotOwnerProfile, BotProfile, BotToken, BotTokenCandidate, CreateAgentRequest,
-        CreateBotRequest, CreateBotTokenRequest, CreateChannelScopedBotRequest,
+        CreateBotRequest, CreateBotTokenRequest, CreateChannelScopedBotRequest, DefaultBotClaim,
         DeletedHarnessAgents, HarnessFacts, HarnessId, PatchBotRequest, ReplacedAgent,
-        UpdateAgentRequest,
+        UpdateAgentRequest, is_personal_agent,
     },
     ports::{BotRepo, HarnessRemoved},
 };
@@ -162,6 +163,8 @@ struct AgentRow {
     mcp_server_names: Vec<String>,
     auto_accept_permissions: Option<bool>,
     is_coding: bool,
+    personal: bool,
+    is_default: bool,
     runtime_stopped: bool,
 }
 
@@ -208,7 +211,9 @@ impl TryFrom<AgentRow> for Agent {
             instructions: row.instructions,
             harness: row.harness,
             harness_id: row.harness_id.map(HarnessId::new_from_uuid),
-            default_model: row.default_model,
+            default_model: (!row.personal).then_some(row.default_model),
+            personal: row.personal,
+            is_default: row.is_default,
             channel_scope,
             channel_ids: row.channel_ids,
             mcp,
@@ -351,6 +356,113 @@ async fn insert_mcp_servers(
     Ok(())
 }
 
+/// Insert an agent, its MCP servers and its selected channel memberships
+/// inside the caller's transaction.
+async fn insert_agent(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    owner: BotOwner,
+    created_by: &RoxUserIdStr<'static>,
+    req: CreateAgentRequest,
+) -> anyhow::Result<Agent> {
+    let bot_id = BotId::new_from_uuid(rox_uuid::generate_uuid_v7());
+    let personal = is_personal_agent(&owner, &req.harness);
+    let (owner_user_id, team_id) = owner_columns(owner);
+    let bot_row = sqlx::query_as!(
+        BotRow,
+        r#"
+        INSERT INTO bots (
+            id, kind, owner_user_id, team_id, name, handle, description, avatar_url,
+            created_by, has_agent
+        )
+        VALUES ($1, 'owned', $2, $3, $4, $5, $6, $7, $8, true)
+        RETURNING
+            id,
+            kind,
+            owner_user_id,
+            team_id,
+            name,
+            handle,
+            description,
+            avatar_url,
+            created_by,
+            created_at,
+            updated_at,
+            deleted_at,
+            has_agent
+        "#,
+        bot_id.as_uuid(),
+        owner_user_id,
+        team_id,
+        &req.name,
+        &req.handle,
+        req.description.as_deref(),
+        req.avatar_url.as_deref(),
+        created_by.as_ref(),
+    )
+    .fetch_one(&mut **tx)
+    .await
+    .context("failed to create agent bot")?;
+
+    if let Some(harness_id) = req.harness_id {
+        hold_live_harness(tx, harness_id).await?;
+    }
+    sqlx::query!(
+        r#"
+        INSERT INTO agent_configs (
+            bot_id, instructions, harness, harness_id, default_model, channel_scope, mcp_scope, auto_accept_permissions, is_coding
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        "#,
+        bot_id.as_uuid(),
+        &req.instructions,
+        &req.harness,
+        req.harness_id.map(HarnessId::as_uuid),
+        &req.default_model,
+        req.channel_scope.as_str(),
+        req.mcp.scope_str(),
+        req.auto_accept_permissions,
+        req.is_coding,
+    )
+    .execute(&mut **tx)
+    .await
+    .context("failed to create agent config")?;
+
+    insert_mcp_servers(tx, bot_id, req.mcp.servers()).await?;
+
+    if !req.channel_ids.is_empty() {
+        let bot_principal = principal_id(bot_id);
+        sqlx::query!(
+            r#"
+            INSERT INTO comms_channel_participants (channel_id, user_id, role, left_at)
+            SELECT channel_id, $2, 'member'::comms_participant_role, NULL
+            FROM UNNEST($1::uuid[]) AS channel_id
+            "#,
+            &req.channel_ids,
+            bot_principal,
+        )
+        .execute(&mut **tx)
+        .await
+        .context("failed to add agent to selected channels")?;
+    }
+
+    Ok(Agent {
+        bot: map_bot_row(bot_row)?,
+        instructions: req.instructions,
+        harness: req.harness,
+        harness_id: req.harness_id,
+        default_model: (!personal).then_some(req.default_model),
+        personal,
+        is_default: false,
+        channel_scope: req.channel_scope,
+        auto_accept_permissions: req.auto_accept_permissions,
+        is_coding: req.is_coding,
+        channel_ids: req.channel_ids,
+        mcp: req.mcp,
+        // Creating one checks that its owner may run on its runtime.
+        stopped_reason: None,
+    })
+}
+
 impl BotRepo for PgBotsRepo {
     type Err = anyhow::Error;
 
@@ -360,110 +472,34 @@ impl BotRepo for PgBotsRepo {
         created_by: RoxUserIdStr<'static>,
         req: CreateAgentRequest,
     ) -> Result<Agent, Self::Err> {
-        let bot_id = BotId::new_from_uuid(rox_uuid::generate_uuid_v7());
-        let (owner_user_id, team_id) = owner_columns(owner);
         let mut tx = self
             .pool
             .begin()
             .await
             .context("failed to begin agent creation transaction")?;
-
-        let bot_row = sqlx::query_as!(
-            BotRow,
-            r#"
-            INSERT INTO bots (
-                id, kind, owner_user_id, team_id, name, handle, description, avatar_url,
-                created_by, has_agent
-            )
-            VALUES ($1, 'owned', $2, $3, $4, $5, $6, $7, $8, true)
-            RETURNING
-                id,
-                kind,
-                owner_user_id,
-                team_id,
-                name,
-                handle,
-                description,
-                avatar_url,
-                created_by,
-                created_at,
-                updated_at,
-                deleted_at,
-                has_agent
-            "#,
-            bot_id.as_uuid(),
-            owner_user_id,
-            team_id,
-            &req.name,
-            &req.handle,
-            req.description.as_deref(),
-            req.avatar_url.as_deref(),
-            created_by.as_ref(),
-        )
-        .fetch_one(&mut *tx)
-        .await
-        .context("failed to create agent bot")?;
-
-        if let Some(harness_id) = req.harness_id {
-            hold_live_harness(&mut tx, harness_id).await?;
-        }
-        sqlx::query!(
-            r#"
-            INSERT INTO agent_configs (
-                bot_id, instructions, harness, harness_id, default_model, channel_scope, mcp_scope, auto_accept_permissions, is_coding
-            )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-            "#,
-            bot_id.as_uuid(),
-            &req.instructions,
-            &req.harness,
-            req.harness_id.map(HarnessId::as_uuid),
-            &req.default_model,
-            req.channel_scope.as_str(),
-            req.mcp.scope_str(),
-            req.auto_accept_permissions,
-            req.is_coding,
-        )
-        .execute(&mut *tx)
-        .await
-        .context("failed to create agent config")?;
-
-        insert_mcp_servers(&mut tx, bot_id, req.mcp.servers()).await?;
-
-        if !req.channel_ids.is_empty() {
-            let bot_principal = principal_id(bot_id);
-            sqlx::query!(
-                r#"
-                INSERT INTO comms_channel_participants (channel_id, user_id, role, left_at)
-                SELECT channel_id, $2, 'member'::comms_participant_role, NULL
-                FROM UNNEST($1::uuid[]) AS channel_id
-                "#,
-                &req.channel_ids,
-                bot_principal,
-            )
-            .execute(&mut *tx)
-            .await
-            .context("failed to add agent to selected channels")?;
+        if let BotOwner::User { user_id } = &owner
+            && is_personal_agent(&owner, &req.harness)
+        {
+            personal_bots::admit_new(&mut tx, user_id, &req.handle, None).await?;
         }
 
+        let agent = insert_agent(&mut tx, owner, &created_by, req).await?;
         tx.commit()
             .await
             .context("failed to commit agent creation transaction")?;
+        Ok(agent)
+    }
 
-        Ok(Agent {
-            bot: map_bot_row(bot_row)?,
-            instructions: req.instructions,
-            harness: req.harness,
-            harness_id: req.harness_id,
-            default_model: req.default_model,
-            channel_scope: req.channel_scope,
-            auto_accept_permissions: req.auto_accept_permissions,
-            is_coding: req.is_coding,
-            channel_ids: req.channel_ids,
-            mcp: req.mcp,
-            // Creating one checks that its owner may run on its runtime.
-            stopped_reason: None,
-        })
+    async fn claim_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        req: CreateAgentRequest,
+    ) -> Result<DefaultBotClaim, Self::Err> {
+        self.claim_default_bot_inner(user_id, req).await
+    }
+
+    async fn complete_default_bot(&self, user_id: RoxUserIdStr<'static>) -> Result<(), Self::Err> {
+        self.complete_default_bot_inner(user_id).await
     }
 
     async fn update_agent(
@@ -472,12 +508,18 @@ impl BotRepo for PgBotsRepo {
         owner: BotOwner,
         req: UpdateAgentRequest,
     ) -> Result<Option<ReplacedAgent>, Self::Err> {
-        let (owner_user_id, team_id) = owner_columns(owner);
         let mut tx = self
             .pool
             .begin()
             .await
             .context("failed to begin agent update transaction")?;
+        let personal = is_personal_agent(&owner, &req.harness);
+        if let BotOwner::User { user_id } = &owner
+            && personal
+        {
+            personal_bots::admit_saved(&mut tx, user_id, &req.handle, bot_id).await?;
+        }
+        let (owner_user_id, team_id) = owner_columns(owner);
 
         let Some(bot_row) = sqlx::query_as!(
             BotRow,
@@ -534,7 +576,9 @@ impl BotRepo for PgBotsRepo {
             SET instructions = $2,
                 harness = $3,
                 harness_id = $4,
-                default_model = $5,
+                -- A personal bot runs on the server's model; the one it had
+                -- before stays as it was and is not used.
+                default_model = CASE WHEN $10 THEN default_model ELSE $5 END,
                 channel_scope = $6,
                 mcp_scope = $7,
                 auto_accept_permissions = $8,
@@ -551,6 +595,7 @@ impl BotRepo for PgBotsRepo {
             req.mcp.scope_str(),
             req.auto_accept_permissions,
             req.is_coding,
+            personal,
         )
         .execute(&mut *tx)
         .await
@@ -609,6 +654,7 @@ impl BotRepo for PgBotsRepo {
             .context("failed to replace the agent's selected channels")?;
         }
 
+        let is_default = personal_bots::is_default_bot(&mut tx, bot_id).await?;
         tx.commit()
             .await
             .context("failed to commit agent update transaction")?;
@@ -618,7 +664,9 @@ impl BotRepo for PgBotsRepo {
             instructions: req.instructions,
             harness: req.harness,
             harness_id: req.harness_id,
-            default_model: req.default_model,
+            default_model: (!personal).then_some(req.default_model),
+            personal,
+            is_default,
             channel_scope: req.channel_scope,
             channel_ids: req.channel_ids,
             mcp: req.mcp,
@@ -661,6 +709,16 @@ impl BotRepo for PgBotsRepo {
                 a.channel_scope,
                 a.auto_accept_permissions,
                 a.is_coding,
+                (a.kind = 'personal') AS "personal!",
+                (
+                    b.personal
+                    AND EXISTS (
+                        SELECT 1
+                        FROM default_bots d
+                        WHERE d.bot_id = b.id
+                          AND d.user_id = b.owner_user_id
+                    )
+                ) AS "is_default!",
                 (
                     a.harness_id IS NOT NULL
                     AND NOT a.is_coding
@@ -1150,6 +1208,16 @@ impl BotRepo for PgBotsRepo {
                 a.channel_scope,
                 a.auto_accept_permissions,
                 a.is_coding,
+                (a.kind = 'personal') AS "personal!",
+                (
+                    b.personal
+                    AND EXISTS (
+                        SELECT 1
+                        FROM default_bots d
+                        WHERE d.bot_id = b.id
+                          AND d.user_id = b.owner_user_id
+                    )
+                ) AS "is_default!",
                 (
                     a.harness_id IS NOT NULL
                     AND NOT a.is_coding
@@ -1430,6 +1498,16 @@ impl BotRepo for PgBotsRepo {
         bot_id: BotId,
         req: PatchBotRequest,
     ) -> Result<Option<Bot>, Self::Err> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .context("failed to begin bot patch transaction")?;
+        if let Some(handle) = &req.handle
+            && let Some(owner) = personal_bots::personal_bot_owner(&mut tx, bot_id).await?
+        {
+            personal_bots::admit_saved(&mut tx, &owner, handle, bot_id).await?;
+        }
         let row = sqlx::query_as!(
             BotRow,
             r#"
@@ -1464,9 +1542,12 @@ impl BotRepo for PgBotsRepo {
             req.avatar_url,
             req.has_agent,
         )
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *tx)
         .await
         .context("failed to patch bot")?;
+        tx.commit()
+            .await
+            .context("failed to commit bot patch transaction")?;
         row.map(map_bot_row).transpose()
     }
 

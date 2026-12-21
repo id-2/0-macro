@@ -83,7 +83,9 @@ fn sample_agent(handle: &str) -> Agent {
         instructions: "Fix the root cause and add tests.".to_string(),
         harness: "cursor".to_string(),
         harness_id: None,
-        default_model: "cursor-small".to_string(),
+        default_model: Some("cursor-small".to_string()),
+        personal: false,
+        is_default: false,
         channel_scope: AgentChannelScope::All,
         channel_ids: Vec::new(),
         mcp: AgentMcpServers::OwnerConnections,
@@ -148,7 +150,7 @@ impl BotService for ToolTestBotService {
         agent.instructions = update.instructions;
         agent.harness = update.harness;
         agent.harness_id = update.harness_id;
-        agent.default_model = update.default_model;
+        agent.default_model = Some(update.default_model);
         agent.channel_scope = update.channel_scope;
         agent.channel_ids = update.channel_ids;
         agent.mcp = update.mcp;
@@ -756,7 +758,7 @@ async fn list_agents_returns_instructions_and_settings() {
     assert_eq!(agent.bot.handle, "bug-fixer");
     assert_eq!(agent.instructions, "Fix the root cause and add tests.");
     assert_eq!(agent.harness, "cursor");
-    assert_eq!(agent.default_model, "cursor-small");
+    assert_eq!(agent.default_model.as_deref(), Some("cursor-small"));
     assert_eq!(agent.channel_scope, AgentChannelScopeSummary::All);
     assert_eq!(agent.mcp_scope, AgentMcpScopeSummary::OwnerConnections);
     assert!(agent.mcp_servers.is_empty());
@@ -803,7 +805,10 @@ async fn configure_agent_patches_only_named_fields() {
         response.agent.instructions,
         "Diagnose first, then make the smallest tested fix."
     );
-    assert_eq!(response.agent.default_model, "claude-sonnet-5-5");
+    assert_eq!(
+        response.agent.default_model.as_deref(),
+        Some("claude-sonnet-5-5")
+    );
     assert_eq!(response.agent.harness, "cursor");
     assert!(
         response

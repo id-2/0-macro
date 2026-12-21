@@ -75,7 +75,7 @@ pub struct ConfigureAgent {
     pub instructions: Option<String>,
     /// Replacement runtime.
     #[schemars(
-        description = "Runtime to move the agent onto. `macrod` also needs harnessId; the other runtimes must not have one. The current model may not exist on the new runtime, so usually pass defaultModel with it. Omit to keep the current runtime."
+        description = "Runtime to move the agent onto. `macrod` also needs harnessId; the other runtimes must not have one. The current model may not exist on the new runtime, so usually pass defaultModel with it. Not for a personal bot, whose runtime is fixed. Omit to keep the current runtime."
     )]
     #[serde(default)]
     pub harness: Option<AgentHarnessOption>,
@@ -87,7 +87,7 @@ pub struct ConfigureAgent {
     pub harness_id: Option<Uuid>,
     /// Replacement model.
     #[schemars(
-        description = "Model id the agent's new sessions should use, as the runtime names it (e.g. `claude-sonnet-5-5`). Valid ids depend on the runtime. Omit to keep the current model."
+        description = "Model id the agent's new sessions should use, as the runtime names it (e.g. `claude-sonnet-5-5`). Valid ids depend on the runtime. Not for a personal bot, whose model Rox chooses. Omit to keep the current model."
     )]
     #[serde(default)]
     pub default_model: Option<String>,

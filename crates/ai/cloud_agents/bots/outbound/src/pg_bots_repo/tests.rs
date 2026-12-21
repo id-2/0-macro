@@ -27,6 +27,7 @@ use {
 mod agent_dm;
 mod agent_enabled;
 mod channel_announcements;
+mod personal_bots;
 mod profile_fanout;
 
 const USER_OWNER: &str = "macro|bot-owner@example.com";
@@ -593,7 +594,7 @@ async fn created_agent_round_trips_every_agent_field(pool: PgPool) -> anyhow::Re
     assert_eq!(created.bot.handle, "bug-fixer");
     assert_eq!(created.instructions, "Fix the root cause and add tests.");
     assert_eq!(created.harness, "cursor");
-    assert_eq!(created.default_model, "cursor-small");
+    assert_eq!(created.default_model.as_deref(), Some("cursor-small"));
     assert_eq!(created.channel_scope, AgentChannelScope::All);
     assert!(created.channel_ids.is_empty());
     assert_eq!(created.auto_accept_permissions, None);
@@ -756,7 +757,7 @@ async fn updated_agent_replaces_every_field_and_selected_channel(
         "Diagnose first, then make the smallest tested fix."
     );
     assert_eq!(updated.harness, "in-memory");
-    assert_eq!(updated.default_model, "claude-sonnet-5-5");
+    assert_eq!(updated.default_model, None);
     assert_eq!(updated.channel_ids, vec![second]);
     assert_eq!(updated.auto_accept_permissions, Some(false));
     assert_eq!(
@@ -812,7 +813,7 @@ async fn patched_agent_changes_only_what_the_patch_names(pool: PgPool) -> anyhow
         patched.instructions,
         "Diagnose first, then make the smallest tested fix."
     );
-    assert_eq!(patched.default_model, "cursor-large");
+    assert_eq!(patched.default_model.as_deref(), Some("cursor-large"));
     // Everything the patch left unnamed survives, the selected channel and
     // apps included - a patch is not a reset to defaults.
     assert_eq!(patched.bot.name, "Bug fixer");

@@ -10,11 +10,14 @@ test-utils = ["dep:mockall"]
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 anyhow = { workspace = true }
+async-trait = { workspace = true }
 bearer_token = { workspace = true }
 bot_id = { workspace = true, features = ["schema"] }
 channels_core = {workspace = true, default-features = true}
 chrono = { workspace = true }
 entity_access_core = {workspace = true}
+entity_kind = { workspace = true }
+favorites_core = { workspace = true }
 harness_id = { workspace = true, features = ["schema"] }
 harnesses_core = { workspace = true }
 hex = { workspace = true }

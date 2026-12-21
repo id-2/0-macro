@@ -1,0 +1,328 @@
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
+
+use bot_id::BotId;
+use bots_core::{
+    default_bot::DefaultBotSetup,
+    models::{
+        AgentChannelScope, AgentMcpServers, CreateAgentRequest, DefaultBotState, DefaultBotStatus,
+    },
+    ports::{BotError, BotService, DefaultBots},
+    service::{BotServiceDmAuthorizer, BotServiceImpl},
+};
+use bots_outbound::pg_bots_repo::PgBotsRepo;
+use channels_core::{
+    agent_dm::{AgentDirectMessages, AgentDmService},
+    events::ChannelEvent,
+    models::GetOrCreateChannelResponse,
+    ports::{ChannelEventDispatcher, ChannelMutationErr},
+};
+use channels_outbound::pg_channels_repo::PgChannelsRepo;
+use favorites_core::service::FavoritesServiceImpl;
+use favorites_outbound::pg_favorites_repo::PgFavoritesRepo;
+use harnesses_core::service::HarnessServiceImpl;
+use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
+use hosted_runtimes_outbound::pg::PgComputerAgents;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_event_broker_core::NoopMacroEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
+use sqlx::PgPool;
+
+use super::give_default_bot;
+
+const USER: &str = "macro|new@example.com";
+
+type Bots = BotServiceImpl<
+    PgBotsRepo,
+    NoopMacroEventBroker,
+    HarnessServiceImpl<PgHarnessRepo, PgComputerAgents>,
+>;
+
+#[derive(Clone)]
+struct NoEvents;
+
+impl ChannelEventDispatcher for NoEvents {
+    fn dispatch(&self, _: ChannelEvent) {}
+}
+
+/// The real direct messages, refusing while `down`.
+struct Chats {
+    down: Arc<AtomicBool>,
+    inner: AgentDmService<PgChannelsRepo, BotServiceDmAuthorizer<Bots>, NoEvents>,
+}
+
+#[async_trait::async_trait]
+impl AgentDirectMessages for Chats {
+    async fn get_or_create(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+        bot_id: BotId,
+    ) -> Result<GetOrCreateChannelResponse, ChannelMutationErr> {
+        if self.down.load(Ordering::SeqCst) {
+            return Err(ChannelMutationErr::Repo(anyhow::anyhow!("chats are down")));
+        }
+        self.inner.get_or_create(user_id, bot_id).await
+    }
+}
+
+struct Setup {
+    pool: PgPool,
+    bots: Bots,
+    chats_down: Arc<AtomicBool>,
+    default_bots: DefaultBotSetup<Bots, FavoritesServiceImpl<PgFavoritesRepo>>,
+}
+
+fn user() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from(USER.to_owned()).unwrap()
+}
+
+impl Setup {
+    async fn new(pool: PgPool) -> Self {
+        let account = uuid::Uuid::new_v4();
+        sqlx::query!(
+            "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'new', 'new@example.com', 'stripe_new')",
+            account,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query!(
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'new@example.com', $2)"#,
+            USER,
+            account,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let bots = BotServiceImpl::new(
+            PgBotsRepo::new(pool.clone()),
+            NoopMacroEventBroker,
+            HarnessServiceImpl::new(
+                PgHarnessRepo::new(pool.clone()),
+                PgComputerAgents::new(pool.clone()),
+            ),
+        );
+        let chats_down = Arc::new(AtomicBool::new(false));
+        let default_bots = DefaultBotSetup::new(
+            bots.clone(),
+            Arc::new(Chats {
+                down: chats_down.clone(),
+                inner: AgentDmService::new(
+                    PgChannelsRepo::new(pool.clone()),
+                    BotServiceDmAuthorizer(bots.clone()),
+                    NoEvents,
+                ),
+            }),
+            Arc::new(FavoritesServiceImpl::new(PgFavoritesRepo::new(
+                pool.clone(),
+            ))),
+        );
+        Self {
+            pool,
+            bots,
+            chats_down,
+            default_bots,
+        }
+    }
+
+    async fn ensure(&self) -> DefaultBotStatus {
+        self.default_bots.ensure_default_bot(user()).await.unwrap()
+    }
+
+    /// An agent as the release before the limit wrote it.
+    async fn insert_old_agent(&self, handle: &str) {
+        let id = rox_uuid::generate_uuid_v7();
+        sqlx::query!(
+            "INSERT INTO bots (id, kind, name, handle, has_agent, owner_user_id) VALUES ($1, 'owned', 'Old', $2, true, $3)",
+            id,
+            handle,
+            USER,
+        )
+        .execute(&self.pool)
+        .await
+        .unwrap();
+        sqlx::query!(
+            "INSERT INTO agent_configs (bot_id, instructions, harness, default_model, channel_scope, is_coding) VALUES ($1, '', 'in-memory', 'claude-opus-4-5', 'all', false)",
+            id,
+        )
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+
+    async fn bot_count(&self) -> usize {
+        self.bots.list_agents(user()).await.unwrap().len()
+    }
+
+    /// How many of the user's direct chats with a bot are pinned.
+    async fn pinned_chats(&self) -> i64 {
+        sqlx::query_scalar!(
+            r#"
+            SELECT count(*) AS "count!"
+            FROM comms_channel_agents chat
+            JOIN favorite f ON f.entity_id = chat.channel_id::text AND f.user_id = chat.user_id
+            WHERE chat.kind = 'direct' AND chat.user_id = $1 AND f.entity_type = 'channel'
+            "#,
+            USER,
+        )
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
+    }
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn default_bot_comes_with_a_pinned_chat_and_repeating_changes_nothing(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+
+    let (first, second) = tokio::join!(setup.ensure(), setup.ensure());
+    let third = setup.ensure().await;
+
+    assert_eq!(first.state, DefaultBotState::Ready);
+    assert!(first.bot_id.is_some());
+    assert_eq!(first, second);
+    assert_eq!(first, third);
+    let agents = setup.bots.list_agents(user()).await.unwrap();
+    assert_eq!(agents.len(), 1);
+    assert!(agents[0].personal && agents[0].is_default);
+    assert_eq!(setup.pinned_chats().await, 1);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn default_bot_is_finished_by_a_later_call_after_its_chat_failed(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    setup.chats_down.store(true, Ordering::SeqCst);
+
+    let creating = setup.ensure().await;
+    assert_eq!(creating.state, DefaultBotState::Creating);
+    assert!(creating.bot_id.is_some());
+    assert_eq!(setup.pinned_chats().await, 0);
+
+    setup.chats_down.store(false, Ordering::SeqCst);
+    let ready = setup.ensure().await;
+    assert_eq!(ready.state, DefaultBotState::Ready);
+    assert_eq!(ready.bot_id, creating.bot_id);
+    assert_eq!(setup.bot_count().await, 1);
+    assert_eq!(setup.pinned_chats().await, 1);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn default_bot_is_not_created_for_someone_with_old_agents(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    // More than the limit: the person keeps them, and this must not fail.
+    for number in 0..8 {
+        setup.insert_old_agent(&format!("old-{number}")).await;
+    }
+
+    let status = setup.ensure().await;
+
+    assert_eq!(status.state, DefaultBotState::Ready);
+    assert_eq!(status.bot_id, None);
+    assert_eq!(setup.bot_count().await, 8);
+    assert_eq!(setup.pinned_chats().await, 8);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn default_bot_its_owner_deleted_stays_deleted(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    let bot_id = setup.ensure().await.bot_id.unwrap();
+    setup.bots.delete_bot(user(), bot_id).await.unwrap();
+
+    let status = setup.ensure().await;
+
+    assert_eq!(status.state, DefaultBotState::Ready);
+    assert_eq!(status.bot_id, None);
+    assert_eq!(setup.bot_count().await, 0);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn default_bot_leaves_a_chat_its_owner_unpinned_alone(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    setup.ensure().await;
+    sqlx::query!("DELETE FROM favorite WHERE user_id = $1", USER)
+        .execute(&setup.pool)
+        .await
+        .unwrap();
+
+    setup.ensure().await;
+
+    assert_eq!(setup.pinned_chats().await, 0);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn default_bot_takes_a_handle_the_team_does_not_use(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    let team_id = uuid::Uuid::new_v4();
+    sqlx::query!(
+        "INSERT INTO team (id, name, owner_id) VALUES ($1, 'Platform', $2)",
+        team_id,
+        USER,
+    )
+    .execute(&setup.pool)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "INSERT INTO team_user (user_id, team_id, team_role) VALUES ($1, $2, 'owner')",
+        USER,
+        team_id,
+    )
+    .execute(&setup.pool)
+    .await
+    .unwrap();
+    setup
+        .bots
+        .create_agent(
+            user(),
+            CreateAgentRequest {
+                team_id: Some(team_id),
+                harness_id: None,
+                name: "Team assistant".to_owned(),
+                handle: "assistant".to_owned(),
+                description: None,
+                avatar_url: None,
+                instructions: String::new(),
+                harness: "in-memory".to_owned(),
+                default_model: "claude-sonnet-5-5".to_owned(),
+                channel_scope: AgentChannelScope::All,
+                channel_ids: Vec::new(),
+                mcp: AgentMcpServers::OwnerConnections,
+                auto_accept_permissions: None,
+                is_coding: false,
+            },
+        )
+        .await
+        .unwrap();
+
+    let bot_id = setup.ensure().await.bot_id.unwrap();
+
+    let bot = setup.bots.get_bot(user(), bot_id).await.unwrap();
+    assert_eq!(bot.handle, "assistant-2");
+}
+
+/// Records who it was asked for and always fails.
+#[derive(Default)]
+struct FailingDefaultBots(Mutex<Vec<String>>);
+
+#[async_trait::async_trait]
+impl DefaultBots for FailingDefaultBots {
+    async fn ensure_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+    ) -> Result<DefaultBotStatus, BotError> {
+        self.0.lock().unwrap().push(user_id.as_ref().to_owned());
+        Err(BotError::Repo(anyhow::anyhow!("the database is down")))
+    }
+}
+
+#[tokio::test]
+async fn default_bot_failure_ends_at_the_signup_step() {
+    let default_bots = FailingDefaultBots::default();
+
+    give_default_bot(&default_bots, USER.to_owned()).await;
+    give_default_bot(&default_bots, "not a user id".to_owned()).await;
+
+    assert_eq!(*default_bots.0.lock().unwrap(), [USER]);
+}

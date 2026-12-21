@@ -20,6 +20,20 @@ Sessions and channel triggers live in `crates/ai/sessions/agent_session` and
 - Create and update hold the chosen harness's row `FOR SHARE` and refuse a
   deleted one (`HarnessRemoved`) or an agent teammate's computer
   (`AgentTeammateComputer`).
+- A personal bot is an agent a user owns on the built-in runtime
+  (`models::is_personal_agent`). The `agent_configs_set_kind` trigger stores it
+  in `agent_configs.kind` and copies it to `bots.personal`; never write either.
+- A personal bot runs on `PERSONAL_BOT_MODEL`, whatever its row says.
+  `Agent.default_model` is `None` for it: runtimes read `Agent::run_model`, and
+  nothing sent to a client may name that model. `PUT` ignores a model or
+  runtime for one, `PATCH` refuses it.
+- An owner's personal bots have distinct handles, ignoring case, and at most
+  `MAX_PERSONAL_BOTS` can be created. Every write that adds one or changes its
+  handle goes through `pg_bots_repo/personal_bots.rs`, which holds a lock on
+  the owner until it commits.
+- `DefaultBots::ensure_default_bot` runs at signup and on `POST /bots/default`.
+  The `default_bots` row, not the bot, says it was given: a deleted one stays
+  deleted, and a chat unpinned after it finished stays unpinned.
 - Soft-deleting a harness unbinds its agents; a Macro computer's release deletes
   them through the trusted `HarnessAgentDeletion::delete_harness_agents`, which
   has no caller check and must never become a route.

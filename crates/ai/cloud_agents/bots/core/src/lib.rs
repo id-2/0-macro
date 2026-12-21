@@ -5,6 +5,8 @@
 
 /// The agents a person may assign to a task or project.
 pub mod assignee_agents;
+/// The personal bot every user starts with.
+pub mod default_bot;
 /// Bot lifecycle event contracts.
 pub mod events;
 /// Bot domain models.
