@@ -6,11 +6,12 @@ reports the result as the `CI gate` commit status on that commit. Each push
 leaves the new commit at `Not run on this commit`, so a PR can merge only after
 a passing run on its latest commit.
 
-This repository has no Namespace runners, so `PR CI`, the workflows it calls and
-`PR Privacy Check` run on GitHub-hosted ones: `render_on_github` in
-`xtask_workflows` changes their labels and drops the Namespace cache steps. They
-start cold on smaller machines, so they take longer. Everything else, including
-`Main Tests`, still asks for Namespace and waits in the queue.
+This repository has no Namespace runners, so `PR CI`, `Main Tests`, the
+workflows they call and `PR Privacy Check` run on GitHub-hosted ones:
+`render_on_github` in `xtask_workflows` changes their labels and drops the
+Namespace cache steps. They start cold on smaller machines, so they take longer.
+Everything else, including the end-to-end suites, still asks for Namespace and
+waits in the queue.
 
 Run CI deliberately: at a checkpoint, a coherent locally tested chunk you want
 real CI on before building further, or when you think the PR is done. Never
@@ -101,6 +102,9 @@ one that changes `main_tests.yml`, the workflow generator or a composite
 action runs every suite. The nightly run, a run by
 hand, a push with no pass to compare with, and a run that cannot read its
 own history run every suite.
+
+The caches below exist only on Namespace runners; on GitHub-hosted ones the
+suites build cold, apart from the Vitest module cache in the Actions cache.
 
 On `main` the suites use caches no pull request job writes, so a pull
 request cannot leave files there that `main`'s verdict reads: runner volumes
