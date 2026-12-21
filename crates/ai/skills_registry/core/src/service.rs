@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::{
     models::{
-        ActiveSessionSkill, ArchiveRegisteredSkillResponse, BoundSkill, CreateRegisteredSkillCommand,
+        ActiveSessionSkill, ArchiveRegisteredSkillResponse, BoundSkill, LegacySkillDocument, CreateRegisteredSkillCommand,
         CreateSkillBindingCommand, DeleteSkillBindingResponse, ListRegisteredSkillsQuery,
         ListRegisteredSkillsResponse, ListSkillBindingsQuery, ListSkillBindingsResponse,
         MAX_SKILL_DESCRIPTION_CHARS, MAX_SKILL_MARKDOWN_BYTES, MAX_SKILL_TAGS,
@@ -28,6 +28,9 @@ use super::{
     },
     starter_catalog::{StarterSkillSeed, builtin_starter_skills},
 };
+
+/// Drive skill documents imported per listing.
+const LEGACY_IMPORT_BATCH: i64 = 50;
 
 /// Domain service orchestrating skill lifecycle, SHA-256 revision integrity, bindings, and session journal state.
 #[derive(Clone)]
@@ -923,5 +926,74 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
             bound.push(row.skill);
         }
         Ok(bound)
+    }
+
+    async fn list_unimported_legacy_skills(
+        &self,
+        user_id: &str,
+    ) -> Result<Vec<LegacySkillDocument>, SkillRegistryError> {
+        self.repo
+            .list_unimported_legacy_skills(user_id, LEGACY_IMPORT_BATCH)
+            .await
+    }
+
+    async fn import_legacy_skill(
+        &self,
+        user_id: &str,
+        document: LegacySkillDocument,
+        markdown_body: String,
+    ) -> Result<(), SkillRegistryError> {
+        self.ensure_seeded().await?;
+        let title: String = document.title.trim().chars().take(MAX_SKILL_TITLE_CHARS).collect();
+        let title = if title.is_empty() {
+            "Imported skill".to_string()
+        } else {
+            title
+        };
+        let description: String = document
+            .description
+            .trim()
+            .chars()
+            .take(MAX_SKILL_DESCRIPTION_CHARS)
+            .collect();
+        let markdown_body = validate_markdown_body(&markdown_body)?;
+        let frontmatter_json = validate_frontmatter_object(None, &markdown_body)?;
+        let content_sha256 = compute_markdown_sha256(&markdown_body);
+        let id_suffix = document.document_id.simple().to_string();
+        let base_slug = normalize_skill_slug(&title).unwrap_or_else(|_| "skill".to_string());
+        // A personal skill may already use the title's slug; the second try
+        // adds the document id so the import still lands.
+        for slug in [base_slug.clone(), format!("{base_slug}-{}", &id_suffix[..8])] {
+            let record = NewSkillRecord {
+                skill_id: document.document_id,
+                slug,
+                scope_kind: SkillScopeKind::Personal,
+                owner_user_id: Some(user_id.to_string()),
+                owner_team_id: None,
+                forked_from_skill_id: None,
+                title: title.clone(),
+                description: description.clone(),
+                tags: vec!["imported".to_string()],
+                revision_id: Uuid::now_v7(),
+                content_sha256: content_sha256.clone(),
+                markdown_body: markdown_body.clone(),
+                frontmatter_json: frontmatter_json.clone(),
+                created_by: user_id.to_string(),
+            };
+            match self.repo.insert_skill(&record).await {
+                Ok(_) => {
+                    tracing::info!(
+                        action = "skills.import_legacy",
+                        skill_id = %document.document_id,
+                        "imported a Drive skill document"
+                    );
+                    return Ok(());
+                }
+                Err(SkillRegistryError::Conflict(_)) => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        // Both slugs are taken: another request imported it first.
+        Ok(())
     }
 }

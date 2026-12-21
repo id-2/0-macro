@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::{
     models::{
-        ArchiveRegisteredSkillResponse, BoundSkill, ListRegisteredSkillsQuery,
+        ArchiveRegisteredSkillResponse, BoundSkill, LegacySkillDocument, ListRegisteredSkillsQuery,
         ListRegisteredSkillsResponse, ListSkillBindingsQuery, RegisteredSkillDetail,
         RegisteredSkillSummary, RoutableSkill, RuntimeSkillContent, SkillBindingRecord,
         SkillBindingTargetKind, SkillRegistryError, SkillRevisionRecord, SkillScopeKind,
@@ -31,6 +31,7 @@ struct FakeState {
     session_journal: Vec<(String, SkillSessionJournalEntry)>,
     team_memberships: HashSet<(String, Uuid)>,
     binding_targets: HashSet<(String, SkillBindingTargetKind, String)>,
+    legacy_documents: Vec<(String, LegacySkillDocument)>,
 }
 
 #[derive(Clone)]
@@ -79,6 +80,15 @@ impl InMemorySkillsRepo {
             target_kind,
             target_id.to_string(),
         ));
+    }
+
+    /// Give `user_id` a Drive skill document to import.
+    pub fn add_legacy_document(&self, user_id: &str, document: LegacySkillDocument) {
+        self.state
+            .lock()
+            .unwrap()
+            .legacy_documents
+            .push((user_id.to_string(), document));
     }
 
     /// The caller's pinned revision, else the latest, of a visible live skill.
@@ -679,6 +689,22 @@ impl SkillsRegistryRepository for InMemorySkillsRepo {
             .session_journal
             .push((user_id.to_string(), entry.clone()));
         Ok(entry)
+    }
+
+    async fn list_unimported_legacy_skills(
+        &self,
+        user_id: &str,
+        limit: i64,
+    ) -> Result<Vec<LegacySkillDocument>, SkillRegistryError> {
+        let state = self.state.lock().unwrap();
+        Ok(state
+            .legacy_documents
+            .iter()
+            .rev()
+            .filter(|(owner, doc)| owner == user_id && !state.skills.contains_key(&doc.document_id))
+            .take(usize::try_from(limit).unwrap_or(0))
+            .map(|(_, doc)| doc.clone())
+            .collect())
     }
 
     async fn list_session_journal_rows(

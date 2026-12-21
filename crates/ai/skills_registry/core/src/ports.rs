@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::{
     models::{
         ArchiveRegisteredSkillResponse, BoundSkill, CreateRegisteredSkillCommand,
-        CreateSkillBindingCommand, RoutableSkill, RuntimeSkillContent,
+        CreateSkillBindingCommand, LegacySkillDocument, RoutableSkill, RuntimeSkillContent,
         DeleteSkillBindingResponse, ListRegisteredSkillsQuery, ListRegisteredSkillsResponse,
         ListSkillBindingsQuery, ListSkillBindingsResponse, RegisteredSkillDetail,
         SessionLoadSkillCommand, SessionUnloadSkillCommand, SkillBindingRecord,
@@ -259,6 +259,13 @@ pub trait SkillsRegistryRepository: Send + Sync + 'static {
         target_id: &str,
     ) -> impl Future<Output = Result<bool, SkillRegistryError>> + Send;
 
+    /// Up to `limit` of `user_id`'s own Drive skill documents not yet imported, newest first.
+    fn list_unimported_legacy_skills(
+        &self,
+        user_id: &str,
+        limit: i64,
+    ) -> impl Future<Output = Result<Vec<LegacySkillDocument>, SkillRegistryError>> + Send;
+
     /// Read all chronological journal rows for `(user_id, session_id)` with live skill/toggle state.
     fn list_session_journal_rows(
         &self,
@@ -391,4 +398,17 @@ pub trait SkillsRegistryService: Send + Sync + 'static {
         target_kind: SkillBindingTargetKind,
         target_id: &str,
     ) -> impl Future<Output = Result<Vec<BoundSkill>, SkillRegistryError>> + Send;
+    /// `user_id`'s own Drive skill documents not yet imported, newest first.
+    fn list_unimported_legacy_skills(
+        &self,
+        user_id: &str,
+    ) -> impl Future<Output = Result<Vec<LegacySkillDocument>, SkillRegistryError>> + Send;
+    /// Import a Drive skill document as a personal skill whose id is the document id.
+    /// Importing an already imported document changes nothing.
+    fn import_legacy_skill(
+        &self,
+        user_id: &str,
+        document: LegacySkillDocument,
+        markdown_body: String,
+    ) -> impl Future<Output = Result<(), SkillRegistryError>> + Send;
 }

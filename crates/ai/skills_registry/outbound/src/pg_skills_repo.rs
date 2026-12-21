@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use skills_registry_core::{
     models::{
-        ArchiveRegisteredSkillResponse, BoundSkill, ListRegisteredSkillsQuery,
+        ArchiveRegisteredSkillResponse, BoundSkill, LegacySkillDocument, ListRegisteredSkillsQuery,
         ListRegisteredSkillsResponse, ListSkillBindingsQuery, RegisteredSkillDetail,
         RegisteredSkillSummary, RoutableSkill, RuntimeSkillContent, SkillBindingRecord,
         SkillBindingTargetKind, SkillRegistryError, SkillRevisionRecord, SkillScopeKind,
@@ -963,6 +963,42 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             request_index,
             created_at,
         })
+    }
+
+    async fn list_unimported_legacy_skills(
+        &self,
+        user_id: &str,
+        limit: i64,
+    ) -> Result<Vec<LegacySkillDocument>, SkillRegistryError> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT d.id AS "id!", d.name AS "name!", sd.description AS "description?"
+            FROM "Document" d
+            JOIN document_sub_type st ON st.document_id = d.id AND st.sub_type = 'skill'
+            LEFT JOIN skill_description sd ON sd.document_id = d.id
+            WHERE d.owner = $1
+              AND d."deletedAt" IS NULL
+              AND d."fileType" = 'md'
+              AND NOT EXISTS (SELECT 1 FROM skills s WHERE s.id::text = d.id)
+            ORDER BY d."updatedAt" DESC
+            LIMIT $2
+            "#,
+            user_id,
+            limit,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_error)?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|row| {
+                Some(LegacySkillDocument {
+                    document_id: Uuid::parse_str(&row.id).ok()?,
+                    title: row.name,
+                    description: row.description.unwrap_or_default(),
+                })
+            })
+            .collect())
     }
 
     async fn list_session_journal_rows(

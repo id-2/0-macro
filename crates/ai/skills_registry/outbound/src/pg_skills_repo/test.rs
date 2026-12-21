@@ -344,3 +344,68 @@ async fn bindings_pin_revisions_and_require_target_ownership(pool: PgPool) {
         .expect("resolve disabled");
     assert!(bound.is_empty());
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn drive_skill_documents_import_once_under_their_ids(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let document_id = Uuid::now_v7();
+    sqlx::query(r#"INSERT INTO "Document" (id, name, owner, "fileType") VALUES ($1, 'Weekly Report', $2, 'md')"#)
+        .bind(document_id.to_string())
+        .bind(ALICE)
+        .execute(&pool)
+        .await
+        .expect("document should insert");
+    sqlx::query("INSERT INTO document_sub_type (document_id, sub_type) VALUES ($1, 'skill')")
+        .bind(document_id.to_string())
+        .execute(&pool)
+        .await
+        .expect("sub type should insert");
+    sqlx::query("INSERT INTO skill_description (document_id, description) VALUES ($1, 'Friday report')")
+        .bind(document_id.to_string())
+        .execute(&pool)
+        .await
+        .expect("description should insert");
+    // A personal skill already holds the title's slug.
+    let svc = SkillsRegistryServiceImpl::new(PgSkillsRegistryRepo::new(pool.clone()));
+    svc.create_skill(
+        ALICE,
+        CreateRegisteredSkillCommand {
+            title: Some("Weekly Report".to_string()),
+            markdown_body: Some("# Mine".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("create clashing slug");
+
+    assert!(
+        svc.list_unimported_legacy_skills(BOB)
+            .await
+            .expect("bob")
+            .is_empty()
+    );
+    let pending = svc
+        .list_unimported_legacy_skills(ALICE)
+        .await
+        .expect("pending");
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].document_id, document_id);
+    assert_eq!(pending[0].description, "Friday report");
+
+    for _ in 0..2 {
+        svc.import_legacy_skill(ALICE, pending[0].clone(), "# Weekly\nSummarize.".to_string())
+            .await
+            .expect("import");
+    }
+    assert!(
+        svc.list_unimported_legacy_skills(ALICE)
+            .await
+            .expect("none left")
+            .is_empty()
+    );
+    let detail = svc.get_skill(ALICE, document_id).await.expect("imported");
+    assert_eq!(detail.description, "Friday report");
+    assert_eq!(detail.latest_revision_number, 1);
+    assert!(detail.slug.starts_with("weekly-report-"));
+}

@@ -818,31 +818,24 @@ pub fn build_crm_transfer_tool_context(
 
 /// Type alias for the skill service implementation used by AI tools.
 pub type ToolSkillService = skills_core::service::SkillServiceImpl<
-    skills_outbound::search_service_searcher::SearchServiceSkillSearcher,
-    skills_outbound::soup_skill_lister::SoupSkillLister<ToolSoupService>,
-    skills_outbound::document_skill_reader::DocumentSkillReader<
-        ToolDocumentService,
-        ToolEntityAccessService,
-    >,
+    skills_outbound::registry_skill_catalog::RegistrySkillCatalog<ToolSkillsRegistryService>,
+    skills_outbound::document_skill_reader::DocumentSkillReader<ToolEntityAccessService>,
 >;
 
 /// Type alias for the skill AI tool context.
 pub type ToolSkillToolContext = SkillToolContext<ToolSkillService>;
 
-/// Build the skill AI tool context from a search service client (skill
-/// search), soup service (listing), and document services (reading).
+/// Build the skill AI tool context over the skills registry, importing Drive
+/// skill documents through the document tools' access and markdown services.
 pub fn build_skill_tool_context(
-    search_service_client: Arc<search_service_client::SearchServiceClient>,
-    soup_service: Arc<ToolSoupService>,
+    skills_registry: &ToolSkillsRegistryToolContext,
     documents: &ToolDocumentToolContext,
 ) -> ToolSkillToolContext {
     SkillToolContext::new(skills_core::service::SkillServiceImpl::new(
-        skills_outbound::search_service_searcher::SearchServiceSkillSearcher::new(
-            search_service_client,
+        skills_outbound::registry_skill_catalog::RegistrySkillCatalog::new(
+            skills_registry.service.clone(),
         ),
-        skills_outbound::soup_skill_lister::SoupSkillLister::new(soup_service),
         skills_outbound::document_skill_reader::DocumentSkillReader::new(
-            documents.service.clone(),
             documents.entity_access_service.clone(),
             documents.lexical_client.clone(),
         ),

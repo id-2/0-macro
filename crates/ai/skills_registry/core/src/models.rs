@@ -502,6 +502,17 @@ pub struct ActiveSessionSkill {
     pub request_index: Option<i32>,
 }
 
+/// A user's own Drive skill document not yet imported into the registry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LegacySkillDocument {
+    /// The document id, kept as the imported skill's id so old references resolve.
+    pub document_id: Uuid,
+    /// The document name.
+    pub title: String,
+    /// The document's skill description, empty when it has none.
+    pub description: String,
+}
+
 /// A skill the runtime may route a request to: enabled for the caller and not archived.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoutableSkill {

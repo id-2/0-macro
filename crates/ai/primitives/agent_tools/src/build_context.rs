@@ -649,9 +649,10 @@ pub async fn build_tool_service_context_from_env(
         (*entity_access_service).clone(),
     );
 
+    let skills_registry_tool_context =
+        crate::tool_context::build_skills_registry_tool_context(pool.clone());
     let skill_tool_context = crate::tool_context::build_skill_tool_context(
-        search_client.clone(),
-        soup_service.clone(),
+        &skills_registry_tool_context,
         &document_tool_context,
     );
 
@@ -906,9 +907,7 @@ pub async fn build_tool_service_context_from_env(
             entity_access_service.clone(),
         ),
         kb_tool_context: crate::tool_context::build_kb_tool_context(pool.clone()),
-        skills_registry_tool_context: crate::tool_context::build_skills_registry_tool_context(
-            pool.clone(),
-        ),
+        skills_registry_tool_context,
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: crate::tool_context::build_team_tool_context(pool.clone()),

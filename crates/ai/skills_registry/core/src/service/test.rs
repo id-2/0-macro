@@ -363,3 +363,51 @@ async fn resolves_durable_session_load_unload_reload_and_live_runtime_toggle() {
     assert_eq!(while_reenabled.effective_skills.len(), 1);
     assert_eq!(while_reenabled.effective_skills[0].revision_number, 2);
 }
+
+#[tokio::test]
+async fn imports_drive_skill_documents_once_keeping_their_ids() {
+    let repo = InMemorySkillsRepo::default();
+    let document_id = Uuid::now_v7();
+    repo.add_legacy_document(
+        "user-a",
+        crate::models::LegacySkillDocument {
+            document_id,
+            title: "Weekly Report".to_string(),
+            description: "Use for the Friday report".to_string(),
+        },
+    );
+    let svc = SkillsRegistryServiceImpl::new(repo);
+
+    let pending = svc
+        .list_unimported_legacy_skills("user-a")
+        .await
+        .expect("list pending");
+    assert_eq!(pending.len(), 1);
+    assert!(
+        svc.list_unimported_legacy_skills("user-b")
+            .await
+            .expect("other user")
+            .is_empty()
+    );
+
+    for _ in 0..2 {
+        svc.import_legacy_skill("user-a", pending[0].clone(), "# Weekly\nSummarize.".to_string())
+            .await
+            .expect("import is idempotent");
+    }
+    assert!(
+        svc.list_unimported_legacy_skills("user-a")
+            .await
+            .expect("none pending")
+            .is_empty()
+    );
+    let runtime = svc
+        .read_runtime_skill("user-a", document_id)
+        .await
+        .expect("imported skill reads by its document id");
+    assert_eq!(runtime.markdown_body, "# Weekly\nSummarize.");
+    assert!(matches!(
+        svc.read_runtime_skill("user-b", document_id).await,
+        Err(SkillRegistryError::NotFound)
+    ));
+}

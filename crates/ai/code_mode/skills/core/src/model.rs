@@ -5,11 +5,11 @@ use chrono::{DateTime, Utc};
 /// A skill returned from a skill search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillSummary {
-    /// The document id of the skill.
+    /// The skill id; an imported Drive skill keeps its document id.
     pub document_id: uuid::Uuid,
     /// The name of the skill.
     pub name: String,
-    /// When to use the skill. Only system skills have one so far.
+    /// When to use the skill.
     pub description: Option<String>,
     /// When the skill document was last updated, when known.
     pub updated_at: Option<DateTime<Utc>>,
@@ -51,7 +51,7 @@ pub enum SkillError {
 /// A skill's complete instructions, independent of the agent harness.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillContent {
-    /// The skill document id, or built-in system skill id.
+    /// The skill id; an imported Drive skill keeps its document id.
     pub document_id: uuid::Uuid,
     /// The skill's display name.
     pub name: String,
@@ -59,17 +59,15 @@ pub struct SkillContent {
     pub content: String,
 }
 
-/// Document facts used to decide whether it can be read as a skill.
-#[derive(Debug, Clone)]
-pub struct SkillDocumentMetadata {
-    /// The document's display name.
+/// A user's own Drive skill document, waiting to be imported into the registry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LegacySkillDocument {
+    /// The document id, which the imported skill keeps.
+    pub document_id: uuid::Uuid,
+    /// The document name.
     pub name: String,
-    /// The document subtype.
-    pub sub_type: Option<document_sub_type::DocumentSubType>,
-    /// The document's file type.
-    pub file_type: Option<String>,
-    /// Whether the document has been deleted.
-    pub deleted: bool,
+    /// The document's skill description, empty when it has none.
+    pub description: String,
 }
 
 /// A skill an enabled extension package gives the agent: static markdown from
