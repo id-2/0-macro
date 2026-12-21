@@ -103,6 +103,8 @@ describe('paid SDK methods', () => {
       // macro.ai.decide in a comment, and 'macro.ai' in text
       const ai = { decide: () => 'macro.ai.decide' };
       ai.decide();
+      await macro.me.profilePicture();
+      await macro.tasks.search('invoice').next();
       for await (const task of macro.tasks.search('invoice')) return task.id;
     `;
     expect(errors(body, types.files)).toEqual([]);

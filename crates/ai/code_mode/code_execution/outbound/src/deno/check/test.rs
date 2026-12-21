@@ -299,7 +299,10 @@ async fn a_program_that_spends_ai_allowance_fails_only_without_the_paid_methods(
         "macro.images.generate({ prompt: 'a cat' })",
         "macro.agentSessions.createManaged()",
     ];
-    let free = ["macro.me.get()", "macro.tasks.search('invoice').next()"];
+    let free = [
+        "macro.me.profilePicture()",
+        "macro.tasks.search('invoice').next()",
+    ];
     for (call, is_paid) in paid
         .iter()
         .map(|call| (call, true))
