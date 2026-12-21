@@ -40,7 +40,6 @@ ACP shapes â†’ `crates/ai/sessions/agent_runtime_protocol`; the session entity â
 - Gemini turns replay signature state (`domain/gemini_replay.rs`); missing state replays
   unsigned. The opener skips custom agents with instructions (`opener::NOT_OPENED`), while
   Macro's own agent (`ROX_NEW_BOT_ID`) keeps it.
-- Skill routing ranks on the last two user messages; routed skills are journaled in the
-  skills registry's session journal (`skill_session_journal`) and read back each turn, so
-  they survive restarts. A custom agent's bound skills join its prompt every turn.
+- Skill routing ranks the last two user messages; routed skills live in
+  `skill_session_journal`; agent-bound skills join every prompt.
 - The egress MCP client accepts only the configured egress bases.
