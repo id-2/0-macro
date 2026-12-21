@@ -400,7 +400,9 @@ it('renders public stats visibility toggle and external desktop-safe links', asy
     />
   ));
 
-  expect(screen.getByText('Public inference stats (stats.rox.one)')).toBeTruthy();
+  expect(
+    screen.getByText('Public inference stats (stats.rox.one)')
+  ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Hide username' })).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Hide username' }));
@@ -438,6 +440,8 @@ it('shows masked status and error alert when public stats sync fails', () => {
   ));
 
   expect(screen.getByRole('button', { name: 'Show username' })).toBeTruthy();
-  expect(screen.getByRole('alert').textContent).toContain('Sign in on stats.rox.one');
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Sign in on stats.rox.one'
+  );
   expect(screen.queryByRole('button', { name: 'Admin Studio' })).toBeNull();
 });

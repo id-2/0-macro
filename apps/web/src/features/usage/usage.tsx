@@ -39,7 +39,7 @@ export function Usage() {
   >('public');
   const [statsHandle, setStatsHandle] = createSignal<string | null>(null);
   const [statsIsOwner, setStatsIsOwner] = createSignal(false);
-  const [statsPending, setStatsPending] = createSignal(false);
+  const [statsPending, setStatsPending] = createSignal(true);
   const [statsError, setStatsError] = createSignal<string | null>(null);
   const STATS_ORIGIN = 'https://stats.rox.one';
 
@@ -67,13 +67,15 @@ export function Usage() {
           }
         })
         .catch(() => {
-          // Offline / guest fallback keeps default 'public'
-        }),
+          setStatsError('Unable to reach stats.rox.one. Please try again.');
+        })
+        .finally(() => setStatsPending(false)),
       'public-stats-me'
     );
   });
 
   const togglePublicStatsVisibility = async () => {
+    if (statsPending()) return;
     const next = statsVisibility() === 'public' ? 'masked' : 'public';
     setStatsPending(true);
     setStatsError(null);
