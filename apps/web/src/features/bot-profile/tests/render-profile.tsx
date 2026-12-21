@@ -43,6 +43,8 @@ type Stored = {
   modes: ModeSetting[];
   grants: Grant[];
   initiative: boolean;
+  /** The provider of a saved API key. */
+  apiKey?: string;
   automations: number;
   timeZone: string;
   schedule: BotAutomations;
@@ -224,6 +226,10 @@ export function createFakeService(initial: Partial<Stored> = {}) {
       initiative: read(({ initiative }) => ({ enabled: initiative })),
       setEnabled: (enabled) => change(() => ({ initiative: enabled })),
     }),
+    apiKey: () => ({
+      key: read(({ apiKey }) => ({ provider: apiKey })),
+      remove: () => change(() => ({ apiKey: undefined })),
+    }),
     belongings: () =>
       read(({ automations, memory }) => ({
         automations,
@@ -270,8 +276,11 @@ export function createFakeService(initial: Partial<Stored> = {}) {
     /** Changes what is stored from outside the open profile. */
     update: (next: Partial<Stored>) =>
       setStored((current) => ({ ...current, ...next })),
-    refuseNext: (status: number) => {
-      refusal = { ok: false, status };
+    refuseNext: (
+      status: number,
+      why: Partial<Extract<Outcome, { ok: false }>> = {}
+    ) => {
+      refusal = { ...why, ok: false, status };
     },
     leaveNextDeletionUnfinished: () => {
       unfinished = { ok: false, status: 503 };

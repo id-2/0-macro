@@ -6,6 +6,7 @@ import {
   groupWork,
   timeLeft,
   type WorkSession,
+  withNames,
 } from './activity';
 
 function session(
@@ -82,6 +83,36 @@ describe('groupWork', () => {
       ['gone', ['a', 'b']],
       ['listed', ['c']],
     ]);
+  });
+});
+
+describe('withNames', () => {
+  const names = {
+    recipient: (recipient: string) =>
+      recipient === 'channel:c1' ? '#general' : 'a channel',
+    channel: (id: string) => (id === 'c1' ? '#general' : undefined),
+  };
+  const asked = (recipient: string, content: Record<string, unknown>) =>
+    withNames({ ...REQUEST, recipients: [recipient], content }, names);
+
+  it('names the channel a message goes to, wherever its id stands', () => {
+    const shown = asked('channel:c1', {
+      channel_id: 'C1',
+      body: { channel_ids: ['c1'], text: 'See c1' },
+    });
+
+    expect(shown.recipients).toEqual(['#general']);
+    expect(shown.content).toEqual({
+      channel_id: '#general',
+      body: { channel_ids: ['#general'], text: 'See c1' },
+    });
+  });
+
+  it('keeps the id of a channel it has no name for', () => {
+    const shown = asked('channel:c2', { channel_id: 'c2' });
+
+    expect(shown.recipients).toEqual(['a channel']);
+    expect(shown.content).toEqual({ channel_id: 'c2' });
   });
 });
 

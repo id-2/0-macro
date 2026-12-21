@@ -10,6 +10,7 @@ import type { Change, Plan } from '../core/types';
 
 export const INBOX_ID = 'rox.bots.letter-sorter';
 export const DEALS_ID = 'rox.bots.deal-radar';
+export const DEADLINE_ID = 'rox.bots.deadline-guard';
 
 export const INBOX: BotTemplate = {
   id: INBOX_ID,
@@ -51,6 +52,7 @@ export function createFakeBots(
   const [own, setOwn] = createSignal<OwnBot[]>(seed.own ?? []);
   const [installed, setInstalled] = createSignal(seed.installed ?? []);
   const [connected, setConnected] = createSignal<string[]>([]);
+  const [taskDates, setTaskDates] = createSignal(true);
   const plans = new Map<string, { change: Change; botId?: string }>();
   const calls = {
     plan: [] as Change[],
@@ -67,6 +69,7 @@ export function createFakeBots(
 
   const bots: BotsSource = {
     timeZone: () => 'Europe/Moscow',
+    taskDates,
     templates: () => loaded(templates),
     installed: () => loaded(installed),
     own: () => loaded(own),
@@ -128,7 +131,7 @@ export function createFakeBots(
           })),
           automations: [
             {
-              id: 'morning',
+              id: change.packageId === DEADLINE_ID ? 'on-due' : 'morning',
               name: 'Weekday morning summary',
               missingConnections: missing,
             },
@@ -196,5 +199,14 @@ export function createFakeBots(
     };
   }
 
-  return { bots, over, calls, own, setOwn, setTemplates, next };
+  return {
+    bots,
+    over,
+    calls,
+    own,
+    setOwn,
+    setTemplates,
+    setTaskDates,
+    next,
+  };
 }

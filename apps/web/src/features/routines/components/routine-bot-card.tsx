@@ -1,5 +1,8 @@
 import type { ActionType } from '@app/features/bot-profile/core/permissions';
-import type { RunCosts } from '@app/features/bot-profile/schedule/automations';
+import type {
+  CostGuess,
+  RunCosts,
+} from '@app/features/bot-profile/schedule/automations';
 import { formatMicros } from '@app/features/usage/core/bot-limit';
 import { formatLocale, t } from '@app/lib/i18n';
 import WarningIcon from '@icon/system/regular/warning-circle.svg';
@@ -15,6 +18,8 @@ export type RunForecast =
       status: 'ready';
       /** From its latest completed runs; undefined before the first one. */
       costs?: RunCosts;
+      /** Until then, by the owner's other automations; undefined without any. */
+      guess?: CostGuess;
       /** The most one run may spend, where the limit could be read. */
       capMicros?: number;
     };
@@ -93,6 +98,20 @@ function Forecast(props: { forecast: RunForecast; onRetry(): void }) {
         <Match when={ready()}>
           {(found) => (
             <>
+              <Show when={found().guess}>
+                {(guess) => (
+                  <>
+                    <span class="tabular-nums">
+                      {t('routinesList.costUsual', {
+                        amount: amount(guess().micros),
+                      })}
+                    </span>
+                    <span class="text-ink-muted">
+                      {t('routinesList.costGuess', { count: guess().basis })}
+                    </span>
+                  </>
+                )}
+              </Show>
               <Show when={found().capMicros}>
                 {(cap) => (
                   <span class="tabular-nums">

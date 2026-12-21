@@ -20,6 +20,8 @@ import { Transcript } from '@app/features/block-agent/component/Transcript';
 import { useAgentSession } from '@app/features/block-agent/context/AgentSessionContext';
 import { createAgentRouteTarget } from '@app/features/block-agent/primitives/create-agent-route-target';
 import { MobileAgentSessionHeader } from '@app/features/block-agent/views/mobile/redesigned-session-header/redesigned-session-header';
+import { SessionBotRequests } from '@app/features/bot-profile/activity/session-bot-requests';
+import { useOwnPersonalBot } from '@app/features/bot-profile/queries/bot';
 import { AgentChangesProvider } from '@app/features/changes/agent-session-changes';
 import {
   ChangesHandoff,
@@ -138,7 +140,9 @@ function SessionContent(props: {
     sessionId,
     startupError,
     retryStartup,
+    turn,
   } = useAgentSession();
+  const ownBot = useOwnPersonalBot(() => session()?.botId);
   const searchTarget = createAgentRouteTarget();
   const panel = useSplitPanelOrThrow();
   // A narrow touch pane hands the session to the agent block once measured,
@@ -464,7 +468,13 @@ function SessionContent(props: {
                               />
                             )}
                           </Show>
+                          <SessionBotRequests
+                            botId={ownBot()?.id}
+                            sessionId={sessionId()}
+                            turn={turn()}
+                          />
                           <AgentComposer
+                            personalBot={ownBot() !== undefined}
                             autofocus={!searchTarget()}
                             input={ChatSessionInput}
                           />

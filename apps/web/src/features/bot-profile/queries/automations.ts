@@ -99,6 +99,7 @@ export function useAutomationsSource(
       if (owner === id) own.push(automation);
       else
         others.push({
+          id: automation.id,
           name: automation.name,
           botName: botName(owner) ?? '',
           enabled: automation.enabled && !automation.finished,
@@ -214,6 +215,16 @@ function readAll<T, U>(
   };
 }
 
+/** What the latest runs of each automation cost; null for one that never ran. */
+export function useRunCosts(
+  ids: Accessor<readonly string[]>
+): Read<Record<string, RunCosts | null>> {
+  const costs = useQueries(() => ({
+    queries: ids().map(runCostsQueryOptions),
+  }));
+  return readAll(ids, costs, (found) => found);
+}
+
 export function useRunsSource(
   automations: Accessor<readonly Automation[]>
 ): RunsSource {
@@ -223,15 +234,13 @@ export function useRunsSource(
       .filter(({ triggers }) => triggers.some(({ kind }) => kind === 'event'))
       .map(({ id }) => id)
   );
-  const costs = useQueries(() => ({
-    queries: ids().map(runCostsQueryOptions),
-  }));
+  const costs = useRunCosts(ids);
   const histories = useQueries(() => ({
     queries: waiting().map(historyQueryOptions),
   }));
 
   return bothReads(
-    readAll(ids, costs, (found) => found),
+    costs,
     readAll(waiting, histories, toFirings),
     (found, firings): AutomationRuns => ({ costs: found, firings })
   );

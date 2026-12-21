@@ -33,6 +33,22 @@ const REACHES_PEOPLE: ReadonlySet<ActionType> = new Set([
   'change_calendar',
 ]);
 
+/** What a mode's name leaves out, for this type of action. */
+function modeNote(type: ActionType, mode: ActionMode): string | undefined {
+  if (mode !== 'do_it' && mode !== 'do_if_asked') return undefined;
+  if (type === 'start_work') return t('botProfile.startWorkAsks');
+  if (type === 'edit_workspace') return t('botProfile.skillsAsk');
+  if (mode === 'do_it') {
+    if (type === 'read') return t('botProfile.websitesAsk');
+    return REACHES_PEOPLE.has(type)
+      ? t('botProfile.doItReachesYou')
+      : undefined;
+  }
+  return REACHES_PEOPLE.has(type) || type === 'share_access'
+    ? t('botProfile.doIfAskedReachesYou')
+    : t('botProfile.doIfAskedMeans');
+}
+
 function ModeRow(props: { setting: ModeSetting; source: PermissionsSource }) {
   // What was just chosen, until the server's answer is read.
   const [chosen, setChosen] = createSignal<ActionMode>();
@@ -54,11 +70,7 @@ function ModeRow(props: { setting: ModeSetting; source: PermissionsSource }) {
     <SettingsRow
       stackOnNarrow
       label={action()}
-      description={
-        mode() === 'do_it' && REACHES_PEOPLE.has(props.setting.actionType)
-          ? t('botProfile.doItReachesYou')
-          : undefined
-      }
+      description={modeNote(props.setting.actionType, mode())}
     >
       <SettingsSelect
         class="w-56 max-w-full"

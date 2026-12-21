@@ -162,6 +162,7 @@ beforeEach(() => {
   mocks.turn = () => 'idle';
   mocks.metadata = () => undefined;
   mocks.realSelector = false;
+  mocks.model = undefined;
   mocks.capabilityTarget = undefined;
   mocks.capabilities = () => ({ configOptions: [] });
   mocks.session = () => ({ canEdit: false });
@@ -441,6 +442,22 @@ it('skips the tier round trip when the session already runs the preferred tier',
   render(() => <AgentComposer />);
   mocks.input?.onSend('Standard is current', []);
   expect(mocks.selectModel).not.toHaveBeenCalled();
+});
+
+it('has no model control for a personal bot and sends without one', () => {
+  mocks.session = () => ({ canEdit: true, harness: 'in-memory' });
+  mocks.metadata = () => ({
+    model: 'openai/gpt-6-astra',
+    configOptions: [speedOption(['standard', 'priority'])],
+  });
+  render(() => <AgentComposer personalBot />);
+  mocks.input?.onSend('Hello', []);
+
+  expect(mocks.model).toBeUndefined();
+  expect(mocks.input?.modelName).toBeUndefined();
+  // The preferred speed is another tier: applying it would choose for the bot.
+  expect(mocks.selectModel).not.toHaveBeenCalled();
+  expect(mocks.issue).toHaveBeenCalledWith({ type: 'prompt', prompt: 'Hello' });
 });
 
 it.each([

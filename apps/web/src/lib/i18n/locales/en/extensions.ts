@@ -283,6 +283,8 @@ export default {
   bots_automationsNone:
     'It does nothing by itself and answers when you write to it.',
   bots_automationNeeds: 'Needs {{apps}}',
+  bots_automationHeldBack:
+    'Not available to you yet: it will not run, even if you turn it on.',
   bots_automationsOff:
     'All of this is off. Each automation starts working only after you try it once in the bot’s profile and turn it on.',
   bots_copy:

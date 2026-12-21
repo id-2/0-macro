@@ -40,6 +40,7 @@ export type Automation = {
 
 /** An automation of another of the owner's bots. */
 export type OtherAutomation = {
+  id: string;
   name: string;
   botName: string;
   enabled: boolean;
@@ -58,6 +59,45 @@ export type RunCosts = {
   lowestMicros: number;
   highestMicros: number;
 };
+
+/** What a run will likely cost, going by other automations. */
+export type CostGuess = {
+  micros: number;
+  /** How many automations it goes by. */
+  basis: number;
+};
+
+/** How many automations a guess goes by at most. */
+const MOST_COMPARED = 10;
+
+/**
+ * The automations to compare a new one with: those started the same way, by
+ * the clock or by an event, or all when there are none such.
+ */
+export function comparable<T extends { triggers: Automation['triggers'] }>(
+  triggers: Automation['triggers'],
+  others: readonly T[]
+): T[] {
+  const waits = (all: Automation['triggers']) =>
+    all.some(({ kind }) => kind === 'event');
+  const alike = others.filter(
+    (other) => waits(other.triggers) === waits(triggers)
+  );
+  return (alike.length > 0 ? alike : others).slice(0, MOST_COMPARED);
+}
+
+/** The middle of what the usual run of each cost; undefined when none ran. */
+export function guessCost(
+  costs: readonly (RunCosts | null | undefined)[]
+): CostGuess | undefined {
+  const usual = costs
+    .flatMap((one) => (one ? [one.medianMicros] : []))
+    .sort((a, b) => a - b);
+  const upper = usual[Math.floor(usual.length / 2)];
+  const lower = usual[Math.floor((usual.length - 1) / 2)];
+  if (upper === undefined || lower === undefined) return undefined;
+  return { micros: Math.round((lower + upper) / 2), basis: usual.length };
+}
 
 /** A time an event set an automation off. */
 export type EventFiring = {

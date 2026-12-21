@@ -1,4 +1,5 @@
 import type { ProfileTabProps } from '../views/shared/tabs';
+import { ApiKeySection } from './api-key-section';
 import { ControlSection } from './control-section';
 import { IdentityForm } from './identity-form';
 import { InitiativeSection } from './initiative-section';
@@ -16,6 +17,7 @@ export function SettingsTab(props: ProfileTabProps) {
       <SkillsSection {...props} />
       <PermissionsSection {...props} />
       <InitiativeSection {...props} />
+      <ApiKeySection {...props} />
       <ControlSection {...props} />
     </>
   );

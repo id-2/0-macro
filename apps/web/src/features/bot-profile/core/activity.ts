@@ -120,6 +120,51 @@ export function timeLeft(
   return { value: Math.max(1, Math.floor(left / MINUTE_MS)), unit: 'minute' };
 }
 
+const CHANNEL_RECIPIENT = 'channel:';
+
+/** The channel a recipient stands for; undefined for anything else. */
+export function channelIdOf(recipient: string): string | undefined {
+  return recipient.startsWith(CHANNEL_RECIPIENT)
+    ? recipient.slice(CHANNEL_RECIPIENT.length)
+    : undefined;
+}
+
+/**
+ * A request as its owner reads it: whom it reaches by name, and the ids of
+ * those channels in its content by name too. A channel without a known name
+ * keeps its id in the content, which is all there is to tell it by.
+ */
+export function withNames(
+  request: ActionRequest,
+  names: {
+    recipient(recipient: string): string;
+    channel(id: string): string | undefined;
+  }
+): ActionRequest {
+  const channelNames = new Map(
+    request.recipients.flatMap((recipient) => {
+      const id = channelIdOf(recipient);
+      const name = id === undefined ? undefined : names.channel(id);
+      return id !== undefined && name ? [[id, name] as const] : [];
+    })
+  );
+  const named = (value: unknown): unknown => {
+    if (typeof value === 'string')
+      return channelNames.get(value.toLowerCase()) ?? value;
+    if (Array.isArray(value)) return value.map(named);
+    return isRecord(value) ? namedRecord(value) : value;
+  };
+  const namedRecord = (record: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(record).map(([key, value]) => [key, named(value)])
+    );
+  return {
+    ...request,
+    recipients: request.recipients.map(names.recipient),
+    content: namedRecord(request.content),
+  };
+}
+
 export type ContentRow = { field: string; text: string };
 
 /**

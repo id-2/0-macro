@@ -24,9 +24,10 @@ import type { SoupInitialInput } from '@service-storage/graphql/generated/graphq
 import { queryOptions, useQuery } from '@tanstack/solid-query';
 import { type Accessor, createMemo } from 'solid-js';
 import type { ActivitySource, Read } from '../context/bot-profile-context';
-import type { WorkSession, WorkStep } from '../core/activity';
+import { type WorkSession, type WorkStep, withNames } from '../core/activity';
 import { outcomeOf, read, readOf, send } from './http';
 import { botProfileKeys } from './keys';
+import { useChannelNames, useRecipientNames } from './permissions';
 
 const HOST = 'agent-harness';
 
@@ -92,43 +93,25 @@ function toWorkSession(session: AgentSessionEntity): WorkSession {
   };
 }
 
-export function useActivitySource(botId: Accessor<string>): ActivitySource {
-  const userId = useUserId();
-  const requests = useQuery(() => requestsQueryOptions(botId()));
-  const actions = useQuery(() => externalActionsQueryOptions(botId()));
-  const proposals = useBotProposals(botId, () => false);
-  const sessions = useSoupItemsQuery(() => {
-    const owner = userId();
-    return owner ? ownedSessionsInput(owner) : undefined;
-  });
-  const work = createMemo(() =>
-    queryReadyGate(sessions)
-      ? sessions.data.entities.flatMap((entity) =>
-          entity.type === 'agent_session' && entity.botId === botId()
-            ? [toWorkSession(entity)]
-            : []
-        )
-      : undefined
-  );
+/** What the bot asked its owner to approve, and the answer to it. */
+export function useActionRequests(botId: Accessor<string>): Pick<
+  ActivitySource,
+  'requests' | 'answer'
+> & {
+  /** When the requests were last read. */
+  readAt: Accessor<number>;
+} {
+  const query = useQuery(() => requestsQueryOptions(botId()));
+  const recipient = useRecipientNames();
+  const channel = useChannelNames();
 
   return {
-    requests: readOf(requests, (all) =>
-      all.filter((request) => request.status === 'pending')
+    requests: readOf(query, (all) =>
+      all
+        .filter((request) => request.status === 'pending')
+        .map((request) => withNames(request, { recipient, channel }))
     ),
-    actions: readOf(actions, (all) => all),
-    sessions: {
-      status: () => {
-        if (work()) return 'ready';
-        return sessions.error ? 'failed' : 'loading';
-      },
-      data: work,
-      retry: () => fireAndForget(sessions.refetch(), 'bot-profile'),
-    },
-    hasOlder: () => sessions.hasNextPage,
-    loadingOlder: () => sessions.isFetchingNextPage,
-    loadOlder: () => fireAndForget(sessions.fetchNextPage(), 'bot-profile'),
-    proposalCount: () =>
-      queryReadyGate(proposals) ? proposals.data.length : 0,
+    readAt: () => query.dataUpdatedAt,
     answer: async (requestId, answer) => {
       const id = botId();
       const sent = await send(
@@ -147,6 +130,45 @@ export function useActivitySource(botId: Accessor<string>): ActivitySource {
       ]);
       return outcomeOf(sent);
     },
+  };
+}
+
+export function useActivitySource(botId: Accessor<string>): ActivitySource {
+  const userId = useUserId();
+  const { requests, answer } = useActionRequests(botId);
+  const actions = useQuery(() => externalActionsQueryOptions(botId()));
+  const proposals = useBotProposals(botId, () => false);
+  const sessions = useSoupItemsQuery(() => {
+    const owner = userId();
+    return owner ? ownedSessionsInput(owner) : undefined;
+  });
+  const work = createMemo(() =>
+    queryReadyGate(sessions)
+      ? sessions.data.entities.flatMap((entity) =>
+          entity.type === 'agent_session' && entity.botId === botId()
+            ? [toWorkSession(entity)]
+            : []
+        )
+      : undefined
+  );
+
+  return {
+    requests,
+    answer,
+    actions: readOf(actions, (all) => all),
+    sessions: {
+      status: () => {
+        if (work()) return 'ready';
+        return sessions.error ? 'failed' : 'loading';
+      },
+      data: work,
+      retry: () => fireAndForget(sessions.refetch(), 'bot-profile'),
+    },
+    hasOlder: () => sessions.hasNextPage,
+    loadingOlder: () => sessions.isFetchingNextPage,
+    loadOlder: () => fireAndForget(sessions.fetchNextPage(), 'bot-profile'),
+    proposalCount: () =>
+      queryReadyGate(proposals) ? proposals.data.length : 0,
   };
 }
 

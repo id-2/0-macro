@@ -4,26 +4,15 @@ import {
   SettingsSection,
 } from '@app/features/settings/primitives';
 import { t } from '@app/lib/i18n';
-import { toast } from '@core/component/Toast/Toast';
-import { fireAndForget } from '@core/util/fireAndForget';
 import { Key } from '@solid-primitives/keyed';
 import { Button } from '@ui';
-import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { LoadFailed } from '../components/loaded';
-import { type Outcome, useBotProfile } from '../context/bot-profile-context';
+import { useBotProfile } from '../context/bot-profile-context';
 import { groupWork, type WorkItem } from '../core/activity';
-import { createChange } from '../primitives/lifecycle';
 import type { ProfileTabProps } from '../views/shared/tabs';
-import { RequestCard } from './request-card';
+import { RequestList } from './request-list';
 import { WorkRow } from './work-row';
-
-const CLOCK_MS = 30_000;
-
-function answerFailure(outcome: Extract<Outcome, { ok: false }>): string {
-  if (outcome.status === 410) return t('botProfile.requestExpired');
-  if (outcome.status === 409) return t('botProfile.requestAnswered');
-  return t('botProfile.requestFailed');
-}
 
 function WorkList(props: { items: readonly WorkItem[] }) {
   return (
@@ -42,10 +31,6 @@ function WorkList(props: { items: readonly WorkItem[] }) {
 export function ActivityTab(props: ProfileTabProps) {
   const { capabilities, host, slots } = useBotProfile();
   const source = capabilities.activity(() => props.bot.id);
-  const answering = createChange();
-  const [now, setNow] = createSignal(Date.now());
-  const clock = setInterval(() => setNow(Date.now()), CLOCK_MS);
-  onCleanup(() => clearInterval(clock));
 
   const requests = () => source.requests.data() ?? [];
   const work = createMemo(() =>
@@ -69,11 +54,6 @@ export function ActivityTab(props: ProfileTabProps) {
     !source.hasOlder() &&
     work().running.length + work().finished.length === 0;
 
-  const answer = async (requestId: string, choice: 'approve' | 'deny') => {
-    const outcome = await answering.run(() => source.answer(requestId, choice));
-    if (outcome && !outcome.ok) toast.failure(answerFailure(outcome));
-  };
-
   return (
     <>
       <Show when={source.requests.status() === 'failed'}>
@@ -94,25 +74,14 @@ export function ActivityTab(props: ProfileTabProps) {
         </Show>
         {/* Stays while nothing waits: it says what became of the last answer. */}
         <slots.Proposals botId={props.bot.id} />
-        <Key each={requests()} by="id">
-          {(request) => (
-            <RequestCard
-              request={request()}
-              work={source.sessions
-                .data()
-                ?.find(({ id }) => id === request().sessionId)}
-              now={now()}
-              answering={answering.pending()}
-              onApprove={() =>
-                fireAndForget(answer(request().id, 'approve'), 'bot-profile')
-              }
-              onDeny={() =>
-                fireAndForget(answer(request().id, 'deny'), 'bot-profile')
-              }
-              onOpenWork={() => host.openSession(request().sessionId)}
-            />
-          )}
-        </Key>
+        <RequestList
+          requests={requests()}
+          answer={source.answer}
+          workOf={(sessionId) =>
+            source.sessions.data()?.find(({ id }) => id === sessionId)
+          }
+          onOpenWork={(sessionId) => host.openSession(sessionId)}
+        />
         <Show when={work().waiting.length > 0}>
           <WorkList items={work().waiting} />
         </Show>

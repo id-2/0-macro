@@ -123,6 +123,8 @@ export default {
   handle: 'Handle',
   handleHint: 'Latin letters, digits, - and _. You type it after @.',
   handleTaken: 'Another bot already uses this handle.',
+  handleReserved:
+    'This handle belongs to an agent built into Rox. Choose a different one.',
   instructions: 'Instructions',
   instructionsDescription:
     'What the bot does and how. A change applies from its next reply.',
@@ -158,6 +160,16 @@ export default {
   action_change_settings: 'Change settings',
   doItReachesYou:
     'On its own it reaches only your own addresses. For anybody else it asks.',
+  doIfAskedReachesYou:
+    'When you ask, it does this alone only for your own addresses. For anybody else it asks you first, even if you named them, unless a standing permission covers them.',
+  doIfAskedMeans:
+    'It does this when you ask for it in a conversation. In work it started itself, it asks first.',
+  skillsAsk:
+    'Creating, changing or copying a skill always needs your approval.',
+  websitesAsk:
+    'In work you did not start, it asks before opening a website that the automation’s trial did not open.',
+  startWorkAsks:
+    'Starting or directing another agent or chat always needs your approval, whatever you choose here: it would act with all of your access.',
   hard: 'Always left to you',
   hardDescription: 'The bot never does these, whatever you choose above.',
   hard_password: 'Changing passwords',
@@ -186,6 +198,14 @@ export default {
   grantRevokeFailed: "Couldn't revoke. Try again.",
   externalChat: 'an external chat',
   channelUnnamed: 'a channel',
+
+  apiKey: 'Saved API key',
+  apiKeyFor: '{{provider}} API key',
+  apiKeyUnused:
+    'The bot does not use it: Rox chooses the model and runs it on its own key. Removing yours here does not revoke it at {{provider}}.',
+  apiKeyRemove: 'Remove key',
+  apiKeyRemoveFailed: "Couldn't remove the key. Try again.",
+  apiKeyUnknown: "Couldn't check whether an API key is saved for this bot.",
 
   control: 'Pause and delete',
   pauseLabel: 'Pause the bot',

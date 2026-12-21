@@ -8,6 +8,7 @@ import type {
   Read,
 } from '../context/bot-profile-context';
 import { useActivitySource, useWorkSteps } from './activity';
+import { useApiKeySource } from './api-key';
 import { useAutomationsSource, useRunsSource } from './automations';
 import { useBotSource } from './bot';
 import { bothReads, readOf } from './http';
@@ -63,6 +64,7 @@ export const botProfileCapabilities: BotProfileCapabilities = {
   skills: useSkillsSource,
   permissions: usePermissionsSource,
   initiative: useInitiativeSource,
+  apiKey: useApiKeySource,
   belongings: useBelongings,
   connectedApps: useConnectedApps,
   timeZone: useDefaultTimeZone,

@@ -78,6 +78,7 @@ import {
 } from '../core/mode';
 import { defaultBranchFor, sameRepository } from '../core/repository';
 import {
+  isPersonalBot,
   ROX_PERSONA_ID,
   type RosterAgent,
   rosterAgentForMention,
@@ -374,7 +375,8 @@ export function NewChatPage(props: {
    */
   const composerSelection = createMemo(() => {
     const agent = selected();
-    if (!agent) return;
+    // A model kept for it before it became a personal bot is not sent either.
+    if (!agent || isPersonalBot(agent)) return;
     const custom = agent.id !== ROX_PERSONA_ID;
     const applied = appliedDefault();
     const kept = custom && !applied ? keptModels().model(agent.id) : undefined;
@@ -404,6 +406,7 @@ export function NewChatPage(props: {
   );
   const capabilityTarget = () => {
     const agent = selected();
+    if (isPersonalBot(agent)) return undefined;
     const harness =
       agent?.harness === 'macro-inmem' ? 'in-memory' : agent?.harness;
     if (harness !== 'in-memory' && harness !== 'cursor') return undefined;
@@ -788,10 +791,8 @@ export function NewChatPage(props: {
   /** The selected agent when it is a personal bot and answers this chat. */
   const personalBot = () => {
     if (props.homeLayout || mode() !== 'chat') return;
-    const saved = selected()?.persisted;
-    return saved && 'personal' in saved && saved.personal === true
-      ? saved.bot
-      : undefined;
+    const agent = selected();
+    return isPersonalBot(agent) ? agent?.persisted?.bot : undefined;
   };
   const insertText = (text: string) => {
     setDraft([draft().trim(), text].filter(Boolean).join('\n\n'));

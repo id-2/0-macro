@@ -94,6 +94,10 @@ export default {
     one: 'From {{lowest}} to {{highest}}, by its last run',
     other: 'From {{lowest}} to {{highest}}, by its last {{count}} runs',
   },
+  costGuess: {
+    one: 'Going by {{count}} other automation of yours',
+    other: 'Going by {{count}} other automations of yours',
+  },
   costAtMost: 'No more than {{amount}}',
   costUnknown:
     'It hasn’t run yet. Its usual cost shows here after the first run.',

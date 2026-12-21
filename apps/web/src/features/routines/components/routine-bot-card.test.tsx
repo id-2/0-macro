@@ -47,6 +47,19 @@ describe('what a bot’s routine costs', () => {
     expect(row('Cost of one run')).toContain('$5.00');
   });
 
+  it('is a figure from other automations, still marked as an estimate', () => {
+    const { row } = show({
+      forecast: {
+        status: 'ready',
+        capMicros: 5_000_000,
+        guess: { micros: 120_000, basis: 3 },
+      },
+    });
+    const cost = row('Cost of one run');
+    for (const part of ['Estimate', '$0.12', '3 other automations', '$5.00'])
+      expect(cost).toContain(part);
+  });
+
   it('is the middle and the range of its latest runs', () => {
     const { row } = show({
       forecast: {

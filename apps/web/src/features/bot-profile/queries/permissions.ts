@@ -10,6 +10,7 @@ import type {
 import { queryOptions, useQuery } from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
 import type { PermissionsSource } from '../context/bot-profile-context';
+import { channelIdOf } from '../core/activity';
 import { outcomeOf, read, readOf, send } from './http';
 import { botProfileKeys } from './keys';
 
@@ -33,19 +34,27 @@ function grantsQueryOptions(botId: string) {
   });
 }
 
+/** The viewer's channels by id, as `#name`; undefined for one without a name. */
+export function useChannelNames() {
+  const directory = useChannelDirectory();
+  return (id: string) => {
+    const channel = directory.channels().find((one) => one.id === id);
+    return channel?.name ? `#${channel.name}` : undefined;
+  };
+}
+
 /** Names whom a permission reaches: the server keeps an email address, or a
  *  place as `kind:id`. */
 export function useRecipientNames() {
-  const directory = useChannelDirectory();
+  const channelName = useChannelNames();
 
   return (recipient: string) => {
     if (recipient.startsWith('external_chat:'))
       return t('botProfile.externalChat');
-    if (!recipient.startsWith('channel:')) return recipient;
-
-    const id = recipient.slice('channel:'.length);
-    const channel = directory.channels().find((one) => one.id === id);
-    return channel?.name ? `#${channel.name}` : t('botProfile.channelUnnamed');
+    if (recipient.startsWith('web:')) return recipient.slice('web:'.length);
+    const channelId = channelIdOf(recipient);
+    if (channelId === undefined) return recipient;
+    return channelName(channelId) ?? t('botProfile.channelUnnamed');
   };
 }
 

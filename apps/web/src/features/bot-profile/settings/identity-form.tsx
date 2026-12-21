@@ -13,6 +13,7 @@ import type { ProfileTabProps } from '../views/shared/tabs';
 
 function identityFailure(outcome: Extract<Outcome, { ok: false }>): string {
   if (outcome.status === 409) return t('botProfile.handleTaken');
+  if (outcome.handleReserved) return t('botProfile.handleReserved');
   return t('botProfile.saveFailed');
 }
 

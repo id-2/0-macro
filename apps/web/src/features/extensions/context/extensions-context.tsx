@@ -88,6 +88,8 @@ export type BotsSource = {
   ): ExtensionResult<void>;
   /** Starts connecting an app. Call it inside the click: it may open a tab. */
   connect(app: string): Promise<'connected' | 'closed' | 'failed'>;
+  /** Whether an automation can start on the day a task is due. */
+  taskDates: Accessor<boolean>;
   /** Zone the schedules of a new bot run in. */
   timeZone: Accessor<string>;
 };

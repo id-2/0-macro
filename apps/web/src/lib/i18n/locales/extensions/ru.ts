@@ -2836,6 +2836,8 @@ export const ruExtensionNamespaces = {
     bots_automationsNone:
       'Сам ничего не запускает, отвечает, когда вы ему пишете.',
     bots_automationNeeds: 'Нужно подключить: {{apps}}',
+    bots_automationHeldBack:
+      'Пока вам недоступно: не запустится, даже если включить.',
     bots_automationsOff:
       'Сейчас всё это выключено. Каждая автоматизация заработает, только когда вы один раз проверите её пробным запуском в профиле бота и включите.',
     bots_copy:

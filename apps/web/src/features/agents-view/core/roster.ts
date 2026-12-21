@@ -98,6 +98,12 @@ export type RosterAgent = {
   persisted?: PersistedAgentLike;
 };
 
+/** Whether Rox chooses the agent's model: a personal bot's is never shown,
+ *  offered or sent. */
+export function isPersonalBot(agent: RosterAgent | undefined): boolean {
+  return agent?.persisted?.personal === true;
+}
+
 export type RosterInput = {
   agents: readonly PersistedAgentLike[];
   runtimes: readonly RuntimeLike[];

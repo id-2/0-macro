@@ -44,7 +44,13 @@ export type Read<T> = {
 /** How a change went. `status` is the server's answer, 0 when none came. */
 export type Outcome =
   | { ok: true }
-  | { ok: false; status: number; message?: string };
+  | {
+      ok: false;
+      status: number;
+      message?: string;
+      /** The tag belongs to a built-in agent. */
+      handleReserved?: boolean;
+    };
 
 export type BotSource = {
   /** Ready without a bot when it is not one of the viewer's personal bots. */
@@ -94,6 +100,13 @@ export type PermissionsSource = {
   setMode(actionType: ActionType, mode: ActionMode): Promise<Outcome>;
   grants: Read<Grant[]>;
   revoke(grantId: string): Promise<Outcome>;
+};
+
+/** An API key saved for the bot before Rox chose its model. */
+export type ApiKeySource = {
+  /** The provider it is for; ready without one when no key is saved. */
+  key: Read<{ provider?: string }>;
+  remove(): Promise<Outcome>;
 };
 
 /** Whether the bot looks for things to suggest on its own. */
@@ -147,6 +160,7 @@ export type BotProfileCapabilities = {
   skills(botId: Accessor<string>, search: Accessor<string>): SkillsSource;
   permissions(botId: Accessor<string>): PermissionsSource;
   initiative(botId: Accessor<string>): InitiativeSource;
+  apiKey(botId: Accessor<string>): ApiKeySource;
   belongings(botId: Accessor<string>): Read<Belongings>;
   /** The names of the apps the viewer connected. */
   connectedApps(): Read<string[]>;

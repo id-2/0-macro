@@ -26,6 +26,20 @@ export type BotPart =
   | { kind: 'skills' }
   | { kind: 'automation'; id: string };
 
+/** Automations of templates that wait for the day a task is due, by template.
+ *  The plan names an automation but not what starts it. */
+const TASK_DATE_AUTOMATIONS: Readonly<Record<string, readonly string[]>> = {
+  'rox.bots.deadline-guard': ['on-due'],
+};
+
+/** Whether a template's automation starts on the day a task is due. */
+export function waitsForTaskDate(
+  templateId: string,
+  automationId: string
+): boolean {
+  return TASK_DATE_AUTOMATIONS[templateId]?.includes(automationId) ?? false;
+}
+
 export type BotPartOffer = {
   part: BotPart;
   /** The bot gets something it did not have, rather than a replacement. */

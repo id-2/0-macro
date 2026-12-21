@@ -9,12 +9,14 @@ import { agentKeys } from '@queries/agents/keys';
 import { botKeys, botProfileKeys } from '@queries/bots/keys';
 import { channelKeys } from '@queries/channel/keys';
 import { queryClient } from '@queries/client';
+import { queryReadyGate } from '@queries/gate';
+import { agentRefusalCode, HANDLE_RESERVED } from '@service-storage/client';
 import type { Bot } from '@service-storage/generated/schemas/bot';
 import type { PatchAgentRequest } from '@service-storage/generated/schemas/patchAgentRequest';
 import type { PatchBotRequest } from '@service-storage/generated/schemas/patchBotRequest';
-import type { Accessor } from 'solid-js';
+import { type Accessor, createMemo } from 'solid-js';
 import type { BotSource, Outcome } from '../context/bot-profile-context';
-import { findProfileBot } from '../core/profile-bot';
+import { findProfileBot, type ProfileBot } from '../core/profile-bot';
 import { outcomeOf, readOf, send } from './http';
 
 const HOST = 'document-storage-service';
@@ -67,8 +69,14 @@ async function patchIdentity(
   if (saved.ok) {
     patchCachedAgent(botId, (agent) => ({ ...agent, bot: saved.data }));
     await invalidateBot(botId);
+    return { ok: true };
   }
-  return outcomeOf(saved);
+  return {
+    ...saved,
+    handleReserved:
+      agentRefusalCode(saved.status, { message: saved.message }) ===
+      HANDLE_RESERVED,
+  };
 }
 
 /** Pausing, resuming and deleting can be done and still answer 503 for what is
@@ -81,6 +89,20 @@ async function changeLifecycle(
   const changed = await send(HOST, method, path);
   await Promise.all([invalidateAgents(), invalidateBot(botId)]);
   return outcomeOf(changed);
+}
+
+/** The viewer's personal bot with this id; undefined for any other agent, and
+ *  while the bots aren't read yet. */
+export function useOwnPersonalBot(
+  botId: Accessor<string | undefined>
+): Accessor<ProfileBot | undefined> {
+  const userId = useUserId();
+  const agents = useAgentsQuery();
+  return createMemo(() => {
+    const id = botId();
+    if (!id || !queryReadyGate(agents)) return undefined;
+    return findProfileBot(agents.data, userId(), id);
+  });
 }
 
 export function useBotSource(botId: Accessor<string>): BotSource {

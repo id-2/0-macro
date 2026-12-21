@@ -10,6 +10,15 @@ export default {
   createFailed: 'Failed to create agent',
   botLimitReached:
     'You already have as many bots as you can. Delete one to create another.',
+  botLimitNote: {
+    one: 'You have {{count}} personal bot, which is as many as one person can have. To add another, delete one. You can still add team agents and agents that run outside Rox.',
+    other:
+      'You have {{count}} personal bots, which is as many as one person can have. To add another, delete one. You can still add team agents and agents that run outside Rox.',
+  },
+  tagTaken:
+    'Another of your bots already uses this tag. Choose a different one.',
+  tagReserved:
+    'This tag belongs to an agent built into Rox. Choose a different one.',
   updateFailed: 'Failed to update agent',
   deleted: 'Agent deleted',
   deleteFailed: 'Failed to delete agent',

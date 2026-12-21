@@ -23,6 +23,7 @@ import {
   installedBots,
   type OwnBot,
   partKey,
+  waitsForTaskDate,
 } from '../core/bots';
 import type {
   BotPreview,
@@ -64,6 +65,9 @@ export type BotStore = {
   /** Every bot that takes one of the person's slots. */
   own: Accessor<OwnBot[]>;
   install: Accessor<BotInstallView>;
+  /** Whether an automation of the template on the screen waits for an event
+   *  that isn't on for the person, so it would never run. */
+  isHeldBack(automationId: string): boolean;
   /** Bots already made from the template on the screen. */
   copies: Accessor<InstalledBot[]>;
   /** Reads the plan again: after a failure, a freed slot or a new connection. */
@@ -283,6 +287,9 @@ export function createBotStore(
     installed,
     own: () => own.data() ?? [],
     install,
+    isHeldBack: (automationId) =>
+      !bots.taskDates() &&
+      waitsForTaskDate(input.templateId() ?? '', automationId),
     copies: () =>
       installed().filter((bot) => bot.templateId === input.templateId()),
     plan,

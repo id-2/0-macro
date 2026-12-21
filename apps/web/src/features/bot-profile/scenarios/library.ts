@@ -1,3 +1,4 @@
+import { MAX_PERSONAL_BOTS } from '@app/features/agents-view/core/my-bots';
 import {
   SCENARIO_KINDS,
   SCENARIOS,
@@ -51,9 +52,6 @@ export type LibraryInput = {
   /** Personal bots the person has. */
   botCount: number;
 };
-
-/** How many personal bots one person can have; the server decides. */
-const MAX_BOTS = 6;
 
 /** How many scenarios show before the person asks for more. */
 const FIRST_COUNT = 6;
@@ -120,7 +118,7 @@ export function scenarioLibrary(input: LibraryInput): Scenario[] {
   return SCENARIOS.filter(
     (scenario) =>
       scenario.kind !== 'bot' ||
-      (input.botCount < MAX_BOTS &&
+      (input.botCount < MAX_PERSONAL_BOTS &&
         input.offeredBots?.includes(scenario.id) === true &&
         !input.addedBots.includes(scenario.id))
   ).toSorted((a, b) => rank(a) - rank(b));

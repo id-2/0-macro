@@ -1,10 +1,15 @@
 import {
   useAutomationsSource,
+  useRunCosts,
   useRunsSource,
 } from '@app/features/bot-profile/queries/automations';
 import { useRecipientNames } from '@app/features/bot-profile/queries/permissions';
 import { useBotSpendLimit } from '@app/features/bot-profile/queries/spend';
-import { overlaps } from '@app/features/bot-profile/schedule/automations';
+import {
+  comparable,
+  guessCost,
+  overlaps,
+} from '@app/features/bot-profile/schedule/automations';
 import { overlapInWords } from '@app/features/bot-profile/schedule/words';
 import { PrioritySelect } from '@app/features/bot-profile/spend/automation-row';
 import { t } from '@app/lib/i18n';
@@ -30,6 +35,18 @@ export function RoutineBotDetails(props: RoutineBotDetailsProps) {
     const one = automation();
     return one ? [one] : [];
   });
+  const costs = () => runs.data()?.costs[props.routineId] ?? undefined;
+  // Asked only for a routine that never ran, whose cost is not known yet.
+  const comparedIds = createMemo(() => {
+    const all = source.automations.data();
+    const one = automation();
+    if (!all || !one || !runs.data() || costs()) return [];
+    const rest = all.own.filter(({ id }) => id !== one.id);
+    return comparable(one.triggers, [...rest, ...all.others]).map(
+      ({ id }) => id
+    );
+  });
+  const compared = useRunCosts(comparedIds);
   const limit = useBotSpendLimit(() => props.bot.id);
   const recipientName = useRecipientNames();
   const quiet = useSetQuietMutation({
@@ -43,13 +60,13 @@ export function RoutineBotDetails(props: RoutineBotDetailsProps) {
     const reads = [source.automations, runs];
     if (reads.some((read) => read.status() === 'failed'))
       return { status: 'failed' };
-    const found = runs.data();
     // Without the routine among its bot's there is nothing to ask costs for.
-    if (!found || !automation()) return { status: 'loading' };
+    if (!runs.data() || !automation()) return { status: 'loading' };
     const spend = limit.data();
     return {
       status: 'ready',
-      costs: found.costs[props.routineId] ?? undefined,
+      costs: costs(),
+      guess: guessCost(Object.values(compared.data() ?? {})),
       capMicros: spend?.bot.caps.runMicros ?? spend?.defaultRunCapMicros,
     };
   };

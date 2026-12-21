@@ -29,7 +29,8 @@ export function RequestCard(props: {
   answering: boolean;
   onApprove(): void;
   onDeny(): void;
-  onOpenWork(): void;
+  /** Absent where that work is on screen already. */
+  onOpenWork?(): void;
 }) {
   const expiry = () => expiryText(props.request.expiresAt, props.now);
   const answerable = () => !!expiry() && !props.answering;
@@ -105,9 +106,15 @@ export function RequestCard(props: {
         >
           {t('botProfile.deny')}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => props.onOpenWork()}>
-          {t('botProfile.openWork')}
-        </Button>
+        <Show when={props.onOpenWork}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => props.onOpenWork?.()}
+          >
+            {t('botProfile.openWork')}
+          </Button>
+        </Show>
       </div>
     </article>
   );

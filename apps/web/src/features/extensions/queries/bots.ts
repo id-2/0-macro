@@ -1,4 +1,6 @@
 import { useDefaultTimeZone } from '@app/features/calendar-time-zone/calendar-time-zone';
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { enableTaskDateTriggers } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
 import {
   type AgentWithHarnessId,
@@ -135,9 +137,12 @@ export function createBotsSource(
 ): BotsSource {
   const userId = useUserId();
   const timeZone = useDefaultTimeZone();
+  const taskDates = useFeatureFlag(enableTaskDateTriggers);
 
   return {
     timeZone,
+    // Unknown is not off: nothing is said until the flag is read.
+    taskDates: () => taskDates().enabled || taskDates().loading,
     templates() {
       const profiles = useQuery(() => profilesQueryOptions(client));
       const profileId = () =>

@@ -115,7 +115,7 @@ function Connections(props: { bot: BotPreview; store: BotStore }) {
   );
 }
 
-function Automations(props: { bot: BotPreview }) {
+function Automations(props: { bot: BotPreview; store: BotStore }) {
   return (
     <Section title={t('extensions.bots_automations')}>
       <Show
@@ -131,6 +131,11 @@ function Automations(props: { bot: BotPreview }) {
             {(automation) => (
               <li data-testid="bot-automation">
                 {automation.name}
+                <Show when={props.store.isHeldBack(automation.id)}>
+                  <span class="block text-ink-muted">
+                    {t('extensions.bots_automationHeldBack')}
+                  </span>
+                </Show>
                 <Show when={automation.missingConnections.length > 0}>
                   <span class="block text-ink-muted">
                     {t('extensions.bots_automationNeeds', {
@@ -235,7 +240,7 @@ function Review(props: { bot: BotPreview; store: BotStore }) {
         </p>
       </Show>
       <Connections bot={props.bot} store={props.store} />
-      <Automations bot={props.bot} />
+      <Automations bot={props.bot} store={props.store} />
       <div>
         <Button
           type="button"

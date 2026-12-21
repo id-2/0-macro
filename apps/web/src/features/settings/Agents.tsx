@@ -4,6 +4,10 @@ import {
   isCoderHarness,
   isMacroHarness,
 } from '@app/features/agents-view/core/agent-kind';
+import {
+  MAX_PERSONAL_BOTS,
+  myBots,
+} from '@app/features/agents-view/core/my-bots';
 import { AGENTS_TOUR } from '@app/features/agents-view/tour';
 import { useOpenBotProfile } from '@app/features/bot-profile/open-bot-profile';
 import { t } from '@app/lib/i18n';
@@ -67,7 +71,11 @@ import {
   useIsTeamOwner,
 } from '@queries/team/teams';
 import type { AgentModelDto } from '@service-agent-harness/generated/schemas/agentModelDto';
-import { BOT_LIMIT_REACHED } from '@service-storage/client';
+import {
+  BOT_LIMIT_REACHED,
+  HANDLE_RESERVED,
+  HANDLE_TAKEN,
+} from '@service-storage/client';
 import type { AgentMcpServer } from '@service-storage/generated/schemas/agentMcpServer';
 import type { AgentMcpServers } from '@service-storage/generated/schemas/agentMcpServers';
 import { useSearchParams } from '@solidjs/router';
@@ -184,6 +192,17 @@ function shareLabel(share: AgentShare): string {
   return share === 'Team'
     ? t('settingsAgents.shareTeam')
     : t('settingsAgents.sharePrivate');
+}
+
+/** Why an agent was not saved, when the person can change something about it. */
+function saveProblem(error: unknown): string | undefined {
+  if (thrownResultErrorHasCode(error, BOT_LIMIT_REACHED))
+    return t('settingsAgents.botLimitReached');
+  if (thrownResultErrorHasCode(error, HANDLE_TAKEN))
+    return t('settingsAgents.tagTaken');
+  if (thrownResultErrorHasCode(error, HANDLE_RESERVED))
+    return t('settingsAgents.tagReserved');
+  return undefined;
 }
 
 /** Settings page for viewing and creating persistent agents. */
@@ -321,6 +340,9 @@ export function Agents(props: {
     (agentsQuery.isSuccess ? agentsQuery.data : []).filter((agent) =>
       canManageAgent(agent.bot, currentUserId(), currentTeamId())
     );
+  const personalBotsFull = () =>
+    agentsQuery.isSuccess &&
+    myBots(agentsQuery.data, currentUserId()).length >= MAX_PERSONAL_BOTS;
   // Only a runtime's own catalog says which model its `default` resolves to,
   // so load the catalogs of runtimes that have an agent on `default`.
   const defaultModelHarnesses = createMemo(() =>
@@ -386,20 +408,17 @@ export function Agents(props: {
   const createAgent = async (agent: CreateAgentParams) => {
     try {
       const created = await createAgentMutation.mutateAsync(agent);
-      return created.bot.id;
+      return { id: created.bot.id };
     } catch (error) {
-      toast.failure(
-        thrownResultErrorHasCode(error, BOT_LIMIT_REACHED)
-          ? t('settingsAgents.botLimitReached')
-          : t('settingsAgents.createFailed')
-      );
-      return undefined;
+      const problem = saveProblem(error);
+      if (!problem) toast.failure(t('settingsAgents.createFailed'));
+      return { problem };
     }
   };
 
   const updateAgent = async (agent: CreateAgentParams) => {
     const current = editingAgent();
-    if (!current) return undefined;
+    if (!current) return {};
 
     try {
       await updateAgentMutation.mutateAsync({
@@ -409,10 +428,11 @@ export function Agents(props: {
           ? { description: current.bot.description }
           : {}),
       });
-      return current.bot.id;
-    } catch {
-      toast.failure(t('settingsAgents.updateFailed'));
-      return undefined;
+      return { id: current.bot.id };
+    } catch (error) {
+      const problem = saveProblem(error);
+      if (!problem) toast.failure(t('settingsAgents.updateFailed'));
+      return { problem };
     }
   };
 
@@ -480,6 +500,13 @@ export function Agents(props: {
                   {t('settingsAgents.addAgent')}
                 </Button>
               </div>
+              <Show when={personalBotsFull()}>
+                <p role="note" class="text-sm leading-relaxed text-ink-muted">
+                  {t('settingsAgents.botLimitNote', {
+                    count: MAX_PERSONAL_BOTS,
+                  })}
+                </p>
+              </Show>
               <SettingsCard>
                 <For each={[...teamAgents(), ...privateAgents()]}>
                   {(agent) => (
@@ -543,6 +570,7 @@ export function Agents(props: {
           currentTeamId={currentTeamId()}
           canShareWithTeam={canShareWithTeam()}
           canMakePrivate
+          personalBotsFull={personalBotsFull()}
           pending={createAgentMutation.isPending}
           onClose={closeCreateAgent}
           onSave={createAgent}
@@ -556,6 +584,7 @@ export function Agents(props: {
             currentTeamId={currentTeamId()}
             canShareWithTeam={canShareWithTeam()}
             canMakePrivate={canMakePrivate(agent)}
+            personalBotsFull={personalBotsFull()}
             pending={updateAgentMutation.isPending}
             onClose={() => setEditingAgent(undefined)}
             onSave={updateAgent}
@@ -821,10 +850,15 @@ function AgentEditorPage(props: {
   currentTeamId?: string;
   canShareWithTeam: boolean;
   canMakePrivate: boolean;
+  /** The viewer has as many personal bots as one person can. */
+  personalBotsFull: boolean;
   pending: boolean;
   onClose: () => void;
-  /** Saves the agent, resolving to its id, or `undefined` when it failed. */
-  onSave: (agent: CreateAgentParams) => Promise<string | undefined>;
+  /** Saves the agent, resolving to its id. Without one it failed, for the
+   *  `problem` when it is one the person can solve. */
+  onSave: (
+    agent: CreateAgentParams
+  ) => Promise<{ id?: string; problem?: string }>;
   onDelete?: () => void;
 }) {
   const [name, setName] = createSignal(props.agent?.bot.name ?? '');
@@ -941,6 +975,12 @@ function AgentEditorPage(props: {
   // chooses.
   const isPersonalBot = () =>
     share() === 'Private' && isMacroHarness(harnessId());
+  /** Saving would make one personal bot more than the person can have. */
+  const hasNoRoom = () =>
+    isPersonalBot() && props.personalBotsFull && !props.agent?.personal;
+  const [refusal, setRefusal] = createSignal<string>();
+  const problem = () =>
+    hasNoRoom() ? t('settingsAgents.botLimitReached') : refusal();
   const connections = useConnectors();
   const [mcp, setMcp] = createSignal<AgentMcpServers>(
     props.agent?.mcp ?? { scope: 'owner_connections' }
@@ -1337,6 +1377,7 @@ function AgentEditorPage(props: {
     !busy() &&
     name().trim().length > 0 &&
     tag().trim().length > 0 &&
+    !hasNoRoom() &&
     (isPersonalBot() ||
       (selectedHarness() !== undefined &&
         selectedDefaultModelId().length > 0)) &&
@@ -1356,6 +1397,7 @@ function AgentEditorPage(props: {
     if (!canCreate()) return;
 
     const harness = selectedHarness();
+    setRefusal(undefined);
     const saved = await props.onSave({
       avatarUrl: avatarUrl(),
       channelIds: channelMode() === 'all' ? [] : selectedChannelIds(),
@@ -1375,8 +1417,11 @@ function AgentEditorPage(props: {
       autoAcceptPermissions: autoAcceptPermissions(),
       isCoding: isCoding(),
     });
-    if (!saved) return;
-    await saveApiKey(saved);
+    if (!saved.id) {
+      setRefusal(saved.problem);
+      return;
+    }
+    await saveApiKey(saved.id);
     close();
   };
 
@@ -1877,6 +1922,13 @@ function AgentEditorPage(props: {
               </AgentFormSection>
             </form>
             <div class="mt-6 flex flex-wrap items-center gap-2 border-t border-edge-muted pt-4">
+              <Show when={problem()}>
+                {(message) => (
+                  <p role="alert" class="basis-full text-sm text-failure">
+                    {message()}
+                  </p>
+                )}
+              </Show>
               <Show when={props.onDelete}>
                 {(onDelete) => (
                   <Button

@@ -3,7 +3,9 @@ import {
   type Automation,
   type AutomationRuns,
   type AutomationTrigger,
+  comparable,
   forecast,
+  guessCost,
   laneOf,
   lastDay,
   overlaps,
@@ -46,6 +48,33 @@ const costs = (medianMicros: number) => ({
   medianMicros,
   lowestMicros: 0,
   highestMicros: medianMicros,
+});
+
+describe('a guess before the first run', () => {
+  const onMail: AutomationTrigger = {
+    kind: 'event',
+    events: ['email.message_received'],
+  };
+  const hourly = automation('hourly', [cron('0 0 * * * *')]);
+  const mail = automation('mail', [onMail]);
+
+  it('goes by automations started the same way, else by all', () => {
+    expect(comparable([onMail], [hourly, mail])).toEqual([mail]);
+    expect(comparable([cron('0 0 9 * * *')], [hourly, mail])).toEqual([hourly]);
+    expect(comparable([onMail], [hourly])).toEqual([hourly]);
+  });
+
+  it('is the middle of what their usual runs cost', () => {
+    expect(guessCost([costs(900), costs(100), null, costs(200)])).toEqual({
+      micros: 200,
+      basis: 3,
+    });
+    expect(guessCost([costs(100), costs(200)])).toEqual({
+      micros: 150,
+      basis: 2,
+    });
+    expect(guessCost([null, undefined])).toBeUndefined();
+  });
 });
 
 describe('cron times', () => {
@@ -270,6 +299,7 @@ describe('two bots on one event', () => {
       rest
     );
   const theirs = (inboxes?: string[], enabled = true) => ({
+    id: 'other',
     name: 'theirs',
     botName: 'Sales',
     enabled,

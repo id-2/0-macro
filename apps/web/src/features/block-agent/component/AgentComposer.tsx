@@ -72,6 +72,9 @@ export function AgentComposer(props: {
    * split layout and j/k navigation — same contract as Chat and Channel.
    */
   autofocus?: boolean;
+  /** The session's agent is a personal bot: Rox chooses its model, effort and
+   *  speed, so there is nothing to pick. */
+  personalBot?: boolean;
   input?: Component<AgentInputProps>;
 }) {
   const Input = props.input ?? AgentInput;
@@ -145,7 +148,10 @@ export function AgentComposer(props: {
     }
   };
 
-  const effort = () => effortConfigOption(metadata()?.configOptions ?? []);
+  const effort = () =>
+    props.personalBot
+      ? undefined
+      : effortConfigOption(metadata()?.configOptions ?? []);
   // Session currentValue changes after confirmation; discovery retains the model default.
   const defaultCapabilities = useAgentCapabilitiesQuery(() => {
     const source = session()?.harness;
@@ -168,7 +174,7 @@ export function AgentComposer(props: {
   /** Macro's tier option, when the current model offers more than standard.
    * Other harnesses' speed values are theirs to interpret, so they are left alone. */
   const speedOption = () => {
-    if (!isMacroHarness(session()?.harness)) return;
+    if (props.personalBot || !isMacroHarness(session()?.harness)) return;
     const option = selectConfigOption(
       metadata()?.configOptions ?? [],
       'speed',
@@ -189,6 +195,7 @@ export function AgentComposer(props: {
   };
 
   const sessionModel = (): string | undefined => {
+    if (props.personalBot) return undefined;
     const model = metadata()?.model ?? undefined;
     return model && shownSessionModel(model, session()?.harness);
   };
@@ -438,7 +445,11 @@ export function AgentComposer(props: {
             'agent-composer'
           )
         }
-        modelName={catalogModelLabel(sessionModel(), runtimeModels())}
+        modelName={
+          props.personalBot
+            ? undefined
+            : catalogModelLabel(sessionModel(), runtimeModels())
+        }
         supportsImages={
           runtimeModels().find((model) => model.id === sessionModel())
             ?.supportsImages
@@ -462,46 +473,48 @@ export function AgentComposer(props: {
         modelControl={
           <div class="flex min-w-0 items-center gap-1">
             {usage.meter()}
-            <div class="min-w-0">
-              <UnifiedModelSelector
-                state={{
-                  model:
-                    changingModel(messages(), metadata()?.model ?? null) ??
-                    sessionModel(),
-                  selection: shownModelSelection(),
-                  models: catalog(),
-                  suggestedModels: catalog(),
-                  effort: effort(),
-                  effortValue: changingEffort(),
-                  defaultEffortValue: defaultEffortValue(),
-                  effortDisabled:
-                    changingModel(messages(), metadata()?.model ?? null) !==
-                    undefined,
-                  speeds: speedOption()?.option.options.map(
-                    (option) => option.value
-                  ),
-                  speedValue: speed(),
-                  disabled:
-                    loadFailed() ||
-                    readOnly() ||
-                    pending() ||
-                    configuring() ||
-                    changingEffort() !== undefined,
-                  onModel: chooseModel,
-                  onEffort: (choice) => {
-                    if (
+            <Show when={!props.personalBot}>
+              <div class="min-w-0">
+                <UnifiedModelSelector
+                  state={{
+                    model:
+                      changingModel(messages(), metadata()?.model ?? null) ??
+                      sessionModel(),
+                    selection: shownModelSelection(),
+                    models: catalog(),
+                    suggestedModels: catalog(),
+                    effort: effort(),
+                    effortValue: changingEffort(),
+                    defaultEffortValue: defaultEffortValue(),
+                    effortDisabled:
                       changingModel(messages(), metadata()?.model ?? null) !==
-                      undefined
-                    )
-                      return;
-                    const model = sessionModel();
-                    if (model) return chooseModel(model, choice);
-                  },
-                  onSpeed: setPreferredSpeed,
-                  onCloseAutoFocus: restoreInputFocus,
-                }}
-              />
-            </div>
+                      undefined,
+                    speeds: speedOption()?.option.options.map(
+                      (option) => option.value
+                    ),
+                    speedValue: speed(),
+                    disabled:
+                      loadFailed() ||
+                      readOnly() ||
+                      pending() ||
+                      configuring() ||
+                      changingEffort() !== undefined,
+                    onModel: chooseModel,
+                    onEffort: (choice) => {
+                      if (
+                        changingModel(messages(), metadata()?.model ?? null) !==
+                        undefined
+                      )
+                        return;
+                      const model = sessionModel();
+                      if (model) return chooseModel(model, choice);
+                    },
+                    onSpeed: setPreferredSpeed,
+                    onCloseAutoFocus: restoreInputFocus,
+                  }}
+                />
+              </div>
+            </Show>
           </div>
         }
       />

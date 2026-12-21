@@ -8,7 +8,13 @@ import {
 } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnBot, TemplateBot } from '../core/bots';
-import { createFakeBots, DEALS_ID, INBOX, INBOX_ID } from '../tests/fake-bots';
+import {
+  createFakeBots,
+  DEADLINE_ID,
+  DEALS_ID,
+  INBOX,
+  INBOX_ID,
+} from '../tests/fake-bots';
 import { createFakeExtensionsService } from '../tests/fake-source';
 import { renderSurface } from '../tests/render-surface';
 
@@ -141,6 +147,19 @@ describe('adding a bot', () => {
     expect(view.announced).toEqual([['Deal Radar', 'inbox-2']]);
     // The consent is for the plan made after the connection.
     expect(fake.calls.consent).toEqual(['sha256:bot-plan-2']);
+  });
+
+  it('does not promise help on the due day while that event is off', async () => {
+    const fake = createFakeBots();
+    fake.setTemplates([{ ...INBOX, id: DEADLINE_ID }]);
+    fake.setTaskDates(false);
+    open(fake, { packageId: DEADLINE_ID });
+
+    const automation = await screen.findByTestId('bot-automation');
+    expect(automation.textContent).toContain('Not available to you yet');
+
+    fake.setTaskDates(true);
+    expect(automation.textContent).toBe('Weekday morning summary');
   });
 
   it('goes on without a connection that failed', async () => {

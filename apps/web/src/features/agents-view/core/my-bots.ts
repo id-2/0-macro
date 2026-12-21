@@ -23,6 +23,9 @@ export type SavedAgentLike = {
   paused?: object | null;
 };
 
+/** How many personal bots one person can have; the server decides. */
+export const MAX_PERSONAL_BOTS = 6;
+
 /** One of the viewer's own bots or agents, as a circle or a row shows it. */
 export type MyBot = {
   id: string;

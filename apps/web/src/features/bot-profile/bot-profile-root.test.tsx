@@ -126,6 +126,27 @@ describe('settings', () => {
     );
   });
 
+  it.each([
+    [409, {}, 'Another bot already uses this handle.'],
+    [
+      400,
+      { handleReserved: true },
+      'This handle belongs to an agent built into Rox. Choose a different one.',
+    ],
+    [400, {}, "Couldn't save. Try again."],
+  ])('says why a handle was not saved: %i %j', async (status, why, text) => {
+    const service = createFakeService();
+    renderProfile(service, 'settings');
+    const form = screen.getByRole('form', { name: 'Name and picture' });
+    fireEvent.input(within(form).getByLabelText('Handle'), {
+      target: { value: 'rox' },
+    });
+    service.refuseNext(status, why);
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect((await within(form).findByRole('alert')).textContent).toBe(text);
+  });
+
   it('keeps a mode chosen for a type of action after a reload', async () => {
     const service = createFakeService({
       modes: [
@@ -159,6 +180,42 @@ describe('settings', () => {
     chooseSelectOption(mode, 'Do it');
 
     await waitFor(() => expect(mode.textContent).toContain('Ask me first'));
+  });
+
+  it.each([
+    ['send_email', 'do_if_asked', /only for your own addresses/],
+    ['share_access', 'do_if_asked', /only for your own addresses/],
+    ['change_settings', 'do_if_asked', /when you ask for it in a conversation/],
+    ['start_work', 'do_it', /chat always needs your approval/],
+    ['start_work', 'do_if_asked', /chat always needs your approval/],
+    ['start_work', 'ask_first', undefined],
+    ['edit_workspace', 'do_it', /copying a skill always needs/],
+    ['read', 'do_it', /asks before opening a website/],
+  ] as const)('says how far %s goes as %s', (actionType, mode, note) => {
+    renderProfile(
+      createFakeService({ modes: [{ actionType, mode }] }),
+      'settings'
+    );
+    const notes = [
+      /only for your own addresses/,
+      /when you ask for it in a conversation/,
+      /chat always needs your approval/,
+      /copying a skill always needs/,
+      /asks before opening a website/,
+    ];
+    expect(notes.filter((one) => screen.queryByText(one)).map(String)).toEqual(
+      note ? [String(note)] : []
+    );
+  });
+
+  it('shows a saved API key that the bot does not use, and removes it', async () => {
+    const service = createFakeService({ apiKey: 'Anthropic' });
+    renderProfile(service, 'settings');
+    expect(screen.getByText('Anthropic API key')).toBeTruthy();
+
+    fireEvent.click(button('Remove key'));
+    await waitFor(() => expect(service.stored().apiKey).toBeUndefined());
+    expect(screen.queryByText('Saved API key')).toBeNull();
   });
 
   it('lists what is always handed over without a way to change it', () => {
@@ -732,6 +789,7 @@ describe('schedule', () => {
   it('warns when another bot waits for the same event', () => {
     const others = [
       {
+        id: 'leads',
         name: 'Leads',
         botName: 'Sales helper',
         enabled: true,

@@ -1445,9 +1445,23 @@ describe('Agents', () => {
     });
   });
 
-  it('says why when the person has no room for another bot', async () => {
+  it.each([
+    [
+      'bot_limit_reached',
+      'You already have as many bots as you can. Delete one to create another.',
+    ],
+    [
+      'handle_taken',
+      'Another of your bots already uses this tag. Choose a different one.',
+    ],
+    [
+      'handle_reserved',
+      'This tag belongs to an agent built into Rox. Choose a different one.',
+    ],
+  ])('says in the form why a bot was not created: %s', async (code, why) => {
+    agentMocks.toastFailure.mockClear();
     agentMocks.create.mockRejectedValue(
-      new ThrownResultError([{ code: 'bot_limit_reached', message: '' }])
+      new ThrownResultError([{ code, message: '' }])
     );
     render(() => <Agents {...agentsPageProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
@@ -1458,11 +1472,52 @@ describe('Agents', () => {
     });
     fireEvent.click(within(form).getByRole('button', { name: 'Create agent' }));
 
-    await waitFor(() =>
-      expect(agentMocks.toastFailure).toHaveBeenCalledWith(
-        'You already have as many bots as you can. Delete one to create another.'
-      )
+    expect((await within(form).findByRole('alert')).textContent).toBe(why);
+    expect(agentMocks.toastFailure).not.toHaveBeenCalled();
+    // What was typed is still there to change.
+    expect(
+      (within(form).getByLabelText('Name') as HTMLInputElement).value
+    ).toBe('Seventh');
+  });
+
+  it('explains six bots beside Add agent and still adds a team agent', () => {
+    agentMocks.query.data = Array.from({ length: 6 }, (_, index) => ({
+      bot: {
+        id: `bot-${index}`,
+        kind: 'owned',
+        owner: { type: 'user', user_id: 'macro|user@example.com' },
+        name: `Bot ${index}`,
+        handle: `bot-${index}`,
+        has_agent: true,
+        created_at: '2026-08-27T12:00:00Z',
+        updated_at: '2026-08-27T12:00:00Z',
+      },
+      instructions: '',
+      harness: 'in-memory',
+      default_model: null,
+      personal: true,
+      channel_scope: 'all',
+      channel_ids: [],
+    }));
+    render(() => <Agents {...agentsPageProps} />);
+    expect(screen.getByRole('note').textContent).toContain(
+      'You have 6 personal bots'
     );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+    const form = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.input(within(form).getByLabelText('Name'), {
+      target: { value: 'Seventh' },
+    });
+    const create = within(form).getByRole('button', { name: 'Create agent' });
+    expect(within(form).getByRole('alert').textContent).toContain(
+      'as many bots as you can'
+    );
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(within(form).getByLabelText('Team'));
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect((create as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("saves a new agent's API key after the agent, for its model's provider", async () => {
