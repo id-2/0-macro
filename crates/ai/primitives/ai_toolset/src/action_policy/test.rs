@@ -328,7 +328,10 @@ fn a_page_is_opened_in_the_owners_turn_or_on_a_site_the_trial_showed() {
     };
     let page = fetch("https://News.example.com/today?q=1");
     assert_eq!(page.recipients.names(), ["web:news.example.com"]);
-    assert_eq!(page.summary(), "Open a web page at web:news.example.com");
+    assert_eq!(
+        page.summary(Wording::English),
+        "Open a web page at web:news.example.com"
+    );
     assert_eq!(
         page.recipients,
         Action::request(
@@ -630,7 +633,7 @@ fn every_request_has_one_entry() {
 #[test]
 fn an_action_says_in_one_line_what_it_does_and_to_whom() {
     assert_eq!(
-        email_to(FRIEND).summary(),
+        email_to(FRIEND).summary(Wording::English),
         "Send email to friend@example.com: Report"
     );
     let post = Action::request(
@@ -639,5 +642,44 @@ fn an_action_says_in_one_line_what_it_does_and_to_whom() {
         None,
         &json!({"content": "x"}),
     );
-    assert_eq!(post.summary(), "Send a message to channel:ab1");
+    assert_eq!(
+        post.summary(Wording::English),
+        "Send a message to channel:ab1"
+    );
+}
+
+/// The owner approves by this line, so it is in the language they read.
+#[test]
+fn a_summary_is_in_its_readers_language() {
+    let page = Action::tool(
+        "WebFetch",
+        &json!({ "url": "https://news.example.com/today" }),
+    );
+    let skill = Action {
+        class: ActionClass::Asked(ActionType::EditWorkspace),
+        ..Action::tool("CreateSkill", &json!({ "name": "Brief" }))
+    };
+    for (action, english, russian) in [
+        (
+            email_to(FRIEND),
+            "Send email to friend@example.com: Report",
+            "Отправить письмо (friend@example.com): Report",
+        ),
+        (
+            page,
+            "Open a web page at web:news.example.com",
+            "Открыть веб-страницу (web:news.example.com)",
+        ),
+        (skill, "Change a skill: Brief", "Изменить навык: Brief"),
+        (
+            Action::connected_tool("notion", "create-page", &json!({})),
+            "Use notion/create-page",
+            "Использовать notion/create-page",
+        ),
+    ] {
+        assert_eq!(action.summary(Wording::of(Some("ru"))), russian);
+        for other in [None, Some("de"), Some("en")] {
+            assert_eq!(action.summary(Wording::of(other)), english);
+        }
+    }
 }

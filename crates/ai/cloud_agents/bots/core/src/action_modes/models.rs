@@ -136,6 +136,8 @@ pub struct NewActionRequest {
     pub session_id: Uuid,
     /// What it asked to do.
     pub action: Action,
+    /// One line saying what it does, in the owner's language.
+    pub summary: String,
     /// The hash of [`Self::action`]'s operation and content.
     pub digest: String,
     /// Whether a program asked: its request was answered at once, so nobody

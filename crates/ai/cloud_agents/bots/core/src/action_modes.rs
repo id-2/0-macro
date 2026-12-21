@@ -326,14 +326,10 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             .claim_approval(bot.bot_id, &digest, None, now)
             .await?
         {
-            return Ok(Review::Run(permit(
-                session,
-                &bot,
-                run,
-                action,
-                None,
-                Some(request),
-            )));
+            let permit = self
+                .permit(session, &bot, run, action, None, Some(request))
+                .await?;
+            return Ok(Review::Run(permit));
         }
         if action.content.to_string().len() > LARGEST_QUESTION_BYTES {
             return Ok(Review::Stop(Stop {
@@ -352,6 +348,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
                 bot_id: bot.bot_id,
                 owner: bot.owner.clone(),
                 session_id: session,
+                summary: action.summary(self.repo.wording(&bot.owner).await?),
                 action: action.clone(),
                 digest,
                 from_program: origin == Origin::Program,
@@ -445,7 +442,10 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             .claim_approval(bot.bot_id, &digest(action), Some(request.id), now)
             .await?;
         Ok(match claimed {
-            Some(id) => Review::Run(permit(session, &bot, run, action, None, Some(id))),
+            Some(id) => Review::Run(
+                self.permit(session, &bot, run, action, None, Some(id))
+                    .await?,
+            ),
             None => Review::Stop(Stop {
                 code: "approval_expired",
                 message: "The approval expired or was for something else; nothing was done."
@@ -787,7 +787,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         run: BotRun,
         action: &Action,
     ) -> Result<()> {
-        let mut permit = permit(session, bot, run, action, None, None);
+        let mut permit = self.permit(session, bot, run, action, None, None).await?;
         // Larger than the owner would be shown: its summary stands.
         permit.content = Some(&action.content)
             .filter(|content| content.to_string().len() <= LARGEST_QUESTION_BYTES)
@@ -796,6 +796,39 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             .record(&external_action(&permit, ActionOutcome::Draft))
             .await?;
         Ok(())
+    }
+
+    async fn permit(
+        &self,
+        session: Uuid,
+        bot: &SessionBot,
+        run: BotRun,
+        action: &Action,
+        grant: Option<Uuid>,
+        request: Option<Uuid>,
+    ) -> Result<Permit> {
+        /// The kind recorded for an action no type names.
+        const OTHER: &str = "other";
+        let external = action.is_external();
+        // Only what goes on the owner's record is put in words.
+        let summary = if external || run.mode == RunMode::Draft {
+            action.summary(self.repo.wording(&bot.owner).await?)
+        } else {
+            String::new()
+        };
+        Ok(Permit {
+            session,
+            bot_id: bot.bot_id,
+            action_type: action.action_type(),
+            kind: action.action_type().map_or(OTHER, ActionType::as_str),
+            summary,
+            recipients: action.recipients.names().to_vec(),
+            external,
+            in_automation: run.automation.is_some() && run.mode == RunMode::Execute,
+            grant,
+            request,
+            content: None,
+        })
     }
 
     async fn is_own_bot(&self, bot: &SessionBot, changed: Option<Uuid>) -> Result<bool> {
@@ -819,7 +852,8 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         let owner = bot.owner.email_str();
         match decision {
             Decision::Run { grant } => {
-                Ok(Review::Run(permit(session, bot, run, action, grant, None)))
+                let permit = self.permit(session, bot, run, action, grant, None).await?;
+                Ok(Review::Run(permit))
             }
             Decision::Draft => {
                 self.save_draft(session, bot, run, action).await?;
@@ -879,31 +913,6 @@ fn require_person(caller: &Caller) -> Result<()> {
         return Err(ActionModesError::PersonOnly);
     }
     Ok(())
-}
-
-fn permit(
-    session: Uuid,
-    bot: &SessionBot,
-    run: BotRun,
-    action: &Action,
-    grant: Option<Uuid>,
-    request: Option<Uuid>,
-) -> Permit {
-    /// The kind recorded for an action no type names.
-    const OTHER: &str = "other";
-    Permit {
-        session,
-        bot_id: bot.bot_id,
-        action_type: action.action_type(),
-        kind: action.action_type().map_or(OTHER, ActionType::as_str),
-        summary: action.summary(),
-        recipients: action.recipients.names().to_vec(),
-        external: action.is_external(),
-        in_automation: run.automation.is_some() && run.mode == RunMode::Execute,
-        grant,
-        request,
-        content: None,
-    }
 }
 
 fn external_action(permit: &Permit, outcome: ActionOutcome) -> ExternalAction {

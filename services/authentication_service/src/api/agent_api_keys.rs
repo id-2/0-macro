@@ -114,8 +114,10 @@ pub enum AgentApiKeyError {
     /// The value is not a key for the agent's model's provider.
     #[error("value does not look like an API key for this agent's model")]
     MalformedKey,
-    /// The agent is not an in-memory agent on an Anthropic or OpenAI model.
-    #[error("only agents that run in Macro on an Anthropic or OpenAI model can use an API key")]
+    /// The agent is not a team's in-memory agent on an Anthropic or OpenAI model.
+    #[error(
+        "only a team's agent takes an API key, when it runs in Rox on an Anthropic or OpenAI model"
+    )]
     UnsupportedAgent,
     /// The agent owner's plan does not include API keys.
     #[error("agent API keys are part of the Premium and Max plans")]

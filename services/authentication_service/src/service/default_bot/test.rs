@@ -326,3 +326,38 @@ async fn default_bot_failure_ends_at_the_signup_step() {
 
     assert_eq!(*default_bots.0.lock().unwrap(), [USER]);
 }
+
+/// Named in the language its owner reads: their own, else their team's. The
+/// handle is what people type, so it is the same for everybody.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn the_default_bot_is_named_in_its_owners_language(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    let team = uuid::Uuid::from_u128(4);
+    sqlx::query!(
+        "INSERT INTO team (id, name, owner_id, language) VALUES ($1, 'Team', $2, 'ru')",
+        team,
+        USER,
+    )
+    .execute(&setup.pool)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "INSERT INTO team_user (user_id, team_id, team_role) VALUES ($1, $2, 'owner')",
+        USER,
+        team,
+    )
+    .execute(&setup.pool)
+    .await
+    .unwrap();
+
+    let bot = setup.ensure().await.bot_id.unwrap();
+
+    let named = sqlx::query!("SELECT name, handle FROM bots WHERE id = $1", bot.as_uuid())
+        .fetch_one(&setup.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        (named.name.as_str(), named.handle.as_str()),
+        ("Ассистент", "assistant")
+    );
+}

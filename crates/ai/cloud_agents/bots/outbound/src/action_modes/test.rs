@@ -1086,3 +1086,20 @@ async fn a_programs_request_is_done_only_after_its_approval(pool: PgPool) {
     assert_eq!(done.len(), 1);
     assert_eq!(done[0].request_id, Some(waiting[0].id));
 }
+
+/// What the owner is asked and what the record says, in their language.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn an_owner_reads_requests_and_drafts_in_their_language(pool: PgPool) {
+    let rig = rig(pool).await;
+    sqlx::query!(r#"UPDATE "User" SET language = 'ru' WHERE id = $1"#, OWNER)
+        .execute(&rig.pool)
+        .await
+        .unwrap();
+    let expected = "Отправить письмо (friend@example.com): Report";
+    assert_eq!(rig.asked(&email_to(FRIEND)).await.summary, expected);
+
+    rig.world.run.lock().unwrap().mode = RunMode::Draft;
+    assert_eq!(rig.stopped(&email_to(FRIEND)).await, "draft_saved");
+    let drafts = rig.modes.drafts(rig.session).await.unwrap();
+    assert_eq!(drafts[0].summary, expected);
+}

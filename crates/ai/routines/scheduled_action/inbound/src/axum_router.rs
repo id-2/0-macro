@@ -1588,6 +1588,7 @@ impl IntoResponse for ScheduledActionApiError {
                 | ActionPolicyError::NotSubRoutine
                 | ActionPolicyError::NulCharacter(_)
                 | ActionPolicyError::BotRoutineOnlyAsksBot
+                | ActionPolicyError::BotModelIsRoxs
                 | ActionPolicyError::BelongsToOtherBot
                 | ActionPolicyError::NotBotRoutine
                 | ActionPolicyError::InvalidSponsorshipTerms(_) => StatusCode::BAD_REQUEST,

@@ -4,7 +4,7 @@ use super::models::{
     ActionGrant, ActionModeSetting, ActionRequest, AutomationAction, ExternalAction,
     NewActionRequest, RequestStatus, SessionBot, StoredPolicy,
 };
-use ai_toolset::action_policy::{ActionMode, ActionType, RunMode};
+use ai_toolset::action_policy::{ActionMode, ActionType, RunMode, Wording};
 use async_trait::async_trait;
 use bot_id::BotId;
 use chrono::{DateTime, Utc};
@@ -29,6 +29,12 @@ pub trait ActionModesRepo: Send + Sync + 'static {
         &self,
         bot: BotId,
     ) -> impl Future<Output = Result<Option<RoxUserIdStr<'static>>, Report>> + Send;
+
+    /// The language `owner` reads.
+    fn wording(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<Wording, Report>> + Send;
 
     /// What `owner` chose for `bot` about `action_type`.
     fn policy(

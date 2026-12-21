@@ -14,6 +14,8 @@ pub mod browser_access_kms;
 #[cfg(feature = "realtime")]
 /// Connection-gateway publisher for changed bot profiles.
 pub mod connection_gateway_profiles;
+/// Which language an owner is written to in.
+pub mod owner_language;
 /// What a personal bot's profile shows, for the tools that read it.
 pub mod personal_settings;
 /// Postgres bot repository.

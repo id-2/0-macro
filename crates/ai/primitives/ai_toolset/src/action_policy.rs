@@ -10,8 +10,10 @@
 
 mod operations;
 mod tools;
+mod wording;
 
 pub use tools::is_listed as is_listed_tool;
+pub use wording::Wording;
 
 #[cfg(test)]
 mod test;
@@ -107,23 +109,6 @@ impl ActionType {
     #[must_use]
     pub fn as_str(self) -> &'static str {
         self.into()
-    }
-
-    /// What it does, in words the owner reads.
-    fn phrase(self) -> &'static str {
-        match self {
-            Self::Read => "Read",
-            Self::EditWorkspace => "Change your items",
-            Self::SendEmail => "Send email",
-            Self::SendMessage => "Send a message",
-            Self::ChangeCalendar => "Change the calendar",
-            Self::ShareAccess => "Change who has access",
-            Self::ManagePeople => "Change people or channels",
-            Self::StartWork => "Start work",
-            Self::UseConnectedApp => "Use a connected app",
-            Self::ActOnWebsite => "Act on a website",
-            Self::ChangeSettings => "Change settings",
-        }
     }
 }
 
@@ -375,41 +360,6 @@ impl Action {
             ActionClass::Hard(_) | ActionClass::AlwaysAsk => true,
             ActionClass::Session | ActionClass::Memory | ActionClass::BotSettings => false,
         }
-    }
-
-    /// One line for the owner: what it does, to whom, and about what.
-    #[must_use]
-    pub fn summary(&self) -> String {
-        const LONGEST_TITLE: usize = 120;
-        let mut summary = match self.class {
-            ActionClass::Typed(ActionType::UseConnectedApp) => {
-                format!("Use {}", self.operation)
-            }
-            ActionClass::Typed(ActionType::Read) if self.opens_address() => {
-                "Open a web page".to_owned()
-            }
-            ActionClass::Asked(ActionType::StartWork) => "Start or steer another agent".to_owned(),
-            ActionClass::Asked(ActionType::EditWorkspace) => "Change a skill".to_owned(),
-            ActionClass::Typed(action_type) | ActionClass::Asked(action_type) => {
-                action_type.phrase().to_owned()
-            }
-            _ => self.operation.clone(),
-        };
-        let names = self.recipients.names();
-        if !names.is_empty() {
-            summary.push_str(if self.opens_address() { " at " } else { " to " });
-            summary.push_str(&names.join(", "));
-        }
-        let body = self.content.get("body").unwrap_or(&self.content);
-        let body = body.get("message").unwrap_or(body);
-        let title = ["subject", "title", "name"]
-            .iter()
-            .find_map(|key| body.get(key)?.as_str());
-        if let Some(title) = title.map(str::trim).filter(|title| !title.is_empty()) {
-            summary.push_str(": ");
-            summary.extend(title.chars().take(LONGEST_TITLE));
-        }
-        summary
     }
 }
 

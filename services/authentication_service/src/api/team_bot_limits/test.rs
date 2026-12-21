@@ -169,7 +169,12 @@ async fn an_admin_reaches_only_their_own_team_and_not_above_the_platform(pool: P
         .as_array()
         .unwrap()
         .iter()
-        .map(|member| (member["userId"].as_str().unwrap(), member.get("limitMicros")))
+        .map(|member| {
+            (
+                member["userId"].as_str().unwrap(),
+                member.get("limitMicros"),
+            )
+        })
         .collect();
     assert_eq!(
         people,

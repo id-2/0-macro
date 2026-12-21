@@ -2,7 +2,7 @@
 
 use std::str::FromStr;
 
-use ai_toolset::action_policy::{ActionMode, ActionType, Grant};
+use ai_toolset::action_policy::{ActionMode, ActionType, Grant, Wording};
 use bot_id::BotId;
 use bots_core::action_modes::{
     models::{
@@ -16,6 +16,8 @@ use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
+
+use crate::owner_language::wording_of;
 
 /// The most requests listed for a bot at once.
 const OPEN_REQUESTS_LISTED: i64 = 100;
@@ -155,6 +157,12 @@ impl ActionModesRepo for PgActionModes {
         .fetch_optional(&self.pool)
         .await
         .map_err(storage)
+    }
+
+    async fn wording(&self, owner: &RoxUserIdStr<'static>) -> Result<Wording, Report> {
+        wording_of(&self.pool, owner.as_ref())
+            .await
+            .map_err(storage)
     }
 
     async fn policy(
@@ -455,7 +463,7 @@ impl ActionModesRepo for PgActionModes {
             request.session_id,
             request.action.mode_type().map(ActionType::as_str),
             request.action.operation,
-            request.action.summary(),
+            request.summary,
             request.action.recipients.names(),
             request.action.content,
             request.digest,

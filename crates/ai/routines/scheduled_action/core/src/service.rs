@@ -54,6 +54,7 @@ use super::run_stops::RunStops;
 use super::target_validation::{ModelOnlyTargets, keep_inputs, require_explicit_selection};
 use bot_binding::{
     Actor, BotStores, Consent, RoutineChange, changed_binding, needs_owner, new_binding,
+    refuse_model,
 };
 use sub_routines::check_definitions;
 
@@ -603,6 +604,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         let bot = self
             .bot_of_task(owner_user, &input.task, None, consent)
             .await?;
+        if bot.is_some() {
+            refuse_model(actor, &input.task, consent)?;
+        }
         let (bot, enabled) = new_binding(actor, bot, input.enabled, consent)?;
         input.enabled = enabled;
         // An agent's pick stands in for the default, or a template's look.
@@ -1057,6 +1061,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             let bot = self
                 .bot_of_task(action.owner_user()?, &input.task, Some(&action), consent)
                 .await?;
+            if bot.is_some() && change.work {
+                refuse_model(actor, &input.task, consent)?;
+            }
             action.bot = changed_binding(actor, action.bot.take(), bot, change, consent)?;
             // What it does now is off until its owner tries it out and
             // switches it on.

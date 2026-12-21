@@ -9,6 +9,7 @@ mod personal_bots;
 mod proposals;
 mod team_roster;
 
+use ai_toolset::action_policy::Wording;
 use anyhow::Context;
 use bearer_token::{HashedBotToken, hash_token};
 use bots_core::{
@@ -514,7 +515,7 @@ impl BotRepo for PgBotsRepo {
     async fn claim_default_bot(
         &self,
         user_id: RoxUserIdStr<'static>,
-        req: CreateAgentRequest,
+        req: fn(Wording) -> CreateAgentRequest,
     ) -> Result<DefaultBotClaim, Self::Err> {
         self.claim_default_bot_inner(user_id, req).await
     }

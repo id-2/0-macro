@@ -367,9 +367,7 @@ where
     /// spend what is left of their daily limit. `None` when it goes on: it was
     /// admitted, or is refused for good when it is prepared.
     async fn put_off(&self, action: &ScheduledAction, run_id: Uuid) -> Option<anyhow::Error> {
-        if action.bot.is_none() {
-            return None;
-        }
+        action.bot.as_ref()?;
         let refusal = self
             .sponsorship
             .authorize_paid_send(action, None)

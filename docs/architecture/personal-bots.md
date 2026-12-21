@@ -16,7 +16,8 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   nothing sent to a client may name that model. `PUT` ignores a model or
   runtime for one, `PATCH` refuses it. So does a session: one asked for on
   another model opens on this one (`open_managed_session_steps`), a routine
-  step's own model is dropped when it runs, and the in-memory runtime
+  step's own model is dropped when it runs (and refused when a program saves
+  one, `refuse_model`), and the in-memory runtime
   (`SessionState::fixed_model`) offers no model option, refuses a change and
   ignores the owner's plan. An API key saved for it is never used
   (`KeyedAgent::key_provider`), only shown and removed.
@@ -57,6 +58,11 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - `DefaultBots::ensure_default_bot` runs at signup and on `POST /bots/default`.
   The `default_bots` row, not the bot, says it was given: a deleted one stays
   deleted, and a chat unpinned after it finished stays unpinned.
+- What the server writes to an owner (notices, `Action::summary`, the default
+  bot's name) is in Russian or else English by one rule,
+  `bots_outbound::owner_language::wording_of`: their own language, else their
+  team's. It is written once, so a later change of language doesn't redo it. What
+  is meant for the model stays English.
 - What a personal bot does goes by its owner's action modes (`core/src/action_modes.rs`).
   Types of action, the fixed list left to the owner and the decision are
   `ai_toolset::action_policy`; a new tool or SDK write needs an entry there

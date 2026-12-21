@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ai_toolset::action_policy::Wording;
 use async_trait::async_trait;
 use axum::{body::Body, http::Request};
 use bots_core::{
@@ -108,6 +109,9 @@ impl ActionModesRepo for OneBot {
     async fn owner_of(&self, bot: BotId) -> Result<Option<RoxUserIdStr<'static>>, Report> {
         let owner = RoxUserIdStr::try_from_email("owner@example.com").unwrap();
         Ok((bot.as_uuid() == BOT).then_some(owner))
+    }
+    async fn wording(&self, _: &RoxUserIdStr<'static>) -> Result<Wording, Report> {
+        Ok(Wording::English)
     }
     async fn policy(
         &self,

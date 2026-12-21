@@ -8,23 +8,28 @@ use crate::{
     },
     ports::{BotError, DefaultBotRecords, DefaultBots},
 };
+use ai_toolset::action_policy::Wording;
 use channels_core::agent_dm::AgentDirectMessages;
 use entity_kind::EntityType;
 use favorites_core::{models::FavoritesError, ports::FavoritesService};
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 
-/// The default bot's name until its owner renames it.
-const DEFAULT_BOT_NAME: &str = "Assistant";
 /// The default bot's handle, suffixed when the owner's team has it already.
+/// The same in every language: it is what people type.
 const DEFAULT_BOT_HANDLE: &str = "assistant";
 
-/// How the default bot is created.
-pub(crate) fn default_bot_request() -> CreateAgentRequest {
+/// How the default bot of an owner who reads `wording` is created. The name is
+/// theirs to change.
+pub(crate) fn default_bot_request(wording: Wording) -> CreateAgentRequest {
+    let name = match wording {
+        Wording::English => "Assistant",
+        Wording::Russian => "Ассистент",
+    };
     CreateAgentRequest {
         team_id: None,
         harness_id: None,
-        name: DEFAULT_BOT_NAME.to_owned(),
+        name: name.to_owned(),
         handle: DEFAULT_BOT_HANDLE.to_owned(),
         description: None,
         avatar_url: None,

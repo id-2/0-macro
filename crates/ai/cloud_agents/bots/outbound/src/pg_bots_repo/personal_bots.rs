@@ -2,6 +2,8 @@
 //! default bot every user is given.
 
 use super::{PgBotsRepo, insert_agent};
+use crate::owner_language::wording_of;
+use ai_toolset::action_policy::Wording;
 use anyhow::Context;
 use bot_id::BotId;
 use bots_core::{
@@ -281,7 +283,7 @@ impl PgBotsRepo {
     pub(super) async fn claim_default_bot_inner(
         &self,
         user_id: RoxUserIdStr<'static>,
-        mut req: CreateAgentRequest,
+        req: fn(Wording) -> CreateAgentRequest,
     ) -> anyhow::Result<DefaultBotClaim> {
         // Every visit after the first ends here, without a transaction.
         if let Some(record) = default_bot_record(&self.pool, user_id.as_ref()).await?
@@ -314,6 +316,10 @@ impl PgBotsRepo {
         }
 
         let created = if personal_bot_ids.is_empty() {
+            let wording = wording_of(&mut *tx, user_id.as_ref())
+                .await
+                .context("failed to read the user's language")?;
+            let mut req = req(wording);
             let taken = taken_handles(&mut tx, user_id.as_ref(), &req.handle, None).await?;
             req.handle = free_handle(&req.handle, &taken);
             let owner = BotOwner::User {

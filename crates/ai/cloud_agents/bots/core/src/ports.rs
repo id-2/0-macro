@@ -9,6 +9,7 @@ use super::models::{
     UpdateAgentRequest,
 };
 use crate::proposals::{NewPersonalBot, ProposalRefusal};
+use ai_toolset::action_policy::Wording;
 use bearer_token::HashedBotToken;
 use chrono::{DateTime, Utc};
 use entity_access_core::models::{EntityAccessReceipt, MemberParticipantRole};
@@ -60,13 +61,13 @@ pub trait BotRepo: Send + Sync + 'static {
         req: CreateAgentRequest,
     ) -> impl Future<Output = Result<KeyedCreation, Self::Err>> + Send;
 
-    /// Give `user_id` their default bot, created from `req` with a free
-    /// handle, unless they were given one before or already have a personal
-    /// bot. Concurrent requests create one.
+    /// Give `user_id` their default bot, created from `req` for the language
+    /// they read, with a free handle, unless they were given one before or
+    /// already have a personal bot. Concurrent requests create one.
     fn claim_default_bot(
         &self,
         user_id: RoxUserIdStr<'static>,
-        req: CreateAgentRequest,
+        req: fn(Wording) -> CreateAgentRequest,
     ) -> impl Future<Output = Result<DefaultBotClaim, Self::Err>> + Send;
 
     /// Record that nothing is left to do for the user's default bot.

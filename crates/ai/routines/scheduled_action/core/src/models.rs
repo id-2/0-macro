@@ -384,6 +384,8 @@ pub enum ActionPolicyError {
          sub-routines"
     )]
     BotRoutineOnlyAsksBot,
+    #[error("Rox chooses a personal bot's model: leave `model` out of the step that asks it")]
+    BotModelIsRoxs,
     #[error("this routine belongs to another bot; create a new routine for a different agent")]
     BelongsToOtherBot,
     #[error("this routine doesn't belong to a personal bot")]

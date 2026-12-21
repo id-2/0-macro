@@ -160,11 +160,27 @@ pub(super) fn changed_binding(
     Ok(binding)
 }
 
+/// Refuse a `task` for a personal bot that names a model, which would only be
+/// ignored when it runs: a program should know. The app sends none, and what a
+/// saved routine's own steps make for the bot goes on as before.
+pub(super) fn refuse_model(actor: Actor, task: &serde_json::Value, consent: Consent) -> Result<()> {
+    let of_saved_steps = consent == Consent::WithParent && actor != Actor::PersonalBot;
+    if actor.is_person() || of_saved_steps {
+        return Ok(());
+    }
+    if TaskAgents::of(task).is_some_and(|agents| agents.names_model) {
+        return Err(ActionPolicyError::BotModelIsRoxs.into());
+    }
+    Ok(())
+}
+
 /// The agents a task's steps run, its sub-routines' included, and whether any
 /// of its steps is code or a model prompted directly.
 struct TaskAgents {
     bots: Vec<BotId>,
     other_work: bool,
+    /// Whether a step that runs an agent names a model for it.
+    names_model: bool,
 }
 
 impl TaskAgents {
@@ -181,16 +197,19 @@ impl TaskAgents {
         let mut agents = Self {
             bots: Vec::new(),
             other_work: !program.sub_routines.is_empty(),
+            names_model: false,
         };
 
         for step in steps {
             match step {
-                Step::Agent(step) if step.agent.is_some() => agents.bots.extend(
-                    step.agent
-                        .as_ref()
-                        .map(|agent| BotId::new_from_uuid(agent.bot_id)),
-                ),
-                Step::Agent(_) | Step::Code(_) => agents.other_work = true,
+                Step::Agent(step) => match &step.agent {
+                    Some(agent) => {
+                        agents.bots.push(BotId::new_from_uuid(agent.bot_id));
+                        agents.names_model |= step.model.is_some();
+                    }
+                    None => agents.other_work = true,
+                },
+                Step::Code(_) => agents.other_work = true,
             }
         }
         Some(agents)

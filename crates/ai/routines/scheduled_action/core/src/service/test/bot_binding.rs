@@ -761,3 +761,56 @@ async fn only_the_owner_changes_an_unbound_routine_that_asks_a_bot() {
             .unwrap();
     }
 }
+
+/// A program would believe it chose the model; the run would ignore it.
+#[tokio::test]
+async fn a_program_names_no_model_for_a_personal_bot() {
+    let service = setup();
+    let on_model = || {
+        let mut input = bots_routine();
+        input.task["model"] = json!("anthropic/claude-sonnet-5-5");
+        input
+    };
+    let id = switched_on(&service).await;
+    for caller in [bot_program(), bot_tool(), Requester::Program.into()] {
+        assert_policy(
+            create(&service, on_model(), caller).await,
+            ActionPolicyError::BotModelIsRoxs,
+        );
+        assert_policy(
+            service
+                .update_action(edit_receipt(id), update(on_model()), caller)
+                .await,
+            ActionPolicyError::BotModelIsRoxs,
+        );
+    }
+
+    // One saved with a model before still takes every other change, and what
+    // its owner saves in the app is theirs.
+    let old = create(&service, on_model(), Requester::Person)
+        .await
+        .unwrap();
+    let mut renamed = on_model();
+    renamed.name = "Renamed".to_owned();
+    renamed.enabled = false;
+    service
+        .update_action(
+            edit_receipt(old.id.unwrap()),
+            update(renamed),
+            Requester::Program,
+        )
+        .await
+        .unwrap();
+
+    // Nor may the code of a routine its owner saved stop working.
+    let parent = create(&service, code_routine(), Requester::Person)
+        .await
+        .unwrap();
+    start_run(&service, &parent);
+    for (caller, refused) in [(code_of(&parent), false), (bot_program(), true)] {
+        let made = service
+            .create_action_from(&user_principal(), on_model(), caller, None)
+            .await;
+        assert_eq!(made.is_err(), refused);
+    }
+}

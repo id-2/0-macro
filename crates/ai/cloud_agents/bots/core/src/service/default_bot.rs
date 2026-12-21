@@ -12,7 +12,7 @@ impl<R: BotRepo, B: RoxEventBroker, T: HarnessTeamAgents, C: McpAppCatalog> Defa
     ) -> Result<DefaultBotClaim, BotError> {
         let claim = self
             .repo
-            .claim_default_bot(user_id.clone(), default_bot_request())
+            .claim_default_bot(user_id.clone(), default_bot_request)
             .await
             .map_err(|err| BotError::Repo(err.into()))?;
         if let Some(created) = &claim.created {
