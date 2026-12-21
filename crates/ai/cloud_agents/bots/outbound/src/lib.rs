@@ -7,6 +7,8 @@
 pub mod action_modes;
 /// Changes to a bot's skills and routines that its owner approved.
 pub mod approved_changes;
+/// Postgres store of the sites and logins of bots' browsers.
+pub mod browser_access;
 #[cfg(feature = "realtime")]
 /// Connection-gateway publisher for changed bot profiles.
 pub mod connection_gateway_profiles;

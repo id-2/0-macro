@@ -3,6 +3,12 @@ use std::{collections::BTreeSet, future::Future, pin::Pin};
 use agent_session_core::tool_actions::{SessionAction, SessionActionError, SessionActionResult};
 use bot_id::BotId;
 use bots_core::{
+    action_modes::models::Caller,
+    browser_access::{
+        BrowserAccess, BrowserLogins,
+        models::{LoginSecret, SealedLogin, Site},
+        ports::{BrowserNotices, LoginCipher},
+    },
     ports::BotError,
     proposals::{BotCaller, BotRoutinePriority, ProposalStatus, ProposeBotChangeRequest},
     service::{BotServiceImpl, UncheckedMcpApps},
@@ -13,12 +19,16 @@ use entity_access_core::{
     service::EntityAccessServiceImpl,
 };
 use entity_access_outbound::PgAccessRepository;
+use extension_packages::agent_browser::{
+    ACCESS_CHANGED, BrowserAccess as _, LoginCookie, LoginState, Visit,
+};
 use extensions::domain::bot_template::{
     AutomationBlock, AutomationContent, InstalledTrigger, NewAutomation,
 };
 use harnesses_core::service::HarnessServiceImpl;
 use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
 use hosted_runtimes_outbound::pg::PgComputerAgents;
+use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use scheduled_action_core::{
@@ -36,6 +46,7 @@ use skills_core::{
 };
 use uuid::Uuid;
 
+use crate::extensions_runtime::{BotBrowser, rox_hosts};
 use crate::outbound::{
     bot_automations::new_routine,
     bot_routines::{approved_routines, routine_repo},
@@ -198,6 +209,92 @@ async fn save_routine(
     Ok(saved.id.expect("a saved routine has an id"))
 }
 
+/// Not encryption: this test only follows what is stored and removed.
+struct PlainCipher;
+
+#[async_trait::async_trait]
+impl LoginCipher for PlainCipher {
+    async fn seal(&self, _: BotId, _: &Site, login: &LoginSecret) -> Result<SealedLogin, Report> {
+        Ok(SealedLogin {
+            encryption_version: 1,
+            ciphertext: login.expose().to_vec(),
+            encrypted_data_key: vec![1],
+            nonce: vec![1],
+            kms_key_id: "test-key".to_owned(),
+        })
+    }
+
+    async fn open(&self, _: BotId, _: &Site, sealed: &SealedLogin) -> Result<LoginSecret, Report> {
+        Ok(LoginSecret::new(sealed.ciphertext.clone()))
+    }
+}
+
+struct NobodyCalled;
+
+#[async_trait::async_trait]
+impl BrowserNotices for NobodyCalled {
+    async fn ready_to_start(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+        _: &Site,
+        _: &str,
+    ) -> Result<(), Report> {
+        unreachable!("no protected site is visited")
+    }
+}
+
+fn browser_of(pool: &PgPool, bot: BotId) -> BotBrowser<PgBrowserAccess> {
+    let access = Arc::new(BrowserAccess::new(
+        PgBrowserAccess::new(pool.clone()),
+        rox_hosts().unwrap(),
+    ));
+    BotBrowser {
+        bot,
+        logins: BrowserLogins::new(access.clone(), Arc::new(PlainCipher)),
+        access,
+        notices: Arc::new(NobodyCalled),
+        connected_services: Vec::new(),
+    }
+}
+
+fn in_person() -> Caller {
+    Caller {
+        user: owner(),
+        is_program: false,
+    }
+}
+
+/// The owner adds `site` and signs in to it, with a cookie that holds its name.
+async fn sign_in(browser: &BotBrowser<PgBrowserAccess>, site: &str) -> anyhow::Result<()> {
+    browser
+        .access
+        .add_site(&in_person(), browser.bot, site)
+        .await?;
+    let login = LoginState {
+        cookies: vec![LoginCookie {
+            name: "sid".to_owned(),
+            value: site.to_owned(),
+            domain: site.to_owned(),
+            path: "/".to_owned(),
+            expires_at_secs: None,
+            http_only: true,
+            secure: true,
+            same_site: None,
+        }],
+        storage: Vec::new(),
+    };
+    let visit = Visit {
+        host: site,
+        browser_session_id: Some("browser-1"),
+        revision: 0,
+    };
+    browser
+        .save_login(visit, &login)
+        .await
+        .map_err(|error| anyhow::anyhow!("{error:?}"))
+}
+
 async fn stored(pool: &PgPool, id: Uuid) -> anyhow::Result<(bool, BotRoutine)> {
     let routine = routine_repo(pool)
         .get_action(&id)
@@ -270,7 +367,10 @@ async fn deleting_a_bot_removes_what_it_kept_and_nothing_of_its_owners(
             .map_err(|error| anyhow::anyhow!("{error:?}"))?;
         skills.set(bot_id, skill_id, false).await?;
         for _ in 0..3 {
-            save_routine(&pool, bot_id, &[], |_| {}).await?;
+            save_routine(&pool, bot_id, &[], |routine| routine.enabled = true).await?;
+        }
+        for site in ["one.example.com", "two.example.com"] {
+            sign_in(&browser_of(&pool, bot_id), site).await?;
         }
         sqlx::query!(
             "INSERT INTO ai_usage (id, feature, user_id, model, input_tokens, output_tokens, bot_id)
@@ -284,6 +384,9 @@ async fn deleting_a_bot_removes_what_it_kept_and_nothing_of_its_owners(
     }
 
     let [deleted, kept] = BOTS;
+    let open_browser = browser_of(&pool, deleted);
+    let opened = open_browser.for_new_session().await.unwrap();
+    assert_eq!(opened.logins.len(), 2);
     for _ in 0..2 {
         changes
             .lifecycle
@@ -291,7 +394,38 @@ async fn deleting_a_bot_removes_what_it_kept_and_nothing_of_its_owners(
             .await?;
     }
 
+    // A browser that is still open stops, and can't bring a login back.
+    let visit = Visit {
+        host: "one.example.com",
+        browser_session_id: Some("browser-1"),
+        revision: opened.revision,
+    };
+    let step = open_browser.check(visit).await;
+    assert_eq!(step.unwrap_err().code, ACCESS_CHANGED);
+    let late = open_browser.save_login(visit, &opened.logins[0]).await;
+    assert_eq!(late.unwrap_err().code, ACCESS_CHANGED);
+
+    let due = routine_repo(&pool).get_next_unclaimed_actions(10).await?;
+    assert_eq!(due.len(), 3);
+    for routine in due {
+        assert_eq!(routine.bot.expect("a bot's routine").bot_id, kept);
+    }
+
     for (bot_id, entries, routines) in [(deleted, 0, 0), (kept, 1, 3)] {
+        let browser = sqlx::query!(
+            r#"
+            SELECT (SELECT count(*) FROM bot_browser_sites WHERE bot_id = $1) AS "sites!",
+                   (SELECT count(*) FROM bot_browser_logins WHERE bot_id = $1) AS "logins!"
+            "#,
+            bot_id.as_uuid(),
+        )
+        .fetch_one(&pool)
+        .await?;
+        assert_eq!(
+            (browser.sites, browser.logins),
+            (entries * 2, entries * 2),
+            "{bot_id}"
+        );
         let left = sqlx::query!(
             r#"
             SELECT (SELECT count(*) FROM scheduled_action WHERE bot_id = $1) AS "routines!",
@@ -314,6 +448,59 @@ async fn deleting_a_bot_removes_what_it_kept_and_nothing_of_its_owners(
         .fetch_one(&pool)
         .await?;
     assert_eq!(shared, "Lives in Moscow.");
+    Ok(())
+}
+
+/// The browser package asks the bot's own rules: its sites become the
+/// session's address patterns, Rox is refused before them, and another bot of
+/// the same owner is not signed in.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_bots_browser_follows_its_owners_list(pool: PgPool) -> anyhow::Result<()> {
+    insert_owner_with_two_bots(&pool).await?;
+    let [bot_id, other] = BOTS;
+    let (browser, sibling) = (browser_of(&pool, bot_id), browser_of(&pool, other));
+    sign_in(&browser, "example.com").await?;
+    sibling
+        .access
+        .add_site(&in_person(), other, "example.com")
+        .await?;
+
+    let opened = browser.for_new_session().await.unwrap();
+    assert_eq!(opened.allowed_hosts, ["example.com", "*.example.com"]);
+    assert_eq!(opened.logins[0].cookies[0].value, "example.com");
+    let siblings = sibling.for_new_session().await.unwrap();
+    assert_eq!(siblings.allowed_hosts, opened.allowed_hosts);
+    assert!(siblings.logins.is_empty());
+
+    let rox = service_urls::AppServiceUrl::new()?.to_string();
+    let rox = service_urls::Url::parse(&rox)?;
+    let step = async |host: &str, revision| {
+        let visit = Visit {
+            host,
+            browser_session_id: Some("browser-1"),
+            revision,
+        };
+        browser.check(visit).await.map_err(|error| error.code)
+    };
+    assert_eq!(step("mail.example.com", opened.revision).await, Ok(()));
+    assert_eq!(
+        step("example.org", opened.revision).await,
+        Err("host_not_allowed")
+    );
+    assert!(
+        step(rox.host_str().unwrap(), opened.revision)
+            .await
+            .is_err()
+    );
+
+    browser
+        .access
+        .revoke_login(&in_person(), bot_id, "example.com")
+        .await?;
+    assert_eq!(
+        step("example.com", opened.revision).await,
+        Err(ACCESS_CHANGED)
+    );
     Ok(())
 }
 

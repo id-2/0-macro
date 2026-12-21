@@ -7,6 +7,8 @@
 pub mod action_modes;
 /// The agents a person may assign to a task or project.
 pub mod assignee_agents;
+/// Where a personal bot's browser may go, and its logins.
+pub mod browser_access;
 /// The personal bot every user starts with.
 pub mod default_bot;
 /// Bot lifecycle event contracts.

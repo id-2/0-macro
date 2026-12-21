@@ -7,13 +7,16 @@ use agent_session_core::tool_actions::SessionActions;
 use agent_session_outbound::bot_runs::BotSessionRuns;
 use bot_id::BotId;
 use bots_core::{
+    browser_access::ports::BrowserAccessRepo,
     lifecycle::{BotCleanupStep, BotLifecycle, BotLifecycleService},
     ports::BotService,
     proposals::{
         BotChangeGate, BotProposalService, BotProposals, BotRoutineChanges, PersonalBotChanges,
     },
 };
-use bots_outbound::{approved_changes::ApprovedSkills, pg_bots_repo::PgBotsRepo};
+use bots_outbound::{
+    approved_changes::ApprovedSkills, browser_access::PgBrowserAccess, pg_bots_repo::PgBotsRepo,
+};
 use memory_core::BotMemoryRepo;
 use memory_outbound::pg_memory_repo::PgMemoryRepo;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -55,6 +58,7 @@ where
         routine_holds.clone(),
         Arc::new(BotMemoryCleanup(PgMemoryRepo::new(db.clone()))),
         Arc::new(BotSkillCleanup(Arc::new(PgBotSkillSets::new(db.clone())))),
+        Arc::new(BotBrowserCleanup(PgBrowserAccess::new(db.clone()))),
     ];
     BotChanges {
         proposals: Arc::new(BotProposalService::new(
@@ -130,5 +134,22 @@ impl BotCleanupStep for BotSkillCleanup {
     async fn run(&self, _: &RoxUserIdStr<'static>, bot_id: BotId) -> Result<(), anyhow::Error> {
         self.0.delete_all_for_bot(bot_id).await?;
         Ok(())
+    }
+}
+
+/// Removes a deleted bot's logins and the list of sites its browser visited.
+struct BotBrowserCleanup<Access>(Access);
+
+#[async_trait::async_trait]
+impl<Access: BrowserAccessRepo> BotCleanupStep for BotBrowserCleanup<Access> {
+    fn name(&self) -> &'static str {
+        "browser"
+    }
+
+    async fn run(&self, _: &RoxUserIdStr<'static>, bot_id: BotId) -> Result<(), anyhow::Error> {
+        self.0
+            .delete_all_for_bot(bot_id)
+            .await
+            .map_err(|error| anyhow::anyhow!("failed to delete the bot's logins: {error:?}"))
     }
 }

@@ -7,6 +7,8 @@
 pub mod action_modes;
 /// Axum router for bot management.
 pub mod axum_router;
+/// Axum router for the sites and logins of a personal bot's browser.
+pub mod browser_access;
 /// Axum router for channel-scoped bot webhooks.
 pub mod channel_webhook_router;
 #[cfg(feature = "realtime")]
