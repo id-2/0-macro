@@ -24,6 +24,8 @@ export type RoutineSnapshot = {
   lastRun?: HistoryRecord;
   /** Set when one of another routine's runs created it. */
   parent?: RoutineParent;
+  /** It belongs to a personal bot, so its owner can try it out. */
+  hasBot?: boolean;
   /** What keeps it from running while it is on; empty when nothing does. */
   blockReasons?: readonly BlockReason[];
 };
@@ -37,6 +39,13 @@ export type RoutineParent = {
   /** It is off because its parent was switched off. */
   pausedByParent: boolean;
 };
+
+/** Whether its owner has to try it out before turning it on. */
+export function awaitsDryRun(
+  routine: Pick<RoutineSnapshot, 'blockReasons'> | undefined
+): boolean {
+  return routine?.blockReasons?.includes('awaiting_dry_run') ?? false;
+}
 
 /**
  * A routine that only runs on schedules and has none left: a one-time

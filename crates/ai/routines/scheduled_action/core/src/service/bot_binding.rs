@@ -1,8 +1,10 @@
 //! Routines of personal bots: which bot a saved routine belongs to, and what a
 //! program may do to it.
 //!
-//! A program prepares a personal bot's routine and may switch it off. Its
-//! owner switches it on, changes its priority and resumes it after failures.
+//! A bot's routine starts off, waiting to be tried out, whoever saves it, and
+//! goes back to that when what it does changes. A program prepares it and may
+//! switch it off. Its owner tries it out and switches it on, changes its
+//! priority and resumes it after failures.
 //! A program that acts for a personal bot is held to the same for every
 //! routine of the owner, or the bot could act through one that isn't its own.
 
@@ -66,11 +68,7 @@ pub(super) fn new_binding(
         return Ok((None, enabled));
     };
     let mut binding = BotRoutine::new(bot);
-
-    if actor.is_person() {
-        return Ok((Some(binding), enabled));
-    }
-    // A program's draft: its owner tries it out and switches it on.
+    // Its owner tries it out and then switches it on.
     binding.block_reasons = vec![BlockReason::AwaitingDryRun];
     Ok((Some(binding), false))
 }
@@ -84,13 +82,15 @@ pub(super) fn changed_binding(
     change: RoutineChange,
 ) -> Result<Option<BotRoutine>> {
     let mut binding = stored.or_else(|| bot.map(BotRoutine::new));
-    if actor.is_person() {
-        return Ok(binding);
-    }
-    let guarded = binding.is_some() || actor == Actor::PersonalBot;
+    let person = actor.is_person();
+    let guarded = !person && (binding.is_some() || actor == Actor::PersonalBot);
 
     if guarded && change.enables {
         return Err(needs_owner(OwnerDecision::EnableRoutine));
+    }
+    let waits = |binding: &BotRoutine| binding.is_blocked_by(BlockReason::AwaitingDryRun);
+    if change.enables && !change.work && binding.as_ref().is_some_and(waits) {
+        return Err(ActionPolicyError::NotTriedOut.into());
     }
     if change.work {
         match &mut binding {

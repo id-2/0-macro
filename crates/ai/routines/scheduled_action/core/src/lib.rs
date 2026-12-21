@@ -7,10 +7,12 @@ pub mod catalog;
 pub mod code_check;
 pub mod code_upgrade;
 pub mod drafts;
+pub mod dry_run;
 pub mod event_rollout;
 pub mod event_runs;
 pub mod event_trigger;
 pub mod execution;
+pub mod initiative;
 pub mod knob_entities;
 pub mod lambda;
 pub mod models;
@@ -30,3 +32,4 @@ pub mod templates;
 
 pub mod trace_context;
 pub mod usage;
+pub mod waiting_runs;

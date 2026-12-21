@@ -608,6 +608,8 @@ async fn foreign_owner_can_neither_read_nor_manage_and_list_is_empty() {
         ("PUT", format!("{url}/enabled"), json!({"enabled": false})),
         ("DELETE", url.clone(), Value::Null),
         ("POST", format!("{url}/execute"), Value::Null),
+        ("POST", format!("{url}/dry-run"), Value::Null),
+        ("GET", format!("{url}/dry-run"), Value::Null),
         ("POST", format!("{url}/stop"), Value::Null),
         ("GET", format!("{url}/history"), Value::Null),
         ("GET", format!("{url}/code-upgrades"), Value::Null),

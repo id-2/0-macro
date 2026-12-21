@@ -216,6 +216,30 @@ async fn legacy_agent_routines_open_up_front_and_prompt_with_event_ids_when_it_i
 }
 
 #[tokio::test]
+async fn a_trials_agent_is_told_so_and_makes_up_an_event_only_when_it_has_none() {
+    let action = action(json!({ "model": "m", "prompt": "", "user_prompt": "Summarize it" }));
+    let run = email_run(&action);
+    for (sample_event, firing) in [(false, RoutineRun::Event(&run)), (true, manual())] {
+        let fixture = Fixture::new(Agents::default());
+        let mut handle = ExecutionHandle::default();
+        handle.dry_run = true;
+        handle.sample_event = sample_event;
+        fixture
+            .runner
+            .run(&action, &mut handle, firing)
+            .await
+            .unwrap();
+
+        let prompts = fixture.agents.prompts.lock().unwrap();
+        assert!(prompts[0].starts_with(DRY_RUN_GUIDANCE));
+        assert!(prompts[0].contains("Summarize it"));
+        assert_eq!(prompts[0].contains(SAMPLE_EVENT_GUIDANCE), sample_event);
+        let info = handle.run.unwrap();
+        assert_eq!((info.dry_run, info.sample_event), (true, sample_event));
+    }
+}
+
+#[tokio::test]
 async fn an_agent_is_told_every_event_its_run_took() {
     let fixture = Fixture::new(Agents::default());
     let action = action(json!({ "model": "m", "prompt": "", "user_prompt": "Summarize it" }));

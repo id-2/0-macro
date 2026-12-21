@@ -253,7 +253,11 @@ async fn delete_and_run_now_call_the_owner_routes() {
     .to_string();
     let server = serve_responses(
         listener,
-        vec![("204 No Content", String::new()), ("200 OK", execution)],
+        vec![
+            ("204 No Content", String::new()),
+            ("200 OK", execution.clone()),
+            ("200 OK", execution),
+        ],
     );
     let client = RoutineClient::new(&url, "test-internal-key").unwrap();
     let user = RoxUserIdStr::parse_from_str("macro|routine@example.com").unwrap();
@@ -263,6 +267,7 @@ async fn delete_and_run_now_call_the_owner_routes() {
         .await
         .expect("204 is a successful delete");
     let started = client.run_now(&user, id).await.expect("run starts");
+    client.dry_run(&user, id).await.expect("trial starts");
 
     assert_eq!(started.routine_id, id);
     assert_eq!(started.resource.unwrap()["id"], "session-1");
@@ -270,6 +275,9 @@ async fn delete_and_run_now_call_the_owner_routes() {
     assert!(requests[0].starts_with(&format!("DELETE /scheduled-action/scheduled-actions/{id} ")));
     assert!(requests[1].starts_with(&format!(
         "POST /scheduled-action/scheduled-actions/{id}/execute "
+    )));
+    assert!(requests[2].starts_with(&format!(
+        "POST /scheduled-action/scheduled-actions/{id}/dry-run "
     )));
     for request in &requests {
         assert!(request.to_lowercase().contains("macro|routine@example.com"));

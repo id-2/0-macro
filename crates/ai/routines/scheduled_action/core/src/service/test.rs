@@ -8,6 +8,8 @@ mod bot_binding;
 #[cfg(test)]
 mod check;
 #[cfg(test)]
+mod dry_runs;
+#[cfg(test)]
 mod inboxes;
 #[cfg(test)]
 mod nul_characters;
@@ -378,6 +380,9 @@ impl ScheduledActionRepo for FakeRepo {
     ) -> Result<ClaimToken> {
         unimplemented!()
     }
+    async fn claim_dry_run(&self, _: &Uuid, _: ConfigurationRevision) -> Result<ClaimToken> {
+        unimplemented!()
+    }
     async fn release_action(&self, _id: &Uuid, _token: ClaimToken) -> Result<()> {
         unimplemented!()
     }
@@ -395,6 +400,8 @@ impl ScheduledActionRepo for FakeRepo {
 #[derive(Default)]
 pub struct FakeExecutor {
     calls: Mutex<Vec<ScheduledAction>>,
+    /// Trials: whether the owner started each, and the event it ran on.
+    trials: Mutex<Vec<(bool, Option<crate::event_trigger::EventReference>)>>,
     admission_error: Mutex<Option<ai_billing_core::AiAdmissionError>>,
 }
 
@@ -416,6 +423,20 @@ impl ScheduledActionExecutor for FakeExecutor {
                 resource_type: ExecutionResourceType::Chat,
                 id: "manual-chat".into(),
             }),
+        })
+    }
+
+    async fn execute_dry_run(
+        &self,
+        action: ScheduledAction,
+        trial: crate::dry_run::NewDryRun,
+    ) -> Result<InProgressExecution> {
+        let event = trial.event.map(|run| run.pending.event);
+        self.trials.lock().unwrap().push((trial.by_person, event));
+        Ok(InProgressExecution {
+            action_id: action.id.unwrap(),
+            chat_id: None,
+            resource: None,
         })
     }
 }

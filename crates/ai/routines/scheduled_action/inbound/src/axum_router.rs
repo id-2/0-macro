@@ -21,7 +21,9 @@ use scheduled_action_core::code_check::CodeCheckError;
 use scheduled_action_core::code_upgrade::CodeUpgrade;
 use scheduled_action_core::drafts::InvalidDraft;
 use scheduled_action_core::drafts::jobs::DraftJobError;
+use scheduled_action_core::dry_run::DryRunView;
 use scheduled_action_core::event_trigger::ActionTrigger;
+use scheduled_action_core::initiative::InitiativeError;
 use scheduled_action_core::knob_entities::UnusableKnob;
 use scheduled_action_core::models::{
     ActionConfiguration, ActionConfigurationUpdate, ActionExecutionRecord, ActionPolicyError,
@@ -259,6 +261,10 @@ where
         .route(
             "/scheduled-actions/{id}/execute",
             post(execute_action::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/dry-run",
+            get(get_dry_run::<S, Svc, Auth>).post(start_dry_run::<S, Svc, Auth>),
         )
         .route(
             "/scheduled-actions/{id}/stop",
@@ -927,6 +933,83 @@ where
 
 #[utoipa::path(
     post,
+    path = "/scheduled-actions/{id}/dry-run",
+    tag = "scheduled actions",
+    operation_id = "start_scheduled_action_dry_run",
+    params(("id" = String, Path, description = "ID of a personal bot's routine")),
+    responses(
+        (status = 200, body = InProgressExecution),
+        (status = 400, body = String, description = "Not a personal bot's routine"),
+        (status = 401, body = String),
+        (status = 404, body = String),
+        (status = 409, body = String, description = "It is already running, or something other than not being tried out stops it"),
+        (status = 402, body = AiAdmissionErrorBody, description = "The daily limit for the owner's bots is used up"),
+        (status = 422, body = RoutineAppsErrorBody, description = "The routine's apps aren't all connected"),
+        (status = 503, body = AiAdmissionErrorBody, description = "The daily limit can't be read; retry later"),
+        (status = 500, body = String),
+    )
+)]
+/// Try a personal bot's routine out now: it does its work, and whatever it
+/// would send or change outside is only drafted. One its owner starts lets
+/// them switch the routine on; one a program starts doesn't.
+pub async fn start_dry_run<S, Svc, Auth>(
+    State(state): State<ScheduledActionRouterState<S, Svc, Auth>>,
+    ScheduledActionAccessExtractor {
+        entity_access_receipt,
+        ..
+    }: ScheduledActionAccessExtractor<OwnerAccessLevel, Svc, Auth>,
+    user: Result<
+        RoxAuthorizationExtractor<Auth, UserOrInternal>,
+        rox_authorization_inbound::RoxAuthorizationRejection,
+    >,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<InProgressExecution>, ScheduledActionApiError>
+where
+    S: ScheduledActionService + Send + Sync + 'static,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let caller = caller(user.as_ref().ok().map(|user| &user.authorization), &headers);
+    Ok(Json(
+        state
+            .service
+            .execute_dry_run(entity_access_receipt, caller)
+            .await?,
+    ))
+}
+
+#[utoipa::path(
+    get,
+    path = "/scheduled-actions/{id}/dry-run",
+    tag = "scheduled actions",
+    operation_id = "get_scheduled_action_dry_run",
+    params(("id" = String, Path, description = "ID of the scheduled action")),
+    responses(
+        (status = 200, body = Option<DryRunView>, description = "The routine's latest trial, in progress or over, with what it drafted; null when it has none"),
+        (status = 401, body = String),
+        (status = 404, body = String),
+        (status = 500, body = String),
+    )
+)]
+pub async fn get_dry_run<S, Svc, Auth>(
+    State(state): State<ScheduledActionRouterState<S, Svc, Auth>>,
+    ScheduledActionAccessExtractor {
+        entity_access_receipt,
+        ..
+    }: ScheduledActionAccessExtractor<ViewAccessLevel, Svc, Auth>,
+) -> Result<Json<Option<DryRunView>>, ScheduledActionApiError>
+where
+    S: ScheduledActionService + Send + Sync + 'static,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    Ok(Json(
+        state.service.latest_dry_run(entity_access_receipt).await?,
+    ))
+}
+
+#[utoipa::path(
+    post,
     path = "/scheduled-actions/{id}/stop",
     tag = "scheduled actions",
     operation_id = "stop_scheduled_action_run",
@@ -1318,6 +1401,13 @@ impl IntoResponse for ScheduledActionApiError {
             };
             return (status, limit.to_string()).into_response();
         }
+        if let Some(refused) = error.downcast_ref::<InitiativeError>() {
+            let status = match refused {
+                InitiativeError::OnlyOwner => StatusCode::FORBIDDEN,
+                InitiativeError::UnknownBot => StatusCode::NOT_FOUND,
+            };
+            return (status, refused.to_string()).into_response();
+        }
         if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
             return (
                 StatusCode::PAYMENT_REQUIRED,
@@ -1356,7 +1446,8 @@ impl IntoResponse for ScheduledActionApiError {
                 ActionPolicyError::UpdateConflict
                 | ActionPolicyError::TooManySubRoutines
                 | ActionPolicyError::UnreviewedRewrite
-                | ActionPolicyError::Blocked(_) => StatusCode::CONFLICT,
+                | ActionPolicyError::Blocked(_)
+                | ActionPolicyError::NotTriedOut => StatusCode::CONFLICT,
                 ActionPolicyError::NotSuggesting
                 | ActionPolicyError::NeedsOwner(_)
                 | ActionPolicyError::OwnerIdentityNeedsPerson

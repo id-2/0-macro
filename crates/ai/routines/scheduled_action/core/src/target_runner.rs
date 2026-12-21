@@ -14,7 +14,7 @@ use ai_admission::bot_runs::in_session;
 use anyhow::{Context, Result};
 use bot_id::BotId;
 use bots_core::models::AgentMcpServer;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use routine_program::AgentStep;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
@@ -30,6 +30,7 @@ use super::{
     ports::RoutineAgents,
     run_lifecycle::{NoRunLog, RunHalted, RunLog},
     sponsorship::{BindingSigner, SponsoredRun, SponsoredRuns, SponsorshipBindingToken},
+    waiting_runs::{OwnerAnswers, RunContinuations, SessionReplies, WaitsForOwner},
 };
 
 const INITIAL_POLL_DELAY: Duration = Duration::from_secs(1);
@@ -45,6 +46,7 @@ pub struct TargetRunner<Sessions> {
     sponsored: Option<SponsoredRunBinder>,
     runs: Arc<dyn RunLog>,
     limits: Option<Arc<BotLimitKeeper>>,
+    answers: Option<Arc<dyn OwnerAnswers>>,
 }
 
 /// Where a sponsored step's run is recorded as open, and what signs the
@@ -63,6 +65,7 @@ impl<Sessions> TargetRunner<Sessions> {
             sponsored: None,
             runs: Arc::new(NoRunLog),
             limits: None,
+            answers: None,
         }
     }
 
@@ -70,6 +73,14 @@ impl<Sessions> TargetRunner<Sessions> {
     #[must_use]
     pub fn with_run_log(mut self, runs: Arc<dyn RunLog>) -> Self {
         self.runs = runs;
+        self
+    }
+
+    /// End a run whose agent asked its owner something as waiting for the
+    /// answer, which `answers` finds.
+    #[must_use]
+    pub fn with_owner_answers(mut self, answers: Arc<dyn OwnerAnswers>) -> Self {
+        self.answers = Some(answers);
         self
     }
 
@@ -187,9 +198,11 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
         );
         let identity = session_action(owner, handle, bot_id);
         let Some(binding) = self.open_sponsored_run(handle, bot_id).await? else {
-            return self.deliver(identity, prompt, context, None).await;
+            return self.deliver(identity, handle, prompt, context, None).await;
         };
-        let result = self.deliver(identity, prompt, context, Some(binding)).await;
+        let result = self
+            .deliver(identity, handle, prompt, context, Some(binding))
+            .await;
         // Ended either way: unbound brain calls for this agent go back to
         // their ordinary payer. A run cut short is closed by `cancel`.
         self.close_sponsored_run(handle).await;
@@ -219,16 +232,14 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
     async fn deliver(
         &self,
         identity: RoutineSessionAction,
+        handle: &ExecutionHandle,
         prompt: String,
         context: Option<TriggerContext>,
         sponsorship_binding: Option<SponsorshipBindingToken>,
     ) -> Result<()> {
         // Read before the agent starts: a run whose cap is unknown never does.
         let run_id = identity.session_id.as_uuid();
-        let cap = match &self.limits {
-            Some(limits) => limits.run_cap(run_id).await?,
-            None => None,
-        };
+        let cap = self.cap(run_id).await?;
         let prompt = PromptRoutineSession {
             action: identity.clone(),
             prompt,
@@ -240,7 +251,53 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
         if accepted.action_id != identity.action_id {
             return Err(RoutineSessionError::PromptDeliveryUnknown.into());
         }
-        self.await_completion(identity, cap).await
+        self.await_completion(identity, cap, handle.turn_started_at)
+            .await
+    }
+
+    /// The most run `run_id` may spend; `None` without a limit.
+    async fn cap(&self, run_id: Uuid) -> Result<Option<i64>> {
+        match &self.limits {
+            Some(limits) => limits.run_cap(run_id).await,
+            None => Ok(None),
+        }
+    }
+
+    /// The wait of a run whose turn, started at `since`, ended with something
+    /// its owner has to answer or its agent has to hear.
+    async fn wait_for_owner(
+        &self,
+        run_id: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<Option<WaitsForOwner>> {
+        let Some(answers) = &self.answers else {
+            return Ok(None);
+        };
+        let asked = tokio::time::timeout(STATUS_TIMEOUT, answers.of_run(run_id, since))
+            .await
+            .context("reading what a run asked timed out")??;
+        Ok(WaitsForOwner::of(&asked))
+    }
+
+    /// Whether a run whose bot is paused is between two steps: `begun` keeps
+    /// the tool calls made by when the pause was seen, and a later one means
+    /// the step in progress then is over. That later call acts on nothing: a
+    /// paused bot is refused everything but reading.
+    async fn at_paused_boundary(
+        &self,
+        identity: &RoutineSessionAction,
+        begun: &mut Option<u32>,
+    ) -> bool {
+        let run_id = identity.session_id.as_uuid();
+        let paused = tokio::time::timeout(STATUS_TIMEOUT, self.runs.is_bot_paused(run_id));
+        if !matches!(paused.await, Ok(Ok(true))) {
+            *begun = None;
+            return false;
+        }
+        let Ok(activity) = self.sessions.activity(identity.clone()).await else {
+            return false;
+        };
+        activity.tool_calls > *begun.get_or_insert(activity.tool_calls)
     }
 
     /// Record a sponsored step's run as open until its deadline and mint its
@@ -312,16 +369,21 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
         Ok(spent >= cap)
     }
 
-    /// Wait for the action to end, stopping at `cap` when the run has one.
+    /// Wait for the action to end, stopping at `cap` when the run has one and
+    /// after the step in progress when its bot is paused. An action whose
+    /// agent asked its owner something since `since` ends as
+    /// [`WaitsForOwner`].
     async fn await_completion(
         &self,
         identity: RoutineSessionAction,
         cap: Option<i64>,
+        since: DateTime<Utc>,
     ) -> Result<()> {
         let mut delay = INITIAL_POLL_DELAY;
         let mut failures = 0;
         let mut unread_spend = 0;
         let mut waiting = false;
+        let mut calls_when_paused = None;
         loop {
             // Snapshot immediately: a fast runtime may finish before prompt returns.
             // No detached tasks or fresh execution deadline: the executor's remaining
@@ -331,7 +393,21 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
                     .await
                     .unwrap_or(Err(RoutineSessionError::OperationFailed));
             match status {
-                Ok(RoutineActionStatus::Succeeded) => return Ok(()),
+                Ok(RoutineActionStatus::Succeeded) => {
+                    match self
+                        .wait_for_owner(identity.session_id.as_uuid(), since)
+                        .await
+                    {
+                        Ok(None) => return Ok(()),
+                        Ok(Some(wait)) => return Err(wait.into()),
+                        Err(error) => {
+                            failures += 1;
+                            if failures >= MAX_STATUS_FAILURES {
+                                return Err(error);
+                            }
+                        }
+                    }
+                }
                 Ok(RoutineActionStatus::Failed(reason)) => {
                     anyhow::bail!("initial agent action failed: {reason:?}");
                 }
@@ -343,6 +419,12 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
                     );
                     if waits != waiting && self.say_waiting(&identity, waits).await {
                         waiting = waits;
+                    }
+                    if self
+                        .at_paused_boundary(&identity, &mut calls_when_paused)
+                        .await
+                    {
+                        return Err(RunHalted::BotPaused.into());
                     }
                     if let Some(cap) = cap {
                         match self.cap_reached(identity.session_id.as_uuid(), cap).await {
@@ -373,6 +455,30 @@ impl<Sessions: RoutineSessions> TargetRunner<Sessions> {
             tokio::time::sleep(delay).await;
             delay = (delay * 2).min(MAX_POLL_DELAY);
         }
+    }
+}
+
+/// Goes on with runs' sessions through the runner that started them.
+pub struct SessionContinuations<Sessions> {
+    pub runner: Arc<TargetRunner<Sessions>>,
+    pub replies: Arc<dyn SessionReplies>,
+}
+
+impl<Sessions: RoutineSessions> RunContinuations for SessionContinuations<Sessions> {
+    async fn go_on(
+        &self,
+        action: &ScheduledAction,
+        handle: &ExecutionHandle,
+        text: String,
+    ) -> Result<()> {
+        let bot_id = handle.agent.context("the run has no agent")?;
+        let identity = session_action(action.owner_user()?, handle, bot_id);
+        let run_id = identity.session_id.as_uuid();
+        let cap = self.runner.cap(run_id).await?;
+        in_session(run_id, self.replies.reply(identity.clone(), text)).await?;
+        self.runner
+            .await_completion(identity, cap, handle.turn_started_at)
+            .await
     }
 }
 

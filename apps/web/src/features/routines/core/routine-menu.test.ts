@@ -85,6 +85,9 @@ describe('routine menu availability', () => {
     expect(
       canToggleRoutine({ ...row, enabled: false, status: 'Running' }, false)
     ).toBe(false);
+    const untried = { ...row, status: 'Paused' as const, untried: true };
+    expect(canToggleRoutine({ ...untried, enabled: false }, false)).toBe(false);
+    expect(canToggleRoutine(untried, false)).toBe(true);
     expect(
       canToggleRoutine({ ...row, enabled: false, status: 'Completed' }, false)
     ).toBe(false);

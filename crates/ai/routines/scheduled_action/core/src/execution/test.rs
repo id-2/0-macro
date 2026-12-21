@@ -1,3 +1,5 @@
+mod waiting;
+
 use super::*;
 use crate::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision, PendingEventRun};
 use crate::event_trigger::{EventName, EventReference};
@@ -225,6 +227,7 @@ struct Repo {
     fail_persistence: bool,
     stall_persistence: bool,
     fail_reschedule: bool,
+    dry_claims: AtomicUsize,
 }
 
 impl ScheduledActionRepo for Repo {
@@ -248,6 +251,14 @@ impl ScheduledActionRepo for Repo {
         let token = ClaimToken::generate();
         *claim = Some(token);
         Ok(token)
+    }
+    async fn claim_dry_run(
+        &self,
+        id: &Uuid,
+        revision: ConfigurationRevision,
+    ) -> Result<ClaimToken> {
+        self.dry_claims.fetch_add(1, Ordering::SeqCst);
+        self.claim_action(id, revision, None).await
     }
     async fn release_action(&self, _: &Uuid, token: ClaimToken) -> Result<()> {
         let mut claim = self.claim.lock().unwrap();
@@ -333,6 +344,8 @@ struct Runner {
     agent_resource: bool,
     /// Programs that do not start with an agent open no transcript.
     no_resource: bool,
+    /// The run's agent asked its owner something it can answer until then.
+    waits: Option<DateTime<Utc>>,
     cancellations: Mutex<Vec<(Uuid, Uuid)>>,
     prepared_handles: Mutex<Vec<(Uuid, Uuid)>>,
 }
@@ -408,6 +421,9 @@ impl ScheduledAgentRunner for Runner {
             },
         });
         self.finish.cancelled().await;
+        if let Some(until) = self.waits {
+            return Err(WaitsForOwner { until }.into());
+        }
         anyhow::ensure!(!self.fail_run, "agent stream failed");
         Ok(())
     }
@@ -1115,6 +1131,14 @@ impl RunLog for Log {
 
     async fn set_waiting(&self, _: Uuid, _: bool) -> Result<()> {
         unimplemented!()
+    }
+
+    async fn is_dry_run(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn is_bot_paused(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
     }
 
     async fn record_external_action(
@@ -1928,8 +1952,16 @@ fn a_run_stopped_at_its_cap_ends_as_a_limit_not_a_failure() {
         BotLimitReached::DailyLimit.into(),
     ] {
         let result = Err(error);
-        let finished =
-            finished_run(&action, None, RunTrigger::Scheduled, Utc::now(), &result).unwrap();
+        let handle = ExecutionHandle::default();
+        let finished = finished_run(
+            &action,
+            &handle,
+            None,
+            RunTrigger::Scheduled,
+            Utc::now(),
+            &result,
+        )
+        .unwrap();
         assert_eq!(finished.end, RunEnd::AiLimitReached);
         assert_eq!(RunStatus::of(&result), RunStatus::LimitReached);
     }

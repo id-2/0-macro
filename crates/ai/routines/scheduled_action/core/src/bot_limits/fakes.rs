@@ -218,6 +218,14 @@ impl RunLog for World {
         Ok(())
     }
 
+    async fn is_dry_run(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn is_bot_paused(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
     async fn record_external_action(
         &self,
         _: Uuid,

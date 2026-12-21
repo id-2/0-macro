@@ -10,7 +10,7 @@ use bot_id::BotId;
 const CORRELATION: Uuid = Uuid::from_u128(31);
 const SESSION: Uuid = Uuid::from_u128(32);
 
-type Service = ScheduledActionServiceImpl<
+pub(super) type Service = ScheduledActionServiceImpl<
     FakeRepo,
     FakeExecutor,
     FakeGrants,
@@ -25,7 +25,7 @@ type Service = ScheduledActionServiceImpl<
 /// one of its conversations.
 struct Bots(Arc<FakeRepo>);
 
-fn bot() -> BotId {
+pub(super) fn bot() -> BotId {
     BotId::new_from_uuid(serde_json::from_value(agent_task()["agent"]["bot_id"].clone()).unwrap())
 }
 
@@ -90,7 +90,7 @@ impl RequestSessions for OneSession {
 }
 
 /// A scheduler that enforces payment consent, as the deployed one does.
-fn setup() -> Service {
+pub(super) fn setup() -> Service {
     setup_with_sponsorship().0
 }
 
@@ -130,7 +130,7 @@ fn setup_with_sponsorship() -> (Service, Arc<TestSponsorshipRepo>) {
 }
 
 /// The bot's own program, through the SDK: its credential names its session.
-fn bot_program() -> RunCaller {
+pub(super) fn bot_program() -> RunCaller {
     RunCaller {
         correlation: Some(CORRELATION),
         ..Requester::Program.into()
@@ -145,7 +145,7 @@ fn bot_tool() -> RunCaller {
     }
 }
 
-fn bots_routine() -> ActionConfiguration {
+pub(super) fn bots_routine() -> ActionConfiguration {
     ActionConfiguration {
         task: agent_task(),
         ..configuration(false)
@@ -159,7 +159,7 @@ fn code_routine() -> ActionConfiguration {
     )
 }
 
-async fn create(
+pub(super) async fn create(
     service: &Service,
     input: ActionConfiguration,
     caller: impl Into<RunCaller>,
@@ -170,13 +170,27 @@ async fn create(
         .map(SavedAction::into_action)
 }
 
-fn block(service: &Service, id: Uuid, reasons: &[BlockReason]) {
+pub(super) fn block(service: &Service, id: Uuid, reasons: &[BlockReason]) {
     let mut actions = service.repo.actions.lock().unwrap();
     let action = actions
         .iter_mut()
         .find(|action| action.id == Some(id))
         .unwrap();
     action.bot.as_mut().unwrap().block_reasons = reasons.to_vec();
+}
+
+/// A routine its owner tried out and switched on.
+async fn switched_on(service: &Service) -> Uuid {
+    let created = create(service, bots_routine(), Requester::Person)
+        .await
+        .unwrap();
+    let id = created.id.unwrap();
+    block(service, id, &[]);
+    service
+        .set_enabled(edit_receipt(id), true, Requester::Person)
+        .await
+        .unwrap();
+    id
 }
 
 #[tokio::test]
@@ -201,13 +215,19 @@ async fn a_program_prepares_a_bots_routine_and_only_its_owner_switches_it_on() {
             ActionPolicyError::NeedsOwner(OwnerDecision::EnableRoutine),
         );
 
+        // Its owner has to see what it does first.
+        assert_policy(
+            service
+                .set_enabled(edit_receipt(id), true, Requester::Person)
+                .await,
+            ActionPolicyError::NotTriedOut,
+        );
+        block(&service, id, &[]);
         let on = service
             .set_enabled(edit_receipt(id), true, Requester::Person)
             .await
             .unwrap();
         assert!(on.enabled);
-        // Switching it on doesn't stand in for trying it out.
-        assert_eq!(on.bot.unwrap().block_reasons, [BlockReason::AwaitingDryRun]);
         let off = service
             .set_enabled(edit_receipt(id), false, program)
             .await
@@ -267,32 +287,31 @@ async fn a_personal_bot_creates_and_switches_on_no_routine_but_its_own() {
 }
 
 #[tokio::test]
-async fn a_program_that_changes_what_a_bots_routine_does_sends_it_back_to_its_owner() {
-    let service = setup();
-    let id = create(&service, bots_routine(), Requester::Person)
-        .await
-        .unwrap()
-        .id
-        .unwrap();
-    let mut renamed = bots_routine();
-    renamed.name = "Renamed".into();
-    let updated = service
-        .update_action(edit_receipt(id), update(renamed.clone()), bot_program())
-        .await
-        .unwrap();
-    assert!(updated.enabled);
-    assert!(updated.bot.unwrap().block_reasons.is_empty());
+async fn changing_what_a_bots_routine_does_sends_it_back_to_be_tried_out() {
+    for caller in [bot_program(), Requester::Person.into()] {
+        let service = setup();
+        let id = switched_on(&service).await;
+        let mut renamed = bots_routine();
+        renamed.name = "Renamed".into();
+        let updated = service
+            .update_action(edit_receipt(id), update(renamed.clone()), caller)
+            .await
+            .unwrap();
+        assert!(updated.enabled);
+        assert!(updated.bot.unwrap().block_reasons.is_empty());
 
-    let mut retasked = renamed;
-    retasked.task["user_prompt"] = json!("something else");
-    let updated = service
-        .update_action(edit_receipt(id), update(retasked), bot_program())
-        .await
-        .unwrap();
-    assert_eq!(
-        updated.bot.unwrap().block_reasons,
-        [BlockReason::AwaitingDryRun]
-    );
+        let mut retasked = renamed;
+        retasked.task["user_prompt"] = json!("something else");
+        let updated = service
+            .update_action(edit_receipt(id), update(retasked), caller)
+            .await
+            .unwrap();
+        assert!(!updated.enabled);
+        assert_eq!(
+            updated.bot.unwrap().block_reasons,
+            [BlockReason::AwaitingDryRun]
+        );
+    }
 }
 
 #[tokio::test]
@@ -302,17 +321,15 @@ async fn a_bots_routine_is_switched_on_without_agreeing_to_pay() {
         .await
         .unwrap();
     let id = created.id.unwrap();
-    assert!(created.enabled, "a person creates it switched on");
-    assert_eq!(created.bot.unwrap().block_reasons, []);
+    assert!(!created.enabled, "nobody has tried it out");
+    assert_eq!(
+        created.bot.unwrap().block_reasons,
+        [BlockReason::AwaitingDryRun]
+    );
 
-    service
-        .set_enabled(edit_receipt(id), false, Requester::Person)
-        .await
-        .unwrap();
-    let mut edited = bots_routine();
-    edited.task["user_prompt"] = json!("a new task");
+    block(&service, id, &[]);
     let on = service
-        .update_action(edit_receipt(id), update(edited), Requester::Person)
+        .set_enabled(edit_receipt(id), true, Requester::Person)
         .await
         .unwrap();
     assert!(on.enabled);
@@ -330,11 +347,7 @@ async fn a_bots_routine_is_switched_on_without_agreeing_to_pay() {
 #[tokio::test]
 async fn only_the_owner_resumes_after_failures_and_other_reasons_stay() {
     let service = setup();
-    let id = create(&service, bots_routine(), Requester::Person)
-        .await
-        .unwrap()
-        .id
-        .unwrap();
+    let id = switched_on(&service).await;
     block(
         &service,
         id,

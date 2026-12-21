@@ -619,6 +619,9 @@ pub trait RoutineService: Send + Sync {
     async fn delete(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<()>;
     /// Start an owned routine now, outside its schedule.
     async fn run_now(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted>;
+    /// Try a personal bot's routine out: it does its work and only drafts
+    /// what it would send.
+    async fn dry_run(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted>;
 }
 
 /// A saved single agent task keeps its routine instructions (`prompt`) apart

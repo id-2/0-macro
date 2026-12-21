@@ -24,6 +24,7 @@ use crate::{
     },
     ports::{ScheduledActionLiveUpdate, ScheduledActionRepo, ScheduledAgentRunner},
     program_runner::{ProgramRunner, test as program},
+    waiting_runs::{AskedAction, OwnerAnswer},
 };
 use entity_access_core::models::{EntityAccessReceipt, ViewAccessLevel};
 use entity_kind::EntityType;
@@ -131,9 +132,27 @@ struct Sessions {
     wrong_action: bool,
     stall_prepare: bool,
     stall_status: bool,
+    /// The tool calls the session has made at each reading; the last stays.
+    tool_calls: Mutex<VecDeque<u32>>,
 }
 
 impl RoutineSessions for Sessions {
+    async fn activity(
+        &self,
+        _: RoutineSessionAction,
+    ) -> std::result::Result<agent_session_core::routines::RoutineActivity, RoutineSessionError>
+    {
+        let mut calls = self.tool_calls.lock().unwrap();
+        let tool_calls = match calls.len() {
+            0 => 0,
+            1 => calls[0],
+            _ => calls.pop_front().unwrap_or_default(),
+        };
+        Ok(agent_session_core::routines::RoutineActivity {
+            tool_calls,
+            turns: 1,
+        })
+    }
     async fn validate(
         &self,
         _: ValidateRoutineSession,
@@ -453,9 +472,10 @@ async fn safe_reads_back_off_and_recover_without_replaying_prompt() {
     assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
 }
 
-/// Keeps when runs were said to wait; saying it fails the first time.
+/// Keeps when runs were said to wait; saying it fails the first time. The
+/// flag says that the runs' bot is paused.
 #[derive(Default)]
-struct WaitLog(Mutex<Vec<(Uuid, bool)>>);
+struct WaitLog(Mutex<Vec<(Uuid, bool)>>, bool);
 
 #[async_trait::async_trait]
 impl RunLog for WaitLog {
@@ -482,6 +502,14 @@ impl RunLog for WaitLog {
         Ok(())
     }
 
+    async fn is_dry_run(&self, _: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn is_bot_paused(&self, _: Uuid) -> Result<bool> {
+        Ok(self.1)
+    }
+
     async fn record_external_action(
         &self,
         _: Uuid,
@@ -490,6 +518,117 @@ impl RunLog for WaitLog {
     ) -> std::result::Result<(), crate::run_lifecycle::RecordActionError> {
         unimplemented!()
     }
+}
+
+/// A run whose first turn is over, against `runner`.
+async fn run_once(runner: &TargetRunner<Sessions>) -> (ExecutionHandle, Result<()>) {
+    let action = action();
+    let mut handle = ExecutionHandle::default();
+    runner
+        .prepare(&action, &step(&action), &[], &mut handle)
+        .await
+        .unwrap();
+    let result = runner.run(&owner(), &handle, PROMPT.into(), None).await;
+    (handle, result)
+}
+
+/// A pause lets the step in progress finish: the run stops once its agent
+/// goes on to the next one, and not before.
+#[tokio::test(start_paused = true)]
+async fn pausing_a_bot_stops_its_run_after_the_step_in_progress() {
+    let pause = Arc::new(WaitLog(Mutex::default(), true));
+    let halted = runner(Sessions {
+        tool_calls: Mutex::new([3, 3, 3, 4].into()),
+        ..Default::default()
+    })
+    .with_run_log(pause.clone());
+    let (_, result) = run_once(&halted).await;
+    assert_eq!(
+        result.unwrap_err().downcast_ref(),
+        Some(&RunHalted::BotPaused)
+    );
+    assert_eq!(halted.sessions.reads.lock().unwrap().len(), 4);
+
+    // One that ends with the step it was at just ends.
+    let ended = runner(Sessions {
+        tool_calls: Mutex::new([3].into()),
+        statuses: Mutex::new(
+            [
+                Ok(RoutineActionStatus::Pending(RoutinePendingReason::Running)),
+                Ok(RoutineActionStatus::Succeeded),
+            ]
+            .into(),
+        ),
+        ..Default::default()
+    })
+    .with_run_log(pause);
+    run_once(&ended).await.1.unwrap();
+}
+
+/// What a run asked, once unreadable.
+struct Asked(Mutex<Vec<Result<Vec<AskedAction>>>>);
+
+#[async_trait::async_trait]
+impl OwnerAnswers for Asked {
+    async fn of_run(&self, _: Uuid, _: chrono::DateTime<Utc>) -> Result<Vec<AskedAction>> {
+        self.0.lock().unwrap().remove(0)
+    }
+}
+
+struct Replies(Mutex<Vec<(RoutineSessionAction, String)>>);
+
+#[async_trait::async_trait]
+impl SessionReplies for Replies {
+    async fn reply(&self, to: RoutineSessionAction, text: String) -> Result<()> {
+        self.0.lock().unwrap().push((to, text));
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_turn_that_asked_the_owner_ends_as_a_wait_and_goes_on_in_the_same_session() {
+    let until = Utc::now() + chrono::Duration::hours(24);
+    let question = AskedAction {
+        summary: "Send email".into(),
+        answer: OwnerAnswer::Waiting,
+        expires_at: until,
+    };
+    let runner = Arc::new(
+        runner(Sessions {
+            statuses: Mutex::new(vec![Ok(RoutineActionStatus::Succeeded); 3].into()),
+            ..Default::default()
+        })
+        .with_owner_answers(Arc::new(Asked(Mutex::new(vec![
+            Err(anyhow::anyhow!("the store is unreachable")),
+            Ok(vec![question]),
+            Ok(Vec::new()),
+        ])))),
+    );
+    let (handle, result) = run_once(&runner).await;
+    assert_eq!(
+        result.unwrap_err().downcast_ref(),
+        Some(&WaitsForOwner { until })
+    );
+
+    let replies = Arc::new(Replies(Mutex::default()));
+    let sessions = SessionContinuations {
+        runner: runner.clone(),
+        replies: replies.clone(),
+    };
+    let mut next = ExecutionHandle::default();
+    next.session_id = handle.session_id;
+    next.agent = handle.agent;
+    sessions
+        .go_on(&action(), &next, "approved".into())
+        .await
+        .unwrap();
+
+    let told = replies.0.lock().unwrap();
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].0.session_id.as_uuid(), handle.session_id);
+    // A prompt of its own: its end is not the first one's.
+    assert_ne!(told[0].0.action_id.as_uuid(), handle.action_id);
+    assert_eq!(runner.sessions.prompts.lock().unwrap().len(), 1);
 }
 
 #[tokio::test(start_paused = true)]
@@ -774,6 +913,9 @@ impl ScheduledActionRepo for UnusedRepo {
         _: ConfigurationRevision,
         _expected_next_run_at: Option<chrono::DateTime<chrono::Utc>>,
     ) -> Result<ClaimToken> {
+        unimplemented!()
+    }
+    async fn claim_dry_run(&self, _: &Uuid, _: ConfigurationRevision) -> Result<ClaimToken> {
         unimplemented!()
     }
     async fn release_action(&self, _: &Uuid, _: ClaimToken) -> Result<()> {

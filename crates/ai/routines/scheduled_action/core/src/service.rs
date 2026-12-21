@@ -47,6 +47,7 @@ use super::sponsorship::{
 };
 
 pub mod bot_binding;
+mod dry_runs;
 mod sub_routines;
 use super::block_reasons::{BlockReason, OwnerDecision, RoutinePreferences};
 use super::run_stops::RunStops;
@@ -97,6 +98,10 @@ pub struct ScheduledActionServiceImpl<
     sponsorship: Arc<dyn ScheduledSponsorshipGate>,
     /// Which agents are personal bots, and their routines' bot side.
     bots: Option<BotStores>,
+    /// How bots' routines are tried out before they are switched on.
+    dry_runs: Option<super::dry_run::DryRuns>,
+    /// The daily limit that stops bots' routines.
+    limits: Option<Arc<super::bot_limits::BotLimitKeeper>>,
 }
 
 /// Composition without plan lookups: every owner gets the Free routine
@@ -161,6 +166,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants> ScheduledActionServiceImpl<Rpo, Exe,
             plans: FreePlans,
             sponsorship: Arc::new(DisabledSponsorshipGate),
             bots: None,
+            dry_runs: None,
+            limits: None,
         }
     }
 }
@@ -192,6 +199,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             plans: self.plans,
             sponsorship: self.sponsorship,
             bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -220,6 +229,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             plans: self.plans,
             sponsorship: self.sponsorship,
             bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -248,6 +259,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             plans: self.plans,
             sponsorship: self.sponsorship,
             bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -277,6 +290,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             plans: self.plans,
             sponsorship: self.sponsorship,
             bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -305,6 +320,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             plans,
             sponsorship: self.sponsorship,
             bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -620,6 +637,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         };
         let activation = self.activation_limit(false, &action).await?;
         let mut created = self.repo.create_action(action, activation).await?;
+        self.take_limit_reasons(&mut created).await?;
         if self.sponsorship.is_enforced() && needs_sponsorship(&created) && created.enabled {
             self.sponsorship.handle_scope_change(&created).await?;
             created.enabled = false;
@@ -992,6 +1010,11 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
                 .bot_of_task(action.owner_user()?, &input.task, Some(&action))
                 .await?;
             action.bot = changed_binding(actor, action.bot.take(), bot, change)?;
+            // What it does now is off until its owner tries it out and
+            // switches it on.
+            if change.work && action.bot.is_some() {
+                input.enabled = false;
+            }
         }
         // A rollout gate must not prevent an owner from stopping an existing
         // event action. Deletion, history and explicit manual runs also remain available.
@@ -1078,6 +1101,11 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Err(error);
         }
         let activation = self.activation_limit(was_active, &action).await?;
+        // Before it is on: a routine that is on without what its owner allowed
+        // would ask them, one that isn't on does nothing with it.
+        if change.enables && action.enabled {
+            self.allow_what_was_tried(&action).await?;
+        }
         let mut updated = self
             .repo
             .update_action(action, activation, spawned_by)
@@ -1089,6 +1117,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             bot.block_reasons
                 .retain(|reason| *reason != BlockReason::Failures);
             self.forgive_failures(&updated).await?;
+        }
+        if change.work {
+            self.end_permissions(&updated).await;
+        }
+        if change.work || change.enables {
+            self.take_limit_reasons(&mut updated).await?;
         }
         if self.sponsorship.is_enforced() && updated.bot.is_none() {
             self.sponsorship.handle_scope_change(&updated).await?;
@@ -1761,6 +1795,25 @@ where
         }
         // Manual execution deliberately has no event reference or event-run ID.
         self.executor.execute_action(action).await
+    }
+
+    #[tracing::instrument(name = "routine.dry_run", skip_all, err)]
+    async fn execute_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
+    ) -> Result<InProgressExecution> {
+        let action = self.load_granted(&receipt).await?;
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
+        self.try_out(action, actor).await
+    }
+
+    async fn latest_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<ViewAccessLevel>,
+    ) -> Result<Option<super::dry_run::DryRunView>> {
+        let action = self.load_granted(&receipt).await?;
+        self.last_trial(&action).await
     }
 
     #[tracing::instrument(name = "routine.stop", skip_all, err, fields(action_id = tracing::field::Empty, running = tracing::field::Empty))]

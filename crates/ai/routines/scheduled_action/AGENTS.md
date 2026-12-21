@@ -34,9 +34,19 @@ before treating a gap as unintentional. Layers: [`core`](core/AGENTS.md), [`inbo
   other to its sponsorship. Never call the sponsorship gate around it. What a
   bot's run may spend is `scheduled_action_run.reserved_micros`, set under a
   lock on the owner; add a way to start a bot's run only through the gate.
-- A program may create a personal bot's routine (off, awaiting a dry run) and
-  switch it off. All it leaves to the owner goes through `needs_owner` in
+- A personal bot's routine is saved off and awaiting a dry run, whoever saves
+  it, and again whenever its steps or trigger change. A person's own successful
+  trial of the current definition (`DefinitionDigest`) lifts that; a program's
+  never does. In a dry run every outside action becomes a draft.
+- A program may create a personal bot's routine and switch it off. All it
+  leaves to the owner goes through `needs_owner` in
   `core/src/service/bot_binding.rs`.
+- A bot's run that needs its owner's approval ends its turn and waits
+  (`waiting_runs`): it holds its routine's slot without a process, goes on in
+  the same session once answered, and expires without counting as a failure.
+- A bot's own initiative (`initiative`) isn't a routine. What it can't do is
+  decided by its toolset (`READ_TOOLS` in the harness's
+  `scheduling/initiative.rs`), never by action modes: add only tools that read.
 - Before a run does something outside Macro, call `RunLog::record_external_action`:
   a repeat of that firing then fails instead of doing it twice.
 - Reads and writes are owner-scoped: no grant is a 401, another owner's routine

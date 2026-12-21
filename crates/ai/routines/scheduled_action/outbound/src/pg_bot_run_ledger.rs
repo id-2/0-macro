@@ -129,7 +129,7 @@ impl BotRunLedger for PgBotRunLedger {
         };
 
         // A run left open by a process that died spends nothing once its time
-        // is over.
+        // is over, and one that waits for its owner spends nothing now.
         let others = sqlx::query!(
             r#"
             SELECT run.run_id, run.reserved_micros AS "reserved_micros!",
@@ -139,7 +139,8 @@ impl BotRunLedger for PgBotRunLedger {
                 ON run.action_id = routine.id AND run.finished_at IS NULL
             WHERE routine.owner = $1 AND routine.bot_id IS NOT NULL
               AND run.run_id <> $2 AND run.reserved_micros IS NOT NULL
-              AND run.started_at > $3
+              AND run.waiting_until IS NULL
+              AND COALESCE(run.resumed_at, run.started_at) > $3
             "#,
             asking.owner,
             asking.run_id,

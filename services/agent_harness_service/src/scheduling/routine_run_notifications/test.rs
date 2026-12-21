@@ -64,11 +64,52 @@ async fn sent_with(
         end,
         duration: chrono::Duration::seconds(3),
         apps_to_connect,
+        dry_run: false,
     });
     tracker.close();
     tracker.wait().await;
 
     ingress.0.lock().unwrap().clone()
+}
+
+/// The owner is told at once that a run waits for them, and opens the session
+/// that asked. A trial, which they watch, sends nothing.
+#[tokio::test]
+async fn a_run_that_waits_asks_its_owner_and_a_trial_is_silent() {
+    let ingress = Arc::new(CapturingIngress::default());
+    let tracker = TaskTracker::new();
+    let notifications = RoutineRunNotifications::new(Arc::clone(&ingress), tracker.clone());
+    let run_id = uuid::Uuid::from_u128(7);
+    let owner = RoxUserIdStr::parse_from_str(OWNER).unwrap();
+
+    notifications.run_finished(FinishedRoutineRun {
+        owner: owner.clone(),
+        routine_id: uuid::Uuid::nil(),
+        routine_name: "Morning brief".to_string(),
+        parent_name: None,
+        trigger: RunTrigger::Manual,
+        target: RunTarget::Agent,
+        end: RunEnd::Succeeded,
+        duration: chrono::Duration::seconds(3),
+        apps_to_connect: Vec::new(),
+        dry_run: true,
+    });
+    notifications.run_waits(WaitingRoutineRun {
+        owner,
+        routine_id: uuid::Uuid::nil(),
+        routine_name: "Morning brief".to_string(),
+        run_id,
+    });
+    tracker.close();
+    tracker.wait().await;
+
+    let sent = ingress.0.lock().unwrap();
+    assert_eq!(sent.len(), 1);
+    let request = &sent[0]["req"];
+    assert_eq!(request["recipient_ids"], json!([OWNER]));
+    assert_eq!(request["notification"]["tag"], "ping");
+    let entity = &request["notification_entity"];
+    assert_eq!(entity["entity_id"], json!(run_id));
 }
 
 #[tokio::test]

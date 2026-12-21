@@ -33,6 +33,7 @@ afterAll(() => {
   setInterfaceLanguage(DEFAULT_LANGUAGE);
 });
 
+import type { DryRun } from './core/dry-run';
 import type { RoutineTarget } from './core/routine-target';
 import { Routine } from './routine-detail';
 import type { HistoryRecord } from './views/routine-history';
@@ -90,6 +91,8 @@ const mocks = vi.hoisted(() => ({
   rename: (_value: string): void => {},
   duplicate: (): void => {},
   flags: (): string[] => [],
+  dryRun: (): DryRun | undefined => undefined,
+  startDryRun: vi.fn(),
 }));
 vi.mock('@core/context/user', () => ({
   useUserId: () => () => 'macro|owner@example.com',
@@ -356,7 +359,17 @@ vi.mock('./queries/schedules', () => ({
       return mocks.activationPending();
     },
   }),
-  invalidateSchedules: vi.fn(),
+  useSponsorshipQuery: () => ({ isSuccess: false }),
+  useConfirmSponsorshipMutation: () => ({ isPending: false }),
+  useRevokeSponsorshipMutation: () => ({ isPending: false }),
+  invalidateSchedules: vi.fn(async () => {}),
+}));
+vi.mock('./queries/dry-run', () => ({
+  useDryRunQuery: () => () => mocks.dryRun(),
+  useStartDryRunMutation: () => ({
+    mutate: mocks.startDryRun,
+    isPending: false,
+  }),
 }));
 
 const cron: ScheduledAction = {
@@ -411,6 +424,7 @@ beforeEach(() => {
   mocks.agentMetadata = () => ({ name: 'Agent transcript' });
   mocks.codeUpgrades = () => [];
   mocks.flags = () => [];
+  mocks.dryRun = () => undefined;
   mocks.history = () => [
     {
       id: 'run-id',
@@ -1200,6 +1214,54 @@ describe('routine code that needs an update', () => {
     mocks.codeUpgrades = () => [upgrade()];
     render(() => <Routine />);
     expect(screen.queryByText('Paused: its code needs an update')).toBeNull();
+  });
+});
+
+describe('a bot’s routine nobody tried out', () => {
+  const waiting: ScheduledAction = {
+    ...cron,
+    enabled: false,
+    bot: {
+      bot_id: '0195dbd2-6539-7000-8000-000000000001',
+      priority: 'normal',
+      quiet: false,
+      block_reasons: ['awaiting_dry_run'],
+    },
+  };
+
+  it('can be tried out and not turned on until that ended well', () => {
+    setSchedules([waiting]);
+    const [run, setRun] = createSignal<DryRun>();
+    mocks.dryRun = run;
+    render(() => <Routine />);
+    const enabled = () =>
+      screen.getByRole<HTMLInputElement>('switch', { name: 'Enabled' });
+    expect(enabled().disabled).toBe(true);
+    expect(runButton().disabled).toBe(true);
+
+    const trial = screen.getByRole('region', { name: 'Trial run' });
+    fireEvent.click(within(trial).getByRole('button', { name: 'Try it out' }));
+    expect(mocks.startDryRun).toHaveBeenCalledWith({
+      scheduleId: 'routine-id',
+    });
+
+    setRun({
+      runId: 'run-1',
+      state: 'finished',
+      byPerson: true,
+      current: true,
+      drafts: [{ summary: 'Send email to ada@example.com', recipients: [] }],
+    });
+    setSchedules([{ ...waiting, bot: { ...waiting.bot!, block_reasons: [] } }]);
+    expect(within(trial).getByRole('listitem').textContent).toContain(
+      'ada@example.com'
+    );
+    expect(enabled().disabled).toBe(false);
+  });
+
+  it('has no trial without a bot', () => {
+    render(() => <Routine />);
+    expect(screen.queryByRole('region', { name: 'Trial run' })).toBeNull();
   });
 });
 

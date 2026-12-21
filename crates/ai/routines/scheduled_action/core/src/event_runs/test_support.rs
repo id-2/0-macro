@@ -533,6 +533,7 @@ impl EventExecutor for Executor {
                 .pop_front()
                 .unwrap_or(EventRunOutcome::Succeeded),
             record: None,
+            waits_for_owner: false,
         }
     }
 }

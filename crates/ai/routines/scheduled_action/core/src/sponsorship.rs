@@ -937,7 +937,7 @@ pub fn summarize_trigger(trigger: &ActionTrigger) -> SponsorshipTriggerSummary {
     }
 }
 
-fn canonicalize_json(value: &Value) -> Value {
+pub(crate) fn canonicalize_json(value: &Value) -> Value {
     match value {
         Value::Object(map) => {
             let mut sorted = BTreeMap::new();

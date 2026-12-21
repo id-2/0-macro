@@ -27,6 +27,10 @@ export const scheduledActionKeys = createQueryKeys('scheduledAction', {
   unusableItems: (params: { scheduleId: string }) => ({
     queryKey: [params.scheduleId, 'unusable-items'],
   }),
+  /** Its latest trial, with what it drafted. */
+  dryRun: (params: { scheduleId: string }) => ({
+    queryKey: [params.scheduleId, 'dry-run'],
+  }),
   sponsorship: (params: { scheduleId: string }) => ({
     queryKey: [params.scheduleId, 'sponsorship'],
   }),

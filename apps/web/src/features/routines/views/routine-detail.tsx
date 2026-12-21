@@ -16,6 +16,7 @@ import type { ComponentProps } from 'solid-js';
 import { type Accessor, createSignal, type JSX, Show } from 'solid-js';
 import { RoutineBlockNotice } from '../components/routine-block-notice';
 import { CodeReviewNotice } from '../components/routine-code-review';
+import { RoutineDryRun } from '../components/routine-dry-run';
 import { RoutineEditor } from '../components/routine-editor';
 import { RoutineRunButton } from '../components/routine-run-button';
 import { RoutineSponsorshipConsent } from '../components/routine-schedule-settings';
@@ -28,7 +29,11 @@ import type { RoutineDetailSlots } from '../context/routine-slots';
 import type { RoutineDetailSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
 import type { HistoryRecord, HistoryResource } from '../core/history';
-import { isFinished, type RoutineSnapshot } from '../core/routine';
+import {
+  awaitsDryRun,
+  isFinished,
+  type RoutineSnapshot,
+} from '../core/routine';
 import {
   createEmptyDraft,
   draftPrompt,
@@ -162,6 +167,7 @@ export function RoutineDetailView(props: {
     initializeDraft,
     nextRun,
     runDisabled,
+    dryRunDisabled,
     activationDisabled,
     runNow,
   } = createRoutineDetail(props.source, {
@@ -185,6 +191,7 @@ export function RoutineDetailView(props: {
     if (isRunning()) return 'Wait for the current run to finish';
     if (nextRun() === 'No upcoming runs')
       return 'Update the schedule before turning it on';
+    if (awaitsDryRun(schedule())) return t('routinesList.dryRunFirst');
     return 'Fix the routine before turning it on';
   };
   return (
@@ -445,11 +452,30 @@ export function RoutineDetailView(props: {
           }
           notice={
             <>
-              <Show when={isOwned() && routine().blockReasons?.length}>
+              {/* The trial below says what it waits for itself. */}
+              <Show
+                when={
+                  isOwned() &&
+                  (routine().blockReasons ?? []).some(
+                    (reason) => reason !== 'awaiting_dry_run'
+                  )
+                }
+              >
                 <RoutineBlockNotice
                   reasons={routine().blockReasons ?? []}
                   resumeDisabled={activationDisabled()}
                   onResume={() => props.source.setEnabled(true)}
+                />
+              </Show>
+              <Show when={isOwned() && routine().hasBot}>
+                <RoutineDryRun
+                  run={props.source.dryRun?.()}
+                  required={awaitsDryRun(routine())}
+                  disabled={dryRunDisabled()}
+                  onStart={() => props.source.startDryRun?.()}
+                  onOpenRun={(id) =>
+                    props.onOpenRun({ type: 'agent', id }, false)
+                  }
                 />
               </Show>
               <Show when={isOwned() && props.source.codeReview()}>

@@ -374,13 +374,19 @@ impl RoutineService for RoutineClient {
         Ok(())
     }
     async fn run_now(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
+        self.start(user, &format!("scheduled-actions/{id}/execute"))
+            .await
+    }
+    async fn dry_run(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
+        self.start(user, &format!("scheduled-actions/{id}/dry-run"))
+            .await
+    }
+}
+
+impl RoutineClient {
+    async fn start(&self, user: &RoxUserIdStr<'static>, path: &str) -> Result<RoutineRunStarted> {
         let execution = self
-            .request::<WireExecution>(
-                user,
-                Method::POST,
-                &format!("scheduled-actions/{id}/execute"),
-                None,
-            )
+            .request::<WireExecution>(user, Method::POST, path, None)
             .await?;
         Ok(RoutineRunStarted {
             routine_id: execution.action_id,

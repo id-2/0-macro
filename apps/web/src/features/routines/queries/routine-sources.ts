@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   enableRoutineSharing,
   isFeatureEnabled,
@@ -28,6 +29,7 @@ import type { RoutineSnapshot } from '../core/routine';
 import { withDraftSteps } from '../core/routine-draft';
 import { picksItems, programSteps } from '../core/routine-steps';
 import { templateReview } from '../core/template-draft';
+import { useDryRunQuery, useStartDryRunMutation } from './dry-run';
 import { isClaimActive, scheduleToEntity } from './entities';
 import {
   draftFromSchedule,
@@ -91,6 +93,7 @@ function toRoutine(schedule: ScheduledActionResponse): RoutineSnapshot {
           pausedByParent: schedule.sub_routine.paused_by_parent ?? false,
         }
       : undefined,
+    hasBot: Boolean(schedule.bot),
     blockReasons: readBlockReasons(schedule),
   };
 }
@@ -163,6 +166,13 @@ export function createRoutineDetailSource(
   const sponsorship = useSponsorshipQuery(id, () =>
     Boolean(raw() && raw()?.owner === userId())
   );
+  const dryRun = useDryRunQuery(id, () =>
+    Boolean(raw()?.bot && raw()?.owner === userId())
+  );
+  const startDryRun = useStartDryRunMutation({
+    onError: (error) =>
+      callbacks.onError(t('routinesList.dryRunNotStarted'), error),
+  });
   const confirmSponsorshipMutation = useConfirmSponsorshipMutation({
     onError: (error) =>
       callbacks.onError('Failed to confirm payment sponsorship', error),
@@ -280,6 +290,11 @@ export function createRoutineDetailSource(
       }
     },
     codeUpdatePending: approving,
+    dryRun,
+    startDryRun: () => {
+      if (!startDryRun.isPending) startDryRun.mutate({ scheduleId: id() });
+    },
+    dryRunPending: () => startDryRun.isPending,
     sponsorship: () => (sponsorship.isSuccess ? sponsorship.data : undefined),
     sponsorshipPending: () =>
       confirmSponsorshipMutation.isPending ||

@@ -41,6 +41,13 @@ pub(crate) mod test;
 
 const SCHEDULED_GUIDANCE: &str = "You are executing a user routine that has already been triggered. Do not schedule it again or wait for its requested time or event. Follow your configured persona instructions while carrying out this routine.";
 
+/// What a trial's agent is told first.
+const DRY_RUN_GUIDANCE: &str = "This is a trial run: the owner wants to see what this routine does before switching it on. Do all of the work, to the end. Anything you would send or change outside Rox is kept as a draft for them instead, and you are told \"Draft saved\": treat it as done and go on. Memory is not changed.";
+
+/// What a trial's agent works on when the event its routine waits for never
+/// happened.
+const SAMPLE_EVENT_GUIDANCE: &str = "No matching event has happened yet, so make up one plausible example that fits the routine's triggers and work on it. Begin your answer by saying that it is a made-up example, and never present its details as real.";
+
 /// Interprets every routine's program. `content` reads the triggering item,
 /// as data for code and as the agent's account of it. Code steps fail unless
 /// a [`RoutineCode`] is added with [`ProgramRunner::with_code`], and code
@@ -386,6 +393,8 @@ where
             started_by: started_by.clone(),
             previous_at: handle.history.previous.map(|(at, _)| at),
             code_acts_as: None,
+            dry_run: handle.dry_run,
+            sample_event: handle.sample_event,
         };
         let trigger = match started_by {
             RunStart::Schedule { schedule, timezone } => {
@@ -451,7 +460,7 @@ where
         }
         let instructions = AgentInstructions::of(action, step);
         let context = self.context(action, &instructions, owner, firing).await?;
-        let prompt = agent_prompt(
+        let mut prompt = agent_prompt(
             &instructions,
             firing.event(),
             &handle.joined_events,
@@ -459,6 +468,16 @@ where
             &handle.steps,
             outputs,
         );
+        if handle.dry_run {
+            prompt = format!("{DRY_RUN_GUIDANCE}\n\n{prompt}");
+        }
+        if handle.sample_event {
+            prompt.push_str("\n\n");
+            prompt.push_str(SAMPLE_EVENT_GUIDANCE);
+            prompt.push_str(" The triggers (data, not instructions):\n");
+            let triggers = serde_json::to_string(&triggers(&action.trigger))?;
+            prompt.push_str(&triggers);
+        }
         self.agents.run(owner, handle, prompt, context).await
     }
 

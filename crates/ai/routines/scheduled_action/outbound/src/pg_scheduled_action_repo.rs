@@ -75,6 +75,23 @@ pub(crate) fn stored_schedule(
     })
 }
 
+/// A stored routine's trigger.
+pub(crate) fn stored_trigger(
+    trigger_type: &str,
+    schedule: Option<String>,
+    timezone: Option<String>,
+    event_filters: Option<Value>,
+    trigger_config: Option<Value>,
+) -> Result<ActionTrigger> {
+    if trigger_type == "events" {
+        return Ok(ActionTrigger::Events {
+            filters: serde_json::from_value(event_filters.context("event filters missing")?)?,
+        });
+    }
+    stored_schedule(trigger_type, schedule, timezone, trigger_config)?
+        .with_context(|| format!("unknown action trigger: {trigger_type}"))
+}
+
 fn parse_kind(s: &str) -> Result<ActionKind> {
     match s {
         "Agent" => Ok(ActionKind::Agent),
@@ -177,21 +194,13 @@ impl TryFrom<ActionRow> for ScheduledAction {
             (None, _) => None,
             (Some(_), None) => bail!("sub-routine without the run that created it"),
         };
-        let trigger = match row.trigger_type.as_str() {
-            "cron" => ActionTrigger::Cron {
-                schedule: Schedule::from_cron(row.schedule.context("cron schedule missing")?)?,
-                timezone: parse_timezone(&row.timezone.context("cron timezone missing")?)?,
-            },
-            "events" => ActionTrigger::Events {
-                filters: serde_json::from_value(
-                    row.event_filters.context("event filters missing")?,
-                )?,
-            },
-            "multiple" | "once" => {
-                serde_json::from_value(row.trigger_config.context("routine triggers missing")?)?
-            }
-            other => bail!("unknown action trigger: {other}"),
-        };
+        let trigger = stored_trigger(
+            &row.trigger_type,
+            row.schedule,
+            row.timezone,
+            row.event_filters,
+            row.trigger_config,
+        )?;
         Ok(Self {
             id: Some(row.id),
             owner: Owner::from_principal_str(&row.owner)?,
@@ -321,16 +330,34 @@ async fn check_active_limit(
     Ok(())
 }
 
+/// Whether `action` belongs to a paused bot. The bot's row is held until the
+/// transaction ends, so a pause that begins meanwhile waits, and then finds
+/// the routine this transaction writes.
+async fn is_of_paused_bot(conn: &mut PgConnection, action: &ScheduledAction) -> Result<bool> {
+    let Some(bot) = &action.bot else {
+        return Ok(false);
+    };
+    let paused = sqlx::query_scalar!(
+        r#"SELECT paused_at IS NOT NULL AS "paused!" FROM bots WHERE id = $1 FOR SHARE"#,
+        bot.bot_id.as_uuid(),
+    )
+    .fetch_optional(conn)
+    .await?;
+    Ok(paused.unwrap_or(false))
+}
+
 /// Write `action`'s configuration over row `id`, fenced to the revision it
 /// was read at and to runs no longer in flight. What blocks the routine is
 /// written on its own ([`crate::pg_bot_routines`]), as it changes while
 /// `action` is being edited: only an edit that sends it back to be tried out
-/// adds that reason here, so what it now does never runs before it is.
+/// adds that reason here, so what it now does never runs before it is, and so
+/// does one that gives it to a bot `of_paused_bot`.
 async fn update_row(
     conn: &mut PgConnection,
     action: &ScheduledAction,
     id: Uuid,
     spawned_by: Option<Uuid>,
+    of_paused_bot: bool,
 ) -> Result<ActionRow> {
     let trigger = TriggerColumns::try_from(&action.trigger)?;
     let kind = kind_to_str(&action.kind);
@@ -362,6 +389,10 @@ async fn update_row(
                 WHEN $20 AND NOT 'awaiting_dry_run' = ANY(block_reasons)
                     THEN array_append(block_reasons, 'awaiting_dry_run')
                 ELSE block_reasons
+            END || CASE
+                WHEN $21 AND NOT 'bot_paused' = ANY(block_reasons)
+                    THEN ARRAY['bot_paused']
+                ELSE '{}'::text[]
             END,
             updated_at = now()
         WHERE id = $12
@@ -411,6 +442,7 @@ async fn update_row(
             .bot
             .as_ref()
             .is_some_and(|bot| bot.is_blocked_by(BlockReason::AwaitingDryRun)),
+        of_paused_bot,
     )
     .fetch_optional(conn)
     .await?
@@ -424,7 +456,7 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         action: ScheduledAction,
         activation: Option<RoutineLimit>,
     ) -> Result<ScheduledAction> {
-        let id = generate_uuid_v7();
+        let id = action.id.unwrap_or_else(generate_uuid_v7);
         let owner = action.owner.principal_id();
         let trigger = TriggerColumns::try_from(&action.trigger)?;
         let kind = kind_to_str(&action.kind);
@@ -437,12 +469,16 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             sub_routines::admit_child(&mut tx, link.parent_id).await?;
         }
         let link = action.sub_routine.as_ref();
-        let reasons: Vec<String> = action
+        let mut reasons: Vec<String> = action
             .bot
             .iter()
             .flat_map(|bot| &bot.block_reasons)
             .map(|reason| reason.as_str().to_owned())
             .collect();
+        let paused = BlockReason::BotPaused.as_str().to_owned();
+        if is_of_paused_bot(&mut tx, &action).await? && !reasons.contains(&paused) {
+            reasons.push(paused);
+        }
         // A new routine's look, its template's or an agent's pick, is not its
         // owner's choice yet, and no agent has changed it. Replicas built
         // before these columns leave them NULL, which `set_appearance` reads
@@ -624,17 +660,20 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         let Some(id) = action.id else {
             bail!("cannot update action without id");
         };
-        // Only an activation needs the locked count; any other update stays a
-        // single autocommitted statement.
-        let row = match activation {
-            Some(limit) => {
-                let mut tx = self.pool.begin().await?;
+        // Only an activation needs the locked count, and only a bot's routine
+        // its bot held; any other update stays a single autocommitted statement.
+        let row = if activation.is_some() || action.bot.is_some() {
+            let mut tx = self.pool.begin().await?;
+            if let Some(limit) = activation {
                 check_active_limit(&mut tx, &action.owner.principal_id(), id, limit).await?;
-                let row = update_row(&mut tx, &action, id, spawned_by).await?;
-                tx.commit().await?;
-                row
             }
-            None => update_row(&mut *self.pool.acquire().await?, &action, id, spawned_by).await?,
+            let of_paused_bot = is_of_paused_bot(&mut tx, &action).await?;
+            let row = update_row(&mut tx, &action, id, spawned_by, of_paused_bot).await?;
+            tx.commit().await?;
+            row
+        } else {
+            let mut conn = self.pool.acquire().await?;
+            update_row(&mut conn, &action, id, spawned_by, false).await?
         };
         ScheduledAction::try_from(row)
     }
@@ -790,6 +829,38 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
             return Err(anyhow::Error::new(AlreadyRunningError { action_id: *id }));
         }
 
+        Ok(token)
+    }
+
+    async fn claim_dry_run(
+        &self,
+        id: &Uuid,
+        revision: ConfigurationRevision,
+    ) -> Result<ClaimToken> {
+        let token = ClaimToken::generate();
+        let now = Utc::now();
+        let claimed = sqlx::query!(
+            r#"
+            UPDATE scheduled_action
+            SET claimed = $1, claim_token = $4, updated_at = now()
+            WHERE id = $2
+              AND configuration_revision = $5
+              AND bot_id IS NOT NULL
+              AND block_reasons <@ ARRAY[$6]
+              AND (claimed IS NULL OR claimed < $3)
+            "#,
+            now,
+            *id,
+            now - MAX_ACTION_TIME,
+            token.as_uuid(),
+            revision.get(),
+            BlockReason::AwaitingDryRun.as_str(),
+        )
+        .execute(&self.pool)
+        .await?;
+        if claimed.rows_affected() == 0 {
+            return Err(AlreadyRunningError { action_id: *id }.into());
+        }
         Ok(token)
     }
 

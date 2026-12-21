@@ -2,6 +2,7 @@ import { type Accessor, createEffect, createSignal, on } from 'solid-js';
 import type { RoutineDetailSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
 import type { ScheduleDraft } from '../core/draft';
+import { awaitsDryRun } from '../core/routine';
 import {
   formatDateTime,
   validateRoutineApps,
@@ -157,6 +158,13 @@ export function createRoutineDetail(
   };
 
   const runDisabled = () => isBlocked() || notReady();
+  /** A trial works while the routine waits for one, and for no other reason. */
+  const dryRunDisabled = () =>
+    notReady() ||
+    Boolean(source.dryRunPending?.()) ||
+    Boolean(
+      schedule()?.blockReasons?.some((reason) => reason !== 'awaiting_dry_run')
+    );
   /** Its owner may switch a blocked routine on: that is only their intent. */
   const notReady = () =>
     !isOwned() ||
@@ -169,7 +177,7 @@ export function createRoutineDetail(
   const activationDisabled = () =>
     !isOwned() ||
     source.activationPending() ||
-    (!isActive() && (isCompleted() || notReady()));
+    (!isActive() && (isCompleted() || notReady() || awaitsDryRun(schedule())));
 
   return {
     schedule,
@@ -184,6 +192,7 @@ export function createRoutineDetail(
     initializeDraft,
     nextRun,
     runDisabled,
+    dryRunDisabled,
     activationDisabled,
     runNow,
   };

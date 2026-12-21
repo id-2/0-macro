@@ -5,6 +5,7 @@ pub mod bot_limit_router;
 pub mod draft_job_router;
 pub mod draft_router;
 pub mod event_run_worker;
+pub mod initiative_router;
 pub mod kafka_consumer;
 pub mod suggestion_router;
 pub mod task_dates;

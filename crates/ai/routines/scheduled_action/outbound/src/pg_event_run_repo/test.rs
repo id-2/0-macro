@@ -114,6 +114,7 @@ fn completion(run: &ClaimedEventRun, outcome: EventRunOutcome) -> FinalizeEventR
         token: run.token,
         finished_at: Utc::now(),
         execution: EventExecutionResult {
+            waits_for_owner: false,
             outcome,
             record: Some(ActionExecutionRecord {
                 id: None,
@@ -127,6 +128,62 @@ fn completion(run: &ClaimedEventRun, outcome: EventRunOutcome) -> FinalizeEventR
             }),
         },
     }
+}
+
+/// A run that waits for its owner outlives its deadline, and is finalized by
+/// whoever takes it up.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn an_events_run_that_waits_is_left_alone_until_it_is_taken_up(pool: PgPool) {
+    use crate::pg_waiting_runs::PgWaitingRuns;
+    use scheduled_action_core::run_lifecycle::{NewRun, RunKey, RunLog as _};
+    use scheduled_action_core::waiting_runs::{WaitingRun, WaitingRuns as _};
+    let (repo, id, event) = setup(&pool).await;
+    admit(&repo, id, &event).await;
+    let pending = repo.pending_runs(10.try_into().unwrap()).await.unwrap();
+    let run = claim(&repo, pending[0].clone()).await.unwrap();
+    crate::pg_run_log::PgRunLog::new(pool.clone())
+        .begin(NewRun {
+            action_id: id,
+            key: RunKey::Event(event.event_id()),
+            run_id: run.token.as_uuid(),
+            started_at: run.started_at,
+            dry_run: None,
+        })
+        .await
+        .unwrap();
+    let waiting = PgWaitingRuns::new(pool.clone());
+    let now = Utc::now();
+    waiting
+        .wait(WaitingRun {
+            run_id: run.token.as_uuid(),
+            action_id: id,
+            until: now + chrono::Duration::hours(24),
+            info: None,
+        })
+        .await
+        .unwrap();
+
+    let page = 10.try_into().unwrap();
+    let past_a_runs_time = now + chrono::Duration::hours(1);
+    assert_eq!(repo.reconcile(past_a_runs_time, page).await.unwrap(), 0);
+
+    let taken = waiting
+        .take(run.token.as_uuid(), now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(taken.event, Some(run.run.pending.key()));
+    let finalized = waiting
+        .finalize_event(completion(&run, EventRunOutcome::Succeeded))
+        .await
+        .unwrap();
+    assert_eq!(finalized, FinalizationResult::Finalized);
+    assert_eq!(state(&pool, run.run.pending.key()).await.0, "finished");
+    assert_eq!(repo.recent_events(&owner()).await.unwrap(), [event]);
+}
+
+fn owner() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::parse_from_str(USER).unwrap()
 }
 
 async fn state(pool: &PgPool, key: EventRunKey) -> (String, Option<Value>, Option<Uuid>) {

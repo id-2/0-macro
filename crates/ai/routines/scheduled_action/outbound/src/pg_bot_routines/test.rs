@@ -233,6 +233,45 @@ async fn what_came_due_while_a_routine_was_blocked_is_not_made_up_for(pool: PgPo
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_routine_saved_while_its_bot_is_paused_waits_for_the_bot(pool: PgPool) {
+    insert_user(&pool, USER_A).await;
+    let bot = insert_agent(&pool, USER_A, "mail", "in-memory").await;
+    let mut routine = bots_routine(&pool, USER_A, bot, &[]).await;
+    sqlx::query!(
+        "UPDATE bots SET paused_at = now(), paused_by = 'owner' WHERE id = $1",
+        bot.as_uuid(),
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let new = bots_routine(&pool, USER_A, bot, &[]).await;
+    assert_eq!(new.bot.unwrap().block_reasons, [BlockReason::BotPaused]);
+    for _ in 0..2 {
+        routine.configuration_revision = routine.configuration_revision.next().unwrap();
+        let saved = test_repo(pool.clone())
+            .update_action(routine.clone(), None, None)
+            .await
+            .unwrap();
+        assert_eq!(saved.bot.unwrap().block_reasons, [BlockReason::BotPaused]);
+    }
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_routine_is_stored_once_under_the_id_it_has(pool: PgPool) {
+    insert_user(&pool, USER_A).await;
+    let routine = ScheduledAction {
+        id: Some(generate_uuid_v7()),
+        ..sample_action(user_owner(USER_A), "mine")
+    };
+    let repo = test_repo(pool.clone());
+
+    let created = repo.create_action(routine.clone(), None).await.unwrap();
+    assert_eq!(created.id, routine.id);
+    assert!(repo.create_action(routine, None).await.is_err());
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn resuming_a_bot_keeps_what_else_stops_its_routines(pool: PgPool) {
     insert_user(&pool, USER_A).await;
     insert_user(&pool, USER_B).await;

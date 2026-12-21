@@ -1,13 +1,14 @@
-//! Routines' runs, in `scheduled_action_run`, and what each did outside Rox,
-//! in `scheduled_action_run_external_action`.
+//! Routines' runs, their trials included, in `scheduled_action_run`, and what
+//! each did outside Rox, in `scheduled_action_run_external_action`.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use rox_uuid::{Uuid, generate_uuid_v7};
 use sqlx::{PgPool, Postgres, Transaction};
 
-use crate::pg_scheduled_action_repo::stored_schedule;
+use crate::pg_scheduled_action_repo::{stored_schedule, stored_trigger};
 use scheduled_action_core::block_reasons::BlockReason;
+use scheduled_action_core::dry_run::{DefinitionDigest, DryRunRecords, StoredDryRun};
 use scheduled_action_core::run_lifecycle::{
     BeginRun, ExternalAction, FAILURES_BEFORE_STOP, NewRun, RecordActionError, RunKey, RunLog,
     RunStatus,
@@ -53,11 +54,14 @@ impl RunLog for PgRunLog {
         .await?;
         let begun = sqlx::query_scalar!(
             r#"
-            INSERT INTO scheduled_action_run (run_id, action_id, run_key, status, started_at)
-            VALUES ($1, $2, $3, 'running', $4)
+            INSERT INTO scheduled_action_run
+                (run_id, action_id, run_key, status, started_at,
+                 dry_run, dry_run_by_person, dry_run_definition)
+            VALUES ($1, $2, $3, 'running', $4, $5, $6, $7)
             ON CONFLICT ON CONSTRAINT scheduled_action_run_key_unique DO UPDATE
             SET run_id = EXCLUDED.run_id, status = 'running', started_at = EXCLUDED.started_at,
-                reserved_micros = NULL
+                reserved_micros = NULL, resumed_at = NULL, waiting_until = NULL,
+                waiting_state = NULL, stop_requested_at = NULL
             WHERE scheduled_action_run.finished_at IS NULL
             RETURNING run_id
             "#,
@@ -65,6 +69,9 @@ impl RunLog for PgRunLog {
             run.action_id,
             key,
             run.started_at,
+            run.dry_run.is_some(),
+            run.dry_run.is_some_and(|dry_run| dry_run.by_person),
+            run.dry_run.map(|dry_run| dry_run.definition.to_string()),
         )
         .fetch_optional(&mut *tx)
         .await?;
@@ -94,11 +101,12 @@ impl RunLog for PgRunLog {
 
     async fn finish(&self, run_id: Uuid, status: RunStatus, at: DateTime<Utc>) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
-        let closed = sqlx::query_scalar!(
+        let closed = sqlx::query!(
             r#"
-            UPDATE scheduled_action_run SET status = $2, finished_at = $3
+            UPDATE scheduled_action_run
+            SET status = $2, finished_at = $3, waiting_until = NULL, waiting_state = NULL
             WHERE run_id = $1 AND finished_at IS NULL
-            RETURNING action_id
+            RETURNING action_id, dry_run, dry_run_by_person, dry_run_definition
             "#,
             run_id,
             status.as_str(),
@@ -106,9 +114,20 @@ impl RunLog for PgRunLog {
         )
         .fetch_optional(&mut *tx)
         .await?;
-        let Some(action_id) = closed else {
+        let Some(closed) = closed else {
             return Ok(false);
         };
+        let action_id = closed.action_id;
+        if closed.dry_run {
+            let tried_out = closed
+                .dry_run_definition
+                .filter(|_| status == RunStatus::Completed && closed.dry_run_by_person);
+            if let Some(definition) = tried_out {
+                lift_dry_run(&mut tx, action_id, &definition, at).await?;
+            }
+            tx.commit().await?;
+            return Ok(false);
+        }
 
         let stopped = match status {
             RunStatus::Completed => {
@@ -147,6 +166,32 @@ impl RunLog for PgRunLog {
         Ok(())
     }
 
+    async fn is_dry_run(&self, run_id: Uuid) -> Result<bool> {
+        let dry_run = sqlx::query_scalar!(
+            "SELECT dry_run FROM scheduled_action_run WHERE run_id = $1",
+            run_id,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(dry_run.unwrap_or(false))
+    }
+
+    async fn is_bot_paused(&self, run_id: Uuid) -> Result<bool> {
+        let paused = sqlx::query_scalar!(
+            r#"
+            SELECT $2 = ANY(routine.block_reasons) AS "paused!"
+            FROM scheduled_action_run AS run
+            JOIN scheduled_action AS routine ON routine.id = run.action_id
+            WHERE run.run_id = $1
+            "#,
+            run_id,
+            BlockReason::BotPaused.as_str(),
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(paused.unwrap_or(false))
+    }
+
     async fn record_external_action(
         &self,
         run_id: Uuid,
@@ -175,6 +220,110 @@ impl RunLog for PgRunLog {
         }
         Ok(())
     }
+}
+
+#[async_trait::async_trait]
+impl DryRunRecords for PgRunLog {
+    async fn latest(&self, routine: Uuid) -> Result<Option<StoredDryRun>> {
+        let trial = sqlx::query!(
+            r#"
+            SELECT run_id, status, dry_run_by_person, dry_run_definition, started_at, finished_at
+            FROM scheduled_action_run
+            WHERE action_id = $1 AND dry_run
+            ORDER BY started_at DESC
+            LIMIT 1
+            "#,
+            routine,
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        trial
+            .map(|trial| {
+                Ok(StoredDryRun {
+                    run_id: trial.run_id,
+                    status: trial.status.parse().context("unknown run status")?,
+                    by_person: trial.dry_run_by_person,
+                    definition: trial.dry_run_definition.unwrap_or_default(),
+                    started_at: trial.started_at,
+                    finished_at: trial.finished_at,
+                })
+            })
+            .transpose()
+    }
+
+    async fn tried_out(&self, routine: Uuid, definition: DefinitionDigest) -> Result<Option<Uuid>> {
+        Ok(sqlx::query_scalar!(
+            r#"
+            SELECT run_id FROM scheduled_action_run
+            WHERE action_id = $1 AND dry_run AND dry_run_by_person
+              AND dry_run_definition = $2 AND status = 'completed'
+            ORDER BY started_at DESC
+            LIMIT 1
+            "#,
+            routine,
+            definition.to_string(),
+        )
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+}
+
+/// Let `action_id` be switched on: its owner tried out `definition`, unless it
+/// does something else by now. A routine that is on starts from now, so
+/// nothing it missed meanwhile is made up for.
+async fn lift_dry_run(
+    tx: &mut Transaction<'_, Postgres>,
+    action_id: Uuid,
+    definition: &str,
+    now: DateTime<Utc>,
+) -> Result<()> {
+    let routine = sqlx::query!(
+        r#"
+        SELECT task, schedule, timezone, trigger_type, event_filters, trigger_config, next_run_at
+        FROM scheduled_action
+        WHERE id = $1 AND $2 = ANY(block_reasons)
+        FOR UPDATE
+        "#,
+        action_id,
+        BlockReason::AwaitingDryRun.as_str(),
+    )
+    .fetch_optional(&mut **tx)
+    .await?;
+    let Some(routine) = routine else {
+        return Ok(());
+    };
+    let trigger = stored_trigger(
+        &routine.trigger_type,
+        routine.schedule,
+        routine.timezone,
+        routine.event_filters,
+        routine.trigger_config,
+    )?;
+    if DefinitionDigest::of(&routine.task, &trigger)?.to_string() != definition {
+        return Ok(());
+    }
+
+    let mut next_run_at = routine.next_run_at;
+    if next_run_at.is_some_and(|at| at <= now) {
+        next_run_at = trigger.next_run_after(now);
+    }
+    sqlx::query!(
+        r#"
+        UPDATE scheduled_action
+        SET block_reasons = array_remove(block_reasons, $2),
+            next_run_at = $3,
+            event_activated_at = CASE WHEN event_activated_at IS NOT NULL THEN $4::timestamptz END,
+            updated_at = now()
+        WHERE id = $1
+        "#,
+        action_id,
+        BlockReason::AwaitingDryRun.as_str(),
+        next_run_at,
+        now,
+    )
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 
 /// Add a failure to a bot's routine's count, stopping it at the limit.

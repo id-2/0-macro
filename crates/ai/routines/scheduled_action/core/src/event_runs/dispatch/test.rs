@@ -332,6 +332,7 @@ async fn two_events_queue_during_execution_then_failure_does_not_block_next() {
         execution: EventExecutionResult {
             outcome: EventRunOutcome::Failed,
             record: None,
+            waits_for_owner: false,
         },
     })
     .await

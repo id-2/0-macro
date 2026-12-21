@@ -377,6 +377,9 @@ pub enum FinalizationResult {
 pub struct EventExecutionResult {
     pub outcome: EventRunOutcome,
     pub record: Option<ActionExecutionRecord>,
+    /// The run is not over: it waits for its owner and keeps its claim, so
+    /// there is nothing to finalize yet ([`crate::waiting_runs`]).
+    pub waits_for_owner: bool,
 }
 
 pub struct FinalizeEventRun {

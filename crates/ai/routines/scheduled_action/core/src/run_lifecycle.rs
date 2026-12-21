@@ -16,6 +16,7 @@ use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use super::dry_run::DryRun;
 use super::event_trigger::EventId;
 use super::ports::RoutineRun;
 use super::sponsorship::{SponsorshipDenied, SponsorshipPauseReason};
@@ -111,6 +112,7 @@ impl RunStatus {
             return match halt {
                 RunHalted::ApprovalExpired => Self::Expired,
                 RunHalted::SpendCapReached => Self::LimitReached,
+                RunHalted::BotPaused => Self::Cancelled,
             };
         }
         if error.is::<BotLimitReached>() {
@@ -145,6 +147,8 @@ pub enum RunHalted {
     ApprovalExpired,
     #[error("This run reached its spending cap.")]
     SpendCapReached,
+    #[error("This run stopped because its bot was paused.")]
+    BotPaused,
 }
 
 /// Something a run did outside Rox.
@@ -180,6 +184,8 @@ pub struct NewRun {
     /// Its claim's token.
     pub run_id: Uuid,
     pub started_at: DateTime<Utc>,
+    /// Set when it is a trial.
+    pub dry_run: Option<DryRun>,
 }
 
 /// Whether a run may start.
@@ -217,11 +223,21 @@ pub trait RunLog: Send + Sync + 'static {
     /// run restarts it. A bot's routine's firings that came due meanwhile are
     /// recorded as skipped. Whether this run stopped the routine; closing a
     /// run again changes nothing.
+    ///
+    /// A trial counts neither way. One its owner started that completed lifts
+    /// [`crate::block_reasons::BlockReason::AwaitingDryRun`], if the routine
+    /// still does what was tried out.
     async fn finish(&self, run_id: Uuid, status: RunStatus, at: DateTime<Utc>) -> Result<bool>;
 
     /// Say whether run `run_id` waits for its owner's answer. Nothing happens
     /// when it isn't in progress.
     async fn set_waiting(&self, run_id: Uuid, waiting: bool) -> Result<()>;
+
+    /// Whether `run_id` is a trial in progress, whose actions are only drafted.
+    async fn is_dry_run(&self, run_id: Uuid) -> Result<bool>;
+
+    /// Whether the bot of the routine `run_id` runs is paused.
+    async fn is_bot_paused(&self, run_id: Uuid) -> Result<bool>;
 
     /// Record that run `run_id` is about to act outside Rox: `kind` is the
     /// type of action and `summary` says what it does, for its owner. Call it
@@ -250,6 +266,14 @@ impl RunLog for NoRunLog {
 
     async fn set_waiting(&self, _run_id: Uuid, _waiting: bool) -> Result<()> {
         Ok(())
+    }
+
+    async fn is_dry_run(&self, _run_id: Uuid) -> Result<bool> {
+        Ok(false)
+    }
+
+    async fn is_bot_paused(&self, _run_id: Uuid) -> Result<bool> {
+        Ok(false)
     }
 
     async fn record_external_action(

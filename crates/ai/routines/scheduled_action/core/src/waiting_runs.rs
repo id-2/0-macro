@@ -1,0 +1,167 @@
+//! Bots' runs that wait for their owner's approval.
+//!
+//! An agent that asks its owner something ends its turn. Its run then holds
+//! nothing but its routine's slot: no process, model or clock works for it.
+//! When the owner answers, one instance takes the run up again and tells the
+//! same agent session the answer; when nobody answers in a day, the run ends as
+//! expired, which is no failure.
+
+use anyhow::Result;
+use chrono::{DateTime, Duration, Utc};
+use rox_uuid::Uuid;
+
+use super::event_runs::{EventRunKey, FinalizationResult, FinalizeEventRun};
+use super::execution::ExecutionHandle;
+use super::models::{RunInfo, ScheduledAction};
+
+/// How long a wait that is over keeps its routine's slot, so the run is closed
+/// for what it is before another one starts.
+pub const CLOSING_TIME: Duration = Duration::minutes(10);
+
+/// Most waiting runs one pass takes up.
+pub const RUNS_PER_PASS: u16 = 20;
+
+/// What a run asked its owner, and where that stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AskedAction {
+    /// What it wanted to do, in one line.
+    pub summary: String,
+    pub answer: OwnerAnswer,
+    /// When it stops being answerable.
+    pub expires_at: DateTime<Utc>,
+}
+
+/// The owner's answer to what a run asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OwnerAnswer {
+    /// None yet, and they still can.
+    Waiting,
+    /// They allowed it. The agent has to ask for exactly it again.
+    Approved,
+    Declined,
+    /// Nobody answered in time.
+    Expired,
+}
+
+/// What runs asked their owners. Object-safe: runners hold it erased.
+#[async_trait::async_trait]
+pub trait OwnerAnswers: Send + Sync + 'static {
+    /// What `run` asked that is still open, and what was answered or ran out
+    /// since `since`. An approval already used isn't among them.
+    async fn of_run(&self, run: Uuid, since: DateTime<Utc>) -> Result<Vec<AskedAction>>;
+}
+
+/// The error a runner ends a run's turn with when the run waits for its owner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the run waits for its owner")]
+pub struct WaitsForOwner {
+    /// When the last thing it asked stops being answerable.
+    pub until: DateTime<Utc>,
+}
+
+impl WaitsForOwner {
+    /// The wait for `asked`, if there is anything in it to wait for or tell.
+    pub fn of(asked: &[AskedAction]) -> Option<Self> {
+        asked
+            .iter()
+            .filter(|asked| asked.answer != OwnerAnswer::Expired)
+            .map(|asked| asked.expires_at)
+            .max()
+            .map(|until| Self { until })
+    }
+}
+
+/// A run about to wait.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaitingRun {
+    pub run_id: Uuid,
+    pub action_id: Uuid,
+    pub until: DateTime<Utc>,
+    /// What started it, for its history once it ends.
+    pub info: Option<RunInfo>,
+}
+
+/// A waiting run this instance took up. No other one has it.
+#[derive(Debug, Clone)]
+pub struct TakenRun {
+    pub run_id: Uuid,
+    pub action: ScheduledAction,
+    /// When it first started.
+    pub started_at: DateTime<Utc>,
+    /// When its last turn started: answers since then are news to its agent.
+    pub turn_started_at: DateTime<Utc>,
+    /// The event it runs for.
+    pub event: Option<EventRunKey>,
+    pub info: Option<RunInfo>,
+    /// Its owner asked it to stop meanwhile.
+    pub stop_requested: bool,
+}
+
+/// Keeps waiting runs. Object-safe, as above.
+#[async_trait::async_trait]
+pub trait WaitingRuns: Send + Sync + 'static {
+    /// Make a run in progress wait, keeping its routine's slot until the wait
+    /// is over and [`CLOSING_TIME`] more. Fails when the run no longer holds
+    /// that slot.
+    async fn wait(&self, run: WaitingRun) -> Result<()>;
+
+    /// Runs whose wait is over: an answer came, the time ran out, or the
+    /// owner stopped the run or paused its bot.
+    async fn due(&self, now: DateTime<Utc>, limit: u16) -> Result<Vec<Uuid>>;
+
+    /// Take up waiting run `run`, with the time a new run gets from `now`.
+    /// `None` when another instance has.
+    async fn take(&self, run: Uuid, now: DateTime<Utc>) -> Result<Option<TakenRun>>;
+
+    /// Finish the event a taken run ran for, with its history and its
+    /// routine's slot, as the event's own dispatch would have.
+    async fn finalize_event(&self, run: FinalizeEventRun) -> Result<FinalizationResult>;
+}
+
+/// Goes on with a run's agent session where it left off.
+pub trait RunContinuations: Send + Sync + 'static {
+    /// Tell the session `text` as its next prompt and wait for the turn it
+    /// starts to end, as a run's first turn is waited for.
+    fn go_on(
+        &self,
+        action: &ScheduledAction,
+        handle: &ExecutionHandle,
+        text: String,
+    ) -> impl Future<Output = Result<()>> + Send;
+}
+
+/// Sends a session its next prompt. Object-safe, as above.
+#[async_trait::async_trait]
+pub trait SessionReplies: Send + Sync + 'static {
+    /// Send `text` once to the session `to` names, as the prompt with its
+    /// action id. Never send it again after a failure: it may have arrived.
+    async fn reply(
+        &self,
+        to: agent_session_core::routines::RoutineSessionAction,
+        text: String,
+    ) -> Result<()>;
+}
+
+/// What an agent is told about the answers to what it asked.
+pub(crate) fn answers_prompt(asked: &[AskedAction]) -> String {
+    let mut prompt = "The owner answered what you asked during this routine:".to_owned();
+    for asked in asked {
+        let outcome = match asked.answer {
+            OwnerAnswer::Approved => {
+                "approved. It is not done yet: make exactly the same call again to do it"
+            }
+            OwnerAnswer::Declined => "declined. Do not do it another way",
+            OwnerAnswer::Expired => "not answered in time, so it is not done",
+            OwnerAnswer::Waiting => {
+                "not answered yet. Do not ask again; you will be told when it is"
+            }
+        };
+        prompt.push_str("\n- ");
+        prompt.push_str(&asked.summary);
+        prompt.push_str(": ");
+        prompt.push_str(outcome);
+        prompt.push('.');
+    }
+    prompt.push_str("\nFinish the routine's task with that.");
+    prompt
+}

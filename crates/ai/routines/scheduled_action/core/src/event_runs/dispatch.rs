@@ -24,6 +24,8 @@ pub enum DispatchResult {
     Cancelled(CancellationReason),
     /// Another worker won, the action is busy, or configuration changed.
     NotStarted,
+    /// The run waits for its owner; whoever takes it up again finalizes it.
+    Waiting,
     Finished(FinalizationResult),
 }
 
@@ -196,6 +198,9 @@ impl<
         // The committed claim is the linearization point. Do not reload config
         // or undo execution for a disable/update after this point.
         let execution = self.executor.execute(&run, cancellation).await;
+        if execution.waits_for_owner {
+            return Ok(DispatchResult::Waiting);
+        }
         let finalized = self
             .repository
             .finalize(FinalizeEventRun {

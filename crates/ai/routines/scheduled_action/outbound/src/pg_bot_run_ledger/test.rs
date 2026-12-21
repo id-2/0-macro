@@ -105,6 +105,7 @@ impl Fixture {
             key: RunKey::Manual(run_id),
             run_id,
             started_at: at,
+            dry_run: None,
         };
         PgRunLog::new(self.pool.clone()).begin(run).await.unwrap();
         run_id
@@ -243,6 +244,7 @@ async fn a_repeat_of_a_firing_whose_attempt_died_is_admitted_anew(pool: PgPool) 
             key,
             run_id,
             started_at: Utc::now(),
+            dry_run: None,
         };
         log.begin(run).await.unwrap();
         run_id

@@ -34,6 +34,7 @@ impl Fixture {
             key,
             run_id,
             started_at: Utc::now(),
+            dry_run: None,
         };
         (run_id, self.log.begin(run).await.unwrap())
     }
@@ -168,6 +169,95 @@ async fn three_failures_in_a_row_stop_a_bots_routine(pool: PgPool) {
     );
     // Already stopped, so its owner isn't told again.
     assert!(!f.run(RunStatus::Failed).await);
+}
+
+/// Only the owner's own trial of what the routine does now lets it be
+/// switched on, and no trial counts as a run that failed or succeeded.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn an_owners_finished_trial_of_the_routine_as_it_is_lifts_the_dry_run(pool: PgPool) {
+    let f = fixture(pool).await;
+    let repo = test_repo(f.pool.clone());
+    let routine = repo.get_action(&f.routine).await.unwrap().unwrap();
+    let current = DefinitionDigest::of(&routine.task, &routine.trigger).unwrap();
+    let other = serde_json::json!({ "user_prompt": "something else" });
+    let changed = DefinitionDigest::of(&other, &routine.trigger).unwrap();
+    let bots = crate::pg_bot_routines::PgBotRoutines::new(f.pool.clone());
+    use scheduled_action_core::block_reasons::{BlockScope, BotRoutineRepo as _};
+    use scheduled_action_core::dry_run::DryRun;
+    for reason in [BlockReason::AwaitingDryRun, BlockReason::MissingConnection] {
+        bots.add_reason(&BlockScope::Routine(f.routine), reason)
+            .await
+            .unwrap();
+    }
+    let trial = async |by_person, definition, status| {
+        let run_id = generate_uuid_v7();
+        f.log
+            .begin(NewRun {
+                action_id: f.routine,
+                key: RunKey::Manual(run_id),
+                run_id,
+                started_at: Utc::now(),
+                dry_run: Some(DryRun {
+                    by_person,
+                    definition,
+                }),
+            })
+            .await
+            .unwrap();
+        assert!(f.log.is_dry_run(run_id).await.unwrap());
+        assert!(!f.log.finish(run_id, status, Utc::now()).await.unwrap());
+        run_id
+    };
+
+    for _ in 0..3 {
+        trial(true, current, RunStatus::Failed).await;
+    }
+    trial(false, current, RunStatus::Completed).await;
+    trial(true, changed, RunStatus::Completed).await;
+    let waits = [BlockReason::AwaitingDryRun, BlockReason::MissingConnection];
+    assert_eq!(f.reasons().await, waits);
+    assert_eq!(f.log.tried_out(f.routine, current).await.unwrap(), None);
+
+    let tried = trial(true, current, RunStatus::Completed).await;
+    assert_eq!(f.reasons().await, [BlockReason::MissingConnection]);
+    assert_eq!(
+        f.log.tried_out(f.routine, current).await.unwrap(),
+        Some(tried)
+    );
+    let latest = f.log.latest(f.routine).await.unwrap().unwrap();
+    assert_eq!(
+        (latest.run_id, latest.status),
+        (tried, RunStatus::Completed)
+    );
+    assert_eq!(latest.definition, current.to_string());
+}
+
+/// A routine waiting to be tried out is claimed for a trial and nothing else;
+/// any other reason holds for a trial too.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_trial_claims_a_routine_that_only_waits_to_be_tried_out(pool: PgPool) {
+    let f = fixture(pool).await;
+    let bots = crate::pg_bot_routines::PgBotRoutines::new(f.pool.clone());
+    use scheduled_action_core::block_reasons::{BlockScope, BotRoutineRepo as _};
+    let scope = BlockScope::Routine(f.routine);
+    let repo = test_repo(f.pool.clone());
+    bots.add_reason(&scope, BlockReason::AwaitingDryRun)
+        .await
+        .unwrap();
+    let routine = repo.get_action(&f.routine).await.unwrap().unwrap();
+    let revision = routine.configuration_revision;
+
+    let run = repo.claim_action(&f.routine, revision, routine.next_run_at);
+    assert!(run.await.is_err());
+    let token = repo.claim_dry_run(&f.routine, revision).await.unwrap();
+    // One slot, whoever runs.
+    assert!(repo.claim_dry_run(&f.routine, revision).await.is_err());
+    repo.release_action(&f.routine, token).await.unwrap();
+
+    bots.add_reason(&scope, BlockReason::DailyLimit)
+        .await
+        .unwrap();
+    assert!(repo.claim_dry_run(&f.routine, revision).await.is_err());
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

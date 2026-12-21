@@ -6,12 +6,12 @@ use utoipa::OpenApi;
 )]
 use crate::axum_router::{
     __path_check_action, __path_confirm_sponsorship, __path_create_action, __path_delete_action,
-    __path_detach_action, __path_execute_action, __path_get_action, __path_get_sponsorship,
-    __path_health, __path_list_actions, __path_list_history, __path_revoke_sponsorship,
-    __path_set_action_enabled, __path_set_action_preferences, __path_set_appearance,
-    __path_spawn_sub_routine, __path_update_action, RoutineAppsCode, RoutineAppsErrorBody,
-    RoutineLimitCode, RoutineLimitErrorBody, ScheduledActionResponse, SetScheduledActionEnabled,
-    SponsorshipErrorBody,
+    __path_detach_action, __path_execute_action, __path_get_action, __path_get_dry_run,
+    __path_get_sponsorship, __path_health, __path_list_actions, __path_list_history,
+    __path_revoke_sponsorship, __path_set_action_enabled, __path_set_action_preferences,
+    __path_set_appearance, __path_spawn_sub_routine, __path_start_dry_run, __path_update_action,
+    RoutineAppsCode, RoutineAppsErrorBody, RoutineLimitCode, RoutineLimitErrorBody,
+    ScheduledActionResponse, SetScheduledActionEnabled, SponsorshipErrorBody,
 };
 #[expect(
     unused_imports,
@@ -30,6 +30,11 @@ use crate::draft_job_router::{
     reason = "utoipa path macros require these generated symbols in scope"
 )]
 use crate::draft_router::__path_draft_routine;
+#[expect(
+    unused_imports,
+    reason = "utoipa path macros require these generated symbols in scope"
+)]
+use crate::initiative_router::{__path_get_initiative, __path_set_initiative};
 #[expect(
     unused_imports,
     reason = "utoipa path macros require these generated symbols in scope"
@@ -77,6 +82,8 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
         crate::axum_router::delete_action,
         crate::axum_router::detach_action,
         crate::axum_router::execute_action,
+        crate::axum_router::start_dry_run,
+        crate::axum_router::get_dry_run,
         crate::axum_router::stop_run,
         crate::axum_router::list_history,
         crate::axum_router::list_code_upgrades,
@@ -88,6 +95,8 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
         crate::bot_limit_router::bot_limit,
         crate::bot_limit_router::set_bot_caps,
         crate::bot_limit_router::run_costs,
+        crate::initiative_router::get_initiative,
+        crate::initiative_router::set_initiative,
         crate::draft_router::draft_routine,
         crate::draft_job_router::start_draft_job,
         crate::draft_job_router::list_draft_jobs,
@@ -127,6 +136,8 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
             ai_admission::bot_limit::LimitLevel,
             ai_admission::bot_limit::LimitSource,
             ai_admission::bot_limit::RunCosts,
+            scheduled_action_core::initiative::Initiative,
+            crate::initiative_router::SetInitiative,
             RoutineAppsCode,
             RoutineAppsErrorBody,
             crate::axum_router::ExecutionRecordResponse,
@@ -201,6 +212,8 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
             ExecutionResult,
             InProgressExecution,
             ActionExecutionRecord,
+            scheduled_action_core::dry_run::DryRunView,
+            scheduled_action_core::dry_run::DraftedAction,
             ScheduledActionUpdate,
             EmptyResponse,
             scheduled_action_core::templates::RoutineTemplate,

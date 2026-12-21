@@ -30,13 +30,17 @@ impl PgBotSessions {
         // A run's id is its session's. Its history record is written when it
         // ends, so a routine's session is running until the record exists and
         // for as long after as its last turns may still be recorded. A run cut
-        // off without a record is over once its time limit has passed.
+        // off without a record is over once its time limit has passed, counted
+        // from when it last went on after a wait for its owner.
         let row = sqlx::query!(
             r#"
             SELECT session.bot_id,
                    routine.id AS "routine_id?",
                    COALESCE(routine.parent_id, routine.id) AS root_id,
-                   (session.created_at >= $2 AND NOT EXISTS (
+                   ((session.created_at >= $2 OR EXISTS (
+                       SELECT 1 FROM scheduled_action_run AS resumed
+                       WHERE resumed.run_id = session.id AND resumed.resumed_at >= $2
+                   )) AND NOT EXISTS (
                        SELECT 1 FROM action_execution_record AS run
                        WHERE run.id = session.id AND run.end_time < $3
                    )) AS "running!"

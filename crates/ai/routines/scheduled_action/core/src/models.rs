@@ -390,6 +390,9 @@ pub enum ActionPolicyError {
     NotBotRoutine,
     #[error("this routine is stopped ({}); lift that before running it", reason_list(.0))]
     Blocked(Vec<BlockReason>),
+    /// Its owner hasn't seen what it does yet, so there is nothing to agree to.
+    #[error("try this routine out before switching it on")]
+    NotTriedOut,
 }
 
 fn reason_list(reasons: &[BlockReason]) -> String {
@@ -629,6 +632,13 @@ pub struct RunInfo {
     /// code steps, and on runs recorded before this was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_acts_as: Option<routine_program::CodeIdentity>,
+    /// It was a trial: what it would have sent was only drafted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
+    /// It was a trial of a routine that waits for an event, and none had
+    /// happened: its agent worked on a made-up one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sample_event: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, ToSchema)]

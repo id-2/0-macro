@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 use entity_kind::EntityAppearance;
 use model_owner::Owner;
 use rootcause::{Report, bail};
+use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::{Uuid, generate_uuid_v7};
 use serde_json::{Value, json};
 use sqlx::types::Json;
@@ -14,6 +15,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 
 use crate::pg_scheduled_action_repo::stored_bot;
 use crate::stored_json::without_nul;
+use scheduled_action_core::dry_run::RecentEvents;
 use scheduled_action_core::event_runs::{
     AdmissionResult, AuthorizedEventRun, CancellationReason, CandidateActionPage, ClaimToken,
     ClaimedEventRun, ConfigurationRevision, EventActionConfiguration, EventRunKey, EventRunOutcome,
@@ -804,6 +806,49 @@ impl EventRunRepository for PgEventRunRepo {
             tx.commit().await?;
         }
         Ok(affected)
+    }
+}
+
+/// Most events read for a trial, of one routine and in all.
+const RECENT_EVENTS_OF_ROUTINE: i64 = 20;
+const RECENT_EVENTS: i64 = 200;
+
+impl RecentEvents for PgEventRunRepo {
+    async fn recent_events(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+    ) -> Result<Vec<EventReference>, Report> {
+        // Event ids are UUIDv7: the key's order is the order they happened in.
+        let rows = sqlx::query_as!(
+            PendingRow,
+            r#"
+            SELECT run.action_id, run.event_id, run.configuration_revision, run.event_context,
+                   run.admitted_at, run.traceparent
+            FROM scheduled_action AS routine
+            CROSS JOIN LATERAL (
+                SELECT action_id, event_id, configuration_revision, event_context, admitted_at,
+                       traceparent
+                FROM scheduled_action_event_run
+                WHERE action_id = routine.id
+                ORDER BY event_id DESC
+                LIMIT $2
+            ) AS run
+            WHERE routine.owner = $1 AND routine.event_filters IS NOT NULL
+            ORDER BY run.event_id DESC
+            LIMIT $3
+            "#,
+            owner.as_ref(),
+            RECENT_EVENTS_OF_ROUTINE,
+            RECENT_EVENTS,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        // A row of an event this build can't read is only left out.
+        Ok(rows
+            .into_iter()
+            .filter_map(|row| PendingEventRun::try_from(row).ok())
+            .map(|run| run.event)
+            .collect())
     }
 }
 

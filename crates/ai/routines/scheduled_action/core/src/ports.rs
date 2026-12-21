@@ -1,5 +1,6 @@
 use super::appearance::{AppearanceSet, ChangeAppearance};
 use super::block_reasons::RoutinePreferences;
+use super::dry_run::{DryRunView, NewDryRun};
 use super::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision};
 use super::event_trigger::{EventName, EventReference};
 use super::execution::ExecutionHandle;
@@ -95,7 +96,9 @@ pub trait LiveItems: Send + Sync + 'static {
 }
 
 pub trait ScheduledActionRepo: Send + Sync + 'static {
-    /// Insert `action`. `activation` is set when the new routine is active
+    /// Insert `action`, under its id when it has one; an id in use fails.
+    /// A routine of a paused bot is stored with that reason. `activation` is
+    /// set when the new routine is active
     /// ([`ScheduledAction::is_active`]): the insert is then refused with
     /// `RoutineLimitReached` when its owner already has the limit's number of
     /// active routines, counted under a per-owner lock so concurrent
@@ -168,6 +171,15 @@ pub trait ScheduledActionRepo: Send + Sync + 'static {
         id: &Uuid,
         revision: ConfigurationRevision,
         expected_next_run_at: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> impl Future<Output = Result<ClaimToken>> + Send;
+
+    /// [`Self::claim_action`] for a trial of a bot's routine: one that waits
+    /// to be tried out can be claimed, one that anything else blocks can't.
+    /// Whatever firing is due stays due.
+    fn claim_dry_run(
+        &self,
+        id: &Uuid,
+        revision: ConfigurationRevision,
     ) -> impl Future<Output = Result<ClaimToken>> + Send;
 
     /// Release only this execution's claim; stale tokens must not mutate a newer run.
@@ -420,7 +432,9 @@ pub trait ScheduledActionService: Send + Sync + 'static {
     /// current state returns the stored action unchanged, except that its
     /// owner switching on a routine that repeated failures stopped resumes
     /// it. The owner switching a personal bot's routine on agrees to pay for
-    /// its runs, each up to the cap on one run; a program can't.
+    /// its runs, each up to the cap on one run, and lets it do without asking
+    /// what its trial drafted; a program can't. `NotTriedOut` while it waits
+    /// to be tried out.
     fn set_enabled(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
@@ -446,6 +460,23 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         &self,
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// Try a personal bot's routine out now: it does its work and sends
+    /// nothing. Works while the routine waits to be tried out, and for no
+    /// other reason it is stopped. A routine that waits for events runs on the
+    /// last one that matches, or on a made-up one. A trial the owner starts
+    /// lets them switch the routine on; a program's doesn't.
+    fn execute_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// The routine's latest trial, with what it drafted.
+    fn latest_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<ViewAccessLevel>,
+    ) -> impl Future<Output = Result<Option<DryRunView>>> + Send;
 
     /// Stop the routine's run in progress, on whichever instance runs it.
     /// The run ends as stopped soon after; with none running, nothing happens.
@@ -990,6 +1021,16 @@ pub trait ScheduledActionExecutor {
         &self,
         action: ScheduledAction,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// Run `action` as a trial. A host that starts no runs refuses.
+    fn execute_dry_run(
+        &self,
+        action: ScheduledAction,
+        dry_run: NewDryRun,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send {
+        let _ = (action, dry_run);
+        async { anyhow::bail!("this host doesn't run routines") }
+    }
 }
 
 /// What started a routine run.
@@ -1482,6 +1523,18 @@ pub struct FinishedRoutineRun {
     /// The apps the routine needs connected, by name, when the run failed
     /// because one of them is not; empty otherwise.
     pub apps_to_connect: Vec<String>,
+    /// It was a trial, which its owner follows as it runs.
+    pub dry_run: bool,
+}
+
+/// A run that asked its owner something and waits for the answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingRoutineRun {
+    pub owner: RoxUserIdStr<'static>,
+    pub routine_id: Uuid,
+    pub routine_name: String,
+    /// The run, which is also its agent session's id.
+    pub run_id: Uuid,
 }
 
 /// Told about every finished routine run, e.g. for product analytics.
@@ -1492,6 +1545,11 @@ pub trait RoutineRunObserver: Send + Sync + 'static {
     /// A run of a routine whose owner wants no word of its successes.
     fn quiet_run_finished(&self, run: FinishedRoutineRun) {
         self.run_finished(run);
+    }
+
+    /// A run began to wait for its owner. Told each time one does.
+    fn run_waits(&self, run: WaitingRoutineRun) {
+        let _ = run;
     }
 
     /// The failed run after which its bot's routine stopped, told once per
@@ -1517,6 +1575,11 @@ impl<First: RoutineRunObserver, Second: RoutineRunObserver> RoutineRunObserver f
     fn quiet_run_finished(&self, run: FinishedRoutineRun) {
         self.0.quiet_run_finished(run.clone());
         self.1.quiet_run_finished(run);
+    }
+
+    fn run_waits(&self, run: WaitingRoutineRun) {
+        self.0.run_waits(run.clone());
+        self.1.run_waits(run);
     }
 
     fn stopped_after_failures(&self, run: FinishedRoutineRun, error: String) {
