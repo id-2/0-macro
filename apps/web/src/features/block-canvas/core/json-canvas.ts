@@ -31,6 +31,16 @@ const OWN_TYPES = new Set([
   'video',
   'entitymention',
 ]);
+const LINK_KEYS = new Set([
+  'id',
+  'type',
+  'x',
+  'y',
+  'width',
+  'height',
+  'color',
+  'url',
+]);
 const DEFAULT_STROKE = '#9ca3af';
 const PADDING = 12;
 const TEXT_SIZE = 16;
@@ -57,7 +67,9 @@ export function isJsonCanvas(value: unknown): value is Raw {
     nodes.some(
       (node) =>
         node.type === 'group' ||
-        node.type === 'link' ||
+        // Both formats have links; ours carry fields of our own.
+        (node.type === 'link' &&
+          Object.keys(node).every((key) => LINK_KEYS.has(key))) ||
         // Our own files store a document id here, never a path.
         (node.type === 'file' && /[./]/.test(str(node.file)))
     )

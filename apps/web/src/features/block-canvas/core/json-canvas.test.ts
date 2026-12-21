@@ -75,6 +75,7 @@ describe('JSON Canvas', () => {
     const shape = { id: 's', type: 'shape', ...box };
     expect(isJsonCanvas({ nodes: [link] })).toBe(true);
     expect(isJsonCanvas({ nodes: [link, shape] })).toBe(false);
+    expect(isJsonCanvas({ nodes: [{ ...link, sortOrder: 0 }] })).toBe(false);
     expect(isJsonCanvas({ ...source, version: 1 })).toBe(false);
     expect(isJsonCanvas({})).toBe(false);
     expect(isJsonCanvas(null)).toBe(false);
