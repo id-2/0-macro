@@ -10,6 +10,11 @@ import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import X from '@icon/system/regular/x.svg';
 import { Button, Checkbox, TextField } from '@ui';
 import { createSignal, For, onMount, Show } from 'solid-js';
+import { untouchedRequestTemplate } from './core/templates';
+import {
+  RequestTemplatePicker,
+  requestTemplateTitle,
+} from './RequestTemplatePicker';
 import {
   type CompiledRequest,
   REQUEST_OUTPUT_FORMATS,
@@ -63,6 +68,13 @@ export function RequestOptionChips(props: {
   onChange: (patch: Partial<RequestOptions>) => void;
   disabled?: boolean;
 }) {
+  // Instructions still in a template's words show as that template.
+  const instructionsLabel = () => {
+    const template = untouchedRequestTemplate(props.options);
+    return template
+      ? requestTemplateTitle(template)
+      : text('Instructions', 'Инструкции');
+  };
   const chips = () => [
     ...(props.options.format !== 'text'
       ? [
@@ -75,8 +87,8 @@ export function RequestOptionChips(props: {
     ...(props.options.instructions.trim()
       ? [
           {
-            label: text('Instructions', 'Инструкции'),
-            remove: { instructions: '' },
+            label: instructionsLabel(),
+            remove: { instructions: '', template: null },
           },
         ]
       : []),
@@ -216,6 +228,11 @@ export function RequestOptionsPanel(props: {
           <X class="size-4 shrink-0 pointer-events-none" />
         </Button>
       </div>
+      <RequestTemplatePicker
+        options={props.options}
+        onChange={props.onChange}
+        disabled={props.disabled}
+      />
       <TextField
         value={props.options.instructions}
         onChange={(instructions) => props.onChange({ instructions })}

@@ -655,7 +655,12 @@ describe('a message configured in the Options panel', () => {
     mocks.session = () => ({ canEdit: true });
     mocks.turn = () => 'running';
     const request = compileRequestOptions(
-      { instructions: 'Cite sources', format: 'table', keep: false },
+      {
+        instructions: 'Cite sources',
+        format: 'table',
+        keep: false,
+        template: null,
+      },
       {
         prompt: 'Compare plans',
         attachments: [],

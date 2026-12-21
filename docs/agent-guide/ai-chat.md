@@ -2752,6 +2752,17 @@ its options already in the text. Options never change the session's model,
 effort, or the agent's permissions, tools, or budget; **Open agent settings**
 opens the agent editor on the current agent when you manage it.
 
+The panel offers four built-in templates: **Compare options** (documents or
+links → a table and a recommendation), **Analyse a document** (a PDF or
+document → conclusions citing the section or page where possible), **Extract
+data** (an email or document → `field: value` lines) and **Review changes**
+(code or a diff → issues, consequences and recommendations). Picking one fills
+the instructions in the interface language and the answer format, and names
+the context that suits it. Fields you have not edited are replaced straight
+away; before replacing instructions or a format you changed, the panel asks.
+Templates never change the typed message or its attachments, and hold no user
+content: they are static text in `request-builder/core/templates.ts`.
+
 ## Reading skills
 
 Agents in Macro and connected MCP harnesses can discover saved skill documents

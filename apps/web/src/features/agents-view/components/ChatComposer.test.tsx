@@ -5,7 +5,13 @@ import type { RestoreFocusDefault } from '@core/component/LexicalMarkdown/plugin
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { setVirtualKeyboardVisible } from '@core/mobile/virtualKeyboard';
 import { $createQuoteNode, QuoteNode } from '@lexical/rich-text';
-import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@solidjs/testing-library';
 import {
   createDraggable,
   DragDropProvider,
@@ -1516,6 +1522,67 @@ describe('request options', () => {
     type('Next');
     fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
     expect(send).toHaveBeenLastCalledWith('Next', [file]);
+  });
+
+  describe('templates', () => {
+    const compareText =
+      'Сравни приложенные варианты по существенным критериям. Дай таблицу и рекомендацию с обоснованием.';
+    const reviewText =
+      'Проверь изменения: найди проблемы, опиши последствия и дай рекомендации.';
+    const pick = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Шаблоны' })).getByRole(
+          'button',
+          { name }
+        )
+      );
+
+    it('lists the four templates and fills the instructions, format and preview', () => {
+      const send = vi.fn();
+      render(() => <NewChat onSend={send} />);
+      type('Два тарифа во вложении');
+      openOptions();
+      expect(
+        within(screen.getByRole('group', { name: 'Шаблоны' }))
+          .getAllByRole('button')
+          .map((button) => button.textContent)
+      ).toEqual([
+        'Сравнить варианты',
+        'Разобрать документ',
+        'Извлечь данные',
+        'Проверить изменения',
+      ]);
+      pick('Сравнить варианты');
+      expect(preview()).toBe(
+        `Два тарифа во вложении\n\nДополнительные инструкции:\n${compareText}\n\n${tableLine}`
+      );
+      pick('Проверить изменения');
+      expect(preview()).toBe(
+        `Два тарифа во вложении\n\nДополнительные инструкции:\n${reviewText}\n\nФормат ответа: структурированный отчёт с заголовками и кратким итогом.`
+      );
+      const shown = preview();
+      fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+      // Switching templates never touched the typed text or the files.
+      expect(send).toHaveBeenCalledWith(shown, [file]);
+    });
+
+    it('asks before replacing instructions the person changed', () => {
+      render(() => <NewChat onSend={vi.fn()} />);
+      type('Отчёт');
+      openOptions();
+      pick('Сравнить варианты');
+      writeInstructions('Сравни только по цене');
+      pick('Проверить изменения');
+      expect(preview()).toContain('Сравни только по цене');
+      expect(preview()).not.toContain(tableLine);
+      fireEvent.click(screen.getByRole('button', { name: 'Оставить мои' }));
+      expect(preview()).toContain('Сравни только по цене');
+      pick('Сравнить варианты');
+      fireEvent.click(screen.getByRole('button', { name: 'Заменить' }));
+      expect(preview()).toBe(
+        `Отчёт\n\nДополнительные инструкции:\n${compareText}\n\n${tableLine}`
+      );
+    });
   });
 
   it('keeps options for the next messages of this chat only when asked', () => {
