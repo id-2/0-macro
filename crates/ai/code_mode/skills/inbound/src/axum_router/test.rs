@@ -5,6 +5,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode, header},
 };
+use bot_id::BotId;
 use chrono::{TimeZone, Utc};
 use model_user::UserContext;
 use rootcause::Report;
@@ -13,16 +14,22 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
 use {
+    rox_authorization_core::models::BotActingUserClaims,
+    rox_authorization_core::models::BotAuthentication, rox_authorization_core::models::BotScope,
+    rox_authorization_core::models::CredentialOrigin,
     rox_authorization_core::models::InternalIdentityClaims,
     rox_authorization_core::models::RoxAuthorizationError,
+    rox_authorization_core::models::RoxUserAuthentication,
     rox_authorization_core::models::ValidatedCredential,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationState,
 };
 
 use super::{SkillRouterState, skills_router};
-use skills_core::model::{SkillContent, SkillError, SkillMatchType, SkillSummary};
-use skills_core::ports::SkillService;
+use skills_core::model::{
+    BotSkill, SkillContent, SkillError, SkillMatchType, SkillSetCaller, SkillSetError, SkillSummary,
+};
+use skills_core::ports::{BotSkillSetService, SkillService};
 
 const USER_ID: &str = "macro|skills-router@example.com";
 const DEPLOY_SKILL: Uuid = uuid::uuid!("0190b6a5-6a40-7c4e-8b1e-2f6d1f0a9c11");
@@ -32,11 +39,67 @@ enum Call {
     List(String),
     Search(String, String, SkillMatchType),
     Read(String, Uuid),
+    ForBot(BotId),
+    Set(SkillSetCaller, BotId, Uuid, bool),
 }
 
-#[derive(Default)]
+/// The user's skills; [`BotId::TEST_A`], their only bot, has the deploy skill
+/// off.
+#[derive(Clone, Default)]
 struct FakeSkills {
-    calls: Mutex<Vec<Call>>,
+    calls: Arc<Mutex<Vec<Call>>>,
+    acting: Option<BotId>,
+}
+
+impl BotSkillSetService for FakeSkills {
+    fn for_bot(&self, bot: BotId) -> Self {
+        self.calls.lock().unwrap().push(Call::ForBot(bot));
+        Self {
+            calls: self.calls.clone(),
+            acting: Some(bot),
+        }
+    }
+
+    async fn turned_off(&self) -> Result<std::collections::HashSet<Uuid>, SkillError> {
+        unreachable!("turns read this, not routes")
+    }
+
+    async fn skill_set(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        bot: BotId,
+    ) -> Result<Vec<BotSkill>, SkillSetError> {
+        if bot != BotId::TEST_A {
+            return Err(SkillSetError::BotNotFound);
+        }
+        Ok(vec![deploy_entry(false)])
+    }
+
+    async fn set_skill(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        caller: SkillSetCaller,
+        bot_id: BotId,
+        skill_id: Uuid,
+        enabled: bool,
+    ) -> Result<BotSkill, SkillSetError> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(Call::Set(caller, bot_id, skill_id, enabled));
+        if enabled && caller == SkillSetCaller::Program {
+            return Err(SkillSetError::EnableNeedsOwner { bot_id, skill_id });
+        }
+        Ok(deploy_entry(enabled))
+    }
+}
+
+fn deploy_entry(enabled: bool) -> BotSkill {
+    BotSkill {
+        skill_id: DEPLOY_SKILL,
+        enabled,
+        updated_at: Utc.with_ymd_and_hms(2026, 11, 1, 9, 30, 0).unwrap(),
+    }
 }
 
 fn deploy_skill() -> SkillSummary {
@@ -70,6 +133,9 @@ impl SkillService for FakeSkills {
             });
         }
         if document_id == DEPLOY_SKILL {
+            if self.acting == Some(BotId::TEST_A) {
+                return Err(SkillError::TurnedOff);
+            }
             return Ok(SkillContent {
                 document_id,
                 name: "Deploy checklist".to_owned(),
@@ -145,7 +211,38 @@ impl RoxAuthorizationService for FakeAuthorization {
         &self,
         jwt: &str,
     ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
+        // "agent" is a token signed for the user's bot.
+        if jwt == "agent" {
+            let mut credential = ValidatedCredential::session(self.authorize("valid").await?);
+            credential.origin = CredentialOrigin::RoxApiJwt;
+            credential.identity.agent_id = Some(BotId::TEST_A);
+            return Ok(credential);
+        }
         self.authorize(jwt).await.map(ValidatedCredential::session)
+    }
+
+    /// The user's bot, signed in with its own credential.
+    async fn authorize_bot(
+        &self,
+        _: &str,
+        bot_scope: BotScope,
+        _: Option<BotActingUserClaims>,
+    ) -> Result<BotAuthentication, Report<RoxAuthorizationError>> {
+        Ok(BotAuthentication {
+            bot_id: BotId::TEST_A,
+            token_id: Uuid::from_u128(1),
+            bot_scope,
+            team_id: None,
+            acting_user: Some(RoxUserAuthentication {
+                origin: CredentialOrigin::Bot,
+                agent_id: None,
+                agent_via: None,
+                routine_id: None,
+                artifact_id: None,
+                rox_user_id: RoxUserIdStr::try_from(USER_ID.to_owned()).unwrap(),
+                user_context: UserContext::default(),
+            }),
+        })
     }
 
     async fn authorize_internal(
@@ -333,4 +430,161 @@ async fn unauthenticated_requests_do_no_work() {
     }
 
     assert!(skills.calls.lock().unwrap().is_empty());
+}
+
+/// A request with the credential each kind of bot program uses.
+fn as_bot(method: &str, uri: &str, own_credential: bool, body: &Value) -> Request<Body> {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json");
+    let request = if own_credential {
+        request
+            .header(rox_authorization_inbound::BOT_TOKEN_HEADER, "token")
+            .header(rox_authorization_inbound::BOT_SCOPE_HEADER, "user")
+            .header(
+                rox_authorization_inbound::BOT_FOR_MACRO_USER_ID_HEADER,
+                USER_ID,
+            )
+    } else {
+        request.header(header::AUTHORIZATION, "Bearer agent")
+    };
+    request.body(Body::from(body.to_string())).unwrap()
+}
+
+fn set_deploy_skill(enabled: bool) -> (String, Value) {
+    (
+        format!("/bots/{}/skills/{DEPLOY_SKILL}", BotId::TEST_A.as_uuid()),
+        json!({ "enabled": enabled }),
+    )
+}
+
+#[tokio::test]
+async fn a_bots_requests_use_that_bots_skills() {
+    for own_credential in [false, true] {
+        let skills = Arc::new(FakeSkills::default());
+        let app = router(skills.clone());
+        // Naming another bot in the request changes nothing.
+        let other = BotId::TEST_B.as_uuid();
+
+        let listed = app
+            .clone()
+            .oneshot(as_bot(
+                "GET",
+                &format!("/skills?botId={other}"),
+                own_credential,
+                &Value::Null,
+            ))
+            .await
+            .unwrap();
+        let read = app
+            .oneshot(as_bot(
+                "GET",
+                &format!("/skills/{DEPLOY_SKILL}?botId={other}"),
+                own_credential,
+                &Value::Null,
+            ))
+            .await
+            .unwrap();
+
+        assert_eq!(listed.status(), StatusCode::OK);
+        assert_eq!(read.status(), StatusCode::FORBIDDEN);
+        assert_eq!(json_body(read).await["code"], "skill_turned_off");
+        let calls = skills.calls.lock().unwrap();
+        assert_eq!(calls[0], Call::ForBot(BotId::TEST_A));
+        assert_eq!(calls[2], Call::ForBot(BotId::TEST_A));
+    }
+}
+
+#[tokio::test]
+async fn the_owner_reads_and_changes_a_bots_skill_set() {
+    let skills = Arc::new(FakeSkills::default());
+    let app = router(skills.clone());
+    let (uri, body) = set_deploy_skill(true);
+
+    let set = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri(&uri)
+                .header(header::AUTHORIZATION, "Bearer valid")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let listed = app
+        .clone()
+        .oneshot(get(
+            &format!("/bots/{}/skills", BotId::TEST_A.as_uuid()),
+            Some("valid"),
+        ))
+        .await
+        .unwrap();
+    let not_owned = app
+        .oneshot(get(
+            &format!("/bots/{}/skills", BotId::TEST_B.as_uuid()),
+            Some("valid"),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(set.status(), StatusCode::OK);
+    assert_eq!(json_body(set).await["enabled"], true);
+    assert_eq!(
+        *skills.calls.lock().unwrap(),
+        [Call::Set(
+            SkillSetCaller::Owner,
+            BotId::TEST_A,
+            DEPLOY_SKILL,
+            true
+        )]
+    );
+    assert_eq!(
+        json_body(listed).await,
+        json!({ "skills": [{
+            "skillId": DEPLOY_SKILL,
+            "enabled": false,
+            "updatedAt": "2026-11-01T09:30:00Z"
+        }] })
+    );
+    assert_eq!(not_owned.status(), StatusCode::NOT_FOUND);
+    assert_eq!(json_body(not_owned).await["code"], "bot_not_found");
+}
+
+#[tokio::test]
+async fn a_program_turns_skills_off_but_needs_the_owner_to_turn_them_on() {
+    let code_mode = |enabled| {
+        let (uri, body) = set_deploy_skill(enabled);
+        Request::builder()
+            .method("PUT")
+            .uri(uri)
+            .header(header::AUTHORIZATION, "Bearer valid")
+            .header(rox_authorization_inbound::CODE_EXECUTION_HEADER, "1")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let bot = |own_credential, enabled| {
+        let (uri, body) = set_deploy_skill(enabled);
+        as_bot("PUT", &uri, own_credential, &body)
+    };
+    let programs: [(Request<Body>, Request<Body>); 3] = [
+        (code_mode(false), code_mode(true)),
+        (bot(false, false), bot(false, true)),
+        (bot(true, false), bot(true, true)),
+    ];
+
+    for (off, on) in programs {
+        let app = router(Arc::new(FakeSkills::default()));
+
+        let off = app.clone().oneshot(off).await.unwrap();
+        let on = app.oneshot(on).await.unwrap();
+
+        assert_eq!(off.status(), StatusCode::OK);
+        assert_eq!(on.status(), StatusCode::FORBIDDEN);
+        assert_eq!(json_body(on).await["code"], "enable_needs_owner");
+    }
 }

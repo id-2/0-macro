@@ -11,6 +11,7 @@ test-utils = []
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 anyhow = { workspace = true }
+bot_id = { workspace = true }
 chrono = { workspace = true }
 cognition_core = { workspace = true }
 document_sub_type = { workspace = true, default-features = true }
@@ -26,6 +27,7 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 async-trait = { workspace = true }
+bot_id = { workspace = true, features = ["test-utils"] }
 rootcause = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }

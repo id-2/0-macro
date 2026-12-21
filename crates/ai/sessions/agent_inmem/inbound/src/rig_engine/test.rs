@@ -1585,3 +1585,26 @@ async fn a_tool_that_uses_nobodys_access_still_asks_the_gate() {
     assert_eq!(*gate.asked.lock().unwrap(), ["WebFetch", "WebSearch"]);
     assert_eq!(*inner.0.lock().unwrap(), [("WebSearch".to_owned(), search)]);
 }
+
+#[test]
+fn a_loaded_skill_leaves_the_turn_once_it_is_turned_off() {
+    let loaded = |id| {
+        (
+            0,
+            LoadedSkill {
+                id: uuid::Uuid::from_u128(id),
+                name: "Skill".to_owned(),
+                score: 0.9,
+                content: "Instructions.".to_owned(),
+            },
+        )
+    };
+    let session = vec![loaded(1), loaded(2)];
+
+    let off = HashSet::from([uuid::Uuid::from_u128(1)]);
+    assert_eq!(without_turned_off(session.clone(), Ok(off)), [loaded(2)]);
+
+    // Not knowing which are off must not send one that is.
+    let unknown = Err(SkillError::SkillSetUnavailable(anyhow::anyhow!("down")));
+    assert!(without_turned_off(session, unknown).is_empty());
+}

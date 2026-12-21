@@ -11,6 +11,8 @@
 //! [`FinancialUsage`] capability. [`financial`] defines immutable provider evidence,
 //! exact public usage/customer money, and fail-closed capability selection.
 
+pub mod bot_sessions;
+pub mod bot_spend;
 pub mod call_diagnostics;
 pub mod counting;
 pub mod financial;
@@ -21,6 +23,10 @@ pub mod tracking;
 pub mod usage_change;
 pub use usage_change::UsageChange;
 
+pub use bot_sessions::{BotSession, BotSessions, for_bot_sessions};
+pub use bot_spend::{
+    AutomationSpend, BotDaySpend, BotSpend, BotSpendReader, FallbackTokenRates, SpendWindow,
+};
 pub use call_diagnostics::{
     CallDiagnostics, DerivedCacheMiss, PromptCacheDiagnosis, PromptCacheOutcome, ProviderCacheMiss,
     ServiceTier,

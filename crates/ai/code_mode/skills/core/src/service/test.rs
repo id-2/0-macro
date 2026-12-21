@@ -6,30 +6,35 @@ use entity_access_core::models::{AccessError, EntityAccessReceipt, EntityType, V
 
 use crate::model::SkillDocumentMetadata;
 
+pub use skill_sets::FakeSkillSets;
+
+mod skill_sets;
+
 use super::*;
 
+#[derive(Clone)]
 pub struct FakeSearcher {
-    results: Mutex<Option<Result<Vec<SkillSummary>, SkillError>>>,
+    results: Arc<Mutex<Option<Result<Vec<SkillSummary>, SkillError>>>>,
 }
 
 impl FakeSearcher {
     pub fn returning(results: Vec<SkillSummary>) -> Self {
         Self {
-            results: Mutex::new(Some(Ok(results))),
+            results: Arc::new(Mutex::new(Some(Ok(results)))),
         }
     }
 
     pub fn failing() -> Self {
         Self {
-            results: Mutex::new(Some(Err(SkillError::SearchFailed(anyhow::anyhow!(
-                "search service unavailable"
+            results: Arc::new(Mutex::new(Some(Err(SkillError::SearchFailed(
+                anyhow::anyhow!("search service unavailable"),
             ))))),
         }
     }
 
     pub fn unused() -> Self {
         Self {
-            results: Mutex::new(None),
+            results: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -49,28 +54,29 @@ impl SkillSearcher for FakeSearcher {
     }
 }
 
+#[derive(Clone)]
 pub struct FakeLister {
-    results: Mutex<Option<Result<Vec<SkillSummary>, SkillError>>>,
+    results: Arc<Mutex<Option<Result<Vec<SkillSummary>, SkillError>>>>,
 }
 
 impl FakeLister {
     pub fn returning(results: Vec<SkillSummary>) -> Self {
         Self {
-            results: Mutex::new(Some(Ok(results))),
+            results: Arc::new(Mutex::new(Some(Ok(results)))),
         }
     }
 
     pub fn failing() -> Self {
         Self {
-            results: Mutex::new(Some(Err(SkillError::ListFailed(anyhow::anyhow!(
-                "soup service unavailable"
+            results: Arc::new(Mutex::new(Some(Err(SkillError::ListFailed(
+                anyhow::anyhow!("soup service unavailable"),
             ))))),
         }
     }
 
     pub fn unused() -> Self {
         Self {
-            results: Mutex::new(None),
+            results: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -247,14 +253,20 @@ fn discovery_service(
     searcher: FakeSearcher,
     lister: FakeLister,
 ) -> SkillServiceImpl<FakeSearcher, FakeLister, FakeReader> {
-    SkillServiceImpl::new(searcher, lister, FakeReader::unused())
+    SkillServiceImpl::new(
+        searcher,
+        lister,
+        FakeReader::unused(),
+        FakeSkillSets::empty(),
+    )
 }
 
+#[derive(Clone)]
 pub struct FakeReader {
     allowed: bool,
     document: Option<SkillDocumentMetadata>,
-    content: Mutex<Option<Result<String, SkillError>>>,
-    calls: Mutex<Vec<&'static str>>,
+    content: Arc<Mutex<Option<Result<String, SkillError>>>>,
+    calls: Arc<Mutex<Vec<&'static str>>>,
 }
 
 impl FakeReader {
@@ -262,8 +274,8 @@ impl FakeReader {
         Self {
             allowed: false,
             document: None,
-            content: Mutex::new(None),
-            calls: Mutex::new(vec![]),
+            content: Arc::new(Mutex::new(None)),
+            calls: Arc::new(Mutex::new(vec![])),
         }
     }
 
@@ -276,8 +288,10 @@ impl FakeReader {
                 file_type: Some("md".into()),
                 deleted: false,
             }),
-            content: Mutex::new(Some(Ok("# Review\n\nFollow every step.\n".into()))),
-            calls: Mutex::new(vec![]),
+            content: Arc::new(Mutex::new(Some(Ok(
+                "# Review\n\nFollow every step.\n".into()
+            )))),
+            calls: Arc::new(Mutex::new(vec![])),
         }
     }
 }
@@ -338,7 +352,12 @@ impl SkillReader for FakeReader {
 }
 
 fn reading_service(reader: FakeReader) -> SkillServiceImpl<FakeSearcher, FakeLister, FakeReader> {
-    SkillServiceImpl::new(FakeSearcher::unused(), FakeLister::unused(), reader)
+    SkillServiceImpl::new(
+        FakeSearcher::unused(),
+        FakeLister::unused(),
+        reader,
+        FakeSkillSets::empty(),
+    )
 }
 
 #[tokio::test]
@@ -514,8 +533,13 @@ fn with_packages(
     reader: FakeReader,
     skills: Option<Vec<crate::model::ExtensionSkill>>,
 ) -> SkillServiceImpl<FakeSearcher, FakeLister, FakeReader> {
-    SkillServiceImpl::new(FakeSearcher::unused(), lister, reader)
-        .with_extension_skills(std::sync::Arc::new(FakeExtensions(skills)))
+    SkillServiceImpl::new(
+        FakeSearcher::unused(),
+        lister,
+        reader,
+        FakeSkillSets::empty(),
+    )
+    .with_extension_skills(std::sync::Arc::new(FakeExtensions(skills)))
 }
 
 #[tokio::test]
@@ -531,7 +555,10 @@ async fn an_enabled_package_skill_is_listed_with_its_package_and_read_without_do
         .find(|skill| skill.document_id == uuid::Uuid::from_u128(900))
         .unwrap();
     assert_eq!(skill.name, "Work cost (rox.work-cost)");
-    assert_eq!(skill.description.as_deref(), Some("Estimate the cost of a task."));
+    assert_eq!(
+        skill.description.as_deref(),
+        Some("Estimate the cost of a task.")
+    );
 
     let read = service
         .read_skill(&user(), uuid::Uuid::from_u128(900))
@@ -543,11 +570,21 @@ async fn an_enabled_package_skill_is_listed_with_its_package_and_read_without_do
 
 #[tokio::test]
 async fn a_disabled_package_skill_is_gone_and_its_old_id_is_refused() {
-    let service = with_packages(FakeLister::returning(vec![]), FakeReader::unused(), Some(vec![]));
+    let service = with_packages(
+        FakeLister::returning(vec![]),
+        FakeReader::unused(),
+        Some(vec![]),
+    );
     let listed = service.list_skills(&user()).await.unwrap();
-    assert!(listed.iter().all(|skill| skill.document_id != uuid::Uuid::from_u128(900)));
+    assert!(
+        listed
+            .iter()
+            .all(|skill| skill.document_id != uuid::Uuid::from_u128(900))
+    );
     assert!(matches!(
-        service.read_skill(&user(), uuid::Uuid::from_u128(900)).await,
+        service
+            .read_skill(&user(), uuid::Uuid::from_u128(900))
+            .await,
         Err(SkillError::AccessDenied(_))
     ));
 }
@@ -557,7 +594,10 @@ async fn a_user_skill_hides_a_package_skill_of_the_same_name() {
     let service = with_packages(
         FakeLister::returning(vec![skill(7, "work COST", Some(10))]),
         FakeReader::unused(),
-        Some(vec![package_skill(900, "Work cost"), package_skill(901, "Other")]),
+        Some(vec![
+            package_skill(900, "Work cost"),
+            package_skill(901, "Other"),
+        ]),
     );
     let ids: Vec<u128> = service
         .list_skills(&user())
@@ -579,10 +619,7 @@ async fn a_failing_extension_platform_leaves_the_usual_skills() {
     );
     let listed = service.list_skills(&user()).await.unwrap();
     assert_eq!(listed[0].document_id, uuid::Uuid::from_u128(7));
-    assert_eq!(
-        listed.len(),
-        1 + system_skills::SYSTEM_SKILLS.len()
-    );
+    assert_eq!(listed.len(), 1 + system_skills::SYSTEM_SKILLS.len());
 }
 
 #[tokio::test]
@@ -591,6 +628,7 @@ async fn search_finds_package_skills_by_name() {
         FakeSearcher::returning(vec![]),
         FakeLister::unused(),
         FakeReader::unused(),
+        FakeSkillSets::empty(),
     )
     .with_extension_skills(std::sync::Arc::new(FakeExtensions(Some(vec![
         package_skill(900, "Work cost"),
@@ -599,7 +637,11 @@ async fn search_finds_package_skills_by_name() {
         .search_skills(&user(), "work", SkillMatchType::Partial)
         .await
         .unwrap();
-    assert!(found.iter().any(|skill| skill.document_id == uuid::Uuid::from_u128(900)));
+    assert!(
+        found
+            .iter()
+            .any(|skill| skill.document_id == uuid::Uuid::from_u128(900))
+    );
 }
 
 #[tokio::test]
@@ -609,5 +651,11 @@ async fn package_skills_are_not_routed_without_being_asked() {
         FakeReader::unused(),
         Some(vec![package_skill(900, "Work cost")]),
     );
-    assert!(service.list_routable_skills(&user()).await.unwrap().is_empty());
+    assert!(
+        service
+            .list_routable_skills(&user())
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }

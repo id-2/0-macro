@@ -20,6 +20,7 @@
 //! is why the in-memory runtime is the one provider that needs no wire format
 //! for them. See [`system_prompt`] for how the sections are ordered.
 
+use std::collections::HashSet;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -38,6 +39,9 @@ use futures::FutureExt as _;
 use memory_core::MemoryService;
 use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
+use skills_core::model::SkillError;
+use skills_core::ports::BotSkillSetService as _;
+use skills_core::selection::LoadedSkill;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument as _;
@@ -588,23 +592,54 @@ struct TurnRouting<'a> {
     entities: bool,
 }
 
+/// The skills the session's bot may use, or all of the owner's for Rox.
+fn session_skill_context(
+    context: &ToolServiceContext,
+    identity: Option<&AgentIdentity>,
+) -> agent_tools::ToolSkillToolContext {
+    let skills = context.skill_tool_context.clone();
+    match identity {
+        Some(identity) => skills.with_actor(identity.bot),
+        None => skills,
+    }
+}
+
 /// Route the turn's request to the user's skills. Boxed: the skill service's
 /// listing future is deep enough to overflow the turn's own future type.
 fn select_skills<'a>(
     context: &'a ToolServiceContext,
+    skills: &'a agent_tools::ToolSkillToolContext,
     owner: &'a RoxUserIdStr<'static>,
     request: cognition_core::RoutingRequest<'a>,
     already_loaded: &'a [uuid::Uuid],
     cancel: &'a CancellationToken,
 ) -> Pin<Box<dyn Future<Output = skills_core::selection::SkillSelection> + Send + 'a>> {
     Box::pin(skills_core::selection::select_skills(
-        context.skill_tool_context.service.as_ref(),
+        skills.service.as_ref(),
         context.cognition_tool_context.service.as_ref(),
         owner,
         request,
         already_loaded,
         cancel,
     ))
+}
+
+/// The session's loaded skills its bot may still use; none when that cannot be
+/// told.
+fn without_turned_off(
+    mut loaded: Vec<(usize, LoadedSkill)>,
+    turned_off: Result<HashSet<uuid::Uuid>, SkillError>,
+) -> Vec<(usize, LoadedSkill)> {
+    match turned_off {
+        Ok(turned_off) => {
+            loaded.retain(|(_, skill)| !turned_off.contains(&skill.id));
+            loaded
+        }
+        Err(error) => {
+            tracing::warn!(error = %error, "could not read the agent's skill set");
+            Vec::new()
+        }
+    }
 }
 
 // A user's conversation turn needs the code-mode tools: every one runs code
@@ -795,19 +830,23 @@ async fn drive_turn(
             if !routing.routes || unseen {
                 return Vec::new();
             }
+            let skills = session_skill_context(&base_context, identity.as_ref());
             let selection = select_skills(
                 &base_context,
+                &skills,
                 &owner,
                 request,
                 &routing.sessions.loaded_ids(session_id),
                 &cancel,
             )
             .await;
-            routing.sessions.add(
+            let loaded = routing.sessions.add(
                 session_id,
                 user_messages.len().saturating_sub(1),
                 selection.loaded,
-            )
+            );
+            // A skill loaded on an earlier turn may have been turned off since.
+            without_turned_off(loaded, skills.service.turned_off().await)
         };
         let (user_memory, sdk_docs, loaded_skills) =
             tokio::join!(fetch_user_memory(memory, &owner), docs, loaded_skills);

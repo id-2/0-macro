@@ -650,6 +650,7 @@ pub async fn build_tool_service_context_from_env(
     );
 
     let skill_tool_context = crate::tool_context::build_skill_tool_context(
+        pool.clone(),
         search_client.clone(),
         soup_service.clone(),
         &document_tool_context,

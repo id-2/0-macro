@@ -1,6 +1,8 @@
 //! HTTP adapter: `GET /skills` lists or searches the caller's skills, built-in
 //! ones included, and `GET /skills/{id}` reads one skill's instructions. These
 //! are the `ListSkills`, `SearchSkills` and `ReadSkill` tools for SDK callers.
+//! A bot's request gets the skills that bot may use; [`skill_sets`] serves
+//! which those are.
 
 use std::sync::Arc;
 
@@ -9,7 +11,7 @@ use axum::{
     extract::{FromRef, Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, put},
 };
 use chrono::{DateTime, Utc};
 use entity_access_core::models::AccessError;
@@ -18,20 +20,35 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 use {
     rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
+    rox_authorization_inbound::ActingUserAuthorization,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
 };
 
 use skills_core::model::{SkillContent, SkillError, SkillMatchType, SkillSummary};
-use skills_core::ports::SkillService;
+use skills_core::ports::BotSkillSetService;
+
+pub mod skill_sets;
 
 #[cfg(test)]
 mod test;
+
+use skill_sets::{acting_bot, list_bot_skills_handler, set_bot_skill_handler};
 
 /// Router state: the skill use cases and caller authentication.
 pub struct SkillRouterState<Svc, Auth> {
     service: Arc<Svc>,
     authorization: RoxAuthorizationState<Auth>,
+}
+
+impl<Svc: BotSkillSetService, Auth> SkillRouterState<Svc, Auth> {
+    /// The skills the caller may use: a bot's own set, or all of the user's.
+    fn skills_for(&self, caller: &ActingUserAuthorization) -> Arc<Svc> {
+        match acting_bot(caller) {
+            Some(bot) => Arc::new(self.service.for_bot(bot)),
+            None => self.service.clone(),
+        }
+    }
 }
 
 impl<Svc, Auth> Clone for SkillRouterState<Svc, Auth> {
@@ -169,6 +186,18 @@ pub struct SkillFailure {
     body: SkillErrorBody,
 }
 
+impl SkillFailure {
+    fn new(status: StatusCode, code: &str, error: String) -> Self {
+        Self {
+            status,
+            body: SkillErrorBody {
+                error,
+                code: code.to_owned(),
+            },
+        }
+    }
+}
+
 impl From<SkillError> for SkillFailure {
     fn from(error: SkillError) -> Self {
         let (status, code, message) = match &error {
@@ -210,17 +239,17 @@ impl From<SkillError> for SkillFailure {
                 "skill_listing_failed",
                 error.to_string(),
             ),
+            SkillError::TurnedOff => (StatusCode::FORBIDDEN, "skill_turned_off", error.to_string()),
+            SkillError::SkillSetUnavailable(_) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "skill_set_unavailable",
+                error.to_string(),
+            ),
         };
         if status.is_server_error() {
             tracing::error!(error = ?error, code, "skill request failed");
         }
-        Self {
-            status,
-            body: SkillErrorBody {
-                error: message,
-                code: code.to_owned(),
-            },
-        }
+        Self::new(status, code, message)
     }
 }
 
@@ -230,16 +259,24 @@ impl IntoResponse for SkillFailure {
     }
 }
 
-/// `GET /skills` and `GET /skills/{id}`.
+/// `GET /skills`, `GET /skills/{id}`, and each bot's skill set.
 pub fn skills_router<Svc, Auth, S>(state: SkillRouterState<Svc, Auth>) -> Router<S>
 where
-    Svc: SkillService,
+    Svc: BotSkillSetService,
     Auth: RoxAuthorizationService,
     S: Send + Sync + Clone + 'static,
 {
     Router::new()
         .route("/skills", get(list_skills_handler::<Svc, Auth>))
         .route("/skills/{id}", get(read_skill_handler::<Svc, Auth>))
+        .route(
+            "/bots/{bot_id}/skills",
+            get(list_bot_skills_handler::<Svc, Auth>),
+        )
+        .route(
+            "/bots/{bot_id}/skills/{skill_id}",
+            put(set_bot_skill_handler::<Svc, Auth>),
+        )
         .with_state(state)
 }
 
@@ -265,18 +302,18 @@ pub async fn list_skills_handler<Svc, Auth>(
     Query(query): Query<SkillsQuery>,
 ) -> Result<Json<SkillsResponse>, SkillFailure>
 where
-    Svc: SkillService,
+    Svc: BotSkillSetService,
     Auth: RoxAuthorizationService,
 {
     let user_id = &caller.authorization.user.rox_user_id;
+    let service = state.skills_for(&caller.authorization);
     let skills = match query.query {
         Some(name) => {
-            state
-                .service
+            service
                 .search_skills(user_id, &name, query.match_type.unwrap_or_default().into())
                 .await?
         }
-        None => state.service.list_skills(user_id).await?,
+        None => service.list_skills(user_id).await?,
     };
     Ok(Json(SkillsResponse {
         skills: skills.into_iter().map(SkillListing::from).collect(),
@@ -294,6 +331,7 @@ where
     responses(
         (status = 200, description = "The skill's instructions", body = SkillContentResponse),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "The skill is turned off for the calling agent", body = SkillErrorBody),
         (status = 404, description = "No skill the caller can view has this id", body = SkillErrorBody),
         (status = 500, description = "Reading failed", body = SkillErrorBody),
         (status = 503, description = "Access check unavailable", body = SkillErrorBody),
@@ -305,11 +343,11 @@ pub async fn read_skill_handler<Svc, Auth>(
     Path(id): Path<Uuid>,
 ) -> Result<Json<SkillContentResponse>, SkillFailure>
 where
-    Svc: SkillService,
+    Svc: BotSkillSetService,
     Auth: RoxAuthorizationService,
 {
     let skill = state
-        .service
+        .skills_for(&caller.authorization)
         .read_skill(&caller.authorization.user.rox_user_id, id)
         .await?;
     Ok(Json(skill.into()))

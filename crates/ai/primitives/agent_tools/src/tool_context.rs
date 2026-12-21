@@ -830,8 +830,10 @@ pub type ToolSkillService = skills_core::service::SkillServiceImpl<
 pub type ToolSkillToolContext = SkillToolContext<ToolSkillService>;
 
 /// Build the skill AI tool context from a search service client (skill
-/// search), soup service (listing), and document services (reading).
+/// search), soup service (listing), document services (reading), and the
+/// database holding each bot's skill set.
 pub fn build_skill_tool_context(
+    pool: sqlx::PgPool,
     search_service_client: Arc<search_service_client::SearchServiceClient>,
     soup_service: Arc<ToolSoupService>,
     documents: &ToolDocumentToolContext,
@@ -846,6 +848,7 @@ pub fn build_skill_tool_context(
             documents.entity_access_service.clone(),
             documents.lexical_client.clone(),
         ),
+        Arc::new(skills_outbound::pg_bot_skill_sets::PgBotSkillSets::new(pool)),
     ))
 }
 
@@ -2489,7 +2492,9 @@ pub fn no_op_schedule_context() -> RoutineToolContext {
 /// Individual tools should extract only the clients they need via `FromRef`.
 #[derive(Clone, FromRef)]
 pub struct ToolServiceContext {
-    /// Private explicit memory edits and current-team activity reads.
+    /// Private memory edits and current-team activity reads. Built per request
+    /// by a manual `FromRef` below, so it carries the running session.
+    #[from_ref(skip)]
     pub memory_tool_context: crate::memory::ToolMemoryContext,
     /// Read-only discovery of connectors the caller has not yet authorized.
     pub connector_tool_context: ToolConnectorToolContext,
@@ -2643,6 +2648,15 @@ impl FromRef<ToolServiceContext> for ToolExtensionToolContext {
     }
 }
 
+impl FromRef<ToolServiceContext> for crate::memory::ToolMemoryContext {
+    fn from_ref(context: &ToolServiceContext) -> Self {
+        context
+            .memory_tool_context
+            .clone()
+            .with_session(context.usage_context.agent_session_id)
+    }
+}
+
 impl FromRef<ToolServiceContext> for ToolCodingAgentToolContext {
     fn from_ref(context: &ToolServiceContext) -> Self {
         context
@@ -2654,9 +2668,11 @@ impl FromRef<ToolServiceContext> for ToolCodingAgentToolContext {
 
 impl ToolServiceContext {
     /// Run the mutating tools as `actor`, delegated for the requesting user,
-    /// instead of the default Rox AI bot. Hosts running a specific agent
+    /// instead of the default Rox AI bot, and offer only the skills `actor`
+    /// may use. Hosts running a specific agent
     /// call this once when they build the context for that agent's session.
     pub fn with_actor(mut self, actor: bot_id::BotId) -> Self {
+        self.memory_tool_context = self.memory_tool_context.with_actor(actor);
         self.document_tool_context = self.document_tool_context.with_actor(actor);
         self.message_tool_context = self.message_tool_context.with_actor(actor);
         self.image_generation_tool_context = self.image_generation_tool_context.with_actor(actor);
@@ -2670,6 +2686,7 @@ impl ToolServiceContext {
         self.crm_transfer_tool_context.actor = actor;
         self.databases_sql_tool_context = self.databases_sql_tool_context.with_actor(actor);
         self.coding_agent_tool_context = self.coding_agent_tool_context.with_actor(actor);
+        self.skill_tool_context = self.skill_tool_context.with_actor(actor);
         self
     }
 

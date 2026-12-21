@@ -9,6 +9,9 @@ use rootcause::Report;
 
 use super::*;
 use crate::model::{SkillContent, SkillMatchType};
+use crate::ports::BotSkillSetService;
+use crate::service::SkillServiceImpl;
+use crate::service::test::{FakeLister, FakeReader, FakeSearcher, FakeSkillSets, skill, user};
 
 /// The numbered skill a question asks about (`Skills::numbered` names them
 /// "Skill <id>").
@@ -432,4 +435,38 @@ async fn a_skill_without_a_description_needs_near_certainty_to_load() {
         .map(|skill| skill.document_id.as_u128())
         .collect();
     assert_eq!(suggested, [1]);
+}
+
+#[tokio::test]
+async fn a_skill_turned_off_for_the_bot_is_not_even_asked_about() {
+    let sets = FakeSkillSets::owning(&[bot_id::BotId::TEST_A]);
+    sets.store(bot_id::BotId::TEST_A, Uuid::from_u128(1), false);
+    let skills = SkillServiceImpl::new(
+        FakeSearcher::unused(),
+        FakeLister::returning(vec![
+            skill(1, "Skill 1", Some(100)),
+            skill(2, "Skill 2", Some(50)),
+        ]),
+        FakeReader::skill(),
+        sets,
+    )
+    .for_bot(bot_id::BotId::TEST_A);
+    let jev = Jev::scoring(&[(1, 0.99), (2, 0.99)]);
+    let cognition: Arc<dyn Cognition> = jev.clone();
+
+    let selection = select_skills(
+        &skills,
+        Some(&cognition),
+        &user(),
+        RoutingRequest {
+            latest: "request",
+            previous: None,
+        },
+        &[],
+        &CancellationToken::new(),
+    )
+    .await;
+
+    assert_eq!(jev.asked().concat(), [Uuid::from_u128(2).to_string()]);
+    assert_eq!(ids(&selection), [2]);
 }

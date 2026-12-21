@@ -6,9 +6,11 @@ version = "0.1.0"
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+agent_attribution = { workspace = true }
 ai_toolset = { workspace = true }
 async-trait = { workspace = true }
 axum = { workspace = true }
+bot_id = { workspace = true }
 chrono = { workspace = true }
 rox_user_id = { workspace = true }
 memory_core = { workspace = true, default-features = false }
@@ -16,10 +18,12 @@ schemars = { workspace = true }
 serde = { workspace = true }
 tracing = { workspace = true }
 utoipa = { workspace = true }
+uuid = { workspace = true }
 rox_authorization_core = {workspace = true, default-features = false}
 rox_authorization_inbound = {workspace = true, default-features = false}
 
 [dev-dependencies]
+bot_id = { workspace = true, features = ["test-utils"] }
 model_user = { workspace = true }
 rootcause = { workspace = true }
 tokio = { workspace = true }

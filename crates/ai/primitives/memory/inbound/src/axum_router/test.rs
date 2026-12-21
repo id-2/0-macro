@@ -1,6 +1,10 @@
 use super::*;
 use axum::{body::Body, http::Request};
-use memory_core::{Memory, Result, models::Activity};
+use bot_id::BotId;
+use memory_core::{
+    Memory, Result,
+    models::{Activity, BotMemoryEntry},
+};
 use model_user::UserContext;
 use rootcause::Report;
 use std::sync::Mutex;
@@ -20,7 +24,7 @@ impl RoxAuthorizationService for FakeAuthorization {
         &self,
         jwt: &str,
     ) -> std::result::Result<UserContext, Report<RoxAuthorizationError>> {
-        if jwt != "valid" {
+        if !["valid", "agent", "artifact"].contains(&jwt) {
             return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
         Ok(UserContext {
@@ -38,9 +42,17 @@ impl RoxAuthorizationService for FakeAuthorization {
         rox_authorization_core::models::ValidatedCredential,
         Report<RoxAuthorizationError>,
     > {
-        self.authorize(jwt)
+        let mut credential = self
+            .authorize(jwt)
             .await
-            .map(rox_authorization_core::models::ValidatedCredential::session)
+            .map(rox_authorization_core::models::ValidatedCredential::session)?;
+        if jwt == "agent" {
+            credential.identity.agent_id = Some(BotId::TEST_A);
+        }
+        if jwt == "artifact" {
+            credential.identity.artifact_id = Some(uuid::Uuid::from_u128(3));
+        }
+        Ok(credential)
     }
 
     async fn authorize_internal(
@@ -106,6 +118,71 @@ impl MemoryService for FakeMemoryService {
             return Err(MemoryError::Forbidden);
         }
         Ok(Vec::new())
+    }
+}
+
+const ENTRY: &str = "00000000-0000-0000-0000-000000000009";
+
+fn entry(content: &str, source: Option<uuid::Uuid>) -> BotMemoryEntry {
+    BotMemoryEntry {
+        id: ENTRY.parse().unwrap(),
+        content: content.to_owned(),
+        source_session_id: source,
+        created_at: chrono::DateTime::UNIX_EPOCH,
+        updated_at: chrono::DateTime::UNIX_EPOCH,
+    }
+}
+
+/// Agent A is the caller's own; any other has no memory of theirs.
+impl BotMemoryService for FakeMemoryService {
+    async fn bot_entries(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        bot: BotId,
+    ) -> Result<Option<Vec<BotMemoryEntry>>> {
+        assert_eq!(owner.as_ref(), CALLER);
+        Ok((bot == BotId::TEST_A).then(|| vec![entry("Reports on Fridays", None)]))
+    }
+
+    async fn remember(
+        &self,
+        owner: RoxUserIdStr<'static>,
+        bot: BotId,
+        content: &str,
+        source: Option<uuid::Uuid>,
+    ) -> Result<BotMemoryEntry> {
+        assert_eq!((owner.as_ref(), bot), (CALLER, BotId::TEST_A));
+        Ok(entry(content, source))
+    }
+
+    async fn replace_entry(
+        &self,
+        owner: RoxUserIdStr<'static>,
+        bot: Option<BotId>,
+        id: uuid::Uuid,
+        content: &str,
+        _source: Option<uuid::Uuid>,
+    ) -> Result<BotMemoryEntry> {
+        let own = bot == Some(BotId::TEST_A);
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("replace {owner} own={own} {id}"));
+        Ok(entry(content, None))
+    }
+
+    async fn delete_entry(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        bot: Option<BotId>,
+        id: uuid::Uuid,
+    ) -> Result<()> {
+        let own = bot == Some(BotId::TEST_A);
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("delete {owner} own={own} {id}"));
+        Ok(())
     }
 }
 
@@ -227,6 +304,146 @@ async fn user_activity_defaults_to_the_caller_and_forbids_strangers() {
         vec![
             "activity macro|caller@example.com macro|caller@example.com 2026-10-01 2026-10-31",
             "activity macro|caller@example.com macro|stranger@example.com 2026-10-01 2026-10-31",
+        ]
+    );
+}
+
+fn entries_request(token: &str, bot: Option<BotId>) -> Request<Body> {
+    let query = bot.map_or_else(String::new, |bot| format!("?botId={}", bot.as_uuid()));
+    Request::get(format!("/memory/entries{query}"))
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap()
+}
+
+#[tokio::test]
+async fn the_owner_lists_both_memories_as_entries() {
+    let service = Arc::new(FakeMemoryService::default());
+
+    let general = send(&service, entries_request("valid", None)).await;
+    let both = send(&service, entries_request("valid", Some(BotId::TEST_A))).await;
+    let foreign = send(&service, entries_request("valid", Some(BotId::TEST_B))).await;
+
+    assert_eq!(
+        general,
+        (
+            StatusCode::OK,
+            r#"{"general":{"revision":7,"entries":[{"line":1,"content":"Prefers metric units"}]},"bot":null}"#
+                .to_string()
+        )
+    );
+    assert_eq!(both.0, StatusCode::OK);
+    assert!(
+        both.1.contains(r#""content":"Reports on Fridays""#),
+        "{}",
+        both.1
+    );
+    assert_eq!(foreign.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn an_agent_reads_only_its_own_memory_whatever_agent_it_names() {
+    let service = Arc::new(FakeMemoryService::default());
+
+    let named = send(&service, entries_request("agent", Some(BotId::TEST_B))).await;
+    let artifact = send(&service, entries_request("artifact", Some(BotId::TEST_A))).await;
+
+    assert_eq!(named.0, StatusCode::OK);
+    assert!(
+        named.1.contains(r#""content":"Reports on Fridays""#),
+        "{}",
+        named.1
+    );
+    assert_eq!(artifact.0, StatusCode::OK);
+    assert!(artifact.1.ends_with(r#""bot":null}"#), "{}", artifact.1);
+}
+
+#[tokio::test]
+async fn only_an_agent_saves_entries_and_its_session_is_the_source() {
+    let service = Arc::new(FakeMemoryService::default());
+    let session = uuid::Uuid::from_u128(5);
+    let request = |token: &str| {
+        Request::post("/memory/entries")
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"content":"Reports on Mondays"}"#))
+            .unwrap()
+    };
+
+    let saved = agent_attribution::context::scope_attribution(
+        agent_attribution::context::Attribution {
+            session_id: Some(session),
+            ..Default::default()
+        },
+        send(&service, request("agent")),
+    )
+    .await;
+
+    assert_eq!(saved.0, StatusCode::OK);
+    assert!(
+        saved
+            .1
+            .contains(&format!(r#""sourceSessionId":"{session}""#)),
+        "{}",
+        saved.1
+    );
+    for token in ["valid", "artifact"] {
+        assert_eq!(
+            send(&service, request(token)).await.0,
+            StatusCode::FORBIDDEN,
+            "{token}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn entries_are_edited_by_their_owner_or_the_agent_that_holds_them() {
+    let service = Arc::new(FakeMemoryService::default());
+    let edit = |token: &str, code: bool| {
+        let mut request = Request::patch(format!("/memory/entries/{ENTRY}"))
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json");
+        if code {
+            request = request.header(rox_authorization_inbound::CODE_EXECUTION_HEADER, "1");
+        }
+        request
+            .body(Body::from(r#"{"content":"Reports on Mondays"}"#))
+            .unwrap()
+    };
+    let delete = |token: &str| {
+        Request::delete(format!("/memory/entries/{ENTRY}"))
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    assert_eq!(send(&service, edit("valid", false)).await.0, StatusCode::OK);
+    assert_eq!(send(&service, edit("agent", true)).await.0, StatusCode::OK);
+    assert_eq!(
+        send(&service, delete("valid")).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send(&service, delete("agent")).await.0,
+        StatusCode::NO_CONTENT
+    );
+    // A program that signs no agent acts for no agent.
+    assert_eq!(
+        send(&service, edit("valid", true)).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(&service, delete("artifact")).await.0,
+        StatusCode::FORBIDDEN
+    );
+
+    assert_eq!(
+        *service.calls.lock().unwrap(),
+        [
+            format!("replace {CALLER} own=false {ENTRY}"),
+            format!("replace {CALLER} own=true {ENTRY}"),
+            format!("delete {CALLER} own=false {ENTRY}"),
+            format!("delete {CALLER} own=true {ENTRY}"),
         ]
     );
 }

@@ -2,6 +2,8 @@ use super::*;
 use rox_uuid::Uuid;
 use std::sync::Mutex;
 
+mod bot_memory;
+
 #[derive(Clone, Default)]
 struct Repo(Arc<Mutex<Data>>);
 #[derive(Default)]

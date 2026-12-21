@@ -6,9 +6,9 @@ use std::sync::Arc;
 use tracing::Instrument;
 
 pub struct MemoryServiceImpl<R> {
-    repo: R,
+    pub(crate) repo: R,
     generator: Arc<dyn MemoryGenerator>,
-    judge: Arc<dyn MemoryJudge>,
+    pub(crate) judge: Arc<dyn MemoryJudge>,
     teams: Arc<dyn MemoryTeams>,
     activity: Arc<dyn MemoryActivity>,
 }

@@ -53,6 +53,7 @@ async fn assert_upgrade_resets_snapshot_and_gate(pool: sqlx::PgPool, from: PlanT
         agent_session_id: None,
         agent_user_id: None,
         routine: None,
+        bot_id: None,
         sponsorship_hold_id: None,
         cost: Usage {
             amount: UsageAmount::Tokens {

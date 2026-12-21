@@ -13,8 +13,9 @@ mod search_skills;
 use std::sync::Arc;
 
 use ai_toolset::AsyncToolCollection;
+use bot_id::BotId;
 
-use skills_core::ports::SkillService;
+use skills_core::ports::{BotSkillSetService, SkillService};
 
 pub use list_skills::{ListSkills, ListSkillsResponse};
 pub use read_skill::{ReadSkill, ReadSkillResponse};
@@ -40,6 +41,15 @@ impl<Svc: SkillService> SkillToolContext<Svc> {
         Self {
             service: Arc::new(service),
         }
+    }
+}
+
+impl<Svc: BotSkillSetService> SkillToolContext<Svc> {
+    /// Offer only the skills `actor` may use. Set by the host from its own
+    /// session or credential, never from a tool argument.
+    #[must_use]
+    pub fn with_actor(self, actor: BotId) -> Self {
+        Self::new(self.service.for_bot(actor))
     }
 }
 

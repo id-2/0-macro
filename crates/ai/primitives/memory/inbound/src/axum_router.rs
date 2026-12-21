@@ -3,11 +3,11 @@ use axum::{
     extract::{FromRef, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, patch},
 };
 use chrono::NaiveDate;
 use memory_core::{
-    MemoryError, MemoryService,
+    BotMemoryService, MemoryError, MemoryService,
     models::{ActivityReports, ExplicitMemory, MemoryEdit},
 };
 use rox_user_id::user_id::RoxUserIdStr;
@@ -20,6 +20,8 @@ use {
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
+/// Memory as separate entries: the user's general memory and an agent's own.
+pub mod entries;
 #[cfg(test)]
 mod test;
 
@@ -69,7 +71,7 @@ impl<T, Auth> FromRef<MemoryRouterState<T, Auth>> for RoxAuthorizationState<Auth
 
 pub fn memory_router<T, Auth, S>(state: MemoryRouterState<T, Auth>) -> Router<S>
 where
-    T: MemoryService + Send + Sync + 'static,
+    T: MemoryService + BotMemoryService,
     Auth: RoxAuthorizationService,
     S: Send + Sync + Clone + 'static,
 {
@@ -83,6 +85,16 @@ where
         .route(
             "/memory/activity",
             get(get_user_activity_handler::<T, Auth>),
+        )
+        .route(
+            "/memory/entries",
+            get(entries::list_memory_entries_handler::<T, Auth>)
+                .post(entries::create_memory_entry_handler::<T, Auth>),
+        )
+        .route(
+            "/memory/entries/{id}",
+            patch(entries::update_memory_entry_handler::<T, Auth>)
+                .delete(entries::delete_memory_entry_handler::<T, Auth>),
         )
         .with_state(state)
 }
@@ -267,6 +279,7 @@ fn memory_error_response(error: MemoryError) -> Response {
             StatusCode::BAD_REQUEST
         }
         MemoryError::Forbidden => StatusCode::FORBIDDEN,
+        MemoryError::NoBotMemory | MemoryError::EntryNotFound => StatusCode::NOT_FOUND,
         MemoryError::Rejected(_) => StatusCode::UNPROCESSABLE_ENTITY,
         MemoryError::ReviewUnavailable => StatusCode::SERVICE_UNAVAILABLE,
         MemoryError::AgentError(_)

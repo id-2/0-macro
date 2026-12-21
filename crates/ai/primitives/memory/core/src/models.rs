@@ -1,6 +1,7 @@
 //! Persisted memory components and calendar periods.
 use super::ports::{MemoryError, Result};
-use chrono::{Datelike, Duration, NaiveDate};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use rox_uuid::Uuid;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, Display, EnumString};
@@ -35,6 +36,8 @@ pub enum Granularity {
 pub enum MemoryKind {
     /// Private explicit memory the user asked to save.
     Explicit,
+    /// An entry an agent saved to its own memory.
+    Bot,
     /// A generated activity report teammates can read.
     Activity,
     /// A generated professional profile teammates can read.
@@ -89,6 +92,71 @@ pub struct ExplicitMemory {
     pub revision: i64,
 }
 
+/// The most one memory may hold, counting a line break per line.
+pub const MAX_MEMORY_BYTES: usize = 32_000;
+
+/// One thing an agent remembers.
+#[derive(Debug, Clone, PartialEq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BotMemoryEntry {
+    /// The entry's id.
+    pub id: Uuid,
+    /// One line of text.
+    pub content: String,
+    /// The agent session whose turn wrote the content, when known.
+    pub source_session_id: Option<Uuid>,
+    /// When the agent first saved the entry.
+    pub created_at: DateTime<Utc>,
+    /// When the agent or its owner last changed it.
+    pub updated_at: DateTime<Utc>,
+}
+
+/// One nonempty line of the user's general memory.
+#[derive(Debug, Clone, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct GeneralMemoryEntry {
+    /// Its one-based line, which edits address.
+    pub line: usize,
+    /// The line's text.
+    pub content: String,
+}
+
+/// The user's general memory as entries, all at one revision.
+#[derive(Debug, Clone, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct GeneralMemoryEntries {
+    /// The revision an edit of any of these lines must carry.
+    pub revision: i64,
+    /// The nonempty lines in order.
+    pub entries: Vec<GeneralMemoryEntry>,
+}
+
+impl From<ExplicitMemory> for GeneralMemoryEntries {
+    fn from(memory: ExplicitMemory) -> Self {
+        let entries = memory
+            .content
+            .lines()
+            .enumerate()
+            .filter(|(_, content)| !content.trim().is_empty())
+            .map(|(index, content)| GeneralMemoryEntry {
+                line: index + 1,
+                content: content.to_owned(),
+            })
+            .collect();
+
+        Self {
+            revision: memory.revision,
+            entries,
+        }
+    }
+}
+
+/// Memory content is one nonempty line.
+pub fn validate_line(content: &str) -> Result<()> {
+    if content.trim().is_empty() || content.contains(['\n', '\r']) {
+        return Err(MemoryError::InvalidContent);
+    }
+    Ok(())
+}
+
 /// An edit to one one-based line. A revision is required to prevent replay
 /// or concurrent edits from inserting twice or deleting a different line.
 #[derive(Debug, Clone, Deserialize, JsonSchema, utoipa::ToSchema)]
@@ -113,9 +181,7 @@ impl MemoryEdit {
             return Err(MemoryError::InvalidLine);
         }
         if let Some(content) = content {
-            if content.trim().is_empty() || content.contains(['\n', '\r']) {
-                return Err(MemoryError::InvalidContent);
-            }
+            validate_line(content)?;
             if insert {
                 lines.insert(index, content.clone());
             } else {
@@ -125,7 +191,7 @@ impl MemoryEdit {
             lines.remove(index);
         }
         let result = lines.join("\n");
-        if result.len() > 32_000 {
+        if result.len() > MAX_MEMORY_BYTES {
             return Err(MemoryError::InvalidContent);
         }
         Ok(result)

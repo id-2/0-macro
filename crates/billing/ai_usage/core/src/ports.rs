@@ -95,6 +95,10 @@ pub enum AiFeature {
     EmailDraftReply,
     /// A reply draft written by the free model. Recorded, never billed.
     EmailDraftReplyFree,
+    /// What a user-owned bot does without its owner asking turn by turn: a
+    /// routine run's agent step. Held to the owner's daily limit for bots, so
+    /// it never counts toward the allowance their conversations use.
+    BotBackground,
 }
 
 /// Strip a provider prefix from a routing id, yielding the bare model api id
@@ -289,6 +293,8 @@ pub struct CompletionUsage {
     /// The agent teammate that made the call, when it is billed to `user`
     /// (its creator), if any.
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
+    /// The user-owned bot the completion was made for, if any.
+    pub bot_id: Option<Uuid>,
     /// The routine run the completion was part of, if any.
     pub routine: Option<RoutineUsage>,
     /// The sponsorship hold that reserved funds for this completion, if any.
@@ -350,6 +356,8 @@ pub struct UsageEvent {
     pub agent_session_id: Option<Uuid>,
     /// The agent teammate that made the call, if any.
     pub agent_user_id: Option<RoxUserIdStr<'static>>,
+    /// The user-owned bot the completion was made for, if any.
+    pub bot_id: Option<Uuid>,
     /// The routine run the completion was part of, if any.
     pub routine: Option<RoutineUsage>,
     /// The sponsorship hold that reserved funds for this completion, if any.
@@ -483,6 +491,7 @@ impl UsageContext {
             agent_api_key_id: self.agent_api_key_id,
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
+            bot_id: None,
             routine: self.routine,
             sponsorship_hold_id: self.sponsorship_hold_id,
         }
@@ -499,6 +508,7 @@ impl UsageContext {
             agent_api_key_id: self.agent_api_key_id,
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
+            bot_id: None,
             routine: self.routine,
             sponsorship_hold_id: self.sponsorship_hold_id,
         }
@@ -515,6 +525,7 @@ impl UsageContext {
             agent_api_key_id: self.agent_api_key_id,
             agent_session_id: self.agent_session_id,
             agent_user_id: self.agent_user_id,
+            bot_id: None,
             routine: self.routine,
             sponsorship_hold_id: self.sponsorship_hold_id,
         }

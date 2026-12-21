@@ -23,6 +23,32 @@ not …"), stored in `skill_description` (one row per skill document, at most
 - Skills made before descriptions existed have no row and route on their
   name alone, at a higher bar (below).
 
+## Which skills a bot may use
+
+A user's bot uses its owner's skills, except those turned off for it. The
+`bot_skill_set` table holds one row per bot and skill (`bot_id`, `skill_id`,
+`enabled`, `updated_at`); a skill with no row works for the bot as it does for
+its owner. Built-in and extension skills can be turned off too.
+
+`SkillServiceImpl::for_bot` applies the set to every use: automatic loading,
+`ListSkills`, `SearchSkills`, `ReadSkill`, and `GET /skills` and
+`GET /skills/{id}` behind the SDK. Reading a skill that is off is refused
+(`skill_turned_off`). A skill the session loaded earlier stops being sent from
+the next turn after it is turned off. When the set cannot be read, the bot gets
+no skills. The bot is the session's own (`ToolServiceContext::with_actor`) or
+the one the caller's credential is signed for, never a request argument.
+
+The set covers the skill tools, not document access: a skill is a document,
+and an agent that has its id can still open it as one.
+
+- `GET /bots/{bot_id}/skills` lists what the owner turned on or off.
+- `PUT /bots/{bot_id}/skills/{skill_id}` with `{"enabled": bool}` changes one.
+  A program (`is_program_run`, or a bot's or harness's credential) may only
+  turn a skill off; turning one on is refused with `enable_needs_owner`.
+
+Both answer 404 unless `bots.owner_user_id` is the caller, so team bots have
+no set.
+
 ## Loading skills a request needs
 
 Behind the `auto-skills` PostHog flag, `agent_inmem` routes each
@@ -32,7 +58,7 @@ conversation turn before it runs, in the same join as memory and SDK docs:
 turn ─┬─ memory, SDK docs, auto model ...
       └─ skills_core::selection::select_skills
            list ≤256 of the user's skills (soup, access-checked), newest first,
-             with descriptions; skip ones this session loaded or the request @mentions
+             with descriptions, without those turned off for the bot; skip ones this session loaded or the request @mentions
            ceil(n/32) parallel Jev calls (≤8): "Would skill X help? <description>"
            1 s deadline; a late or failed call loses only its own skills, and
              when none answers nothing loads and the turn runs as usual
