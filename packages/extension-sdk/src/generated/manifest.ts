@@ -244,10 +244,51 @@ export type ChoiceOption_Serialize = {
 /**  A full git commit id. */
 export type CommitId = string;
 
-/**  The Rox and SDK versions the release runs on. Both bounds are mandatory. */
-export type Compatibility = {
+/**
+ *  The Rox and SDK versions the release runs on. Both bounds are mandatory.
+ *  The manifest format and the host features are checked apart from `sdk`,
+ *  so a new host feature does not move the SDK out of existing ranges.
+ */
+export type Compatibility = Compatibility_Serialize | Compatibility_Deserialize;
+
+/**
+ *  The Rox and SDK versions the release runs on. Both bounds are mandatory.
+ *  The manifest format and the host features are checked apart from `sdk`,
+ *  so a new host feature does not move the SDK out of existing ranges.
+ */
+export type Compatibility_Deserialize = {
   rox: RoxRange;
   sdk: SemVerRange;
+  /**
+   *  The manifest format, at least 1. Absent means 1. A host refuses a
+   *  format newer than the one it reads with `schema_invalid`.
+   */
+  manifestFormat?: number;
+  /**
+   *  Host features the release needs, such as `documentProvider`. A host
+   *  that lacks one refuses the release with `capability_unavailable`.
+   */
+  requires?: HostFeature[];
+};
+
+/**
+ *  The Rox and SDK versions the release runs on. Both bounds are mandatory.
+ *  The manifest format and the host features are checked apart from `sdk`,
+ *  so a new host feature does not move the SDK out of existing ranges.
+ */
+export type Compatibility_Serialize = {
+  rox: RoxRange;
+  sdk: SemVerRange;
+  /**
+   *  The manifest format, at least 1. Absent means 1. A host refuses a
+   *  format newer than the one it reads with `schema_invalid`.
+   */
+  manifestFormat?: number;
+  /**
+   *  Host features the release needs, such as `documentProvider`. A host
+   *  that lacks one refuses the release with `capability_unavailable`.
+   */
+  requires?: HostFeature[];
 };
 
 /**  The host menu a `composerSource` adds rows to. */
@@ -2503,7 +2544,7 @@ export type ExtensionManifest_Deserialize = {
   version: SemVer;
   display: Display_Deserialize;
   listing?: Listing_Deserialize;
-  compatibility: Compatibility;
+  compatibility: Compatibility_Deserialize;
   platforms: Platform[];
   locales: Locales;
   execution: Execution_Deserialize;
@@ -2541,7 +2582,7 @@ export type ExtensionManifest_Serialize = {
   version: SemVer;
   display: Display_Serialize;
   listing?: Listing_Serialize;
-  compatibility: Compatibility;
+  compatibility: Compatibility_Serialize;
   platforms: Platform[];
   locales: Locales;
   execution: Execution_Serialize;
@@ -2763,6 +2804,12 @@ export type HandlerName = string;
 
 /**  Where an event handler runs. */
 export type HandlerSide = 'web' | 'server';
+
+/**
+ *  A host feature a release needs, such as `documentProvider`. A host
+ *  refuses a release that names a feature it does not provide.
+ */
+export type HostFeature = string;
 
 /**
  *  A host name pattern of a `network.connect` scope. `*.` covers one

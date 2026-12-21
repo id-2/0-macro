@@ -9,7 +9,7 @@ use crate::decode::decode_manifest;
 use crate::ids::PackageId;
 use crate::manifest::{ExtensionManifest, Platform};
 use crate::problem::{Problem, ProblemCode};
-use crate::version::{RoxVersion, SemVer, SemVerRange};
+use crate::version::{HOST_FEATURES, MANIFEST_FORMAT, RoxVersion, SemVer, SemVerRange};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most extension rail panels the enabled packages of one profile hold. The
@@ -81,8 +81,30 @@ pub const ICON_NAMES: &[&str] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostFacts {
     pub rox: RoxVersion,
-    pub sdk: SemVer,
+    pub api: HostApi,
     pub platform: Platform,
+}
+
+/// The extension API a build offers, apart from its Rox version: the SDK it
+/// implements and the host features it provides. The manifest format it reads
+/// is [`MANIFEST_FORMAT`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostApi {
+    pub sdk: SemVer,
+    pub features: BTreeSet<String>,
+}
+
+impl HostApi {
+    /// This build: [`crate::SDK_VERSION`] and [`HOST_FEATURES`].
+    pub fn current() -> Self {
+        Self {
+            sdk: SemVer::sdk(),
+            features: HOST_FEATURES
+                .iter()
+                .map(|feature| (*feature).to_owned())
+                .collect(),
+        }
+    }
 }
 
 /// The handler names each bundled module of the release exports. `None`
@@ -130,12 +152,20 @@ pub fn validate(input: ValidationInput<'_>) -> Result<ExtensionManifest, Vec<Pro
     }
 }
 
-/// Step 2: `sdk_too_old`, `sdk_too_new`, `rox_too_old`, `rox_too_new`,
+/// Step 2: [`check_api_fit`], then `rox_too_old`, `rox_too_new`,
 /// `platform_unsupported`. "Too old" means the host is below `min`.
 pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Problem> {
-    let mut problems = Vec::new();
-    problems.extend(check_sdk_fit(&manifest.compatibility.sdk, &host.sdk));
-    let rox = &manifest.compatibility.rox;
+    let compatibility = &manifest.compatibility;
+    let mut problems = check_api_fit(
+        &compatibility.sdk,
+        compatibility.manifest_format,
+        compatibility
+            .requires
+            .iter()
+            .map(|feature| feature.as_str()),
+        &host.api,
+    );
+    let rox = &compatibility.rox;
     if host.rox < rox.min {
         problems.push(Problem::new(
             ProblemCode::RoxTooOld,
@@ -157,6 +187,48 @@ pub fn check_host_fit(manifest: &ExtensionManifest, host: &HostFacts) -> Vec<Pro
         ));
     }
     problems
+}
+
+/// The extension-API part of step 2, in this order: `schema_invalid` for a
+/// manifest format this build does not read, `capability_unavailable` for
+/// each required feature `host` lacks, then [`check_sdk_fit`]. The service
+/// admits signed catalog releases with it too, so an index entry and a
+/// manifest meet the same rule, and an unknown feature name refuses the
+/// release instead of passing unnoticed.
+pub fn check_api_fit<S: AsRef<str>>(
+    sdk: &SemVerRange,
+    manifest_format: Option<u32>,
+    requires: impl IntoIterator<Item = S>,
+    host: &HostApi,
+) -> Vec<Problem> {
+    let mut problems = Vec::new();
+    problems.extend(check_manifest_format(manifest_format));
+    for (index, feature) in requires.into_iter().enumerate() {
+        if !host.features.contains(feature.as_ref()) {
+            problems.push(Problem::new(
+                ProblemCode::CapabilityUnavailable,
+                format!("compatibility.requires[{index}]"),
+                "needs a host feature this host does not provide",
+            ));
+        }
+    }
+    problems.extend(check_sdk_fit(sdk, &host.sdk));
+    problems
+}
+
+/// `schema_invalid` unless `format`, absent meaning 1, is one this build
+/// reads: 1 to [`MANIFEST_FORMAT`].
+pub fn check_manifest_format(format: Option<u32>) -> Option<Problem> {
+    let format = format.unwrap_or(1);
+    (!(1..=MANIFEST_FORMAT).contains(&format)).then(|| {
+        Problem::new(
+            ProblemCode::SchemaInvalid,
+            "compatibility.manifestFormat",
+            format!(
+                "should be a manifest format from 1 to {MANIFEST_FORMAT}, the ones this host reads"
+            ),
+        )
+    })
 }
 
 /// The SDK part of step 2: `sdk_too_old` when `host` is below `range.min`,

@@ -6,6 +6,7 @@ const TEAM_TASKS: &str = include_str!("../fixtures/rox.team-tasks.json");
 const INTERACTIVE_ANSWERS: &str = include_str!("../fixtures/rox.interactive-answers.json");
 const WORK_PROGRESS: &str = include_str!("../fixtures/rox.work-progress.json");
 const INBOX_BOT: &str = include_str!("../fixtures/rox.bots.inbox.json");
+const COMPATIBILITY_CASES: &str = include_str!("../fixtures/compatibility-cases.json");
 
 fn fixture(text: &str) -> Value {
     serde_json::from_str(text).expect("fixtures are JSON")
@@ -14,7 +15,7 @@ fn fixture(text: &str) -> Value {
 fn host() -> HostFacts {
     HostFacts {
         rox: RoxVersion::parse("2026.4.28.0").unwrap(),
-        sdk: SemVer::sdk(),
+        api: HostApi::current(),
         platform: Platform::Web,
     }
 }
@@ -238,7 +239,7 @@ fn an_empty_range_is_compat_range_empty() {
 #[test]
 fn the_host_outside_a_range_names_the_side() {
     fails_with(ProblemCode::SdkTooOld, |value| {
-        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.1", "below": "0.3.0" });
+        *at(value, "/compatibility/sdk") = json!({ "min": "0.2.2", "below": "0.3.0" });
     });
     fails_with(ProblemCode::SdkTooNew, |value| {
         *at(value, "/compatibility/sdk") = json!({ "min": "0.0.1", "below": "0.1.0" });
@@ -255,6 +256,131 @@ fn the_host_outside_a_range_names_the_side() {
     });
     fails_with(ProblemCode::PlatformUnsupported, |value| {
         *at(value, "/platforms") = json!(["ios"])
+    });
+}
+
+#[test]
+fn the_shared_compatibility_table_holds() {
+    let table = fixture(COMPATIBILITY_CASES);
+    // The TypeScript SDK checks its constants against the same block.
+    assert_eq!(
+        table["thisHost"],
+        json!({ "sdk": SDK_VERSION, "manifestFormat": MANIFEST_FORMAT, "features": HOST_FEATURES })
+    );
+    // The TypeScript SDK reports each of these bounds as `schema_invalid`.
+    for malformed in table["malformedVersions"].as_array().unwrap() {
+        assert!(
+            SemVer::parse(malformed.as_str().unwrap()).is_err(),
+            "{malformed}"
+        );
+    }
+    let cases = table["cases"].as_array().expect("cases is a list");
+    assert!(cases.len() > 10);
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let compatibility = &case["compatibility"];
+        let sdk = SemVerRange {
+            min: SemVer::parse(compatibility["sdk"]["min"].as_str().unwrap()).unwrap(),
+            below: SemVer::parse(compatibility["sdk"]["below"].as_str().unwrap()).unwrap(),
+        };
+        let format = compatibility["manifestFormat"]
+            .as_u64()
+            .map(|format| u32::try_from(format).unwrap());
+        let requires: Vec<&str> = compatibility["requires"]
+            .as_array()
+            .map(|names| names.iter().map(|name| name.as_str().unwrap()).collect())
+            .unwrap_or_default();
+        let host = HostApi {
+            sdk: SemVer::parse(case["host"]["sdk"].as_str().unwrap()).unwrap(),
+            features: case["host"]["features"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|name| name.as_str().unwrap().to_owned())
+                .collect(),
+        };
+        let found: Vec<Value> = check_api_fit(&sdk, format, requires, &host)
+            .iter()
+            .map(|problem| json!({ "code": problem.code.as_str(), "place": problem.place }))
+            .collect();
+        assert_eq!(Value::Array(found), case["problems"], "{name}");
+    }
+}
+
+#[test]
+fn a_manifest_without_the_new_fields_is_format_1_and_needs_no_feature() {
+    let manifest = decoded(TEAM_TASKS);
+    assert_eq!(manifest.compatibility.manifest_format, None);
+    assert!(manifest.compatibility.requires.is_empty());
+    assert_eq!(
+        check_manifest_format(manifest.compatibility.manifest_format),
+        None
+    );
+    // Writing it back adds neither field.
+    let written = serde_json::to_value(&manifest).unwrap();
+    assert_eq!(
+        written["compatibility"],
+        fixture(TEAM_TASKS)["compatibility"]
+    );
+
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["manifestFormat"] = json!(1);
+    assert_eq!(codes_with(&value, &[]), vec![]);
+}
+
+#[test]
+fn a_newer_manifest_format_is_refused_before_its_members_are_read() {
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["manifestFormat"] = json!(2);
+    // A member only format 2 knows would otherwise be the reported problem.
+    value["documentFormats"] = json!([]);
+    let problems = decode_manifest(&value).unwrap_err();
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::SchemaInvalid);
+    assert_eq!(problems[0].place, "compatibility.manifestFormat");
+
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        at(value, "/compatibility")["manifestFormat"] = json!(0);
+    });
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        at(value, "/compatibility")["manifestFormat"] = json!("1");
+    });
+}
+
+#[test]
+fn a_required_host_feature_is_checked_apart_from_the_sdk() {
+    let mut value = fixture(TEAM_TASKS);
+    at(&mut value, "/compatibility")["requires"] = json!(["documentProvider"]);
+    let manifest = decode_manifest(&value).unwrap();
+    let (exports, messages) = module_for(&manifest);
+    let validate_on = |api: HostApi| {
+        validate(ValidationInput {
+            manifest: &value,
+            host: &HostFacts { api, ..host() },
+            exports: &exports,
+            messages: &messages,
+            profile: &[],
+        })
+    };
+
+    // This build provides no feature yet: the release is refused, typed.
+    let problems = validate_on(HostApi::current()).unwrap_err();
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].code, ProblemCode::CapabilityUnavailable);
+    assert_eq!(problems[0].place, "compatibility.requires[0]");
+
+    let mut with_documents = HostApi::current();
+    with_documents
+        .features
+        .insert("documentProvider".to_owned());
+    assert!(validate_on(with_documents).is_ok());
+
+    // An unknown name refuses the release too, and a malformed one is a schema problem.
+    fails_with(ProblemCode::CapabilityUnavailable, |value| {
+        at(value, "/compatibility")["requires"] = json!(["teleport"]);
+    });
+    fails_with(ProblemCode::SchemaInvalid, |value| {
+        at(value, "/compatibility")["requires"] = json!(["document-provider"]);
     });
 }
 
@@ -278,12 +404,24 @@ fn every_bundled_manifest_fits_the_host_sdk() {
         let value: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let manifest = decode_manifest(&value)
             .unwrap_or_else(|problems| panic!("{}: {problems:?}", path.display()));
-        assert_eq!(
-            check_sdk_fit(&manifest.compatibility.sdk, &SemVer::sdk()),
-            None,
-            "{}",
-            path.display()
-        );
+        let compatibility = &manifest.compatibility;
+        let mut with_documents = HostApi::current();
+        with_documents
+            .features
+            .insert("documentProvider".to_owned());
+        for host in [HostApi::current(), with_documents] {
+            assert_eq!(
+                check_api_fit(
+                    &compatibility.sdk,
+                    compatibility.manifest_format,
+                    compatibility.requires.iter().map(HostFeature::as_str),
+                    &host,
+                ),
+                vec![],
+                "{}",
+                path.display()
+            );
+        }
         for contribution in &manifest.contributions {
             if let Contribution::Panel {
                 icon: Some(icon), ..

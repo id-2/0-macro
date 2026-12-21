@@ -508,8 +508,8 @@ fn advertised_status(capability: Capability) -> CapabilityStatus {
 
 pub fn surface_catalog() -> SurfaceCatalog {
     SurfaceCatalog {
-        sdk_version: "0.2.0".to_owned(),
-        manifest_version: 1,
+        sdk_version: crate::SDK_VERSION.to_owned(),
+        manifest_version: crate::MANIFEST_FORMAT,
         contribution_kinds: ALL_CONTRIBUTION_KINDS
             .into_iter()
             .map(contribution_surface)
