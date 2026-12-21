@@ -231,6 +231,79 @@ async fn a_run_holds_its_share_until_it_ends_or_its_time_is_over(pool: PgPool) {
     assert_eq!(f.reserved(next).await, Some(3_500_000));
 }
 
+/// Time in a browser is set aside from the same day as runs, and only what of
+/// it isn't recorded yet. A working run's own browser is within its share.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_browser_and_a_run_share_the_limit(pool: PgPool) {
+    let f = fixture(pool).await;
+    f.set_limit(DOLLAR).await;
+    let browser = async |run: Option<Uuid>| {
+        let id = generate_uuid_v7();
+        sqlx::query!(
+            r#"INSERT INTO bot_browser_sessions
+                   (id, bot_id, user_id, agent_session_id, run_id, price_per_hour_micros)
+               VALUES ($1, $2, $3, $1, $4, 90000)"#,
+            id,
+            f.bot.as_uuid(),
+            USER_A,
+            run,
+        )
+        .execute(&f.pool)
+        .await
+        .unwrap();
+        id
+    };
+    let keeper = f.keeper();
+    let talk = browser(None).await;
+    let set_aside = keeper.admit_browser(talk, None, 400_000).await.unwrap();
+    assert_eq!(set_aside, 400_000);
+    sqlx::query!(
+        "UPDATE bot_browser_sessions SET charged_micros = 100000 WHERE id = $1",
+        talk,
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+
+    let (first, second) = (f.routine().await, f.routine().await);
+    let run = f.start(&first, Utc::now()).await;
+    f.gate().authorize_paid_send(&first, None).await.unwrap();
+    assert_eq!(f.reserved(run).await, Some(700_000));
+    let own = browser(Some(run)).await;
+    let set_aside = keeper.admit_browser(own, Some(run), 180_000).await.unwrap();
+    assert_eq!(set_aside, 180_000);
+    // Another of the same run gets what neither the run spent nor the first
+    // may still use.
+    f.spend(run, 0.5).await;
+    let second_own = browser(Some(run)).await;
+    let set_aside = keeper
+        .admit_browser(second_own, Some(run), 180_000)
+        .await
+        .unwrap();
+    assert_eq!(set_aside, 20_000);
+    sqlx::query!(
+        "UPDATE bot_browser_sessions SET finished_at = now() WHERE id = $1",
+        second_own,
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+
+    // Its run is over and the browser isn't: it holds its share by itself.
+    f.finish(run).await;
+    sqlx::query!(
+        "UPDATE bot_browser_sessions SET finished_at = now() WHERE id = $1",
+        talk,
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    let next = f.start(&second, Utc::now()).await;
+    f.gate().authorize_paid_send(&second, None).await.unwrap();
+    // Of the dollar the first run spent half, and its browser may use 180,000.
+    assert_eq!(f.reserved(next).await, Some(320_000));
+}
+
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_repeat_of_a_firing_whose_attempt_died_is_admitted_anew(pool: PgPool) {
     let f = fixture(pool).await;

@@ -2,6 +2,7 @@ use std::{future::Future, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result};
 use axum::Router;
+use bots_outbound::browser_sessions::{AnswersAndBrowsers, PgBrowserSessions};
 use bots_outbound::pg_bots_repo::PgBotsRepo;
 use chrono::Utc;
 use connection_gateway_client::client::ConnectionGatewayClient;
@@ -57,6 +58,7 @@ use scheduled_action_core::target_runner::{SessionContinuations, TargetRunner};
 use scheduled_action_core::target_validation::TargetValidation;
 use scheduled_action_core::templates::RoutineTemplateServiceImpl;
 use scheduled_action_core::usage::RoutineUsageServiceImpl;
+use scheduled_action_core::waiting_runs::SessionReplies;
 use scheduled_action_inbound::bot_limit_router::{BotLimitRouterState, bot_limit_router};
 use scheduled_action_inbound::event_run_worker::run_event_worker;
 use scheduled_action_inbound::initiative_router::{InitiativeRouterState, initiative_router};
@@ -1139,6 +1141,12 @@ where
     let bot_permissions = Arc::new(bots_outbound::action_modes::RoutineActionModes(
         crate::action_modes::action_modes(&db),
     ));
+    // Those answers, and what owners did in their bots' browsers.
+    let bot_browsers = PgBrowserSessions::new(db.clone());
+    let owner_answers = Arc::new(AnswersAndBrowsers {
+        actions: Arc::clone(&bot_permissions),
+        browsers: bot_browsers.clone(),
+    });
     let dry_runs = DryRuns {
         records: Arc::new(PgRunLog::new(db.clone())),
         permissions: bot_permissions.clone(),
@@ -1151,7 +1159,7 @@ where
         TargetRunner::new(Arc::clone(&sessions))
             .with_sponsored_runs(Arc::clone(&sponsored_runs), binding_signer.clone())
             .with_run_log(Arc::clone(&run_log))
-            .with_owner_answers(bot_permissions.clone())
+            .with_owner_answers(owner_answers.clone())
             .with_bot_limits(Arc::clone(&bot_limits))
             .with_skills(Arc::new(
                 scheduled_action_outbound::registry_routine_skills::RegistryRoutineSkills::new(
@@ -1196,8 +1204,8 @@ where
     )
     .with_stops(run_stops.clone())
     .with_run_log(run_log)
-    .with_permissions(bot_permissions.clone())
-    .with_waiting_runs(Arc::new(PgWaitingRuns::new(db.clone())), bot_permissions)
+    .with_permissions(bot_permissions)
+    .with_waiting_runs(Arc::new(PgWaitingRuns::new(db.clone())), owner_answers)
     .with_admission(Arc::clone(&ai_admission))
     .with_sponsorship(Arc::clone(&sponsorship))
     .with_observer(Arc::new((
@@ -1233,13 +1241,15 @@ where
     let service_executor = Arc::new(dispatcher_executor.clone());
     let waiting_runs: waiting_runs::Pass = {
         let executor = Arc::clone(&service_executor);
-        Arc::new(move |replies| {
+        Arc::new(move |replies: Arc<dyn SessionReplies>| {
             let executor = Arc::clone(&executor);
+            let browsers = bot_browsers.clone();
             let sessions = Arc::new(SessionContinuations {
                 runner: Arc::clone(&target_runner),
-                replies,
+                replies: Arc::clone(&replies),
             });
             Box::pin(async move {
+                waiting_runs::tell_conversations(&browsers, replies.as_ref()).await;
                 // Its span records a failure; the next pass tries again.
                 let _ = executor.take_up_waiting(&sessions).await;
             })

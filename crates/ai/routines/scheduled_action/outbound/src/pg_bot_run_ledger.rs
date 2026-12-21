@@ -15,7 +15,7 @@ use chrono::Utc;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use sqlx::postgres::PgListener;
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
@@ -80,6 +80,102 @@ impl LockedRun for PgLockedRun {
     }
 }
 
+/// A browser to admit, under the same lock.
+struct PgLockedBrowser {
+    tx: Transaction<'static, Postgres>,
+    run: AskingRun,
+}
+
+#[async_trait::async_trait]
+impl LockedRun for PgLockedBrowser {
+    fn run(&self) -> &AskingRun {
+        &self.run
+    }
+
+    async fn admit(mut self: Box<Self>, micros: i64) -> Result<()> {
+        let admitted = sqlx::query!(
+            r#"
+            UPDATE bot_browser_sessions SET reserved_micros = $2
+            WHERE id = $1 AND finished_at IS NULL
+            "#,
+            self.run.run_id,
+            micros,
+        )
+        .execute(&mut *self.tx)
+        .await?;
+        anyhow::ensure!(
+            admitted.rows_affected() == 1,
+            "the browser was closed before it was admitted"
+        );
+        self.tx.commit().await?;
+        Ok(())
+    }
+}
+
+/// What `owner`'s bots may still spend besides `asking`: their runs, and the
+/// browsers that no working run pays for.
+async fn reserved_by_others(
+    db: &mut PgConnection,
+    owner: &str,
+    asking: Uuid,
+) -> Result<Vec<AdmittedRun>> {
+    let working_since = Utc::now() - MAX_ACTION_TIME;
+    // A run left open by a process that died spends nothing once its time
+    // is over, and one that waits for its owner spends nothing now.
+    let runs = sqlx::query!(
+        r#"
+        SELECT run.run_id, run.reserved_micros AS "reserved_micros!",
+               routine.bot_id AS "bot_id!"
+        FROM scheduled_action AS routine
+        JOIN scheduled_action_run AS run
+            ON run.action_id = routine.id AND run.finished_at IS NULL
+        WHERE routine.owner = $1 AND routine.bot_id IS NOT NULL
+          AND run.run_id <> $2 AND run.reserved_micros IS NOT NULL
+          AND run.waiting_until IS NULL
+          AND COALESCE(run.resumed_at, run.started_at) > $3
+        "#,
+        owner,
+        asking,
+        working_since,
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    // A browser's recorded time is in the day's total already. While the run
+    // that opened it works, the browser is within what that run was given.
+    let browsers = sqlx::query!(
+        r#"
+        SELECT browser.id, browser.bot_id,
+               browser.reserved_micros - browser.charged_micros AS "left!"
+        FROM bot_browser_sessions AS browser
+        WHERE browser.user_id = $1 AND browser.finished_at IS NULL AND browser.id <> $2
+          AND browser.reserved_micros > browser.charged_micros
+          AND NOT EXISTS (
+              SELECT 1 FROM scheduled_action_run AS run
+              WHERE run.run_id = browser.run_id AND run.finished_at IS NULL
+                AND run.waiting_until IS NULL
+                AND COALESCE(run.resumed_at, run.started_at) > $3
+          )
+        "#,
+        owner,
+        asking,
+        working_since,
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+    let runs = runs.into_iter().map(|run| AdmittedRun {
+        run_id: run.run_id,
+        bot_id: BotId::new_from_uuid(run.bot_id),
+        reserved_micros: run.reserved_micros,
+    });
+    let browsers = browsers.into_iter().map(|browser| AdmittedRun {
+        run_id: browser.id,
+        bot_id: BotId::new_from_uuid(browser.bot_id),
+        reserved_micros: browser.left,
+    });
+    Ok(runs.chain(browsers).collect())
+}
+
 fn owner_id(owner: String) -> Result<RoxUserIdStr<'static>> {
     RoxUserIdStr::try_from(owner).context("a bot's routine has an owner who isn't a user")
 }
@@ -130,43 +226,74 @@ impl BotRunLedger for PgBotRunLedger {
             return Ok(None);
         };
 
-        // A run left open by a process that died spends nothing once its time
-        // is over, and one that waits for its owner spends nothing now.
-        let others = sqlx::query!(
-            r#"
-            SELECT run.run_id, run.reserved_micros AS "reserved_micros!",
-                   routine.bot_id AS "bot_id!"
-            FROM scheduled_action AS routine
-            JOIN scheduled_action_run AS run
-                ON run.action_id = routine.id AND run.finished_at IS NULL
-            WHERE routine.owner = $1 AND routine.bot_id IS NOT NULL
-              AND run.run_id <> $2 AND run.reserved_micros IS NOT NULL
-              AND run.waiting_until IS NULL
-              AND COALESCE(run.resumed_at, run.started_at) > $3
-            "#,
-            asking.owner,
-            asking.run_id,
-            Utc::now() - MAX_ACTION_TIME,
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-
         let run = AskingRun {
             run_id: asking.run_id,
+            others: reserved_by_others(&mut tx, &asking.owner, asking.run_id).await?,
             owner: owner_id(asking.owner)?,
             bot_id: BotId::new_from_uuid(asking.bot_id),
             priority: priority(&asking.bot_priority)?,
             reserved_micros: asking.reserved_micros,
-            others: others
-                .into_iter()
-                .map(|other| AdmittedRun {
-                    run_id: other.run_id,
-                    bot_id: BotId::new_from_uuid(other.bot_id),
-                    reserved_micros: other.reserved_micros,
-                })
-                .collect(),
+            run_browsers_micros: 0,
         };
         Ok(Some(Box::new(PgLockedRun { tx, run })))
+    }
+
+    async fn lock_browser(&self, browser: Uuid) -> Result<Option<Box<dyn LockedRun>>> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query!("SET LOCAL lock_timeout = '10s'")
+            .execute(&mut *tx)
+            .await?;
+        // The lock runs are admitted under.
+        sqlx::query!(
+            r#"
+            SELECT 1 AS locked
+            FROM pg_advisory_xact_lock(
+                hashtextextended('bot_daily_limit:' || (
+                    SELECT user_id FROM bot_browser_sessions WHERE id = $1
+                ), 0)
+            )
+            "#,
+            browser,
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+
+        let asking = sqlx::query!(
+            r#"
+            SELECT browser.user_id, browser.bot_id, browser.reserved_micros,
+                   (
+                       SELECT COALESCE(
+                           SUM(GREATEST(other.reserved_micros - other.charged_micros, 0)), 0
+                       )::bigint
+                       FROM bot_browser_sessions AS other
+                       WHERE other.run_id = browser.run_id AND other.user_id = browser.user_id
+                         AND other.id <> browser.id AND other.finished_at IS NULL
+                   ) AS "run_browsers_micros!"
+            FROM bot_browser_sessions AS browser
+            JOIN bots AS bot
+                ON bot.id = browser.bot_id AND bot.owner_user_id = browser.user_id
+                AND bot.personal AND bot.deleted_at IS NULL
+            WHERE browser.id = $1 AND browser.finished_at IS NULL
+            "#,
+            browser,
+        )
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some(asking) = asking else {
+            return Ok(None);
+        };
+
+        let run = AskingRun {
+            run_id: browser,
+            others: reserved_by_others(&mut tx, &asking.user_id, browser).await?,
+            owner: owner_id(asking.user_id)?,
+            bot_id: BotId::new_from_uuid(asking.bot_id),
+            // Whoever opens one is at work already.
+            priority: RoutinePriority::Important,
+            reserved_micros: asking.reserved_micros,
+            run_browsers_micros: asking.run_browsers_micros,
+        };
+        Ok(Some(Box::new(PgLockedBrowser { tx, run })))
     }
 
     async fn reserved(&self, run: Uuid) -> Result<Option<i64>> {
@@ -330,8 +457,9 @@ impl BotLimitNotices for NoNotices {
     }
 }
 
-/// Admits the paid calls of bots' runs in a host that doesn't run them.
-pub(crate) fn run_admission(pool: PgPool) -> Arc<BotLimitKeeper> {
+/// Admits the paid calls of bots' runs, and bots' browsers, in a host that
+/// doesn't run routines.
+pub fn run_admission(pool: PgPool) -> Arc<BotLimitKeeper> {
     Arc::new(BotLimitKeeper::new(
         bot_limits(&pool),
         Arc::new(PgBotRunLedger::new(pool.clone())),

@@ -7,7 +7,7 @@ use bots_core::{
         BrowserAccess, BrowserAccessError, BrowserLogins, LOGIN_LIFETIME, MAX_SITES, RoxHosts,
         Visit,
         models::LoginSecret,
-        ports::{BrowserNotices, LoginCipher},
+        ports::{BrowserNotices, LoginCipher, OpenBrowsers, TakeoverAsk},
     },
 };
 use rox_db_migrator::ROX_DB_MIGRATIONS;
@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::*;
 
-const OWNER: &str = "macro|owner@example.com";
+pub(crate) const OWNER: &str = "macro|owner@example.com";
 
 /// Not encryption: it hides the bytes and, like the real cipher, opens a login
 /// only for the bot and site it was sealed for.
@@ -74,6 +74,31 @@ impl BrowserNotices for Calls {
         ));
         Ok(())
     }
+
+    async fn takeover_wanted(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        _: BotId,
+        site: &Site,
+        ask: TakeoverAsk<'_>,
+    ) -> Result<(), Report> {
+        self.0.lock().unwrap().push((
+            owner.as_ref().to_owned(),
+            site.as_str().to_owned(),
+            ask.reason.to_owned(),
+        ));
+        Ok(())
+    }
+
+    async fn sign_in_needed(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+        _: &Site,
+        _: &str,
+    ) -> Result<(), Report> {
+        unreachable!("browser access waits for nobody itself")
+    }
 }
 
 fn person() -> Caller {
@@ -97,14 +122,14 @@ fn stranger() -> Caller {
     }
 }
 
-struct Rig {
-    pool: PgPool,
+pub(crate) struct Rig {
+    pub(crate) pool: PgPool,
     repo: PgBrowserAccess,
     access: Arc<BrowserAccess<PgBrowserAccess>>,
     logins: BrowserLogins<PgBrowserAccess>,
-    bot: BotId,
+    pub(crate) bot: BotId,
     /// The same owner's second bot.
-    sibling: BotId,
+    pub(crate) sibling: BotId,
 }
 
 async fn insert_bot(pool: &PgPool) -> BotId {
@@ -128,7 +153,7 @@ async fn insert_bot(pool: &PgPool) -> BotId {
     BotId::new_from_uuid(id)
 }
 
-async fn rig(pool: PgPool) -> Rig {
+pub(crate) async fn rig(pool: PgPool) -> Rig {
     let account = Uuid::now_v7();
     sqlx::query!(
         "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner', 'owner@example.com', 'stripe')",
@@ -164,7 +189,7 @@ async fn rig(pool: PgPool) -> Rig {
 }
 
 impl Rig {
-    async fn add(&self, bot: BotId, host: &str) {
+    pub(crate) async fn add(&self, bot: BotId, host: &str) {
         self.access.add_site(&person(), bot, host).await.unwrap();
     }
 
@@ -245,6 +270,44 @@ async fn only_the_person_adds_a_site_and_a_program_may_take_one_off(pool: PgPool
         access.remove_site(&person(), rig.bot, "example.com").await,
         Err(BrowserAccessError::NotFound)
     ));
+}
+
+/// Keeps the bots whose browsers it was told to close, and can't close them.
+#[derive(Default)]
+struct Stuck(Mutex<Vec<BotId>>);
+
+#[async_trait]
+impl OpenBrowsers for Stuck {
+    async fn close_all(&self, bot: BotId) -> Result<(), Report> {
+        self.0.lock().unwrap().push(bot);
+        Err(rootcause::report!("the browser service is down").into_dynamic())
+    }
+}
+
+/// What was taken away stays away, whether the browsers could be closed or not.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn taking_a_site_or_a_login_away_closes_the_bots_browsers(pool: PgPool) {
+    let rig = rig(pool).await;
+    let browsers = Arc::new(Stuck::default());
+    let access = BrowserAccess::new(rig.repo.clone(), RoxHosts::new([])).closing(browsers.clone());
+    rig.add(rig.bot, "example.com").await;
+    rig.sign_in(rig.bot, "example.com", "sid=1").await;
+
+    access
+        .revoke_login(&program(), rig.bot, "example.com")
+        .await
+        .unwrap();
+    access
+        .remove_site(&program(), rig.bot, "example.com")
+        .await
+        .unwrap();
+    assert!(access.sites(&person(), rig.bot).await.unwrap().is_empty());
+    assert_eq!(*browsers.0.lock().unwrap(), [rig.bot, rig.bot]);
+
+    // Nothing was there to take away.
+    let again = access.remove_site(&program(), rig.bot, "example.com").await;
+    assert!(matches!(again, Err(BrowserAccessError::NotFound)));
+    assert_eq!(browsers.0.lock().unwrap().len(), 2);
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

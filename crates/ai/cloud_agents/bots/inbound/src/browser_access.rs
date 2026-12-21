@@ -6,7 +6,7 @@
 //! lists, take a site off and revoke a login. No route returns a login itself.
 
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 use axum::{
     Json, Router,
@@ -134,7 +134,7 @@ type ApiResult<T> = Result<T, BrowserAccessApiError>;
 
 /// Who is calling. Only a person's own session is the person: a key or a token
 /// may be in a program's hands.
-fn caller(user: &RoxUserAuthentication, headers: &HeaderMap) -> Caller {
+pub(crate) fn caller(user: &RoxUserAuthentication, headers: &HeaderMap) -> Caller {
     Caller {
         user: user.rox_user_id.clone(),
         is_program: !is_in_person(user, headers),
@@ -187,8 +187,8 @@ pub async fn add_bot_browser_site<Repo: BrowserAccessRepo, Auth: RoxAuthorizatio
     Ok(Json(state.access.add_site(&caller, bot_id, &site).await?))
 }
 
-/// Take a site off a personal bot's list and forget its login there. A browser
-/// the bot has open stops before its next step.
+/// Take a site off a personal bot's list and forget its login there. Browsers
+/// the bot has open are closed.
 #[utoipa::path(
     delete, tag = "bots", operation_id = "remove_bot_browser_site",
     path = "/bots/{bot_id}/browser/sites/{site}",
@@ -233,9 +233,9 @@ pub async fn list_bot_browser_logins<Repo: BrowserAccessRepo, Auth: RoxAuthoriza
     Ok(Json(state.access.logins(&caller, bot_id).await?))
 }
 
-/// Forget a personal bot's login for a site. A browser the bot has open stops
-/// before its next step. The site itself is not told, so signing out of every
-/// device there also ends what it remembers.
+/// Forget a personal bot's login for a site. Browsers the bot has open are
+/// closed. The site itself is not told, so signing out of every device there
+/// also ends what it remembers.
 #[utoipa::path(
     delete, tag = "bots", operation_id = "revoke_bot_browser_login",
     path = "/bots/{bot_id}/browser/logins/{site}",

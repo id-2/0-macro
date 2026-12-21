@@ -107,9 +107,17 @@ impl WaitingRuns for PgWaitingRuns {
                         AND asked.status IN ('approved', 'denied')
                         AND asked.answered_at >= COALESCE(run.resumed_at, run.started_at)
                   )
+                  OR EXISTS (
+                      SELECT 1 FROM bot_browser_requests AS asked
+                      WHERE asked.agent_session_id = run.run_id
+                        AND asked.ended_at >= COALESCE(run.resumed_at, run.started_at)
+                  )
                   OR NOT EXISTS (
                       SELECT 1 FROM bot_action_requests AS asked
                       WHERE asked.agent_session_id = run.run_id AND asked.status = 'pending'
+                      UNION ALL
+                      SELECT 1 FROM bot_browser_requests AS asked
+                      WHERE asked.agent_session_id = run.run_id AND asked.status = 'waiting'
                   )
               )
             ORDER BY run.waiting_until

@@ -642,6 +642,11 @@ pub(crate) type DssBotBrowserAccessState = bots_inbound::browser_access::Browser
     bots_outbound::browser_access::PgBrowserAccess,
     AuthorizationService,
 >;
+pub(crate) type DssBotBrowserScreensState =
+    bots_inbound::browser_screens::BrowserScreensRouterState<
+        bots_outbound::browser_access::PgBrowserAccess,
+        AuthorizationService,
+    >;
 
 /// Type alias for the harnesses service wired into DSS.
 pub(crate) type DssHarnessService = harnesses_core::service::HarnessServiceImpl<
@@ -1298,6 +1303,7 @@ pub(crate) struct ApiContext {
     pub bots_state: DssBotsState,
     pub bot_changes_state: DssBotChangesState,
     pub bot_browser_access_state: DssBotBrowserAccessState,
+    pub bot_browser_screens_state: DssBotBrowserScreensState,
     pub harnesses_state: DssHarnessesState,
     pub channel_bot_webhook_state: DssChannelBotWebhookState,
     pub call_state: DssCallState,

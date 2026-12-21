@@ -25,6 +25,44 @@ fn every_argument_of_a_connected_app_is_part_of_the_approval() {
     }
 }
 
+/// A page is read again while its owner thinks, and every reading numbers its
+/// elements anew.
+#[test]
+fn an_approved_step_on_a_website_is_the_same_after_another_reading() {
+    let step = |more: Value| {
+        let mut arguments = json!({
+            "browserSessionId": "browser-1", "ref": "a1-2", "action": "fill",
+            "host": "shop.example.com", "role": "textbox", "name": "City", "value": "Oslo",
+        });
+        for (field, value) in more.as_object().unwrap() {
+            arguments[field] = value.clone();
+        }
+        digest(&Action::tool(
+            "ext__rox_agent_browser__browser_run",
+            &arguments,
+        ))
+    };
+    let asked = step(json!({}));
+    assert_eq!(asked, step(json!({"ref": "b7-3"})));
+    assert_eq!(
+        asked,
+        step(json!({"ref": "b7-3", "browserSessionId": "browser-2"}))
+    );
+    for changed in [
+        json!({"host": "evil.example.net"}),
+        json!({"role": "button"}),
+        json!({"name": "Card number"}),
+        json!({"action": "click"}),
+        json!({"value": "Bergen"}),
+        json!({"selector": "#pay"}),
+    ] {
+        assert_ne!(asked, step(changed.clone()), "{changed}");
+    }
+    // Without a name only its place tells which element it is.
+    let nameless = |place: &str| step(json!({"name": "", "ref": place}));
+    assert_ne!(nameless("a1-2"), nameless("b7-3"));
+}
+
 /// The order of fields and the SDK's own retry keys say nothing about what an
 /// action does. Everything else is part of what the owner approved.
 #[test]
