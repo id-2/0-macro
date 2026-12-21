@@ -449,6 +449,96 @@ describe('SupplyPools', () => {
     expect(action.input).not.toHaveProperty('monthly_cap_usd');
   });
 
+  it('previews a direct Rox free source with an ordinary model ID', async () => {
+    const previewCommand = vi.fn(mockClient().previewCommand);
+    const pool = SUPPLY_FIXTURE.pools.find(
+      (row) => row.pool_kind === 'free_upstream'
+    )!;
+    render(() => (
+      <OwnerAdminProvider
+        client={mockClient({ previewCommand })}
+        initialSection="supply"
+      >
+        <SupplyPools search="" />
+      </OwnerAdminProvider>
+    ));
+
+    const add = await screen.findByRole('button', {
+      name: `Добавить источник в ${pool.name}`,
+    });
+    fireEvent.click(add);
+    expect(screen.queryByRole('option', { name: /OpenRouter/ })).toBeNull();
+    const fields = {
+      'UUID подключения в шлюзе': '00000000-0000-0000-0000-000000000211',
+      'Имя маршрута в шлюзе': 'openai-compatible-rox-free',
+      'Название источника': 'Rox резерв',
+      'Модели источника': 'rox/model',
+      'Хардкап источника': '10',
+    };
+    for (const [label, value] of Object.entries(fields)) {
+      fireEvent.input(screen.getByLabelText(label), { target: { value } });
+    }
+    const save = screen.getByRole('button', {
+      name: 'Добавить источник «Rox резерв»',
+    }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(
+      screen.getByLabelText('Провайдер тарифицирует запросы по нулевой ставке')
+    );
+    fireEvent.click(save);
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand.mock.calls[0][2].action).toMatchObject({
+      input: {
+        provider: 'custom_openai',
+        source_kind: 'free_upstream',
+        route_provider: 'openai-compatible-rox-free',
+        models: ['rox/model'],
+        zero_provider_tariff: true,
+      },
+    });
+  });
+
+  it('will not admit a paid model when editing a legacy free source', async () => {
+    const previewCommand = vi.fn(mockClient().previewCommand);
+    const dashboard = structuredClone(SUPPLY_FIXTURE);
+    const pool = dashboard.pools.find(
+      (row) => row.pool_kind === 'free_upstream'
+    )!;
+    const source = pool.sources[0];
+    source.provider = 'openrouter_free';
+    source.zero_provider_tariff = true;
+    render(() => (
+      <OwnerAdminProvider
+        client={mockClient({
+          previewCommand,
+          readDomain: async () => dashboard,
+        })}
+        initialSection="supply"
+      >
+        <SupplyPools search="" />
+      </OwnerAdminProvider>
+    ));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Изменить источник ${source.display_name}`,
+      })
+    );
+    const save = screen.getByRole('button', {
+      name: `Сохранить источник «${source.display_name}»`,
+    }) as HTMLButtonElement;
+    const models = screen.getByLabelText('Модели источника');
+    fireEvent.input(models, { target: { value: 'openai/gpt-4o' } });
+    expect(save.disabled).toBe(true);
+    expect(previewCommand).not.toHaveBeenCalled();
+
+    fireEvent.input(models, { target: { value: source.models[0] } });
+    fireEvent.click(save);
+    await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());
+    expect(previewCommand.mock.calls[0][2].action).toMatchObject({
+      input: { provider: 'openrouter_free', models: source.models },
+    });
+  });
+
   it('requires a zero tariff assertion before binding a free route', async () => {
     const previewCommand = vi.fn(mockClient().previewCommand);
     render(() => (
