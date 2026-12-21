@@ -19,6 +19,7 @@ pub mod pg_scheduled_action_repo;
 pub mod pg_sponsored_runs;
 pub mod pg_sponsorship_repo;
 pub mod pg_suggestion_repo;
+pub mod registry_routine_skills;
 pub mod routine_plans;
 mod stored_json;
 pub mod tokio_dispatcher;
