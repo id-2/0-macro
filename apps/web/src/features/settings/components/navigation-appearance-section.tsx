@@ -8,7 +8,7 @@ import {
   type SidebarDensity,
   type SidebarIconSet,
   type SidebarPosition,
-  useSidebarPrefs,
+  useSidebarPrefsOrFallback,
 } from '@components/app/sidebar-next/use-sidebar-prefs';
 import { cn } from '@ui';
 import { createMemo, createSignal, For } from 'solid-js';
@@ -46,7 +46,7 @@ export const NavigationAppearanceSection = () => {
     setSidebarIconSet,
     setSidebarItemVisible,
     reorderSidebarItems,
-  } = useSidebarPrefs();
+  } = useSidebarPrefsOrFallback();
 
   const [dragIndex, setDragIndex] = createSignal<number | null>(null);
 

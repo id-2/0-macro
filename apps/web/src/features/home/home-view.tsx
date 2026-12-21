@@ -4,13 +4,20 @@ import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-pr
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
 import { FeedDockPanel } from '@app/features/feed/FeedDockPanel';
 import { ViewTour } from '@app/features/tours/ViewTour';
-import { createSearchParams, SplitRouter } from '@app/lib/split-router';
+import {
+  createSearchParams,
+  SplitRouter,
+  useNavigate,
+} from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
-import { homeCalendarRoute } from '@app/routes/routes';
+import { feedRoute, homeCalendarRoute } from '@app/routes/routes';
+import { globalSplitManager } from '@app/signal/splitLayout';
 import { DebugSuspense } from '@channel/DebugSuspense';
+import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
 import { PreviewFrame, PreviewPanel } from '@components/app/PreviewPanel';
 import type { PreviewSelection } from '@components/app/previewTarget';
+import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
@@ -19,10 +26,12 @@ import {
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { ListEntityMetadataQueryProvider } from '@entity';
 import { onMount, Show } from 'solid-js';
 import { HomeBentoView } from './bento/HomeBentoView';
+import type { RecentSessionItem } from './bento/widgets/AskRoxAndSessionsRow';
 import { HomeChatStart } from './components/HomeChatStart';
 import { HomeList } from './components/HomeList';
 import { HomeListLayout } from './components/HomeListLayout';
@@ -31,6 +40,7 @@ import { HomeReturnBreadcrumb } from './components/HomeReturnBreadcrumb';
 import { HomeSetupPromotion } from './components/HomeSetupPromotion';
 import { HomeTabs } from './components/HomeTabs';
 import { HomeViewLayout } from './components/HomeViewLayout';
+import { useRecentChatSessions } from './home-recent-sessions';
 import { HomeViewProvider, useHomeView } from './home-view-context';
 import { homeTour } from './tour';
 import type { HomeViewStateOptions } from './types';
@@ -263,6 +273,52 @@ export function HomeDetailRouteView() {
   );
 }
 
+function HomeBentoConnected() {
+  const layout = useSplitLayout();
+  const navigate = useNavigate();
+  const recentChats = useRecentChatSessions(7);
+  const recentSessions = (): RecentSessionItem[] | undefined => {
+    const items = recentChats();
+    if (items.length === 0) return undefined;
+    return items.map((chat) => ({
+      id: chat.id,
+      name: chat.name ?? 'Без названия',
+      model: 'Rox R1 Max',
+      updatedLabel: 'Недавно',
+    }));
+  };
+
+  return (
+    <HomeBentoView
+      recentSessions={recentSessions()}
+      onOpenSession={(session) => {
+        globalSplitManager()?.openWithSplit(
+          { type: 'chat', id: session.id },
+          { activate: true }
+        );
+      }}
+      onAskRoxSubmit={() => {
+        navigateToSidebarView({
+          viewId: 'agents',
+          shiftKey: false,
+          openWithSplit: layout.openWithSplit,
+          referredFrom: 'sidebar',
+        });
+      }}
+      renderNewsDock={() => (
+        <FeedDockPanel
+          onOpenFullFeed={() => {
+            fireAndForget(
+              navigate({ route: feedRoute, params: {} }),
+              'home-open-feed'
+            );
+          }}
+        />
+      )}
+    />
+  );
+}
+
 /** Composable heterogeneous Home built on the shared view and Soup primitives. */
 export function HomeView(props: HomeViewProps) {
   return (
@@ -272,7 +328,7 @@ export function HomeView(props: HomeViewProps) {
           when={isFeatureEnabled(enableRoxOverhaulHomeBento)}
           fallback={<HomeViewRoot />}
         >
-          <HomeBentoView renderNewsDock={() => <FeedDockPanel />} />
+          <HomeBentoConnected />
         </Show>
       </HomeViewProvider>
     </DebugSuspense>

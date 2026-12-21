@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { themes } from '../signals/themeSignals';
+import { themeCssVars } from '../utils/themeCssVars';
 import { isThemeV3 } from '../utils/themeValidation';
 import {
   DEFAULT_THEMES,
@@ -131,6 +133,20 @@ describe('Rox extended theme collections', () => {
       expect(contrastRatio(accent, panel)).toBeGreaterThanOrEqual(
         theme.mode === 'dark' ? 4.0 : 3.5
       );
+    }
+  });
+
+  test('registers all 56 extended themes in the live theme store and emits --color-rail-bg', () => {
+    const registeredIds = new Set(themes().map((t) => t.id));
+    for (const theme of ROX_EXTENDED_THEMES) {
+      expect(registeredIds.has(theme.id)).toBe(true);
+    }
+
+    const sample = ROX_EXTENDED_THEMES[0];
+    expect(sample).toBeDefined();
+    if (sample) {
+      const vars = themeCssVars(sample);
+      expect(vars['--color-rail-bg']).toBeTruthy();
     }
   });
 });

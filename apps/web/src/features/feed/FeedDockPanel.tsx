@@ -19,12 +19,12 @@ export function FeedDockPanel(props: FeedDockPanelProps) {
 
   return (
     <aside
-      class="flex h-full flex-col rounded-xl border border-border/80 bg-card"
+      class="flex h-full flex-col rounded-xl border border-edge-muted/80 bg-surface"
       data-testid="feed-dock-panel"
     >
-      <div class="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2.5">
+      <div class="flex items-center justify-between gap-2 border-b border-edge-muted/70 px-3 py-2.5">
         <div class="min-w-0">
-          <h3 class="truncate text-sm font-semibold text-foreground">
+          <h3 class="truncate text-sm font-semibold text-ink">
             Новостная лента
           </h3>
         </div>
@@ -34,8 +34,8 @@ export function FeedDockPanel(props: FeedDockPanelProps) {
             type="button"
             class={`rounded px-1.5 py-0.5 text-[11px] ${
               store.state().source === 'curated'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-muted'
+                ? 'bg-accent text-white'
+                : 'text-ink-muted hover:bg-hover'
             }`}
             onClick={() => store.setSource('curated')}
           >
@@ -45,8 +45,8 @@ export function FeedDockPanel(props: FeedDockPanelProps) {
             type="button"
             class={`rounded px-1.5 py-0.5 text-[11px] ${
               store.state().source === 'community'
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-muted'
+                ? 'bg-accent text-white'
+                : 'text-ink-muted hover:bg-hover'
             }`}
             onClick={() => store.setSource('community')}
           >
@@ -59,7 +59,7 @@ export function FeedDockPanel(props: FeedDockPanelProps) {
         <Show
           when={items().length > 0}
           fallback={
-            <div class="p-4 text-center text-xs text-muted-foreground">
+            <div class="p-4 text-center text-xs text-ink-muted">
               Нет свежих материалов.
             </div>
           }
@@ -69,25 +69,23 @@ export function FeedDockPanel(props: FeedDockPanelProps) {
               const score = () => item.upvotes - item.downvotes;
               const vote = () => store.state().votesByItem[item.id];
               return (
-                <div class="px-3 py-2.5 transition-colors hover:bg-muted/40">
-                  <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                    <span class="truncate font-medium text-foreground/80">
+                <div class="px-3 py-2.5 transition-colors hover:bg-hover/40">
+                  <div class="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                    <span class="truncate font-medium text-ink/80">
                       {item.sourceName}
                     </span>
-                    <span class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px]">
+                    <span class="shrink-0 rounded-full bg-hover px-1.5 py-0.5 text-[10px]">
                       {getFeedCategoryLabel(item.categorySlug)}
                     </span>
                   </div>
-                  <p class="mt-1 line-clamp-2 text-xs font-medium leading-snug text-foreground">
+                  <p class="mt-1 line-clamp-2 text-xs font-medium leading-snug text-ink">
                     {item.title}
                   </p>
-                  <div class="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                  <div class="mt-1.5 flex items-center gap-2 text-[11px] text-ink-muted">
                     <button
                       type="button"
                       class={
-                        vote() === 1
-                          ? 'text-orange-500'
-                          : 'hover:text-foreground'
+                        vote() === 1 ? 'text-orange-500' : 'hover:text-ink'
                       }
                       onClick={() => store.vote(item.id, 1)}
                     >
@@ -96,9 +94,7 @@ export function FeedDockPanel(props: FeedDockPanelProps) {
                     <span class="tabular-nums">{score()}</span>
                     <button
                       type="button"
-                      class={
-                        vote() === -1 ? 'text-sky-500' : 'hover:text-foreground'
-                      }
+                      class={vote() === -1 ? 'text-sky-500' : 'hover:text-ink'}
                       onClick={() => store.vote(item.id, -1)}
                     >
                       ▼
@@ -116,10 +112,10 @@ export function FeedDockPanel(props: FeedDockPanelProps) {
 
       <Show when={props.onOpenFullFeed}>
         {(onOpen) => (
-          <div class="border-t border-border/70 p-2">
+          <div class="border-t border-edge-muted/70 p-2">
             <button
               type="button"
-              class="w-full rounded-md border border-border bg-background py-1.5 text-xs font-medium hover:bg-muted"
+              class="w-full rounded-md border border-edge-muted bg-panel py-1.5 text-xs font-medium hover:bg-hover"
               onClick={onOpen()}
             >
               Открыть всю ленту

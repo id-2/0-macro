@@ -5,6 +5,7 @@ import {
 } from '@app/components/view-shell';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
+import { runCreateAction } from '@app/features/command/Launcher';
 import { getViewPreset } from '@app/features/next-soup/sidebar/soup-filter-presets';
 import { SoupRowMetadataProvider } from '@app/features/next-soup/soup-view/soup-row-metadata-provider';
 import { SoupView } from '@app/features/next-soup/soup-view/soup-view';
@@ -19,6 +20,8 @@ import {
   useParams,
 } from '@app/lib/split-router';
 import { callsCallRoute, callsRoute } from '@app/routes/routes';
+import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
+import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import {
@@ -52,6 +55,7 @@ export function CallsView() {
   const params = useParams<{ callId?: string }>();
   const navigate = useNavigate();
   const history = usePaneHistory();
+  const layout = useSplitLayout();
   const featuredMeeting: UpcomingMeeting = {
     id: 'upcoming-standup',
     title: 'Ежедневный синк команды',
@@ -61,8 +65,24 @@ export function CallsView() {
     aiNotesEnabled: true,
     channelName: '#product',
   };
-  const handleQuickAction = (_actionId: CallsQuickActionId) => {
-    openList();
+  const handleQuickAction = (actionId: CallsQuickActionId) => {
+    switch (actionId) {
+      case 'schedule':
+        navigateToSidebarView({
+          viewId: 'calendar',
+          shiftKey: false,
+          openWithSplit: layout.openWithSplit,
+          referredFrom: 'sidebar',
+        });
+        return;
+      case 'new-meeting':
+      case 'join-by-code':
+      case 'share-screen':
+        runCreateAction('call');
+        return;
+      default:
+        openList();
+    }
   };
   const handleJoinMeeting = (_meeting: UpcomingMeeting) => {
     openList();

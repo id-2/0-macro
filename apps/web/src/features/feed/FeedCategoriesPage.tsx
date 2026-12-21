@@ -32,10 +32,10 @@ export function FeedCategoriesPage(props: FeedCategoriesPageProps) {
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-xl font-semibold tracking-tight text-foreground">
+          <h2 class="text-xl font-semibold tracking-tight text-ink">
             Категории ленты
           </h2>
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-ink-muted">
             Выберите темы, отделы, индустрии и повседневные интересы для своей
             ленты Rox.
           </p>
@@ -45,7 +45,7 @@ export function FeedCategoriesPage(props: FeedCategoriesPageProps) {
           {(onBack) => (
             <button
               type="button"
-              class="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted"
+              class="rounded-md border border-edge-muted bg-panel px-3 py-1.5 text-sm font-medium hover:bg-hover"
               onClick={onBack()}
             >
               Назад к ленте
@@ -60,10 +60,10 @@ export function FeedCategoriesPage(props: FeedCategoriesPageProps) {
           value={query()}
           placeholder="Поиск категорий..."
           aria-label="Поиск категорий"
-          class="w-full max-w-sm rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+          class="w-full max-w-sm rounded-md border border-edge-muted bg-panel px-3 py-2 text-sm outline-none focus:border-accent"
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
-        <span class="text-xs text-muted-foreground tabular-nums">
+        <span class="text-xs text-ink-muted tabular-nums">
           Выбрано: {props.subscribedCategories.length}
         </span>
       </div>
@@ -72,18 +72,16 @@ export function FeedCategoriesPage(props: FeedCategoriesPageProps) {
         <For each={filteredGroups()}>
           {(group) => (
             <div
-              class="rounded-xl border border-border/80 bg-card p-4"
+              class="rounded-xl border border-edge-muted/80 bg-surface p-4"
               data-category-group={group.id}
             >
-              <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 {group.title}
               </h3>
 
               <Show
                 when={group.categories.length > 0}
-                fallback={
-                  <p class="text-xs text-muted-foreground">Нет совпадений</p>
-                }
+                fallback={<p class="text-xs text-ink-muted">Нет совпадений</p>}
               >
                 <ul class="space-y-1.5">
                   <For each={group.categories}>
@@ -92,14 +90,14 @@ export function FeedCategoriesPage(props: FeedCategoriesPageProps) {
                         props.subscribedCategories.includes(cat.slug);
                       return (
                         <li>
-                          <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60">
+                          <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover/60">
                             <input
                               type="checkbox"
                               checked={checked()}
-                              class="size-4 rounded border-border accent-primary"
+                              class="size-4 rounded border-edge-muted accent-primary"
                               onChange={() => props.onToggleCategory(cat.slug)}
                             />
-                            <span class="text-foreground/90">{cat.label}</span>
+                            <span class="text-ink/90">{cat.label}</span>
                           </label>
                         </li>
                       );

@@ -113,7 +113,7 @@ export function ChannelPinnedContacts(props: ChannelPinnedContactsProps) {
               class="flex shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-0.5 text-ink-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
               onClick={() => onAdd()()}
             >
-              <span class="grid size-10 place-items-center rounded-full border border-dashed border-line bg-surface-1">
+              <span class="grid size-10 place-items-center rounded-full border border-dashed border-edge-muted bg-surface-1">
                 <PlusIcon class="size-4" />
               </span>
               <span class="text-[11px] leading-tight">Добавить</span>

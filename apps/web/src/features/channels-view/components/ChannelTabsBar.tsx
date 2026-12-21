@@ -228,7 +228,7 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
   return (
     <div
       class={cn(
-        'relative flex shrink-0 flex-col border-b border-line bg-panel px-3',
+        'relative flex shrink-0 flex-col border-b border-edge-muted bg-panel px-3',
         props.class
       )}
     >
@@ -275,7 +275,7 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
             <div
               role="menu"
               aria-label="Добавить вкладку"
-              class="absolute top-full right-0 z-30 mt-1 flex w-52 flex-col rounded-lg border border-line bg-surface-1 p-1 shadow-lg"
+              class="absolute top-full right-0 z-30 mt-1 flex w-52 flex-col rounded-lg border border-edge-muted bg-surface-1 p-1 shadow-lg"
             >
               <button
                 type="button"
@@ -318,7 +318,7 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
       <Show when={creatingKind()}>
         {(kind) => (
           <form
-            class="flex flex-wrap items-center gap-2 border-t border-line py-2"
+            class="flex flex-wrap items-center gap-2 border-t border-edge-muted py-2"
             onSubmit={submitCreate}
           >
             <input
@@ -328,7 +328,7 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
               maxLength={MAX_CHANNEL_TAB_TITLE_LENGTH}
               value={draftTitle()}
               onInput={(event) => setDraftTitle(event.currentTarget.value)}
-              class="h-7 min-w-36 flex-1 rounded-md border border-line bg-surface-1 px-2 text-xs text-ink outline-none focus:border-accent"
+              class="h-7 min-w-36 flex-1 rounded-md border border-edge-muted bg-surface-1 px-2 text-xs text-ink outline-none focus:border-accent"
             />
             <input
               type="text"
@@ -344,7 +344,7 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
               }
               value={draftTarget()}
               onInput={(event) => setDraftTarget(event.currentTarget.value)}
-              class="h-7 min-w-44 flex-1 rounded-md border border-line bg-surface-1 px-2 text-xs text-ink outline-none focus:border-accent"
+              class="h-7 min-w-44 flex-1 rounded-md border border-edge-muted bg-surface-1 px-2 text-xs text-ink outline-none focus:border-accent"
             />
             <button
               type="submit"
@@ -374,7 +374,7 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
       <Show when={manageOpen()}>
         <div
           aria-label="Управление вкладками"
-          class="flex flex-col gap-1.5 border-t border-line py-2"
+          class="flex flex-col gap-1.5 border-t border-edge-muted py-2"
         >
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-ink">

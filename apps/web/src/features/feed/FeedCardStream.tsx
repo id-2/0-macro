@@ -77,7 +77,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
       <Show
         when={props.items.length > 0}
         fallback={
-          <div class="rounded-xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
+          <div class="rounded-xl border border-dashed border-edge-muted p-12 text-center text-sm text-ink-muted">
             Нет постов по выбранным фильтрам.
           </div>
         }
@@ -105,24 +105,24 @@ export function FeedCardStream(props: FeedCardStreamProps) {
 
             return (
               <article
-                class="rounded-xl border border-border/80 bg-card p-4 shadow-sm"
+                class="rounded-xl border border-edge-muted/80 bg-surface p-4 shadow-sm"
                 data-feed-card-id={item.id}
               >
                 {/* Header */}
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-center gap-2.5">
-                    <div class="flex size-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                    <div class="flex size-9 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-primary">
                       {item.sourceName.slice(0, 2).toUpperCase()}
                     </div>
                     <div>
                       <div class="flex flex-wrap items-center gap-1.5 text-sm">
-                        <span class="font-semibold text-foreground">
+                        <span class="font-semibold text-ink">
                           {item.sourceName}
                         </span>
-                        <span class="text-xs text-muted-foreground">
+                        <span class="text-xs text-ink-muted">
                           @{item.domain}
                         </span>
-                        <span class="inline-flex items-center rounded-full border border-border/80 bg-muted/60 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <span class="inline-flex items-center rounded-full border border-edge-muted/80 bg-hover/60 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
                           {item.sourceType === 'org'
                             ? 'Организация'
                             : item.sourceType === 'user'
@@ -130,7 +130,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                               : 'Rox'}
                         </span>
                       </div>
-                      <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                      <div class="flex items-center gap-2 text-xs text-ink-muted">
                         <span>{formatTimestamp(item.createdAt)}</span>
                         <span>·</span>
                         <span>{getFeedCategoryLabel(item.categorySlug)}</span>
@@ -148,7 +148,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                     class={`rounded-md px-2 py-1 text-xs transition-colors ${
                       bookmarked()
                         ? 'bg-amber-500/10 text-amber-500'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        : 'text-ink-muted hover:bg-hover hover:text-ink'
                     }`}
                     onClick={() => props.onToggleBookmark(item.id)}
                   >
@@ -158,16 +158,16 @@ export function FeedCardStream(props: FeedCardStreamProps) {
 
                 {/* Body */}
                 <div class="mt-3 space-y-2">
-                  <h3 class="text-base font-semibold leading-snug text-foreground">
+                  <h3 class="text-base font-semibold leading-snug text-ink">
                     {item.title}
                   </h3>
-                  <p class="text-sm leading-relaxed text-foreground/85">
+                  <p class="text-sm leading-relaxed text-ink/85">
                     {item.summary}
                   </p>
 
                   <Show when={item.mediaUrl}>
                     {(url) => (
-                      <div class="overflow-hidden rounded-lg border border-border/60 bg-muted/40">
+                      <div class="overflow-hidden rounded-lg border border-edge-muted/60 bg-hover/40">
                         <img
                           src={url()}
                           alt={item.title}
@@ -180,29 +180,25 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                 </div>
 
                 {/* Actions */}
-                <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
-                  <div class="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-1.5 py-0.5">
+                <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-edge-muted/60 pt-2.5 text-xs text-ink-muted">
+                  <div class="inline-flex items-center gap-1 rounded-full border border-edge-muted/70 bg-panel px-1.5 py-0.5">
                     <button
                       type="button"
                       aria-label={`Upvote ${item.title}`}
                       class={
-                        vote() === 1
-                          ? 'text-orange-500'
-                          : 'hover:text-foreground'
+                        vote() === 1 ? 'text-orange-500' : 'hover:text-ink'
                       }
                       onClick={() => props.onVote(item.id, 1)}
                     >
                       ▲
                     </button>
-                    <span class="min-w-5 text-center font-medium tabular-nums text-foreground">
+                    <span class="min-w-5 text-center font-medium tabular-nums text-ink">
                       {score()}
                     </span>
                     <button
                       type="button"
                       aria-label={`Downvote ${item.title}`}
-                      class={
-                        vote() === -1 ? 'text-sky-500' : 'hover:text-foreground'
-                      }
+                      class={vote() === -1 ? 'text-sky-500' : 'hover:text-ink'}
                       onClick={() => props.onVote(item.id, -1)}
                     >
                       ▼
@@ -214,7 +210,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                     class={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 transition-colors ${
                       liked()
                         ? 'border-rose-500/40 bg-rose-500/10 text-rose-500'
-                        : 'border-border/70 hover:bg-muted'
+                        : 'border-edge-muted/70 hover:bg-hover'
                     }`}
                     onClick={() => props.onToggleLike(item.id)}
                   >
@@ -231,8 +227,8 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                           type="button"
                           class={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 transition-colors ${
                             active()
-                              ? 'border-primary/40 bg-primary/10 text-foreground'
-                              : 'border-border/60 hover:bg-muted'
+                              ? 'border-accent/40 bg-accent/10 text-ink'
+                              : 'border-edge-muted/60 hover:bg-hover'
                           }`}
                           onClick={() => props.onToggleReaction(item.id, emoji)}
                         >
@@ -247,7 +243,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
 
                   <button
                     type="button"
-                    class="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-muted hover:text-foreground"
+                    class="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 hover:bg-hover hover:text-ink"
                     onClick={() =>
                       setExpandedItemId((prev) =>
                         prev === item.id ? null : item.id
@@ -267,18 +263,18 @@ export function FeedCardStream(props: FeedCardStreamProps) {
 
                 {/* Expanded comments + 3-mode privacy composer */}
                 <Show when={isExpanded()}>
-                  <div class="mt-3 space-y-3 rounded-lg border border-border/70 bg-muted/30 p-3">
+                  <div class="mt-3 space-y-3 rounded-lg border border-edge-muted/70 bg-hover/30 p-3">
                     <div class="space-y-2">
                       <For each={visibleComments()}>
                         {(comment) => (
-                          <div class="rounded-md border border-border/60 bg-background px-3 py-2 text-xs">
-                            <div class="flex flex-wrap items-center gap-2 text-muted-foreground">
-                              <span class="font-medium text-foreground">
+                          <div class="rounded-md border border-edge-muted/60 bg-panel px-3 py-2 text-xs">
+                            <div class="flex flex-wrap items-center gap-2 text-ink-muted">
+                              <span class="font-medium text-ink">
                                 {comment.visibility === 'private_anon'
                                   ? 'Анонимный участник'
                                   : (comment.authorName ?? 'Участник')}
                               </span>
-                              <span class="rounded-full bg-muted px-1.5 py-0.5 text-[10px]">
+                              <span class="rounded-full bg-hover px-1.5 py-0.5 text-[10px]">
                                 {
                                   FEED_COMMENT_PRIVACY_LABELS[
                                     comment.visibility
@@ -289,7 +285,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                                 {formatTimestamp(comment.createdAt)}
                               </span>
                             </div>
-                            <p class="mt-1 text-[13px] text-foreground/90">
+                            <p class="mt-1 text-[13px] text-ink/90">
                               {comment.body}
                             </p>
                           </div>
@@ -311,8 +307,8 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                               aria-checked={getPrivacy(item.id) === mode}
                               class={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                                 getPrivacy(item.id) === mode
-                                  ? 'border-primary bg-primary text-primary-foreground'
-                                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                                  ? 'border-accent bg-accent text-white'
+                                  : 'border-edge-muted bg-panel text-ink-muted hover:text-ink'
                               }`}
                               onClick={() =>
                                 setPrivacyByItem((prev) => ({
@@ -332,7 +328,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                           type="text"
                           value={drafts()[item.id] ?? ''}
                           placeholder="Добавить комментарий..."
-                          class="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm outline-none focus:border-primary"
+                          class="flex-1 rounded-md border border-edge-muted bg-panel px-3 py-1.5 text-sm outline-none focus:border-accent"
                           onInput={(e) =>
                             setDrafts((prev) => ({
                               ...prev,
@@ -348,7 +344,7 @@ export function FeedCardStream(props: FeedCardStreamProps) {
                         />
                         <button
                           type="button"
-                          class="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                          class="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
                           onClick={() => submitComment(item.id)}
                         >
                           Отправить
