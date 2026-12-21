@@ -13,6 +13,7 @@
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { unstable_readConfig as readConfig } from 'wrangler';
+import type { ErrorCode } from '@rox-one/sdk-mcp';
 import { PROFILES, profilesRevision } from '../src/config';
 
 /** A Worker environment may switch to `enforce` only past these bounds. */
@@ -26,6 +27,20 @@ const REQUEST_TIMEOUT_MS = 60_000;
 const RATE_LIMIT_RETRIES = 5;
 const DECISIONS = ['allow', 'confirm', 'deny'] as const;
 type Decision = (typeof DECISIONS)[number];
+/** Every `mcp.outcome` the Worker writes; any other value is malformed. */
+const OUTCOMES: ReadonlySet<string> = new Set([
+  'ok',
+  'error',
+  'confirmation_required',
+  ...([
+    'invalid',
+    'not_found',
+    'forbidden',
+    'conflict',
+    'rate_limited',
+    'internal',
+  ] satisfies ErrorCode[]),
+]);
 
 export type ShadowCall = {
   /** Epoch milliseconds. */
@@ -60,12 +75,13 @@ export function shadowCall(span: unknown): ShadowCall | undefined {
   if (!DECISIONS.includes(decision as Decision) || Number.isNaN(start))
     return undefined;
   const operation = dig(custom, 'mcp.operation') ?? dig(custom, 'mcp.tool');
-  const outcome = dig(custom, 'mcp.outcome');
+  const outcome = dig(custom, 'mcp.outcome') ?? 'unknown';
+  if (outcome !== 'unknown' && !OUTCOMES.has(String(outcome))) return undefined;
   return {
     start,
     operation: typeof operation === 'string' ? operation : 'unknown',
     decision: decision as Decision,
-    outcome: typeof outcome === 'string' ? outcome : 'unknown',
+    outcome: String(outcome),
     profiles: String(dig(custom, 'mcp.policy.profiles') ?? 'none'),
   };
 }

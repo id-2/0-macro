@@ -56,6 +56,15 @@ describe('shadowCall', () => {
     ).toMatchObject({ operation: 'people_read', outcome: 'unknown', profiles: 'none' });
   });
 
+  test('an outcome the Worker never writes makes the span unreadable', () => {
+    expect(
+      shadowCall({
+        start_timestamp: '2026-12-01T00:00:00Z',
+        custom: { mcp: { outcome: '__proto__', policy: { decision: 'allow' } } },
+      })
+    ).toBeUndefined();
+  });
+
   test('a span without a decision or a start is not a shadow call', () => {
     expect(
       shadowCall({ start_timestamp: '2026-12-01T00:00:00Z', custom: { mcp: { outcome: 'ok' } } })
@@ -218,10 +227,9 @@ describe('shadowReport', () => {
 
     const proto = measure([
       ...window,
-      ...calls(1, { operation: 'A.read', decision: 'allow', outcome: '__proto__', profiles: '__proto__' }),
+      ...calls(1, { operation: 'A.read', decision: 'allow', outcome: 'ok', profiles: '__proto__' }),
     ]);
     expect(proto.profiles).toEqual({ [REVISION]: 500, ['__proto__']: 1 });
-    expect(Object.hasOwn(proto.outcomes.allow, '__proto__')).toBe(true);
     expect(proto.gate.unmet).toEqual(['profiles']);
   });
 });

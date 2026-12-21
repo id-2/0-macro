@@ -279,7 +279,8 @@ between the first and last measured call, at least 500 measured calls,
 the last call less than a day old, and every call decided by the profiles
 enforce will use. Pass that `EFFECT_POLICY_PROFILES` value in the
 report's environment; the report prints only its digest (`revision`).
-A matched span that cannot be read as a shadow call fails the gate.
+A matched span that cannot be read as a shadow call, such as one with an
+outcome the Worker never writes, fails the gate.
 Without profiles, shadow cannot predict profile denials; after a profile
 change, or a deploy that changes the effect rules
 (`packages/sdk-mcp/src/policy.ts`, the effect registry), start a new window
