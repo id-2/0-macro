@@ -27721,6 +27721,95 @@
         }
       }
     },
+    "/kb/v1/capture": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Fetch a web page, feed, X post, YouTube video, arXiv paper, Reddit thread, or inline\nTelegram export and store every unique item as a Markdown Knowledge Base record.",
+        "operationId": "kb_capture_source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureKbSourceCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureKbSourceResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/kb/v1/databases": {
       "post": {
         "tags": ["kb"],
@@ -44622,6 +44711,82 @@
           "reason": {
             "type": "string",
             "description": "Why no referenced resource was loaded."
+          }
+        }
+      },
+      "CaptureKbSourceCommand": {
+        "type": "object",
+        "description": "Request body for `POST /kb/v1/capture`.",
+        "required": ["kind"],
+        "properties": {
+          "databaseId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Target KB database ID (defaults to the caller's Universal Inbox database)."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Target Group `\"Project\".\"id\"` (if omitted, records land in `inbox` state)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KbExternalSourceKind",
+            "description": "Source to read from."
+          },
+          "payload": {
+            "type": ["string", "null"],
+            "description": "Inline Telegram export JSON (`telegram_export` only)."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra tag names applied to every captured record."
+          },
+          "transcriptUrl": {
+            "type": ["string", "null"],
+            "description": "Optional timed-text transcript URL (`youtube` only)."
+          },
+          "url": {
+            "type": ["string", "null"],
+            "description": "Public `http(s)` URL of the page, feed, post, video, paper, or thread (all kinds except `telegram_export`)."
+          }
+        }
+      },
+      "CaptureKbSourceResult": {
+        "type": "object",
+        "description": "Response body for `POST /kb/v1/capture`.",
+        "required": [
+          "records",
+          "fetchedCount",
+          "duplicateCount",
+          "truncatedCount"
+        ],
+        "properties": {
+          "duplicateCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items dropped because their body duplicated an earlier item.",
+            "minimum": 0
+          },
+          "fetchedCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items the source returned before de-duplication and the item cap.",
+            "minimum": 0
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbRecordSummary"
+            },
+            "description": "Records created, in source order."
+          },
+          "truncatedCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items dropped because the source returned more than [`MAX_CAPTURE_ITEMS`].",
+            "minimum": 0
           }
         }
       },
@@ -65759,6 +65924,19 @@
             "description": "Creator user ID."
           }
         }
+      },
+      "KbExternalSourceKind": {
+        "type": "string",
+        "description": "External knowledge source a capture request reads from.",
+        "enum": [
+          "web_page",
+          "feed",
+          "x_post",
+          "youtube",
+          "arxiv",
+          "reddit",
+          "telegram_export"
+        ]
       },
       "KbGroup": {
         "type": "object",

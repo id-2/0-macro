@@ -153,7 +153,11 @@ fn popup_app_links_include_same_origin_and_macro_scheme() {
         "https://rox.one/app/mail?view=all",
         "https://dev.rox.one/app/mail?view=all",
         "https://www.rox.one/app/mail?view=all",
+        "rox://mail?view=all",
+        "rox:///mail?view=all",
+        "rox://app/mail?view=all",
         "macro:///mail?view=all",
+        "macro://app/mail?view=all",
         "tauri://localhost/app/mail?view=all",
         "http://tauri.localhost/app/mail?view=all",
         "http://localhost:3000/app/mail?view=all",
@@ -168,6 +172,69 @@ fn popup_app_links_include_same_origin_and_macro_scheme() {
             }
             other => panic!("expected AppLink for {url}, got {other:?}"),
         }
+    }
+}
+
+#[test]
+fn rox_scheme_routes_kb_and_app_deep_links_and_preserves_legacy_scheme() {
+    let plugin = test_plugin();
+
+    for input in [
+        "rox://kb/doc_123",
+        "rox:///kb/doc_123",
+        "rox://app/kb/doc_123",
+        "macro://kb/doc_123",
+    ] {
+        let url = Url::parse(input).unwrap();
+        let scheme = RoxScheme::new(url.clone()).unwrap();
+        assert_eq!(scheme.path(), "/kb", "{input}");
+        assert_eq!(scheme.query(), Some("record=doc_123"), "{input}");
+
+        match plugin.get_destination(&url) {
+            NavigationOutput::AppLink(dest_scheme) => {
+                assert_eq!(dest_scheme.path(), "/kb", "{input}");
+                assert_eq!(dest_scheme.query(), Some("record=doc_123"), "{input}");
+            }
+            other => panic!("expected AppLink for {input}, got {other:?}"),
+        }
+    }
+
+    let kb_with_extras = Url::parse("rox://kb/doc%20456?tab=links#backlinks").unwrap();
+    let kb_scheme = RoxScheme::new(kb_with_extras).unwrap();
+    assert_eq!(kb_scheme.path(), "/kb");
+    assert_eq!(kb_scheme.query(), Some("record=doc+456&tab=links"));
+    assert_eq!(kb_scheme.fragment(), Some("backlinks"));
+
+    let kb_root = RoxScheme::new(Url::parse("rox://kb?smartGroup=sg_1").unwrap()).unwrap();
+    assert_eq!(kb_root.path(), "/kb");
+    assert_eq!(kb_root.query(), Some("smartGroup=sg_1"));
+
+    let app_route =
+        RoxScheme::new(Url::parse("rox://app/channel/ch_99?msg=1#top").unwrap()).unwrap();
+    assert_eq!(app_route.path(), "/channel/ch_99");
+    assert_eq!(app_route.query(), Some("msg=1"));
+    assert_eq!(app_route.fragment(), Some("top"));
+
+    let bare_app = RoxScheme::new(Url::parse("rox://app").unwrap()).unwrap();
+    assert_eq!(bare_app.path(), "/");
+
+    let legacy_callback =
+        RoxScheme::new(Url::parse("macro://inbox-link-callback?link_id=abc").unwrap()).unwrap();
+    assert_eq!(legacy_callback.path(), "/inbox-link-callback");
+    assert_eq!(legacy_callback.query(), Some("link_id=abc"));
+}
+
+#[test]
+fn rox_scheme_rejects_unsupported_schemes_and_invalid_kb_paths() {
+    for invalid in [
+        "x-devonthink-item://ABC-123",
+        "x-rox://kb/doc_123",
+        "https://rox.one/app/kb/doc_123",
+        "rox://kb/doc_123/nested",
+        "rox://kb/%20",
+    ] {
+        let url = Url::parse(invalid).unwrap();
+        assert!(RoxScheme::new(url).is_err(), "{invalid} should be rejected");
     }
 }
 

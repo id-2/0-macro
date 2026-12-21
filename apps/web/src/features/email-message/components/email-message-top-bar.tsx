@@ -38,6 +38,7 @@ interface EmailMessageTopBarProps {
   setExpandedHeader: Setter<boolean>;
   setFocusedMessageId: (messageId: string | undefined) => void;
   onReply?: (action: EmailMessageAction) => void;
+  onSaveToKb?: () => void;
   hiddenActions?: EmailMessageAction[];
   avatar?: JSX.Element;
 }
@@ -181,6 +182,7 @@ function HeaderTopRow(props: {
   message: EmailMessage;
   focused: boolean;
   onReply?: (action: EmailMessageAction) => void;
+  onSaveToKb?: () => void;
   hiddenActions?: EmailMessageAction[];
   currentUserEmail?: string;
   readReceipt?: ReadReceipt;
@@ -240,6 +242,7 @@ function HeaderTopRow(props: {
           message={props.message}
           showActions={true}
           onReply={props.onReply}
+          onSaveToKb={props.onSaveToKb}
           hiddenActions={props.hiddenActions}
         />
       </div>
@@ -304,6 +307,7 @@ export function EmailMessageTopBar(props: EmailMessageTopBarProps) {
             message={props.message}
             focused={props.focused}
             onReply={props.onReply}
+            onSaveToKb={props.onSaveToKb}
             hiddenActions={props.hiddenActions}
             currentUserEmail={userEmail()}
             readReceipt={props.readReceipt}

@@ -1241,6 +1241,7 @@ fn format_provisioning_delay_reason(resource_kind: &str, error_code: Option<&str
         "drive_folder" => "Personal storage provisioning",
         "inference_key" => "Inference API key provisioning",
         "starter_content" => "Starter workspace setup",
+        "starter_channel" => "Welcome channel setup",
         _ => "Account resource provisioning",
     };
     match error_code.map(str::trim).filter(|s| !s.is_empty()) {

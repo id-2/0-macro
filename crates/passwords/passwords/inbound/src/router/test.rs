@@ -376,12 +376,12 @@ async fn live_metadata_routes_and_share_reject_cross_team_access(pool: sqlx::PgP
         ("macro|other@example.test", "other@example.test", second),
     ] {
         let rox_user_id = Uuid::now_v7();
-        sqlx::query!(
+        sqlx::query(
             "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
-            rox_user_id,
-            email,
-            format!("fixture-{rox_user_id}")
         )
+        .bind(rox_user_id)
+        .bind(email)
+        .bind(format!("fixture-{rox_user_id}"))
         .execute(&pool)
         .await
         .expect("account");
@@ -394,14 +394,12 @@ async fn live_metadata_routes_and_share_reject_cross_team_access(pool: sqlx::PgP
         .execute(&pool)
         .await
         .expect("user");
-        sqlx::query!(
-            "INSERT INTO team(id,name,owner_id) VALUES ($1,'Fixture',$2)",
-            team.0,
-            user
-        )
-        .execute(&pool)
-        .await
-        .expect("team");
+        sqlx::query("INSERT INTO team(id,name,owner_id) VALUES ($1,'Fixture',$2)")
+            .bind(team.0)
+            .bind(user)
+            .execute(&pool)
+            .await
+            .expect("team");
         sqlx::query!(
             "INSERT INTO team_user(user_id,team_id,team_role) VALUES ($1,$2,'owner')",
             user,

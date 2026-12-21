@@ -21023,6 +21023,11 @@
       "crates/platform/events/kafka_util",
       "crates/workspace_hack"
     ],
+    "kb_capture": [
+      "crates/documents/kb_capture",
+      "crates/platform/http/egress_guard",
+      "crates/workspace_hack"
+    ],
     "kb_core": [
       "crates/documents/kb",
       "crates/documents/kb/core",

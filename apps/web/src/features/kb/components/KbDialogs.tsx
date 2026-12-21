@@ -8,6 +8,11 @@ import { createEffect, createSignal, For, Match, Switch } from 'solid-js';
 import { useKb } from '../context/KbContext';
 import { parseCommaList } from '../core/file-capture';
 import {
+  detectCaptureSourceKind,
+  type UrlCaptureSourceKind,
+} from '../core/source-capture';
+import {
+  useCaptureKbSourceMutation,
   useCreateKbDatabaseMutation,
   useCreateKbGroupMutation,
   useCreateKbRecordMutation,
@@ -21,6 +26,7 @@ export function KbDialogs() {
   const createDb = useCreateKbDatabaseMutation();
   const createGroup = useCreateKbGroupMutation();
   const createRecord = useCreateKbRecordMutation();
+  const captureSource = useCaptureKbSourceMutation();
   const createSmartGroup = useCreateKbSmartGroupMutation();
   const updateSmartGroup = useUpdateKbSmartGroupMutation();
 
@@ -29,9 +35,9 @@ export function KbDialogs() {
   const [groupName, setGroupName] = createSignal('');
   const [capTitle, setCapTitle] = createSignal('');
   const [capUrl, setCapUrl] = createSignal('');
-  const [capFormat, setCapFormat] = createSignal<'md' | 'html' | 'eml' | 'txt'>(
-    'md'
-  );
+  const [capFormat, setCapFormat] = createSignal<
+    'md' | 'html' | 'eml' | 'txt' | 'telegram'
+  >('md');
   const [capContent, setCapContent] = createSignal('');
   const [capTags, setCapTags] = createSignal('');
 
@@ -108,12 +114,70 @@ export function KbDialogs() {
     }
   };
 
+  const resetCapture = () => {
+    setCapTitle('');
+    setCapUrl('');
+    setCapContent('');
+    setCapTags('');
+    close();
+  };
+
+  /**
+   * Server-side capture: an inline Telegram export, or a URL with no pasted
+   * content, which the backend fetches and turns into one or more records.
+   */
+  const submitSourceCapture = async (
+    request:
+      | { kind: 'telegram_export'; payload: string }
+      | { kind: UrlCaptureSourceKind; url: string },
+    tags: string[]
+  ) => {
+    const activeDialog = kb.dialog();
+    setSubmitting(true);
+    try {
+      const result = await captureSource.mutateAsync({
+        ...request,
+        databaseId: kb.activeDatabaseId() ?? null,
+        groupId: kb.activeGroupId() ?? null,
+        tags,
+      });
+      toast.success(t('kb.listCaptureToast', { count: result.records.length }));
+      const first = result.records[0];
+      if (kb.dialog() === activeDialog) {
+        if (first) kb.selectRecord(first.id);
+        resetCapture();
+      }
+    } catch {
+      toast.failure(t('kb.sourceCaptureError'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const submitCapture = async () => {
     if (submitting()) return;
     const activeDialog = kb.dialog();
     const format = capFormat();
     const body = capContent();
+    const url = capUrl().trim();
     const tags = parseCommaList(capTags());
+    if (format === 'telegram') {
+      if (!body.trim()) return;
+      await submitSourceCapture(
+        { kind: 'telegram_export', payload: body },
+        tags
+      );
+      return;
+    }
+    if (url && !body.trim()) {
+      const kind = detectCaptureSourceKind(url);
+      if (!kind) {
+        toast.failure(t('kb.sourceCaptureInvalidUrl'));
+        return;
+      }
+      await submitSourceCapture({ kind, url }, tags);
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await createRecord.mutateAsync({
@@ -130,11 +194,7 @@ export function KbDialogs() {
       });
       if (kb.dialog() === activeDialog) {
         kb.selectRecord(created.id);
-        setCapTitle('');
-        setCapUrl('');
-        setCapContent('');
-        setCapTags('');
-        close();
+        resetCapture();
       }
     } catch {
       toast.failure(t('kb.listCaptureError'));
@@ -344,6 +404,15 @@ export function KbDialogs() {
                     </Button>
                   )}
                 </For>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={capFormat() === 'telegram' ? 'primary' : 'secondary'}
+                  data-testid="kb-dialog-capture-format-telegram"
+                  onClick={() => setCapFormat('telegram')}
+                >
+                  {t('kb.dialogCaptureTelegramExport')}
+                </Button>
               </div>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogCaptureSourceUrlLabel')}
@@ -351,8 +420,12 @@ export function KbDialogs() {
                   class="mt-1"
                   value={capUrl()}
                   placeholder={t('kb.dialogCaptureSourceUrlPlaceholder')}
+                  data-testid="kb-dialog-capture-url"
                   onInput={(e) => setCapUrl(e.currentTarget.value)}
                 />
+                <span class="mt-1 block text-ink-muted">
+                  {t('kb.dialogCaptureSourceUrlHint')}
+                </span>
               </label>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogCaptureContentLabel')}

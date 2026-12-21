@@ -19,9 +19,29 @@ pub struct ItemId(
 #[serde(transparent)]
 #[schema(as=PasswordTeamId)]
 pub struct TeamId(
-    /// Validated UUID identifying a Macro team.
+    /// Validated UUID identifying a Macro team or personal vault scope.
     pub Uuid,
 );
+
+/// Fixed UUIDv5 namespace shared with the web client (`PERSONAL_VAULT_NAMESPACE`)
+/// so a solo user without an active Team resolves the exact same deterministic
+/// personal password vault identity on client and server.
+pub const PERSONAL_VAULT_NAMESPACE: Uuid =
+    Uuid::from_u128(0x9a4e_1c72_6b3d_4f81_a5e0_3d2c_8b7a_9104);
+
+/// Deterministic personal vault scope for `user_id` (`macro|<email>`).
+pub fn personal_vault_id(user_id: &str) -> TeamId {
+    let normalized = user_id.trim().to_lowercase();
+    TeamId(Uuid::new_v5(
+        &PERSONAL_VAULT_NAMESPACE,
+        normalized.as_bytes(),
+    ))
+}
+
+/// True when `team` is the caller's deterministic personal vault scope.
+pub fn is_personal_vault_for_user(user_id: &str, team: TeamId) -> bool {
+    !user_id.trim().is_empty() && personal_vault_id(user_id) == team
+}
 
 /// Authenticated human identity. Constructed by the authentication adapter.
 #[derive(Clone)]

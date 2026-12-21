@@ -1098,12 +1098,24 @@ async fn run_server() -> anyhow::Result<()> {
         ),
     ));
 
+    let channel_service = Arc::new(channel_service);
+    let favorites_service = Arc::new(favorites_service);
+
     // Background resource provisioning worker: polls `domain_outbox` and
     // `provisioning_operations` across replicas with `FOR UPDATE SKIP LOCKED`,
     // respecting `ROX_FLAG_RESOURCE_PROVISIONING` and `ROX_FLAG_DIAGNOSTIC_DRY_RUN`.
     let provisioning_worker_stop = CancellationToken::new();
-    let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker(
+    let provisioning_deps = crate::service::provisioning::ProvisioningDependencies::from_services(
         db.clone(),
+        document_storage_service_client.clone(),
+        channel_service.clone(),
+        channel_messages.clone(),
+        favorites_service.clone(),
+        entity_access_service_impl.clone(),
+    );
+    let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
+        db.clone(),
+        provisioning_deps,
         provisioning_worker_stop.clone(),
     );
     // Optional one-shot identity backfill controlled by
@@ -1197,9 +1209,9 @@ async fn run_server() -> anyhow::Result<()> {
             team_agent_owner_time_zone,
             shown_emails,
             domain_notice_service,
-            channel_service: Arc::new(channel_service),
+            channel_service,
             channel_messages,
-            favorites_service: Arc::new(favorites_service),
+            favorites_service,
             entity_access_service: entity_access_service_impl,
             referral_service: Arc::new(referral_service),
             user_language_service,
