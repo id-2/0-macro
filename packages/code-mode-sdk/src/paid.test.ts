@@ -89,6 +89,10 @@ describe('paid SDK methods', () => {
       "const doc = macro.documents.byId('d'); await doc.edit('Shorten it');",
     ],
     ['a new session', 'await macro.agentSessions.createManaged();'],
+    [
+      'the generated client',
+      "await macro._client.cognition.searchWeb({ body: { query: 'news' } });",
+    ],
   ])('finds %s', (_, body) => {
     expect(errors(body, types.files)).toEqual([]);
     expect(errors(body, { ...types.files, ...types.free })).not.toEqual([]);

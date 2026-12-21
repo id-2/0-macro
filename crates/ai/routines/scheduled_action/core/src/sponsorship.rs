@@ -515,10 +515,7 @@ pub fn summarize_actions(task: &Value) -> (Vec<SponsorshipActionSummary>, bool) 
     }
 
     for sub in &program.sub_routines {
-        let sub_paid = sub
-            .steps
-            .iter()
-            .any(|step| matches!(step, Step::Agent(_)))
+        let sub_paid = sub.steps.iter().any(|step| matches!(step, Step::Agent(_)))
             || program
                 .paid_code
                 .iter()
@@ -680,7 +677,16 @@ pub fn evaluate_sponsorship(
     if !requires_paid_sponsorship(action) {
         return Ok(None);
     }
+    evaluate_consent(action, latest, payer, now).map(Some)
+}
 
+/// Whether `latest` covers spending by `action` now, whatever its check found.
+fn evaluate_consent(
+    action: &ScheduledAction,
+    latest: Option<&SponsorshipRecord>,
+    payer: &PayerContext,
+    now: DateTime<Utc>,
+) -> std::result::Result<SponsorshipGrant, SponsorshipPauseReason> {
     if let Some(record) = latest
         && (record.status == SponsorshipStatus::Revoked || record.revoked_at.is_some())
     {
@@ -744,7 +750,7 @@ pub fn evaluate_sponsorship(
         return Err(SponsorshipPauseReason::ScopeChanged);
     }
 
-    Ok(Some(SponsorshipGrant {
+    Ok(SponsorshipGrant {
         job_id,
         terms_version: record.terms_version,
         scope_digest: record.scope_digest.clone(),
@@ -756,7 +762,7 @@ pub fn evaluate_sponsorship(
         team_id: record.team_id,
         ceiling_micro_usd: record.ceiling_micro_usd,
         term: record.term,
-    }))
+    })
 }
 
 /// Build the owner-visible `SponsorshipView` from the current action, latest
@@ -918,6 +924,12 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
         action_id: Uuid,
     ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>>;
 
+    /// Check that `action_id` may spend at this moment, for a paid call its
+    /// code is making. Unlike the other checks it never answers that no
+    /// consent is needed: the code is spending, whatever its check found.
+    /// Pauses paid runs on failure when the check knows the routine is paid.
+    fn authorize_spending(&self, action_id: Uuid) -> BoxFuture<'_, Result<SponsorshipGrant>>;
+
     /// Re-check immutable terms version, current persisted scope, payer, and
     /// membership generation before each new paid send. Pauses paid runs on failure.
     fn authorize_paid_send<'a>(
@@ -990,14 +1002,8 @@ impl SponsoredRoutines {
 impl RoutineConsents for SponsoredRoutines {
     fn check(&self, routine_id: Uuid) -> AdmissionFuture<'_> {
         Box::pin(async move {
-            match self.0.authorize_queued_action_id(routine_id).await {
-                Ok(Some(_)) => Ok(()),
-                // Its check found nothing paid, yet its code is spending: the
-                // call was hidden from the type checker.
-                Ok(None) => {
-                    tracing::warn!(%routine_id, "routine judged free asked for paid AI");
-                    Err(AiAdmissionError::RoutineConsent)
-                }
+            match self.0.authorize_spending(routine_id).await {
+                Ok(_) => Ok(()),
                 Err(error) if error.downcast_ref::<SponsorshipDenied>().is_some() => {
                     Err(AiAdmissionError::RoutineConsent)
                 }
@@ -1033,6 +1039,10 @@ impl ScheduledSponsorshipGate for DisabledSponsorshipGate {
         _action_id: Uuid,
     ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>> {
         Box::pin(async { Ok(None) })
+    }
+
+    fn authorize_spending(&self, _action_id: Uuid) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+        Box::pin(async { anyhow::bail!("this host enforces no routine consents") })
     }
 
     fn authorize_paid_send<'a>(
@@ -1247,6 +1257,28 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 return Err(SponsorshipDenied::from(SponsorshipPauseReason::MissingConsent).into());
             };
             self.evaluate_live(&action, None).await
+        })
+    }
+
+    fn authorize_spending(&self, action_id: Uuid) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+        Box::pin(async move {
+            let (Some(action), latest) = self.repo.load_latest_for_action(action_id).await? else {
+                return Err(SponsorshipDenied::from(SponsorshipPauseReason::MissingConsent).into());
+            };
+            if let Some(grant) = self.evaluate_live(&action, None).await? {
+                return Ok(grant);
+            }
+
+            // Its last check found nothing paid: the call is hidden from the
+            // type checker, or the check hasn't been recorded yet.
+            tracing::warn!(%action_id, "routine code spends without its check knowing");
+            let since = latest.as_ref().map(|record| record.term.starts_at);
+            let payer = self
+                .repo
+                .resolve_payer_context(action.owner_user()?, Some(action_id), since)
+                .await?;
+            evaluate_consent(&action, latest.as_ref(), &payer, Utc::now())
+                .map_err(|reason| SponsorshipDenied::from(reason).into())
         })
     }
 

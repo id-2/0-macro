@@ -9,7 +9,6 @@ import ts from 'typescript6';
 
 /** Operations that start AI work the caller pays for. */
 export const PAID_OPERATIONS: ReadonlySet<string> = new Set([
-  'agent-harness.chooseAgentMode',
   'agent-harness.classify',
   'agent-harness.controlAgentSession',
   'agent-harness.createAgentSession',
@@ -24,6 +23,8 @@ export const PAID_OPERATIONS: ReadonlySet<string> = new Set([
   // Reads the page through a model when Notion can't be read directly.
   'cognition.importNotionPage',
   'cognition.searchWeb',
+  // Reads pages through a model when the source can't be read directly.
+  'cognition.runImportHandler',
   'cognition.sendChatMessage',
   'cognition.structuredCompletion',
   'email.draftReply',
@@ -37,9 +38,10 @@ export const PAID_OPERATIONS: ReadonlySet<string> = new Set([
 /**
  * Operations that can answer 402 yet start no AI work for the caller's
  * allowance: plan and seat limits, billing itself, and routines, whose runs
- * need a consent of their own.
+ * need a consent of their own. Choosing a mode is free to the caller.
  */
 export const OTHER_PAYMENT_OPERATIONS: ReadonlySet<string> = new Set([
+  'agent-harness.chooseAgentMode',
   'auth.changePlan',
   'auth.createAiCreditCheckout',
   'auth.initGmailLink',
@@ -90,8 +92,8 @@ function bodies(checker: ts.TypeChecker, node: ts.Identifier): Body[] {
 }
 
 /**
- * The class members of the SDK that reach a paid operation, by
- * `path#Class.member`. A reference counts as a call, so a method handed on as
+ * The class members of the SDK that reach a paid operation, and the generated
+ * operations themselves, by `path#Class.member`. A reference counts as a call, so a method handed on as
  * a callback is followed too.
  */
 export function paidMembers(program: ts.Program, sdkRoot: string): Set<string> {
@@ -145,7 +147,7 @@ export function paidMembers(program: ts.Program, sdkRoot: string): Set<string> {
     let member: ts.Node | undefined = node;
     while (member && !ts.isClassElement(member)) member = member.parent;
     const path = pathOf(node);
-    const key = member && path.startsWith('src/') && memberKey(path, member);
+    const key = member && memberKey(path, member);
     if (key) members.add(key);
   }
   return members;

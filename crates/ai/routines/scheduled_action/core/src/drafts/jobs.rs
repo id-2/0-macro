@@ -629,10 +629,10 @@ impl<Code: RoutineCode, Sessions: RoutineSessions, Updates: RoutineDraftUpdates>
         let jobs = self.clone();
         self.tasks
             .spawn(
-                async move {
+                agent_attribution::context::capture(async move {
                     jobs.begin(owner, client_id, request, program, context, traceparent)
                         .await
-                }
+                })
                 .in_current_span(),
             )
             .await

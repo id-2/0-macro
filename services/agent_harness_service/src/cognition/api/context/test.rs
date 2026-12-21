@@ -184,6 +184,7 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         teams_outbound::team_repo::TeamRepositoryImpl::new(pool.clone()),
         enforcement,
         pricing,
+        std::sync::Arc::new(ai_billing_core::admission::NoRoutineRequests),
     );
     let recorder =
         ai_usage_outbound::composition::pg_recorder_with_enforcement(pool.clone(), enforcement);

@@ -3,7 +3,7 @@
 
 use crate::{AdmissionFuture, AiAdmissionError, AiAdmissionService};
 use agent_attribution::context;
-use ai_usage_core::AiFeature;
+use ai_usage_core::{AiFeature, is_billable_feature};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use std::sync::Arc;
@@ -21,7 +21,7 @@ pub trait RoutineConsents: Send + Sync + 'static {
 
 /// Asks for the routine's consent before `inner` when the request being
 /// served is a routine run's, as its credential signs it. A person's request,
-/// and a dry run, go straight to `inner`.
+/// a dry run, and a feature nobody pays for go straight to `inner`.
 pub struct RoutineConsentAdmission {
     inner: Arc<dyn AiAdmissionService>,
     consents: Arc<dyn RoutineConsents>,
@@ -37,7 +37,7 @@ impl RoutineConsentAdmission {
 impl AiAdmissionService for RoutineConsentAdmission {
     fn admit<'a>(&'a self, user: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         // Read here, not in the future, which may be polled in another task.
-        let run = context::current_routine_run();
+        let run = context::current_routine_run().filter(|_| is_billable_feature(feature));
         Box::pin(async move {
             if let Some(run) = run {
                 self.consents.check(run.routine_id).await?;

@@ -1506,7 +1506,9 @@ async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
     let mut queued = action();
     queued.task["sdk"] = json!("0.3.0+ctx.a");
     let repo = Arc::new(InMemorySponsorshipRepo::active(queued.clone()));
-    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let gate = Arc::new(crate::sponsorship::RepositorySponsorshipGate::new(
+        Arc::clone(&repo),
+    ));
     gate.confirm_current_test_helper(&queued).await;
 
     let repo_hook = Arc::clone(&repo);
@@ -1536,7 +1538,10 @@ async fn an_sdk_release_after_queueing_keeps_consent_and_sends() {
     assert_eq!(runner.calls.load(Ordering::SeqCst), 1);
     use crate::sponsorship::ScheduledSponsorshipGate;
     let view = gate.view_sponsorship(&queued).await.unwrap();
-    assert_eq!(view.status, crate::sponsorship::SponsorshipStatus::Confirmed);
+    assert_eq!(
+        view.status,
+        crate::sponsorship::SponsorshipStatus::Confirmed
+    );
 }
 
 #[tokio::test]
@@ -1713,10 +1718,17 @@ async fn code_that_hides_a_paid_call_from_its_check_is_refused() {
         "source": "await (macro as any).ai.decide({})",
     }] });
     let id = judged_free.id.unwrap();
-    let repo = Arc::new(InMemorySponsorshipRepo::active(judged_free));
-    let routines = SponsoredRoutines::new(Arc::new(RepositorySponsorshipGate::new(repo)));
+    let repo = Arc::new(InMemorySponsorshipRepo::active(judged_free.clone()));
+    let gate = Arc::new(RepositorySponsorshipGate::new(Arc::clone(&repo)));
+    let routines = SponsoredRoutines::new(gate.clone());
     assert_eq!(
         routines.check(id).await,
         Err(AiAdmissionError::RoutineConsent)
     );
+    // Nothing is known to be paid, so its free steps aren't paused for it.
+    assert!(repo.state.lock().unwrap().pause_calls.is_empty());
+
+    // A consent the owner did confirm counts, whatever the check found.
+    gate.confirm_current_test_helper(&judged_free).await;
+    assert_eq!(routines.check(id).await, Ok(()));
 }
