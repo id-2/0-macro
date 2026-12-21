@@ -364,7 +364,7 @@ fn facts_that_are_not_news_to_people_plan_nothing() {
         }),
         AgentSessionLifecycleEvent::Opened(SessionOpenedMetadata {
             identity: identity(),
-            model: Some("claude".to_owned()),
+            model: "claude".to_owned(),
             harness: "opencode".to_owned(),
         }),
         AgentSessionLifecycleEvent::Deleted(SessionDeletedMetadata {

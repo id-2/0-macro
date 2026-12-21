@@ -7,6 +7,10 @@ use crate::dry_run::NewDryRun;
 use crate::event_runs::{FinalizationResult, FinalizeEventRun};
 use crate::ports::{CodeOutcome, WaitingRoutineRun};
 use crate::program_runner::test::{Agents, Code, Fixture};
+use crate::sponsorship::{
+    ConfirmSponsorshipRequest, RepositorySponsorshipGate, RevokeSponsorshipRequest,
+    ScheduledSponsorshipGate, SponsorshipGrant,
+};
 use crate::waiting_runs::{
     AskedAction, OwnerAnswer, OwnerAnswers, RunContinuations, TakenRun, WaitingRun, WaitingRuns,
 };
@@ -21,10 +25,13 @@ struct Waits {
     stop_requested: Mutex<bool>,
     asked: Mutex<Vec<AskedAction>>,
     told: Mutex<Vec<String>>,
+    /// Who paid for each of its agent's turns after an answer.
+    payers: Mutex<Vec<Option<SponsorshipGrant>>>,
     /// How the turns of its agent after an answer end; well without any.
     turn_ends: Mutex<Vec<anyhow::Error>>,
     finalized: Mutex<Vec<FinalizeEventRun>>,
     observed: Mutex<Vec<WaitingRoutineRun>>,
+    ended: Mutex<Vec<FinishedRoutineRun>>,
 }
 
 use crate::event_runs::EventRunKey;
@@ -83,12 +90,15 @@ impl RunContinuations for Waits {
     ) -> Result<()> {
         assert_eq!(handle.agent, Some(bot_id::ROX_NEW_BOT_ID));
         self.told.lock().unwrap().push(text);
+        self.payers.lock().unwrap().push(handle.sponsorship.clone());
         self.turn_ends.lock().unwrap().pop().map_or(Ok(()), Err)
     }
 }
 
 impl RoutineRunObserver for Waits {
-    fn run_finished(&self, _: FinishedRoutineRun) {}
+    fn run_finished(&self, run: FinishedRoutineRun) {
+        self.ended.lock().unwrap().push(run);
+    }
 
     fn run_waits(&self, run: WaitingRoutineRun) {
         self.observed.lock().unwrap().push(run);
@@ -538,6 +548,151 @@ async fn an_owners_trial_of_a_routine_that_is_on_also_allows_what_it_showed() {
             .unwrap();
         drain(&executor).await;
 
+        let run = log.begun.lock().unwrap()[0].run_id;
+        let expected: Vec<_> = allows
+            .then_some((action.id.unwrap(), run))
+            .into_iter()
+            .collect();
+        assert_eq!(*allowed.0.lock().unwrap(), expected);
+    }
+}
+
+/// What the owner of a sponsored routine does while its run waits.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Meanwhile {
+    Nothing,
+    Revokes,
+    /// They agree to other terms, which this run didn't start under.
+    AgreesAnew,
+    /// The routine is no longer one that a sponsorship pays for.
+    BecomesABots,
+}
+
+/// A sponsored routine's run goes on at its sponsor's cost or not at all.
+#[tokio::test]
+async fn a_sponsored_run_goes_on_only_under_the_terms_it_started_with() {
+    use crate::bot_limits::{BotLimitGate, fakes::World};
+
+    for meanwhile in [
+        Meanwhile::Nothing,
+        Meanwhile::Revokes,
+        Meanwhile::AgreesAnew,
+        Meanwhile::BecomesABots,
+    ] {
+        let (waits, log) = (
+            Arc::new(Waits::default()),
+            Log::answering(BeginRun::Started, false),
+        );
+        let world = Arc::new(World::default());
+        let bot = world.bot();
+        let bots_routine =
+            world.routine("Digest", bot, crate::block_reasons::RoutinePriority::Normal);
+        let action = ScheduledAction {
+            id: Some(bots_routine),
+            ..action()
+        };
+        let repo = Arc::new(InMemorySponsorshipRepo::active(action.clone()));
+        let gate = Arc::new(BotLimitGate::new(
+            Arc::new(RepositorySponsorshipGate::new(repo)),
+            world.keeper(),
+        ));
+        let owner = action.owner_user().unwrap();
+        let terms = || ConfirmSponsorshipRequest {
+            ceiling_micro_usd: 5_000_000,
+            ends_at: None,
+        };
+        gate.confirm_sponsorship(&action, owner, terms())
+            .await
+            .unwrap();
+        // The limits know a run from its record.
+        let executor = asking(&waits, &log, &action)
+            .with_run_log(world.clone())
+            .with_sponsorship(gate.clone());
+        start_waiting(&executor, &action, &waits).await;
+
+        match meanwhile {
+            Meanwhile::Nothing => {}
+            Meanwhile::Revokes => {
+                let request = RevokeSponsorshipRequest::default();
+                gate.revoke_sponsorship(&action, owner, request)
+                    .await
+                    .unwrap();
+            }
+            Meanwhile::AgreesAnew => {
+                gate.confirm_sponsorship(&action, owner, terms())
+                    .await
+                    .unwrap();
+            }
+            Meanwhile::BecomesABots => {
+                *waits.action.lock().unwrap() = Some(ScheduledAction {
+                    bot: Some(BotRoutine::new(bot)),
+                    ..action.clone()
+                });
+            }
+        }
+        *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
+        take_up(&executor, &waits).await;
+
+        let payers = waits.payers.lock().unwrap();
+        let records = executor.repo.records.lock().unwrap();
+        if meanwhile == Meanwhile::Nothing {
+            let grant = payers[0].as_ref().expect("its sponsor pays");
+            assert_eq!(&grant.payer_user_id, owner);
+            assert_eq!(grant.terms_version, 1);
+            assert!(records[0].is_success);
+        } else {
+            assert!(payers.is_empty(), "{meanwhile:?}");
+            assert!(!records[0].is_success, "{meanwhile:?}");
+            assert_eq!(waits.ended.lock().unwrap()[0].end, RunEnd::AiLimitReached);
+        }
+        assert!(executor.repo.claim.lock().unwrap().is_none());
+    }
+}
+
+/// A trial that waited ends as one: nothing is told or counted as a run's, no
+/// firing is taken, and what its owner's own trial showed is allowed.
+#[tokio::test]
+async fn a_trial_that_waited_is_a_trial_to_its_end() {
+    for (by_person, answer, allows) in [
+        (true, OwnerAnswer::Approved, true),
+        (false, OwnerAnswer::Approved, false),
+        (true, OwnerAnswer::Expired, false),
+    ] {
+        let (waits, log) = (
+            Arc::new(Waits::default()),
+            Log::answering(BeginRun::Started, false),
+        );
+        let action = bots_action();
+        let allowed = Arc::new(Allowed::default());
+        let executor = asking(&waits, &log, &action).with_permissions(allowed.clone());
+        let trial = NewDryRun {
+            by_person,
+            event: None,
+        };
+        executor
+            .execute_dry_run(action.clone(), trial)
+            .await
+            .unwrap();
+        drain(&executor).await;
+        executor.tracker.reopen();
+
+        // It asks once more, and is still a trial after that.
+        let until = Utc::now() + chrono::Duration::hours(24);
+        *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
+        let asks_again = WaitsForOwner { until }.into();
+        waits.turn_ends.lock().unwrap().push(asks_again);
+        take_up(&executor, &waits).await;
+        assert!(waits.ended.lock().unwrap().is_empty());
+        *waits.asked.lock().unwrap() = vec![asked(answer)];
+        take_up(&executor, &waits).await;
+
+        let ended = waits.ended.lock().unwrap();
+        assert_eq!(ended.len(), 1);
+        assert!(ended[0].dry_run);
+        assert_eq!(ended[0].trigger, RunTrigger::Manual);
+        assert_eq!(executor.repo.rescheduled.load(Ordering::SeqCst), 0);
+        assert!(executor.repo.claim.lock().unwrap().is_none());
+        assert_eq!(executor.repo.records.lock().unwrap().len(), 1);
         let run = log.begun.lock().unwrap()[0].run_id;
         let expected: Vec<_> = allows
             .then_some((action.id.unwrap(), run))

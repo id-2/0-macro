@@ -26,7 +26,7 @@ fn a_person_opening_a_session_is_their_own_work_from_the_moment_it_opens() {
             audience: vec![owner.clone()],
             source: SessionSource::User,
         },
-        model: Some("claude".to_owned()),
+        model: "claude".to_owned(),
         harness: "claude_code".to_owned(),
     });
 
@@ -62,7 +62,7 @@ fn sessions_started_by_an_agent_or_a_routine_are_nobodys_work() {
                 audience: vec![owner.clone()],
                 source,
             },
-            model: Some("claude".to_owned()),
+            model: "claude".to_owned(),
             harness: "claude_code".to_owned(),
         });
 

@@ -35,7 +35,7 @@ fn one_of_each() -> Vec<AgentSessionLifecycleEvent> {
     vec![
         AgentSessionLifecycleEvent::Opened(SessionOpenedMetadata {
             identity: identity(),
-            model: Some("claude".to_owned()),
+            model: "claude".to_owned(),
             harness: "claude_code".to_owned(),
         }),
         AgentSessionLifecycleEvent::TurnStarted(TurnStartedMetadata {
@@ -186,6 +186,22 @@ fn identity_without_audience_still_decodes() {
     let parsed: AgentSessionLifecycleEvent =
         serde_json::from_value(value).expect("deserialize event");
     assert!(parsed.identity().audience.is_empty());
+}
+
+/// An event with an empty `model` still has the field: readers of the last
+/// release fail on one without it.
+#[test]
+fn an_opened_event_always_says_a_model() {
+    for model in ["claude", ""] {
+        let value =
+            serde_json::to_value(AgentSessionLifecycleEvent::Opened(SessionOpenedMetadata {
+                identity: identity(),
+                model: model.to_owned(),
+                harness: "claude_code".to_owned(),
+            }))
+            .expect("serialize event");
+        assert_eq!(value["metadata"]["model"], json!(model));
+    }
 }
 
 #[test]
