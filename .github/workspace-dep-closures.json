@@ -14238,6 +14238,7 @@
       "crates/aws/rox_aws_config",
       "crates/aws/s3_client",
       "crates/aws/sqs_client",
+      "crates/aws/sqs_worker",
       "crates/billing/ai_admission",
       "crates/billing/ai_billing",
       "crates/billing/ai_billing/core",

@@ -20,3 +20,4 @@ Builds shared AWS SDK configuration and normalizes AWS endpoint URLs for the loc
 - Setting that pair also turns on link signing
   (`distribution_urls_need_signature`), so the stack then needs signer keys and
   the gate in `infra/self-hosted`.
+- Build a Lambda client from `lambda_config()`, so `LOCAL_LAMBDA_URL` applies.

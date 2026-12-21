@@ -3,10 +3,13 @@ import { getPermissions } from '@core/component/SharePermissions';
 import { useShareModal } from '@core/component/TopBar/shareModal';
 import { createFileDownload } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { lazyNamed } from '@core/util/lazyNamed';
 import { catchToResult } from '@core/util/result';
 import { invalidateDocumentLoadBundle } from '@queries/storage/documentLoad/documentLoadBundle';
 import { getFileDocumentBlob } from '@queries/storage/file-document';
-import type { JSX } from 'solid-js';
+import { type JSX, Show, Suspense } from 'solid-js';
+import { SpreadsheetSkeleton } from '../../block-spreadsheet/components/SpreadsheetSkeleton';
+import { isUploadedWorkbook } from '../../block-spreadsheet/core/uploaded-workbook';
 import { FileDetailLayout, FileDetailLoadGate } from '../components/FileDetail';
 import { downloadFileOperation } from '../components/file-detail-operations';
 import {
@@ -15,6 +18,11 @@ import {
 } from '../queries/unknown-document';
 import { documentDownloadName } from '../util/document-download-name';
 import type { FileDetailContext } from '../util/file-detail-context';
+
+const UploadedWorkbookFile = lazyNamed(
+  () => import('../../block-spreadsheet/views/UploadedWorkbook'),
+  'UploadedWorkbookFile'
+);
 
 export type UnknownDetailContext = FileDetailContext<UnknownDocumentData>;
 
@@ -52,12 +60,15 @@ export function UnknownDetailDocument(props: {
     ),
   ];
 
+  const workbook = () =>
+    isUploadedWorkbook(props.data.documentMetadata.fileType);
+
   return (
     <FileDetailLayout
       documentId={props.documentId}
       documentMetadata={props.data.documentMetadata}
       userAccessLevel={props.data.userAccessLevel}
-      defaultSidePanelOpen
+      defaultSidePanelOpen={!workbook()}
     >
       {props.children?.({
         data: props.data,
@@ -66,14 +77,28 @@ export function UnknownDetailDocument(props: {
         operations,
         download,
       })}
-      <UnknownFilePreview
-        file={props.data.documentMetadata}
-        fileName={props.data.documentMetadata.documentName}
-        onShare={openShare}
-        onDownload={() =>
-          fireAndForget(download.start(), 'drive-file-download')
+      <Show
+        when={workbook()}
+        fallback={
+          <UnknownFilePreview
+            file={props.data.documentMetadata}
+            fileName={props.data.documentMetadata.documentName}
+            onShare={openShare}
+            onDownload={() =>
+              fireAndForget(download.start(), 'drive-file-download')
+            }
+          />
         }
-      />
+      >
+        <Suspense fallback={<SpreadsheetSkeleton />}>
+          <UploadedWorkbookFile
+            id={props.documentId}
+            version={props.data.documentMetadata.documentVersionId}
+            fileType={props.data.documentMetadata.fileType ?? ''}
+            name={props.data.documentMetadata.documentName}
+          />
+        </Suspense>
+      </Show>
     </FileDetailLayout>
   );
 }
