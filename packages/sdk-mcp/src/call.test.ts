@@ -814,7 +814,7 @@ describe('reviewed SDK reads', () => {
     ['Form.sharePermissions', 'access.readSharing', 'allow'],
     ['bots.me', 'agent.list', 'allow'],
     ['agents.coding', 'agent.readSettings', 'allow'],
-    ['calendar.booking.links', 'calendar.readBookingSettings', 'allow'],
+    ['calendar.booking.settings', 'calendar.readBookingSettings', 'allow'],
     ['calls.active', 'call.readActive', 'allow'],
     ['meetings.list', 'call.readMeetingLinks', 'confirm'],
     ['channels.labels.list', 'channel.readLabels', 'allow'],
@@ -842,7 +842,11 @@ describe('reviewed SDK reads', () => {
   });
 
   test('reads that initialize server state stay unmapped', () => {
-    for (const name of ['crm.pipelines.list', 'crm.pipelines.listWithFields'])
+    for (const name of [
+      'calendar.booking.links',
+      'crm.pipelines.list',
+      'crm.pipelines.listWithFields',
+    ])
       expect(assessPolicy(operation(name)), name).toEqual({
         decision: 'deny',
         reason: 'unmapped',

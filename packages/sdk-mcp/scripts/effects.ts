@@ -410,7 +410,8 @@ const reviewedReads: [
   // Single-route reads whose handlers only call service getters or lists.
   // Meeting lists carry invitation tokens. Mail filters, sender-block
   // operations and CRM email rules carry addresses. Run costs are historical.
-  // CRM pipeline lists stay unmapped: they create a default pipeline.
+  // CRM pipeline and booking link lists stay unmapped: they can create a
+  // default pipeline or calendar, and links return connected mailboxes.
   [
     'Channel.myAccessRequest',
     'access.readRequests',
@@ -455,11 +456,6 @@ const reviewedReads: [
     'agents.conversationDefaults',
     'agent.readSettings',
     'ef1d04e927b82cc801ed924c35ecac7ceac26d6025838402f68d16f3295325fb',
-  ],
-  [
-    'calendar.booking.links',
-    'calendar.readBookingSettings',
-    'bb05bf4971eb800bf7301a7c52db912f24faab8cbe5ad033734649dde7d01cf0',
   ],
   [
     'calendar.booking.settings',
