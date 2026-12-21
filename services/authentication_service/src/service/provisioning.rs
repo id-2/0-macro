@@ -1628,11 +1628,6 @@ const STARTER_CHANNEL_NAMESPACE: Uuid = Uuid::from_u128(0x61b4_9e20_3f7c_4a85_b3
 /// Matches `STARTER_DOC_ID_NAMESPACE` in `document_storage_service` (`initialize_starter_docs.rs`).
 const STARTER_DOC_ID_NAMESPACE: Uuid = Uuid::from_u128(0x3d1c_5f86_9e4b_45d2_a7c8_6b0e_2f9a_1d47);
 const STARTER_HOW_TO_GUIDE_NAME: &str = "Rox how to guide";
-const STARTER_TASK_NAMES: [&str; 3] = [
-    "Intro to tasks",
-    "Advanced task features",
-    "How we use tasks at Rox",
-];
 
 /// Deterministic UUIDv5 for an account or team root folder slot.
 pub fn deterministic_drive_folder_uuid(owner_kind: OwnerKind, owner_id: Uuid, slot: &str) -> Uuid {
@@ -2398,166 +2393,6 @@ impl StarterContentBackend for DssStarterContentBackend {
     }
 }
 
-/// PostgreSQL-direct [`StarterContentBackend`] used when running DB-only worker ticks
-/// without an external HTTP `document_storage_service` server.
-#[derive(Clone)]
-pub struct PgStarterContentBackend {
-    pool: PgPool,
-}
-
-impl PgStarterContentBackend {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
-    }
-}
-
-#[async_trait::async_trait]
-impl StarterContentBackend for PgStarterContentBackend {
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "runtime sqlx queries seed deterministic starter guide and task documents"
-    )]
-    async fn initialize_starter_docs_and_tasks(
-        &self,
-        identity: &ProvisioningAccountIdentity,
-        _operation_id: Uuid,
-    ) -> Result<String, ProvisioningBackendError> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|_| ProvisioningBackendError::Retryable("db_begin_failed".to_owned()))?;
-
-        let guide_uuid = deterministic_starter_doc_uuid(
-            &identity.rox_user_profile_id,
-            STARTER_HOW_TO_GUIDE_NAME,
-        );
-        let mut docs_to_seed = Vec::with_capacity(1 + STARTER_TASK_NAMES.len());
-        docs_to_seed.push((guide_uuid, STARTER_HOW_TO_GUIDE_NAME, "note"));
-        for task_name in STARTER_TASK_NAMES {
-            let task_uuid =
-                deterministic_starter_doc_uuid(&identity.rox_user_profile_id, task_name);
-            docs_to_seed.push((task_uuid, task_name, "task"));
-        }
-
-        for (doc_uuid, doc_name, sub_type) in docs_to_seed {
-            let doc_id_str = doc_uuid.to_string();
-            let perm_id_str = Uuid::new_v5(
-                &STARTER_DOC_ID_NAMESPACE,
-                format!("perm:{doc_id_str}").as_bytes(),
-            )
-            .to_string();
-
-            sqlx::query(
-                r#"
-                INSERT INTO "Document" ("id", "owner", "name", "fileType", "subType")
-                VALUES ($1, $2, $3, 'md', $4)
-                ON CONFLICT ("id") DO NOTHING
-                "#,
-            )
-            .bind(&doc_id_str)
-            .bind(&identity.rox_user_profile_id)
-            .bind(doc_name)
-            .bind(sub_type)
-            .execute(&mut *tx)
-            .await
-            .map_err(|_| {
-                ProvisioningBackendError::Retryable("upsert_starter_doc_failed".to_owned())
-            })?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO "SharePermission" ("id", "linkShare", "linkShareAccessLevel", "createdAt", "updatedAt")
-                VALUES ($1, NULL, NULL, NOW(), NOW())
-                ON CONFLICT ("id") DO NOTHING
-                "#,
-            )
-            .bind(&perm_id_str)
-            .execute(&mut *tx)
-            .await
-            .map_err(|_| {
-                ProvisioningBackendError::Retryable("upsert_starter_doc_perm_failed".to_owned())
-            })?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO "DocumentPermission" ("documentId", "sharePermissionId")
-                VALUES ($1, $2)
-                ON CONFLICT ("documentId") DO NOTHING
-                "#,
-            )
-            .bind(&doc_id_str)
-            .bind(&perm_id_str)
-            .execute(&mut *tx)
-            .await
-            .map_err(|_| {
-                ProvisioningBackendError::Retryable("upsert_doc_permission_link_failed".to_owned())
-            })?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO entity (id, entity_type, owner_type, owner_id, created_at, updated_at)
-                VALUES ($1, 'document', 'user'::entity_owner_type, $2, NOW(), NOW())
-                ON CONFLICT (id) DO NOTHING
-                "#,
-            )
-            .bind(doc_uuid)
-            .bind(&identity.rox_user_profile_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(|_| {
-                ProvisioningBackendError::Retryable("upsert_starter_doc_entity_failed".to_owned())
-            })?;
-
-            sqlx::query(
-                r#"
-                INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-                VALUES ($1, 'document', $2, 'user'::entity_access_source_type, 'owner'::"AccessLevel")
-                ON CONFLICT (entity_id, entity_type, source_id, source_type)
-                WHERE granted_from_project_id IS NULL
-                DO NOTHING
-                "#,
-            )
-            .bind(doc_uuid)
-            .bind(&identity.rox_user_profile_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(|_| {
-                ProvisioningBackendError::Retryable("upsert_starter_doc_access_failed".to_owned())
-            })?;
-        }
-
-        tx.commit().await.map_err(|_| {
-            ProvisioningBackendError::Retryable("starter_docs_commit_failed".to_owned())
-        })?;
-
-        Ok(guide_uuid.to_string())
-    }
-
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "reconcile checks deterministic starter guide row in Document"
-    )]
-    async fn find_existing_starter_content(
-        &self,
-        identity: &ProvisioningAccountIdentity,
-    ) -> Result<Option<String>, String> {
-        let guide_id = deterministic_starter_doc_uuid(
-            &identity.rox_user_profile_id,
-            STARTER_HOW_TO_GUIDE_NAME,
-        )
-        .to_string();
-        let exists: bool = sqlx::query_scalar(
-            r#"SELECT EXISTS(SELECT 1 FROM "Document" WHERE "id" = $1 AND "deletedAt" IS NULL)"#,
-        )
-        .bind(&guide_id)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(|e| e.to_string())?;
-        Ok(exists.then_some(guide_id))
-    }
-}
-
 /// Real idempotent provisioner for `(starter_content, default)`.
 pub struct StarterContentProvisioner<B, I, R> {
     backend: B,
@@ -3001,261 +2836,6 @@ impl StarterChannelBackend for LiveStarterChannelBackend {
     }
 }
 
-/// PostgreSQL-direct [`StarterChannelBackend`] used when running DB-only worker ticks
-/// without an event broker or connection gateway runtime.
-#[derive(Clone)]
-pub struct PgStarterChannelBackend {
-    pool: PgPool,
-}
-
-impl PgStarterChannelBackend {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
-    }
-}
-
-#[async_trait::async_trait]
-impl StarterChannelBackend for PgStarterChannelBackend {
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "runtime sqlx queries initialize comms_channels and participant membership"
-    )]
-    async fn ensure_welcome_support_channel(
-        &self,
-        identity: &ProvisioningAccountIdentity,
-        channel_name: &str,
-        _operation_id: Uuid,
-    ) -> Result<Uuid, ProvisioningBackendError> {
-        if let Some(existing_id) = sqlx::query_scalar::<_, Uuid>(
-            r#"
-            SELECT id
-            FROM comms_channels
-            WHERE owner_id = $1
-              AND channel_type = 'private'::comms_channel_type
-              AND name = $2
-            ORDER BY created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(&identity.rox_user_profile_id)
-        .bind(channel_name)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|_| {
-            ProvisioningBackendError::Retryable("lookup_support_channel_failed".to_owned())
-        })? {
-            return Ok(existing_id);
-        }
-
-        let channel_uuid =
-            deterministic_starter_channel_uuid(OwnerKind::Account, identity.account_id, "default");
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|_| ProvisioningBackendError::Retryable("db_begin_failed".to_owned()))?;
-
-        sqlx::query(
-            r#"
-            INSERT INTO comms_channels (id, name, channel_type, owner_id, team_id, auto_join_team)
-            VALUES ($1, $2, 'private'::comms_channel_type, $3, NULL, FALSE)
-            ON CONFLICT (id) DO NOTHING
-            "#,
-        )
-        .bind(channel_uuid)
-        .bind(channel_name)
-        .bind(&identity.rox_user_profile_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| {
-            ProvisioningBackendError::Retryable("upsert_support_channel_failed".to_owned())
-        })?;
-
-        sqlx::query(
-            r#"
-            INSERT INTO comms_channel_participants (channel_id, role, user_id)
-            VALUES ($1, 'owner'::comms_participant_role, $2)
-            ON CONFLICT (channel_id, user_id) DO NOTHING
-            "#,
-        )
-        .bind(channel_uuid)
-        .bind(&identity.rox_user_profile_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| {
-            ProvisioningBackendError::Retryable(
-                "upsert_support_channel_participant_failed".to_owned(),
-            )
-        })?;
-
-        sqlx::query(
-            r#"
-            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-            VALUES ($1, 'channel', $2, 'user'::entity_access_source_type, 'owner'::"AccessLevel")
-            ON CONFLICT (entity_id, entity_type, source_id, source_type)
-            WHERE granted_from_project_id IS NULL
-            DO NOTHING
-            "#,
-        )
-        .bind(channel_uuid)
-        .bind(&identity.rox_user_profile_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| {
-            ProvisioningBackendError::Retryable("upsert_support_channel_access_failed".to_owned())
-        })?;
-
-        tx.commit().await.map_err(|_| {
-            ProvisioningBackendError::Retryable("support_channel_commit_failed".to_owned())
-        })?;
-
-        Ok(channel_uuid)
-    }
-
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "runtime sqlx queries initialize team general channel"
-    )]
-    async fn ensure_team_general_channel(
-        &self,
-        team_id: Uuid,
-        _operation_id: Uuid,
-    ) -> Result<Uuid, ProvisioningBackendError> {
-        if let Some(existing_id) = sqlx::query_scalar::<_, Uuid>(
-            r#"
-            SELECT id
-            FROM comms_channels
-            WHERE team_id = $1
-              AND channel_type = 'team'::comms_channel_type
-              AND lower(name) = 'general'
-            ORDER BY created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(team_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|_| ProvisioningBackendError::Retryable("lookup_team_channel_failed".to_owned()))?
-        {
-            return Ok(existing_id);
-        }
-
-        let Some(owner_raw) = sqlx::query_scalar::<_, String>(
-            r#"
-            SELECT user_id
-            FROM team_user
-            WHERE team_id = $1
-            ORDER BY (role::text = 'admin') DESC, created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(team_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|_| ProvisioningBackendError::Retryable("lookup_team_owner_failed".to_owned()))?
-        else {
-            return Err(ProvisioningBackendError::Blocked(
-                "missing_team_owner".to_owned(),
-            ));
-        };
-
-        let channel_uuid = deterministic_starter_channel_uuid(OwnerKind::Team, team_id, "default");
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|_| ProvisioningBackendError::Retryable("db_begin_failed".to_owned()))?;
-
-        sqlx::query(
-            r#"
-            INSERT INTO comms_channels (id, name, channel_type, owner_id, team_id, auto_join_team)
-            VALUES ($1, 'general', 'team'::comms_channel_type, $2, $3, TRUE)
-            ON CONFLICT (id) DO NOTHING
-            "#,
-        )
-        .bind(channel_uuid)
-        .bind(&owner_raw)
-        .bind(team_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| {
-            ProvisioningBackendError::Retryable("upsert_team_channel_failed".to_owned())
-        })?;
-
-        sqlx::query(
-            r#"
-            INSERT INTO comms_channel_participants (channel_id, role, user_id)
-            VALUES ($1, 'owner'::comms_participant_role, $2)
-            ON CONFLICT (channel_id, user_id) DO NOTHING
-            "#,
-        )
-        .bind(channel_uuid)
-        .bind(&owner_raw)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| {
-            ProvisioningBackendError::Retryable("upsert_team_channel_participant_failed".to_owned())
-        })?;
-
-        tx.commit().await.map_err(|_| {
-            ProvisioningBackendError::Retryable("team_channel_commit_failed".to_owned())
-        })?;
-
-        Ok(channel_uuid)
-    }
-
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "reconcile queries comms_channels"
-    )]
-    async fn find_existing_channel(
-        &self,
-        owner_kind: OwnerKind,
-        owner_id: Uuid,
-        account_identity: Option<&ProvisioningAccountIdentity>,
-        channel_name: Option<&str>,
-    ) -> Result<Option<Uuid>, String> {
-        match owner_kind {
-            OwnerKind::Account => {
-                let (Some(identity), Some(name)) = (account_identity, channel_name) else {
-                    return Ok(None);
-                };
-                sqlx::query_scalar::<_, Uuid>(
-                    r#"
-                    SELECT id
-                    FROM comms_channels
-                    WHERE owner_id = $1
-                      AND channel_type = 'private'::comms_channel_type
-                      AND name = $2
-                    ORDER BY created_at ASC
-                    LIMIT 1
-                    "#,
-                )
-                .bind(&identity.rox_user_profile_id)
-                .bind(name)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(|e| e.to_string())
-            }
-            OwnerKind::Team => sqlx::query_scalar::<_, Uuid>(
-                r#"
-                SELECT id
-                FROM comms_channels
-                WHERE team_id = $1
-                  AND channel_type = 'team'::comms_channel_type
-                  AND lower(name) = 'general'
-                ORDER BY created_at ASC
-                LIMIT 1
-                "#,
-            )
-            .bind(owner_id)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|e| e.to_string()),
-        }
-    }
-}
-
 /// Real idempotent provisioner for `(starter_channel, default)` on both accounts and teams.
 pub struct StarterChannelProvisioner<B, I, R> {
     backend: B,
@@ -3464,30 +3044,6 @@ impl ProvisioningDependencies {
                     favorites_service,
                     entity_access_service,
                 ),
-                identities,
-                receipts,
-            )),
-        }
-    }
-
-    /// Builds PostgreSQL-backed real provisioners for DB-only worker invocations
-    /// where no external HTTP `document_storage_service` runtime is attached.
-    pub fn pg_only(pool: PgPool) -> Self {
-        let identities = PgAccountIdentityLookup::new(pool.clone());
-        let receipts = PgResourceReceiptRecorder::new(pool.clone());
-        Self {
-            drive_folder: Arc::new(DriveFolderProvisioner::new(
-                PgDriveFolderBackend::new(pool.clone()),
-                identities.clone(),
-                receipts.clone(),
-            )),
-            starter_content: Arc::new(StarterContentProvisioner::new(
-                PgStarterContentBackend::new(pool.clone()),
-                identities.clone(),
-                receipts.clone(),
-            )),
-            starter_channel: Arc::new(StarterChannelProvisioner::new(
-                PgStarterChannelBackend::new(pool),
                 identities,
                 receipts,
             )),
@@ -5046,16 +4602,6 @@ async fn drain_domain_outbox_batch(
 /// Executes a single idempotent polling tick over `domain_outbox` and
 /// `provisioning_operations`, honoring `ROX_FLAG_RESOURCE_PROVISIONING`,
 /// `ROX_FLAG_DIAGNOSTIC_DRY_RUN`, and per-subsystem rollout flags.
-pub async fn run_provisioning_worker_tick(
-    pool: &PgPool,
-    flags: RoxAccountFlags,
-    now: DateTime<Utc>,
-) -> Result<ProvisioningWorkerTickReport, ProvisioningError> {
-    let deps = ProvisioningDependencies::pg_only(pool.clone());
-    run_provisioning_worker_tick_scoped_with_deps(pool, flags, now, None, &deps).await
-}
-
-/// Executes a single idempotent polling tick using explicit [`ProvisioningDependencies`].
 pub async fn run_provisioning_worker_tick_with_deps(
     pool: &PgPool,
     flags: RoxAccountFlags,
@@ -5074,17 +4620,6 @@ pub async fn run_provisioning_worker_tick_for_owner_with_deps(
     deps: &ProvisioningDependencies,
 ) -> Result<ProvisioningWorkerTickReport, ProvisioningError> {
     run_provisioning_worker_tick_scoped_with_deps(pool, flags, now, Some(owner_id), deps).await
-}
-
-#[cfg(test)]
-async fn run_provisioning_worker_tick_scoped(
-    pool: &PgPool,
-    flags: RoxAccountFlags,
-    now: DateTime<Utc>,
-    owner_filter: Option<Uuid>,
-) -> Result<ProvisioningWorkerTickReport, ProvisioningError> {
-    let deps = ProvisioningDependencies::pg_only(pool.clone());
-    run_provisioning_worker_tick_scoped_with_deps(pool, flags, now, owner_filter, &deps).await
 }
 
 async fn run_provisioning_worker_tick_scoped_with_deps(
@@ -5142,15 +4677,6 @@ async fn run_provisioning_worker_tick_scoped_with_deps(
         skipped_disabled: false,
         skipped_dry_run: false,
     })
-}
-
-/// Spawns the multi-replica background provisioning worker loop with default PG dependencies.
-pub fn spawn_provisioning_worker(
-    pool: PgPool,
-    shutdown: CancellationToken,
-) -> tokio::task::JoinHandle<()> {
-    let deps = ProvisioningDependencies::pg_only(pool.clone());
-    spawn_provisioning_worker_with_deps(pool, deps, shutdown)
 }
 
 /// Spawns the multi-replica background provisioning worker loop wired to explicit
@@ -6356,6 +5882,30 @@ mod tests {
         let pool = PgPool::connect(&database_url)
             .await
             .expect("connect to test PostgreSQL");
+        // The drive folder is written to this database; starter content and the
+        // welcome channel come from their services, recorded here.
+        let worker_deps = || {
+            let identities = PgAccountIdentityLookup::new(pool.clone());
+            let receipts = PgResourceReceiptRecorder::new(pool.clone());
+            ProvisioningDependencies::custom(
+                Arc::new(DriveFolderProvisioner::new(
+                    PgDriveFolderBackend::new(pool.clone()),
+                    identities.clone(),
+                    receipts.clone(),
+                )),
+                Arc::new(StarterContentProvisioner::new(
+                    RecordingStarterContentBackend::default(),
+                    identities.clone(),
+                    receipts.clone(),
+                )),
+                Arc::new(StarterChannelProvisioner::new(
+                    RecordingStarterChannelBackend::default(),
+                    identities,
+                    receipts,
+                )),
+            )
+        };
+        let deps = worker_deps();
 
         // Deterministic Core absence: without `ROX_OMNIROUTE_CORE_URL` the inference
         // slot must end retryable, never fake-ready.
@@ -6445,11 +5995,12 @@ mod tests {
         );
 
         // 1. Disabled (`ROX_FLAG_RESOURCE_PROVISIONING=false`): no-op, zero mutations.
-        let disabled_report = run_provisioning_worker_tick_scoped(
+        let disabled_report = run_provisioning_worker_tick_scoped_with_deps(
             &pool,
             RoxAccountFlags::default(),
             t0,
             Some(account_id),
+            &deps,
         )
         .await
         .expect("disabled tick succeeds");
@@ -6460,10 +6011,15 @@ mod tests {
         // 2. Dry-run (`ROX_FLAG_DIAGNOSTIC_DRY_RUN=true`): no-op, zero mutations.
         let mut dry_run_flags = RoxAccountFlags::all_enabled();
         dry_run_flags.diagnostic_dry_run_mode = true;
-        let dry_run_report =
-            run_provisioning_worker_tick_scoped(&pool, dry_run_flags, t0, Some(account_id))
-                .await
-                .expect("dry-run tick succeeds");
+        let dry_run_report = run_provisioning_worker_tick_scoped_with_deps(
+            &pool,
+            dry_run_flags,
+            t0,
+            Some(account_id),
+            &deps,
+        )
+        .await
+        .expect("dry-run tick succeeds");
         assert!(dry_run_report.skipped_dry_run);
         assert_eq!(dry_run_report.outbox_events_processed, 0);
         assert_eq!(dry_run_report.operations_processed, 0);
@@ -6480,11 +6036,12 @@ mod tests {
         );
 
         // 3. Enabled live mode: drains domain_outbox, seeds and completes all 6 slots.
-        let live_report = run_provisioning_worker_tick_scoped(
+        let live_report = run_provisioning_worker_tick_scoped_with_deps(
             &pool,
             RoxAccountFlags::all_enabled(),
             t0,
             Some(account_id),
+            &deps,
         )
         .await
         .expect("live tick succeeds");
@@ -6534,7 +6091,13 @@ mod tests {
                 assert_eq!(op.error_code.as_deref(), Some(CORE_UNCONFIGURED_ERROR));
                 assert_eq!(op.external_id, None);
             } else {
-                assert_eq!(op.state, ProvisioningState::Ready);
+                assert_eq!(
+                    op.state,
+                    ProvisioningState::Ready,
+                    "{} failed with {:?}",
+                    op.resource_kind,
+                    op.error_code
+                );
             }
         }
 
@@ -6588,20 +6151,22 @@ mod tests {
 
         // 4. Subsequent tick is strictly idempotent (zero duplicate work for this account).
         // Re-run at the same instant: the retryable inference slot is still backed off.
-        let repeat_report = run_provisioning_worker_tick_scoped(
+        let repeat_report = run_provisioning_worker_tick_scoped_with_deps(
             &pool,
             RoxAccountFlags::all_enabled(),
             t0,
             Some(account_id),
+            &deps,
         )
         .await
         .expect("idempotent repeat tick succeeds");
         assert_eq!(repeat_report.outbox_events_processed, 0);
         assert_eq!(repeat_report.operations_processed, 0);
 
-        // 5. `spawn_provisioning_worker` starts and stops cleanly via CancellationToken.
+        // 5. The worker loop starts and stops cleanly via CancellationToken.
         let stop = CancellationToken::new();
-        let handle_join = spawn_provisioning_worker(pool.clone(), stop.clone());
+        let handle_join =
+            spawn_provisioning_worker_with_deps(pool.clone(), worker_deps(), stop.clone());
         stop.cancel();
         handle_join
             .await
