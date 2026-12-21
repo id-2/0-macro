@@ -96,7 +96,6 @@ export type PasswordFilter =
  * Why Passwords shows no vault. Each reason has its own text and next step,
  * and none says whether a vault or an item exists.
  *
- * - `noTeam`: the account belongs to no team.
  * - `noVault`: the vault refused this viewer. A missing vault, a vault of
  *   another team and a sign-in that may not use Passwords all read as this one
  *   reason, so the screen never tells them apart.
@@ -105,7 +104,6 @@ export type PasswordFilter =
  * - `failed`: any other failed load.
  */
 export type VaultBlock =
-  | 'noTeam'
   | 'noVault'
   | 'providerUnavailable'
   | 'unreachable'

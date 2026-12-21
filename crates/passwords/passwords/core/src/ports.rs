@@ -38,6 +38,10 @@ pub trait Repository: Send + Sync {
 
     /// Durably close a team vault before provider deletion; future human admissions fail.
     async fn close_team(&self, team: TeamId) -> Result<(), Error>;
+    /// Whether a team or personal vault namespace has been durably closed.
+    async fn is_vault_closed(&self, _team: TeamId) -> Result<bool, Error> {
+        Ok(false)
+    }
     /// Remove team vault metadata only after acknowledged namespace erasure.
     async fn purge_team_metadata(&self, team: TeamId) -> Result<(), Error>;
     /// Discover bounded retained explicit item-deletion retries, ahead of repeats.

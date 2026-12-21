@@ -1,7 +1,8 @@
 //! A refused request must read exactly like a request for an item that does
 //! not exist: same status, same body, no value work and no audit entry.
 use super::*;
-use passwords_core::test_support::fakes::{FakeAvailability, FakeRepository};
+use crate::test_support::fakes::{FakeAvailability, FakeRepository, NoSetup};
+use passwords_core::ports::NoVaultChanges;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::sync::atomic::Ordering;
 
@@ -77,7 +78,7 @@ async fn item_answers(app: &Router) -> Vec<(String, StatusCode, String)> {
         let (status, body) = send(app, Some("session"), method, &path, body).await;
         answers.push((format!("{method} {path}"), status, body));
     }
-    assert_eq!(answers.len(), 20);
+    assert_eq!(answers.len(), 23);
     answers
 }
 
@@ -251,6 +252,8 @@ async fn a_revoked_grant_answers_like_a_missing_item_and_returns_no_values() {
     assert!(body.contains("private-password-marker"));
 
     let creator_service = PasswordService {
+        setup: Arc::new(NoSetup),
+        changes: Arc::new(NoVaultChanges),
         repository: repository.clone(),
         provider: provider.clone(),
         availability: Arc::new(FakeAvailability),
@@ -298,6 +301,8 @@ async fn a_stale_version_is_refused_and_changes_nothing() {
 
     // Another member saves first: the item moves to version 2.
     let creator_service = PasswordService {
+        setup: Arc::new(NoSetup),
+        changes: Arc::new(NoVaultChanges),
         repository: repository.clone(),
         provider: provider.clone(),
         availability: Arc::new(FakeAvailability),
@@ -433,6 +438,8 @@ async fn a_failing_provider_answers_vault_unavailable_without_content_or_audit()
     let app: Router = router(PasswordRouterState {
         authorization: RoxAuthorizationState::new(Arc::new(Authorization)),
         service: Arc::new(PasswordService {
+            setup: Arc::new(NoSetup),
+            changes: Arc::new(NoVaultChanges),
             repository: repository.clone(),
             provider: Arc::new(UnavailableProvider),
             availability: Arc::new(Enabled),

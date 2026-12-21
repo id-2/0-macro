@@ -1,6 +1,7 @@
 //! Paged metadata reads: name order without a search, the search ranking with
 //! one, each row carrying its keyset position. Names and URLs only, never values.
 use super::*;
+use sqlx::Row as _;
 
 /// Row fields every page query selects, before decoding.
 type Row = (
@@ -37,7 +38,150 @@ impl PgRepository {
             .map(|folders| folders.iter().map(Uuid::to_string).collect::<Vec<_>>());
         let limit = i64::from(query.limit);
         let mut transaction = self.bounded_transaction().await?;
-        let rows: Vec<(Row, ItemCursor)> = if query.search.is_empty() {
+        let rows: Vec<(Row, ItemCursor)> = if is_personal_vault_for_user(
+            actor.user_id.as_ref(),
+            team,
+        ) {
+            if query.search.is_empty() {
+                let (after_name, after_id) = match &query.cursor {
+                    None => (None, None),
+                    Some(ItemCursor::Name { name, id }) => (Some(name.as_str()), Some(*id)),
+                    Some(ItemCursor::Search { .. }) => return Err(Error::Invalid),
+                };
+                let fetched = sqlx::query(
+                    r#"SELECT item.id, item.metadata, item.user_id, item.grants, item.deleting, item.revision, item.totp_key_id, item.credential_use,
+                              lower(item.metadata->>'name') AS sort_name
+                       FROM password_item_entities item
+                       WHERE item.team_id = $1 AND item.deleted_at IS NULL AND NOT item.deleting
+                         AND EXISTS(SELECT 1 FROM "User" profile WHERE profile.id = $2 AND NOT profile."isAgent")
+                         AND item.user_id = $2
+                         AND (cardinality($3::text[]) = 0 OR item.metadata->>'kind' = ANY($3))
+                         AND ($4::text[] IS NULL OR item.metadata->>'folderId' = ANY($4))
+                         AND (NOT $5 OR EXISTS(SELECT 1 FROM password_item_favorites favorite WHERE favorite.team_id = $1 AND favorite.user_id = $2 AND favorite.item_id = item.id))
+                         AND ($6::text IS NULL OR (lower(item.metadata->>'name'), item.id) > ($6, $7::uuid))
+                       ORDER BY lower(item.metadata->>'name'), item.id
+                       LIMIT $8"#,
+                )
+                .bind(team.0)
+                .bind(actor.user_id.as_ref())
+                .bind(&kinds)
+                .bind(folders.as_deref())
+                .bind(query.favorites_only)
+                .bind(after_name)
+                .bind(after_id)
+                .bind(limit)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(database_error)?;
+                fetched
+                    .into_iter()
+                    .map(|row| {
+                        Ok((
+                            (
+                                row.try_get("metadata").map_err(database_error)?,
+                                row.try_get("user_id").map_err(database_error)?,
+                                row.try_get("grants").map_err(database_error)?,
+                                row.try_get("deleting").map_err(database_error)?,
+                                row.try_get("revision").map_err(database_error)?,
+                                row.try_get("totp_key_id").map_err(database_error)?,
+                                row.try_get("credential_use").map_err(database_error)?,
+                            ),
+                            ItemCursor::Name {
+                                name: row.try_get("sort_name").map_err(database_error)?,
+                                id: row.try_get("id").map_err(database_error)?,
+                            },
+                        ))
+                    })
+                    .collect::<Result<Vec<_>, Error>>()?
+            } else {
+                let (after_contains, after_likeness, after_closeness, after_id) =
+                    match &query.cursor {
+                        None => (None, None, None, None),
+                        Some(ItemCursor::Search {
+                            search,
+                            contains,
+                            likeness,
+                            closeness,
+                            id,
+                        }) if *search == query.search => (
+                            Some(*contains),
+                            Some(*likeness),
+                            Some(*closeness),
+                            Some(*id),
+                        ),
+                        Some(_) => return Err(Error::Invalid),
+                    };
+                let pattern = format!(
+                    "%{}%",
+                    query
+                        .search
+                        .replace('\\', "\\\\")
+                        .replace('%', "\\%")
+                        .replace('_', "\\_")
+                );
+                super::resemblance_threshold(&mut transaction).await?;
+                let fetched = sqlx::query(
+                    r#"WITH matched AS (
+                         SELECT item.id, item.metadata, item.user_id, item.grants, item.deleting, item.revision, item.totp_key_id, item.credential_use,
+                                (lower(item.metadata->>'name') || ' ' || lower(COALESCE(item.metadata->>'url',''))) LIKE $6 ESCAPE '\' AS contains,
+                                word_similarity($7, lower(item.metadata->>'name') || ' ' || lower(COALESCE(item.metadata->>'url',''))) AS likeness,
+                                similarity($7, lower(item.metadata->>'name') || ' ' || lower(COALESCE(item.metadata->>'url',''))) AS closeness
+                         FROM password_item_entities item
+                         WHERE item.team_id = $1 AND item.deleted_at IS NULL AND NOT item.deleting
+                           AND EXISTS(SELECT 1 FROM "User" profile WHERE profile.id = $2 AND NOT profile."isAgent")
+                           AND item.user_id = $2
+                           AND (cardinality($3::text[]) = 0 OR item.metadata->>'kind' = ANY($3))
+                           AND ($4::text[] IS NULL OR item.metadata->>'folderId' = ANY($4))
+                           AND (NOT $5 OR EXISTS(SELECT 1 FROM password_item_favorites favorite WHERE favorite.team_id = $1 AND favorite.user_id = $2 AND favorite.item_id = item.id))
+                           AND ((lower(item.metadata->>'name') || ' ' || lower(COALESCE(item.metadata->>'url',''))) LIKE $6 ESCAPE '\' OR $7 <% (lower(item.metadata->>'name') || ' ' || lower(COALESCE(item.metadata->>'url',''))))
+                       )
+                       SELECT id, metadata, user_id, grants, deleting, revision, totp_key_id, credential_use,
+                              contains, likeness, closeness
+                       FROM matched
+                       WHERE $8::bool IS NULL OR (contains, likeness, closeness, id) < ($8, $9::real, $10::real, $11::uuid)
+                       ORDER BY contains DESC, likeness DESC, closeness DESC, id DESC
+                       LIMIT $12"#,
+                )
+                .bind(team.0)
+                .bind(actor.user_id.as_ref())
+                .bind(&kinds)
+                .bind(folders.as_deref())
+                .bind(query.favorites_only)
+                .bind(pattern)
+                .bind(&query.search)
+                .bind(after_contains)
+                .bind(after_likeness)
+                .bind(after_closeness)
+                .bind(after_id)
+                .bind(limit)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(database_error)?;
+                fetched
+                    .into_iter()
+                    .map(|row| {
+                        Ok((
+                            (
+                                row.try_get("metadata").map_err(database_error)?,
+                                row.try_get("user_id").map_err(database_error)?,
+                                row.try_get("grants").map_err(database_error)?,
+                                row.try_get("deleting").map_err(database_error)?,
+                                row.try_get("revision").map_err(database_error)?,
+                                row.try_get("totp_key_id").map_err(database_error)?,
+                                row.try_get("credential_use").map_err(database_error)?,
+                            ),
+                            ItemCursor::Search {
+                                search: query.search.clone(),
+                                contains: row.try_get("contains").map_err(database_error)?,
+                                likeness: row.try_get("likeness").map_err(database_error)?,
+                                closeness: row.try_get("closeness").map_err(database_error)?,
+                                id: row.try_get("id").map_err(database_error)?,
+                            },
+                        ))
+                    })
+                    .collect::<Result<Vec<_>, Error>>()?
+            }
+        } else if query.search.is_empty() {
             let (after_name, after_id) = match &query.cursor {
                 None => (None, None),
                 Some(ItemCursor::Name { name, id }) => (Some(name.as_str()), Some(*id)),
