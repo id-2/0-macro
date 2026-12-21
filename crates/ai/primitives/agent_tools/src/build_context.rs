@@ -403,7 +403,8 @@ pub async fn build_tool_service_context_from_env(
         s3_client.clone(),
         env.document_storage_bucket.to_string(),
         env.openai_api_key.to_string(),
-    );
+        env.internal_api_key.as_ref(),
+    )?;
     let s3_upload_adapter = S3UploadUrlAdapter::new(
         s3_client,
         env.document_storage_bucket.to_string(),

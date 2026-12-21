@@ -1,10 +1,20 @@
+import { useSchedulesQuery } from '@app/features/routines/queries/schedules';
 import { t } from '@app/lib/i18n';
+import { useUserId } from '@core/context/user';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import type { InboxState } from '@service-storage/generated/schemas/inboxState';
 import { Button, Dialog, Input } from '@ui';
-import { createEffect, createSignal, For, Match, Show, Switch } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+} from 'solid-js';
 import { useKb } from '../context/KbContext';
 import { parseCommaList } from '../core/file-capture';
 import {
@@ -41,6 +51,20 @@ export function KbDialogs() {
   const smartRulesQuery = useKbSmartRulesQuery(
     smartRulesDatabaseId,
     () => kb.dialog().kind === 'smart-rules'
+  );
+  // A rule starts its routine as the rule's creator, so offer only the
+  // caller's own routines.
+  const userId = useUserId();
+  const schedulesQuery = useSchedulesQuery(
+    () => kb.dialog().kind === 'smart-rules',
+    false
+  );
+  const ownedRoutines = createMemo(() =>
+    (schedulesQuery.data ?? []).flatMap((schedule) =>
+      schedule.id && schedule.owner === userId()
+        ? [{ id: schedule.id, name: schedule.name }]
+        : []
+    )
   );
 
   const [dbName, setDbName] = createSignal('');
@@ -568,6 +592,7 @@ export function KbDialogs() {
                       databaseName={databaseName()}
                       rules={smartRulesQuery.data ?? []}
                       groups={kb.bootstrapQuery.data?.groups ?? []}
+                      routines={ownedRoutines()}
                       isLoading={
                         smartRulesQuery.isPending && !smartRulesQuery.data
                       }
@@ -610,6 +635,15 @@ export function KbDialogs() {
                               modified: result.modifiedRecordIds.length,
                             })
                           );
+                          const failedRoutines =
+                            result.failedRoutineIds?.length ?? 0;
+                          if (failedRoutines > 0) {
+                            toast.failure(
+                              t('kb.smartRuleRoutineFailedToast', {
+                                count: failedRoutines,
+                              })
+                            );
+                          }
                         } catch {
                           toast.failure(t('kb.saveError'));
                         }

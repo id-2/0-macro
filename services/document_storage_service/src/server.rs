@@ -2207,6 +2207,12 @@ async fn run_server() -> anyhow::Result<()> {
         kb_outbound::model_embedder::ModelKbEmbedder::new(TextEmbedding3Small::new(
             openai_api_key.clone(),
         )),
+        kb_outbound::routine_runner::RoutineServiceKbRunner::new(
+            routines_outbound::RoutineClient::new(
+                service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
+                config.internal_api_key.as_ref(),
+            )?,
+        ),
     ));
     consumer_tracker.spawn(crate::kb_smart_rules::run(
         kb_service.clone(),

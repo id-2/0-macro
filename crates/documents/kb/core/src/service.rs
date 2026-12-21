@@ -20,38 +20,113 @@ use super::{
         UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand, kb_blob_key, parse_kb_record_id,
         resolve_smart_rule_interval,
     },
-    ports::{KbBlobStore, KbEmbedder, KbRepository, KbService},
+    ports::{KbBlobStore, KbEmbedder, KbRepository, KbRoutineRunner, KbService},
 };
 
 /// Domain service orchestrating Knowledge Base validation, extraction, blob deduplication,
 /// embeddings, Replicants, Classify, Smart Rules, and repository calls.
 #[derive(Clone)]
-pub struct KbServiceImpl<R, B, E> {
+pub struct KbServiceImpl<R, B, E, X> {
     repo: R,
     blob_store: B,
     embedder: E,
+    routine_runner: X,
 }
 
 #[cfg(any(test, feature = "testing"))]
-impl<R> KbServiceImpl<R, crate::ports::InMemoryKbBlobStore, crate::ports::NoopKbEmbedder> {
-    /// Test service backed by `repo`, an in-memory blob store, and no embeddings.
+impl<R>
+    KbServiceImpl<
+        R,
+        crate::ports::InMemoryKbBlobStore,
+        crate::ports::NoopKbEmbedder,
+        crate::ports::InMemoryKbRoutineRunner,
+    >
+{
+    /// Test service backed by `repo`, an in-memory blob store, no embeddings, and an
+    /// in-memory routine runner.
     pub fn in_memory(repo: R) -> Self {
         Self {
             repo,
             blob_store: crate::ports::InMemoryKbBlobStore::new(),
             embedder: crate::ports::NoopKbEmbedder,
+            routine_runner: crate::ports::InMemoryKbRoutineRunner::default(),
         }
     }
 }
 
-impl<R, B, E> KbServiceImpl<R, B, E> {
-    /// Construct a new domain service with explicit repository, blob store, and embedder adapters.
-    pub fn with_adapters(repo: R, blob_store: B, embedder: E) -> Self {
+impl<R, B, E, X> KbServiceImpl<R, B, E, X> {
+    /// Construct a new domain service with explicit repository, blob store, embedder, and
+    /// routine runner adapters.
+    pub fn with_adapters(repo: R, blob_store: B, embedder: E, routine_runner: X) -> Self {
         Self {
             repo,
             blob_store,
             embedder,
+            routine_runner,
         }
+    }
+}
+
+impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
+    /// Start every routine `rule` names, as the rule's creator. A routine that fails to
+    /// start is logged and reported; the record actions already applied stay applied.
+    async fn start_rule_routines(&self, rule: &KbSmartRule) -> (Vec<Uuid>, Vec<Uuid>) {
+        let mut started = Vec::new();
+        let mut failed = Vec::new();
+        for action in &rule.actions {
+            let KbSmartRuleAction::RunRoutine { routine_id } = action else {
+                continue;
+            };
+            match self
+                .routine_runner
+                .run_routine(&rule.created_by, *routine_id)
+                .await
+            {
+                Ok(()) => started.push(*routine_id),
+                Err(error) => {
+                    tracing::warn!(
+                        rule_id = %rule.id,
+                        routine_id = %routine_id,
+                        error = %error,
+                        "kb smart rule routine failed to start"
+                    );
+                    failed.push(*routine_id);
+                }
+            }
+        }
+        (started, failed)
+    }
+
+    /// Run one Smart Rule over its database, then start its routines when it matched.
+    async fn execute_smart_rule(
+        &self,
+        user_id: &str,
+        rule_id: Uuid,
+    ) -> Result<KbSmartRuleRunResult, KbError> {
+        let mut res = self.repo.run_smart_rule(user_id, rule_id).await?;
+        if res.matched_count > 0 {
+            (res.started_routine_ids, res.failed_routine_ids) =
+                self.start_rule_routines(&res.rule).await;
+        }
+        Ok(res)
+    }
+
+    /// Evaluate `trigger` rules against one record, start the routines of every rule that
+    /// matched it, and report whether any action changed the record.
+    async fn evaluate_trigger(
+        &self,
+        user_id: &str,
+        document_id: &str,
+        trigger: KbSmartRuleTrigger,
+    ) -> Result<bool, KbError> {
+        let outcome = self
+            .repo
+            .evaluate_triggered_smart_rules(user_id, document_id, trigger)
+            .await?;
+        for rule in &outcome.matched_rules {
+            self.start_rule_routines(rule).await;
+        }
+        Ok(outcome.modified)
     }
 }
 
@@ -117,6 +192,13 @@ fn sanitize_smart_rule_actions(actions: &mut Vec<KbSmartRuleAction>) -> Result<(
             KbSmartRuleAction::ReplicateToGroup { group_id }
             | KbSmartRuleAction::MoveToGroup { group_id } => {
                 *group_id = normalize_non_empty(group_id, "groupId")?;
+            }
+            KbSmartRuleAction::RunRoutine { routine_id } => {
+                if routine_id.is_nil() {
+                    return Err(KbError::BadRequest(
+                        "run_routine action requires a routineId".into(),
+                    ));
+                }
             }
         }
     }
@@ -289,11 +371,12 @@ fn summary_from_detail(detail: KbRecordDetail) -> KbRecordSummary {
     }
 }
 
-impl<R, B, E> KbService for KbServiceImpl<R, B, E>
+impl<R, B, E, X> KbService for KbServiceImpl<R, B, E, X>
 where
     R: KbRepository,
     B: KbBlobStore,
     E: KbEmbedder,
+    X: KbRoutineRunner,
 {
     async fn bootstrap(&self, user_id: &str) -> Result<KbBootstrapResponse, KbError> {
         self.repo.bootstrap(user_id).await
@@ -363,8 +446,7 @@ where
         let mut summary = self.repo.create_record(user_id, &cmd, &extracted).await?;
 
         if self
-            .repo
-            .evaluate_triggered_smart_rules(user_id, &summary.id, KbSmartRuleTrigger::OnImport)
+            .evaluate_trigger(user_id, &summary.id, KbSmartRuleTrigger::OnImport)
             .await?
             && let Ok(refreshed) = self.repo.get_record(user_id, &summary.id).await
         {
@@ -495,8 +577,7 @@ where
             .await?;
 
         if self
-            .repo
-            .evaluate_triggered_smart_rules(user_id, &document_id, KbSmartRuleTrigger::OnTag)
+            .evaluate_trigger(user_id, &document_id, KbSmartRuleTrigger::OnTag)
             .await?
             && let Ok(refreshed) = self.repo.get_record(user_id, &document_id).await
         {
@@ -712,12 +793,14 @@ where
         user_id: &str,
         rule_id: Uuid,
     ) -> Result<KbSmartRuleRunResult, KbError> {
-        let res = self.repo.run_smart_rule(user_id, rule_id).await?;
+        let res = self.execute_smart_rule(user_id, rule_id).await?;
         tracing::info!(
             action = "kb.smart_rule.run",
             rule_id = %rule_id,
             matched = res.matched_count,
             modified = res.modified_record_ids.len(),
+            routines_started = res.started_routine_ids.len(),
+            routines_failed = res.failed_routine_ids.len(),
             "executed kb smart rule"
         );
         Ok(res)
@@ -733,7 +816,7 @@ where
         span.record("claimed", due.len());
         let mut ran = 0;
         for (rule_id, creator) in due {
-            match self.repo.run_smart_rule(&creator, rule_id).await {
+            match self.execute_smart_rule(&creator, rule_id).await {
                 Ok(res) => {
                     ran += 1;
                     tracing::info!(
@@ -741,6 +824,8 @@ where
                         rule_id = %rule_id,
                         matched = res.matched_count,
                         modified = res.modified_record_ids.len(),
+                        routines_started = res.started_routine_ids.len(),
+                        routines_failed = res.failed_routine_ids.len(),
                         "ran scheduled kb smart rule"
                     );
                 }

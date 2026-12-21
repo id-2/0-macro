@@ -501,6 +501,8 @@ impl KbService for StubKbService {
                 updated_at: now,
             },
             matched_count: 2,
+            started_routine_ids: Vec::new(),
+            failed_routine_ids: Vec::new(),
             modified_record_ids: vec!["rec-1".to_string(), "rec-2".to_string()],
         })
     }

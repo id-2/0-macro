@@ -8,6 +8,7 @@ version = "0.1.0"
 default = ["postgres"]
 postgres = ["dep:pgvector", "dep:sqlx"]
 s3 = ["dep:aws-sdk-s3"]
+routines = ["dep:routines_core", "dep:rox_user_id"]
 
 [dependencies]
 agent_attribution = { workspace = true }
@@ -19,6 +20,8 @@ entity_access_db_utils = { workspace = true }
 hex = { workspace = true }
 kb_core = { workspace = true }
 pgvector = { workspace = true, optional = true }
+routines_core = { workspace = true, default-features = false, optional = true }
+rox_user_id = { workspace = true, optional = true }
 rox_uuid = { workspace = true }
 saved_views_core = { workspace = true, default-features = false }
 saved_views_outbound = { workspace = true, default-features = false }

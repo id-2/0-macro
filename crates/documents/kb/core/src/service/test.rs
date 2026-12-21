@@ -14,10 +14,10 @@ use crate::{
         CaptureSource, CreateKbReplicantCommand, CreateKbSmartRuleCommand, ExtractedPayload,
         InboxState, KbDatabase, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary,
         KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleAction,
-        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTagCount, UpdateKbSmartRuleCommand,
-        kb_record_uri,
+        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTagCount, KbTriggeredSmartRules,
+        UpdateKbSmartRuleCommand, kb_record_uri,
     },
-    ports::{InMemoryKbBlobStore, KbEmbedder, NoopKbEmbedder},
+    ports::{InMemoryKbBlobStore, InMemoryKbRoutineRunner, KbEmbedder, NoopKbEmbedder},
 };
 
 #[derive(Clone)]
@@ -87,6 +87,7 @@ impl FakeRepo {
                         modified = true;
                     }
                 }
+                KbSmartRuleAction::RunRoutine { .. } => {}
             }
         }
         modified
@@ -707,6 +708,8 @@ impl KbRepository for FakeRepo {
             rule,
             matched_count,
             modified_record_ids,
+            started_routine_ids: Vec::new(),
+            failed_routine_ids: Vec::new(),
         })
     }
 
@@ -738,26 +741,42 @@ impl KbRepository for FakeRepo {
         user_id: &str,
         document_id: &str,
         trigger: KbSmartRuleTrigger,
-    ) -> Result<bool, KbError> {
+    ) -> Result<KbTriggeredSmartRules, KbError> {
         let rules = self.rules.lock().unwrap().clone();
         let mut records = self.records.lock().unwrap();
         let Some(rec) = records
             .iter_mut()
             .find(|r| r.owner == user_id && r.detail.id == document_id)
         else {
-            return Ok(false);
+            return Ok(KbTriggeredSmartRules::default());
         };
         let rec_db_id = rec.detail.kb_database_id;
-        let mut any_modified = false;
+        let mut outcome = KbTriggeredSmartRules::default();
         for rule in rules
-            .iter()
+            .into_iter()
             .filter(|r| r.enabled && r.database_id == rec_db_id && r.trigger_kind == trigger)
         {
-            if Self::apply_rule_to_record(rec, rule) {
-                any_modified = true;
+            let tag_names: Vec<String> = rec.detail.tags.iter().map(|t| t.name.clone()).collect();
+            let matched = record_matches_smart_rule_filter(
+                &rule.filter_query,
+                &SmartRuleEvalCandidate {
+                    name: &rec.detail.name,
+                    file_type: &rec.detail.file_type,
+                    inbox_state: rec.detail.inbox_state,
+                    extracted_text: &rec.detail.extracted_text,
+                    source_url: rec.detail.source_url.as_deref(),
+                    tag_names: &tag_names,
+                },
+            );
+            if !matched {
+                continue;
             }
+            if Self::apply_rule_to_record(rec, &rule) {
+                outcome.modified = true;
+            }
+            outcome.matched_rules.push(rule);
         }
-        Ok(any_modified)
+        Ok(outcome)
     }
 }
 
@@ -1028,7 +1047,12 @@ async fn smart_group_and_search_predicates_normalize_tokens_and_enforce_tag_batc
 async fn deduplicates_sha256_blobs_and_serves_raw_pdf_bytes_with_acl_isolation() {
     let repo = FakeRepo::default();
     let blob_store = InMemoryKbBlobStore::new();
-    let svc = KbServiceImpl::with_adapters(repo, blob_store.clone(), NoopKbEmbedder);
+    let svc = KbServiceImpl::with_adapters(
+        repo,
+        blob_store.clone(),
+        NoopKbEmbedder,
+        InMemoryKbRoutineRunner::default(),
+    );
 
     let pdf_bytes = b"%PDF-1.4\n1 0 obj\nBT (Deduplicated Research PDF) Tj ET\n%%EOF";
     let b64 = BASE64_STANDARD.encode(pdf_bytes);
@@ -1095,6 +1119,7 @@ async fn wires_1536_dim_embedder_on_create_update_search_and_falls_back_when_off
         repo.clone(),
         InMemoryKbBlobStore::new(),
         DeterministicEmbedder { online: true },
+        InMemoryKbRoutineRunner::default(),
     );
 
     let rec = svc_online
@@ -1164,6 +1189,7 @@ async fn wires_1536_dim_embedder_on_create_update_search_and_falls_back_when_off
         repo.clone(),
         InMemoryKbBlobStore::new(),
         DeterministicEmbedder { online: false },
+        InMemoryKbRoutineRunner::default(),
     );
     svc_offline
         .search(
@@ -1185,6 +1211,7 @@ async fn replicants_classify_and_smart_rules_on_import_on_tag_and_manual_work_en
         repo.clone(),
         InMemoryKbBlobStore::new(),
         DeterministicEmbedder { online: true },
+        InMemoryKbRoutineRunner::default(),
     );
     let user = "macro|alice@rox.one";
 
@@ -1578,4 +1605,159 @@ async fn due_scheduled_smart_rules_run_once_per_interval_as_their_creator() {
     let after = svc.get_record(user, &note.id).await.unwrap();
     assert!(after.tags.iter().any(|t| t.name == "vector-db"));
     assert_eq!(svc.run_due_scheduled_smart_rules().await.unwrap(), 0);
+}
+
+fn routine_rule(
+    database_id: Uuid,
+    trigger: KbSmartRuleTrigger,
+    filter_query: &str,
+    routine_id: Uuid,
+) -> CreateKbSmartRuleCommand {
+    CreateKbSmartRuleCommand {
+        database_id,
+        name: "Start digest routine".into(),
+        enabled: true,
+        trigger_kind: trigger,
+        schedule_interval_minutes: None,
+        filter_query: filter_query.into(),
+        actions: vec![KbSmartRuleAction::RunRoutine { routine_id }],
+    }
+}
+
+#[derive(Clone)]
+struct RejectingRoutineRunner;
+
+impl KbRoutineRunner for RejectingRoutineRunner {
+    async fn run_routine(&self, _owner: &str, _routine_id: Uuid) -> Result<(), KbError> {
+        Err(KbError::Internal(anyhow::anyhow!("routine is paused")))
+    }
+}
+
+#[tokio::test]
+async fn run_routine_actions_start_once_per_matching_rule_run_as_the_creator() {
+    let svc = KbServiceImpl::in_memory(FakeRepo::default());
+    let user = "macro|alice@rox.one";
+    let db = svc
+        .create_database(
+            user,
+            CreateKbDatabaseCommand {
+                name: "Notes".into(),
+                description: String::new(),
+                team_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    let import_routine = Uuid::now_v7();
+    svc.create_smart_rule(
+        user,
+        routine_rule(db.id, KbSmartRuleTrigger::OnImport, "invoice", import_routine),
+    )
+    .await
+    .unwrap();
+
+    // Nil routine IDs are rejected before the rule is stored.
+    let err = svc
+        .create_smart_rule(
+            user,
+            routine_rule(db.id, KbSmartRuleTrigger::Manual, "", Uuid::nil()),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(err, KbError::BadRequest(_)));
+
+    for (title, content) in [
+        ("Invoice March.md", "invoice for march"),
+        ("Invoice April.md", "invoice for april"),
+        ("Recipe.md", "pancakes"),
+    ] {
+        svc.create_record(
+            user,
+            CreateKbRecordCommand {
+                database_id: Some(db.id),
+                title: Some(title.into()),
+                content: Some(content.into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    }
+    // One start per matching import, none for the record the filter skips.
+    assert_eq!(
+        svc.routine_runner.started(),
+        vec![(user.to_owned(), import_routine); 2]
+    );
+
+    let manual_routine = Uuid::now_v7();
+    let manual = svc
+        .create_smart_rule(
+            user,
+            routine_rule(db.id, KbSmartRuleTrigger::Manual, "invoice", manual_routine),
+        )
+        .await
+        .unwrap();
+    let run = svc.run_smart_rule(user, manual.id).await.unwrap();
+    assert_eq!(run.matched_count, 2);
+    assert!(run.modified_record_ids.is_empty());
+    assert_eq!(run.started_routine_ids, vec![manual_routine]);
+    assert!(run.failed_routine_ids.is_empty());
+    assert_eq!(svc.routine_runner.started().len(), 3);
+
+    let no_match = svc
+        .create_smart_rule(
+            user,
+            routine_rule(db.id, KbSmartRuleTrigger::Manual, "zebra", Uuid::now_v7()),
+        )
+        .await
+        .unwrap();
+    let run = svc.run_smart_rule(user, no_match.id).await.unwrap();
+    assert_eq!(run.matched_count, 0);
+    assert!(run.started_routine_ids.is_empty());
+    assert_eq!(svc.routine_runner.started().len(), 3);
+}
+
+#[tokio::test]
+async fn a_routine_that_fails_to_start_is_reported_without_undoing_record_actions() {
+    let svc = KbServiceImpl::with_adapters(
+        FakeRepo::default(),
+        InMemoryKbBlobStore::new(),
+        NoopKbEmbedder,
+        RejectingRoutineRunner,
+    );
+    let user = "macro|alice@rox.one";
+    let db = svc
+        .create_database(
+            user,
+            CreateKbDatabaseCommand {
+                name: "Notes".into(),
+                description: String::new(),
+                team_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    let note = svc
+        .create_record(
+            user,
+            CreateKbRecordCommand {
+                database_id: Some(db.id),
+                title: Some("Vector index.md".into()),
+                content: Some("vector recall notes".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let routine_id = Uuid::now_v7();
+    let mut cmd = tag_rule(db.id, KbSmartRuleTrigger::Manual, None);
+    cmd.actions.push(KbSmartRuleAction::RunRoutine { routine_id });
+    let rule = svc.create_smart_rule(user, cmd).await.unwrap();
+
+    let run = svc.run_smart_rule(user, rule.id).await.unwrap();
+    assert_eq!(run.modified_record_ids, vec![note.id.clone()]);
+    assert!(run.started_routine_ids.is_empty());
+    assert_eq!(run.failed_routine_ids, vec![routine_id]);
+    let after = svc.get_record(user, &note.id).await.unwrap();
+    assert!(after.tags.iter().any(|t| t.name == "vector-db"));
 }

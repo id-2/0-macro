@@ -35,6 +35,7 @@ Knowledge Base (KB) domain service, outbound Postgres / S3 / embedding adapters,
 - `search` and `run_smart_group` must execute in one SQL query with zero N+1 lookups.
 - Unauthorized record/group/database/smart-group lookups return `KbError::NotFound` (`404`).
 - Scheduled Smart Rules are claimed with `FOR UPDATE SKIP LOCKED`, so several service replicas never run one rule twice per interval.
+- A `run_routine` Smart Rule action is skipped by the per-record action loop; the service starts the routine once per rule run that matched records, as the rule's creator, through the `KbRoutineRunner` port (`kb_outbound::routine_runner`, feature `routines`). A failed start is logged and returned in `failedRoutineIds`; record actions stay applied.
 
 ## Related
 

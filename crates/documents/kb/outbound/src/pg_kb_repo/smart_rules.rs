@@ -19,8 +19,8 @@ use kb_core::{
     classify::{SmartRuleEvalCandidate, record_matches_smart_rule_filter},
     models::{
         CreateKbSmartRuleCommand, InboxState, KbError, KbSmartRule, KbSmartRuleAction,
-        KbSmartRuleRunResult, KbSmartRuleTrigger, TagScope, UpdateKbRecordTagsCommand,
-        UpdateKbSmartRuleCommand, resolve_smart_rule_interval,
+        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTriggeredSmartRules, TagScope,
+        UpdateKbRecordTagsCommand, UpdateKbSmartRuleCommand, resolve_smart_rule_interval,
     },
 };
 
@@ -288,6 +288,8 @@ async fn apply_rule_actions_tx(
                     changed = true;
                 }
             }
+            // The service starts routines once per rule run, not once per record.
+            KbSmartRuleAction::RunRoutine { .. } => {}
         }
     }
     Ok(changed)
@@ -633,7 +635,7 @@ impl PgKbRepo {
         user_id: &str,
         document_id: &str,
         trigger: KbSmartRuleTrigger,
-    ) -> Result<bool, KbError> {
+    ) -> Result<KbTriggeredSmartRules, KbError> {
         let rule_rows = sqlx::query_as::<_, SmartRuleRow>(
             r#"
             SELECT r.id, r.database_id, r.name, r.enabled, r.trigger_kind, r.schedule_interval_minutes, r.next_run_at, r.last_run_at, r.filter_query, r.actions_json, r.created_by, r.created_at, r.updated_at
@@ -652,7 +654,7 @@ impl PgKbRepo {
         .map_err(anyhow::Error::from)?;
 
         if rule_rows.is_empty() {
-            return Ok(false);
+            return Ok(KbTriggeredSmartRules::default());
         }
 
         let mut rules = Vec::with_capacity(rule_rows.len());
@@ -666,7 +668,7 @@ impl PgKbRepo {
             .map_err(map_sqlx_error)?;
 
         if !check_document_edit_tx(&mut tx, user_id, document_id).await? {
-            return Ok(false);
+            return Ok(KbTriggeredSmartRules::default());
         }
 
         let Some(mut rec) = sqlx::query_as::<_, EvalRecordRow>(
@@ -689,7 +691,7 @@ impl PgKbRepo {
         .await
         .map_err(anyhow::Error::from)?
         else {
-            return Ok(false);
+            return Ok(KbTriggeredSmartRules::default());
         };
 
         let mut tag_names: Vec<String> = fetch_document_tags_tx(&mut tx, user_id, document_id)
@@ -698,8 +700,8 @@ impl PgKbRepo {
             .map(|t| t.name)
             .collect();
 
-        let mut any_modified = false;
-        for rule in &rules {
+        let mut outcome = KbTriggeredSmartRules::default();
+        for rule in rules {
             let inbox_state = InboxState::parse(&rec.inbox_state)?;
             let matches = {
                 let candidate = SmartRuleEvalCandidate {
@@ -712,25 +714,28 @@ impl PgKbRepo {
                 };
                 record_matches_smart_rule_filter(&rule.filter_query, &candidate)
             };
-            if matches
-                && apply_rule_actions_tx(
-                    &mut tx,
-                    user_id,
-                    rule.database_id,
-                    &mut rec,
-                    &mut tag_names,
-                    &rule.actions,
-                )
-                .await?
-            {
-                any_modified = true;
+            if !matches {
+                continue;
             }
+            if apply_rule_actions_tx(
+                &mut tx,
+                user_id,
+                rule.database_id,
+                &mut rec,
+                &mut tag_names,
+                &rule.actions,
+            )
+            .await?
+            {
+                outcome.modified = true;
+            }
+            outcome.matched_rules.push(rule);
         }
 
-        if any_modified {
+        if outcome.modified {
             tx.commit().await.map_err(anyhow::Error::from)?;
         }
-        Ok(any_modified)
+        Ok(outcome)
     }
 
     #[allow(
@@ -875,6 +880,8 @@ impl PgKbRepo {
             rule,
             matched_count,
             modified_record_ids,
+            started_routine_ids: Vec::new(),
+            failed_routine_ids: Vec::new(),
         })
     }
 }

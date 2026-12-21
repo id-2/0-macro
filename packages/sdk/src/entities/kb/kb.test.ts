@@ -492,6 +492,8 @@ describe('KB SDK namespace and handles', () => {
             rule: ruleDto,
             matchedCount: 2,
             modifiedRecordIds: ['rec-1', 'rec-2'],
+            startedRoutineIds: ['routine-1'],
+            failedRoutineIds: [],
           },
           response: new Response(null, { status: 200 }),
         };
@@ -534,9 +536,20 @@ describe('KB SDK namespace and handles', () => {
         { kind: 'add_tags', tags: ['pdf'] },
         { kind: 'replicate_to_group', group: grpReplica },
         { kind: 'move_to_group', group: grpPrimary },
+        { kind: 'run_routine', routine: rox.routines.byId('routine-1') },
       ],
     });
     expect(rule).toBeInstanceOf(KbSmartRule);
+    expect(calls.find((c) => c.op === 'kbCreateSmartRule')?.args).toMatchObject({
+      body: {
+        actions: [
+          { kind: 'add_tags', tags: ['pdf'] },
+          { kind: 'replicate_to_group', groupId: 'grp-2' },
+          { kind: 'move_to_group', groupId: 'grp-1' },
+          { kind: 'run_routine', routineId: 'routine-1' },
+        ],
+      },
+    });
 
     const listedRules = await db.smartRules();
     expect(listedRules[0]).toBeInstanceOf(KbSmartRule);
@@ -547,6 +560,8 @@ describe('KB SDK namespace and handles', () => {
     const exec = await rule.run();
     expect(exec.matchedCount).toBe(2);
     expect(exec.modifiedRecords[0]).toBeInstanceOf(KbRecord);
+    expect(exec.startedRoutines.map((r) => r.id)).toEqual(['routine-1']);
+    expect(exec.failedRoutines).toEqual([]);
 
     await rule.delete();
 

@@ -1096,3 +1096,68 @@ async fn scheduled_smart_rules_are_claimed_once_per_interval(pool: PgPool) {
     assert_eq!(manual.schedule_interval_minutes, None);
     assert_eq!(manual.next_run_at, None);
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn run_routine_actions_persist_and_start_once_per_matching_import(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    let runner = kb_core::ports::InMemoryKbRoutineRunner::default();
+    let svc = KbServiceImpl::with_adapters(
+        PgKbRepo::new(pool.clone()),
+        kb_core::ports::InMemoryKbBlobStore::new(),
+        kb_core::ports::NoopKbEmbedder,
+        runner.clone(),
+    );
+    let boot = svc.bootstrap(ALICE).await.expect("bootstrap");
+    let routine_id = Uuid::now_v7();
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id: boot.default_database_id,
+                name: "Start invoice routine".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::OnImport,
+                schedule_interval_minutes: None,
+                filter_query: "invoice".into(),
+                actions: vec![KbSmartRuleAction::RunRoutine { routine_id }],
+            },
+        )
+        .await
+        .expect("create routine rule");
+    let listed = svc
+        .list_smart_rules(ALICE, boot.default_database_id)
+        .await
+        .expect("list rules");
+    assert_eq!(listed[0].id, rule.id);
+    assert_eq!(
+        listed[0].actions,
+        vec![KbSmartRuleAction::RunRoutine { routine_id }]
+    );
+
+    for (title, content) in [
+        ("invoice-march.md", "invoice for march"),
+        ("recipe.md", "pancakes"),
+    ] {
+        svc.create_record(
+            ALICE,
+            CreateKbRecordCommand {
+                database_id: Some(boot.default_database_id),
+                title: Some(title.into()),
+                file_type: Some("md".into()),
+                content: Some(content.into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create record");
+    }
+    assert_eq!(runner.started(), vec![(ALICE.to_string(), routine_id)]);
+
+    let run = svc
+        .run_smart_rule(ALICE, rule.id)
+        .await
+        .expect("manual run");
+    assert_eq!(run.matched_count, 1);
+    assert_eq!(run.started_routine_ids, vec![routine_id]);
+    assert_eq!(runner.started().len(), 2);
+}

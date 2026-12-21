@@ -205,7 +205,7 @@ documents_inbound = {workspace = true, features = ["ai_tools", "attachment", "sc
 documents_outbound = {workspace = true, features = ["ai_tools", "attachment", "schema", "document_create", "document_create_adapters", "markdown_init", "purge", "service"], default-features = true}
 kb_core = {workspace = true}
 kb_inbound = {workspace = true, features = ["ai_tools"]}
-kb_outbound = {workspace = true, features = ["postgres", "s3"]}
+kb_outbound = {workspace = true, features = ["postgres", "routines", "s3"]}
 
 [dev-dependencies]
 connectors_outbound = { workspace = true, features = ["test-fakes"] }

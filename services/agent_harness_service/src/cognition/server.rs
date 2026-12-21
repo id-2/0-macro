@@ -321,7 +321,8 @@ pub async fn build(
         s3_client.clone(),
         config.document_storage_bucket.to_string(),
         config.openai_api_key.to_string(),
-    );
+        &internal_api_key,
+    )?;
     let s3_upload_adapter = S3UploadUrlAdapter::new(
         s3_client,
         config.document_storage_bucket.to_string(),

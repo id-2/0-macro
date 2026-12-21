@@ -211,11 +211,20 @@ export default {
   dialogSmartRuleSelectGroup: 'Choose group',
   dialogSmartRuleEnabled: 'Enabled',
   dialogSmartRuleDisabled: 'Disabled',
+  dialogSmartRuleRoutineLabel: 'Start routine',
+  dialogSmartRuleRoutineNone: 'No routine',
+  dialogSmartRuleRoutineHint:
+    'Starts once per run that matches records, as the rule’s creator.',
+  actionRunRoutine: 'Start routine',
   dialogSmartRuleActionRequired:
-    'Configure at least one tag or target group action.',
+    'Configure at least one tag, target group, or routine action.',
   smartRuleRunToast: {
     one: 'Smart Rule matched {{matched}} item ({{modified}} updated)',
     other: 'Smart Rule matched {{matched}} items ({{modified}} updated)',
+  },
+  smartRuleRoutineFailedToast: {
+    one: 'Smart Rule could not start {{count}} routine',
+    other: 'Smart Rule could not start {{count}} routines',
   },
 
   uriInvalidScheme: 'Only canonical rox://kb/<id> links are supported.',

@@ -20,8 +20,8 @@ use super::{
         ExtractedPayload, KbBlobPayload, KbBootstrapResponse, KbClassifyResponse, KbDatabase,
         KbError, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary, KbSearchQuery,
         KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleRunResult,
-        KbSmartRuleTrigger, KbTag, KbTagCount, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
-        UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand,
+        KbSmartRuleTrigger, KbTag, KbTagCount, KbTriggeredSmartRules, UpdateKbRecordCommand,
+        UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand,
     },
 };
 
@@ -127,6 +127,45 @@ pub struct NoopKbEmbedder;
 impl KbEmbedder for NoopKbEmbedder {
     async fn embed(&self, _input: &str) -> Result<Option<Vec<f32>>, KbError> {
         Ok(None)
+    }
+}
+
+/// Starts the routines that Smart Rules name in `run_routine` actions.
+pub trait KbRoutineRunner: Send + Sync + 'static {
+    /// Start `routine_id` now as `owner` (a Rox user ID), outside its schedule.
+    fn run_routine(
+        &self,
+        owner: &str,
+        routine_id: Uuid,
+    ) -> impl Future<Output = Result<(), KbError>> + Send;
+}
+
+#[cfg(any(test, feature = "testing"))]
+/// In-memory [`KbRoutineRunner`] that records every start, for tests without a scheduler.
+#[derive(Debug, Clone, Default)]
+pub struct InMemoryKbRoutineRunner {
+    started: Arc<RwLock<Vec<(String, Uuid)>>>,
+}
+
+#[cfg(any(test, feature = "testing"))]
+impl InMemoryKbRoutineRunner {
+    /// `(owner, routine id)` pairs started so far, in order.
+    pub fn started(&self) -> Vec<(String, Uuid)> {
+        self.started
+            .read()
+            .map(|guard| guard.clone())
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(any(test, feature = "testing"))]
+impl KbRoutineRunner for InMemoryKbRoutineRunner {
+    async fn run_routine(&self, owner: &str, routine_id: Uuid) -> Result<(), KbError> {
+        self.started
+            .write()
+            .map_err(|_| KbError::Internal(anyhow::anyhow!("routine runner lock poisoned")))?
+            .push((owner.to_owned(), routine_id));
+        Ok(())
     }
 }
 
@@ -313,7 +352,7 @@ pub trait KbRepository: Send + Sync + 'static {
         user_id: &str,
         document_id: &str,
         trigger: KbSmartRuleTrigger,
-    ) -> impl Future<Output = Result<bool, KbError>> + Send;
+    ) -> impl Future<Output = Result<KbTriggeredSmartRules, KbError>> + Send;
 }
 
 /// Application service boundary called by HTTP and MCP inbound adapters.

@@ -95,10 +95,12 @@ describe('KB group hierarchy, Replicants, and Smart Rule helpers', () => {
         addTagsRaw: 'invoice, q4',
         groupActionKind: 'replicate_to_group',
         targetGroupId: 'grp-fin',
+        routineId: 'routine-1',
       })
     ).toEqual([
       { kind: 'add_tags', tags: ['invoice', 'q4'] },
       { kind: 'replicate_to_group', groupId: 'grp-fin' },
+      { kind: 'run_routine', routineId: 'routine-1' },
     ]);
 
     expect(
@@ -106,6 +108,7 @@ describe('KB group hierarchy, Replicants, and Smart Rule helpers', () => {
         addTagsRaw: '',
         groupActionKind: 'move_to_group',
         targetGroupId: 'grp-arch',
+        routineId: '  ',
       })
     ).toEqual([{ kind: 'move_to_group', groupId: 'grp-arch' }]);
   });

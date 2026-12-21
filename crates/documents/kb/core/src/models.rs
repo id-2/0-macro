@@ -492,6 +492,13 @@ pub enum KbSmartRuleAction {
         /// Target Group `"Project"."id"`.
         group_id: String,
     },
+    /// Start a routine once per rule run that matched one or more records. The
+    /// routine runs as the rule's creator, who must own it.
+    #[serde(rename_all = "camelCase")]
+    RunRoutine {
+        /// Routine (scheduled action) ID.
+        routine_id: Uuid,
+    },
 }
 
 /// A persisted Smart Rule automating tagging, replication, and filing inside a KB database.
@@ -536,6 +543,21 @@ pub struct KbSmartRuleRunResult {
     pub matched_count: i64,
     /// IDs of records on which rule actions were applied.
     pub modified_record_ids: Vec<String>,
+    /// Routines this run started through `run_routine` actions.
+    #[serde(default)]
+    pub started_routine_ids: Vec<Uuid>,
+    /// Routines this run could not start; the record actions still applied.
+    #[serde(default)]
+    pub failed_routine_ids: Vec<Uuid>,
+}
+
+/// Rules an `on_import` or `on_tag` trigger evaluated against one record.
+#[derive(Debug, Clone, Default)]
+pub struct KbTriggeredSmartRules {
+    /// Whether any rule action changed the record.
+    pub modified: bool,
+    /// Rules whose filter matched the record, in evaluation order.
+    pub matched_rules: Vec<KbSmartRule>,
 }
 
 /// Condensed KB record row returned in search, Inbox, and Smart Group lists.

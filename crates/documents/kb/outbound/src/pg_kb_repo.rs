@@ -255,7 +255,7 @@ impl KbRepository for PgKbRepo {
         user_id: &str,
         document_id: &str,
         trigger: KbSmartRuleTrigger,
-    ) -> Result<bool, KbError> {
+    ) -> Result<kb_core::models::KbTriggeredSmartRules, KbError> {
         self.evaluate_triggered_smart_rules_impl(user_id, document_id, trigger)
             .await
     }

@@ -7,6 +7,7 @@ import { RoxNotFoundError, unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
 import { rejectUnknownOptions } from '../../utils/options';
 import { RoxEntity } from '../entity';
+import { Routine } from '../routines/routine';
 import { KbDatabase } from './database';
 import type { KbGroup } from './group';
 import { KbRecord } from './record';
@@ -30,6 +31,15 @@ export type KbSmartRuleActionSpec =
       kind: 'move_to_group';
       /** Target Group handle. */
       group: KbGroup;
+    }
+  | {
+      /**
+       * Start a routine once per rule run that matched one or more records.
+       * The routine runs as the rule's creator, who must own it.
+       */
+      kind: 'run_routine';
+      /** Routine handle to start. */
+      routine: Routine;
     };
 
 /** Options for creating an automated KB Smart Rule on a database. */
@@ -72,6 +82,10 @@ export interface KbSmartRuleExecution {
   matchedCount: number;
   /** Handles of records modified by the rule's actions. */
   modifiedRecords: KbRecord[];
+  /** Routines this run started through `run_routine` actions. */
+  startedRoutines: Routine[];
+  /** Routines this run could not start; the record actions still applied. */
+  failedRoutines: Routine[];
 }
 
 export const CREATE_SMART_RULE_KEYS: Record<
@@ -107,11 +121,13 @@ export function serializeSmartRuleActions(
         return { kind: 'replicate_to_group', groupId: action.group.id };
       case 'move_to_group':
         return { kind: 'move_to_group', groupId: action.group.id };
+      case 'run_routine':
+        return { kind: 'run_routine', routineId: action.routine.id };
     }
   });
 }
 
-/** An automated Knowledge Base Smart Rule that tags, replicates, or files matching records. */
+/** An automated Knowledge Base Smart Rule that tags, replicates, files, or starts routines for matching records. */
 export class KbSmartRule extends RoxEntity<KbSmartRuleDto> {
   /** A handle to a KB Smart Rule by id. Details load on first access. */
   static byId(client: RoxClient, id: string): KbSmartRule {
@@ -223,6 +239,12 @@ export class KbSmartRule extends RoxEntity<KbSmartRuleDto> {
       matchedCount: res.matchedCount,
       modifiedRecords: res.modifiedRecordIds.map((id) =>
         KbRecord.byId(this.client, id),
+      ),
+      startedRoutines: (res.startedRoutineIds ?? []).map((id) =>
+        Routine.byId(this.client, id),
+      ),
+      failedRoutines: (res.failedRoutineIds ?? []).map((id) =>
+        Routine.byId(this.client, id),
       ),
     };
   }

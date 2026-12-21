@@ -2160,13 +2160,24 @@ export default {
     dialogSmartRuleSelectGroup: 'Выберите группу',
     dialogSmartRuleEnabled: 'Включено',
     dialogSmartRuleDisabled: 'Отключено',
+    dialogSmartRuleRoutineLabel: 'Запустить рутину',
+    dialogSmartRuleRoutineNone: 'Без рутины',
+    dialogSmartRuleRoutineHint:
+      'Запускается один раз за прогон, нашедший записи, от имени автора правила.',
+    actionRunRoutine: 'Запустить рутину',
     dialogSmartRuleActionRequired:
-      'Укажите хотя бы один тег или целевую группу.',
+      'Укажите хотя бы один тег, целевую группу или рутину.',
     smartRuleRunToast: {
       one: 'Смарт-правило нашло {{matched}} запись (обновлено: {{modified}})',
       few: 'Смарт-правило нашло {{matched}} записи (обновлено: {{modified}})',
       many: 'Смарт-правило нашло {{matched}} записей (обновлено: {{modified}})',
       other: 'Смарт-правило нашло {{matched}} записей (обновлено: {{modified}})',
+    },
+    smartRuleRoutineFailedToast: {
+      one: 'Смарт-правило не смогло запустить {{count}} рутину',
+      few: 'Смарт-правило не смогло запустить {{count}} рутины',
+      many: 'Смарт-правило не смогло запустить {{count}} рутин',
+      other: 'Смарт-правило не смогло запустить {{count}} рутины',
     },
 
     uriInvalidScheme:

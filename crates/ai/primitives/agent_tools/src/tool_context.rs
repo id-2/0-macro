@@ -1831,29 +1831,37 @@ pub type ToolKbService = kb_core::service::KbServiceImpl<
     kb_outbound::model_embedder::ModelKbEmbedder<
         embedding::embedding_provider::openai::TextEmbedding3Small,
     >,
+    kb_outbound::routine_runner::RoutineServiceKbRunner,
 >;
 
 /// Type alias for the Knowledge Base tool context.
 pub type ToolKbToolContext = kb_inbound::toolset::KbToolContext<ToolKbService>;
 
 /// Build the Knowledge Base tool context: records go to `pool`, raw file
-/// blobs to `document_storage_bucket`, and embeddings to OpenAI with
-/// `openai_api_key`, the same store and model the `/kb/v1` routes use.
+/// blobs to `document_storage_bucket`, embeddings to OpenAI with
+/// `openai_api_key`, and Smart Rule routines to the scheduler with
+/// `internal_api_key`, the same adapters the `/kb/v1` routes use.
 pub fn build_kb_tool_context(
     pool: sqlx::PgPool,
     s3_client: aws_sdk_s3::Client,
     document_storage_bucket: String,
     openai_api_key: String,
-) -> ToolKbToolContext {
-    kb_inbound::toolset::KbToolContext::new(Arc::new(
+    internal_api_key: &str,
+) -> anyhow::Result<ToolKbToolContext> {
+    let routines = routines_outbound::RoutineClient::new(
+        service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
+        internal_api_key,
+    )?;
+    Ok(kb_inbound::toolset::KbToolContext::new(Arc::new(
         kb_core::service::KbServiceImpl::with_adapters(
             kb_outbound::pg_kb_repo::PgKbRepo::new(pool),
             kb_outbound::s3_blob_store::S3KbBlobStore::new(s3_client, document_storage_bucket),
             kb_outbound::model_embedder::ModelKbEmbedder::new(
                 embedding::embedding_provider::openai::TextEmbedding3Small::new(openai_api_key),
             ),
+            kb_outbound::routine_runner::RoutineServiceKbRunner::new(routines),
         ),
-    ))
+    )))
 }
 
 /// Build the favorites service shared by the favorites tools and soup.

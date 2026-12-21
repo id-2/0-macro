@@ -43,11 +43,18 @@ export interface KbSmartRuleViewItem {
   actions: readonly KbSmartRuleActionPayload[];
 }
 
+/** A routine the caller owns, offered as a Smart Rule `run_routine` target. */
+export interface KbRoutineOption {
+  id: string;
+  name: string;
+}
+
 export interface KbSmartRulesManagerProps {
   databaseId: string;
   databaseName?: string;
   rules: readonly KbSmartRuleViewItem[];
   groups: readonly KbGroupLike[];
+  routines: readonly KbRoutineOption[];
   isLoading?: boolean;
   isMutating?: boolean;
   onCreateRule: (draft: {
@@ -91,6 +98,7 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
     'none' | 'replicate_to_group' | 'move_to_group'
   >('none');
   const [targetGroupId, setTargetGroupId] = createSignal('');
+  const [routineId, setRoutineId] = createSignal('');
   const [validationError, setValidationError] = createSignal('');
 
   const groupOptions = createMemo(() =>
@@ -105,10 +113,20 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
     return map;
   });
 
+  const routineNameById = createMemo(
+    () => new Map(props.routines.map((r) => [r.id, r.name]))
+  );
+
   createEffect(() => {
     const opts = groupOptions();
     if (!opts.some((o) => o.projectId === targetGroupId())) {
       setTargetGroupId(opts[0]?.projectId ?? '');
+    }
+  });
+
+  createEffect(() => {
+    if (routineId() && !routineNameById().has(routineId())) {
+      setRoutineId('');
     }
   });
 
@@ -120,6 +138,8 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
         return `${t('kb.actionReplicateToGroup')}: ${groupNameById().get(action.groupId) ?? action.groupId}`;
       case 'move_to_group':
         return `${t('kb.actionFileToGroup')}: ${groupNameById().get(action.groupId) ?? action.groupId}`;
+      case 'run_routine':
+        return `${t('kb.actionRunRoutine')}: ${routineNameById().get(action.routineId) ?? action.routineId}`;
     }
   };
 
@@ -131,6 +151,7 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
       addTagsRaw: addTagsRaw(),
       groupActionKind: groupActionKind(),
       targetGroupId: targetGroupId(),
+      routineId: routineId(),
     });
     if (actions.length === 0) {
       setValidationError(t('kb.dialogSmartRuleActionRequired'));
@@ -151,6 +172,7 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
     setFilterQuery('');
     setAddTagsRaw('');
     setGroupActionKind('none');
+    setRoutineId('');
   };
 
   return (
@@ -432,6 +454,26 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
               </label>
             </Show>
           </div>
+        </Show>
+
+        <Show when={props.routines.length > 0}>
+          <label class="text-xs text-ink-muted">
+            {t('kb.dialogSmartRuleRoutineLabel')}
+            <select
+              value={routineId()}
+              data-testid="kb-smart-rule-routine-select"
+              onChange={(e) => setRoutineId(e.currentTarget.value)}
+              class="mt-1 w-full rounded-md border border-edge bg-surface px-2 py-1.5 text-xs text-ink"
+            >
+              <option value="">{t('kb.dialogSmartRuleRoutineNone')}</option>
+              <For each={props.routines}>
+                {(routine) => <option value={routine.id}>{routine.name}</option>}
+              </For>
+            </select>
+            <span class="mt-1 block text-[11px] text-ink-muted">
+              {t('kb.dialogSmartRuleRoutineHint')}
+            </span>
+          </label>
         </Show>
 
         <Show when={validationError()}>

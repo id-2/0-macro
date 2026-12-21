@@ -369,6 +369,7 @@ describe('KbSmartRulesManager', () => {
         databaseId="db-1"
         databaseName="Research Vault"
         groups={SAMPLE_GROUPS}
+        routines={[]}
         rules={rules()}
         onCreateRule={(draft) => {
           setRules((prev) => [
@@ -456,6 +457,7 @@ describe('KbSmartRulesManager', () => {
       <KbSmartRulesManager
         databaseId="db-1"
         groups={SAMPLE_GROUPS}
+        routines={[]}
         rules={[]}
         onCreateRule={(draft) => {
           drafts.push(draft);
@@ -485,5 +487,57 @@ describe('KbSmartRulesManager', () => {
       ['scheduled', 10080],
       ['manual', undefined],
     ]);
+  });
+
+  it('creates a rule that only starts a routine and names the routine in the list', async () => {
+    const user = userEvent.setup();
+    const [rules, setRules] = createSignal<KbSmartRuleViewItem[]>([]);
+
+    render(() => (
+      <KbSmartRulesManager
+        databaseId="db-1"
+        groups={SAMPLE_GROUPS}
+        routines={[
+          { id: 'routine-1', name: 'Invoice digest' },
+          { id: 'routine-2', name: 'Weekly review' },
+        ]}
+        rules={rules()}
+        onCreateRule={(draft) => {
+          setRules((prev) => [
+            ...prev,
+            {
+              id: `rule-${prev.length + 1}`,
+              databaseId: draft.databaseId,
+              name: draft.name,
+              enabled: draft.enabled,
+              triggerKind: draft.triggerKind,
+              filterQuery: draft.filterQuery,
+              actions: draft.actions,
+            },
+          ]);
+        }}
+        onToggleRule={() => {}}
+        onRunRule={() => {}}
+        onDeleteRule={() => {}}
+      />
+    ));
+
+    await user.type(
+      screen.getByTestId('kb-smart-rule-name-input'),
+      'Digest invoices'
+    );
+    await user.type(screen.getByTestId('kb-smart-rule-filter-input'), 'invoice');
+    await user.selectOptions(
+      screen.getByTestId('kb-smart-rule-routine-select'),
+      'routine-1'
+    );
+    await user.click(screen.getByTestId('kb-smart-rule-create-submit'));
+
+    expect(rules()[0]?.actions).toEqual([
+      { kind: 'run_routine', routineId: 'routine-1' },
+    ]);
+    expect(
+      screen.getByTestId('kb-smart-rule-row-rule-1').textContent
+    ).toContain('Invoice digest');
   });
 });

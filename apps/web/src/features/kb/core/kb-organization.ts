@@ -19,7 +19,8 @@ export interface KbFlattenedGroupOption {
 export type KbSmartRuleActionPayload =
   | { kind: 'add_tags'; tags: string[] }
   | { kind: 'replicate_to_group'; groupId: string }
-  | { kind: 'move_to_group'; groupId: string };
+  | { kind: 'move_to_group'; groupId: string }
+  | { kind: 'run_routine'; routineId: string };
 
 /** Build depth-ordered hierarchical group options (`Parent / Subgroup`) for a database. */
 export function flattenDatabaseGroups(
@@ -119,6 +120,7 @@ export function buildSmartRuleActions(draft: {
   addTagsRaw: string;
   groupActionKind: 'none' | 'replicate_to_group' | 'move_to_group';
   targetGroupId: string;
+  routineId: string;
 }): KbSmartRuleActionPayload[] {
   const actions: KbSmartRuleActionPayload[] = [];
   const tags = parseCommaList(draft.addTagsRaw);
@@ -130,6 +132,10 @@ export function buildSmartRuleActions(draft: {
     actions.push({ kind: 'replicate_to_group', groupId });
   } else if (draft.groupActionKind === 'move_to_group' && groupId.length > 0) {
     actions.push({ kind: 'move_to_group', groupId });
+  }
+  const routineId = draft.routineId.trim();
+  if (routineId.length > 0) {
+    actions.push({ kind: 'run_routine', routineId });
   }
   return actions;
 }
