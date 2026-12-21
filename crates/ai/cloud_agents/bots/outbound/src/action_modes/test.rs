@@ -1,7 +1,11 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    pin::Pin,
+    sync::{Arc, Mutex},
+};
 
 use agent_correlation_core::program_actions::{ProgramActions, ProgramRequest, ProgramVerdict};
 use ai_toolset::action_policy::{Action, ActionMode, ActionType, RunMode};
+use ai_usage_core::{BotSession, BotSessions, RoutineUsage};
 use async_trait::async_trait;
 use bot_id::BotId;
 use bots_core::{
@@ -18,13 +22,16 @@ use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::{
     dry_run::RoutinePermissions as _,
+    run_lifecycle::NoRunLog,
     waiting_runs::{OwnerAnswer, OwnerAnswers as _},
 };
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::{BotProgramActions, PgActionModes, RoutineActionModes};
+use super::{BotProgramActions, PgActionModes, RoutineActionModes, RoutineRuns};
+
+mod other_agents;
 
 const OWNER: &str = "macro|owner@example.com";
 const OTHER: &str = "macro|other@example.com";
@@ -249,6 +256,7 @@ impl Rig {
         *self.world.run.lock().unwrap() = BotRun {
             automation: Some(automation),
             mode: RunMode::Execute,
+            ..BotRun::default()
         };
     }
 
@@ -645,6 +653,7 @@ async fn a_routine_is_allowed_what_its_trial_drafted(pool: PgPool) {
     *rig.world.run.lock().unwrap() = BotRun {
         automation: Some(automation),
         mode: RunMode::Draft,
+        ..BotRun::default()
     };
     rig.stopped(&email_to(FRIEND)).await;
     let drafts = permissions.drafts(rig.session).await.unwrap();
@@ -674,6 +683,123 @@ async fn a_routine_is_allowed_what_its_trial_drafted(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(rig.stopped(&email_to(FRIEND)).await, "waiting_for_owner");
+}
+
+/// A trial shows one case, and a routine that is on works by the others too:
+/// another trial takes none of them away.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn another_trial_of_a_routine_that_is_on_only_adds(pool: PgPool) {
+    let rig = rig(pool).await;
+    let automation = rig.automation().await;
+    let permissions = RoutineActionModes(rig.modes.clone());
+    let post = Action::request(
+        "POST",
+        "/messages/channel/7",
+        None,
+        &json!({"content": "Hi"}),
+    );
+    let trial = async |actions: &[Action]| {
+        let session = insert_session(&rig.pool, rig.bot).await;
+        *rig.world.run.lock().unwrap() = BotRun {
+            automation: Some(automation),
+            mode: RunMode::Draft,
+            ..BotRun::default()
+        };
+        for action in actions {
+            let review = rig.modes.review(session, action, Origin::Tool).await;
+            assert!(matches!(review, Ok(Review::Stop(stop)) if stop.code == "draft_saved"));
+        }
+        session
+    };
+    let first = trial(&[email_to(FRIEND)]).await;
+    permissions
+        .allow(&user(OWNER), rig.bot, automation, Some(first))
+        .await
+        .unwrap();
+
+    let second = trial(&[email_to(STRANGER), post.clone()]).await;
+    let nothing = trial(&[]).await;
+    for run in [second, second, nothing] {
+        permissions
+            .allow_also(&user(OWNER), rig.bot, automation, run)
+            .await
+            .unwrap();
+    }
+
+    rig.in_automation(automation);
+    for action in [email_to(FRIEND), email_to(STRANGER), post] {
+        assert!(rig.runs(&action).await);
+    }
+    let grants = rig.modes.grants(&person(), rig.bot).await.unwrap();
+    assert_eq!(grants.len(), 2, "one of each type");
+
+    // Switched on for other work, it is allowed that and nothing else.
+    permissions
+        .allow(&user(OWNER), rig.bot, automation, Some(second))
+        .await
+        .unwrap();
+    assert!(rig.runs(&email_to(STRANGER)).await);
+    assert_eq!(rig.stopped(&email_to(FRIEND)).await, "waiting_for_owner");
+}
+
+/// The session of one run in progress.
+struct OneRun(RoutineUsage);
+
+impl BotSessions for OneRun {
+    fn find(
+        &self,
+        _: Uuid,
+    ) -> Pin<Box<dyn Future<Output = anyhow::Result<Option<BotSession>>> + Send + '_>> {
+        Box::pin(async {
+            Ok(Some(BotSession {
+                bot_id: Uuid::nil(),
+                running: Some(self.0),
+                held_to_limit: true,
+            }))
+        })
+    }
+}
+
+/// Its owner tried a sub-routine out by itself: its runs may do that besides
+/// what its parent's may, and the parent's may not.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_sub_routine_is_allowed_what_its_own_trial_drafted(pool: PgPool) {
+    let rig = rig(pool).await;
+    let (parent, child) = (rig.automation().await, rig.automation().await);
+    let permissions = RoutineActionModes(rig.modes.clone());
+    for (routine, to) in [(parent, FRIEND), (child, STRANGER)] {
+        let trial = insert_session(&rig.pool, rig.bot).await;
+        *rig.world.run.lock().unwrap() = BotRun {
+            mode: RunMode::Draft,
+            ..run_of(routine, parent).await
+        };
+        let review = rig.modes.review(trial, &email_to(to), Origin::Tool).await;
+        assert!(matches!(review, Ok(Review::Stop(_))));
+        permissions
+            .allow_also(&user(OWNER), rig.bot, routine, trial)
+            .await
+            .unwrap();
+    }
+
+    for (routine, allowed) in [(child, true), (parent, false)] {
+        *rig.world.run.lock().unwrap() = run_of(routine, parent).await;
+        assert!(rig.runs(&email_to(FRIEND)).await);
+        assert_eq!(rig.runs(&email_to(STRANGER)).await, allowed);
+    }
+}
+
+/// How a run of `routine` under `root` is found.
+async fn run_of(routine: Uuid, root: Uuid) -> BotRun {
+    let running = OneRun(RoutineUsage {
+        routine_id: routine,
+        root_id: root,
+        run_id: None,
+        step: None,
+    });
+    RoutineRuns::new(Arc::new(running), Arc::new(NoRunLog))
+        .run_of(Uuid::nil())
+        .await
+        .unwrap()
 }
 
 /// The run's own record keeps a repeat from acting twice, so an action it
@@ -722,12 +848,14 @@ async fn an_automation_opens_the_sites_its_trial_opened(pool: PgPool) {
     *rig.world.run.lock().unwrap() = BotRun {
         automation: Some(automation),
         mode: RunMode::Draft,
+        ..BotRun::default()
     };
     assert!(rig.runs(&page("news.example.com")).await);
     assert!(rig.runs(&Action::tool("ReadThread", &json!({}))).await);
     let drafts = permissions.drafts(rig.session).await.unwrap();
     assert_eq!(drafts.len(), 1);
     assert_eq!(drafts[0].recipients, ["web:news.example.com"]);
+    assert_eq!(drafts[0].details.special.as_deref(), Some("open_page"));
     permissions
         .allow(&user(OWNER), rig.bot, automation, Some(rig.session))
         .await
@@ -755,6 +883,7 @@ async fn another_agent_is_asked_about_even_after_a_trial_with_one(pool: PgPool) 
     *rig.world.run.lock().unwrap() = BotRun {
         automation: Some(automation),
         mode: RunMode::Draft,
+        ..BotRun::default()
     };
     assert_eq!(rig.stopped(&other).await, "draft_saved");
     RoutineActionModes(rig.modes.clone())
@@ -869,6 +998,7 @@ async fn a_trial_run_collects_drafts_and_does_nothing(pool: PgPool) {
     *rig.world.run.lock().unwrap() = BotRun {
         automation: Some(rig.automation().await),
         mode: RunMode::Draft,
+        ..BotRun::default()
     };
     let post = Action::request(
         "POST",
@@ -1068,7 +1198,7 @@ async fn a_programs_request_is_done_only_after_its_approval(pool: PgPool) {
             json!({"content": "Hi", "nonce": "2"})
         )
         .await,
-        ProgramVerdict::AllowAsOwner
+        ProgramVerdict::Approved
     );
     assert!(matches!(
         send(
@@ -1096,10 +1226,14 @@ async fn an_owner_reads_requests_and_drafts_in_their_language(pool: PgPool) {
         .await
         .unwrap();
     let expected = "Отправить письмо (friend@example.com): Report";
-    assert_eq!(rig.asked(&email_to(FRIEND)).await.summary, expected);
+    let asked = rig.asked(&email_to(FRIEND)).await;
+    assert_eq!(asked.summary, expected);
+    // The app words it itself, whatever language it is read in later.
+    assert_eq!(asked.details.subject.as_deref(), Some("Report"));
 
     rig.world.run.lock().unwrap().mode = RunMode::Draft;
     assert_eq!(rig.stopped(&email_to(FRIEND)).await, "draft_saved");
     let drafts = rig.modes.drafts(rig.session).await.unwrap();
     assert_eq!(drafts[0].summary, expected);
+    assert_eq!(drafts[0].details, asked.details);
 }

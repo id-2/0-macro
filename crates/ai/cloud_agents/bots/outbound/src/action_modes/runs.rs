@@ -38,8 +38,12 @@ impl AutomationRuns for RoutineRuns {
             .and_then(|session| session.running);
         Ok(BotRun {
             // The part of a routine an automation's card describes is the
-            // whole of it, so a sub-routine acts under its parent's card.
+            // whole of it, so a sub-routine acts under its parent's card, and
+            // under its own when its owner tried it out by itself.
             automation: running.map(|run| run.root_id),
+            sub_routine: running
+                .filter(|run| run.routine_id != run.root_id)
+                .map(|run| run.routine_id),
             mode: match running {
                 Some(_) if self.log.is_dry_run(session).await.map_err(report)? => RunMode::Draft,
                 _ => RunMode::Execute,

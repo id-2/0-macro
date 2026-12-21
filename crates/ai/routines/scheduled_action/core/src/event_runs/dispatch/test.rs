@@ -61,8 +61,8 @@ async fn an_unreadable_rollout_retries_then_cancels() {
     assert!(dispatch(&service, pending.clone()).await.is_err());
     assert_eq!(repo.0.lock().unwrap().pending.len(), 1);
 
-    pending.admitted_at = Utc::now() - CONDITION_RETRY_WINDOW - chrono::Duration::seconds(1);
-    repo.0.lock().unwrap().pending[0].admitted_at = pending.admitted_at;
+    pending.retried_since = Utc::now() - CONDITION_RETRY_WINDOW - chrono::Duration::seconds(1);
+    repo.0.lock().unwrap().pending[0].retried_since = pending.retried_since;
     assert_eq!(
         dispatch(&service, pending).await.unwrap(),
         DispatchResult::Cancelled(CancellationReason::NotEnabled)
@@ -630,8 +630,8 @@ async fn unavailable_condition_retries_within_the_window_then_skips() {
     assert_eq!(repo.0.lock().unwrap().pending.len(), 1);
     assert!(repo.0.lock().unwrap().history.is_empty());
 
-    pending.admitted_at = Utc::now() - CONDITION_RETRY_WINDOW - chrono::Duration::seconds(1);
-    repo.0.lock().unwrap().pending[0].admitted_at = pending.admitted_at;
+    pending.retried_since = Utc::now() - CONDITION_RETRY_WINDOW - chrono::Duration::seconds(1);
+    repo.0.lock().unwrap().pending[0].retried_since = pending.retried_since;
     assert_eq!(
         dispatch(&service, pending).await.unwrap(),
         DispatchResult::Cancelled(CancellationReason::ConditionUnavailable)
@@ -639,6 +639,48 @@ async fn unavailable_condition_retries_within_the_window_then_skips() {
     assert!(executor.calls.lock().unwrap().is_empty());
     assert_eq!(skipped_condition(&repo), json!({"status": "unavailable"}));
     assert!(!repo.0.lock().unwrap().history[0].is_success);
+}
+
+/// A run put off is tried again every couple of minutes, for hours maybe: its
+/// events were weighed once, which is what the check costs.
+#[tokio::test]
+async fn events_a_run_gave_back_are_not_weighed_again() {
+    let (repo, access, executor, _) = setup();
+    conditional(
+        &repo,
+        json!([{"events":["document.updated"], "condition":"Is this urgent?"}]),
+    );
+    let (head, given_back, new) = {
+        let mut state = repo.0.lock().unwrap();
+        state.configurations[0].bot = Some(bot_id::ROX_NEW_BOT_ID);
+        state.pending[0].condition_met = true;
+        let given_back = PendingEventRun {
+            event: incoming().normalize().unwrap(),
+            ..state.pending[0].clone()
+        };
+        let new = PendingEventRun {
+            event: incoming().normalize().unwrap(),
+            condition_met: false,
+            ..given_back.clone()
+        };
+        state.pending.extend([given_back.clone(), new.clone()]);
+        (state.pending[0].clone(), given_back, new)
+    };
+    let conditions = Arc::new(Conditions::default());
+    let service = EventDispatchService::new(repo.clone(), access, executor.clone(), ROLLED_OUT)
+        .with_conditions(conditions.clone());
+
+    dispatch(&service, head).await.unwrap();
+
+    assert_eq!(
+        *executor.joined.lock().unwrap(),
+        [vec![given_back.event.event_id(), new.event.event_id()]]
+    );
+    assert_eq!(
+        conditions.calls.lock().unwrap().len(),
+        1,
+        "only the new one"
+    );
 }
 
 #[tokio::test]
@@ -704,7 +746,8 @@ async fn email_label_runs_wait_for_their_own_rollout() {
         action_id: config.action_id,
         revision: config.revision,
         event: labeled,
-        admitted_at: Utc::now(),
+        retried_since: Utc::now(),
+        condition_met: false,
         traceparent: None,
     };
     repo.0.lock().unwrap().configurations.push(config);
@@ -735,7 +778,8 @@ async fn without_their_rollout_label_filters_leave_a_receipt_condition_in_place(
             action_id: config.action_id,
             revision: config.revision,
             event: received.clone(),
-            admitted_at: Utc::now(),
+            retried_since: Utc::now(),
+            condition_met: false,
             traceparent: None,
         };
         repo.0.lock().unwrap().configurations = vec![config.clone()];
@@ -793,7 +837,8 @@ async fn without_their_rollout_label_runs_keep_their_inbox_for_receipt_filters()
         action_id: config.action_id,
         revision: config.revision,
         event: received(INBOX),
-        admitted_at: Utc::now(),
+        retried_since: Utc::now(),
+        condition_met: false,
         traceparent: None,
     };
     repo.0.lock().unwrap().configurations = vec![config.clone()];
@@ -817,7 +862,8 @@ async fn without_their_rollout_label_runs_keep_their_inbox_for_receipt_filters()
         action_id: config.action_id,
         revision: config.revision,
         event: received("01900000-0000-7000-8000-0000000000a3"),
-        admitted_at: Utc::now(),
+        retried_since: Utc::now(),
+        condition_met: false,
         traceparent: None,
     };
     repo.0.lock().unwrap().configurations = vec![config];

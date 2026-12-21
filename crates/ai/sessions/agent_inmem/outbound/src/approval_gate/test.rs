@@ -388,6 +388,7 @@ fn question(session: AgentSessionId) -> Review {
         action_type: Some(ai_toolset::action_policy::ActionType::SendEmail),
         operation: "SendEmail".to_owned(),
         summary: "Send email to friend@example.com".to_owned(),
+        details: Default::default(),
         recipients: vec!["friend@example.com".to_owned()],
         content: serde_json::json!({"subject": "Report"}),
         status: bots_core::action_modes::models::RequestStatus::Pending,
@@ -431,7 +432,7 @@ async fn a_personal_bots_call_waits_for_its_owners_answer() {
         let check = rig.gate.check(rig.session, "SendEmail", &arguments);
         let (verdict, ()) = tokio::join!(check, answer_card(&rig, answer));
         let expected = if begun == 1 {
-            NativeToolVerdict::RunAs(owner())
+            NativeToolVerdict::RunApproved(owner())
         } else {
             NativeToolVerdict::Refuse("The owner said no.".to_owned())
         };

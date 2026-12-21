@@ -1,4 +1,7 @@
-use super::bot_binding::{Service, block, bot, bot_program, bots_routine, create, setup};
+use super::bot_binding::{
+    Service, block, bot, bot_program, bots_routine, code_of, code_routine, create, make, setup,
+    start_run,
+};
 use super::*;
 use crate::block_reasons::BlockReason;
 use crate::bot_limits::fakes::{DOLLAR, World};
@@ -20,6 +23,7 @@ struct Trials {
     /// Each change of what routines may do: the trial it follows, or `None`
     /// when it was ended.
     allowed: Mutex<Vec<(Uuid, Option<Option<Uuid>>)>>,
+    end_fails: Mutex<bool>,
     /// Whether an event is found.
     event: bool,
 }
@@ -50,6 +54,7 @@ impl RoutinePermissions for Trials {
         Ok(vec![DraftedAction {
             action_type: Some("send_email".into()),
             summary: "Send email to ada@example.com".into(),
+            details: Default::default(),
             recipients: vec!["ada@example.com".into()],
             content: None,
         }])
@@ -67,7 +72,18 @@ impl RoutinePermissions for Trials {
         Ok(())
     }
 
+    async fn allow_also(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: BotId,
+        _: Uuid,
+        _: Uuid,
+    ) -> Result<()> {
+        unimplemented!("only the executor does")
+    }
+
     async fn end(&self, _: &RoxUserIdStr<'static>, _: BotId, routine: Uuid) -> Result<()> {
+        anyhow::ensure!(!*self.end_fails.lock().unwrap(), "storage unavailable");
         self.allowed.lock().unwrap().push((routine, None));
         Ok(())
     }
@@ -242,6 +258,52 @@ async fn an_older_routine_needs_no_trial_and_is_allowed_nothing() {
             .unwrap();
     }
     assert_eq!(*trials.allowed.lock().unwrap(), [(id, Some(None))]);
+}
+
+/// Its parent's code changes a sub-routine and switches it back on without
+/// anybody: its owner's own trial of it allows nothing new by that.
+#[tokio::test]
+async fn a_program_gives_its_sub_routine_no_permissions() {
+    let trials = Arc::new(Trials::default());
+    let service = trying(&trials);
+    let parent = create(&service, code_routine(), Requester::Person)
+        .await
+        .unwrap();
+    start_run(&service, &parent);
+    let child = make(&service, "monday", code_of(&parent), "daily")
+        .await
+        .unwrap();
+    let id = child.id.unwrap();
+    tried_out(&service, &trials, id).await;
+
+    // Off with its parent, it is switched back on by the parent's next run.
+    {
+        let mut actions = service.repo.actions.lock().unwrap();
+        let stored = actions
+            .iter_mut()
+            .find(|action| action.id == Some(id))
+            .unwrap();
+        stored.enabled = false;
+        stored.sub_routine.as_mut().unwrap().paused_by_parent = true;
+    }
+    let on = make(&service, "monday", code_of(&parent), "daily")
+        .await
+        .unwrap();
+    assert!(on.enabled);
+    assert!(trials.allowed.lock().unwrap().is_empty());
+
+    // It works on with other words only once the old ones' permissions ended.
+    *trials.end_fails.lock().unwrap() = true;
+    let failed = make(&service, "tuesday", code_of(&parent), "daily").await;
+    assert!(failed.is_err());
+    let stored = service.repo.get_action(&id).await.unwrap().unwrap();
+    assert_eq!(stored.task["user_prompt"], "monday");
+    *trials.end_fails.lock().unwrap() = false;
+    let changed = make(&service, "tuesday", code_of(&parent), "daily")
+        .await
+        .unwrap();
+    assert!(changed.enabled);
+    assert_eq!(*trials.allowed.lock().unwrap(), [(id, None)]);
 }
 
 /// The limit's own reviews look at routines now and then; one saved once it is

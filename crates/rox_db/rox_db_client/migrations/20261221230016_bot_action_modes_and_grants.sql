@@ -53,6 +53,8 @@ CREATE TABLE bot_action_requests (
     action_type TEXT,
     operation TEXT NOT NULL,
     summary TEXT NOT NULL,
+    -- `ActionDetails`: what the summary says beside the type and recipients.
+    details JSONB NOT NULL DEFAULT '{}',
     recipients TEXT[] NOT NULL DEFAULT '{}',
     content JSONB NOT NULL,
     digest TEXT NOT NULL,
@@ -80,6 +82,8 @@ CREATE TABLE bot_external_actions (
     agent_session_id UUID NOT NULL,
     action_type TEXT,
     summary TEXT NOT NULL,
+    -- As above.
+    details JSONB NOT NULL DEFAULT '{}',
     recipients TEXT[] NOT NULL DEFAULT '{}',
     outcome TEXT NOT NULL CHECK (outcome IN ('executed', 'draft')),
     grant_id UUID,

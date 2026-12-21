@@ -1120,6 +1120,15 @@ pub trait ScheduledAgentRunner: Send + Sync + 'static {
         firing: RoutineRun<'_>,
     ) -> impl Future<Output = Result<()>> + Send;
 
+    /// Run the steps after the agent of a run that waited, whose handle holds a
+    /// record of every step up to the agent's and what its code reads. Bound by
+    /// all that binds [`Self::run`].
+    fn run_rest(
+        &self,
+        action: &ScheduledAction,
+        handle: &mut ExecutionHandle,
+    ) -> impl Future<Output = Result<()>> + Send;
+
     /// Best-effort cleanup, including partially prepared sessions. Must be safe
     /// when no resource was established. The executor bounds this operation and
     /// finalizes history/releases its claim regardless of cleanup failure.

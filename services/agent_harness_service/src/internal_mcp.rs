@@ -3,7 +3,8 @@
 use std::sync::{Arc, OnceLock};
 use tracing::Instrument as _;
 use {
-    agent_code_mode_core::SessionCodeMode, agent_code_mode_inbound::toolset::CodeModeToolContext,
+    agent_code_mode_core::CodeFor, agent_code_mode_core::SessionCodeMode,
+    agent_code_mode_inbound::toolset::CodeModeToolContext,
 };
 use {
     agent_code_mode_core::reviews::ReviewService,
@@ -285,7 +286,9 @@ impl InternalTools {
                 .check(grant.id, request.name.as_ref(), &arguments)
                 .await
             {
-                NativeToolVerdict::RunAs(user) => acting_user = user,
+                NativeToolVerdict::RunAs(user) | NativeToolVerdict::RunApproved(user) => {
+                    acting_user = user;
+                }
                 NativeToolVerdict::Refuse(reason) => {
                     return Ok(CallToolResult::error(vec![ContentBlock::text(reason)]).into());
                 }
@@ -325,11 +328,17 @@ impl InternalTools {
                     RequestContext::new(acting_user.clone()).with_genai_telemetry(false);
                 request_context.cancel = context.ct.clone();
                 let started = chrono::Utc::now();
+                let code_for = if self.gate.programs_wait_for_owner(grant.id).await {
+                    CodeFor::PersonalBot
+                } else {
+                    CodeFor::Anyone
+                };
                 let result = tools
                     .try_tool_call(
                         CodeModeToolContext {
                             service: code_mode.clone(),
                             session: grant.clone(),
+                            code_for,
                             cognition: self.cognition.clone(),
                         },
                         request_context,

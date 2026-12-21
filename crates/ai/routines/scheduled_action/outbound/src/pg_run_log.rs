@@ -120,11 +120,12 @@ impl RunLog for PgRunLog {
         sqlx::query!("DELETE FROM scheduled_action_run WHERE run_id = $1", run_id)
             .execute(&mut *tx)
             .await?;
+        // A run takes only events its routine's conditions hold for.
         sqlx::query!(
             r#"
             UPDATE scheduled_action_event_run
             SET state = 'pending', claim_token = NULL, started_at = NULL, deadline = NULL,
-                finished_at = NULL, outcome = NULL
+                finished_at = NULL, outcome = NULL, condition_met = TRUE
             WHERE action_id = $1 AND claim_token = $2
             "#,
             action_id,

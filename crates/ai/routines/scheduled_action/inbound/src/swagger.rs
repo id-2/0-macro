@@ -213,6 +213,7 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
             InProgressExecution,
             ActionExecutionRecord,
             scheduled_action_core::dry_run::DryRunView,
+            scheduled_action_core::dry_run::DraftDetails,
             scheduled_action_core::dry_run::DraftedAction,
             ScheduledActionUpdate,
             EmptyResponse,

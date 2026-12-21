@@ -13,13 +13,16 @@ use sqlx::types::Json;
 
 use crate::pg_event_run_repo::{PgEventRunRepo, close_run};
 use crate::pg_scheduled_action_repo::ActionRow;
+use crate::stored_json::without_nul;
 use scheduled_action_core::block_reasons::BlockReason;
 use scheduled_action_core::event_runs::{
     EventRunKey, EventRunRepository, FinalizationResult, FinalizeEventRun,
 };
-use scheduled_action_core::models::{MAX_ACTION_TIME, RunInfo, ScheduledAction};
+use scheduled_action_core::models::{MAX_ACTION_TIME, ScheduledAction};
 use scheduled_action_core::run_lifecycle::RunStatus;
-use scheduled_action_core::waiting_runs::{CLOSING_TIME, TakenRun, WaitingRun, WaitingRuns};
+use scheduled_action_core::waiting_runs::{
+    CLOSING_TIME, RunSoFar, TakenRun, WaitingRun, WaitingRuns,
+};
 
 #[cfg(test)]
 mod test;
@@ -70,13 +73,13 @@ impl WaitingRuns for PgWaitingRuns {
         let waits = sqlx::query!(
             r#"
             UPDATE scheduled_action_run
-            SET status = $2, waiting_until = $3, waiting_state = $4
+            SET status = $2, waiting_since = now(), waiting_until = $3, waiting_state = $4
             WHERE run_id = $1 AND finished_at IS NULL
             "#,
             run.run_id,
             RunStatus::WaitingForOwner.as_str(),
             run.until,
-            Json(&run.info) as _,
+            without_nul(serde_json::to_value(&run.so_far)?),
         )
         .execute(&mut *tx)
         .await?;
@@ -159,7 +162,7 @@ impl WaitingRuns for PgWaitingRuns {
             WHERE run.run_id = $1 AND before.run_id = run.run_id
               AND run.waiting_until IS NOT NULL AND run.finished_at IS NULL
             RETURNING run.started_at, before.resumed_at, run.stop_requested_at,
-                      before.waiting_state AS "waiting_state: Json<Option<RunInfo>>",
+                      before.waiting_state AS "so_far: Json<RunSoFar>",
                       (SELECT bot_id FROM agent_session WHERE id = run.run_id) AS agent
             "#,
             run,
@@ -200,7 +203,7 @@ impl WaitingRuns for PgWaitingRuns {
                     })
                 })
                 .transpose()?,
-            info: taken.waiting_state.and_then(|state| state.0),
+            so_far: taken.so_far.map(|so_far| so_far.0).unwrap_or_default(),
             stop_requested: taken.stop_requested_at.is_some(),
         }))
     }

@@ -110,6 +110,18 @@ impl ActionModesRepo for OneBot {
         let owner = RoxUserIdStr::try_from_email("owner@example.com").unwrap();
         Ok((bot.as_uuid() == BOT).then_some(owner))
     }
+    async fn any_agent(&self, _: &[Uuid]) -> Result<bool, Report> {
+        Ok(false)
+    }
+    async fn any_agent_chat(&self, _: &[Uuid], _: BotId) -> Result<bool, Report> {
+        Ok(false)
+    }
+    async fn any_agent_project(&self, _: &[Uuid]) -> Result<bool, Report> {
+        Ok(false)
+    }
+    async fn any_agent_template(&self, _: &[Uuid]) -> Result<bool, Report> {
+        Ok(false)
+    }
     async fn wording(&self, _: &RoxUserIdStr<'static>) -> Result<Wording, Report> {
         Ok(Wording::English)
     }
@@ -157,6 +169,15 @@ impl ActionModesRepo for OneBot {
     ) -> Result<(), Report> {
         Ok(())
     }
+    async fn add_automation_grants(
+        &self,
+        _: BotId,
+        _: Uuid,
+        _: &RoxUserIdStr<'static>,
+        _: &[AutomationAction],
+    ) -> Result<(), Report> {
+        Ok(())
+    }
     async fn ask(&self, _: NewActionRequest) -> Result<ActionRequest, Report> {
         Err(rootcause::report!("nothing asks here").into_dynamic())
     }
@@ -170,6 +191,7 @@ impl ActionModesRepo for OneBot {
             action_type: Some(ActionType::SendEmail),
             operation: "SendEmail".to_owned(),
             summary: "Send email".to_owned(),
+            details: Default::default(),
             recipients: Vec::new(),
             content: serde_json::Value::Null,
             status: RequestStatus::Pending,

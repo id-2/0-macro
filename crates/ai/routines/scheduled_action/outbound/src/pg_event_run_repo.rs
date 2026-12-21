@@ -93,7 +93,8 @@ struct PendingRow {
     event_id: Uuid,
     configuration_revision: i64,
     event_context: Value,
-    admitted_at: DateTime<Utc>,
+    retried_since: DateTime<Utc>,
+    condition_met: bool,
     traceparent: Option<String>,
 }
 
@@ -106,7 +107,8 @@ impl TryFrom<PendingRow> for PendingEventRun {
             action_id: row.action_id,
             revision: row.configuration_revision.try_into()?,
             event: serde_json::from_value(row.event_context)?,
-            admitted_at: row.admitted_at,
+            retried_since: row.retried_since,
+            condition_met: row.condition_met,
             traceparent: row.traceparent,
         })
     }
@@ -308,10 +310,11 @@ impl EventRunRepository for PgEventRunRepo {
         let rows = sqlx::query_as!(
             PendingRow,
             r#"
-            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.admitted_at, r.traceparent
+            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.condition_met,
+                   GREATEST(r.admitted_at, a.postponed_until) AS "retried_since!", r.traceparent
             FROM scheduled_action a
             CROSS JOIN LATERAL (
-                SELECT action_id, event_id, configuration_revision, event_context, admitted_at, admission_order, traceparent
+                SELECT action_id, event_id, configuration_revision, event_context, condition_met, admitted_at, admission_order, traceparent
                 FROM scheduled_action_event_run
                 WHERE action_id = a.id AND state = 'pending'
                 ORDER BY admission_order LIMIT 1
@@ -340,10 +343,12 @@ impl EventRunRepository for PgEventRunRepo {
         let rows = sqlx::query_as!(
             PendingRow,
             r#"
-            SELECT action_id, event_id, configuration_revision, event_context, admitted_at, traceparent
-            FROM scheduled_action_event_run
-            WHERE action_id = $1 AND state = 'pending'
-            ORDER BY admission_order LIMIT $2
+            SELECT r.action_id, r.event_id, r.configuration_revision, r.event_context, r.condition_met,
+                   GREATEST(r.admitted_at, a.postponed_until) AS "retried_since!", r.traceparent
+            FROM scheduled_action_event_run r
+            JOIN scheduled_action a ON a.id = r.action_id
+            WHERE r.action_id = $1 AND r.state = 'pending'
+            ORDER BY r.admission_order LIMIT $2
             "#,
             action_id,
             i64::from(limit.get()),
@@ -446,7 +451,8 @@ impl EventRunRepository for PgEventRunRepo {
         let pending = sqlx::query_as!(
             PendingRow,
             r#"
-            SELECT action_id, event_id, configuration_revision, event_context, admitted_at, traceparent
+            SELECT action_id, event_id, configuration_revision, event_context, condition_met,
+                   admitted_at AS retried_since, traceparent
             FROM scheduled_action_event_run
             WHERE action_id = $1 AND state = 'pending'
             ORDER BY admission_order LIMIT 1 FOR UPDATE
@@ -827,11 +833,11 @@ impl RecentEvents for PgEventRunRepo {
             PendingRow,
             r#"
             SELECT run.action_id, run.event_id, run.configuration_revision, run.event_context,
-                   run.admitted_at, run.traceparent
+                   run.condition_met, run.admitted_at AS retried_since, run.traceparent
             FROM scheduled_action AS routine
             CROSS JOIN LATERAL (
-                SELECT action_id, event_id, configuration_revision, event_context, admitted_at,
-                       traceparent
+                SELECT action_id, event_id, configuration_revision, event_context, condition_met,
+                       admitted_at, traceparent
                 FROM scheduled_action_event_run
                 WHERE action_id = routine.id
                 ORDER BY event_id DESC

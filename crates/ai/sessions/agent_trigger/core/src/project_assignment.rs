@@ -38,6 +38,9 @@ pub struct ProjectTaskAdded {
     /// agent teammate's chain the assignments the task inherits carry it on,
     /// so the sessions they start know which session caused them.
     pub correlation: Option<Uuid>,
+    /// Whether the owner of the personal bot that set it approved it, which
+    /// the assignments the task inherits carry on too.
+    pub owner_approved: bool,
 }
 
 impl ProjectTaskAdded {
@@ -72,6 +75,7 @@ impl ProjectTaskAdded {
             project_id,
             actor,
             correlation,
+            owner_approved: false,
         })
     }
 }
@@ -275,14 +279,18 @@ impl<P: ProjectAgentInheritance, I: ProjectMemberships, A: ProjectAssignmentAcce
         else {
             return Ok(());
         };
-        // In an agent teammate's chain, inherited under the invocation that
-        // moved the task: the assignment event this publishes names it, as a
-        // write the agent made itself would, so the session it starts is
-        // counted in that chain. Other moves inherit as a plain write.
-        let correlation = fanout.teammate_invocation(added.correlation).await?;
+        // For an agent teammate's chain and a personal bot, inherited under the
+        // invocation that moved the task: the assignment event this publishes
+        // names it, as a write the agent made itself would, so the session it
+        // starts is counted in that chain, or held for the bot's owner. Other
+        // moves inherit as a plain write.
+        let correlation = fanout.held_invocation(added.correlation).await?;
         let inherited = agent_attribution::context::scope(
             correlation,
-            self.properties.inherit(&project, &task),
+            agent_attribution::context::with_owner_approval(
+                added.owner_approved,
+                self.properties.inherit(&project, &task),
+            ),
         )
         .await;
         match inherited {

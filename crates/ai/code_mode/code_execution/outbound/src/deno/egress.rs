@@ -145,6 +145,27 @@ fn forwarded(name: &HeaderName) -> bool {
     )
 }
 
+/// The address of `rest` under the service at `base`, or `None` when its dot
+/// segments leave it: services share one gateway host, so that would be a
+/// service the run was not given. An encoded slash counts as one, since the
+/// gateway may decode it before it picks the service.
+fn upstream(base: &str, rest: &str, query: Option<&str>) -> Option<url::Url> {
+    let root = url::Url::parse(&format!("{base}/")).ok()?;
+    let under = |rest: &str| {
+        url::Url::parse(&format!("{base}/{rest}"))
+            .ok()
+            .filter(|url| url.path().starts_with(root.path()))
+    };
+    let mut decoded = rest.to_owned();
+    for slash in ["%2f", "%2F", "%5c", "%5C"] {
+        decoded = decoded.replace(slash, "/");
+    }
+    under(&decoded)?;
+    let mut url = under(rest)?;
+    url.set_query(query);
+    Some(url)
+}
+
 async fn forward(State(routes): State<Arc<Routes>>, request: Request) -> Response {
     let path = request.uri().path().to_owned();
     let (service, rest) = path
@@ -170,11 +191,11 @@ async fn forward(State(routes): State<Arc<Routes>>, request: Request) -> Respons
         span.record("status", StatusCode::NOT_FOUND.as_u16());
         return (StatusCode::NOT_FOUND, "no such SDK host").into_response();
     };
-    let mut url = format!("{base}/{rest}");
-    if let Some(query) = request.uri().query() {
-        url.push('?');
-        url.push_str(query);
-    }
+    let Some(url) = upstream(base, rest, request.uri().query()) else {
+        span.record("outcome", "outside_host");
+        span.record("status", StatusCode::NOT_FOUND.as_u16());
+        return (StatusCode::NOT_FOUND, "no such SDK path").into_response();
+    };
     let method = request.method().clone();
     let mut headers = end_to_end(request.headers());
     headers.insert(CODE_EXECUTION_HEADER, HeaderValue::from_static("1"));

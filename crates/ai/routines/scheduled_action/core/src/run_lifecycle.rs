@@ -236,8 +236,10 @@ pub trait RunLog: Send + Sync + 'static {
     /// Take back run `run_id`, which began and did nothing: forget it, give its
     /// routine's claim back, and make the events it took pending again. Its
     /// firing or events are due as before, but not started before `until`, so
-    /// routines that wait can't keep others from their turn. Fails, changing
-    /// nothing, when the run no longer holds its claim.
+    /// routines that wait can't keep others from their turn. The events aren't
+    /// weighed again, and what can't be checked about any event of the routine
+    /// is retried from `until` on. Fails, changing nothing, when the run no
+    /// longer holds its claim.
     async fn postpone(&self, run_id: Uuid, until: DateTime<Utc>) -> Result<()>;
 
     /// Close run `run_id` as `status`. A failure adds to its bot's routine's

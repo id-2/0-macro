@@ -77,7 +77,7 @@ export function AgentSessionProvider(
   const shownModel = () =>
     personalBot()
       ? undefined
-      : (live.metadata()?.model ?? live.session()?.model);
+      : (live.metadata()?.model ?? live.session()?.model ?? undefined);
   const ownerOnly = () => {
     const session = live.session();
     return (

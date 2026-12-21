@@ -28,7 +28,10 @@ pub(crate) enum Allowed {
     /// Within the bot's scope.
     InScope,
     /// As the owner's own.
-    AsOwner,
+    AsOwner {
+        /// Whether they approved this very request, not just this kind.
+        approved: bool,
+    },
 }
 
 #[derive(Serialize)]
@@ -103,7 +106,8 @@ pub(crate) async fn review(
         .await;
     let allowed = match verdict {
         Ok(ProgramVerdict::Allow) => Allowed::InScope,
-        Ok(ProgramVerdict::AllowAsOwner) => Allowed::AsOwner,
+        Ok(ProgramVerdict::AllowAsOwner) => Allowed::AsOwner { approved: false },
+        Ok(ProgramVerdict::Approved) => Allowed::AsOwner { approved: true },
         Ok(ProgramVerdict::Refuse(refusal)) => {
             tracing::info!(
                 code = refusal.code,

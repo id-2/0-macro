@@ -48,7 +48,7 @@ function magicChipStatus(
 /** What the session row says about who runs it, until the fold says more. */
 type SessionIdentity = {
   harness: string;
-  model: string;
+  model?: string | null;
   pullRequestUrl?: string | null;
 };
 

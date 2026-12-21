@@ -235,6 +235,9 @@ impl ScheduledAgentRunner for FakeRunner {
     async fn cancel(&self, _: &ScheduledAction, _: &ExecutionHandle) -> anyhow::Result<()> {
         Ok(())
     }
+    async fn run_rest(&self, _: &ScheduledAction, _: &mut ExecutionHandle) -> anyhow::Result<()> {
+        Ok(())
+    }
     async fn run(
         &self,
         action: &ScheduledAction,

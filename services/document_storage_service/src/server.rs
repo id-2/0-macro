@@ -1946,7 +1946,12 @@ async fn run_server() -> anyhow::Result<()> {
                 .with_crm(crm_outbound::lookup::PgCrmParentReader::new(db.clone())),
             messages_core::effects::MessageEffects::new(
                 messages_outbound::broker::BrokerMessagePublisher::new(rox_event_broker.clone()),
-                channel_bots_outbound::conversation::LocalBotPublisher::new(bot_trigger_sender),
+                channel_bots_outbound::conversation::LocalBotPublisher::new(
+                    bot_trigger_sender,
+                    Arc::new(crate::bot_changes::PersonalBotLookup(PgBotsRepo::new(
+                        db.clone(),
+                    ))),
+                ),
                 messages_core::delivery::ParentMessagePublisher::new(
                     channel_delivery,
                     discussion_delivery,

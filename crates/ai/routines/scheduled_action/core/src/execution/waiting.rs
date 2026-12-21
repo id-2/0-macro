@@ -1,6 +1,6 @@
 //! Letting a run wait for its owner, and taking it up again.
 
-use routine_program::{Step, StepPath, StepResult};
+use routine_program::{StepPath, StepResult};
 
 use super::*;
 use crate::block_reasons::BlockReason;
@@ -8,7 +8,7 @@ use crate::event_runs::FinalizeEventRun;
 use crate::models::{ExecutionResourceType, RunStart};
 use crate::ports::WaitingRoutineRun;
 use crate::waiting_runs::{
-    OwnerAnswer, RUNS_PER_PASS, RunContinuations, TakenRun, WaitingRun, answers_prompt,
+    OwnerAnswer, RUNS_PER_PASS, RunContinuations, RunSoFar, TakenRun, WaitingRun, answers_prompt,
 };
 
 impl<Rpo, Live, Runner> InProcessExecutor<Rpo, Live, Runner>
@@ -55,7 +55,17 @@ where
             run_id: handle.session_id,
             action_id: routine_id,
             until: wait.until,
-            info: handle.run.clone(),
+            so_far: RunSoFar {
+                info: handle.run.clone(),
+                // Its agent's own step isn't over.
+                steps: handle
+                    .steps
+                    .iter()
+                    .filter(|step| !matches!(step.result, StepResult::Agent { .. }))
+                    .cloned()
+                    .collect(),
+                code_context: handle.code_context.clone(),
+            },
         };
         tokio::time::timeout(BOOKKEEPING_TIMEOUT, waiting.runs.wait(run))
             .await
@@ -114,6 +124,9 @@ where
         Ok(())
     }
 
+    /// Tell `run`'s agent the owner's answers and, once it is done, run the
+    /// steps after it. Nothing starts a taken run again: one whose process
+    /// dies here ends there, as any other, so no action or step is repeated.
     async fn go_on<Sessions: RunContinuations>(
         &self,
         run: TakenRun,
@@ -122,17 +135,28 @@ where
         sessions: &Sessions,
         answers: &dyn OwnerAnswers,
     ) -> Result<()> {
-        let action = &run.action;
+        let TakenRun {
+            run_id,
+            agent,
+            action,
+            started_at,
+            turn_started_at,
+            event,
+            so_far,
+            stop_requested,
+        } = run;
         let id = action.id.context("persisted action required")?;
-        let token = ClaimToken::try_from(run.run_id)?;
+        let token = ClaimToken::try_from(run_id)?;
         let deadline = now + MAX_ACTION_TIME;
         let mut handle = ExecutionHandle {
-            agent: run.agent,
+            agent,
             resource: Some(ExecutionResource {
                 resource_type: ExecutionResourceType::Agent,
-                id: run.run_id.to_string(),
+                id: run_id.to_string(),
             }),
-            run: run.info.clone(),
+            steps: so_far.steps,
+            code_context: so_far.code_context,
+            run: so_far.info,
             deadline: Some(deadline),
             turn_started_at: now,
             // Both happened before it waited.
@@ -141,11 +165,14 @@ where
             ..ExecutionHandle::for_run(token)
         };
 
-        let steps = RoutineProgram::from_task(&action.task).map_or(Vec::new(), |task| task.steps);
-        let asking = |step: &Step| matches!(step, Step::Agent(_));
-        let agent_step = steps.iter().position(asking).unwrap_or(0);
+        // Every step before the agent left a record.
+        let agent_step = handle.steps.len();
+        let agent_record = |error: Option<String>| StepRecord {
+            path: StepPath::root(agent_step),
+            result: StepResult::Agent { error },
+        };
         let turn = async {
-            if run.stop_requested {
+            if stop_requested {
                 return Err(RunStopped.into());
             }
             let paused =
@@ -154,7 +181,7 @@ where
                 return Err(RunHalted::BotPaused.into());
             }
 
-            let asked = answers.of_run(run.run_id, run.turn_started_at).await?;
+            let asked = answers.of_run(run_id, turn_started_at).await?;
             let any = |answer| asked.iter().any(|asked| asked.answer == answer);
             if !any(OwnerAnswer::Approved) && !any(OwnerAnswer::Declined) {
                 return Err(match WaitsForOwner::of(&asked) {
@@ -165,53 +192,39 @@ where
                 });
             }
             // It goes on within the cap it was admitted with.
-            self.sponsorship.authorize_paid_send(action, None).await?;
+            handle.sponsorship = self.sponsorship.authorize_paid_send(&action, None).await?;
             sessions
-                .go_on(action, &handle, answers_prompt(&asked))
+                .go_on(&action, &handle, answers_prompt(&asked))
                 .await?;
-            // What the steps before it returned was only in memory.
-            anyhow::ensure!(
-                steps.len() <= agent_step + 1,
-                "The agent finished after you answered it. The steps after it didn't run: they \
-                 can't once a run has waited for an approval."
-            );
-            Ok(())
+            handle.steps.push(agent_record(None));
+            self.runner.run_rest(&action, &mut handle).await
         };
         let result = bounded(
             deadline,
             self.cancellation.cancelled(),
-            stoppable(watch, run.run_id, turn),
+            stoppable(watch, run_id, turn),
         )
         .await;
-        let Some(result) = self.unless_it_waits(action, &handle, result).await else {
+        let Some(result) = self.unless_it_waits(&action, &handle, result).await else {
             return Ok(());
         };
 
-        handle.steps.push(StepRecord {
-            path: StepPath::root(agent_step),
-            result: StepResult::Agent {
-                error: result.as_ref().err().map(ToString::to_string),
-            },
-        });
-        let trigger = trigger(run.info.as_ref());
-        let Some(event) = run.event else {
-            self.conclude(
-                action,
-                (id, token),
-                &handle,
-                trigger,
-                run.started_at,
-                &result,
-            )
-            .await;
+        if handle.steps.len() == agent_step {
+            let error = result.as_ref().err().map(ToString::to_string);
+            handle.steps.push(agent_record(error));
+        }
+        let trigger = trigger(handle.run.as_ref());
+        let Some(event) = event else {
+            self.conclude(&action, (id, token), &handle, trigger, started_at, &result)
+                .await;
             return Ok(());
         };
         let record = self
-            .settle(action, &handle, trigger, run.started_at, &result)
+            .settle(&action, &handle, trigger, started_at, &result)
             .await;
         let _ = tokio::time::timeout(
             BOOKKEEPING_TIMEOUT,
-            self.stopped(action, &handle, result.is_ok()),
+            self.stopped(&action, &handle, result.is_ok()),
         )
         .await;
         self.waiting

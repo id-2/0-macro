@@ -46,6 +46,9 @@ pub struct Attribution {
     /// Display verb the SDK sent with a validated correlation. Display only;
     /// it is dropped whenever there is no correlation.
     pub verb: Option<AgentVerb>,
+    /// Whether the owner of a personal bot approved exactly this work (see
+    /// [`owner_approved`]).
+    pub owner_approved: bool,
 }
 
 tokio::task_local! {
@@ -94,6 +97,24 @@ pub fn owner_allowed() -> bool {
 /// Handle a request whose owner allowed it, or not (see [`owner_allowed`]).
 pub async fn with_owner_allowed<F: Future>(allowed: bool, handling: F) -> F::Output {
     OWNER_ALLOWED.scope(allowed, handling).await
+}
+
+/// Whether a personal bot's owner approved exactly the work being done, a
+/// request of its code or a tool call. A mode or a standing grant is no such
+/// approval. Events keep it, so whoever starts another agent for the bot can
+/// tell that its owner said yes.
+pub fn owner_approved() -> bool {
+    attribution().owner_approved
+}
+
+/// Do the work of a personal bot's call that its owner approved, or not (see
+/// [`owner_approved`]).
+pub async fn with_owner_approval<F: Future>(approved: bool, work: F) -> F::Output {
+    let attribution = Attribution {
+        owner_approved: approved,
+        ..attribution()
+    };
+    scope_attribution(attribution, work).await
 }
 
 /// A request that changes who an item is shared with, refused to the scope

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 #[cfg(feature = "admission")]
 use ai_billing_core::{AiAdmissionService, DisabledAiAdmissionService};
@@ -347,6 +347,12 @@ where
                 | MessageParent::Call(_) => self.owner_allows(caller, bot.owner.as_ref()).await,
             },
         }
+    }
+
+    /// Whether `bot_id` is a person's own bot, held to the limits they set.
+    pub async fn is_personal_bot(&self, bot_id: BotId) -> Result<bool> {
+        let agent = self.bots.get_agent(bot_id).await?;
+        Ok(agent.is_some_and(|agent| agent.personal))
     }
 
     /// Recheck task access and agent ownership before an assignment starts work.

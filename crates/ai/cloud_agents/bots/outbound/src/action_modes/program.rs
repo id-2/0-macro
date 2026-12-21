@@ -62,7 +62,9 @@ impl<Repo: ActionModesRepo> ProgramActions for BotProgramActions<Repo> {
                     .begin(&permit)
                     .await
                     .map_err(|error| rootcause::report!(error).into_dynamic())?;
-                if permit.is_owners() {
+                if permit.request().is_some() {
+                    ProgramVerdict::Approved
+                } else if permit.is_owners() {
                     ProgramVerdict::AllowAsOwner
                 } else {
                     ProgramVerdict::Allow

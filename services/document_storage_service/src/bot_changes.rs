@@ -40,6 +40,21 @@ const DELETION_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 /// left that would stop it.
 const STOP_PATIENCE: chrono::Duration = chrono::Duration::hours(1);
 
+/// Which bots are personal, for the built-in responder.
+pub(crate) struct PersonalBotLookup(pub(crate) PgBotsRepo);
+
+#[async_trait::async_trait]
+impl channel_bots_core::ports::PersonalBots for PersonalBotLookup {
+    async fn is_personal(&self, bot: BotId) -> Result<bool, rootcause::Report> {
+        let owner = self
+            .0
+            .personal_owner(bot)
+            .await
+            .map_err(|error| rootcause::report!(error).into_dynamic())?;
+        Ok(owner.is_some())
+    }
+}
+
 /// What the bot routes need beyond the bot service itself.
 pub(crate) struct BotChanges {
     pub(crate) proposals: Arc<dyn BotProposals>,

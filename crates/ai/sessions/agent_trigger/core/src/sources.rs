@@ -56,6 +56,7 @@ impl TriggerEvents for MessageTriggerEvents {
                 Some(TriggerInput {
                     posted: posted.clone(),
                     channel_type: None,
+                    owner_approved: envelope.owner_approved,
                 }),
             ),
             MessageTopicEvent::Patched(patched) => (
@@ -63,6 +64,7 @@ impl TriggerEvents for MessageTriggerEvents {
                 patched.completed_reply.clone().map(|posted| TriggerInput {
                     posted,
                     channel_type: None,
+                    owner_approved: envelope.owner_approved,
                 }),
             ),
             MessageTopicEvent::Deleted(_) => ("message.deleted", None),
@@ -87,8 +89,17 @@ fn property_trigger(event: PropertyMacroEvent) -> DecodedTrigger {
     let (event_type, assignment, project_task) = match &envelope.event {
         PropertyTopicEvent::EntityPropertyUpdated(updated) => (
             "entity_property.updated",
-            TaskAssignment::from_update(envelope.event_id, updated, envelope.agent_correlation_id),
-            ProjectTaskAdded::from_update(updated, envelope.agent_correlation_id),
+            TaskAssignment::from_update(envelope.event_id, updated, envelope.agent_correlation_id)
+                .map(|assignment| TaskAssignment {
+                    owner_approved: envelope.owner_approved,
+                    ..assignment
+                }),
+            ProjectTaskAdded::from_update(updated, envelope.agent_correlation_id).map(|added| {
+                ProjectTaskAdded {
+                    owner_approved: envelope.owner_approved,
+                    ..added
+                }
+            }),
         ),
         PropertyTopicEvent::Created(_) => ("property.created", None, None),
         PropertyTopicEvent::Deleted(_) => ("property.deleted", None, None),

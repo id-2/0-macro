@@ -155,6 +155,30 @@ async fn scope_of(
     })
 }
 
+/// Hosts that open an address the caller names for anybody who asks. The
+/// address can carry out what a personal bot read, and no owner is asked.
+const OPEN_ADDRESS_HOSTS: [SdkHost; 1] = [SdkHost::Unfurl];
+
+/// The hosts code in `scope` gets, and how it reaches them. A personal bot's
+/// code gets none of [`OPEN_ADDRESS_HOSTS`]. It always goes through the
+/// forwarder, whatever the rollout says: services share one gateway address,
+/// which is all a direct run is held to, so it would reach the ones left out
+/// all the same.
+fn reachable(
+    scope: Option<SessionScope>,
+    endpoints: &SdkEndpoints,
+    egress: Egress,
+) -> (SdkEndpoints, Egress) {
+    let mut endpoints = endpoints.clone();
+    if scope != Some(SessionScope::PersonalBot) {
+        return (endpoints, egress);
+    }
+    for host in OPEN_ADDRESS_HOSTS {
+        endpoints.hosts.remove(<&'static str>::from(host));
+    }
+    (endpoints, Egress::Proxied)
+}
+
 /// Native tools a scoped session may call: code mode's, which reach the API
 /// through its scoped credential, and finding and reading tools.
 fn native_tool_allowed(scope: SessionScope, tool: &str) -> bool {
@@ -287,15 +311,17 @@ impl ExecutionCredentials for RunCredentials {
                 tracing::error!(?error, "could not mint execution credential");
                 CodeModeError::Unavailable
             })?;
+        let egress = self.egress.egress(&actor).await;
+        let (endpoints, egress) = reachable(scope, &self.endpoints, egress);
         Ok(IssuedRun {
             environment: RunEnvironment {
                 token,
                 trace_headers: trace_headers(),
-                endpoints: self.endpoints.clone(),
+                endpoints,
                 session_id: Some(identity.session.as_uuid()),
                 execution_id: Some(identity.execution.as_uuid()),
                 unattended: None,
-                egress: self.egress.egress(&actor).await,
+                egress,
             },
             acting_user: actor,
         })
@@ -345,6 +371,9 @@ impl UserExecutionCredentials for UserRunCredentials {
             }
             None => None,
         };
+        let egress = self.egress.egress(user).await;
+        let scope = correlation.as_ref().and_then(|signed| signed.scope);
+        let (endpoints, egress) = reachable(scope, &self.endpoints, egress);
         // Same lifetime as session runs: the 30-second deadline plus clock margin.
         let token = match caller {
             ai_toolset::ToolCaller::Agent(_) => {
@@ -371,11 +400,11 @@ impl UserExecutionCredentials for UserRunCredentials {
         Ok(RunEnvironment {
             token,
             trace_headers: trace_headers(),
-            endpoints: self.endpoints.clone(),
+            endpoints,
             session_id: None,
             execution_id: None,
             unattended: None,
-            egress: self.egress.egress(user).await,
+            egress,
         })
     }
 }
@@ -491,7 +520,7 @@ async fn approve_run(
     };
     match verdict {
         NativeToolVerdict::Run => Err(CodeModeError::Forbidden),
-        NativeToolVerdict::RunAs(actor) => Ok(actor),
+        NativeToolVerdict::RunAs(actor) | NativeToolVerdict::RunApproved(actor) => Ok(actor),
         NativeToolVerdict::Refuse(message) => Err(CodeModeError::Invalid(message)),
     }
 }

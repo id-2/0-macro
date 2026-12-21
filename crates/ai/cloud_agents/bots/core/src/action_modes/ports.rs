@@ -30,6 +30,27 @@ pub trait ActionModesRepo: Send + Sync + 'static {
         bot: BotId,
     ) -> impl Future<Output = Result<Option<RoxUserIdStr<'static>>, Report>> + Send;
 
+    /// Whether any of `ids` is an agent of a person or a team. Agents that
+    /// come with Rox have no row and are not looked up here.
+    fn any_agent(&self, ids: &[Uuid]) -> impl Future<Output = Result<bool, Report>> + Send;
+
+    /// Whether any of `ids` is a chat a person has with another agent than
+    /// `bot`, where every message is for that agent.
+    fn any_agent_chat(
+        &self,
+        ids: &[Uuid],
+        bot: BotId,
+    ) -> impl Future<Output = Result<bool, Report>> + Send;
+
+    /// Whether any of `ids` is a project assigned to an agent, which the tasks
+    /// that join it get.
+    fn any_agent_project(&self, ids: &[Uuid]) -> impl Future<Output = Result<bool, Report>> + Send;
+
+    /// Whether any of `ids` is a template whose project or tasks are assigned
+    /// to an agent.
+    fn any_agent_template(&self, ids: &[Uuid])
+    -> impl Future<Output = Result<bool, Report>> + Send;
+
     /// The language `owner` reads.
     fn wording(
         &self,
@@ -79,6 +100,16 @@ pub trait ActionModesRepo: Send + Sync + 'static {
 
     /// Make `actions` everything `automation` is granted, ending what it had.
     fn replace_automation_grants(
+        &self,
+        bot: BotId,
+        automation: Uuid,
+        by: &RoxUserIdStr<'static>,
+        actions: &[AutomationAction],
+    ) -> impl Future<Output = Result<(), Report>> + Send;
+
+    /// Grant `automation` each of `actions`, one of a type, besides what it is
+    /// granted: a live grant of that type also reaches the new recipients.
+    fn add_automation_grants(
         &self,
         bot: BotId,
         automation: Uuid,
@@ -168,6 +199,9 @@ pub trait ActionModesRepo: Send + Sync + 'static {
 pub struct BotRun {
     /// The automation; `None` in a conversation.
     pub automation: Option<Uuid>,
+    /// The sub-routine of it that runs, when one does: it may do what its
+    /// parent may and what its owner's own trial of it showed.
+    pub sub_routine: Option<Uuid>,
     /// Whether what it does takes effect.
     pub mode: RunMode,
 }

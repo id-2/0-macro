@@ -26,6 +26,8 @@ pub(crate) struct Agents {
     pub contexts: Mutex<Vec<Option<TriggerContext>>>,
     pub cancelled: Mutex<usize>,
     pub fail_run: bool,
+    /// It asks its owner something they can answer until then.
+    pub waits: Option<DateTime<Utc>>,
 }
 
 impl RoutineAgents for Agents {
@@ -58,6 +60,9 @@ impl RoutineAgents for Agents {
         assert!(handle.agent.is_some(), "agents run only once prepared");
         self.prompts.lock().unwrap().push(prompt);
         self.contexts.lock().unwrap().push(context);
+        if let Some(until) = self.waits {
+            return Err(crate::waiting_runs::WaitsForOwner { until }.into());
+        }
         anyhow::ensure!(!self.fail_run, "initial agent action failed: Refusal");
         Ok(())
     }
@@ -177,7 +182,8 @@ pub(crate) fn email_run(action: &ScheduledAction) -> AuthorizedEventRun {
             action_id: action.id.unwrap(),
             revision: action.configuration_revision,
             event,
-            admitted_at: Utc::now(),
+            retried_since: Utc::now(),
+            condition_met: false,
             traceparent: None,
         },
     }
@@ -514,7 +520,8 @@ async fn a_task_status_change_hands_the_agent_the_task_instead_of_its_ids() {
             action_id: routine_id,
             revision: ConfigurationRevision::INITIAL,
             event,
-            admitted_at: at,
+            retried_since: at,
+            condition_met: false,
             traceparent: None,
         },
     };
@@ -1012,4 +1019,54 @@ async fn an_item_several_steps_pick_is_looked_up_once_a_run() {
             "channel:other"
         ]
     );
+}
+
+/// The check counts code steps over the whole program, so a run that goes on
+/// after its owner answered must too.
+#[tokio::test]
+async fn the_rest_of_a_run_is_paid_for_where_the_check_found_it() {
+    use crate::block_reasons::RoutinePriority;
+    use crate::bot_limits::{BotLimitGate, fakes};
+
+    for (paid, admitted) in [(0, false), (1, true)] {
+        let world = Arc::new(fakes::World::default());
+        let routine = world.routine("Digest", world.bot(), RoutinePriority::Normal);
+        let run = world.start(routine);
+        let action = ScheduledAction {
+            task: json!({
+                "steps": [
+                    code_step("read", "Read the invoice"),
+                    { "type": "agent", "instructions": "Ask about it", "model": "m" },
+                    code_step("file", "File it"),
+                ],
+                "paid_code": [{ "index": paid }],
+                "sdk": "0.2.2+fixture",
+            }),
+            ..fakes::action_of(&world, routine)
+        };
+        let code = Arc::new(Code::answering([CodeOutcome {
+            result: Ok(json!({})),
+            calls: Vec::new(),
+            calls_truncated: false,
+            waited_ms: None,
+        }]));
+        let runner = Fixture::new(Agents::default())
+            .runner
+            .with_code(code, Arc::new(NoCodeUpgrades))
+            .with_sponsorship(Arc::new(BotLimitGate::new(
+                Arc::new(DisabledSponsorshipGate),
+                world.keeper(),
+            )));
+        let mut handle = ExecutionHandle::default();
+        handle.code_context = Some(json!({}));
+        handle.steps = serde_json::from_value(json!([
+            { "path": "0", "kind": "code", "calls": [], "output": {} },
+            { "path": "1", "kind": "agent" },
+        ]))
+        .unwrap();
+
+        runner.run_rest(&action, &mut handle).await.unwrap();
+        assert_eq!(handle.steps.len(), 3);
+        assert_eq!(world.reserved_for(run).is_some(), admitted);
+    }
 }

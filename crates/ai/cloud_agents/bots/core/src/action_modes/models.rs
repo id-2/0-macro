@@ -1,6 +1,6 @@
 //! What the owner chose for a bot, what the bot asked, and what it did.
 
-use ai_toolset::action_policy::{Action, ActionMode, ActionType};
+use ai_toolset::action_policy::{Action, ActionDetails, ActionMode, ActionType};
 use bot_id::BotId;
 use chrono::{DateTime, TimeDelta, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -108,8 +108,10 @@ pub struct ActionRequest {
     pub action_type: Option<ActionType>,
     /// The tool, or the method and path of the request.
     pub operation: String,
-    /// One line saying what it does.
+    /// One line saying what it does, in the owner's language when it asked.
     pub summary: String,
+    /// What else to say of it, for a client that words it itself.
+    pub details: ActionDetails,
     /// Whom it reaches, where the call says so.
     pub recipients: Vec<String>,
     /// Exactly what would be done.
@@ -193,8 +195,10 @@ pub struct ExternalAction {
     pub session_id: Uuid,
     /// The type of action; absent for one the policy doesn't know.
     pub action_type: Option<ActionType>,
-    /// One line saying what it does.
+    /// One line saying what it does, in the owner's language back then.
     pub summary: String,
+    /// What else to say of it, for a client that words it itself.
+    pub details: ActionDetails,
     /// Whom it reaches, where the call says so.
     pub recipients: Vec<String>,
     /// Whether it happened.

@@ -1,6 +1,8 @@
 //! A personal bot opens for its owner alone, runs on Rox's model, and nobody
 //! else tells it what to do.
 
+use agent_session_core::events::AgentSessionLifecycleEvent;
+
 use super::*;
 
 fn open_request(owner: RoxUserIdStr<'static>, model: Option<&str>) -> OpenManagedSession {
@@ -44,6 +46,36 @@ async fn a_personal_bot_opens_on_roxs_model_whatever_was_asked() {
     let (opened, ()) = tokio::join!(open, drive);
 
     assert_eq!(opened.unwrap().model, "rox-chosen");
+}
+
+/// Subscribers are told of the session, and of the model anyone else's runs on.
+#[tokio::test]
+async fn the_event_of_a_personal_bots_session_names_no_model() {
+    for (personal, told) in [(true, None), (false, Some("rox-chosen"))] {
+        let ((service, repo, containers, _announcer, _runtimes), turns) =
+            harness_with_signals(PromptContextMock::default(), PromptComposerMock::default());
+        if personal {
+            repo.make_personal(BotId::TEST_B, sender());
+        }
+
+        let open = service.open_managed_session(open_request(sender(), None));
+        let drive = async {
+            while containers.spawned() == 0 {
+                tokio::task::yield_now().await;
+            }
+            let container = containers.container(session_of(&containers)).unwrap();
+            complete_session_handshake(&container).await;
+        };
+        let (opened, ()) = tokio::join!(open, drive);
+        opened.unwrap();
+        turns.lifecycle_published(1).await;
+
+        let events = turns.lifecycle();
+        let [AgentSessionLifecycleEvent::Opened(event)] = events.as_slice() else {
+            panic!("one opened event: {events:#?}");
+        };
+        assert_eq!(event.model.as_deref(), told);
+    }
 }
 
 #[tokio::test]
@@ -96,6 +128,79 @@ async fn only_its_owner_drives_a_personal_bots_session() {
         .control_event(id, control(staff_sender(), AgentAction::Stop))
         .await
         .expect("whoever edits the session may stop it");
+}
+
+/// Another agent's mention or assignment starts a personal bot's turn as a
+/// program does, in a new session and in one that exists: it unlocks nothing
+/// that needs the owner's word. The owner's own stays theirs, and any other
+/// agent's turn is the person's it was asked for, as before.
+#[tokio::test]
+async fn an_agent_that_calls_a_personal_bot_does_not_speak_for_its_owner() {
+    use agent_session_core::model::PrompterKind;
+    use trigger_context::origin::{AgentActor, Caller, Lineage, TriggerOrigin};
+
+    let person = || Caller::Person { user: sender() };
+    let agent = || {
+        Caller::Agent(AgentActor {
+            bot: BotId::TEST_A,
+            on_behalf_of: sender(),
+            lineage: Lineage::Unattributed,
+        })
+    };
+    for (personal, by, kind) in [
+        (true, agent(), PrompterKind::Program),
+        (true, person(), PrompterKind::User),
+        (false, agent(), PrompterKind::User),
+    ] {
+        let ((service, repo, containers, _announcer, _runtimes), mut turns) =
+            harness_with_signals(PromptContextMock::default(), PromptComposerMock::default());
+        let id = AgentSessionId::new();
+        let mut command = chat_open_command();
+        if personal {
+            repo.make_personal(command.bot_id, sender());
+        }
+        let SessionOrigin::Mention(mention) = &mut command.origin else {
+            panic!("the fixture opens with a mention");
+        };
+        mention.trigger_origin = TriggerOrigin::Mentioned {
+            by,
+            message_id: mention.message_id,
+        };
+        let follow_up = DeliverAction {
+            prompter: command.origin.prompter(),
+            ..DeliverAction::prompt(
+                AgentAction::prompt("and this"),
+                Some(sender()),
+                Some(command.origin.announcement()),
+            )
+        };
+
+        let open = service.execute(id, HarnessCommand::Open(command));
+        let drive = async {
+            while containers.spawned() == 0 {
+                tokio::task::yield_now().await;
+            }
+            let container = containers.container(session_of(&containers)).unwrap();
+            complete_session_handshake(&container).await;
+            container.agent().wait_for_requests(3).await;
+            container
+        };
+        let (opened, container) = tokio::join!(open, drive);
+        opened.unwrap();
+        let opening = repo.turn_prompter(id).await.unwrap().unwrap();
+        assert_eq!((opening.kind, opening.user), (kind, Some(sender())));
+
+        container.agent().completes_prompt().await;
+        turns.settled(id).await;
+        service
+            .execute(id, HarnessCommand::Deliver(follow_up.clone()))
+            .await
+            .unwrap();
+        container.agent().wait_for_requests(4).await;
+        let next = repo.turn_prompter(id).await.unwrap().unwrap();
+        assert_eq!(next.action_id, follow_up.id);
+        assert_eq!((next.kind, next.user), (kind, Some(sender())));
+    }
 }
 
 #[tokio::test]

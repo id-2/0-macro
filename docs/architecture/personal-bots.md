@@ -73,6 +73,19 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   `ActionClass::Asked`: no mode and no grant lets it through, because that agent
   has the owner's access and none of the modes. So is creating a skill. A new
   route or tool of either kind goes there.
+- Work also reaches another agent without a call that says so, and
+  `ActionModes::decide` asks about that as starting work, whatever was
+  granted: a message or share that names an agent or goes to another agent's
+  chat, and a workspace write that puts an agent in Assignees (the bot itself
+  too), a task in a project assigned to an agent, or a template that assigns
+  one. A new property or field that starts an agent goes there. An agent
+  teammate has an account and access of its own and counts as a person.
+- Behind that, `agent_trigger` starts no other agent for what a personal bot
+  wrote or assigned unless its owner approved that very call: the approval rides
+  on the event (`Event::owner_approved`), a mode or grant does not set it. So a
+  bot's own answer that mentions an agent starts nobody. Document storage's
+  built-in responder checks the same (`LocalBotPublisher`). An assignment refused
+  there is answered in the task's discussion.
 - "Do it if I asked" reaches only the owner's own addresses for mail, messages,
   the calendar and sharing: nobody decides on the server whom their words meant.
 - An address Rox opens for a bot (`Action::opens_address`) can carry out what it
@@ -93,7 +106,10 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   may only cancel a held call. Agents that aren't personal take a key's answers.
 - A prompt sent to a session any other way than by the owner in person runs, but
   its turn counts as a program's (`ControlPrincipal::at_personal_bot`): it does
-  not unlock "do it if I asked" or opening addresses. A chat message does not
+  not unlock "do it if I asked" or opening addresses. So does what an agent, the
+  bot itself included, wrote or assigned for the owner (`SessionOrigin::prompter`,
+  `prompter_of`); for an agent that isn't personal it stays the person's turn
+  (`thread_prompter`). A chat message does not
   carry its credential yet, so one posted with an API key still counts as the
   owner's own.
 - What the profile shows its owner, the bot can read: a new setting goes into
@@ -112,12 +128,15 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   by switching the routine off. Every poll, claim and event query checks both.
 - Every paid run passes one gate, `BotLimitGate`: a personal bot's routine is
   held to its owner's daily limit (no consent, `enabled` never touched), any
-  other to its sponsorship. Never call the sponsorship gate around it. What a
+  other to its sponsorship. Never call the sponsorship gate around it. So do
+  the AI calls its code makes, in any service (`pg_routine_consents`). What a
   bot's run may spend is `scheduled_action_run.reserved_micros`, set under a
   lock on the owner; add a way to start a bot's run only through the gate.
 - A run refused only because other runs reserved what is left
   (`BotLimitReached::Reserved`) is put off, not refused: `RunLog::postpone`
-  forgets it, and its firing or events stay due after `postponed_until`. A run
+  forgets it, and its firing or events stay due after `postponed_until`. The
+  events keep that their conditions were met (`condition_met`), so a retry costs
+  no second check, and `CONDITION_RETRY_WINDOW` starts again. A run
   started by hand has nothing to keep and is refused, as is any run once the
   limit is really spent.
 - Admins of a team can only lower the limit (`bot_team_limit`,
@@ -128,8 +147,13 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   trial of the current definition (`DefinitionDigest`) lifts that; a program's
   never does. In a dry run every outside action becomes a draft.
 - A successful trial by the owner of a routine that is already on also grants
-  what it showed, at once: nobody will switch it on for that. For one that is
-  off, switching it on grants it.
+  what it showed, at once: nobody will switch it on for that. It only adds
+  (`RoutinePermissions::allow_also`): a trial shows one case of what the routine
+  does. For one that is off, switching it on grants what its trial showed in
+  place of all it had (`allow`), and only the owner in person does either.
+- A sub-routine's trial grants to the sub-routine. Its runs go by its parent's
+  grants and its own (`BotRun::sub_routine`), its parent's never by its. A
+  program that changes a sub-routine ends the sub-routine's own grants first.
 - A sub-routine made in a run of a routine that was tried out, or that belongs
   to no bot, needs no trial of its own: its owner agreed to it with its parent
   (`Consent::WithParent`). One a bot makes gets that only while it asks nobody
@@ -146,6 +170,9 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - A bot's run that needs its owner's approval ends its turn and waits
   (`waiting_runs`): it holds its routine's slot without a process, goes on in
   the same session once answered, and expires without counting as a failure.
+  What its steps did and what its code reads is kept with it (`RunSoFar`), so
+  the code after its agent runs too. A run whose process dies after it was taken
+  up ends there, like any other: nothing it did is repeated.
 - A bot's own initiative (`initiative`) isn't a routine. What it can't do is
   decided by its toolset (`READ_TOOLS` in the harness's
   `scheduling/initiative.rs`), never by action modes: add only tools that read.
@@ -176,7 +203,19 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
   bots instead of the allowance, so it is never counted. A host that records
   sessions' usage wraps its recorder in it, inside `for_requests`. `bot_id`
   has no foreign key: a deleted bot's spend stays in its owner's totals. Read
-  bots' spend with `BotSpendReader`.
+  bots' spend with `BotSpendReader`. Usage is recorded a little after it is
+  spent, so a run that ended or began to wait keeps its session for
+  `FOLLOW_UP_AFTER`; while it waits, the owner's own turn in it is chat at once.
+- A release from before `BotBackground` can't read its rows: `query_usage`
+  fails the whole owner cost report (`POST /ai-cost/usage`) on a feature it
+  doesn't know. Nothing else there reads stored features back into the type.
+  - Rolling out needs no special order: migrations first, as always, then the
+    services. Only the instances not replaced yet fail the report, and only
+    until they are; ask again then.
+  - After rolling back, the report fails for every period with such rows.
+    List the features it should cover in `features`: the rows are then left out
+    before they are read. Don't rewrite or delete them: the daily limit counts
+    them once the release is back. Roll back the services, never the migrations.
 
 ## Its code's requests
 
@@ -185,7 +224,17 @@ skills it uses: [agent skills](agent-skills.md#which-skills-a-bot-may-use).
 - `PersonalBot` is not a list: `propagate` asks `CorrelationState::program_actions`
   (the owner's action modes) before the handler, and a service without it only
   reads for such a credential. An allowed external action runs unscoped with
-  `context::owner_allowed()` set; anything else keeps the scope.
+  `context::owner_allowed()` set; anything else keeps the scope. One the owner
+  approved also has `context::owner_approved()`.
+- A host that opens any address it is given has no action modes, so a personal
+  bot's code gets none: such a host goes into `OPEN_ADDRESS_HOSTS`
+  (`agent_harness_service`'s `code_mode.rs`), and out of its catalog in
+  `CodeFor`. The SDK's services share one gateway, so its code always runs
+  behind the proxy (`Egress::Proxied`), which holds each run to the services it
+  was given, by path.
+- A company's domain that a bot wrote is opened later to find its logo:
+  `UnfurlCompanyMetadataResolver` opens only the registered name, so a
+  subdomain carries nothing out.
 
 ## Bot templates
 

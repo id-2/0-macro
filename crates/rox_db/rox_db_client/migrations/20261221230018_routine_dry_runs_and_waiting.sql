@@ -7,6 +7,7 @@ ALTER TABLE scheduled_action_run
     ADD COLUMN dry_run BOOLEAN NOT NULL DEFAULT FALSE,
     ADD COLUMN dry_run_by_person BOOLEAN NOT NULL DEFAULT FALSE,
     ADD COLUMN dry_run_definition TEXT,
+    ADD COLUMN waiting_since TIMESTAMPTZ,
     ADD COLUMN waiting_until TIMESTAMPTZ,
     ADD COLUMN waiting_state JSONB,
     ADD COLUMN resumed_at TIMESTAMPTZ,
@@ -18,10 +19,12 @@ COMMENT ON COLUMN scheduled_action_run.dry_run_by_person IS
     'The owner started the trial themselves. Only such a trial lets the routine be switched on.';
 COMMENT ON COLUMN scheduled_action_run.dry_run_definition IS
     'The digest of the task and trigger the trial tried out.';
+COMMENT ON COLUMN scheduled_action_run.waiting_since IS
+    'When the run last began to wait: what it spent just before may be recorded a little later.';
 COMMENT ON COLUMN scheduled_action_run.waiting_until IS
     'Until when the run waits for its owner''s answer with nothing running. NULL while it runs.';
 COMMENT ON COLUMN scheduled_action_run.waiting_state IS
-    'What the run needs to go on or end after the wait.';
+    'What the run did before the wait and needs to go on or end after it. NULL while it runs.';
 COMMENT ON COLUMN scheduled_action_run.resumed_at IS
     'When the run last went on after a wait.';
 COMMENT ON COLUMN scheduled_action_run.stop_requested_at IS

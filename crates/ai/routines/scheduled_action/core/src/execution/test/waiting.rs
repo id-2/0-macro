@@ -2,9 +2,11 @@
 
 use super::*;
 use crate::block_reasons::{BlockReason, BotRoutine};
+use crate::code_upgrade::NoCodeUpgrades;
 use crate::dry_run::NewDryRun;
 use crate::event_runs::{FinalizationResult, FinalizeEventRun};
-use crate::ports::WaitingRoutineRun;
+use crate::ports::{CodeOutcome, WaitingRoutineRun};
+use crate::program_runner::test::{Agents, Code, Fixture};
 use crate::waiting_runs::{
     AskedAction, OwnerAnswer, OwnerAnswers, RunContinuations, TakenRun, WaitingRun, WaitingRuns,
 };
@@ -19,6 +21,8 @@ struct Waits {
     stop_requested: Mutex<bool>,
     asked: Mutex<Vec<AskedAction>>,
     told: Mutex<Vec<String>>,
+    /// How the turns of its agent after an answer end; well without any.
+    turn_ends: Mutex<Vec<anyhow::Error>>,
     finalized: Mutex<Vec<FinalizeEventRun>>,
     observed: Mutex<Vec<WaitingRoutineRun>>,
 }
@@ -50,7 +54,8 @@ impl WaitingRuns for Waits {
             started_at: now,
             turn_started_at: now,
             event: self.event,
-            info: run.info,
+            // As it comes back from where it was stored.
+            so_far: serde_json::from_value(serde_json::to_value(run.so_far)?)?,
             stop_requested: *self.stop_requested.lock().unwrap(),
         }))
     }
@@ -78,7 +83,7 @@ impl RunContinuations for Waits {
     ) -> Result<()> {
         assert_eq!(handle.agent, Some(bot_id::ROX_NEW_BOT_ID));
         self.told.lock().unwrap().push(text);
-        Ok(())
+        self.turn_ends.lock().unwrap().pop().map_or(Ok(()), Err)
     }
 }
 
@@ -124,8 +129,8 @@ fn asking(
 }
 
 /// Start a run and let it wait.
-async fn start_waiting(
-    executor: &InProcessExecutor<Repo, Live, Runner>,
+async fn start_waiting<Steps: ScheduledAgentRunner>(
+    executor: &InProcessExecutor<Repo, Live, Steps>,
     action: &ScheduledAction,
     waits: &Waits,
 ) {
@@ -135,7 +140,10 @@ async fn start_waiting(
     assert_eq!(waits.waiting.lock().unwrap().len(), 1);
 }
 
-async fn take_up(executor: &InProcessExecutor<Repo, Live, Runner>, waits: &Arc<Waits>) {
+async fn take_up<Steps: ScheduledAgentRunner>(
+    executor: &InProcessExecutor<Repo, Live, Steps>,
+    waits: &Arc<Waits>,
+) {
     executor.take_up_waiting(waits).await.unwrap();
     drain(executor).await;
     executor.tracker.reopen();
@@ -320,52 +328,145 @@ async fn a_trial_takes_no_firing_and_is_recorded_as_one() {
 
 /// A routine from before bots had automations may have code around its bot, and
 /// belongs to none: whose session waits is known from the session.
-#[tokio::test]
-async fn an_approved_action_goes_on_in_a_routine_that_also_runs_code() {
-    let code =
-        json!({ "type": "code", "title": "File it", "source": "export async function main() {}" });
+fn mixed_routine() -> ScheduledAction {
+    let code = |id: &str| json!({ "type": "code", "id": id, "title": id, "source": "export async function main() {}" });
     let ask = json!({
         "type": "agent",
         "agent": { "bot_id": bot_id::ROX_NEW_BOT_ID },
         "instructions": "Send it",
     });
-    for (steps, place, error) in [
-        (json!([code, ask]), "1", None),
-        // Its results are gone with the process that waited, so the rest of
-        // its steps can't run. Its owner is told rather than left to think so.
-        (
-            json!([ask, code]),
-            "0",
-            Some("The steps after it didn't run"),
-        ),
-    ] {
-        let (waits, log) = (
-            Arc::new(Waits::default()),
-            Log::answering(BeginRun::Started, false),
-        );
-        let mixed = ScheduledAction {
-            task: json!({ "steps": steps }),
-            ..action()
-        };
-        let executor = asking(&waits, &log, &mixed);
-        start_waiting(&executor, &mixed, &waits).await;
-
-        *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
-        take_up(&executor, &waits).await;
-
-        assert_eq!(waits.told.lock().unwrap().len(), 1);
-        let records = executor.repo.records.lock().unwrap();
-        assert_eq!(records[0].is_success, error.is_none());
-        assert_eq!(records[0].result["steps"][0]["path"], place);
-        let said = records[0].result["error"].as_str().unwrap_or_default();
-        assert!(said.contains(error.unwrap_or_default()), "{said}");
-        assert!(executor.repo.claim.lock().unwrap().is_none());
+    ScheduledAction {
+        task: json!({ "steps": [code("read"), code("check"), ask, code("file"), code("tell")] }),
+        ..action()
     }
+}
+
+/// [`mixed_routine`]'s real steps: its first code step returns a total, the
+/// others null, and its agent asks its owner something.
+fn running_steps(
+    waits: &Arc<Waits>,
+    log: &Arc<Log>,
+    code: &Arc<Code>,
+) -> InProcessExecutor<Repo, Live, impl ScheduledAgentRunner> {
+    *waits.action.lock().unwrap() = Some(mixed_routine());
+    code.outcomes.lock().unwrap().push_back(CodeOutcome {
+        result: Ok(json!({ "total": 42 })),
+        calls: Vec::new(),
+        calls_truncated: false,
+        waited_ms: None,
+    });
+    let agents = Agents {
+        waits: Some(Utc::now() + chrono::Duration::hours(24)),
+        ..Agents::default()
+    };
+    let runner = Fixture::new(agents)
+        .runner
+        .with_code(code.clone(), Arc::new(NoCodeUpgrades));
+    InProcessExecutor::new(
+        Arc::new(Repo::default()),
+        Arc::new(runner),
+        Arc::new(Live::default()),
+        TaskTracker::new(),
+        CancellationToken::new(),
+    )
+    .with_run_log(log.clone())
+    .with_waiting_runs(waits.clone(), waits.clone())
+}
+
+fn titles(code: &Code) -> Vec<String> {
+    let runs = code.runs.lock().unwrap();
+    runs.iter().map(|run| run.title.clone()).collect()
+}
+
+/// The steps after the agent go on as if it had never waited, however often it
+/// did, and those before it don't run again.
+#[tokio::test]
+async fn the_steps_after_an_approved_action_run_once_on_what_came_before() {
+    let (waits, log, code) = (
+        Arc::new(Waits::default()),
+        Log::answering(BeginRun::Started, false),
+        Arc::new(Code::default()),
+    );
+    let executor = running_steps(&waits, &log, &code);
+    start_waiting(&executor, &mixed_routine(), &waits).await;
+    assert_eq!(titles(&code), ["read", "check"]);
+
+    *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
+    let until = Utc::now() + chrono::Duration::hours(24);
+    let asks_again = WaitsForOwner { until }.into();
+    waits.turn_ends.lock().unwrap().push(asks_again);
+    take_up(&executor, &waits).await;
+    assert_eq!(waits.waiting.lock().unwrap().len(), 1);
+    assert_eq!(titles(&code), ["read", "check"]);
+    assert!(executor.repo.records.lock().unwrap().is_empty());
+
+    take_up(&executor, &waits).await;
+
+    assert_eq!(waits.told.lock().unwrap().len(), 2);
+    assert_eq!(titles(&code), ["read", "check", "file", "tell"]);
+    let runs = code.runs.lock().unwrap();
+    assert_eq!(
+        runs[2].steps,
+        json!({ "read": { "total": 42 }, "check": null })
+    );
+    assert_eq!(
+        runs[3].steps,
+        json!({ "read": { "total": 42 }, "check": null, "file": null })
+    );
+    assert_eq!(runs[3].context, runs[0].context);
+    let records = executor.repo.records.lock().unwrap();
+    assert!(records[0].is_success);
+    let steps = records[0].result["steps"].as_array().unwrap();
+    let shown: Vec<_> = steps
+        .iter()
+        .map(|step| {
+            (
+                step["path"].as_str().unwrap(),
+                step["kind"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("0", "code"),
+            ("1", "code"),
+            ("2", "agent"),
+            ("3", "code"),
+            ("4", "code")
+        ]
+    );
+    assert!(steps.iter().all(|step| step["error"].is_null()));
+    assert!(executor.repo.claim.lock().unwrap().is_none());
+}
+
+/// Its cap holds across the wait: spent, the run ends with its agent.
+#[tokio::test]
+async fn nothing_runs_after_an_agent_that_reached_the_runs_cap() {
+    let (waits, log, code) = (
+        Arc::new(Waits::default()),
+        Log::answering(BeginRun::Started, false),
+        Arc::new(Code::default()),
+    );
+    let executor = running_steps(&waits, &log, &code);
+    start_waiting(&executor, &mixed_routine(), &waits).await;
+
+    *waits.asked.lock().unwrap() = vec![asked(OwnerAnswer::Approved)];
+    let spent = RunHalted::SpendCapReached.into();
+    waits.turn_ends.lock().unwrap().push(spent);
+    take_up(&executor, &waits).await;
+
+    assert_eq!(titles(&code), ["read", "check"]);
+    assert_eq!(log.finished.lock().unwrap()[0].1, RunStatus::LimitReached);
+    let records = executor.repo.records.lock().unwrap();
+    let steps = records[0].result["steps"].as_array().unwrap();
+    assert_eq!(steps.len(), 3);
+    assert_eq!(steps[2]["error"], "This run reached its spending cap.");
 }
 
 /// What trials allowed.
 #[derive(Default)]
-struct Allowed(Mutex<Vec<(Uuid, Option<Uuid>)>>);
+struct Allowed(Mutex<Vec<(Uuid, Uuid)>>);
 
 #[async_trait::async_trait]
 impl crate::dry_run::RoutinePermissions for Allowed {
@@ -373,12 +474,23 @@ impl crate::dry_run::RoutinePermissions for Allowed {
         unimplemented!()
     }
 
+    /// It would take away what the routine does by itself already.
     async fn allow(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: bot_id::BotId,
+        _: Uuid,
+        _: Option<Uuid>,
+    ) -> Result<()> {
+        unimplemented!()
+    }
+
+    async fn allow_also(
         &self,
         owner: &RoxUserIdStr<'static>,
         _: bot_id::BotId,
         routine: Uuid,
-        run: Option<Uuid>,
+        run: Uuid,
     ) -> Result<()> {
         assert_eq!(owner.as_ref(), USER);
         self.0.lock().unwrap().push((routine, run));
@@ -393,7 +505,7 @@ impl crate::dry_run::RoutinePermissions for Allowed {
 /// A routine from before trials is on already: nobody will switch it on for
 /// its owner's trial to count.
 #[tokio::test]
-async fn an_owners_trial_of_a_routine_that_is_on_allows_what_it_showed() {
+async fn an_owners_trial_of_a_routine_that_is_on_also_allows_what_it_showed() {
     for (enabled, by_person, fails, allows) in [
         (true, true, false, true),
         (true, false, false, false),
@@ -428,7 +540,7 @@ async fn an_owners_trial_of_a_routine_that_is_on_allows_what_it_showed() {
 
         let run = log.begun.lock().unwrap()[0].run_id;
         let expected: Vec<_> = allows
-            .then_some((action.id.unwrap(), Some(run)))
+            .then_some((action.id.unwrap(), run))
             .into_iter()
             .collect();
         assert_eq!(*allowed.0.lock().unwrap(), expected);

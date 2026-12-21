@@ -4,6 +4,7 @@ use super::*;
 mod admission;
 mod call;
 mod configured_agent;
+mod personal_bots;
 mod task_assignment;
 
 use agent_session_core::error::AgentSessionError;
@@ -59,7 +60,11 @@ fn private_agent(bot_id: BotId) -> Agent {
     )
 }
 
-fn agent_with(bot_id: BotId, owner: BotOwner, channel_scope: AgentChannelScope) -> Agent {
+pub(crate) fn agent_with(
+    bot_id: BotId,
+    owner: BotOwner,
+    channel_scope: AgentChannelScope,
+) -> Agent {
     Agent {
         bot: owned_bot(bot_id, owner),
         instructions: String::new(),

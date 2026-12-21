@@ -52,18 +52,15 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             .await
     }
 
-    /// What `action` does changed: end what it was allowed. It is off and has
-    /// to be tried out again, and switching it on replaces what it may do, so
-    /// a failure only leaves permissions nothing can use.
-    pub(super) async fn end_permissions(&self, action: &ScheduledAction) {
-        let (Some(dry_runs), Some(bot), Some(id), Ok(owner)) =
-            (&self.dry_runs, &action.bot, action.id, action.owner_user())
-        else {
-            return;
+    /// What `action` does changes: end what it was allowed.
+    pub(super) async fn end_permissions(&self, action: &ScheduledAction) -> Result<()> {
+        let (Some(dry_runs), Some(bot), Some(id)) = (&self.dry_runs, &action.bot, action.id) else {
+            return Ok(());
         };
-        if let Err(error) = dry_runs.permissions.end(owner, bot.bot_id, id).await {
-            tracing::error!(?error, action_id = %id, "could not end a changed routine's permissions");
-        }
+        dry_runs
+            .permissions
+            .end(action.owner_user()?, bot.bot_id, id)
+            .await
     }
 
     pub(super) async fn try_out(

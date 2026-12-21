@@ -39,8 +39,8 @@ fn sender() -> ChannelSender<'static> {
     ChannelSender::new_from_user(RoxUserIdStr::try_from_email("asker@example.com").unwrap())
 }
 
-#[test]
-fn the_message_source_carries_the_persisted_parent_through() {
+#[tokio::test]
+async fn the_message_source_carries_the_persisted_parent_through() {
     let posted = MessagePostedMetadata {
         silent: false,
         parent: MessageParent::parse("document", "doc-1").unwrap(),
@@ -63,10 +63,21 @@ fn the_message_source_carries_the_persisted_parent_through() {
     assert_eq!(
         trigger.posted,
         Some(TriggerInput {
-            posted,
+            posted: posted.clone(),
             channel_type: None,
+            owner_approved: false,
         })
     );
+
+    // An approval of the bot's owner travels with the event.
+    let approved = agent_attribution::context::with_owner_approval(true, async {
+        MessageMacroEvent::posted(posted)
+    })
+    .await;
+    let trigger = MessageTriggerEvents::decode(&record(&approved))
+        .unwrap()
+        .into_trigger();
+    assert!(trigger.posted.unwrap().owner_approved);
 
     let patched = MessageMacroEvent::patched(messages_core::events::MessagePatchedMetadata {
         completed_reply: None,

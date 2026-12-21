@@ -1156,9 +1156,16 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Err(error);
         }
         let activation = self.activation_limit(was_active, &action).await?;
+        // A program that changes its sub-routine leaves it on, so what its
+        // owner allowed the old one ends first, or it would do that unasked.
+        if change.work && consent == Consent::WithParent {
+            self.end_permissions(&action).await?;
+        }
         // Before it is on: a routine that is on without what its owner allowed
-        // would ask them, one that isn't on does nothing with it.
-        if change.enables && action.enabled {
+        // would ask them, one that isn't on does nothing with it. Only the
+        // owner in person allows anything: one a program switches back on with
+        // its parent has what it had.
+        if change.enables && action.enabled && actor.is_person() {
             self.allow_what_was_tried(&action).await?;
         }
         let mut updated = self
@@ -1173,8 +1180,13 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
                 .retain(|reason| *reason != BlockReason::Failures);
             self.forgive_failures(&updated).await?;
         }
-        if change.work {
-            self.end_permissions(&updated).await;
+        // It is off and has to be tried out again, and switching it on replaces
+        // what it may do, so a failure only leaves permissions nothing can use.
+        if change.work
+            && consent == Consent::Needed
+            && let Err(error) = self.end_permissions(&updated).await
+        {
+            tracing::error!(?error, action_id = ?updated.id, "could not end a changed routine's permissions");
         }
         if change.work || change.enables {
             self.take_limit_reasons(&mut updated).await?;
