@@ -361,6 +361,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
                   onSearchQueryChange={setSearchQuery}
                   onSelectHub={selectVariantCHub}
                   showAdmin={isAvailable('Admin')}
+                  showApps={
+                    isAvailable('Desktop App') || isAvailable('Mobile App')
+                  }
                   action={<TeamSidebarAction />}
                 />
               </Show>

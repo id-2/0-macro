@@ -429,7 +429,7 @@ export const settingsRoute = defineRoute({
       .default(settingsTabToSlug('Account')),
   }),
   claim: () => ({ namespace: 'component', id: 'settings' }),
-  externalSearch: ['pair', 'createAgent'],
+  externalSearch: ['pair', 'createAgent', 'tab'],
 });
 
 // The Agents list and its conversations share one workspace mount, so picking

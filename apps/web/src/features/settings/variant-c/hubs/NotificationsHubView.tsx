@@ -1,10 +1,11 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { BLOCKABLE_NOTIFICATION_EVENT_TYPES } from '@notifications/notification-event-catalog';
 import { queryReadyGate } from '@queries/gate';
 import {
+  useBatchSetNotificationTypesMutation,
   useNotificationTypePreferencesQuery,
-  useSetNotificationTypeEnabledMutation,
 } from '@queries/notification/type-preferences';
 import { cn } from '@ui';
 import { createMemo, createSignal, For } from 'solid-js';
@@ -14,11 +15,31 @@ import { SettingsHubTabs } from '../SettingsHubTabs';
 
 type NotificationPreset = 'important' | 'mentions' | 'focus' | 'custom';
 
-const PRESETS: readonly { id: NotificationPreset; label: string }[] = [
-  { id: 'important', label: 'Всё важное' },
-  { id: 'mentions', label: 'Только @упоминания и DM' },
-  { id: 'focus', label: 'Фокус (только звонки)' },
-  { id: 'custom', label: 'Свой' },
+const PRESETS: readonly { id: NotificationPreset; readonly label: string }[] = [
+  {
+    id: 'important',
+    get label() {
+      return t('settingsNav.presetImportant');
+    },
+  },
+  {
+    id: 'mentions',
+    get label() {
+      return t('settingsNav.presetMentions');
+    },
+  },
+  {
+    id: 'focus',
+    get label() {
+      return t('settingsNav.presetFocus');
+    },
+  },
+  {
+    id: 'custom',
+    get label() {
+      return t('settingsNav.presetCustom');
+    },
+  },
 ];
 
 const MENTIONS_ENABLED_TYPES = new Set<string>([
@@ -66,10 +87,10 @@ type NotificationsHubViewProps = {
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 3 · Уведомления: пресет-бар + 3 вкладки поверх полного Notifications. */
+/** Hub 3 · Notifications: preset bar + 3 scoped sub-tabs over Notifications. */
 export function NotificationsHubView(props: NotificationsHubViewProps) {
   const preferencesQuery = useNotificationTypePreferencesQuery();
-  const setTypeEnabled = useSetNotificationTypeEnabledMutation();
+  const batchSetTypes = useBatchSetNotificationTypesMutation();
   const [pendingPreset, setPendingPreset] = createSignal<NotificationPreset>();
   const tabs = () => getVisibleSubTabs('notifications');
 
@@ -115,11 +136,9 @@ export function NotificationsHubView(props: NotificationsHubViewProps) {
     if (changes.length === 0) return;
     setPendingPreset(preset);
     try {
-      await Promise.all(
-        changes.map((change) => setTypeEnabled.mutateAsync(change))
-      );
+      await batchSetTypes.mutateAsync(changes);
     } catch {
-      toast.failure('Could not apply notification preset');
+      toast.failure(t('settingsNav.presetApplyFailed'));
     } finally {
       setPendingPreset(undefined);
     }
@@ -140,7 +159,9 @@ export function NotificationsHubView(props: NotificationsHubViewProps) {
         onSelect={props.onSubTabChange}
       />
       <div class="flex flex-wrap items-center gap-2 border-b border-edge-muted bg-panel px-12 py-2.5 @max-[480px]/settings-page:px-4">
-        <span class="text-xs font-medium text-ink-muted">Быстрый пресет:</span>
+        <span class="text-xs font-medium text-ink-muted">
+          {t('settingsNav.presetLabel')}
+        </span>
         <For each={PRESETS}>
           {(item) => {
             const active = () => activePreset() === item.id;
@@ -152,6 +173,7 @@ export function NotificationsHubView(props: NotificationsHubViewProps) {
                 type="button"
                 aria-pressed={active()}
                 disabled={disabled()}
+                data-notification-preset={item.id}
                 onClick={() =>
                   fireAndForget(applyPreset(item.id), 'notification-preset')
                 }

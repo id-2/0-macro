@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { SettingsTab } from '@core/constant/SettingsState';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
 import CreditCardIcon from '@icon/system/regular/credit-card.svg';
@@ -22,14 +23,14 @@ export type SettingsHubId =
 
 export type SettingsHubSubTab = {
   id: string;
-  label: string;
+  readonly label: string;
   legacyTab: SettingsTab;
   showBadge?: 'machines';
 };
 
 export type SettingsHubItem = {
   id: Exclude<SettingsHubId, 'admin'>;
-  label: string;
+  readonly label: string;
   englishLabel: string;
   hotkey: string;
   slug: string;
@@ -42,7 +43,9 @@ export type SettingsHubItem = {
 export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
   {
     id: 'account',
-    label: 'Аккаунт и доступ',
+    get label() {
+      return t('settingsNav.hubAccount');
+    },
     englishLabel: 'Account & Access',
     hotkey: '1',
     slug: 'account',
@@ -50,22 +53,34 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     defaultSubTab: 'profile',
     icon: UserIcon,
     subTabs: [
-      { id: 'profile', label: 'Профиль', legacyTab: 'Account' },
+      {
+        id: 'profile',
+        get label() {
+          return t('settingsNav.subTabProfile');
+        },
+        legacyTab: 'Account',
+      },
       {
         id: 'security',
-        label: 'Безопасность и доступ',
+        get label() {
+          return t('settingsNav.subTabSecurity');
+        },
         legacyTab: 'Account Managers',
       },
       {
         id: 'apps',
-        label: 'Приложения и обновления',
+        get label() {
+          return t('settingsNav.subTabApps');
+        },
         legacyTab: 'Desktop App',
       },
     ],
   },
   {
     id: 'appearance',
-    label: 'Внешний вид и навигация',
+    get label() {
+      return t('settingsNav.hubAppearance');
+    },
     englishLabel: 'Appearance & Navigation',
     hotkey: '2',
     slug: 'appearance',
@@ -73,23 +88,41 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     defaultSubTab: 'themes',
     icon: SwatchesIcon,
     subTabs: [
-      { id: 'themes', label: 'Темы и стиль (56)', legacyTab: 'Appearance' },
+      {
+        id: 'themes',
+        get label() {
+          return t('settingsNav.subTabThemes');
+        },
+        legacyTab: 'Appearance',
+      },
       {
         id: 'navigation',
-        label: 'Навигация и рельс',
+        get label() {
+          return t('settingsNav.subTabNavigation');
+        },
         legacyTab: 'Appearance',
       },
       {
         id: 'quickbars',
-        label: 'Быстрые панели (16)',
+        get label() {
+          return t('settingsNav.subTabQuickbars');
+        },
         legacyTab: 'Appearance',
       },
-      { id: 'language', label: 'Язык и клавиши', legacyTab: 'Shortcuts' },
+      {
+        id: 'language',
+        get label() {
+          return t('settingsNav.subTabLanguage');
+        },
+        legacyTab: 'Shortcuts',
+      },
     ],
   },
   {
     id: 'notifications',
-    label: 'Уведомления',
+    get label() {
+      return t('settingsNav.hubNotifications');
+    },
     englishLabel: 'Notifications',
     hotkey: '3',
     slug: 'notifications',
@@ -99,24 +132,32 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     subTabs: [
       {
         id: 'delivery',
-        label: 'Доставка и тихие часы',
+        get label() {
+          return t('settingsNav.subTabDelivery');
+        },
         legacyTab: 'Notifications',
       },
       {
         id: 'matrix',
-        label: 'Матрица событий и звуков',
+        get label() {
+          return t('settingsNav.subTabMatrix');
+        },
         legacyTab: 'Notifications',
       },
       {
         id: 'muted',
-        label: 'Отложенные и mute',
+        get label() {
+          return t('settingsNav.subTabMuted');
+        },
         legacyTab: 'Notifications',
       },
     ],
   },
   {
     id: 'billing',
-    label: 'Тариф, лимиты и оплата',
+    get label() {
+      return t('settingsNav.hubBilling');
+    },
     englishLabel: 'Billing & Usage',
     hotkey: '4',
     slug: 'billing',
@@ -124,38 +165,76 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     defaultSubTab: 'plan',
     icon: CreditCardIcon,
     subTabs: [
-      { id: 'plan', label: 'Подписка и апгрейд', legacyTab: 'Billing' },
-      { id: 'usage', label: 'AI-лимиты и кредиты', legacyTab: 'Usage' },
+      {
+        id: 'plan',
+        get label() {
+          return t('settingsNav.subTabPlan');
+        },
+        legacyTab: 'Billing',
+      },
+      {
+        id: 'usage',
+        get label() {
+          return t('settingsNav.subTabUsage');
+        },
+        legacyTab: 'Usage',
+      },
       {
         id: 'breakdown',
-        label: 'Детализация и компьютеры',
+        get label() {
+          return t('settingsNav.subTabBreakdown');
+        },
         legacyTab: 'Billing',
       },
     ],
   },
   {
     id: 'team',
-    label: 'Команда и пространство',
+    get label() {
+      return t('settingsNav.hubTeam');
+    },
     englishLabel: 'Team & Workspace',
     hotkey: '5',
     slug: 'team',
-    defaultTab: 'Team',
+    defaultTab: 'Team Members',
     defaultSubTab: 'members',
     icon: UsersThreeIcon,
     subTabs: [
-      { id: 'general', label: 'Общие и политики', legacyTab: 'Team' },
+      {
+        id: 'general',
+        get label() {
+          return t('settingsNav.subTabGeneral');
+        },
+        legacyTab: 'Team',
+      },
       {
         id: 'members',
-        label: 'Участники и приглашения',
+        get label() {
+          return t('settingsNav.subTabMembers');
+        },
         legacyTab: 'Team Members',
       },
-      { id: 'tags', label: 'Теги', legacyTab: 'Tags' },
-      { id: 'feed', label: 'Лента Rox и запись', legacyTab: 'Team' },
+      {
+        id: 'tags',
+        get label() {
+          return t('settingsNav.subTabTags');
+        },
+        legacyTab: 'Tags',
+      },
+      {
+        id: 'feed',
+        get label() {
+          return t('settingsNav.subTabFeed');
+        },
+        legacyTab: 'Team',
+      },
     ],
   },
   {
     id: 'communications',
-    label: 'Почта, календарь и CRM',
+    get label() {
+      return t('settingsNav.hubCommunications');
+    },
     englishLabel: 'Email, Calendar & CRM',
     hotkey: '6',
     slug: 'communications',
@@ -163,16 +242,48 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     defaultSubTab: 'accounts',
     icon: TrayIcon,
     subTabs: [
-      { id: 'accounts', label: 'Аккаунты', legacyTab: 'Email' },
-      { id: 'mail', label: 'Почта и подписи', legacyTab: 'Email' },
-      { id: 'rox-mail', label: 'Ящик Rox', legacyTab: 'Email' },
-      { id: 'calendar', label: 'Календарь', legacyTab: 'Calendar' },
-      { id: 'crm', label: 'CRM и исключения', legacyTab: 'CRM' },
+      {
+        id: 'accounts',
+        get label() {
+          return t('settingsNav.subTabAccounts');
+        },
+        legacyTab: 'Email',
+      },
+      {
+        id: 'mail',
+        get label() {
+          return t('settingsNav.subTabMail');
+        },
+        legacyTab: 'Email',
+      },
+      {
+        id: 'rox-mail',
+        get label() {
+          return t('settingsNav.subTabRoxMail');
+        },
+        legacyTab: 'Email',
+      },
+      {
+        id: 'calendar',
+        get label() {
+          return t('settingsNav.subTabCalendar');
+        },
+        legacyTab: 'Calendar',
+      },
+      {
+        id: 'crm',
+        get label() {
+          return t('settingsNav.subTabCrm');
+        },
+        legacyTab: 'CRM',
+      },
     ],
   },
   {
     id: 'ai',
-    label: 'AI-студия',
+    get label() {
+      return t('settingsNav.hubAi');
+    },
     englishLabel: 'AI Studio',
     hotkey: '7',
     slug: 'ai',
@@ -180,24 +291,42 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     defaultSubTab: 'agents',
     icon: AgentIcon,
     subTabs: [
-      { id: 'agents', label: 'Агенты и коллеги', legacyTab: 'Agents' },
+      {
+        id: 'agents',
+        get label() {
+          return t('settingsNav.subTabAgents');
+        },
+        legacyTab: 'Agents',
+      },
       {
         id: 'machines',
-        label: 'Машины и компьютеры',
+        get label() {
+          return t('settingsNav.subTabMachines');
+        },
         legacyTab: 'Harness',
         showBadge: 'machines',
       },
       {
         id: 'providers',
-        label: 'Провайдеры (Cursor / Codex)',
+        get label() {
+          return t('settingsNav.subTabProviders');
+        },
         legacyTab: 'Harness',
       },
-      { id: 'routines', label: 'Рутины и кодинг', legacyTab: 'Routines' },
+      {
+        id: 'routines',
+        get label() {
+          return t('settingsNav.subTabRoutines');
+        },
+        legacyTab: 'Routines',
+      },
     ],
   },
   {
     id: 'integrations',
-    label: 'Интеграции и Dev',
+    get label() {
+      return t('settingsNav.hubIntegrations');
+    },
     englishLabel: 'Integrations & Dev',
     hotkey: '8',
     slug: 'integrations',
@@ -205,10 +334,34 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     defaultSubTab: 'catalog',
     icon: PlugIcon,
     subTabs: [
-      { id: 'catalog', label: 'Каталог интеграций', legacyTab: 'Connected' },
-      { id: 'mcp', label: 'Сервер MCP Rox', legacyTab: 'Agent' },
-      { id: 'keys', label: 'Ключи API', legacyTab: 'API Keys' },
-      { id: 'bots', label: 'Вебхук-боты', legacyTab: 'Bots' },
+      {
+        id: 'catalog',
+        get label() {
+          return t('settingsNav.subTabCatalog');
+        },
+        legacyTab: 'Connected',
+      },
+      {
+        id: 'mcp',
+        get label() {
+          return t('settingsNav.subTabMcp');
+        },
+        legacyTab: 'Agent',
+      },
+      {
+        id: 'keys',
+        get label() {
+          return t('settingsNav.subTabKeys');
+        },
+        legacyTab: 'API Keys',
+      },
+      {
+        id: 'bots',
+        get label() {
+          return t('settingsNav.subTabBots');
+        },
+        legacyTab: 'Bots',
+      },
     ],
   },
 ];
@@ -237,7 +390,7 @@ const LEGACY_TAB_TO_HUB_TARGET: Record<
   Organization: { hub: 'team', subTab: 'general' },
   'Team Members': { hub: 'team', subTab: 'members' },
   Tags: { hub: 'team', subTab: 'tags' },
-  Email: { hub: 'communications', subTab: 'mail' },
+  Email: { hub: 'communications', subTab: 'accounts' },
   Calendar: { hub: 'communications', subTab: 'calendar' },
   CRM: { hub: 'communications', subTab: 'crm' },
   Agents: { hub: 'ai', subTab: 'agents' },
@@ -270,6 +423,58 @@ export function resolveHubTarget(
   return base;
 }
 
+/** Resolve a settings search result directly to the hub + subTab that mounts its target control. */
+export function resolveSearchResultTarget(result: {
+  tab: SettingsTab;
+  target?: string;
+}): { hub: SettingsHubId; subTab: string } {
+  const target = result.target;
+  switch (result.tab) {
+    case 'Email':
+      return target === 'display-options' || target === 'signatures'
+        ? { hub: 'communications', subTab: 'mail' }
+        : { hub: 'communications', subTab: 'accounts' };
+    case 'Calendar':
+      return target === 'next-meeting-countdown'
+        ? { hub: 'appearance', subTab: 'navigation' }
+        : { hub: 'communications', subTab: 'calendar' };
+    case 'Appearance':
+      if (target === 'language')
+        return { hub: 'appearance', subTab: 'language' };
+      if (target === 'navigation')
+        return { hub: 'appearance', subTab: 'navigation' };
+      if (target === 'quick-bars')
+        return { hub: 'appearance', subTab: 'quickbars' };
+      return { hub: 'appearance', subTab: 'themes' };
+    case 'Notifications':
+      if (
+        target === 'delivery' ||
+        target === 'email-digest' ||
+        target === 'quiet-hours'
+      ) {
+        return { hub: 'notifications', subTab: 'delivery' };
+      }
+      if (target === 'snoozed-items' || target === 'muted-items') {
+        return { hub: 'notifications', subTab: 'muted' };
+      }
+      return { hub: 'notifications', subTab: 'matrix' };
+    case 'Billing':
+      return target === 'ai-usage'
+        ? { hub: 'billing', subTab: 'usage' }
+        : { hub: 'billing', subTab: 'plan' };
+    case 'Harness':
+      return target === 'codex-cloud' || target === 'cursor'
+        ? { hub: 'ai', subTab: 'providers' }
+        : { hub: 'ai', subTab: 'machines' };
+    case 'Team':
+      return target === 'rox-feed' || target === 'scheduling'
+        ? { hub: 'team', subTab: 'feed' }
+        : { hub: 'team', subTab: 'general' };
+    default:
+      return resolveHubTarget(result.tab);
+  }
+}
+
 /** Map a Variant C hub + subTab back to its representative legacy `SettingsTab` for URL sync. */
 export function hubSubTabToLegacyTab(
   hub: SettingsHubId,
@@ -290,11 +495,18 @@ export function getHubItem(hub: SettingsHubId): SettingsHubItem | undefined {
 
 export function getVisibleSubTabs(
   hub: SettingsHubId,
-  options: { isMobile?: boolean; isNativeMobile?: boolean } = {}
+  options: {
+    isMobile?: boolean;
+    isNativeMobile?: boolean;
+    hasApps?: boolean;
+    isTouch?: boolean;
+  } = {}
 ): readonly SettingsHubSubTab[] {
   const item = getHubItem(hub);
   if (!item) return [];
-  return item.subTabs.filter((subTab) => {
+  const filtered = item.subTabs.filter((subTab) => {
+    if (hub === 'account' && subTab.id === 'apps' && options.hasApps === false)
+      return false;
     if (hub === 'integrations' && subTab.id === 'keys' && options.isMobile) {
       return false;
     }
@@ -307,10 +519,23 @@ export function getVisibleSubTabs(
     }
     return true;
   });
+  if (hub === 'appearance' && options.isTouch) {
+    return filtered.map((subTab) =>
+      subTab.id === 'language'
+        ? {
+            ...subTab,
+            get label() {
+              return t('settingsNav.subTabLanguageTouch');
+            },
+          }
+        : subTab
+    );
+  }
+  return filtered;
 }
 
 /** Human-friendly label for a Variant C hub in desktop & mobile chrome. */
 export function getHubLabel(hub: SettingsHubId): string {
-  if (hub === 'admin') return 'Отладка';
-  return HUB_BY_ID.get(hub)?.label ?? 'Настройки';
+  if (hub === 'admin') return t('settingsNav.hubAdmin');
+  return HUB_BY_ID.get(hub)?.label ?? t('settingsNav.settings');
 }

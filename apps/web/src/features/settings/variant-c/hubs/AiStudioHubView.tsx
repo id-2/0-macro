@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { Match, Suspense, Switch } from 'solid-js';
 import { AgentSettings } from '../../AgentSettings';
@@ -19,7 +20,7 @@ type AiStudioHubViewProps = {
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 7 · AI-студия: Агенты и коллеги · Машины и компьютеры · Провайдеры (Cursor/Codex) · Рутины и кодинг. */
+/** Hub 7 · AI Studio: Agents · Machines · Providers (Cursor/Codex) · Routines & coding. */
 export function AiStudioHubView(props: AiStudioHubViewProps) {
   const tabs = () => getVisibleSubTabs('ai');
 
@@ -43,12 +44,14 @@ export function AiStudioHubView(props: AiStudioHubViewProps) {
               <CursorConnectPage
                 onClose={() => props.onSubTabChange('agents')}
               />
-              <SettingsPage
-                title="Codex Cloud"
-                description="Используйте аккаунт ChatGPT для запуска облачных сессий Codex в Rox."
-              >
-                <CodexHarness />
-              </SettingsPage>
+              <div data-settings-target="codex-cloud" class="scroll-mt-4">
+                <SettingsPage
+                  title={t('settingsNav.codexTitle')}
+                  description={t('settingsNav.codexDescription')}
+                >
+                  <CodexHarness />
+                </SettingsPage>
+              </div>
             </SettingsScrollStack>
           </Match>
           <Match when={props.subTab === 'routines'}>
@@ -59,7 +62,7 @@ export function AiStudioHubView(props: AiStudioHubViewProps) {
                     role="status"
                     class="p-8 text-center text-sm text-ink-muted"
                   >
-                    Загрузка рутин…
+                    {t('settingsNav.routinesLoading')}
                   </div>
                 }
               >

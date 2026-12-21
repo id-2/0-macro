@@ -1,10 +1,15 @@
 import { useFeedStore } from '@app/features/feed/use-feed-store';
+import { t } from '@app/lib/i18n';
+import { useOptionalSplitRouter } from '@app/lib/split-router';
 import {
   enableRoxOverhaulFeed,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import { fireAndForget } from '@core/util/fireAndForget';
+import { useNavigate } from '@solidjs/router';
 import { Button, Tabs, ToggleSwitch } from '@ui';
 import { Match, Show, Switch } from 'solid-js';
+import { useMobileSettings } from '../../context/mobile-settings';
 import {
   SettingsCard,
   SettingsPage,
@@ -25,30 +30,45 @@ type TeamHubViewProps = {
 
 function FeedAndSchedulingPanel() {
   const feed = useFeedStore();
+  const splitRouter = useOptionalSplitRouter();
+  const navigate = useNavigate();
+  const mobileSettings = useMobileSettings();
+
+  const openRoute = (path: '/feed' | '/scheduling') => {
+    mobileSettings.close();
+    if (splitRouter) {
+      fireAndForget(splitRouter.navigate(path), 'settings-hub');
+      return;
+    }
+    navigate(`/app${path}`);
+  };
 
   return (
     <SettingsPage
-      title="Лента Rox и запись"
-      description="Настройки новостной ленты команды и вход в публичное планирование."
+      title={t('settingsNav.teamFeedTitle')}
+      description={t('settingsNav.teamFeedDescription')}
     >
       <Show when={isFeatureEnabled(enableRoxOverhaulFeed)}>
-        <SettingsSection title="Новостная лента Rox">
+        <SettingsSection
+          title={t('settingsNav.teamFeedSectionTitle')}
+          target="Rox feed"
+        >
           <SettingsCard>
             <SettingsRow
-              label="Показывать на Главной"
-              description="Включает боковую панель ленты новостей на стартовом экране."
+              label={t('settingsNav.teamFeedShowOnHome')}
+              description={t('settingsNav.teamFeedShowOnHomeDescription')}
             >
               <ToggleSwitch
                 size="md"
-                label="Показывать на Главной"
+                label={t('settingsNav.teamFeedShowOnHome')}
                 labelClass="sr-only"
                 checked={feed.state().showOnHome}
                 onChange={(checked) => feed.setShowOnHome(checked)}
               />
             </SettingsRow>
             <SettingsRow
-              label="Режим отображения"
-              description="Выберите компактный RSS-список или карточки как в X."
+              label={t('settingsNav.teamFeedViewMode')}
+              description={t('settingsNav.teamFeedViewModeDescription')}
             >
               <Tabs
                 aria-label="Feed view mode"
@@ -57,42 +77,43 @@ function FeedAndSchedulingPanel() {
                   feed.setViewMode(val === 'rss' ? 'rss' : 'cards')
                 }
                 options={[
-                  { value: 'rss', label: 'RSS' },
-                  { value: 'cards', label: 'Карточки' },
+                  { value: 'rss', label: t('settingsNav.teamFeedViewRss') },
+                  { value: 'cards', label: t('settingsNav.teamFeedViewCards') },
                 ]}
               />
             </SettingsRow>
             <SettingsRow
-              label="Подписки на категории"
-              description={`Выбрано категорий: ${feed.state().subscribedCategories.length}`}
+              label={t('settingsNav.teamFeedCategories')}
+              description={t('settingsNav.teamFeedCategoriesCount', {
+                count: feed.state().subscribedCategories.length,
+              })}
             >
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => {
-                  window.location.assign('/app/feed');
-                }}
+                onClick={() => openRoute('/feed')}
               >
-                Открыть ленту →
+                {t('settingsNav.teamFeedOpen')}
               </Button>
             </SettingsRow>
           </SettingsCard>
         </SettingsSection>
       </Show>
-      <SettingsSection title="Публичное планирование (/scheduling)">
+      <SettingsSection
+        title={t('settingsNav.teamSchedulingSectionTitle')}
+        target="Scheduling"
+      >
         <SettingsCard>
           <SettingsRow
-            label="Настройки записи на встречи"
-            description="5 вкладок: Ссылки записи, Расписания доступности, Публичная страница, Бронирования и Аналитика."
+            label={t('settingsNav.teamSchedulingLabel')}
+            description={t('settingsNav.teamSchedulingDescription')}
           >
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => {
-                window.location.assign('/app/scheduling');
-              }}
+              onClick={() => openRoute('/scheduling')}
             >
-              Открыть /scheduling →
+              {t('settingsNav.teamSchedulingOpen')}
             </Button>
           </SettingsRow>
         </SettingsCard>
@@ -101,7 +122,7 @@ function FeedAndSchedulingPanel() {
   );
 }
 
-/** Hub 5 · Команда и пространство: Общие · Участники · Теги · Лента Rox и запись. */
+/** Hub 5 · Team & Workspace: General · Members · Tags · Rox feed & scheduling. */
 export function TeamHubView(props: TeamHubViewProps) {
   const tabs = () => getVisibleSubTabs('team');
 

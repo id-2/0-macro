@@ -10,7 +10,7 @@ import { MachinesRequestBadge } from '../components/machines-request-badge';
 import { SettingsSearchResults } from '../components/settings-search-results';
 import type { SettingsSearchResult } from '../core/settings-search';
 import {
-  resolveHubTarget,
+  resolveSearchResultTarget,
   SETTINGS_HUB_ITEMS,
   type SettingsHubId,
 } from './hub-config';
@@ -25,6 +25,7 @@ type SettingsSidebarV2Props = {
   onSearchQueryChange: (query: string) => void;
   onSelectHub: (hub: SettingsHubId, tab: SettingsTab, subTab: string) => void;
   showAdmin: boolean;
+  showApps?: boolean;
   action?: JSX.Element;
 };
 
@@ -53,7 +54,7 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
         <ViewSidebar.Primary>
           <SearchBar
             label={t('settingsNav.searchSettings')}
-            placeholder="Поиск настроек и вкладок…"
+            placeholder={t('settingsNav.searchSettingsAndTabs')}
             autocomplete="off"
             value={props.searchQuery}
             onValueChange={props.onSearchQueryChange}
@@ -87,16 +88,18 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
               results={props.results}
               selectedId={props.selectedResultId}
               onSelect={(result) => {
-                const target = resolveHubTarget(result.tab);
-                props.onSelectResult(result);
+                const target = resolveSearchResultTarget(result);
+                // Navigate first (which clears stale searchSelection), then record
+                // the selected result so SettingsSearchTarget scrolls & highlights it.
                 props.onSelectHub(target.hub, result.tab, target.subTab);
+                props.onSelectResult(result);
               }}
             />
           }
         >
           <section class="flex min-w-0 flex-col gap-0.5">
             <h2 class="flex h-7 min-w-0 items-center justify-between px-(--sidebar-item-inset) text-xs font-medium text-ink/50">
-              <span>Разделы · 1–8</span>
+              <span>{t('settingsNav.hubSectionsLabel')}</span>
             </h2>
             <ViewSidebar.Nav aria-label="Settings sections">
               <For each={SETTINGS_HUB_ITEMS}>
@@ -139,19 +142,23 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
       </ViewSidebar.Content>
 
       <div class="mt-auto flex flex-col gap-0.5 border-t border-edge-muted px-2 py-2">
-        <ViewSidebar.Item
-          active={false}
-          class="text-ink-muted hover:text-ink"
-          data-settings-footer="apps"
-          {...pressHandlers(() =>
-            props.onSelectHub('account', 'Desktop App', 'apps')
-          )}
-        >
-          <ViewSidebar.Icon>
-            <DesktopIcon class="size-4" />
-          </ViewSidebar.Icon>
-          <span class="min-w-0 flex-1 truncate">Приложения и обновления</span>
-        </ViewSidebar.Item>
+        <Show when={props.showApps !== false}>
+          <ViewSidebar.Item
+            active={false}
+            class="text-ink-muted hover:text-ink"
+            data-settings-footer="apps"
+            {...pressHandlers(() =>
+              props.onSelectHub('account', 'Desktop App', 'apps')
+            )}
+          >
+            <ViewSidebar.Icon>
+              <DesktopIcon class="size-4" />
+            </ViewSidebar.Icon>
+            <span class="min-w-0 flex-1 truncate">
+              {t('settingsNav.footerApps')}
+            </span>
+          </ViewSidebar.Item>
+        </Show>
         <Show when={props.showAdmin}>
           <ViewSidebar.Item
             active={props.activeHub === 'admin'}
@@ -164,7 +171,9 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
             <ViewSidebar.Icon>
               <BugIcon class="size-4" />
             </ViewSidebar.Icon>
-            <span class="min-w-0 flex-1 truncate">Отладка (Staff)</span>
+            <span class="min-w-0 flex-1 truncate">
+              {t('settingsNav.footerDebug')}
+            </span>
           </ViewSidebar.Item>
         </Show>
       </div>

@@ -69,7 +69,7 @@ export function SettingsPage(props: {
   const embedded = useContext(SettingsPageEmbeddedContext);
   return (
     <div
-      data-settings-page
+      data-settings-page={embedded ? undefined : ''}
       data-drawer-scroll-body={inSheet && !embedded ? true : undefined}
       class={
         embedded

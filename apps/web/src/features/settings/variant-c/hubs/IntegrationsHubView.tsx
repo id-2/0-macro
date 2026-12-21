@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { isMobile } from '@core/mobile/isMobile';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
@@ -22,7 +23,7 @@ type IntegrationsHubViewProps = {
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 8 · Интеграции и Dev: Каталог интеграций · Сервер MCP Rox · Ключи API · Вебхук-боты. */
+/** Hub 8 · Integrations & Dev: Catalog · Rox MCP server · API keys · Webhook bots. */
 export function IntegrationsHubView(props: IntegrationsHubViewProps) {
   const { openSettings } = useSettingsState();
   const tabs = () =>
@@ -52,19 +53,19 @@ export function IntegrationsHubView(props: IntegrationsHubViewProps) {
           <Match when={props.subTab === 'bots'}>
             <SettingsScrollStack>
               <Bots />
-              <SettingsPage title="Нужен AI-агент?">
+              <SettingsPage title={t('settingsNav.botsAgentTitle')}>
                 <SettingsSection>
                   <SettingsCard>
                     <SettingsRow
-                      label="Агенты и AI-коллеги"
-                      description="Управляйте агентами с моделями, инструкциями и компьютерами в AI-студии."
+                      label={t('settingsNav.botsAgentLabel')}
+                      description={t('settingsNav.botsAgentDescription')}
                     >
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => openSettings('Agents')}
                       >
-                        Открыть AI-студию →
+                        {t('settingsNav.botsAgentAction')}
                       </Button>
                     </SettingsRow>
                   </SettingsCard>

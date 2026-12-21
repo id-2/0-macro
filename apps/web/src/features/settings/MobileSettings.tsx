@@ -26,6 +26,7 @@ import {
   getHubLabel,
   hubSubTabToLegacyTab,
   resolveHubTarget,
+  resolveSearchResultTarget,
   SETTINGS_HUB_ITEMS,
   type SettingsHubId,
 } from './variant-c/hub-config';
@@ -81,14 +82,33 @@ export function MobileSettings() {
       action={variantCEnabled() ? <TeamSidebarAction /> : undefined}
       isPageAvailable={
         variantCEnabled()
-          ? (page) =>
-              searchGroups().some((g) => g.items.some((i) => i.tab === page)) ||
-              isAvailable(page)
+          ? (page) => {
+              const target = resolveHubTarget(page);
+              if (target.hub === 'admin') return isAvailable('Admin');
+              return (
+                isAvailable(hubSubTabToLegacyTab(target.hub, target.subTab)) ||
+                isAvailable(page) ||
+                searchGroups().some((g) => g.items.some((i) => i.tab === page))
+              );
+            }
           : undefined
       }
       resolvePageLabel={
         variantCEnabled()
           ? (page) => getHubLabel(resolveHubTarget(page).hub)
+          : undefined
+      }
+      onSelectSearchResult={
+        variantCEnabled()
+          ? (result) => {
+              const target = resolveSearchResultTarget(result);
+              setSubTabOverride({
+                page: result.tab,
+                hub: target.hub,
+                subTab: target.subTab,
+              });
+              settings.selectPage(result.tab);
+            }
           : undefined
       }
       emailRowStyle={false}

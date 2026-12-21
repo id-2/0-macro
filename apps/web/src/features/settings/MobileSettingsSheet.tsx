@@ -37,6 +37,7 @@ type MobileSettingsSheetProps = {
   action?: JSX.Element;
   isPageAvailable?: (page: SettingsTab) => boolean;
   resolvePageLabel?: (page: SettingsTab) => string | undefined;
+  onSelectSearchResult?: (result: SettingsSearchResult) => void;
   emailRowStyle?: boolean;
   /** Whether search lists the Outlook connection; see `searchSettings`. */
   outlook?: boolean;
@@ -189,7 +190,11 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
                       <SettingsSearchResults
                         results={results()}
                         onSelect={(result) => {
-                          navigate(result.tab, false);
+                          if (props.onSelectSearchResult) {
+                            props.onSelectSearchResult(result);
+                          } else {
+                            navigate(result.tab, false);
+                          }
                           setSelection({ ...result });
                         }}
                       />

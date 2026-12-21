@@ -1,4 +1,5 @@
 import { type PaidPlanTier, PLAN_BY_TIER } from '@app/features/paywall/plans';
+import { t } from '@app/lib/i18n';
 import { plural } from '@core/util/string';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
@@ -231,8 +232,7 @@ export function BillingSettingsView(props: {
             <Show when={props.section === 'breakdown'}>
               <SettingsCard>
                 <div class="px-5 py-4 text-sm text-ink-muted">
-                  Детализация по местам команды и облачным компьютерам появится
-                  после активации платного тарифа или компьютеров.
+                  {t('settingsNav.billingBreakdownEmpty')}
                 </div>
               </SettingsCard>
             </Show>

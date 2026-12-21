@@ -6,6 +6,7 @@ import {
   getVisibleSubTabs,
   hubSubTabToLegacyTab,
   resolveHubTarget,
+  resolveSearchResultTarget,
   SETTINGS_HUB_ITEMS,
 } from './hub-config';
 
@@ -135,8 +136,62 @@ describe('Settings Variant C hub config', () => {
     expect(nativeTabs).not.toContain('mcp');
   });
 
-  it('returns labels for all hubs including admin', () => {
-    expect(getHubLabel('ai')).toBe('AI-студия');
-    expect(getHubLabel('admin')).toBe('Отладка');
+  it('returns localized labels for all hubs including admin', () => {
+    expect(getHubLabel('ai')).toBeTruthy();
+    expect(getHubLabel('admin')).toBeTruthy();
+  });
+
+  it('defaults Email to accounts and Team hub to Team Members', () => {
+    expect(resolveHubTarget('Email')).toEqual({
+      hub: 'communications',
+      subTab: 'accounts',
+    });
+    const teamHub = SETTINGS_HUB_ITEMS.find((item) => item.id === 'team');
+    expect(teamHub?.defaultTab).toBe('Team Members');
+    expect(teamHub?.defaultSubTab).toBe('members');
+  });
+
+  it('routes search results to the exact hub sub-tab holding their target', () => {
+    expect(
+      resolveSearchResultTarget({ tab: 'Email', target: 'accounts' })
+    ).toEqual({ hub: 'communications', subTab: 'accounts' });
+    expect(
+      resolveSearchResultTarget({ tab: 'Email', target: 'signatures' })
+    ).toEqual({ hub: 'communications', subTab: 'mail' });
+    expect(
+      resolveSearchResultTarget({
+        tab: 'Calendar',
+        target: 'next-meeting-countdown',
+      })
+    ).toEqual({ hub: 'appearance', subTab: 'navigation' });
+    expect(
+      resolveSearchResultTarget({
+        tab: 'Notifications',
+        target: 'email-digest',
+      })
+    ).toEqual({ hub: 'notifications', subTab: 'delivery' });
+    expect(
+      resolveSearchResultTarget({ tab: 'Notifications', target: 'muted-items' })
+    ).toEqual({ hub: 'notifications', subTab: 'muted' });
+    expect(
+      resolveSearchResultTarget({ tab: 'Appearance', target: 'language' })
+    ).toEqual({ hub: 'appearance', subTab: 'language' });
+    expect(
+      resolveSearchResultTarget({ tab: 'Billing', target: 'ai-usage' })
+    ).toEqual({ hub: 'billing', subTab: 'usage' });
+    expect(
+      resolveSearchResultTarget({ tab: 'Harness', target: 'codex-cloud' })
+    ).toEqual({ hub: 'ai', subTab: 'providers' });
+    expect(
+      resolveSearchResultTarget({ tab: 'Team', target: 'rox-feed' })
+    ).toEqual({ hub: 'team', subTab: 'feed' });
+  });
+
+  it('hides account apps tab when neither desktop nor mobile app tab is available', () => {
+    const tabs = getVisibleSubTabs('account', { hasApps: false }).map(
+      (tab) => tab.id
+    );
+    expect(tabs).not.toContain('apps');
+    expect(tabs).toEqual(['profile', 'security']);
   });
 });

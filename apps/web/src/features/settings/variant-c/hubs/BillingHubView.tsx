@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { Button } from '@ui';
 import { Match, Switch } from 'solid-js';
@@ -18,7 +19,7 @@ type BillingHubViewProps = {
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 4 · Тариф, лимиты и оплата: Подписка · AI-лимиты и кредиты · Детализация и компьютеры. */
+/** Hub 4 · Billing & Usage: Plan · AI limits & credits · Breakdown & computers. */
 export function BillingHubView(props: BillingHubViewProps) {
   const { openSettings } = useSettingsState();
   const tabs = () => getVisibleSubTabs('billing');
@@ -41,31 +42,31 @@ export function BillingHubView(props: BillingHubViewProps) {
           <Match when={props.subTab === 'breakdown'}>
             <SettingsScrollStack>
               <Billing section="breakdown" />
-              <SettingsPage title="Быстрые переходы">
+              <SettingsPage title={t('settingsNav.billingQuickLinksTitle')}>
                 <SettingsSection>
                   <SettingsCard>
                     <SettingsRow
-                      label="Места команды (Pro / Max)"
-                      description="Назначайте тариф каждому участнику команды."
+                      label={t('settingsNav.billingTeamSeatsLabel')}
+                      description={t('settingsNav.billingTeamSeatsDescription')}
                     >
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => openSettings('Team Members')}
                       >
-                        Участники →
+                        {t('settingsNav.billingTeamSeatsAction')}
                       </Button>
                     </SettingsRow>
                     <SettingsRow
-                      label="Компьютеры Rox"
-                      description="Управляйте запущенными облачными машинами в AI-студии."
+                      label={t('settingsNav.billingComputersLabel')}
+                      description={t('settingsNav.billingComputersDescription')}
                     >
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => openSettings('Harness')}
                       >
-                        Машины →
+                        {t('settingsNav.billingComputersAction')}
                       </Button>
                     </SettingsRow>
                   </SettingsCard>

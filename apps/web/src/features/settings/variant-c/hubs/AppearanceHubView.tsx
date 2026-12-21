@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   enableRoxOverhaulNav,
   enableRoxOverhaulSectionQuickBar,
@@ -24,9 +25,10 @@ type AppearanceHubViewProps = {
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 2 · Внешний вид и навигация: Темы · Навигация · Быстрые панели (16) · Язык и клавиши. */
+/** Hub 2 · Appearance & Navigation: Themes · Navigation · Quick bars (16) · Language & shortcuts. */
 export function AppearanceHubView(props: AppearanceHubViewProps) {
-  const tabs = () => getVisibleSubTabs('appearance');
+  const tabs = () =>
+    getVisibleSubTabs('appearance', { isTouch: isTouchDevice() });
 
   return (
     <div class="flex h-full min-h-0 flex-col bg-panel">
@@ -42,11 +44,14 @@ export function AppearanceHubView(props: AppearanceHubViewProps) {
           </Match>
           <Match when={props.subTab === 'navigation'}>
             <SettingsPage
-              title="Навигация и рельс"
-              description="Единый порядок разделов для Web, Desktop и мобильного дока, положение панели и плотность."
+              title={t('settingsNav.navTitle')}
+              description={t('settingsNav.navDescription')}
             >
               <Show when={isFeatureEnabled(enableRoxOverhaulNav)}>
-                <SettingsSection title="Расположение, плотность и порядок">
+                <SettingsSection
+                  title={t('settingsNav.navSectionTitle')}
+                  target="Navigation"
+                >
                   <NavigationAppearanceSection />
                 </SettingsSection>
               </Show>
@@ -55,11 +60,11 @@ export function AppearanceHubView(props: AppearanceHubViewProps) {
           </Match>
           <Match when={props.subTab === 'quickbars'}>
             <SettingsPage
-              title="Быстрые панели разделов"
-              description="Управляйте полосой быстрых действий и метрик сверху каждого из 16 экранов."
+              title={t('settingsNav.quickbarsTitle')}
+              description={t('settingsNav.quickbarsDescription')}
             >
               <Show when={isFeatureEnabled(enableRoxOverhaulSectionQuickBar)}>
-                <SettingsSection>
+                <SettingsSection target="Quick bars">
                   <SectionQuickBarSettings />
                 </SettingsSection>
               </Show>
@@ -68,8 +73,8 @@ export function AppearanceHubView(props: AppearanceHubViewProps) {
           <Match when={props.subTab === 'language'}>
             <SettingsScrollStack>
               <SettingsPage
-                title="Язык и сочетания клавиш"
-                description="Язык интерфейса и справочник горячих клавиш."
+                title={t('settingsNav.languageTitle')}
+                description={t('settingsNav.languageDescription')}
               >
                 <LanguageSettings />
               </SettingsPage>

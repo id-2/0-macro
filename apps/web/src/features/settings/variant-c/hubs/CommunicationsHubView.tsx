@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Match, Switch } from 'solid-js';
 import { CalendarSettings } from '../../../calendar/calendar-settings';
 import { CrmSettings } from '../../../crm/crm-settings';
@@ -13,7 +14,7 @@ type CommunicationsHubViewProps = {
   phone?: boolean;
 };
 
-/** Hub 6 · Почта, календарь и CRM: Аккаунты · Почта и подписи · Ящик Rox · Календарь · CRM и исключения. */
+/** Hub 6 · Email, Calendar & CRM: Accounts · Mail & signatures · Rox mailbox · Calendar · CRM. */
 export function CommunicationsHubView(props: CommunicationsHubViewProps) {
   const tabs = () => getVisibleSubTabs('communications');
 
@@ -36,8 +37,8 @@ export function CommunicationsHubView(props: CommunicationsHubViewProps) {
           </Match>
           <Match when={props.subTab === 'rox-mail'}>
             <SettingsPage
-              title="Ящик Rox"
-              description="Встроенный адрес Rox по умолчанию, папки, правила обработки и пересылка."
+              title={t('settingsNav.roxMailTitle')}
+              description={t('settingsNav.roxMailDescription')}
             >
               <RoxMailboxSettings />
             </SettingsPage>

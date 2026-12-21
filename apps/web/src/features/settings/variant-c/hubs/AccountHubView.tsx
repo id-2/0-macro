@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { isMobile } from '@core/mobile/isMobile';
@@ -23,11 +24,13 @@ type AccountHubViewProps = {
   onSubTabChange: (subTab: string) => void;
 };
 
-/** Hub 1 · Аккаунт и доступ: Профиль · Безопасность и доступ · Приложения и обновления. */
+/** Hub 1 · Account & Access: Profile · Security & access · Apps & updates. */
 export function AccountHubView(props: AccountHubViewProps) {
   const { openSettings } = useSettingsState();
   const isAvailable = useSettingsTabAvailable();
-  const tabs = () => getVisibleSubTabs('account', { isMobile: isMobile() });
+  const hasApps = () => isAvailable('Desktop App') || isAvailable('Mobile App');
+  const tabs = () =>
+    getVisibleSubTabs('account', { isMobile: isMobile(), hasApps: hasApps() });
 
   return (
     <div class="flex h-full min-h-0 flex-col bg-panel">
@@ -45,24 +48,24 @@ export function AccountHubView(props: AccountHubViewProps) {
             <SettingsScrollStack>
               <AccountManagers />
               <Show when={!isMobile() && isAvailable('API Keys')}>
-                <SettingsPage title="Персональные ключи API">
+                <SettingsPage title={t('settingsNav.accountApiKeysTitle')}>
                   <SettingsSection>
                     <SettingsCard>
                       <SettingsRow
                         label={
                           <span class="inline-flex items-center gap-2">
                             <KeyIcon class="size-4 text-ink-muted" />
-                            <span>Ключи API для скриптов и CI</span>
+                            <span>{t('settingsNav.accountApiKeysLabel')}</span>
                           </span>
                         }
-                        description="Выпуск и отзыв ключей находятся в разделе Интеграции и Dev."
+                        description={t('settingsNav.accountApiKeysDescription')}
                       >
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => openSettings('API Keys')}
                         >
-                          Открыть ключи API →
+                          {t('settingsNav.accountApiKeysAction')}
                         </Button>
                       </SettingsRow>
                     </SettingsCard>
@@ -71,7 +74,7 @@ export function AccountHubView(props: AccountHubViewProps) {
               </Show>
             </SettingsScrollStack>
           </Match>
-          <Match when={props.subTab === 'apps'}>
+          <Match when={props.subTab === 'apps' && hasApps()}>
             <SettingsScrollStack>
               <Show when={isAvailable('Desktop App')}>
                 <DesktopApp />
